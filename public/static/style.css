@@ -1,9 +1,14 @@
-/* =================================================================== */
-/* SYSTÈME MODERNE - TABLEAU DE PRODUCTION COSMÉTIQUE */
-/* Design responsive, professionnel et couleurs adoucies */
-/* =================================================================== */
+/* ================================================================= */
+/* TABLEAU DE PRODUCTION COSMÉTIQUE - AFFICHAGE PARFAIT TOUS ÉCRANS */
+/* Correction complète mobile/desktop sans débordement */
+/* ================================================================= */
 
-/* BANDEAU FIXE MODE PLEIN ÉCRAN */
+/* RESET ET BASE */
+* {
+  box-sizing: border-box;
+}
+
+/* BANDEAU FIXE CORRIGÉ */
 .fullscreen-header {
   position: fixed;
   top: 0;
@@ -11,87 +16,80 @@
   right: 0;
   background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
   color: white;
-  padding: 12px 20px;
+  padding: 10px 16px;
   font-weight: 600;
-  font-size: 18px;
+  font-size: 16px;
   text-align: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   z-index: 1000;
-  border-bottom: 3px solid #60a5fa;
+  border-bottom: 2px solid #60a5fa;
+  height: 50px; /* Hauteur fixe réduite */
 }
 
 .fullscreen-header i {
-  margin-right: 8px;
+  margin-right: 6px;
   color: #93c5fd;
 }
 
-/* CONTAINER PRINCIPAL RESPONSIVE */
+/* CONTAINER PRINCIPAL OPTIMISÉ */
 .modern-table-container {
-  margin-top: 70px; /* Espace pour le bandeau fixe */
-  padding: 20px;
-  min-height: calc(100vh - 70px);
+  margin-top: 55px; /* Ajusté pour bandeau plus petit */
+  padding: 16px 8px;
+  min-height: calc(100vh - 55px);
   background: linear-gradient(145deg, #f8fafc 0%, #e2e8f0 100%);
+  overflow-x: hidden; /* Empêche débordement horizontal */
 }
 
-/* RESPONSIVE AUTOMATIQUE */
-@media (orientation: portrait) {
-  /* MODE 9:16 - MOBILE PORTRAIT */
-  .modern-table-container {
-    padding: 12px 8px;
-  }
-}
-
-@media (orientation: landscape) and (min-width: 768px) {
-  /* MODE 16:9 - DESKTOP PAYSAGE */
-  .modern-table-container {
-    padding: 24px;
-    max-width: 1400px;
-    margin: 70px auto 0;
-  }
-}
-
-/* Animation pour les indicateurs de sauvegarde */
-.save-status {
-  transition: all 0.3s ease;
-}
-
-/* ============================================== */
-/* TABLEAU MODERNE - DESIGN PRINCIPAL */
-/* ============================================== */
-
-/* TABLE WRAPPER MODERNE */
+/* WRAPPER TABLE RESPONSIVE */
 .modern-table-wrapper {
+  width: 100%;
+  max-width: 100vw; /* Ne jamais dépasser largeur écran */
   background: white;
-  border-radius: 16px;
+  border-radius: 12px;
   box-shadow: 
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06),
-    0 0 0 1px rgba(148, 163, 184, 0.1);
+    0 2px 4px rgba(0, 0, 0, 0.1),
+    0 1px 3px rgba(0, 0, 0, 0.06);
   overflow: hidden;
   border: 1px solid #e2e8f0;
 }
 
-/* TABLE PRINCIPALE */
+/* CONTAINER SCROLL HORIZONTAL CONTRÔLÉ */
+.table-scroll-container {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* TABLE PRINCIPALE FLEXIBLE */
 .modern-production-table {
   width: 100%;
+  min-width: 100%; /* Assure largeur minimale */
   border-collapse: separate;
   border-spacing: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  table-layout: auto; /* Largeur automatique selon contenu */
 }
 
-/* HEADERS MODERNES */
+/* ============================================== */
+/* HEADERS OPTIMISÉS */
+/* ============================================== */
+
 .modern-production-table thead th {
   background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
   color: #475569;
   font-weight: 600;
-  font-size: 13px;
-  padding: 16px 12px;
+  font-size: 12px;
+  padding: 10px 8px; /* Padding réduit et harmonieux */
   text-align: center;
+  vertical-align: middle;
   border-bottom: 2px solid #cbd5e1;
   border-right: 1px solid #e2e8f0;
   position: sticky;
   top: 0;
   z-index: 10;
+  white-space: nowrap; /* Empêche retour ligne */
+  line-height: 1.2;
 }
 
 .modern-production-table thead th:last-child {
@@ -99,180 +97,242 @@
 }
 
 .modern-production-table thead th i {
-  margin-right: 6px;
+  margin-right: 4px;
   opacity: 0.8;
+  font-size: 11px;
 }
 
-/* CELLULES BODY MODERNES */
+/* ============================================== */
+/* CELLULES BODY OPTIMISÉES */
+/* ============================================== */
+
 .modern-production-table tbody td {
-  padding: 14px 12px;
-  border-bottom: 1px solid #f1f5f9;
-  border-right: 1px solid #f1f5f9;
+  padding: 8px; /* Espacement harmonieux demandé */
   text-align: center;
   vertical-align: middle;
-  font-size: 14px;
+  font-size: 13px;
+  border-bottom: 1px solid #f1f5f9;
+  border-right: 1px solid #f1f5f9;
+  background: white;
   transition: all 0.2s ease;
+  white-space: nowrap; /* Empêche débordement texte */
 }
 
 .modern-production-table tbody td:last-child {
   border-right: none;
 }
 
-/* ESPACEMENT VERTICAL UNIFORME */
+/* HAUTEUR LIGNES RÉDUITE ET COMPACTE */
 .modern-production-table tbody tr {
-  height: 60px;
+  height: 45px; /* Hauteur réduite comme demandé */
   transition: all 0.2s ease;
 }
 
+/* OMBRAGE SOUS CHAQUE LIGNE POUR SÉPARATION */
 .modern-production-table tbody tr:hover {
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); /* Ombrage subtil */
   transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
 }
 
-/* BORDURES ARRONDIES POUR PREMIÈRE ET DERNIÈRE LIGNE */
-.modern-production-table tbody tr:first-child td:first-child {
-  border-top-left-radius: 0;
-}
-
-.modern-production-table tbody tr:first-child td:last-child {
-  border-top-right-radius: 0;
-}
-
-.modern-production-table tbody tr:last-child td:first-child {
-  border-bottom-left-radius: 12px;
-}
-
-.modern-production-table tbody tr:last-child td:last-child {
-  border-bottom-right-radius: 12px;
-}
-
-.modern-production-table tbody tr:last-child td {
-  border-bottom: none;
+.modern-production-table tbody tr:not(:hover) {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); /* Ombrage permanent léger */
 }
 
 /* ============================================== */
-/* CHAMPS DE SAISIE UNIFORMES */
+/* LARGEURS COLONNES OPTIMALES SELON CONTENU */
 /* ============================================== */
 
-/* INPUTS MODERNES UNIFORMES */
+/* Largeurs flex selon contenu */
+.modern-production-table th:nth-child(1), 
+.modern-production-table td:nth-child(1) { 
+  width: 60px; /* Heure */
+  min-width: 60px;
+  max-width: 60px;
+}
+
+.modern-production-table th:nth-child(2), 
+.modern-production-table td:nth-child(2) { 
+  width: 70px; /* Équipe */
+  min-width: 70px;
+  max-width: 70px;
+}
+
+.modern-production-table th:nth-child(3), 
+.modern-production-table td:nth-child(3) { 
+  width: 90px; /* Qté Produite */
+  min-width: 90px;
+  max-width: 90px;
+}
+
+.modern-production-table th:nth-child(4), 
+.modern-production-table td:nth-child(4) { 
+  width: 90px; /* Qté Conforme */
+  min-width: 90px;
+  max-width: 90px;
+}
+
+.modern-production-table th:nth-child(5), 
+.modern-production-table td:nth-child(5) { 
+  width: 65px; /* Rebuts */
+  min-width: 65px;
+  max-width: 65px;
+}
+
+.modern-production-table th:nth-child(6), 
+.modern-production-table td:nth-child(6) { 
+  width: 80px; /* Temps d'Arrêt */
+  min-width: 80px;
+  max-width: 80px;
+}
+
+/* ============================================== */
+/* CHAMPS DE SAISIE PARFAITEMENT CONTENUS */
+/* ============================================== */
+
 .modern-input, 
 .production-input, 
 .compliant-input {
-  width: 80px !important;
-  height: 36px;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
+  width: 100% !important; /* Remplit exactement la cellule */
+  max-width: 100%;
+  height: 30px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
   text-align: center;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 500;
   background: white;
   color: #374151;
   transition: all 0.2s ease;
-  padding: 0 8px;
+  padding: 0 4px;
+  box-sizing: border-box;
 }
 
 .modern-input:focus,
 .production-input:focus,
 .compliant-input:focus {
   border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.1);
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
   outline: none;
-  transform: scale(1.02);
 }
 
-/* COULEURS ADOUCIES MODERNES */
+/* COULEURS CONSERVÉES COMME DEMANDÉ */
 .production-input {
-  border-color: #93c5fd;
+  border-color: #93c5fd; /* Bleu équipe */
   color: #1d4ed8;
 }
 
+.production-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
 .compliant-input {
-  border-color: #86efac;
+  border-color: #86efac; /* Vert conforme */
   color: #15803d;
+}
+
+.compliant-input:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
 }
 
 .comment-input {
   width: 100% !important;
-  height: 36px;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 0 12px;
-  font-size: 13px;
+  max-width: 100%;
+  height: 30px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: 11px;
   background: white;
   transition: all 0.2s ease;
+  box-sizing: border-box;
 }
 
 .comment-input:focus {
   border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.1);
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
   outline: none;
 }
 
-/* ÉTATS MODIFIÉS ET ERREURS */
-.production-input.modified,
-.compliant-input.modified,
-.comment-input.modified {
-  border-color: #fbbf24;
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-  animation: pulse-modified 2s infinite;
+/* ============================================== */
+/* ÉLÉMENTS VISUELS COULEURS CONSERVÉES */
+/* ============================================== */
+
+.modern-hour-cell {
+  font-weight: 600;
+  color: #475569;
+  font-size: 13px;
 }
 
-.production-input.error,
-.compliant-input.error {
-  border-color: #f87171;
+.modern-team-badge {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.modern-team-1 {
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  color: #1e40af; /* Bleu équipe conservé */
+  border: 1px solid #93c5fd;
+}
+
+.modern-team-2 {
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  color: #047857; /* Vert équipe conservé */
+  border: 1px solid #86efac;
+}
+
+.modern-rejects {
+  font-weight: 600;
+  color: #dc2626; /* Rouge rebuts conservé */
+  padding: 2px 6px;
+  border-radius: 4px;
   background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
-  animation: pulse-error 2s infinite;
-}
-
-@keyframes pulse-modified {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.2); }
-  50% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.3); }
-}
-
-@keyframes pulse-error {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.2); }
-  50% { box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.3); }
+  display: inline-block;
 }
 
 /* ============================================== */
-/* SYSTÈME DE PERFORMANCE AUTOMATIQUE */
+/* SYSTÈME PERFORMANCE AVEC COULEURS CONSERVÉES */
 /* ============================================== */
 
-/* PERFORMANCES COLORÉES AUTOMATIQUES */
 .performance-excellent {
-  /* Performance > 80% */
   background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%) !important;
-  border-left: 4px solid #10b981 !important;
+  border-left: 3px solid #10b981 !important;
 }
 
 .performance-good {
-  /* Performance 50-80% */
   background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%) !important;
-  border-left: 4px solid #f97316 !important;
+  border-left: 3px solid #f97316 !important;
 }
 
 .performance-poor {
-  /* Performance < 50% */
   background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%) !important;
-  border-left: 4px solid #ef4444 !important;
+  border-left: 3px solid #ef4444 !important;
 }
 
 .performance-neutral {
-  /* Pauses, repos ou pas de données */
   background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%) !important;
-  border-left: 4px solid #9ca3af !important;
+  border-left: 3px solid #9ca3af !important;
 }
 
-/* BADGES DE PERFORMANCE */
+.break-time {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%) !important;
+  border-left: 3px solid #f59e0b !important;
+}
+
 .performance-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
   font-weight: 600;
-  margin-left: 8px;
+  margin-left: 4px;
 }
 
 .performance-badge.excellent {
@@ -290,215 +350,253 @@
   color: white;
 }
 
-.performance-badge.neutral {
+.performance-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10px;
+  margin-left: 4px;
+}
+
+.performance-indicator.neutral {
   background: #9ca3af;
   color: white;
 }
 
-/* COLONNES CENTRÉES PRINCIPALES */
-.center-content {
-  text-align: center !important;
-  vertical-align: middle !important;
-}
+/* ============================================== */
+/* BOUTONS ET ACTIONS */
+/* ============================================== */
 
-/* COULEURS MODERNES ADOUCIES */
-.modern-hour-cell {
-  font-weight: 600;
-  color: #475569;
-  font-size: 15px;
-}
-
-.modern-team-badge {
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
+.save-btn, .chat-btn {
+  padding: 6px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
   border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
 }
 
-.modern-team-1 {
-  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-  color: #1e40af;
-  border-color: #93c5fd;
-}
-
-.modern-team-2 {
-  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-  color: #047857;
+.save-btn {
+  color: #10b981;
   border-color: #86efac;
 }
 
-.modern-rejects {
-  font-weight: 600;
-  color: #dc2626;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
+.save-btn:hover {
+  background: #10b981;
+  color: white;
+  transform: scale(1.05);
 }
 
-/* Styles pour la colonne État Ligne - Optimisation Mobile */
-.line-status-cell {
-  width: 150px;
-  min-width: 140px;
-  max-width: 160px;
+.chat-btn {
+  color: #3b82f6;
+  border-color: #93c5fd;
 }
 
-.line-status-box {
-  font-size: 11px;
-  line-height: 1.3;
-  padding: 8px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border: 1px solid #e2e8f0;
+.chat-btn:hover {
+  background: #3b82f6;
+  color: white;
+  transform: scale(1.05);
 }
 
 /* ============================================== */
-/* RESPONSIVE MOBILE - PAS DE SCROLL HORIZONTAL */
+/* RESPONSIVE MOBILE PARFAIT */
 /* ============================================== */
 
-/* MOBILE PORTRAIT (9:16) */
 @media (max-width: 768px) {
   .fullscreen-header {
-    font-size: 16px;
-    padding: 10px 16px;
+    font-size: 14px;
+    padding: 8px 12px;
+    height: 45px;
   }
   
   .modern-table-container {
-    padding: 8px 4px;
-    margin-top: 60px;
+    margin-top: 50px;
+    padding: 12px 4px;
   }
   
   .modern-table-wrapper {
-    border-radius: 12px;
+    border-radius: 8px;
     margin: 0;
   }
   
-  /* AJUSTEMENTS TABLE MOBILE */
+  /* COLONNES MOBILE OPTIMISÉES */
+  .modern-production-table th:nth-child(1), 
+  .modern-production-table td:nth-child(1) { width: 50px; }
+  
+  .modern-production-table th:nth-child(2), 
+  .modern-production-table td:nth-child(2) { width: 60px; }
+  
+  .modern-production-table th:nth-child(3), 
+  .modern-production-table td:nth-child(3) { width: 75px; }
+  
+  .modern-production-table th:nth-child(4), 
+  .modern-production-table td:nth-child(4) { width: 75px; }
+  
+  .modern-production-table th:nth-child(5), 
+  .modern-production-table td:nth-child(5) { width: 55px; }
+  
+  .modern-production-table th:nth-child(6), 
+  .modern-production-table td:nth-child(6) { width: 70px; }
+  
+  /* HEADERS MOBILE */
   .modern-production-table thead th {
-    padding: 12px 6px;
+    padding: 8px 4px;
     font-size: 11px;
   }
   
+  /* CELLULES MOBILE */
   .modern-production-table tbody td {
-    padding: 10px 6px;
+    padding: 6px 4px;
     font-size: 12px;
   }
   
   .modern-production-table tbody tr {
-    height: 50px;
+    height: 40px;
   }
   
-  /* INPUTS MOBILE */
+  /* INPUTS MOBILE CONTENUS */
   .modern-input, 
   .production-input, 
   .compliant-input {
-    width: 60px !important;
-    height: 32px;
-    font-size: 12px;
+    height: 26px;
+    font-size: 11px;
+    padding: 0 2px;
   }
   
   .comment-input {
-    height: 32px;
-    font-size: 11px;
-  }
-  
-  /* BADGES TEAM MOBILE */
-  .modern-team-badge {
-    padding: 4px 8px;
+    height: 26px;
     font-size: 10px;
+    padding: 0 4px;
   }
   
-  /* COLONNES OPTIMISÉES MOBILE */
-  .line-status-cell {
-    width: 100px;
-    min-width: 90px;
-    max-width: 110px;
-  }
-  
-  .line-status-box {
+  .modern-team-badge {
+    padding: 2px 4px;
     font-size: 9px;
-    padding: 6px;
   }
   
-  /* LARGEURS COLONNES FIXES MOBILE */
-  .modern-production-table th:nth-child(1), 
-  .modern-production-table td:nth-child(1) { width: 50px; }  /* Heure */
-  .modern-production-table th:nth-child(2), 
-  .modern-production-table td:nth-child(2) { width: 60px; }  /* Équipe */
-  .modern-production-table th:nth-child(3), 
-  .modern-production-table td:nth-child(3) { width: 70px; }  /* Prod */
-  .modern-production-table th:nth-child(4), 
-  .modern-production-table td:nth-child(4) { width: 70px; }  /* Conf */
-  .modern-production-table th:nth-child(5), 
-  .modern-production-table td:nth-child(5) { width: 50px; }  /* Rebuts */
-}
-  
-  .line-status-box {
+  .performance-badge {
+    padding: 1px 4px;
     font-size: 9px;
-    line-height: 1.2;
-    padding: 6px;
+  }
+  
+  /* MASQUER ICÔNES SUR MOBILE POUR ÉCONOMISER ESPACE */
+  .modern-production-table thead th i {
+    display: none;
   }
 }
 
 /* TRÈS PETITS ÉCRANS */
 @media (max-width: 480px) {
   .fullscreen-header {
-    font-size: 14px;
-    padding: 8px 12px;
+    font-size: 12px;
+    padding: 6px 8px;
+    height: 40px;
   }
   
   .modern-table-container {
-    padding: 6px 2px;
-    margin-top: 55px;
+    margin-top: 45px;
+    padding: 8px 2px;
   }
   
+  /* COLONNES TRÈS PETITS ÉCRANS */
+  .modern-production-table th:nth-child(1), 
+  .modern-production-table td:nth-child(1) { width: 45px; }
+  
+  .modern-production-table th:nth-child(2), 
+  .modern-production-table td:nth-child(2) { width: 50px; }
+  
+  .modern-production-table th:nth-child(3), 
+  .modern-production-table td:nth-child(3) { width: 65px; }
+  
+  .modern-production-table th:nth-child(4), 
+  .modern-production-table td:nth-child(4) { width: 65px; }
+  
+  .modern-production-table th:nth-child(5), 
+  .modern-production-table td:nth-child(5) { width: 45px; }
+  
+  .modern-production-table th:nth-child(6), 
+  .modern-production-table td:nth-child(6) { width: 60px; }
+  
   .modern-production-table thead th {
-    padding: 8px 4px;
+    padding: 6px 2px;
     font-size: 10px;
   }
   
   .modern-production-table tbody td {
-    padding: 8px 4px;
+    padding: 5px 2px;
     font-size: 11px;
+  }
+  
+  .modern-production-table tbody tr {
+    height: 36px;
   }
   
   .modern-input, 
   .production-input, 
   .compliant-input {
-    width: 50px !important;
-    height: 28px;
-    font-size: 11px;
+    height: 24px;
+    font-size: 10px;
+    padding: 0 1px;
   }
   
   .comment-input {
-    height: 28px;
-    font-size: 10px;
-  }
-  
-  .modern-team-badge {
-    padding: 2px 6px;
+    height: 24px;
     font-size: 9px;
-  }
-}
-  
-  .line-status-box .text-xs {
-    font-size: 8px !important;
-  }
-  
-  .line-status-box .font-bold {
-    font-weight: 600;
+    padding: 0 2px;
   }
 }
 
 /* ============================================== */
-/* ANIMATIONS ET TRANSITIONS MODERNES */
+/* DESKTOP LARGE ÉCRAN */
 /* ============================================== */
 
-/* ANIMATION CHARGEMENT TABLE */
+@media (min-width: 1024px) {
+  .modern-table-container {
+    padding: 24px;
+    max-width: 1200px;
+    margin: 60px auto 0;
+  }
+  
+  .modern-production-table thead th {
+    padding: 12px 10px;
+    font-size: 13px;
+  }
+  
+  .modern-production-table tbody td {
+    padding: 10px;
+    font-size: 14px;
+  }
+  
+  .modern-production-table tbody tr {
+    height: 50px;
+  }
+  
+  .modern-input, 
+  .production-input, 
+  .compliant-input {
+    height: 32px;
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  
+  .comment-input {
+    height: 32px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}
+
+/* ============================================== */
+/* ANIMATIONS ET TRANSITIONS */
+/* ============================================== */
+
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -507,113 +605,54 @@
 }
 
 .modern-table-wrapper {
-  animation: fadeInUp 0.6s ease-out;
+  animation: fadeInUp 0.4s ease-out;
 }
 
-/* ANIMATION HOVER LIGNES */
-.modern-production-table tbody tr:hover td {
-  border-color: #cbd5e1;
+/* ÉTATS DE MODIFICATION */
+.production-input.modified,
+.compliant-input.modified,
+.comment-input.modified {
+  border-color: #f59e0b;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
 }
 
-/* TRANSITIONS PERFORMANCE */
-.modern-production-table tbody tr {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+.production-input.error,
+.compliant-input.error {
+  border-color: #ef4444;
+  background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
 }
 
-/* RESPONSIVE LANDSCAPE DESKTOP */
-@media (orientation: landscape) and (min-width: 1024px) {
-  .modern-production-table thead th {
-    padding: 18px 16px;
-    font-size: 14px;
-  }
-  
-  .modern-production-table tbody td {
-    padding: 16px;
-    font-size: 15px;
-  }
-  
-  .modern-production-table tbody tr {
-    height: 65px;
-  }
-  
-  .modern-input, 
-  .production-input, 
-  .compliant-input {
-    width: 90px !important;
-    height: 40px;
-    font-size: 15px;
-  }
+/* COLONNES SPÉCIALES */
+.line-status-cell {
+  min-width: 120px;
+  max-width: 140px;
 }
 
-/* MASQUAGE ÉLÉMENTS NON ESSENTIELS SUR MOBILE */
+.line-status-box {
+  font-size: 10px;
+  line-height: 1.2;
+  padding: 4px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+}
+
 @media (max-width: 768px) {
-  /* Masquer colonnes moins importantes sur très petit écran */
-  .hide-mobile {
-    display: none;
+  .line-status-cell {
+    min-width: 100px;
+    max-width: 120px;
   }
   
-  /* Compacter les icônes */
-  .modern-production-table thead th i {
-    display: none;
+  .line-status-box {
+    font-size: 9px;
+    padding: 3px;
   }
 }
 
-/* ============================================== */
-/* UTILITAIRES ET CLASSES SPÉCIALES */
-/* ============================================== */
-
-/* CLASSE POUR PAUSES */
-.break-time {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%) !important;
-  border-left: 4px solid #f59e0b !important;
-}
-
-.break-time .modern-hour-cell {
-  color: #92400e;
-}
-
-/* INDICATEURS VISUELS PERFORMANCES */
-.performance-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  font-weight: 700;
-  font-size: 12px;
-  margin-left: 6px;
-}
-
-.performance-indicator.excellent {
-  background: #10b981;
-  color: white;
-}
-
-.performance-indicator.good {
-  background: #f97316;
-  color: white;
-}
-
-.performance-indicator.poor {
-  background: #ef4444;
-  color: white;
-}
-
-.performance-indicator.neutral {
-  background: #9ca3af;
-  color: white;
-}
-
-/* SMOOTH SCROLLING */
-.modern-table-wrapper {
-  scroll-behavior: smooth;
-}
-
-/* FOCUS AMÉLIORER ACCESSIBILITÉ */
+/* ACCESSIBILITY */
 .modern-production-table *:focus {
   outline: 2px solid #60a5fa;
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 /* PRINT STYLES */
@@ -621,1093 +660,10 @@
   .fullscreen-header {
     position: static;
     background: #1e40af !important;
-    color: white !important;
   }
   
   .modern-table-container {
     margin-top: 0;
     background: white !important;
   }
-  
-  .modern-table-wrapper {
-    box-shadow: none;
-    border: 1px solid #000;
-  }
-}
-
-/* DARK MODE SUPPORT (optionnel) */
-@media (prefers-color-scheme: dark) {
-  .modern-table-wrapper {
-    background: #1f2937;
-    border-color: #374151;
-  }
-  
-  .modern-production-table thead th {
-    background: linear-gradient(135deg, #374151 0%, #4b5563 100%);
-    color: #f3f4f6;
-    border-color: #6b7280;
-  }
-  
-  .modern-production-table tbody td {
-    background: #1f2937;
-    color: #f3f4f6;
-    border-color: #374151;
-  }
-}
-
-/* ============================================== */
-/* BOUTONS ET INTERACTIONS */
-/* ============================================== */
-
-/* Animation pour les boutons de sauvegarde */
-.save-btn {
-  transition: all 0.2s ease;
-  padding: 8px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
-  border: 1px solid #86efac;
-}
-
-.save-btn:hover {
-  transform: scale(1.1);
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.chat-btn {
-  transition: all 0.2s ease;
-  padding: 8px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1px solid #93c5fd;
-}
-
-.chat-btn:hover {
-  transform: scale(1.1);
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
-}
-
-/* Amélioration de l'alignement du tableau sur mobile */
-@media (max-width: 768px) {
-  .overflow-x-auto {
-    position: relative;
-    -webkit-overflow-scrolling: touch;
-  }
-  
-  table {
-    border-collapse: separate;
-    border-spacing: 0;
-    width: 100%;
-    min-width: 100%;
-  }
-  
-  table thead th {
-    position: sticky;
-    top: 0;
-    background: #f9fafb;
-    z-index: 10;
-    border-bottom: 2px solid #e5e7eb;
-  }
-  
-  /* Largeurs fixes pour éviter le décalage */
-  table th:nth-child(1) { width: 60px; }      /* Heure */
-  table th:nth-child(2) { width: 70px; }      /* Équipe */
-  table th:nth-child(3) { width: 80px; }      /* Prod */
-  table th:nth-child(4) { width: 80px; }      /* Conf */
-  table th:nth-child(5) { width: 60px; }      /* Rebuts */
-  table th:nth-child(6) { width: 80px; }      /* Temps */
-  
-  table td:nth-child(1) { width: 60px; }      /* Heure */
-  table td:nth-child(2) { width: 70px; }      /* Équipe */
-  table td:nth-child(3) { width: 80px; }      /* Prod */
-  table td:nth-child(4) { width: 80px; }      /* Conf */
-  table td:nth-child(5) { width: 60px; }      /* Rebuts */
-  table td:nth-child(6) { width: 80px; }      /* Temps */
-}
-
-/* Responsive design pour les tableaux */
-@media (max-width: 768px) {
-  .production-input,
-  .compliant-input {
-    width: 60px;
-    font-size: 0.875rem;
-  }
-  
-  .comment-input {
-    font-size: 0.75rem;
-  }
-  
-  /* Correction alignement colonnes H et Eq sur mobile */
-  table th:nth-child(1),
-  table th:nth-child(2) {
-    padding-left: 0.75rem;
-    padding-right: 0.5rem;
-    min-width: 60px;
-    text-align: center;
-  }
-  
-  table td:nth-child(1),
-  table td:nth-child(2) {
-    padding-left: 0.75rem;
-    padding-right: 0.5rem;
-    text-align: center;
-  }
-  
-  /* Ajustement spécifique pour la colonne Heure */
-  .hour-cell {
-    font-weight: 600;
-    min-width: 50px;
-    font-size: 0.875rem;
-  }
-  
-  /* Ajustement spécifique pour la colonne Équipe */
-  table td:nth-child(2) span {
-    font-size: 0.75rem;
-    padding: 0.25rem 0.5rem;
-    white-space: nowrap;
-  }
-}
-
-/* Style pour les lignes de pause */
-tr[data-break="true"] {
-  background-color: #fef3c7;
-}
-
-/* Indicateurs visuels pour les performances */
-.performance-excellent {
-  background-color: #dcfce7;
-  color: #166534;
-}
-
-.performance-good {
-  background-color: #fef3c7;
-  color: #92400e;
-}
-
-.performance-warning {
-  background-color: #fef2f2;
-  color: #dc2626;
-}
-
-/* Animation de chargement pour les suggestions IA */
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-.loading {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-/* Style pour les notifications */
-.notification {
-  animation: slideInRight 0.3s ease-out;
-}
-
-@keyframes slideInRight {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-/* Style pour les tooltips */
-[title] {
-  position: relative;
-}
-
-/* Amélioration de l'accessibilité */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Focus visible pour l'accessibilité */
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 2px solid #3b82f6;
-  outline-offset: 2px;
-}
-
-/* Styles pour la colonne suggestions IA */
-.suggestions-cell {
-  min-width: 280px;
-  max-width: 320px;
-}
-
-.suggestion-box {
-  border: 1px solid #e5e7eb;
-  transition: all 0.2s ease;
-  background: #fafafa;
-}
-
-.suggestion-box:hover {
-  border-color: #9333ea;
-  box-shadow: 0 2px 8px rgba(147, 51, 234, 0.15);
-  background: #ffffff;
-}
-
-.suggestion-content {
-  min-height: 40px;
-  line-height: 1.4;
-}
-
-/* Bordures colorées pour les éléments de suggestion */
-.border-l-3 {
-  border-left-width: 3px;
-}
-
-/* Animation pour les suggestions */
-.suggestion-loading {
-  animation: pulse 1.5s ease-in-out infinite alternate;
-}
-
-/* Amélioration des textes dans les suggestions */
-.suggestion-content .text-xs {
-  font-size: 0.75rem;
-  line-height: 1.3;
-}
-
-/* Responsive design pour la nouvelle colonne */
-@media (max-width: 1200px) {
-  .suggestions-cell {
-    min-width: 240px;
-    max-width: 260px;
-  }
-  
-  .suggestion-content .text-xs {
-    font-size: 0.7rem;
-  }
-}
-
-@media (max-width: 768px) {
-  .suggestions-cell {
-    min-width: 200px;
-    max-width: 220px;
-  }
-  
-  .suggestion-box {
-    padding: 0.5rem;
-  }
-  
-  .suggestion-content {
-    font-size: 0.65rem;
-  }
-  
-  .suggestion-content .text-xs {
-    font-size: 0.65rem;
-    line-height: 1.2;
-  }
-  
-  /* Adapter les boutons pour mobile */
-  .suggestion-content button {
-    font-size: 0.65rem;
-    padding: 0.25rem 0.5rem;
-  }
-}
-
-/* Style pour le modal de suggestion complète */
-.suggestion-modal {
-  backdrop-filter: blur(4px);
-}
-
-.suggestion-modal-content {
-  max-height: 80vh;
-  overflow-y: auto;
-}
-
-/* Améliorer la lisibilité des modals sur mobile */
-@media (max-width: 640px) {
-  .fixed.inset-0.bg-black > div {
-    max-width: 95vw;
-    margin: 1rem;
-    max-height: 85vh;
-  }
-}
-
-/* Style pour les notifications */
-.notification-enter {
-  animation: slideInRight 0.3s ease-out;
-}
-
-.notification-exit {
-  animation: slideOutRight 0.3s ease-in;
-}
-
-@keyframes slideInRight {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideOutRight {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-}
-
-/* ==========================================
-   SYSTÈME DE VUE ADAPTATIVE INTELLIGENTE
-   ========================================== */
-
-/* Variables CSS pour la gestion des vues */
-:root {
-  --table-compact-scale: 0.85;
-  --table-expanded-scale: 1.0;
-  --transition-speed: 0.3s;
-}
-
-/* Container principal du tableau avec vue adaptative */
-.table-view-container {
-  position: relative;
-  transition: all var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: visible;
-}
-
-/* Vue compacte par défaut - tableau visible entièrement */
-.table-view-compact {
-  transform: scale(var(--table-compact-scale));
-  transform-origin: top left;
-  width: calc(100% / var(--table-compact-scale));
-  margin-bottom: -5%;
-}
-
-/* Vue agrandie - mode détaillé */
-.table-view-expanded {
-  transform: scale(var(--table-expanded-scale));
-  transform-origin: top left;
-  width: 100%;
-  position: relative;
-  z-index: 10;
-}
-
-/* Mode plein écran pour vue maximale */
-.table-fullscreen-mode {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: white;
-  z-index: 50;
-  padding: 1rem;
-  overflow: auto;
-  box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
-}
-
-.table-fullscreen-mode .table-view-expanded {
-  transform: scale(1);
-  width: 100%;
-}
-
-/* Contrôles de vue intelligents */
-.view-controls {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: white;
-  border-bottom: 1px solid #e5e7eb;
-  padding: 0.75rem 1rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.view-toggle-buttons {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.view-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 0.375rem;
-  background: white;
-  color: #374151;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.view-btn:hover {
-  background: #f3f4f6;
-  border-color: #9ca3af;
-  transform: translateY(-1px);
-}
-
-.view-btn.active {
-  background: #3b82f6;
-  border-color: #3b82f6;
-  color: white;
-  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
-}
-
-.view-btn i {
-  font-size: 1rem;
-}
-
-/* Indicateur de mode actuel avec auto-masquage */
-.view-indicator {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: #6b7280;
-  font-weight: 500;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  opacity: 1;
-  transform: translateY(0);
-  visibility: visible;
-}
-
-.view-indicator.hidden {
-  opacity: 0;
-  transform: translateY(-10px);
-  visibility: hidden;
-  pointer-events: none;
-}
-
-/* Animation d'apparition douce pour l'indicateur */
-.view-indicator.showing {
-  animation: indicatorFadeIn 0.4s ease-out;
-}
-
-@keyframes indicatorFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-5px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.view-indicator .indicator-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #10b981;
-  animation: pulse-dot 2s infinite;
-}
-
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-/* Adaptation intelligente des colonnes selon la vue */
-.table-view-compact .suggestions-cell {
-  min-width: 200px;
-  max-width: 220px;
-}
-
-.table-view-compact .line-status-cell {
-  width: 120px;
-  min-width: 110px;
-}
-
-.table-view-compact .comment-input {
-  font-size: 0.75rem;
-}
-
-.table-view-compact .suggestion-content {
-  font-size: 0.7rem;
-}
-
-.table-view-expanded .suggestions-cell {
-  min-width: 320px;
-  max-width: 400px;
-}
-
-.table-view-expanded .line-status-cell {
-  width: 180px;
-  min-width: 160px;
-}
-
-.table-view-expanded .comment-input {
-  font-size: 0.875rem;
-  padding: 0.5rem;
-}
-
-.table-view-expanded .suggestion-content {
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-
-/* Mode zoom sur colonnes spécifiques */
-.column-zoom-mode .suggestions-cell,
-.column-zoom-mode .line-status-cell {
-  position: relative;
-  z-index: 15;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  background: #fefefe;
-  border-left: 3px solid #3b82f6;
-}
-
-/* Responsive adaptatif pour la vue intelligente */
-@media (max-width: 1400px) {
-  :root {
-    --table-compact-scale: 0.8;
-  }
-  
-  .table-view-compact .suggestions-cell {
-    min-width: 180px;
-    max-width: 200px;
-  }
-}
-
-@media (max-width: 1200px) {
-  :root {
-    --table-compact-scale: 0.75;
-  }
-  
-  .view-controls {
-    flex-direction: column;
-    gap: 0.5rem;
-    align-items: stretch;
-  }
-  
-  .view-toggle-buttons {
-    justify-content: center;
-  }
-  
-  .view-indicator {
-    justify-content: center;
-  }
-}
-
-@media (max-width: 768px) {
-  :root {
-    --table-compact-scale: 0.65;
-  }
-  
-  .table-view-container {
-    overflow-x: auto;
-  }
-  
-  .view-btn {
-    padding: 0.375rem 0.5rem;
-    font-size: 0.75rem;
-  }
-  
-  .view-btn span {
-    display: none;
-  }
-  
-  .table-fullscreen-mode {
-    padding: 0.5rem;
-  }
-}
-
-@media (max-width: 640px) {
-  :root {
-    --table-compact-scale: 0.6;
-  }
-  
-  .view-controls {
-    padding: 0.5rem;
-  }
-  
-  .view-toggle-buttons {
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-}
-
-/* Animation de transition entre les vues */
-.view-transition-enter {
-  animation: viewFadeIn var(--transition-speed) ease-out;
-}
-
-.view-transition-exit {
-  animation: viewFadeOut var(--transition-speed) ease-in;
-}
-
-@keyframes viewFadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes viewFadeOut {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-}
-
-/* Overlay de transition douce */
-.view-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.1);
-  z-index: 5;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--transition-speed) ease;
-}
-
-.view-overlay.active {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Scroll intelligent pour le mode agrandissement */
-.smart-scroll {
-  scroll-behavior: smooth;
-  scroll-margin-top: 80px;
-}
-
-.smart-scroll:target {
-  animation: highlightRow 2s ease-out;
-}
-
-@keyframes highlightRow {
-  0% {
-    background-color: #fef3c7;
-    transform: scale(1.02);
-  }
-  100% {
-    background-color: transparent;
-    transform: scale(1);
-  }
-}
-
-/* ==========================================
-   INDICATEUR TEMPS STYLE STREET FIGHTER
-   ========================================== */
-
-/* Container principal pour la ligne de temps */
-.time-progress-indicator {
-  position: relative;
-  width: 100%;
-  height: 4px;
-  background: rgba(0, 0, 0, 0.1);
-  border-radius: 2px;
-  overflow: hidden;
-  margin: 2px 0;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-/* Barre de progression avec dégradé vert vers rouge */
-.time-progress-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, 
-    #10b981 0%,     /* Vert début */
-    #22c55e 20%,    /* Vert clair */
-    #84cc16 40%,    /* Vert-jaune */
-    #eab308 60%,    /* Jaune */
-    #f59e0b 80%,    /* Orange */
-    #ef4444 95%,    /* Rouge */
-    #dc2626 100%    /* Rouge foncé */
-  );
-  border-radius: 2px;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 
-    0 0 8px rgba(16, 185, 129, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-/* Effet de lueur qui change selon la progression */
-.time-progress-bar::after {
-  content: '';
-  position: absolute;
-  top: -1px;
-  right: -2px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: radial-gradient(circle, 
-    rgba(255, 255, 255, 0.9) 0%, 
-    var(--progress-glow-color, #10b981) 70%, 
-    transparent 100%
-  );
-  filter: blur(1px);
-  animation: progressPulse 1.5s ease-in-out infinite;
-}
-
-/* Animation de pulsation pour l'indicateur */
-@keyframes progressPulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-  50% {
-    transform: scale(1.3);
-    opacity: 1;
-  }
-}
-
-/* Ligne de temps dans les cellules horaires */
-.hour-cell {
-  position: relative;
-}
-
-.hour-cell.current-hour {
-  background: linear-gradient(135deg, 
-    rgba(16, 185, 129, 0.1) 0%, 
-    rgba(239, 68, 68, 0.1) 100%
-  );
-  border-left: 3px solid var(--progress-color, #10b981);
-  animation: currentHourPulse 3s ease-in-out infinite;
-}
-
-@keyframes currentHourPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 var(--progress-color, #10b981);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgba(var(--progress-rgb, 16, 185, 129), 0.3);
-  }
-}
-
-/* Indicateur numérique style arcade */
-.time-digital-display {
-  font-family: 'Courier New', monospace;
-  font-weight: bold;
-  font-size: 0.75rem;
-  padding: 2px 6px;
-  background: linear-gradient(45deg, #000 0%, #1a1a1a 100%);
-  color: var(--display-color, #10b981);
-  border: 1px solid var(--display-color, #10b981);
-  border-radius: 3px;
-  text-shadow: 0 0 8px currentColor;
-  box-shadow: 
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 0 10px rgba(var(--progress-rgb, 16, 185, 129), 0.5);
-  letter-spacing: 0.5px;
-  animation: digitalFlicker 4s ease-in-out infinite;
-}
-
-@keyframes digitalFlicker {
-  0%, 96%, 100% {
-    opacity: 1;
-  }
-  98% {
-    opacity: 0.8;
-  }
-}
-
-/* Temps restant style urgence */
-.time-remaining-urgent {
-  --display-color: #ef4444;
-  --progress-rgb: 239, 68, 68;
-  animation: urgentBlink 1s ease-in-out infinite;
-}
-
-@keyframes urgentBlink {
-  0%, 50%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  25%, 75% {
-    opacity: 0.7;
-    transform: scale(0.98);
-  }
-}
-
-/* Classes de couleur dynamiques selon progression */
-.progress-green {
-  --progress-color: #10b981;
-  --progress-rgb: 16, 185, 129;
-  --display-color: #10b981;
-  --progress-glow-color: #10b981;
-}
-
-.progress-yellow {
-  --progress-color: #eab308;
-  --progress-rgb: 234, 179, 8;
-  --display-color: #eab308;
-  --progress-glow-color: #eab308;
-}
-
-.progress-orange {
-  --progress-color: #f59e0b;
-  --progress-rgb: 245, 158, 11;
-  --display-color: #f59e0b;
-  --progress-glow-color: #f59e0b;
-}
-
-.progress-red {
-  --progress-color: #ef4444;
-  --progress-rgb: 239, 68, 68;
-  --display-color: #ef4444;
-  --progress-glow-color: #ef4444;
-}
-
-.progress-dark-red {
-  --progress-color: #dc2626;
-  --progress-rgb: 220, 38, 38;
-  --display-color: #dc2626;
-  --progress-glow-color: #dc2626;
-}
-
-/* Responsive pour mobile */
-@media (max-width: 768px) {
-  .time-progress-indicator {
-    height: 3px;
-  }
-  
-  .time-digital-display {
-    font-size: 0.65rem;
-    padding: 1px 4px;
-  }
-  
-  .hour-cell.current-hour {
-    border-left-width: 2px;
-  }
-}
-
-/* Mode plein écran - indicateurs plus visibles */
-.table-fullscreen-mode .time-progress-indicator {
-  height: 6px;
-}
-
-.table-fullscreen-mode .time-digital-display {
-  font-size: 0.875rem;
-  padding: 3px 8px;
-}
-
-.table-fullscreen-mode .hour-cell.current-hour {
-  border-left-width: 4px;
-}
-
-/* ==========================================
-   PERFORMANCES FINALES HEURES POSITIVES/NÉGATIVES
-   ========================================== */
-
-/* Ligne avec performance positive (objectif atteint) */
-.hour-row-positive {
-  background: linear-gradient(90deg, 
-    rgba(16, 185, 129, 0.08) 0%, 
-    rgba(34, 197, 94, 0.05) 50%, 
-    rgba(16, 185, 129, 0.08) 100%
-  );
-  border-left: 3px solid #10b981;
-  position: relative;
-}
-
-.hour-row-positive:hover {
-  background: linear-gradient(90deg, 
-    rgba(16, 185, 129, 0.12) 0%, 
-    rgba(34, 197, 94, 0.08) 50%, 
-    rgba(16, 185, 129, 0.12) 100%
-  );
-}
-
-.hour-row-positive::before {
-  content: '✓';
-  position: absolute;
-  left: -12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  background: #10b981;
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: bold;
-  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);
-}
-
-/* Ligne avec performance négative (sous-performance) */
-.hour-row-negative {
-  background: linear-gradient(90deg, 
-    rgba(239, 68, 68, 0.08) 0%, 
-    rgba(220, 38, 38, 0.05) 50%, 
-    rgba(239, 68, 68, 0.08) 100%
-  );
-  border-left: 3px solid #ef4444;
-  position: relative;
-}
-
-.hour-row-negative:hover {
-  background: linear-gradient(90deg, 
-    rgba(239, 68, 68, 0.12) 0%, 
-    rgba(220, 38, 38, 0.08) 50%, 
-    rgba(239, 68, 68, 0.12) 100%
-  );
-}
-
-.hour-row-negative::before {
-  content: '✗';
-  position: absolute;
-  left: -12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  background: #ef4444;
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: bold;
-  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
-}
-
-/* Badge de performance dans la cellule heure */
-.hour-performance-badge {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.hour-performance-badge.positive {
-  background: rgba(16, 185, 129, 0.2);
-  color: #065f46;
-  border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.hour-performance-badge.negative {
-  background: rgba(239, 68, 68, 0.2);
-  color: #7f1d1d;
-  border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-/* Performance neutre (pas de données ou pause) */
-.hour-row-neutral {
-  background: rgba(156, 163, 175, 0.05);
-  border-left: 3px solid #9ca3af;
-}
-
-.hour-row-neutral::before {
-  content: '−';
-  position: absolute;
-  left: -12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  background: #9ca3af;
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: bold;
-  box-shadow: 0 2px 4px rgba(156, 163, 175, 0.3);
-}
-
-/* Animation pour changement de statut */
-.performance-status-change {
-  animation: performanceTransition 1s ease-out;
-}
-
-@keyframes performanceTransition {
-  0% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
-  50% {
-    transform: scale(1.02);
-    filter: brightness(1.1);
-  }
-  100% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
-}
-
-/* Priorité des statuts - l'heure courante override les performances */
-.hour-cell.current-hour.hour-row-positive {
-  border-left: 3px solid var(--progress-color, #10b981);
-}
-
-.hour-cell.current-hour.hour-row-negative {
-  border-left: 3px solid var(--progress-color, #10b981);
-}
-
-/* Responsive pour performances */
-@media (max-width: 768px) {
-  .hour-row-positive::before,
-  .hour-row-negative::before,
-  .hour-row-neutral::before {
-    left: -8px;
-    width: 12px;
-    height: 12px;
-    font-size: 8px;
-  }
-  
-  .hour-performance-badge {
-    font-size: 0.6rem;
-    padding: 1px 4px;
-    margin-left: 4px;
-  }
-}
-
-/* Mode plein écran - effets plus prononcés */
-.table-fullscreen-mode .hour-row-positive,
-.table-fullscreen-mode .hour-row-negative {
-  border-left-width: 4px;
-}
-
-.table-fullscreen-mode .hour-row-positive::before,
-.table-fullscreen-mode .hour-row-negative::before,
-.table-fullscreen-mode .hour-row-neutral::before {
-  width: 20px;
-  height: 20px;
-  font-size: 12px;
-  left: -14px;
 }

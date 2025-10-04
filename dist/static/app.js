@@ -250,64 +250,74 @@ class ProductionDashboard {
     const downtime = this.calculateDowntime(data.quantity_produced || 0);
     const isBreakTime = this.isBreakTime(data.hour);
     
+    // Calcul de performance pour couleur de ligne
+    const performance = this.calculatePerformance(data.quantity_produced || 0);
+    const performanceClass = this.getPerformanceClass(performance, isBreakTime);
+    const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
+    const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
+    
+    // Appliquer classe de performance à la ligne
+    row.className = performanceClass;
+    
     row.innerHTML = `
-      <td class="px-4 py-3 font-medium hour-cell ${isBreakTime ? 'bg-yellow-50' : ''}">${data.hour}</td>
-      <td class="px-4 py-3">
-        <span class="px-2 py-1 rounded text-xs ${data.team_number === 1 ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}">
-          Équipe ${data.team_number}
+      <td class="modern-hour-cell">${data.hour}</td>
+      <td>
+        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
+          Éq. ${data.team_number}
         </span>
       </td>
-      <td class="px-4 py-3">
+      <td>
         <input type="number" 
                value="${data.quantity_produced || 0}" 
                min="0" 
-               class="w-20 px-2 py-1 border rounded text-center font-medium production-input"
+               class="production-input"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                placeholder="0">
+        ${performanceBadge}
       </td>
-      <td class="px-4 py-3">
+      <td>
         <input type="number" 
                value="${data.quantity_compliant || 0}" 
                min="0" 
-               class="w-20 px-2 py-1 border rounded text-center text-green-600 compliant-input"
+               class="compliant-input"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                placeholder="0">
       </td>
-      <td class="px-4 py-3">
-        <span class="text-red-600 font-medium rejects-display">${(data.quantity_produced || 0) - (data.quantity_compliant || 0)}</span>
+      <td>
+        <span class="modern-rejects">${rejects}</span>
       </td>
-      <td class="px-4 py-3">
-        <span class="text-orange-600 font-medium downtime-display">${Math.round(downtime)} min</span>
+      <td>
+        <span class="font-medium text-orange-600">${Math.round(downtime)} min</span>
         ${isBreakTime ? '<i class="fas fa-coffee text-yellow-500 ml-2" title="Pause prévue"></i>' : ''}
       </td>
-      <td class="px-4 py-3 max-w-xs">
+      <td>
         <input type="text" 
                value="${data.operator_comment || ''}" 
-               class="w-full px-2 py-1 border rounded text-sm comment-input"
+               class="comment-input"
                data-field="operator_comment"
                data-id="${data.id || ''}"
                placeholder="Commentaire...">
       </td>
-      <td class="px-4 py-3 max-w-sm suggestions-cell">
+      <td class="suggestions-cell">
         <div class="suggestion-container" data-hour="${data.hour}" data-team="${data.team_number}">
           ${this.getSuggestionContent(data, downtime)}
         </div>
       </td>
-      <td class="px-4 py-3 max-w-xs line-status-cell">
+      <td class="line-status-cell">
         <div class="line-status-container" data-hour="${data.hour}" data-team="${data.team_number}">
           ${this.getLineStatusContent(data, downtime)}
         </div>
       </td>
-      <td class="px-4 py-3">
-        <div class="flex items-center gap-2">
+      <td>
+        <div class="flex items-center justify-center gap-2">
           <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
-                  class="text-green-500 hover:text-green-700 save-btn" title="Sauvegarder">
+                  class="save-btn" title="Sauvegarder">
             <i class="fas fa-save"></i>
           </button>
           <button onclick="dashboard.openChat('${data.id || ''}', '${data.hour}', ${data.team_number})" 
-                  class="text-blue-500 hover:text-blue-700 ml-2 chat-btn" title="Chat Diagnostic">
+                  class="chat-btn" title="Chat Diagnostic">
             <i class="fas fa-comments"></i>
           </button>
           <span class="save-status text-xs text-gray-500"></span>
