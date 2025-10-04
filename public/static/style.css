@@ -1,1 +1,129 @@
-h1 { font-family: Arial, Helvetica, sans-serif; }
+/* Styles personnalisés pour le tableau de production */
+
+/* Animation pour les indicateurs de sauvegarde */
+.save-status {
+  transition: all 0.3s ease;
+}
+
+/* Style pour les champs de saisie dans le tableau */
+.production-input:focus,
+.compliant-input:focus,
+.comment-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 1px #3b82f6;
+  outline: none;
+}
+
+/* Style pour les champs modifiés */
+.production-input.modified,
+.compliant-input.modified,
+.comment-input.modified {
+  border-color: #f59e0b;
+  background-color: #fef3c7;
+}
+
+/* Style pour les champs avec erreur */
+.production-input.error,
+.compliant-input.error {
+  border-color: #ef4444;
+  background-color: #fef2f2;
+}
+
+/* Animation pour les boutons de sauvegarde */
+.save-btn {
+  transition: all 0.2s ease;
+}
+
+.save-btn:hover {
+  transform: scale(1.1);
+}
+
+/* Responsive design pour les tableaux */
+@media (max-width: 768px) {
+  .production-input,
+  .compliant-input {
+    width: 60px;
+    font-size: 0.875rem;
+  }
+  
+  .comment-input {
+    font-size: 0.75rem;
+  }
+}
+
+/* Style pour les lignes de pause */
+tr[data-break="true"] {
+  background-color: #fef3c7;
+}
+
+/* Indicateurs visuels pour les performances */
+.performance-excellent {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.performance-good {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.performance-warning {
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+
+/* Animation de chargement pour les suggestions IA */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.loading {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Style pour les notifications */
+.notification {
+  animation: slideInRight 0.3s ease-out;
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Style pour les tooltips */
+[title] {
+  position: relative;
+}
+
+/* Amélioration de l'accessibilité */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Focus visible pour l'accessibilité */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}

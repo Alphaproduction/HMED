@@ -122,11 +122,26 @@ app.get('/', (c) => {
                     <tr>
                       <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Heure</th>
                       <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Équipe</th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Qté Produite</th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Qté Conforme</th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Rebuts</th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Temps d'Arrêt</th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Commentaire</th>
+                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                        <i class="fas fa-keyboard text-blue-500 mr-1"></i>
+                        Qté Produite
+                      </th>
+                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                        <i class="fas fa-keyboard text-green-500 mr-1"></i>
+                        Qté Conforme
+                      </th>
+                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                        <i class="fas fa-calculator text-red-500 mr-1"></i>
+                        Rebuts
+                      </th>
+                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                        <i class="fas fa-clock text-orange-500 mr-1"></i>
+                        Temps d'Arrêt
+                      </th>
+                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                        <i class="fas fa-keyboard text-gray-500 mr-1"></i>
+                        Commentaire
+                      </th>
                       <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
                     </tr>
                   </thead>

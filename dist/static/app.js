@@ -206,6 +206,9 @@ class ProductionDashboard {
   createTableRow(data) {
     const row = document.createElement('tr');
     row.className = 'border-b hover:bg-gray-50';
+    row.dataset.id = data.id || '';
+    row.dataset.hour = data.hour;
+    row.dataset.team = data.team_number;
     
     const downtime = this.calculateDowntime(data.quantity_produced || 0);
     const isBreakTime = this.isBreakTime(data.hour);
@@ -218,32 +221,55 @@ class ProductionDashboard {
         </span>
       </td>
       <td class="px-4 py-3">
-        <span class="font-medium">${data.quantity_produced || 0}</span>
+        <input type="number" 
+               value="${data.quantity_produced || 0}" 
+               min="0" 
+               class="w-20 px-2 py-1 border rounded text-center font-medium production-input"
+               data-field="quantity_produced"
+               data-id="${data.id || ''}"
+               placeholder="0">
       </td>
       <td class="px-4 py-3">
-        <span class="text-green-600">${data.quantity_compliant || 0}</span>
+        <input type="number" 
+               value="${data.quantity_compliant || 0}" 
+               min="0" 
+               class="w-20 px-2 py-1 border rounded text-center text-green-600 compliant-input"
+               data-field="quantity_compliant"
+               data-id="${data.id || ''}"
+               placeholder="0">
       </td>
       <td class="px-4 py-3">
-        <span class="text-red-600 font-medium">${(data.quantity_produced || 0) - (data.quantity_compliant || 0)}</span>
+        <span class="text-red-600 font-medium rejects-display">${(data.quantity_produced || 0) - (data.quantity_compliant || 0)}</span>
       </td>
       <td class="px-4 py-3">
-        <span class="text-orange-600 font-medium">${Math.round(downtime)} min</span>
+        <span class="text-orange-600 font-medium downtime-display">${Math.round(downtime)} min</span>
         ${isBreakTime ? '<i class="fas fa-coffee text-yellow-500 ml-2" title="Pause prévue"></i>' : ''}
       </td>
       <td class="px-4 py-3 max-w-xs">
-        <span class="text-sm text-gray-600 truncate">${data.operator_comment || ''}</span>
+        <input type="text" 
+               value="${data.operator_comment || ''}" 
+               class="w-full px-2 py-1 border rounded text-sm comment-input"
+               data-field="operator_comment"
+               data-id="${data.id || ''}"
+               placeholder="Commentaire...">
       </td>
       <td class="px-4 py-3">
-        <button onclick="dashboard.editRow(${data.id}, '${data.hour}', ${data.team_number}, ${data.quantity_produced || 0}, ${data.quantity_compliant || 0}, '${(data.operator_comment || '').replace(/'/g, "\\'")}')}" 
-                class="text-blue-500 hover:text-blue-700 mr-2">
-          <i class="fas fa-edit"></i>
-        </button>
-        ${downtime > 10 ? `<button onclick="dashboard.generateSuggestion(${downtime}, '${(data.operator_comment || '').replace(/'/g, "\\'")}', '${data.hour}')" 
-                class="text-purple-500 hover:text-purple-700">
-          <i class="fas fa-lightbulb"></i>
-        </button>` : ''}
+        <div class="flex items-center gap-2">
+          <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
+                  class="text-green-500 hover:text-green-700 save-btn" title="Sauvegarder">
+            <i class="fas fa-save"></i>
+          </button>
+          ${downtime > 10 ? `<button onclick="dashboard.generateSuggestion(${downtime}, '${(data.operator_comment || '').replace(/'/g, "\\'")}', '${data.hour}')" 
+                  class="text-purple-500 hover:text-purple-700" title="Suggestions IA">
+            <i class="fas fa-lightbulb"></i>
+          </button>` : ''}
+          <span class="save-status text-xs text-gray-500"></span>
+        </div>
       </td>
     `;
+    
+    // Ajouter les écouteurs d'événements pour la saisie en temps réel
+    this.addRowEventListeners(row);
     
     return row;
   }
@@ -396,28 +422,181 @@ class ProductionDashboard {
     `).join('');
   }
   
-  editRow(id, hour, team, produced, compliant, comment) {
-    this.editingId = id;
+  addRowEventListeners(row) {
+    const inputs = row.querySelectorAll('input');
     
-    document.getElementById('editQuantityProduced').value = produced;
-    document.getElementById('editQuantityCompliant').value = compliant;
-    document.getElementById('editComment').value = comment;
-    
-    this.showEditModal();
+    inputs.forEach(input => {
+      // Calcul automatique des rebuts et temps d'arrêt en temps réel
+      input.addEventListener('input', (e) => {
+        this.updateRowCalculations(row);
+        this.updateKPIsFromTable();
+        this.showSaveIndicator(row, 'modified');
+      });
+      
+      // Sauvegarde automatique après 2 secondes d'inactivité
+      let saveTimeout;
+      input.addEventListener('input', (e) => {
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(() => {
+          this.autoSaveRow(row);
+        }, 2000);
+      });
+      
+      // Validation en temps réel
+      if (input.dataset.field === 'quantity_compliant') {
+        input.addEventListener('blur', (e) => {
+          this.validateCompliantQuantity(row);
+        });
+      }
+    });
   }
   
-  async saveEdit() {
-    const produced = parseInt(document.getElementById('editQuantityProduced').value) || 0;
-    const compliant = parseInt(document.getElementById('editQuantityCompliant').value) || 0;
-    const comment = document.getElementById('editComment').value || '';
+  updateRowCalculations(row) {
+    const producedInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    const rejectsDisplay = row.querySelector('.rejects-display');
+    const downtimeDisplay = row.querySelector('.downtime-display');
+    
+    const produced = parseInt(producedInput.value) || 0;
+    const compliant = parseInt(compliantInput.value) || 0;
+    
+    // Calcul des rebuts
+    const rejects = Math.max(0, produced - compliant);
+    rejectsDisplay.textContent = rejects;
+    
+    // Calcul du temps d'arrêt
+    const downtime = this.calculateDowntime(produced);
+    downtimeDisplay.textContent = `${Math.round(downtime)} min`;
+    
+    // Mise à jour de l'indicateur couleur pour les rebuts
+    if (rejects > 0) {
+      rejectsDisplay.className = 'text-red-600 font-bold';
+    } else {
+      rejectsDisplay.className = 'text-gray-600 font-medium';
+    }
+    
+    // Mise à jour de l'indicateur couleur pour les temps d'arrêt
+    if (downtime > 30) {
+      downtimeDisplay.className = 'text-red-600 font-bold';
+    } else if (downtime > 10) {
+      downtimeDisplay.className = 'text-orange-600 font-medium';
+    } else {
+      downtimeDisplay.className = 'text-green-600 font-medium';
+    }
+  }
+  
+  validateCompliantQuantity(row) {
+    const producedInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    
+    const produced = parseInt(producedInput.value) || 0;
+    const compliant = parseInt(compliantInput.value) || 0;
     
     if (compliant > produced) {
-      alert('La quantité conforme ne peut pas être supérieure à la quantité produite.');
+      compliantInput.value = produced;
+      compliantInput.style.borderColor = '#ef4444';
+      this.showError('La quantité conforme ne peut pas être supérieure à la quantité produite.');
+      
+      // Retirer l'indicateur d'erreur après 3 secondes
+      setTimeout(() => {
+        compliantInput.style.borderColor = '';
+      }, 3000);
+      
+      // Recalculer avec la valeur corrigée
+      this.updateRowCalculations(row);
+    }
+  }
+  
+  showSaveIndicator(row, status) {
+    const indicator = row.querySelector('.save-status');
+    
+    switch(status) {
+      case 'modified':
+        indicator.textContent = '•';
+        indicator.className = 'save-status text-xs text-orange-500';
+        break;
+      case 'saving':
+        indicator.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        indicator.className = 'save-status text-xs text-blue-500';
+        break;
+      case 'saved':
+        indicator.innerHTML = '<i class="fas fa-check"></i>';
+        indicator.className = 'save-status text-xs text-green-500';
+        setTimeout(() => {
+          indicator.textContent = '';
+        }, 2000);
+        break;
+      case 'error':
+        indicator.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
+        indicator.className = 'save-status text-xs text-red-500';
+        break;
+    }
+  }
+  
+  async autoSaveRow(row) {
+    const id = row.dataset.id;
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
+    
+    if (!id) {
+      // Créer une nouvelle entrée si elle n'existe pas
+      await this.createNewEntry(row, hour, team);
+      return;
+    }
+    
+    await this.saveRowData(id, hour, team, true); // true = auto-save
+  }
+  
+  async createNewEntry(row, hour, team) {
+    try {
+      this.showSaveIndicator(row, 'saving');
+      
+      // Créer l'entrée dans la base de données
+      await fetch('/api/production/ensure', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          date: this.currentDate,
+          hour: hour,
+          team_number: parseInt(team)
+        })
+      });
+      
+      // Recharger les données pour récupérer l'ID
+      await this.loadProductionData();
+      
+    } catch (error) {
+      console.error('Erreur création entrée:', error);
+      this.showSaveIndicator(row, 'error');
+    }
+  }
+  
+  async saveRowData(id, hour, team, isAutoSave = false) {
+    const row = document.querySelector(`tr[data-id="${id}"]`) || 
+                document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    
+    if (!row) return;
+    
+    const producedInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    const commentInput = row.querySelector('[data-field="operator_comment"]');
+    
+    const produced = parseInt(producedInput.value) || 0;
+    const compliant = parseInt(compliantInput.value) || 0;
+    const comment = commentInput.value || '';
+    
+    // Validation
+    if (compliant > produced) {
+      this.validateCompliantQuantity(row);
       return;
     }
     
     try {
-      const response = await fetch(`/api/production/${this.editingId}`, {
+      this.showSaveIndicator(row, 'saving');
+      
+      const response = await fetch(`/api/production/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'
@@ -430,15 +609,63 @@ class ProductionDashboard {
       });
       
       if (response.ok) {
-        this.hideEditModal();
-        this.loadProductionData();
+        this.showSaveIndicator(row, 'saved');
+        
+        if (!isAutoSave) {
+          // Mise à jour des KPIs et graphiques
+          this.updateKPIsFromTable();
+          this.loadTopDowntimes();
+        }
+        
       } else {
         throw new Error('Erreur lors de la sauvegarde');
       }
     } catch (error) {
-      console.error('Erreur:', error);
-      alert('Erreur lors de la sauvegarde des données');
+      console.error('Erreur sauvegarde:', error);
+      this.showSaveIndicator(row, 'error');
+      
+      if (!isAutoSave) {
+        this.showError('Erreur lors de la sauvegarde des données');
+      }
     }
+  }
+  
+  updateKPIsFromTable() {
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    let totalProduced = 0;
+    let totalCompliant = 0;
+    let totalDowntime = 0;
+    
+    rows.forEach(row => {
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      
+      if (producedInput && compliantInput) {
+        const produced = parseInt(producedInput.value) || 0;
+        const compliant = parseInt(compliantInput.value) || 0;
+        
+        totalProduced += produced;
+        totalCompliant += compliant;
+        totalDowntime += this.calculateDowntime(produced);
+      }
+    });
+    
+    const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
+    const theoreticalTotal = rows.length * 60 * 40; // 40 produits/min * 60 min/heure
+    const efficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
+    
+    // Mise à jour des éléments
+    const elements = {
+      totalProduction: totalProduced.toLocaleString(),
+      conformityRate: conformityRate.toFixed(1) + '%',
+      totalDowntime: Math.round(totalDowntime) + ' min',
+      efficiency: efficiency.toFixed(1) + '%'
+    };
+    
+    Object.entries(elements).forEach(([id, value]) => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = value;
+    });
   }
   
   async generateSuggestion(downtimeMinutes, comment, hour) {
