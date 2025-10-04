@@ -76,6 +76,31 @@
     font-size: 9px;
     padding: 4px;
   }
+  
+  /* Correction alignement colonnes H et Eq pour petits écrans */
+  table th:nth-child(1),
+  table th:nth-child(2) {
+    padding-left: 0.5rem;
+    padding-right: 0.25rem;
+    min-width: 45px;
+    font-size: 0.75rem;
+  }
+  
+  table td:nth-child(1),
+  table td:nth-child(2) {
+    padding-left: 0.5rem;
+    padding-right: 0.25rem;
+  }
+  
+  .hour-cell {
+    min-width: 40px;
+    font-size: 0.75rem;
+  }
+  
+  table td:nth-child(2) span {
+    font-size: 0.625rem;
+    padding: 0.125rem 0.25rem;
+  }
 }
 
 /* Animation pour les boutons de sauvegarde */
@@ -85,6 +110,44 @@
 
 .save-btn:hover {
   transform: scale(1.1);
+}
+
+/* Amélioration de l'alignement du tableau sur mobile */
+@media (max-width: 768px) {
+  .overflow-x-auto {
+    position: relative;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+    min-width: 100%;
+  }
+  
+  table thead th {
+    position: sticky;
+    top: 0;
+    background: #f9fafb;
+    z-index: 10;
+    border-bottom: 2px solid #e5e7eb;
+  }
+  
+  /* Largeurs fixes pour éviter le décalage */
+  table th:nth-child(1) { width: 60px; }      /* Heure */
+  table th:nth-child(2) { width: 70px; }      /* Équipe */
+  table th:nth-child(3) { width: 80px; }      /* Prod */
+  table th:nth-child(4) { width: 80px; }      /* Conf */
+  table th:nth-child(5) { width: 60px; }      /* Rebuts */
+  table th:nth-child(6) { width: 80px; }      /* Temps */
+  
+  table td:nth-child(1) { width: 60px; }      /* Heure */
+  table td:nth-child(2) { width: 70px; }      /* Équipe */
+  table td:nth-child(3) { width: 80px; }      /* Prod */
+  table td:nth-child(4) { width: 80px; }      /* Conf */
+  table td:nth-child(5) { width: 60px; }      /* Rebuts */
+  table td:nth-child(6) { width: 80px; }      /* Temps */
 }
 
 /* Responsive design pour les tableaux */
@@ -97,6 +160,36 @@
   
   .comment-input {
     font-size: 0.75rem;
+  }
+  
+  /* Correction alignement colonnes H et Eq sur mobile */
+  table th:nth-child(1),
+  table th:nth-child(2) {
+    padding-left: 0.75rem;
+    padding-right: 0.5rem;
+    min-width: 60px;
+    text-align: center;
+  }
+  
+  table td:nth-child(1),
+  table td:nth-child(2) {
+    padding-left: 0.75rem;
+    padding-right: 0.5rem;
+    text-align: center;
+  }
+  
+  /* Ajustement spécifique pour la colonne Heure */
+  .hour-cell {
+    font-weight: 600;
+    min-width: 50px;
+    font-size: 0.875rem;
+  }
+  
+  /* Ajustement spécifique pour la colonne Équipe */
+  table td:nth-child(2) span {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    white-space: nowrap;
   }
 }
 
