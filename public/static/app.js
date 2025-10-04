@@ -30,6 +30,10 @@ class ProductionDashboard {
     this.currentHourCell = null;
     this.lastUpdateTime = null;
     
+    // Variables performance heures positives/négatives
+    this.hourlyPerformances = new Map();
+    this.theoreticalHourlyTarget = 40 * 60; // 40 produits/min * 60 min = 2400 produits/heure
+    
     this.init();
   }
   
@@ -176,6 +180,7 @@ class ProductionDashboard {
         // Actualiser l'état global après chargement des données
         setTimeout(() => {
           this.updateGlobalLineStatus();
+          this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
         }, 100);
       }
     } catch (error) {
@@ -526,6 +531,9 @@ class ProductionDashboard {
         this.updateKPIsFromTable();
         this.showSaveIndicator(row, 'modified');
         
+        // Mettre à jour les performances en temps réel
+        this.onDataChanged();
+        
         // Actualisation différée du graphique pour éviter trop de calculs
         clearTimeout(this.realtimeChartTimeout);
         this.realtimeChartTimeout = setTimeout(() => {
@@ -756,6 +764,9 @@ class ProductionDashboard {
         // ACTUALISATION AUTOMATIQUE : Toujours mettre à jour après sauvegarde
         this.updateKPIsFromTable();
         this.loadTopDowntimes();
+        
+        // Mettre à jour les performances horaires après sauvegarde
+        this.onDataChanged();
         
         // Actualiser le graphique après un délai pour éviter trop de requêtes
         clearTimeout(this.chartUpdateTimeout);
@@ -2358,10 +2369,205 @@ class ProductionDashboard {
     demonstrate();
   }
 
+  // ==========================================
+  //    PERFORMANCES HEURES POSITIVES/NÉGATIVES
+  // ==========================================
+
+  // Calculer et appliquer les performances horaires
+  updateHourlyPerformances() {
+    const tableRows = document.querySelectorAll('#productionTableBody tr[data-hour]');
+    
+    tableRows.forEach(row => {
+      const hourData = this.extractRowData(row);
+      if (hourData) {
+        const performance = this.calculateHourPerformance(hourData);
+        this.applyPerformanceStatus(row, performance, hourData);
+      }
+    });
+  }
+
+  // Extraire les données d'une ligne
+  extractRowData(row) {
+    const hour = row.getAttribute('data-hour');
+    const team = row.getAttribute('data-team');
+    
+    // Récupérer les inputs de la ligne
+    const quantityInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    const commentInput = row.querySelector('[data-field="operator_comment"]');
+    
+    if (!quantityInput || !compliantInput) return null;
+    
+    const quantityProduced = parseInt(quantityInput.value) || 0;
+    const quantityCompliant = parseInt(compliantInput.value) || 0;
+    const operatorComment = commentInput ? commentInput.value.trim() : '';
+    
+    return {
+      hour,
+      team,
+      quantityProduced,
+      quantityCompliant,
+      operatorComment,
+      hasData: quantityProduced > 0 || operatorComment.length > 0
+    };
+  }
+
+  // Calculer la performance d'une heure
+  calculateHourPerformance(hourData) {
+    // Si pas de données, c'est neutre
+    if (!hourData.hasData) {
+      return {
+        status: 'neutral',
+        percentage: 0,
+        target: this.theoreticalHourlyTarget,
+        actual: 0,
+        difference: 0
+      };
+    }
+
+    // Vérifier si c'est une pause (commentaires spécifiques)
+    const comment = hourData.operatorComment.toLowerCase();
+    const isBreak = comment.includes('pause') || comment.includes('repos') || 
+                   comment.includes('déjeuner') || comment.includes('break');
+    
+    if (isBreak) {
+      return {
+        status: 'neutral', 
+        percentage: 0,
+        target: 0,
+        actual: hourData.quantityProduced,
+        difference: 0,
+        isBreak: true
+      };
+    }
+
+    // Calculer la performance par rapport à l'objectif
+    const actual = hourData.quantityProduced;
+    const target = this.theoreticalHourlyTarget;
+    const percentage = (actual / target) * 100;
+    const difference = actual - target;
+
+    // Déterminer le statut
+    let status = 'neutral';
+    if (actual >= target * 0.8) { // 80% ou plus = positif
+      status = 'positive';
+    } else if (actual > 0) { // Entre 1% et 79% = négatif
+      status = 'negative';  
+    }
+
+    return {
+      status,
+      percentage: Math.round(percentage),
+      target,
+      actual,
+      difference,
+      efficiency: Math.min(percentage, 150) // Limiter à 150% pour l'affichage
+    };
+  }
+
+  // Appliquer le statut visuel de performance
+  applyPerformanceStatus(row, performance, hourData) {
+    // Retirer les anciennes classes
+    row.classList.remove('hour-row-positive', 'hour-row-negative', 'hour-row-neutral', 'performance-status-change');
+    
+    // Retirer les anciens badges
+    const existingBadge = row.querySelector('.hour-performance-badge');
+    if (existingBadge) {
+      existingBadge.remove();
+    }
+
+    // Ne pas appliquer le statut si c'est l'heure courante (indicateur temps prioritaire)
+    const isCurrentHour = row.classList.contains('current-hour');
+    
+    // Appliquer la nouvelle classe selon la performance
+    const newClass = `hour-row-${performance.status}`;
+    row.classList.add(newClass);
+    
+    // Animation de transition
+    row.classList.add('performance-status-change');
+    setTimeout(() => {
+      row.classList.remove('performance-status-change');
+    }, 1000);
+
+    // Ajouter le badge de performance dans la cellule heure
+    if (performance.status !== 'neutral' && hourData.hasData) {
+      this.addPerformanceBadge(row, performance);
+    }
+
+    // Stocker la performance pour référence
+    this.hourlyPerformances.set(hourData.hour, performance);
+  }
+
+  // Ajouter un badge de performance dans la cellule heure
+  addPerformanceBadge(row, performance) {
+    const hourCell = row.querySelector('.hour-cell');
+    if (!hourCell) return;
+
+    const badge = document.createElement('span');
+    badge.className = `hour-performance-badge ${performance.status}`;
+    
+    if (performance.status === 'positive') {
+      badge.textContent = `+${performance.percentage}%`;
+      badge.title = `Performance: ${performance.actual}/${performance.target} (+${performance.difference})`;
+    } else if (performance.status === 'negative') {
+      badge.textContent = `${performance.percentage}%`;
+      badge.title = `Performance: ${performance.actual}/${performance.target} (${performance.difference})`;
+    }
+
+    hourCell.appendChild(badge);
+  }
+
+  // Méthode appelée quand les données changent
+  onDataChanged() {
+    // Mettre à jour les performances avec un léger délai pour la saisie
+    clearTimeout(this.performanceUpdateTimeout);
+    this.performanceUpdateTimeout = setTimeout(() => {
+      this.updateHourlyPerformances();
+    }, 500);
+  }
+
+  // Override de la méthode deactivateHour pour préserver les performances
+  deactivateHour(cell) {
+    cell.classList.remove('current-hour', 'progress-green', 'progress-yellow', 'progress-orange', 'progress-red', 'progress-dark-red');
+    
+    // NE PAS retirer les classes de performance (hour-row-positive/negative/neutral)
+    
+    // Retirer seulement l'indicateur de progression
+    const progressContainer = cell.querySelector('.time-progress-container');
+    if (progressContainer) {
+      progressContainer.remove();
+    }
+  }
+
+  // Obtenir un résumé des performances globales
+  getPerformanceSummary() {
+    const performances = Array.from(this.hourlyPerformances.values());
+    const positive = performances.filter(p => p.status === 'positive').length;
+    const negative = performances.filter(p => p.status === 'negative').length;
+    const neutral = performances.filter(p => p.status === 'neutral').length;
+    
+    const totalProduced = performances.reduce((sum, p) => sum + p.actual, 0);
+    const totalTarget = performances.filter(p => !p.isBreak).length * this.theoreticalHourlyTarget;
+    const globalEfficiency = totalTarget > 0 ? (totalProduced / totalTarget) * 100 : 0;
+
+    return {
+      positive,
+      negative, 
+      neutral,
+      totalProduced,
+      totalTarget,
+      globalEfficiency: Math.round(globalEfficiency)
+    };
+  }
+
   // Nettoyer les intervalles quand nécessaire
   destroy() {
     if (this.timeProgressInterval) {
       clearInterval(this.timeProgressInterval);
+    }
+    
+    if (this.performanceUpdateTimeout) {
+      clearTimeout(this.performanceUpdateTimeout);
     }
   }
 
@@ -2647,3 +2853,5 @@ window.dashboard = dashboard;
 // Fonctions de test disponibles dans la console
 window.testTimeProgress = (hour, minute) => dashboard?.debugTimeProgress(hour, minute);
 window.demoTimeProgress = () => dashboard?.demonstrateTimeProgress();
+window.updatePerformances = () => dashboard?.updateHourlyPerformances();
+window.getPerformanceSummary = () => dashboard?.getPerformanceSummary();

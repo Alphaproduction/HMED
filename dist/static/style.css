@@ -849,3 +849,194 @@ select:focus-visible {
 .table-fullscreen-mode .hour-cell.current-hour {
   border-left-width: 4px;
 }
+
+/* ==========================================
+   PERFORMANCES FINALES HEURES POSITIVES/NÉGATIVES
+   ========================================== */
+
+/* Ligne avec performance positive (objectif atteint) */
+.hour-row-positive {
+  background: linear-gradient(90deg, 
+    rgba(16, 185, 129, 0.08) 0%, 
+    rgba(34, 197, 94, 0.05) 50%, 
+    rgba(16, 185, 129, 0.08) 100%
+  );
+  border-left: 3px solid #10b981;
+  position: relative;
+}
+
+.hour-row-positive:hover {
+  background: linear-gradient(90deg, 
+    rgba(16, 185, 129, 0.12) 0%, 
+    rgba(34, 197, 94, 0.08) 50%, 
+    rgba(16, 185, 129, 0.12) 100%
+  );
+}
+
+.hour-row-positive::before {
+  content: '✓';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  background: #10b981;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: bold;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);
+}
+
+/* Ligne avec performance négative (sous-performance) */
+.hour-row-negative {
+  background: linear-gradient(90deg, 
+    rgba(239, 68, 68, 0.08) 0%, 
+    rgba(220, 38, 38, 0.05) 50%, 
+    rgba(239, 68, 68, 0.08) 100%
+  );
+  border-left: 3px solid #ef4444;
+  position: relative;
+}
+
+.hour-row-negative:hover {
+  background: linear-gradient(90deg, 
+    rgba(239, 68, 68, 0.12) 0%, 
+    rgba(220, 38, 38, 0.08) 50%, 
+    rgba(239, 68, 68, 0.12) 100%
+  );
+}
+
+.hour-row-negative::before {
+  content: '✗';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  background: #ef4444;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: bold;
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
+}
+
+/* Badge de performance dans la cellule heure */
+.hour-performance-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.hour-performance-badge.positive {
+  background: rgba(16, 185, 129, 0.2);
+  color: #065f46;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.hour-performance-badge.negative {
+  background: rgba(239, 68, 68, 0.2);
+  color: #7f1d1d;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+/* Performance neutre (pas de données ou pause) */
+.hour-row-neutral {
+  background: rgba(156, 163, 175, 0.05);
+  border-left: 3px solid #9ca3af;
+}
+
+.hour-row-neutral::before {
+  content: '−';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  background: #9ca3af;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: bold;
+  box-shadow: 0 2px 4px rgba(156, 163, 175, 0.3);
+}
+
+/* Animation pour changement de statut */
+.performance-status-change {
+  animation: performanceTransition 1s ease-out;
+}
+
+@keyframes performanceTransition {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.02);
+    filter: brightness(1.1);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+/* Priorité des statuts - l'heure courante override les performances */
+.hour-cell.current-hour.hour-row-positive {
+  border-left: 3px solid var(--progress-color, #10b981);
+}
+
+.hour-cell.current-hour.hour-row-negative {
+  border-left: 3px solid var(--progress-color, #10b981);
+}
+
+/* Responsive pour performances */
+@media (max-width: 768px) {
+  .hour-row-positive::before,
+  .hour-row-negative::before,
+  .hour-row-neutral::before {
+    left: -8px;
+    width: 12px;
+    height: 12px;
+    font-size: 8px;
+  }
+  
+  .hour-performance-badge {
+    font-size: 0.6rem;
+    padding: 1px 4px;
+    margin-left: 4px;
+  }
+}
+
+/* Mode plein écran - effets plus prononcés */
+.table-fullscreen-mode .hour-row-positive,
+.table-fullscreen-mode .hour-row-negative {
+  border-left-width: 4px;
+}
+
+.table-fullscreen-mode .hour-row-positive::before,
+.table-fullscreen-mode .hour-row-negative::before,
+.table-fullscreen-mode .hour-row-neutral::before {
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+  left: -14px;
+}
