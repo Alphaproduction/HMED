@@ -361,26 +361,50 @@ app.get('/api/top-downtimes/:date', async (c) => {
   })
 })
 
-// Générer des suggestions IA
+// Générer des suggestions IA pour les arrêts
 app.post('/api/ai-suggestions', async (c) => {
   const { AI, DB } = c.env
-  const { downtime_minutes, comment, context } = await c.req.json()
+  const { downtime_minutes, comment, context, hour } = await c.req.json()
+  
+  // Calculer l'heure de fin estimée
+  const startTime = hour || '00:00'
+  const [hours, minutes] = startTime.split(':').map(Number)
+  const endMinutes = minutes + Math.round(downtime_minutes)
+  const endHours = hours + Math.floor(endMinutes / 60)
+  const finalMinutes = endMinutes % 60
+  const endTime = `${String(endHours).padStart(2, '0')}:${String(finalMinutes).padStart(2, '0')}`
   
   const prompt = `
-En tant qu'expert en production cosmétique, analysez cette situation d'arrêt de production :
+Vous êtes un expert en production cosmétique (crèmes, lotions, parfums). 
+Analysez cet arrêt de production et fournissez une réponse structurée EXACTEMENT dans ce format :
+
+ARRÊT : ${Math.round(downtime_minutes)} minutes (${startTime}–${endTime})
+Commentaire opérateur : "${comment || 'Aucun commentaire'}"
+
+Générez une analyse complète avec :
+
+• CAUSE PROBABLE : [Une cause spécifique liée à la production cosmétique - machine de remplissage, mélangeur, bouchage buse, attente matière première, réglage température, problème viscosité, changement de lot, nettoyage CIP, contrôle qualité, maintenance préventive, etc.]
+
+• SOLUTION CORRECTIVE : [Action technique précise pour résoudre le problème - vérifier buse et nettoyer, purger la ligne, ajuster température, contrôler viscosité, relancer mélangeur, etc.]
+
+• ACTION RAPIDE OPÉRATEUR : [Ce que l'opérateur doit faire immédiatement - appeler technicien, purger ligne, vérifier paramètres, prévenir magasinier, arrêter production, contrôler qualité, etc.]
+
+Basez-vous sur ces causes fréquentes en cosmétique :
+- Bouchage machines de remplissage (buses, conduites)
+- Problèmes de viscosité/température des formules
+- Attente matières premières ou emballages
+- Réglages machines (capots, débits, pressions)
+- Changements de lots/formules
+- Nettoyages CIP (Cleaning In Place)
+- Contrôles qualité (pH, densité, aspect)
+- Maintenance préventive
+- Problèmes étiquetage/conditionnement
 
 Temps d'arrêt : ${downtime_minutes} minutes
-Commentaire opérateur : ${comment}
-Contexte : ${context}
+Commentaire : ${comment}
+Heure : ${startTime}
 
-Cadence théorique : 40 produits/minute
-
-Fournissez :
-1. La cause probable de l'arrêt (en 1-2 phrases)
-2. Une action corrective recommandée (en 1-2 phrases)
-3. Une mesure préventive pour éviter la récurrence (en 1-2 phrases)
-
-Répondez en français, de manière concise et pratique.
+Répondez en français, soyez concret et spécifique à l'industrie cosmétique.
 `
 
   try {
@@ -390,7 +414,10 @@ Répondez en français, de manière concise et pratique.
     
     return c.json({
       success: true,
-      suggestion: response.response
+      suggestion: response.response,
+      duration: Math.round(downtime_minutes),
+      timeRange: `${startTime}–${endTime}`,
+      operatorComment: comment || 'Aucun commentaire'
     })
   } catch (error) {
     return c.json({
@@ -398,6 +425,77 @@ Répondez en français, de manière concise et pratique.
       error: 'Erreur lors de la génération de suggestions'
     }, 500)
   }
+})
+
+// Obtenir des suggestions pré-définies basées sur des patterns courants
+app.get('/api/suggestions-library', async (c) => {
+  const suggestions = [
+    {
+      pattern: 'machine|remplissage|bouchage|buse',
+      cause: 'Bouchage de la machine de remplissage',
+      solution: 'Vérifier buse et nettoyer immédiatement',
+      action: 'Purger la ligne avant redémarrage'
+    },
+    {
+      pattern: 'matière|attente|stock|approvisionnement',
+      cause: 'Attente matière première',
+      solution: 'Améliorer coordination logistique',
+      action: 'Prévenir magasinier avant fin du lot'
+    },
+    {
+      pattern: 'réglage|capot|paramètre|machine',
+      cause: 'Réglage capot machine',
+      solution: 'Standardiser réglages + check-list',
+      action: 'Appeler régleur immédiatement'
+    },
+    {
+      pattern: 'température|chauffage|refroidissement',
+      cause: 'Problème de température du mélange',
+      solution: 'Contrôler système de régulation thermique',
+      action: 'Vérifier consigne température et ajuster'
+    },
+    {
+      pattern: 'viscosité|épaisseur|fluidité',
+      cause: 'Viscosité incorrente du produit',
+      solution: 'Analyser formulation et ajuster épaississant',
+      action: 'Stopper remplissage et contrôler viscosité'
+    },
+    {
+      pattern: 'changement|lot|formule|produit',
+      cause: 'Changement de lot/formule',
+      solution: 'Optimiser procédure de changement de lot',
+      action: 'Nettoyer ligne et vérifier paramètres'
+    },
+    {
+      pattern: 'nettoyage|cip|lavage|hygiène',
+      cause: 'Nettoyage CIP programmé',
+      solution: 'Optimiser planning des nettoyages',
+      action: 'Vérifier cycle CIP et valider propreté'
+    },
+    {
+      pattern: 'qualité|contrôle|ph|densité',
+      cause: 'Contrôle qualité non conforme',
+      solution: 'Renforcer contrôles en cours de production',
+      action: 'Refaire analyse et ajuster si nécessaire'
+    },
+    {
+      pattern: 'maintenance|panne|réparation',
+      cause: 'Maintenance préventive',
+      solution: 'Planifier maintenance hors production',
+      action: 'Appeler technicien maintenance'
+    },
+    {
+      pattern: 'étiquetage|emballage|conditionnement',
+      cause: 'Problème ligne de conditionnement',
+      solution: 'Vérifier réglages étiqueteuse/boucheuse',
+      action: 'Contrôler alignement et qualité étiquettes'
+    }
+  ]
+  
+  return c.json({
+    success: true,
+    suggestions: suggestions
+  })
 })
 
 // Configuration des équipes

@@ -1,0 +1,214 @@
+{
+  "cosmetic_production_issues": {
+    "filling_machine_blockage": {
+      "keywords": ["machine", "remplissage", "bouchage", "buse", "conduite", "débit"],
+      "causes": [
+        "Cristallisation du produit dans les conduites",
+        "Particules étrangères dans le mélange",
+        "Viscosité trop élevée du produit",
+        "Usure des buses de remplissage"
+      ],
+      "solutions": [
+        "Purger les conduites avec solvant adapté",
+        "Vérifier et nettoyer les filtres en ligne",
+        "Ajuster température pour réduire viscosité",
+        "Remplacer buses usées"
+      ],
+      "quick_actions": [
+        "Stopper remplissage immédiatement",
+        "Purger la ligne avant redémarrage",
+        "Vérifier pression et débit",
+        "Appeler technicien si blocage persiste"
+      ]
+    },
+    "raw_material_shortage": {
+      "keywords": ["matière", "attente", "stock", "approvisionnement", "rupture", "commande"],
+      "causes": [
+        "Retard livraison fournisseur",
+        "Erreur de planification des approvisionnements",
+        "Consommation supérieure aux prévisions",
+        "Problème qualité du lot précédent"
+      ],
+      "solutions": [
+        "Améliorer communication avec achats",
+        "Mettre en place stock de sécurité",
+        "Diversifier les fournisseurs",
+        "Optimiser planning de production"
+      ],
+      "quick_actions": [
+        "Prévenir magasinier immédiatement",
+        "Vérifier stock alternatif",
+        "Contacter fournisseur d'urgence",
+        "Programmer production alternative"
+      ]
+    },
+    "machine_adjustment": {
+      "keywords": ["réglage", "capot", "paramètre", "machine", "ajustement", "calibrage"],
+      "causes": [
+        "Changement de format/produit",
+        "Dérive des paramètres machine",
+        "Usure mécanique des composants",
+        "Formation insuffisante opérateur"
+      ],
+      "solutions": [
+        "Créer check-list de réglages",
+        "Formation approfondie équipes",
+        "Maintenance préventive renforcée",
+        "Standardisation des procédures"
+      ],
+      "quick_actions": [
+        "Appeler régleur/technicien",
+        "Vérifier fiches de réglage",
+        "Noter paramètres actuels",
+        "Tester avant relance production"
+      ]
+    },
+    "temperature_control": {
+      "keywords": ["température", "chauffage", "refroidissement", "thermique", "régulation"],
+      "causes": [
+        "Défaillance sonde de température",
+        "Problème système de régulation",
+        "Encrassement échangeur thermique",
+        "Consigne incorrecte"
+      ],
+      "solutions": [
+        "Vérifier étalonnage sondes",
+        "Nettoyer échangeurs thermiques",
+        "Contrôler système de régulation",
+        "Valider consignes produit"
+      ],
+      "quick_actions": [
+        "Vérifier consigne température",
+        "Contrôler sondes et affichages",
+        "Ajuster manuellement si possible",
+        "Appeler maintenance thermique"
+      ]
+    },
+    "viscosity_problem": {
+      "keywords": ["viscosité", "épaisseur", "fluidité", "consistance", "rhéologie"],
+      "causes": [
+        "Température inadéquate du mélange",
+        "Dosage incorrect des épaississants",
+        "Temps de mélange insuffisant",
+        "Qualité matières premières variable"
+      ],
+      "solutions": [
+        "Optimiser profil température",
+        "Ajuster formulation épaississants",
+        "Prolonger phase de mélange",
+        "Contrôler qualité MP entrantes"
+      ],
+      "quick_actions": [
+        "Stopper remplissage immédiatement",
+        "Mesurer viscosité du lot",
+        "Ajuster température si possible",
+        "Prélever échantillon pour analyse"
+      ]
+    },
+    "batch_changeover": {
+      "keywords": ["changement", "lot", "formule", "produit", "nettoyage", "rinçage"],
+      "causes": [
+        "Procédure de nettoyage longue",
+        "Incompatibilité entre produits",
+        "Formation équipe insuffisante",
+        "Manque d'organisation"
+      ],
+      "solutions": [
+        "Optimiser séquences de production",
+        "Améliorer procédures nettoyage",
+        "Former équipes aux changements",
+        "Planifier changements groupés"
+      ],
+      "quick_actions": [
+        "Vérifier procédure de nettoyage",
+        "Contrôler propreté équipements",
+        "Valider paramètres nouveau produit",
+        "Effectuer test de démarrage"
+      ]
+    },
+    "cip_cleaning": {
+      "keywords": ["nettoyage", "cip", "lavage", "hygiène", "désinfection", "rinçage"],
+      "causes": [
+        "Cycle de nettoyage programmé",
+        "Contamination détectée",
+        "Maintenance hygiénique requise",
+        "Changement de formule"
+      ],
+      "solutions": [
+        "Optimiser planning nettoyages",
+        "Réduire durée cycles CIP",
+        "Améliorer efficacité produits",
+        "Programmer hors production"
+      ],
+      "quick_actions": [
+        "Vérifier progression cycle CIP",
+        "Contrôler qualité du nettoyage",
+        "Valider paramètres cycles",
+        "Préparer redémarrage production"
+      ]
+    },
+    "quality_control": {
+      "keywords": ["qualité", "contrôle", "ph", "densité", "aspect", "conformité"],
+      "causes": [
+        "Dérive paramètres de fabrication",
+        "Problème matières premières",
+        "Contamination du produit",
+        "Erreur de formulation"
+      ],
+      "solutions": [
+        "Renforcer contrôles en continu",
+        "Améliorer traçabilité MP",
+        "Former équipes au contrôle",
+        "Standardiser méthodes d'analyse"
+      ],
+      "quick_actions": [
+        "Isoler lot non conforme",
+        "Refaire analyses de contrôle",
+        "Identifier cause de dérive",
+        "Ajuster paramètres si possible"
+      ]
+    },
+    "preventive_maintenance": {
+      "keywords": ["maintenance", "panne", "réparation", "entretien", "préventif"],
+      "causes": [
+        "Maintenance programmée",
+        "Usure normale des équipements",
+        "Détection anomalie précoce",
+        "Respect planning maintenance"
+      ],
+      "solutions": [
+        "Optimiser planning maintenance",
+        "Réduire durée interventions",
+        "Améliorer disponibilité pièces",
+        "Former équipes maintenance"
+      ],
+      "quick_actions": [
+        "Sécuriser zone d'intervention",
+        "Préparer outils nécessaires",
+        "Coordonner avec maintenance",
+        "Planifier redémarrage"
+      ]
+    },
+    "packaging_line": {
+      "keywords": ["étiquetage", "emballage", "conditionnement", "bouchage", "capsulage"],
+      "causes": [
+        "Dérèglement étiqueteuse",
+        "Problème alimentation emballages",
+        "Défaut qualité étiquettes",
+        "Usure outils de bouchage"
+      ],
+      "solutions": [
+        "Ajuster guides et butées",
+        "Contrôler qualité emballages",
+        "Vérifier alignements machine",
+        "Remplacer outils usés"
+      ],
+      "quick_actions": [
+        "Vérifier alignement étiquettes",
+        "Contrôler serrage bouchons",
+        "Ajuster guides produits",
+        "Appeler technicien conditionnement"
+      ]
+    }
+  }
+}
