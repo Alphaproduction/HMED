@@ -242,8 +242,15 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 4 octobre 2025 (Version Finale Complète)
+- **Dernière mise à jour** : 4 octobre 2025 (Corrections Alignement Mobile)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
+
+### 📱 **Correctifs d'Alignement Mobile** ⭐ *NOUVELLE CORRECTION*
+- **✅ Colonnes H et Eq corrigées** : Alignement parfait headers/données sur mobile
+- **📏 Largeurs fixes** : H (60px), Eq (70px) pour éviter décalage
+- **🎯 Position sticky** : En-têtes toujours visibles avec bordures
+- **📱 Responsive optimisé** : Ajustements spécifiques 768px et 480px
+- **⚡ Tables stabilisées** : Plus de glissement horizontal intempestif
 
 ## ✨ Avantages du Tableau Vierge
 

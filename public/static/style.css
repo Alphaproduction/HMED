@@ -1,32 +1,339 @@
-/* Styles personnalisés pour le tableau de production */
+/* =================================================================== */
+/* SYSTÈME MODERNE - TABLEAU DE PRODUCTION COSMÉTIQUE */
+/* Design responsive, professionnel et couleurs adoucies */
+/* =================================================================== */
+
+/* BANDEAU FIXE MODE PLEIN ÉCRAN */
+.fullscreen-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+  color: white;
+  padding: 12px 20px;
+  font-weight: 600;
+  font-size: 18px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  border-bottom: 3px solid #60a5fa;
+}
+
+.fullscreen-header i {
+  margin-right: 8px;
+  color: #93c5fd;
+}
+
+/* CONTAINER PRINCIPAL RESPONSIVE */
+.modern-table-container {
+  margin-top: 70px; /* Espace pour le bandeau fixe */
+  padding: 20px;
+  min-height: calc(100vh - 70px);
+  background: linear-gradient(145deg, #f8fafc 0%, #e2e8f0 100%);
+}
+
+/* RESPONSIVE AUTOMATIQUE */
+@media (orientation: portrait) {
+  /* MODE 9:16 - MOBILE PORTRAIT */
+  .modern-table-container {
+    padding: 12px 8px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 768px) {
+  /* MODE 16:9 - DESKTOP PAYSAGE */
+  .modern-table-container {
+    padding: 24px;
+    max-width: 1400px;
+    margin: 70px auto 0;
+  }
+}
 
 /* Animation pour les indicateurs de sauvegarde */
 .save-status {
   transition: all 0.3s ease;
 }
 
-/* Style pour les champs de saisie dans le tableau */
+/* ============================================== */
+/* TABLEAU MODERNE - DESIGN PRINCIPAL */
+/* ============================================== */
+
+/* TABLE WRAPPER MODERNE */
+.modern-table-wrapper {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -1px rgba(0, 0, 0, 0.06),
+    0 0 0 1px rgba(148, 163, 184, 0.1);
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+/* TABLE PRINCIPALE */
+.modern-production-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* HEADERS MODERNES */
+.modern-production-table thead th {
+  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  color: #475569;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 16px 12px;
+  text-align: center;
+  border-bottom: 2px solid #cbd5e1;
+  border-right: 1px solid #e2e8f0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.modern-production-table thead th:last-child {
+  border-right: none;
+}
+
+.modern-production-table thead th i {
+  margin-right: 6px;
+  opacity: 0.8;
+}
+
+/* CELLULES BODY MODERNES */
+.modern-production-table tbody td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  border-right: 1px solid #f1f5f9;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.modern-production-table tbody td:last-child {
+  border-right: none;
+}
+
+/* ESPACEMENT VERTICAL UNIFORME */
+.modern-production-table tbody tr {
+  height: 60px;
+  transition: all 0.2s ease;
+}
+
+.modern-production-table tbody tr:hover {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* BORDURES ARRONDIES POUR PREMIÈRE ET DERNIÈRE LIGNE */
+.modern-production-table tbody tr:first-child td:first-child {
+  border-top-left-radius: 0;
+}
+
+.modern-production-table tbody tr:first-child td:last-child {
+  border-top-right-radius: 0;
+}
+
+.modern-production-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 12px;
+}
+
+.modern-production-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 12px;
+}
+
+.modern-production-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ============================================== */
+/* CHAMPS DE SAISIE UNIFORMES */
+/* ============================================== */
+
+/* INPUTS MODERNES UNIFORMES */
+.modern-input, 
+.production-input, 
+.compliant-input {
+  width: 80px !important;
+  height: 36px;
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  background: white;
+  color: #374151;
+  transition: all 0.2s ease;
+  padding: 0 8px;
+}
+
+.modern-input:focus,
 .production-input:focus,
-.compliant-input:focus,
+.compliant-input:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.1);
+  outline: none;
+  transform: scale(1.02);
+}
+
+/* COULEURS ADOUCIES MODERNES */
+.production-input {
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.compliant-input {
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.comment-input {
+  width: 100% !important;
+  height: 36px;
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 13px;
+  background: white;
+  transition: all 0.2s ease;
+}
+
 .comment-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 1px #3b82f6;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.1);
   outline: none;
 }
 
-/* Style pour les champs modifiés */
+/* ÉTATS MODIFIÉS ET ERREURS */
 .production-input.modified,
 .compliant-input.modified,
 .comment-input.modified {
-  border-color: #f59e0b;
-  background-color: #fef3c7;
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  animation: pulse-modified 2s infinite;
 }
 
-/* Style pour les champs avec erreur */
 .production-input.error,
 .compliant-input.error {
-  border-color: #ef4444;
-  background-color: #fef2f2;
+  border-color: #f87171;
+  background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
+  animation: pulse-error 2s infinite;
+}
+
+@keyframes pulse-modified {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.2); }
+  50% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.3); }
+}
+
+@keyframes pulse-error {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.2); }
+  50% { box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.3); }
+}
+
+/* ============================================== */
+/* SYSTÈME DE PERFORMANCE AUTOMATIQUE */
+/* ============================================== */
+
+/* PERFORMANCES COLORÉES AUTOMATIQUES */
+.performance-excellent {
+  /* Performance > 80% */
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%) !important;
+  border-left: 4px solid #10b981 !important;
+}
+
+.performance-good {
+  /* Performance 50-80% */
+  background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%) !important;
+  border-left: 4px solid #f97316 !important;
+}
+
+.performance-poor {
+  /* Performance < 50% */
+  background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%) !important;
+  border-left: 4px solid #ef4444 !important;
+}
+
+.performance-neutral {
+  /* Pauses, repos ou pas de données */
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%) !important;
+  border-left: 4px solid #9ca3af !important;
+}
+
+/* BADGES DE PERFORMANCE */
+.performance-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+.performance-badge.excellent {
+  background: #10b981;
+  color: white;
+}
+
+.performance-badge.good {
+  background: #f97316;
+  color: white;
+}
+
+.performance-badge.poor {
+  background: #ef4444;
+  color: white;
+}
+
+.performance-badge.neutral {
+  background: #9ca3af;
+  color: white;
+}
+
+/* COLONNES CENTRÉES PRINCIPALES */
+.center-content {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+/* COULEURS MODERNES ADOUCIES */
+.modern-hour-cell {
+  font-weight: 600;
+  color: #475569;
+  font-size: 15px;
+}
+
+.modern-team-badge {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.modern-team-1 {
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.modern-team-2 {
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  color: #047857;
+  border-color: #86efac;
+}
+
+.modern-rejects {
+  font-weight: 600;
+  color: #dc2626;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
 }
 
 /* Styles pour la colonne État Ligne - Optimisation Mobile */
@@ -39,24 +346,143 @@
 .line-status-box {
   font-size: 11px;
   line-height: 1.3;
+  padding: 8px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
 }
 
-/* Responsive pour mobile */
+/* ============================================== */
+/* RESPONSIVE MOBILE - PAS DE SCROLL HORIZONTAL */
+/* ============================================== */
+
+/* MOBILE PORTRAIT (9:16) */
 @media (max-width: 768px) {
+  .fullscreen-header {
+    font-size: 16px;
+    padding: 10px 16px;
+  }
+  
+  .modern-table-container {
+    padding: 8px 4px;
+    margin-top: 60px;
+  }
+  
+  .modern-table-wrapper {
+    border-radius: 12px;
+    margin: 0;
+  }
+  
+  /* AJUSTEMENTS TABLE MOBILE */
+  .modern-production-table thead th {
+    padding: 12px 6px;
+    font-size: 11px;
+  }
+  
+  .modern-production-table tbody td {
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+  
+  .modern-production-table tbody tr {
+    height: 50px;
+  }
+  
+  /* INPUTS MOBILE */
+  .modern-input, 
+  .production-input, 
+  .compliant-input {
+    width: 60px !important;
+    height: 32px;
+    font-size: 12px;
+  }
+  
+  .comment-input {
+    height: 32px;
+    font-size: 11px;
+  }
+  
+  /* BADGES TEAM MOBILE */
+  .modern-team-badge {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  
+  /* COLONNES OPTIMISÉES MOBILE */
   .line-status-cell {
-    width: 130px;
-    min-width: 120px;
-    max-width: 140px;
+    width: 100px;
+    min-width: 90px;
+    max-width: 110px;
   }
   
   .line-status-box {
-    font-size: 10px;
-    line-height: 1.2;
+    font-size: 9px;
     padding: 6px;
   }
   
+  /* LARGEURS COLONNES FIXES MOBILE */
+  .modern-production-table th:nth-child(1), 
+  .modern-production-table td:nth-child(1) { width: 50px; }  /* Heure */
+  .modern-production-table th:nth-child(2), 
+  .modern-production-table td:nth-child(2) { width: 60px; }  /* Équipe */
+  .modern-production-table th:nth-child(3), 
+  .modern-production-table td:nth-child(3) { width: 70px; }  /* Prod */
+  .modern-production-table th:nth-child(4), 
+  .modern-production-table td:nth-child(4) { width: 70px; }  /* Conf */
+  .modern-production-table th:nth-child(5), 
+  .modern-production-table td:nth-child(5) { width: 50px; }  /* Rebuts */
+}
+  
+  .line-status-box {
+    font-size: 9px;
+    line-height: 1.2;
+    padding: 6px;
+  }
+}
+
+/* TRÈS PETITS ÉCRANS */
+@media (max-width: 480px) {
+  .fullscreen-header {
+    font-size: 14px;
+    padding: 8px 12px;
+  }
+  
+  .modern-table-container {
+    padding: 6px 2px;
+    margin-top: 55px;
+  }
+  
+  .modern-production-table thead th {
+    padding: 8px 4px;
+    font-size: 10px;
+  }
+  
+  .modern-production-table tbody td {
+    padding: 8px 4px;
+    font-size: 11px;
+  }
+  
+  .modern-input, 
+  .production-input, 
+  .compliant-input {
+    width: 50px !important;
+    height: 28px;
+    font-size: 11px;
+  }
+  
+  .comment-input {
+    height: 28px;
+    font-size: 10px;
+  }
+  
+  .modern-team-badge {
+    padding: 2px 6px;
+    font-size: 9px;
+  }
+}
+  
   .line-status-box .text-xs {
-    font-size: 9px !important;
+    font-size: 8px !important;
   }
   
   .line-status-box .font-bold {
@@ -64,52 +490,204 @@
   }
 }
 
-/* Ajustement pour très petits écrans */
-@media (max-width: 480px) {
-  .line-status-cell {
-    width: 110px;
-    min-width: 100px;
-    max-width: 120px;
+/* ============================================== */
+/* ANIMATIONS ET TRANSITIONS MODERNES */
+/* ============================================== */
+
+/* ANIMATION CHARGEMENT TABLE */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
   }
-  
-  .line-status-box {
-    font-size: 9px;
-    padding: 4px;
-  }
-  
-  /* Correction alignement colonnes H et Eq pour petits écrans */
-  table th:nth-child(1),
-  table th:nth-child(2) {
-    padding-left: 0.5rem;
-    padding-right: 0.25rem;
-    min-width: 45px;
-    font-size: 0.75rem;
-  }
-  
-  table td:nth-child(1),
-  table td:nth-child(2) {
-    padding-left: 0.5rem;
-    padding-right: 0.25rem;
-  }
-  
-  .hour-cell {
-    min-width: 40px;
-    font-size: 0.75rem;
-  }
-  
-  table td:nth-child(2) span {
-    font-size: 0.625rem;
-    padding: 0.125rem 0.25rem;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
+
+.modern-table-wrapper {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+/* ANIMATION HOVER LIGNES */
+.modern-production-table tbody tr:hover td {
+  border-color: #cbd5e1;
+}
+
+/* TRANSITIONS PERFORMANCE */
+.modern-production-table tbody tr {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* RESPONSIVE LANDSCAPE DESKTOP */
+@media (orientation: landscape) and (min-width: 1024px) {
+  .modern-production-table thead th {
+    padding: 18px 16px;
+    font-size: 14px;
+  }
+  
+  .modern-production-table tbody td {
+    padding: 16px;
+    font-size: 15px;
+  }
+  
+  .modern-production-table tbody tr {
+    height: 65px;
+  }
+  
+  .modern-input, 
+  .production-input, 
+  .compliant-input {
+    width: 90px !important;
+    height: 40px;
+    font-size: 15px;
+  }
+}
+
+/* MASQUAGE ÉLÉMENTS NON ESSENTIELS SUR MOBILE */
+@media (max-width: 768px) {
+  /* Masquer colonnes moins importantes sur très petit écran */
+  .hide-mobile {
+    display: none;
+  }
+  
+  /* Compacter les icônes */
+  .modern-production-table thead th i {
+    display: none;
+  }
+}
+
+/* ============================================== */
+/* UTILITAIRES ET CLASSES SPÉCIALES */
+/* ============================================== */
+
+/* CLASSE POUR PAUSES */
+.break-time {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%) !important;
+  border-left: 4px solid #f59e0b !important;
+}
+
+.break-time .modern-hour-cell {
+  color: #92400e;
+}
+
+/* INDICATEURS VISUELS PERFORMANCES */
+.performance-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.performance-indicator.excellent {
+  background: #10b981;
+  color: white;
+}
+
+.performance-indicator.good {
+  background: #f97316;
+  color: white;
+}
+
+.performance-indicator.poor {
+  background: #ef4444;
+  color: white;
+}
+
+.performance-indicator.neutral {
+  background: #9ca3af;
+  color: white;
+}
+
+/* SMOOTH SCROLLING */
+.modern-table-wrapper {
+  scroll-behavior: smooth;
+}
+
+/* FOCUS AMÉLIORER ACCESSIBILITÉ */
+.modern-production-table *:focus {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+/* PRINT STYLES */
+@media print {
+  .fullscreen-header {
+    position: static;
+    background: #1e40af !important;
+    color: white !important;
+  }
+  
+  .modern-table-container {
+    margin-top: 0;
+    background: white !important;
+  }
+  
+  .modern-table-wrapper {
+    box-shadow: none;
+    border: 1px solid #000;
+  }
+}
+
+/* DARK MODE SUPPORT (optionnel) */
+@media (prefers-color-scheme: dark) {
+  .modern-table-wrapper {
+    background: #1f2937;
+    border-color: #374151;
+  }
+  
+  .modern-production-table thead th {
+    background: linear-gradient(135deg, #374151 0%, #4b5563 100%);
+    color: #f3f4f6;
+    border-color: #6b7280;
+  }
+  
+  .modern-production-table tbody td {
+    background: #1f2937;
+    color: #f3f4f6;
+    border-color: #374151;
+  }
+}
+
+/* ============================================== */
+/* BOUTONS ET INTERACTIONS */
+/* ============================================== */
 
 /* Animation pour les boutons de sauvegarde */
 .save-btn {
   transition: all 0.2s ease;
+  padding: 8px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 1px solid #86efac;
 }
 
 .save-btn:hover {
   transform: scale(1.1);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.chat-btn {
+  transition: all 0.2s ease;
+  padding: 8px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1px solid #93c5fd;
+}
+
+.chat-btn:hover {
+  transform: scale(1.1);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
 }
 
 /* Amélioration de l'alignement du tableau sur mobile */

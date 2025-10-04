@@ -29,17 +29,14 @@ app.get('/', (c) => {
         <link href="/static/style.css" rel="stylesheet" />
       </head>
       <body class="bg-gray-50">
-        <div id="app" class="min-h-screen">
-          <header class="bg-blue-600 text-white shadow-lg">
-            <div class="max-w-7xl mx-auto px-4 py-6">
-              <h1 class="text-3xl font-bold flex items-center">
-                <i class="fas fa-industry mr-3"></i>
-                Tableau de Production Cosmétique
-              </h1>
-            </div>
-          </header>
+        {/* BANDEAU FIXE MODE PLEIN ÉCRAN */}
+        <div class="fullscreen-header">
+          <i class="fas fa-expand"></i>
+          Mode Plein Écran - Tableau de Production Cosmétique
+        </div>
+        <div id="app" class="min-h-screen modern-table-container">
 
-          <main class="max-w-7xl mx-auto px-4 py-6">
+          <main>
             {/* Barre d'outils */}
             <div class="bg-white rounded-lg shadow-sm p-4 mb-6">
               <div class="flex flex-wrap items-center gap-4">
@@ -123,105 +120,51 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* Tableau de production avec vue adaptative */}
-            <div class="bg-white rounded-lg shadow-sm mb-6">
-              <div class="p-4 border-b">
-                <h2 class="text-lg font-semibold flex items-center gap-2">
-                  <i class="fas fa-table text-blue-500"></i>
-                  Suivi Horaire de Production
-                </h2>
-              </div>
-              
-              {/* Contrôles de Vue Intelligents */}
-              <div class="view-controls">
-                <div class="view-indicator">
-                  <span class="indicator-dot"></span>
-                  <span id="currentViewMode">Vue Compacte Active</span>
-                </div>
-                
-                <div class="view-toggle-buttons">
-                  <button 
-                    id="compactViewBtn" 
-                    class="view-btn active"
-                    title="Vue compacte - Tableau visible entièrement"
-                  >
-                    <i class="fas fa-compress-alt"></i>
-                    <span>Compacte</span>
-                  </button>
-                  
-                  <button 
-                    id="expandedViewBtn" 
-                    class="view-btn"
-                    title="Vue agrandie - Plus de détails"
-                  >
-                    <i class="fas fa-expand-alt"></i>
-                    <span>Agrandie</span>
-                  </button>
-                  
-                  <button 
-                    id="fullscreenViewBtn" 
-                    class="view-btn"
-                    title="Vue plein écran - Mode focus total"
-                  >
-                    <i class="fas fa-expand"></i>
-                    <span>Plein Écran</span>
-                  </button>
-                  
-                  <button 
-                    id="smartFitBtn" 
-                    class="view-btn"
-                    title="Ajustement automatique intelligent"
-                  >
-                    <i class="fas fa-magic"></i>
-                    <span>Auto</span>
-                  </button>
-                </div>
-              </div>
+            {/* TABLEAU MODERNE DE PRODUCTION */}
+            <div class="modern-table-wrapper">
 
-              {/* Container avec vue adaptative */}
-              <div id="tableViewContainer" class="table-view-container table-view-compact">
-                <div class="overflow-x-auto">
-                  <table class="w-full smart-scroll">
-                  <thead class="bg-gray-50">
+
+              <div class="overflow-x-auto">
+                <table class="modern-production-table">
+                  <thead>
                     <tr>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Heure</th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Équipe</th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
-                        <i class="fas fa-keyboard text-blue-500 mr-1"></i>
+                      <th class="center-content">Heure</th>
+                      <th class="center-content">Équipe</th>
+                      <th class="center-content">
+                        <i class="fas fa-keyboard text-blue-400 mr-1"></i>
                         Qté Produite
                       </th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
-                        <i class="fas fa-keyboard text-green-500 mr-1"></i>
+                      <th class="center-content">
+                        <i class="fas fa-keyboard text-green-400 mr-1"></i>
                         Qté Conforme
                       </th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
-                        <i class="fas fa-calculator text-red-500 mr-1"></i>
+                      <th class="center-content">
+                        <i class="fas fa-calculator text-red-400 mr-1"></i>
                         Rebuts
                       </th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
-                        <i class="fas fa-clock text-orange-500 mr-1"></i>
+                      <th class="center-content">
+                        <i class="fas fa-clock text-orange-400 mr-1"></i>
                         Temps d'Arrêt
                       </th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
-                        <i class="fas fa-keyboard text-gray-500 mr-1"></i>
+                      <th class="center-content">
+                        <i class="fas fa-keyboard text-gray-400 mr-1"></i>
                         Commentaire
                       </th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
-                        <i class="fas fa-robot text-purple-500 mr-1"></i>
+                      <th class="center-content">
+                        <i class="fas fa-robot text-purple-400 mr-1"></i>
                         Suggestions IA
                       </th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
-                        <i class="fas fa-heartbeat text-red-500 mr-1"></i>
+                      <th class="center-content">
+                        <i class="fas fa-heartbeat text-red-400 mr-1"></i>
                         État Ligne
                       </th>
-                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
+                      <th class="center-content">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="productionTableBody">
                     {/* Sera rempli via JavaScript */}
                   </tbody>
                 </table>
-                </div>
               </div>
             </div>
 

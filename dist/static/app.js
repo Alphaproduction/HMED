@@ -327,6 +327,71 @@ class ProductionDashboard {
     return Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
   }
   
+  // NOUVEAU: Calcul de performance automatique
+  calculatePerformance(quantityProduced) {
+    const theoreticalProduction = 60 * 40; // 2400 produits/heure théorique
+    if (quantityProduced === 0 || theoreticalProduction === 0) return 0;
+    return Math.round((quantityProduced / theoreticalProduction) * 100);
+  }
+  
+  // NOUVEAU: Classe CSS selon performance
+  getPerformanceClass(performance, isBreakTime) {
+    if (isBreakTime) return 'break-time';
+    if (performance >= 80) return 'performance-excellent';
+    if (performance >= 50) return 'performance-good';
+    if (performance > 0) return 'performance-poor';
+    return 'performance-neutral';
+  }
+  
+  // NOUVEAU: Badge de performance
+  getPerformanceBadge(performance, isBreakTime) {
+    if (isBreakTime) return '<span class="performance-indicator neutral">☕</span>';
+    if (performance >= 80) return `<span class="performance-badge excellent">+${performance}%</span>`;
+    if (performance >= 50) return `<span class="performance-badge good">${performance}%</span>`;
+    if (performance > 0) return `<span class="performance-badge poor">${performance}%</span>`;
+    return '<span class="performance-indicator neutral">-</span>';
+  }
+  
+  // NOUVEAU: Mise à jour performance d'une ligne
+  updateRowPerformance(row) {
+    const prodInput = row.querySelector('.production-input');
+    const confInput = row.querySelector('.compliant-input');
+    
+    if (!prodInput || !confInput) return;
+    
+    const quantityProduced = parseInt(prodInput.value) || 0;
+    const quantityCompliant = parseInt(confInput.value) || 0;
+    const rejects = quantityProduced - quantityCompliant;
+    
+    // Mise à jour rebuts
+    const rejectsDisplay = row.querySelector('.modern-rejects');
+    if (rejectsDisplay) {
+      rejectsDisplay.textContent = rejects;
+    }
+    
+    // Mise à jour performance
+    const isBreakTime = this.isBreakTime(row.dataset.hour);
+    const performance = this.calculatePerformance(quantityProduced);
+    const performanceClass = this.getPerformanceClass(performance, isBreakTime);
+    const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
+    
+    // Changer la classe de performance de la ligne
+    row.className = performanceClass;
+    
+    // Mettre à jour le badge de performance
+    const existingBadge = row.querySelector('.performance-badge, .performance-indicator');
+    if (existingBadge) {
+      existingBadge.outerHTML = performanceBadge;
+    }
+    
+    // Mise à jour temps d'arrêt
+    const downtime = this.calculateDowntime(quantityProduced);
+    const downtimeDisplay = row.querySelector('.font-medium.text-orange-600');
+    if (downtimeDisplay) {
+      downtimeDisplay.innerHTML = `${Math.round(downtime)} min`;
+    }
+  }
+  
   isBreakTime(hour) {
     const breakTimes = ['10:00', '17:30'];
     return breakTimes.includes(hour);
@@ -530,6 +595,9 @@ class ProductionDashboard {
         this.updateRowCalculations(row);
         this.updateKPIsFromTable();
         this.showSaveIndicator(row, 'modified');
+        
+        // NOUVEAU: Mise à jour performance visuelle en temps réel
+        this.updateRowPerformance(row);
         
         // Mettre à jour les performances en temps réel
         this.onDataChanged();
