@@ -253,16 +253,17 @@ class ProductionDashboard {
                data-id="${data.id || ''}"
                placeholder="Commentaire...">
       </td>
+      <td class="px-4 py-3 max-w-sm suggestions-cell">
+        <div class="suggestion-container" data-hour="${data.hour}" data-team="${data.team_number}">
+          ${this.getSuggestionContent(data, downtime)}
+        </div>
+      </td>
       <td class="px-4 py-3">
         <div class="flex items-center gap-2">
           <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
                   class="text-green-500 hover:text-green-700 save-btn" title="Sauvegarder">
             <i class="fas fa-save"></i>
           </button>
-          ${downtime > 10 ? `<button onclick="dashboard.generateSuggestion(${downtime}, '${(data.operator_comment || '').replace(/'/g, "\\'")}', '${data.hour}')" 
-                  class="text-purple-500 hover:text-purple-700" title="Suggestions IA">
-            <i class="fas fa-lightbulb"></i>
-          </button>` : ''}
           <span class="save-status text-xs text-gray-500"></span>
         </div>
       </td>
@@ -668,14 +669,50 @@ class ProductionDashboard {
     });
   }
   
-  async generateSuggestion(downtimeMinutes, comment, hour) {
-    const container = document.getElementById('aiSuggestions');
+
+  
+  getSuggestionContent(data, downtime) {
+    if (downtime < 10) {
+      return `
+        <div class="text-center py-2">
+          <span class="text-xs text-gray-400">
+            <i class="fas fa-check-circle text-green-500"></i>
+            Pas d'arrêt significatif
+          </span>
+        </div>
+      `;
+    }
+    
+    return `
+      <div class="suggestion-box bg-gray-50 rounded p-2 min-h-[80px]">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-purple-700">
+            <i class="fas fa-robot mr-1"></i>
+            Suggestions IA
+          </span>
+          <button onclick="dashboard.generateRowSuggestion('${data.hour}', ${data.team_number}, ${downtime}, '${(data.operator_comment || '').replace(/'/g, "\\'")}', '${data.id || ''}')" 
+                  class="text-purple-500 hover:text-purple-700 text-xs bg-white px-2 py-1 rounded shadow-sm border"
+                  title="Générer suggestion">
+            <i class="fas fa-lightbulb mr-1"></i>
+            Analyser
+          </button>
+        </div>
+        <div class="suggestion-content text-xs text-gray-500 italic">
+          Cliquez sur "Analyser" pour obtenir des suggestions personnalisées
+        </div>
+      </div>
+    `;
+  }
+  
+  async generateRowSuggestion(hour, team, downtime, comment, rowId) {
+    const container = document.querySelector(`[data-hour="${hour}"][data-team="${team}"] .suggestion-content`);
     if (!container) return;
     
+    // Afficher le loading
     container.innerHTML = `
-      <div class="text-center py-4">
-        <i class="fas fa-robot fa-spin text-blue-500 text-2xl mb-2"></i>
-        <p class="text-blue-600">Analyse IA en cours...</p>
+      <div class="flex items-center text-blue-600">
+        <i class="fas fa-spinner fa-spin mr-1"></i>
+        <span class="text-xs">Analyse en cours...</span>
       </div>
     `;
     
@@ -686,158 +723,129 @@ class ProductionDashboard {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          downtime_minutes: downtimeMinutes,
+          downtime_minutes: downtime,
           comment: comment,
           hour: hour,
-          context: `Production cosmétique - Équipe de ${hour}`
+          context: `Production cosmétique - Équipe ${team}`
         })
       });
       
       const result = await response.json();
       
       if (result.success) {
-        // Déterminer la source et l'icône
-        const isAI = result.source === 'ai';
-        const sourceIcon = isAI ? 'fas fa-robot' : 'fas fa-brain';
-        const sourceText = isAI ? 'Analyse IA - Arrêt de Production' : 'Analyse Expert - Arrêt de Production';
-        const sourceColor = isAI ? 'text-blue-800' : 'text-purple-800';
-        const badgeColor = isAI ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800';
-        const badgeText = isAI ? 'IA Cloudflare' : 'Système Expert';
-        
-        // Affichage selon le format demandé
-        container.innerHTML = `
-          <div class="bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-lg border border-blue-200">
-            <div class="flex items-center justify-between mb-3">
-              <div class="flex items-center">
-                <i class="${sourceIcon} text-blue-600 text-xl mr-2"></i>
-                <h4 class="font-bold ${sourceColor}">${sourceText}</h4>
-              </div>
-              <span class="px-2 py-1 rounded text-xs font-medium ${badgeColor}">
-                ${badgeText}
-              </span>
-            </div>
-            
-            <div class="bg-white p-4 rounded-lg shadow-sm mb-4">
-              <div class="flex items-center mb-2">
-                <span class="bg-red-100 text-red-800 px-2 py-1 rounded text-sm font-medium">
-                  ARRÊT : ${result.duration} minutes (${result.timeRange})
-                </span>
-              </div>
-              <p class="text-sm text-gray-600 italic">
-                Commentaire opérateur : "${result.operatorComment}"
-              </p>
-            </div>
-
-            <div class="space-y-3">
-              ${this.formatAISuggestion(result.suggestion)}
-            </div>
-            
-            ${!isAI ? `
-            <div class="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <div class="flex items-start">
-                <i class="fas fa-info-circle text-yellow-600 mt-1 mr-2"></i>
-                <div class="text-sm text-yellow-700">
-                  <p class="font-medium">Mode Développement</p>
-                  <p>Suggestions basées sur la base de connaissances expert. En production, l'IA Cloudflare générera des analyses plus précises.</p>
-                </div>
-              </div>
-            </div>
-            ` : ''}
-            
-            <div class="mt-4 pt-3 border-t border-blue-200 flex gap-2">
-              <button onclick="dashboard.discussSuggestion()" 
-                      class="flex-1 bg-blue-500 text-white px-3 py-2 rounded hover:bg-blue-600 text-sm font-medium">
-                <i class="fas fa-comments mr-1"></i>
-                Discuter avec l'équipe
-              </button>
-              <button onclick="dashboard.saveAction('${hour}', ${downtimeMinutes})" 
-                      class="flex-1 bg-green-500 text-white px-3 py-2 rounded hover:bg-green-600 text-sm font-medium">
-                <i class="fas fa-check mr-1"></i>
-                Action réalisée
-              </button>
-            </div>
-          </div>
-        `;
+        container.innerHTML = this.formatCompactSuggestion(result.suggestion, result.source);
       } else {
         throw new Error(result.error);
       }
     } catch (error) {
       console.error('Erreur génération IA:', error);
       container.innerHTML = `
-        <div class="bg-red-50 border border-red-200 p-4 rounded-lg">
-          <div class="flex items-center text-red-600">
-            <i class="fas fa-exclamation-triangle mr-2"></i>
-            <span class="font-medium">Erreur lors de la génération des suggestions</span>
-          </div>
-          <p class="text-red-500 text-sm mt-1">Veuillez réessayer dans quelques instants.</p>
+        <div class="text-red-600 text-xs">
+          <i class="fas fa-exclamation-triangle mr-1"></i>
+          Erreur d'analyse
         </div>
       `;
     }
   }
   
-  formatAISuggestion(suggestion) {
-    // Parser la suggestion pour extraire les différentes parties
+  formatCompactSuggestion(suggestion, source) {
+    // Parser la suggestion pour extraire les parties importantes
     const lines = suggestion.split('\n').filter(line => line.trim());
-    let formattedHTML = '';
+    let cause = '';
+    let solution = '';
+    let action = '';
     
     lines.forEach(line => {
       const trimmedLine = line.trim();
       
       if (trimmedLine.includes('CAUSE PROBABLE')) {
-        const cause = trimmedLine.replace(/.*CAUSE PROBABLE\s*:?\s*/i, '');
-        formattedHTML += `
-          <div class="bg-orange-50 border-l-4 border-orange-400 p-3 rounded">
-            <div class="flex items-start">
-              <i class="fas fa-search text-orange-600 mt-1 mr-2"></i>
-              <div>
-                <p class="font-semibold text-orange-800">Cause Probable :</p>
-                <p class="text-orange-700">${cause}</p>
-              </div>
-            </div>
-          </div>
-        `;
+        cause = trimmedLine.replace(/.*CAUSE PROBABLE\s*:?\s*/i, '').substring(0, 80) + '...';
       } else if (trimmedLine.includes('SOLUTION CORRECTIVE')) {
-        const solution = trimmedLine.replace(/.*SOLUTION CORRECTIVE\s*:?\s*/i, '');
-        formattedHTML += `
-          <div class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded">
-            <div class="flex items-start">
-              <i class="fas fa-tools text-blue-600 mt-1 mr-2"></i>
-              <div>
-                <p class="font-semibold text-blue-800">Solution Corrective :</p>
-                <p class="text-blue-700">${solution}</p>
-              </div>
-            </div>
-          </div>
-        `;
+        solution = trimmedLine.replace(/.*SOLUTION CORRECTIVE\s*:?\s*/i, '').substring(0, 80) + '...';
       } else if (trimmedLine.includes('ACTION RAPIDE')) {
-        const action = trimmedLine.replace(/.*ACTION RAPIDE.*?:?\s*/i, '');
-        formattedHTML += `
-          <div class="bg-green-50 border-l-4 border-green-400 p-3 rounded">
-            <div class="flex items-start">
-              <i class="fas fa-bolt text-green-600 mt-1 mr-2"></i>
-              <div>
-                <p class="font-semibold text-green-800">Action Rapide Opérateur :</p>
-                <p class="text-green-700 font-medium">${action}</p>
-              </div>
-            </div>
-          </div>
-        `;
+        action = trimmedLine.replace(/.*ACTION RAPIDE.*?:?\s*/i, '').substring(0, 80) + '...';
       }
     });
     
-    // Si le formatage automatique n'a pas fonctionné, afficher le texte brut mais stylé
-    if (!formattedHTML) {
-      formattedHTML = `
-        <div class="bg-gray-50 border border-gray-200 p-4 rounded">
-          <div class="flex items-start">
-            <i class="fas fa-info-circle text-gray-600 mt-1 mr-2"></i>
-            <div class="text-gray-700 whitespace-pre-line">${suggestion}</div>
+    const sourceIcon = source === 'ai' ? 'fas fa-robot' : 'fas fa-brain';
+    const sourceBadge = source === 'ai' ? 'IA' : 'Expert';
+    const sourceColor = source === 'ai' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700';
+    
+    return `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs px-2 py-1 rounded ${sourceColor}">
+            <i class="${sourceIcon} mr-1"></i>
+            ${sourceBadge}
+          </span>
+          <button onclick="dashboard.showFullSuggestion('${suggestion.replace(/'/g, "\\'")}', '${source}')" 
+                  class="text-xs text-blue-600 hover:text-blue-800">
+            <i class="fas fa-expand-alt mr-1"></i>
+            Détails
+          </button>
+        </div>
+        
+        ${cause ? `
+        <div class="bg-orange-50 p-2 rounded text-xs">
+          <div class="font-medium text-orange-800 mb-1">
+            <i class="fas fa-search mr-1"></i>
+            Cause:
+          </div>
+          <div class="text-orange-700">${cause}</div>
+        </div>
+        ` : ''}
+        
+        ${action ? `
+        <div class="bg-green-50 p-2 rounded text-xs">
+          <div class="font-medium text-green-800 mb-1">
+            <i class="fas fa-bolt mr-1"></i>
+            Action:
+          </div>
+          <div class="text-green-700">${action}</div>
+        </div>
+        ` : ''}
+      </div>
+    `;
+  }
+  
+  showFullSuggestion(suggestion, source) {
+    // Créer un modal pour afficher la suggestion complète
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4';
+    modal.innerHTML = `
+      <div class="bg-white rounded-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-gray-800">
+              <i class="fas fa-robot text-purple-600 mr-2"></i>
+              Suggestion Complète
+            </h3>
+            <button onclick="this.parentElement.parentElement.parentElement.parentElement.remove()" 
+                    class="text-gray-400 hover:text-gray-600">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="bg-gray-50 p-4 rounded-lg">
+            <pre class="whitespace-pre-wrap text-sm text-gray-700">${suggestion}</pre>
+          </div>
+          <div class="mt-4 flex justify-end">
+            <button onclick="this.parentElement.parentElement.parentElement.parentElement.remove()" 
+                    class="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">
+              Fermer
+            </button>
           </div>
         </div>
-      `;
-    }
+      </div>
+    `;
     
-    return formattedHTML;
+    document.body.appendChild(modal);
+    
+    // Fermer au clic sur le fond
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.remove();
+      }
+    });
   }
   
   saveAction(hour, downtimeMinutes) {

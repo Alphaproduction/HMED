@@ -142,6 +142,10 @@ app.get('/', (c) => {
                         <i class="fas fa-keyboard text-gray-500 mr-1"></i>
                         Commentaire
                       </th>
+                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                        <i class="fas fa-robot text-purple-500 mr-1"></i>
+                        Suggestions IA
+                      </th>
                       <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
                     </tr>
                   </thead>
@@ -153,7 +157,7 @@ app.get('/', (c) => {
             </div>
 
             {/* Analyse des arrêts */}
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <div class="mb-6">
               <div class="bg-white rounded-lg shadow-sm">
                 <div class="p-4 border-b">
                   <h3 class="text-lg font-semibold flex items-center gap-2">
@@ -163,20 +167,6 @@ app.get('/', (c) => {
                 </div>
                 <div class="p-4">
                   <div id="topDowntimes">
-                    {/* Sera rempli via JavaScript */}
-                  </div>
-                </div>
-              </div>
-
-              <div class="bg-white rounded-lg shadow-sm">
-                <div class="p-4 border-b">
-                  <h3 class="text-lg font-semibold flex items-center gap-2">
-                    <i class="fas fa-robot text-blue-500"></i>
-                    Suggestions IA
-                  </h3>
-                </div>
-                <div class="p-4">
-                  <div id="aiSuggestions">
                     {/* Sera rempli via JavaScript */}
                   </div>
                 </div>

@@ -127,3 +127,62 @@ select:focus-visible {
   outline: 2px solid #3b82f6;
   outline-offset: 2px;
 }
+
+/* Styles pour la colonne suggestions IA */
+.suggestions-cell {
+  min-width: 300px;
+  max-width: 350px;
+}
+
+.suggestion-box {
+  border: 1px solid #e5e7eb;
+  transition: all 0.2s ease;
+}
+
+.suggestion-box:hover {
+  border-color: #9333ea;
+  box-shadow: 0 2px 4px rgba(147, 51, 234, 0.1);
+}
+
+.suggestion-content {
+  min-height: 40px;
+  line-height: 1.4;
+}
+
+/* Animation pour les suggestions */
+.suggestion-loading {
+  animation: pulse 1.5s ease-in-out infinite alternate;
+}
+
+/* Responsive design pour la nouvelle colonne */
+@media (max-width: 1200px) {
+  .suggestions-cell {
+    min-width: 250px;
+    max-width: 280px;
+  }
+}
+
+@media (max-width: 768px) {
+  .suggestions-cell {
+    min-width: 200px;
+    max-width: 220px;
+  }
+  
+  .suggestion-box {
+    padding: 0.5rem;
+  }
+  
+  .suggestion-content {
+    font-size: 0.7rem;
+  }
+}
+
+/* Style pour le modal de suggestion complète */
+.suggestion-modal {
+  backdrop-filter: blur(4px);
+}
+
+.suggestion-modal-content {
+  max-height: 80vh;
+  overflow-y: auto;
+}
