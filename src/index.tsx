@@ -239,7 +239,7 @@ app.post('/api/production/ensure', async (c) => {
   `).bind(date, hour, team_number).first()
   
   if (!existing) {
-    // Créer l'entrée avec des valeurs par défaut
+    // Créer l'entrée vierge avec valeurs à zéro
     await DB.prepare(`
       INSERT INTO production_data 
       (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment)

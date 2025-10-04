@@ -100,7 +100,7 @@ class ProductionDashboard {
     // Créer des entrées vides pour toutes les heures de production si elles n'existent pas
     const hours = [];
     
-    // Équipe 1: 05:00 - 13:00
+    // Équipe 1: 05:00 - 12:00 (8 heures)
     for (let h = 5; h <= 12; h++) {
       hours.push({
         hour: String(h).padStart(2, '0') + ':00',
@@ -108,7 +108,7 @@ class ProductionDashboard {
       });
     }
     
-    // Équipe 2: 13:00 - 21:00
+    // Équipe 2: 13:00 - 20:00 (8 heures)  
     for (let h = 13; h <= 20; h++) {
       hours.push({
         hour: String(h).padStart(2, '0') + ':00',
@@ -116,6 +116,7 @@ class ProductionDashboard {
       });
     }
     
+    // Créer les entrées vides pour la date courante
     for (const hourData of hours) {
       try {
         await fetch('/api/production/ensure', {
