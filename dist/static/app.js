@@ -696,12 +696,25 @@ class ProductionDashboard {
       const result = await response.json();
       
       if (result.success) {
+        // Déterminer la source et l'icône
+        const isAI = result.source === 'ai';
+        const sourceIcon = isAI ? 'fas fa-robot' : 'fas fa-brain';
+        const sourceText = isAI ? 'Analyse IA - Arrêt de Production' : 'Analyse Expert - Arrêt de Production';
+        const sourceColor = isAI ? 'text-blue-800' : 'text-purple-800';
+        const badgeColor = isAI ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800';
+        const badgeText = isAI ? 'IA Cloudflare' : 'Système Expert';
+        
         // Affichage selon le format demandé
         container.innerHTML = `
           <div class="bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-lg border border-blue-200">
-            <div class="flex items-center mb-3">
-              <i class="fas fa-robot text-blue-600 text-xl mr-2"></i>
-              <h4 class="font-bold text-blue-800">Analyse IA - Arrêt de Production</h4>
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center">
+                <i class="${sourceIcon} text-blue-600 text-xl mr-2"></i>
+                <h4 class="font-bold ${sourceColor}">${sourceText}</h4>
+              </div>
+              <span class="px-2 py-1 rounded text-xs font-medium ${badgeColor}">
+                ${badgeText}
+              </span>
             </div>
             
             <div class="bg-white p-4 rounded-lg shadow-sm mb-4">
@@ -718,6 +731,18 @@ class ProductionDashboard {
             <div class="space-y-3">
               ${this.formatAISuggestion(result.suggestion)}
             </div>
+            
+            ${!isAI ? `
+            <div class="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <div class="flex items-start">
+                <i class="fas fa-info-circle text-yellow-600 mt-1 mr-2"></i>
+                <div class="text-sm text-yellow-700">
+                  <p class="font-medium">Mode Développement</p>
+                  <p>Suggestions basées sur la base de connaissances expert. En production, l'IA Cloudflare générera des analyses plus précises.</p>
+                </div>
+              </div>
+            </div>
+            ` : ''}
             
             <div class="mt-4 pt-3 border-t border-blue-200 flex gap-2">
               <button onclick="dashboard.discussSuggestion()" 

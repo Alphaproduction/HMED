@@ -374,6 +374,84 @@ app.post('/api/ai-suggestions', async (c) => {
   const finalMinutes = endMinutes % 60
   const endTime = `${String(endHours).padStart(2, '0')}:${String(finalMinutes).padStart(2, '0')}`
   
+  // Fonction de fallback avec suggestions pré-définies
+  const generateFallbackSuggestion = (comment, downtime, startTime, endTime) => {
+    const commentLower = (comment || '').toLowerCase()
+    
+    let suggestion = {
+      cause: 'Arrêt de production non spécifié',
+      solution: 'Analyser la situation et identifier la cause',
+      action: 'Consulter le superviseur pour diagnostic'
+    }
+    
+    // Analyse basée sur mots-clés du commentaire
+    if (commentLower.includes('machine') || commentLower.includes('remplissage') || commentLower.includes('bouchage')) {
+      suggestion = {
+        cause: 'Bouchage de la machine de remplissage',
+        solution: 'Vérifier buse et nettoyer immédiatement avec solvant adapté',
+        action: 'Purger la ligne avant redémarrage'
+      }
+    } else if (commentLower.includes('matière') || commentLower.includes('attente') || commentLower.includes('stock')) {
+      suggestion = {
+        cause: 'Attente matière première',
+        solution: 'Améliorer coordination logistique avec achats',
+        action: 'Prévenir magasinier avant fin du lot'
+      }
+    } else if (commentLower.includes('réglage') || commentLower.includes('capot') || commentLower.includes('paramètre')) {
+      suggestion = {
+        cause: 'Réglage capot machine',
+        solution: 'Standardiser réglages + check-list procédure',
+        action: 'Appeler régleur immédiatement'
+      }
+    } else if (commentLower.includes('température') || commentLower.includes('chauffage')) {
+      suggestion = {
+        cause: 'Problème de température du mélange',
+        solution: 'Contrôler système de régulation thermique',
+        action: 'Vérifier consigne température et ajuster'
+      }
+    } else if (commentLower.includes('nettoyage') || commentLower.includes('cip')) {
+      suggestion = {
+        cause: 'Nettoyage CIP programmé',
+        solution: 'Optimiser planning des nettoyages',
+        action: 'Vérifier cycle CIP et valider propreté'
+      }
+    } else if (commentLower.includes('changement') || commentLower.includes('lot')) {
+      suggestion = {
+        cause: 'Changement de lot/formule',
+        solution: 'Optimiser procédure de changement de lot',
+        action: 'Nettoyer ligne et vérifier paramètres'
+      }
+    } else if (commentLower.includes('maintenance') || commentLower.includes('panne')) {
+      suggestion = {
+        cause: 'Maintenance préventive',
+        solution: 'Planifier maintenance hors production',
+        action: 'Appeler technicien maintenance'
+      }
+    } else if (commentLower.includes('qualité') || commentLower.includes('contrôle')) {
+      suggestion = {
+        cause: 'Contrôle qualité non conforme',
+        solution: 'Renforcer contrôles en cours de production',
+        action: 'Refaire analyse et ajuster si nécessaire'
+      }
+    }
+    
+    // Ajuster selon la durée
+    if (downtime > 30) {
+      suggestion.action = `URGENT: ${suggestion.action} - Arrêt critique > 30 min`
+    }
+    
+    return `
+ARRÊT : ${Math.round(downtime)} minutes (${startTime}–${endTime})
+Commentaire opérateur : "${comment || 'Aucun commentaire'}"
+
+• CAUSE PROBABLE : ${suggestion.cause}
+
+• SOLUTION CORRECTIVE : ${suggestion.solution}
+
+• ACTION RAPIDE OPÉRATEUR : ${suggestion.action}
+`
+  }
+
   const prompt = `
 Vous êtes un expert en production cosmétique (crèmes, lotions, parfums). 
 Analysez cet arrêt de production et fournissez une réponse structurée EXACTEMENT dans ce format :
@@ -408,22 +486,37 @@ Répondez en français, soyez concret et spécifique à l'industrie cosmétique.
 `
 
   try {
-    const response = await AI.run('@cf/meta/llama-3-8b-instruct', {
-      messages: [{ role: 'user', content: prompt }]
-    })
+    // Essayer d'abord l'IA Cloudflare
+    if (AI) {
+      const response = await AI.run('@cf/meta/llama-3-8b-instruct', {
+        messages: [{ role: 'user', content: prompt }]
+      })
+      
+      return c.json({
+        success: true,
+        suggestion: response.response,
+        duration: Math.round(downtime_minutes),
+        timeRange: `${startTime}–${endTime}`,
+        operatorComment: comment || 'Aucun commentaire',
+        source: 'ai'
+      })
+    } else {
+      throw new Error('IA non disponible en mode local')
+    }
+  } catch (error) {
+    // Fallback avec suggestions pré-définies
+    console.log('IA non disponible, utilisation du système de fallback:', error.message)
+    
+    const fallbackSuggestion = generateFallbackSuggestion(comment, downtime_minutes, startTime, endTime)
     
     return c.json({
       success: true,
-      suggestion: response.response,
+      suggestion: fallbackSuggestion,
       duration: Math.round(downtime_minutes),
       timeRange: `${startTime}–${endTime}`,
-      operatorComment: comment || 'Aucun commentaire'
+      operatorComment: comment || 'Aucun commentaire',
+      source: 'fallback'
     })
-  } catch (error) {
-    return c.json({
-      success: false,
-      error: 'Erreur lors de la génération de suggestions'
-    }, 500)
   }
 })
 
