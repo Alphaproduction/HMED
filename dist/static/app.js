@@ -18,11 +18,19 @@ class ProductionDashboard {
     this.chatHistory = [];
     this.chatListenersSetup = false;
     
+    // Variables de vue adaptative
+    this.currentViewMode = 'compact';
+    this.isFullscreen = false;
+    this.viewTransitionTimeout = null;
+    this.indicatorTimeout = null;
+    this.indicatorVisible = false;
+    
     this.init();
   }
   
   init() {
     this.setupEventListeners();
+    this.setupViewControls();
     this.loadInitialData();
     this.updateDateDisplay();
   }
@@ -1849,6 +1857,570 @@ class ProductionDashboard {
     }
     
     return recommendations.slice(0, 3); // Maximum 3 recommandations
+  }
+
+  // ==========================================
+  //    SYSTÈME DE VUE ADAPTATIVE INTELLIGENTE
+  // ==========================================
+
+  setupViewControls() {
+    // Gestionnaires des boutons de vue
+    const compactBtn = document.getElementById('compactViewBtn');
+    const expandedBtn = document.getElementById('expandedViewBtn');
+    const fullscreenBtn = document.getElementById('fullscreenViewBtn');
+    const smartFitBtn = document.getElementById('smartFitBtn');
+
+    if (compactBtn) {
+      compactBtn.addEventListener('click', () => this.setViewMode('compact'));
+    }
+    
+    if (expandedBtn) {
+      expandedBtn.addEventListener('click', () => this.setViewMode('expanded'));
+    }
+    
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener('click', () => this.toggleFullscreen());
+    }
+    
+    if (smartFitBtn) {
+      smartFitBtn.addEventListener('click', () => this.smartFitView());
+    }
+
+    // Gestionnaire pour sortir du plein écran avec Escape
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.isFullscreen) {
+        this.exitFullscreen();
+      }
+    });
+
+    // Détection automatique de redimensionnement
+    window.addEventListener('resize', () => {
+      clearTimeout(this.viewTransitionTimeout);
+      this.viewTransitionTimeout = setTimeout(() => {
+        this.autoAdjustView();
+      }, 300);
+    });
+
+    // Initialiser la vue par défaut
+    this.autoAdjustView();
+    
+    // Gestionnaires pour auto-masquage de l'indicateur
+    this.setupIndicatorAutoHide();
+  }
+
+  setupIndicatorAutoHide() {
+    const tableContainer = document.getElementById('tableViewContainer');
+    const viewControls = document.querySelector('.view-controls');
+    const indicator = document.getElementById('currentViewMode');
+    
+    if (!tableContainer || !viewControls || !indicator) return;
+
+    // Masquer l'indicateur par défaut après 3 secondes
+    this.hideIndicatorAfterDelay(3000);
+
+    // Événements pour afficher l'indicateur
+    const showEvents = ['mouseenter', 'touchstart', 'focus'];
+    const hideEvents = ['mouseleave', 'touchend', 'blur'];
+
+    // Afficher lors de l'interaction avec le tableau
+    showEvents.forEach(event => {
+      tableContainer.addEventListener(event, () => {
+        this.showViewIndicator();
+      });
+    });
+
+    // Masquer après interaction
+    hideEvents.forEach(event => {
+      tableContainer.addEventListener(event, () => {
+        this.hideIndicatorAfterDelay(2000);
+      });
+    });
+
+    // Afficher lors du survol des contrôles
+    viewControls.addEventListener('mouseenter', () => {
+      this.showViewIndicator();
+    });
+
+    viewControls.addEventListener('mouseleave', () => {
+      this.hideIndicatorAfterDelay(1500);
+    });
+
+    // Afficher lors de changement de vue
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.showViewIndicator();
+        this.hideIndicatorAfterDelay(3000);
+      });
+    });
+  }
+
+  showViewIndicator() {
+    const indicator = document.getElementById('currentViewMode');
+    const indicatorParent = indicator?.parentElement;
+    
+    if (!indicator || !indicatorParent) return;
+
+    clearTimeout(this.indicatorTimeout);
+    
+    // Animation d'apparition avec classes CSS
+    indicatorParent.classList.remove('hidden');
+    indicatorParent.classList.add('showing');
+    
+    // Supprimer la classe d'animation après la transition
+    setTimeout(() => {
+      indicatorParent.classList.remove('showing');
+    }, 400);
+    
+    this.indicatorVisible = true;
+  }
+
+  hideIndicatorAfterDelay(delay = 2000) {
+    clearTimeout(this.indicatorTimeout);
+    
+    this.indicatorTimeout = setTimeout(() => {
+      this.hideViewIndicator();
+    }, delay);
+  }
+
+  hideViewIndicator() {
+    const indicator = document.getElementById('currentViewMode');
+    const indicatorParent = indicator?.parentElement;
+    
+    if (!indicator || !indicatorParent) return;
+
+    // Animation de disparition avec classe CSS
+    indicatorParent.classList.add('hidden');
+    indicatorParent.classList.remove('showing');
+    
+    this.indicatorVisible = false;
+  }
+
+  // Réattacher tous les événements du tableau au clone plein écran
+  reattachTableEvents(clonedContainer) {
+    if (!clonedContainer) return;
+
+    // 1. Réattacher les événements de saisie (inputs)
+    const inputs = clonedContainer.querySelectorAll('input, textarea');
+    inputs.forEach((input, index) => {
+      const originalInput = document.querySelectorAll('#tableViewContainer input, #tableViewContainer textarea')[index];
+      if (originalInput) {
+        // Copier la valeur actuelle
+        input.value = originalInput.value;
+        
+        // Réattacher les événements de saisie
+        input.addEventListener('input', (e) => {
+          originalInput.value = e.target.value;
+          originalInput.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        
+        input.addEventListener('blur', (e) => {
+          originalInput.value = e.target.value;
+          originalInput.dispatchEvent(new Event('blur', { bubbles: true }));
+        });
+      }
+    });
+
+    // 2. Réattacher les boutons "Analyser" IA
+    const analyzeButtons = clonedContainer.querySelectorAll('[onclick*="generateAISuggestion"]');
+    analyzeButtons.forEach(button => {
+      const onclickAttr = button.getAttribute('onclick');
+      if (onclickAttr) {
+        // Extraire les paramètres de l'onclick original
+        const match = onclickAttr.match(/generateAISuggestion\(([^)]+)\)/);
+        if (match) {
+          const params = match[1];
+          button.removeAttribute('onclick');
+          button.addEventListener('click', (e) => {
+            e.preventDefault();
+            // Exécuter la fonction avec les paramètres extraits
+            eval(`window.dashboard.generateAISuggestion(${params})`);
+          });
+        }
+      }
+    });
+
+    // 3. Réattacher les boutons "Détails" des suggestions
+    const detailButtons = clonedContainer.querySelectorAll('[onclick*="showSuggestionModal"]');
+    detailButtons.forEach(button => {
+      const onclickAttr = button.getAttribute('onclick');
+      if (onclickAttr) {
+        const match = onclickAttr.match(/showSuggestionModal\(([^)]+)\)/);
+        if (match) {
+          const params = match[1];
+          button.removeAttribute('onclick');
+          button.addEventListener('click', (e) => {
+            e.preventDefault();
+            eval(`window.dashboard.showSuggestionModal(${params})`);
+          });
+        }
+      }
+    });
+
+    // 4. Réattacher les boutons de chat diagnostic
+    const chatButtons = clonedContainer.querySelectorAll('[onclick*="openChatDiagnostic"]');
+    chatButtons.forEach(button => {
+      const onclickAttr = button.getAttribute('onclick');
+      if (onclickAttr) {
+        const match = onclickAttr.match(/openChatDiagnostic\(([^)]+)\)/);
+        if (match) {
+          const params = match[1];
+          button.removeAttribute('onclick');
+          button.addEventListener('click', (e) => {
+            e.preventDefault();
+            eval(`window.dashboard.openChatDiagnostic(${params})`);
+          });
+        }
+      }
+    });
+
+    // 5. Réattacher les boutons de sauvegarde
+    const saveButtons = clonedContainer.querySelectorAll('[onclick*="saveRow"]');
+    saveButtons.forEach(button => {
+      const onclickAttr = button.getAttribute('onclick');
+      if (onclickAttr) {
+        const match = onclickAttr.match(/saveRow\(([^)]+)\)/);
+        if (match) {
+          const params = match[1];
+          button.removeAttribute('onclick');
+          button.addEventListener('click', (e) => {
+            e.preventDefault();
+            eval(`window.dashboard.saveRow(${params})`);
+          });
+        }
+      }
+    });
+
+    // 6. Réattacher les boutons d'édition
+    const editButtons = clonedContainer.querySelectorAll('[onclick*="editRow"]');
+    editButtons.forEach(button => {
+      const onclickAttr = button.getAttribute('onclick');
+      if (onclickAttr) {
+        const match = onclickAttr.match(/editRow\(([^)]+)\)/);
+        if (match) {
+          const params = match[1];
+          button.removeAttribute('onclick');
+          button.addEventListener('click', (e) => {
+            e.preventDefault();
+            eval(`window.dashboard.editRow(${params})`);
+          });
+        }
+      }
+    });
+
+    // 7. Synchroniser les changements de retour vers le tableau original
+    this.syncFullscreenToOriginal(clonedContainer);
+  }
+
+  // Synchroniser les données du plein écran vers le tableau original
+  syncFullscreenToOriginal(clonedContainer) {
+    const originalContainer = document.getElementById('tableViewContainer');
+    if (!originalContainer) return;
+
+    // Observer les changements dans le tableau cloné et les répercuter
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.type === 'childList' || mutation.type === 'attributes') {
+          // Synchroniser le contenu modifié
+          this.syncTableContent();
+        }
+      });
+    });
+
+    observer.observe(clonedContainer, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['value', 'innerHTML']
+    });
+
+    // Nettoyer l'observer quand on sort du plein écran
+    const fullscreenContainer = document.getElementById('fullscreenTableContainer');
+    if (fullscreenContainer) {
+      fullscreenContainer.addEventListener('remove', () => {
+        observer.disconnect();
+      });
+    }
+  }
+
+  // Synchroniser le contenu entre tableaux
+  syncTableContent() {
+    // Cette méthode sera appelée automatiquement par les événements
+    // La synchronisation se fait déjà via les événements réattachés
+    if (!this.isFullscreen) return;
+    
+    // Recharger les données si nécessaire
+    setTimeout(() => {
+      this.loadProductionData();
+    }, 100);
+  }
+
+  setViewMode(mode) {
+    const container = document.getElementById('tableViewContainer');
+    const indicator = document.getElementById('currentViewMode');
+    const buttons = document.querySelectorAll('.view-btn');
+    
+    if (!container) return;
+
+    // Retirer les classes existantes
+    container.classList.remove('table-view-compact', 'table-view-expanded', 'view-transition-enter');
+    
+    // Animation de transition
+    container.classList.add('view-transition-enter');
+    
+    setTimeout(() => {
+      // Appliquer la nouvelle vue
+      if (mode === 'compact') {
+        container.classList.add('table-view-compact');
+        if (indicator) indicator.textContent = 'Vue Compacte Active - Tableau entièrement visible';
+      } else if (mode === 'expanded') {
+        container.classList.add('table-view-expanded');  
+        if (indicator) indicator.textContent = 'Vue Agrandie Active - Plus de détails';
+      }
+      
+      // Afficher temporairement l'indicateur lors du changement
+      this.showViewIndicator();
+      
+      // Mettre à jour les boutons actifs
+      buttons.forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById(mode + 'ViewBtn');
+      if (activeBtn) activeBtn.classList.add('active');
+      
+      this.currentViewMode = mode;
+      
+      // Supprimer l'animation après transition
+      setTimeout(() => {
+        container.classList.remove('view-transition-enter');
+      }, 300);
+      
+    }, 50);
+
+    // Notification utilisateur
+    this.showViewNotification(`Basculé vers vue ${mode === 'compact' ? 'compacte' : 'agrandie'}`);
+  }
+
+  toggleFullscreen() {
+    if (this.isFullscreen) {
+      this.exitFullscreen();
+    } else {
+      this.enterFullscreen();
+    }
+  }
+
+  enterFullscreen() {
+    const container = document.getElementById('tableViewContainer');
+    const indicator = document.getElementById('currentViewMode');
+    
+    if (!container) return;
+
+    // Créer le container plein écran
+    const fullscreenContainer = document.createElement('div');
+    fullscreenContainer.id = 'fullscreenTableContainer';
+    fullscreenContainer.className = 'table-fullscreen-mode';
+    
+    // Header plein écran avec contrôles
+    const fullscreenHeader = document.createElement('div');
+    fullscreenHeader.className = 'flex justify-between items-center mb-4 bg-blue-50 p-4 rounded-lg';
+    fullscreenHeader.innerHTML = `
+      <div class="flex items-center gap-3">
+        <i class="fas fa-expand text-blue-600 text-xl"></i>
+        <h3 class="text-lg font-semibold text-blue-800">Mode Plein Écran - Tableau de Production</h3>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="exitFullscreenBtn" class="view-btn" title="Sortir du plein écran (Echap)">
+          <i class="fas fa-compress"></i>
+          <span>Sortir</span>
+        </button>
+      </div>
+    `;
+    
+    // Cloner le tableau
+    const tableClone = container.cloneNode(true);
+    tableClone.classList.remove('table-view-compact');
+    tableClone.classList.add('table-view-expanded');
+    
+    // Assembler le plein écran
+    fullscreenContainer.appendChild(fullscreenHeader);
+    fullscreenContainer.appendChild(tableClone);
+    
+    // Ajouter au DOM
+    document.body.appendChild(fullscreenContainer);
+    
+    // CRITIQUE: Réattacher tous les événements au tableau cloné
+    this.reattachTableEvents(tableClone);
+    
+    // Animation d'entrée
+    setTimeout(() => {
+      fullscreenContainer.style.opacity = '1';
+      fullscreenContainer.style.transform = 'scale(1)';
+    }, 50);
+    
+    // Gestionnaire de sortie
+    const exitBtn = fullscreenContainer.querySelector('#exitFullscreenBtn');
+    if (exitBtn) {
+      exitBtn.addEventListener('click', () => this.exitFullscreen());
+    }
+    
+    this.isFullscreen = true;
+    if (indicator) indicator.textContent = 'Mode Plein Écran Actif - Focus Total';
+    
+    // Afficher temporairement l'indicateur
+    this.showViewIndicator();
+    this.hideIndicatorAfterDelay(4000);
+    
+    // Mettre à jour le bouton
+    const fullscreenBtn = document.getElementById('fullscreenViewBtn');
+    if (fullscreenBtn) {
+      fullscreenBtn.innerHTML = '<i class="fas fa-compress"></i><span>Sortir</span>';
+      fullscreenBtn.classList.add('active');
+    }
+
+    this.showViewNotification('Mode plein écran activé - Appuyez sur Echap pour sortir');
+  }
+
+  exitFullscreen() {
+    const fullscreenContainer = document.getElementById('fullscreenTableContainer');
+    const indicator = document.getElementById('currentViewMode');
+    
+    if (fullscreenContainer) {
+      // Animation de sortie
+      fullscreenContainer.style.opacity = '0';
+      fullscreenContainer.style.transform = 'scale(0.95)';
+      
+      setTimeout(() => {
+        fullscreenContainer.remove();
+      }, 300);
+    }
+    
+    this.isFullscreen = false;
+    
+    // Restaurer l'indicateur
+    const modeText = this.currentViewMode === 'compact' ? 
+      'Vue Compacte Active - Tableau entièrement visible' : 
+      'Vue Agrandie Active - Plus de détails';
+    if (indicator) indicator.textContent = modeText;
+    
+    // Afficher brièvement puis masquer l'indicateur
+    this.showViewIndicator();
+    this.hideIndicatorAfterDelay(2000);
+    
+    // Restaurer le bouton
+    const fullscreenBtn = document.getElementById('fullscreenViewBtn');
+    if (fullscreenBtn) {
+      fullscreenBtn.innerHTML = '<i class="fas fa-expand"></i><span>Plein Écran</span>';
+      fullscreenBtn.classList.remove('active');
+    }
+
+    this.showViewNotification('Mode plein écran désactivé');
+  }
+
+  smartFitView() {
+    // Ajustement automatique intelligent selon l'écran
+    const screenWidth = window.innerWidth;
+    const screenHeight = window.innerHeight;
+    const tableContainer = document.getElementById('tableViewContainer');
+    
+    if (!tableContainer) return;
+
+    let recommendedMode = 'compact';
+    let reason = '';
+
+    // Logique d'ajustement intelligent
+    if (screenWidth >= 1400 && screenHeight >= 800) {
+      recommendedMode = 'expanded';
+      reason = 'Grand écran détecté - Vue agrandie optimale';
+    } else if (screenWidth >= 1200) {
+      recommendedMode = 'expanded';
+      reason = 'Écran moyen - Vue agrandie recommandée';
+    } else if (screenWidth < 768) {
+      recommendedMode = 'compact';
+      reason = 'Écran mobile - Vue compacte optimale';
+    } else {
+      // Analyser le contenu du tableau pour décider
+      const tableWidth = tableContainer.scrollWidth;
+      const containerWidth = tableContainer.clientWidth;
+      
+      if (tableWidth > containerWidth * 1.2) {
+        recommendedMode = 'compact';
+        reason = 'Tableau large détecté - Vue compacte recommandée';
+      } else {
+        recommendedMode = 'expanded';
+        reason = 'Espace suffisant - Vue agrandie appliquée';
+      }
+    }
+
+    // Appliquer le mode recommandé
+    this.setViewMode(recommendedMode);
+    
+    // Afficher la recommandation
+    this.showViewNotification(`🪄 Ajustement intelligent: ${reason}`, 4000);
+
+    // Mettre à jour le bouton smart comme actif temporairement
+    const smartBtn = document.getElementById('smartFitBtn');
+    if (smartBtn) {
+      smartBtn.classList.add('active');
+      setTimeout(() => {
+        smartBtn.classList.remove('active');
+      }, 2000);
+    }
+  }
+
+  autoAdjustView() {
+    // Ajustement automatique moins intrusif au redimensionnement
+    if (this.isFullscreen) return; // Ne pas ajuster en plein écran
+    
+    const screenWidth = window.innerWidth;
+    
+    // Ajustement minimal seulement pour les changements drastiques
+    if (screenWidth < 768 && this.currentViewMode === 'expanded') {
+      this.setViewMode('compact');
+    } else if (screenWidth >= 1400 && this.currentViewMode === 'compact') {
+      // Suggérer agrandissement pour grands écrans mais ne pas forcer
+      const indicator = document.getElementById('currentViewMode');
+      if (indicator) {
+        indicator.textContent = 'Vue Compacte Active - 💡 Vue agrandie disponible';
+      }
+    }
+  }
+
+  showViewNotification(message, duration = 3000) {
+    // Créer notification temporaire
+    const notification = document.createElement('div');
+    notification.className = 'fixed top-4 right-4 bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg z-50 notification-enter';
+    notification.innerHTML = `
+      <div class="flex items-center gap-2">
+        <i class="fas fa-info-circle"></i>
+        <span>${message}</span>
+      </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Supprimer après durée
+    setTimeout(() => {
+      notification.classList.remove('notification-enter');
+      notification.classList.add('notification-exit');
+      setTimeout(() => {
+        notification.remove();
+      }, 300);
+    }, duration);
+  }
+
+  // Amélioration du scroll vers une ligne spécifique
+  scrollToRow(hour, highlight = true) {
+    const row = document.querySelector(`tr[data-hour="${hour}"]`);
+    if (row) {
+      row.scrollIntoView({ 
+        behavior: 'smooth', 
+        block: 'center'
+      });
+      
+      if (highlight) {
+        row.classList.add('smart-scroll');
+        setTimeout(() => {
+          row.classList.remove('smart-scroll');
+        }, 2000);
+      }
+    }
   }
 }
 

@@ -123,7 +123,7 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* Tableau de production */}
+            {/* Tableau de production avec vue adaptative */}
             <div class="bg-white rounded-lg shadow-sm mb-6">
               <div class="p-4 border-b">
                 <h2 class="text-lg font-semibold flex items-center gap-2">
@@ -131,8 +131,57 @@ app.get('/', (c) => {
                   Suivi Horaire de Production
                 </h2>
               </div>
-              <div class="overflow-x-auto">
-                <table class="w-full">
+              
+              {/* Contrôles de Vue Intelligents */}
+              <div class="view-controls">
+                <div class="view-indicator">
+                  <span class="indicator-dot"></span>
+                  <span id="currentViewMode">Vue Compacte Active</span>
+                </div>
+                
+                <div class="view-toggle-buttons">
+                  <button 
+                    id="compactViewBtn" 
+                    class="view-btn active"
+                    title="Vue compacte - Tableau visible entièrement"
+                  >
+                    <i class="fas fa-compress-alt"></i>
+                    <span>Compacte</span>
+                  </button>
+                  
+                  <button 
+                    id="expandedViewBtn" 
+                    class="view-btn"
+                    title="Vue agrandie - Plus de détails"
+                  >
+                    <i class="fas fa-expand-alt"></i>
+                    <span>Agrandie</span>
+                  </button>
+                  
+                  <button 
+                    id="fullscreenViewBtn" 
+                    class="view-btn"
+                    title="Vue plein écran - Mode focus total"
+                  >
+                    <i class="fas fa-expand"></i>
+                    <span>Plein Écran</span>
+                  </button>
+                  
+                  <button 
+                    id="smartFitBtn" 
+                    class="view-btn"
+                    title="Ajustement automatique intelligent"
+                  >
+                    <i class="fas fa-magic"></i>
+                    <span>Auto</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Container avec vue adaptative */}
+              <div id="tableViewContainer" class="table-view-container table-view-compact">
+                <div class="overflow-x-auto">
+                  <table class="w-full smart-scroll">
                   <thead class="bg-gray-50">
                     <tr>
                       <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Heure</th>
@@ -172,6 +221,7 @@ app.get('/', (c) => {
                     {/* Sera rempli via JavaScript */}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
 

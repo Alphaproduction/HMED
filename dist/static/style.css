@@ -303,3 +303,346 @@ select:focus-visible {
     opacity: 0;
   }
 }
+
+/* ==========================================
+   SYSTÈME DE VUE ADAPTATIVE INTELLIGENTE
+   ========================================== */
+
+/* Variables CSS pour la gestion des vues */
+:root {
+  --table-compact-scale: 0.85;
+  --table-expanded-scale: 1.0;
+  --transition-speed: 0.3s;
+}
+
+/* Container principal du tableau avec vue adaptative */
+.table-view-container {
+  position: relative;
+  transition: all var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: visible;
+}
+
+/* Vue compacte par défaut - tableau visible entièrement */
+.table-view-compact {
+  transform: scale(var(--table-compact-scale));
+  transform-origin: top left;
+  width: calc(100% / var(--table-compact-scale));
+  margin-bottom: -5%;
+}
+
+/* Vue agrandie - mode détaillé */
+.table-view-expanded {
+  transform: scale(var(--table-expanded-scale));
+  transform-origin: top left;
+  width: 100%;
+  position: relative;
+  z-index: 10;
+}
+
+/* Mode plein écran pour vue maximale */
+.table-fullscreen-mode {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: white;
+  z-index: 50;
+  padding: 1rem;
+  overflow: auto;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+}
+
+.table-fullscreen-mode .table-view-expanded {
+  transform: scale(1);
+  width: 100%;
+}
+
+/* Contrôles de vue intelligents */
+.view-controls {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: white;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0.75rem 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.view-toggle-buttons {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.view-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  background: white;
+  color: #374151;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.view-btn:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+  transform: translateY(-1px);
+}
+
+.view-btn.active {
+  background: #3b82f6;
+  border-color: #3b82f6;
+  color: white;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+}
+
+.view-btn i {
+  font-size: 1rem;
+}
+
+/* Indicateur de mode actuel avec auto-masquage */
+.view-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.view-indicator.hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Animation d'apparition douce pour l'indicateur */
+.view-indicator.showing {
+  animation: indicatorFadeIn 0.4s ease-out;
+}
+
+@keyframes indicatorFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.view-indicator .indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  animation: pulse-dot 2s infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Adaptation intelligente des colonnes selon la vue */
+.table-view-compact .suggestions-cell {
+  min-width: 200px;
+  max-width: 220px;
+}
+
+.table-view-compact .line-status-cell {
+  width: 120px;
+  min-width: 110px;
+}
+
+.table-view-compact .comment-input {
+  font-size: 0.75rem;
+}
+
+.table-view-compact .suggestion-content {
+  font-size: 0.7rem;
+}
+
+.table-view-expanded .suggestions-cell {
+  min-width: 320px;
+  max-width: 400px;
+}
+
+.table-view-expanded .line-status-cell {
+  width: 180px;
+  min-width: 160px;
+}
+
+.table-view-expanded .comment-input {
+  font-size: 0.875rem;
+  padding: 0.5rem;
+}
+
+.table-view-expanded .suggestion-content {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* Mode zoom sur colonnes spécifiques */
+.column-zoom-mode .suggestions-cell,
+.column-zoom-mode .line-status-cell {
+  position: relative;
+  z-index: 15;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: #fefefe;
+  border-left: 3px solid #3b82f6;
+}
+
+/* Responsive adaptatif pour la vue intelligente */
+@media (max-width: 1400px) {
+  :root {
+    --table-compact-scale: 0.8;
+  }
+  
+  .table-view-compact .suggestions-cell {
+    min-width: 180px;
+    max-width: 200px;
+  }
+}
+
+@media (max-width: 1200px) {
+  :root {
+    --table-compact-scale: 0.75;
+  }
+  
+  .view-controls {
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+  
+  .view-toggle-buttons {
+    justify-content: center;
+  }
+  
+  .view-indicator {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --table-compact-scale: 0.65;
+  }
+  
+  .table-view-container {
+    overflow-x: auto;
+  }
+  
+  .view-btn {
+    padding: 0.375rem 0.5rem;
+    font-size: 0.75rem;
+  }
+  
+  .view-btn span {
+    display: none;
+  }
+  
+  .table-fullscreen-mode {
+    padding: 0.5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --table-compact-scale: 0.6;
+  }
+  
+  .view-controls {
+    padding: 0.5rem;
+  }
+  
+  .view-toggle-buttons {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+}
+
+/* Animation de transition entre les vues */
+.view-transition-enter {
+  animation: viewFadeIn var(--transition-speed) ease-out;
+}
+
+.view-transition-exit {
+  animation: viewFadeOut var(--transition-speed) ease-in;
+}
+
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes viewFadeOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* Overlay de transition douce */
+.view-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.1);
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-speed) ease;
+}
+
+.view-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Scroll intelligent pour le mode agrandissement */
+.smart-scroll {
+  scroll-behavior: smooth;
+  scroll-margin-top: 80px;
+}
+
+.smart-scroll:target {
+  animation: highlightRow 2s ease-out;
+}
+
+@keyframes highlightRow {
+  0% {
+    background-color: #fef3c7;
+    transform: scale(1.02);
+  }
+  100% {
+    background-color: transparent;
+    transform: scale(1);
+  }
+}
