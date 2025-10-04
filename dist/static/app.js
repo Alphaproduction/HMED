@@ -6,6 +6,18 @@ class ProductionDashboard {
     this.chart = null;
     this.editingId = null;
     
+    // Timeouts pour les actualisations différées
+    this.chartUpdateTimeout = null;
+    this.realtimeChartTimeout = null;
+    this.globalStatusTimeout = null;
+    
+    // Variables du chat diagnostic
+    this.currentChatId = null;
+    this.currentChatHour = null;
+    this.currentChatTeam = null;
+    this.chatHistory = [];
+    this.chatListenersSetup = false;
+    
     this.init();
   }
   
@@ -146,6 +158,11 @@ class ProductionDashboard {
         this.updateKPIs(result.data);
         this.updateChart(result.data);
         this.loadTopDowntimes();
+        
+        // Actualiser l'état global après chargement des données
+        setTimeout(() => {
+          this.updateGlobalLineStatus();
+        }, 100);
       }
     } catch (error) {
       console.error('Erreur lors du chargement des données:', error);
@@ -259,11 +276,20 @@ class ProductionDashboard {
           ${this.getSuggestionContent(data, downtime)}
         </div>
       </td>
+      <td class="px-4 py-3 max-w-xs line-status-cell">
+        <div class="line-status-container" data-hour="${data.hour}" data-team="${data.team_number}">
+          ${this.getLineStatusContent(data, downtime)}
+        </div>
+      </td>
       <td class="px-4 py-3">
         <div class="flex items-center gap-2">
           <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
                   class="text-green-500 hover:text-green-700 save-btn" title="Sauvegarder">
             <i class="fas fa-save"></i>
+          </button>
+          <button onclick="dashboard.openChat('${data.id || ''}', '${data.hour}', ${data.team_number})" 
+                  class="text-blue-500 hover:text-blue-700 ml-2 chat-btn" title="Chat Diagnostic">
+            <i class="fas fa-comments"></i>
           </button>
           <span class="save-status text-xs text-gray-500"></span>
         </div>
@@ -380,6 +406,58 @@ class ProductionDashboard {
     });
   }
   
+  // Nouvelle méthode pour actualiser le graphique en rechargeant les données
+  async refreshChart() {
+    try {
+      // Indicateur visuel d'actualisation
+      const chartContainer = document.getElementById('productionChart')?.parentElement;
+      if (chartContainer) {
+        chartContainer.style.opacity = '0.7';
+      }
+      
+      const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      const result = await response.json();
+      
+      if (result.success) {
+        this.updateChart(result.data);
+      }
+      
+      // Restaurer l'opacité
+      if (chartContainer) {
+        chartContainer.style.opacity = '1';
+      }
+    } catch (error) {
+      console.error('Erreur lors de l\'actualisation du graphique:', error);
+    }
+  }
+  
+  // Méthode pour mettre à jour le graphique avec les données actuelles du tableau
+  updateChartFromTable() {
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    const data = [];
+    
+    rows.forEach(row => {
+      const hour = row.dataset.hour;
+      const team = parseInt(row.dataset.team);
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      
+      if (hour && (this.currentTeam === 'all' || this.currentTeam == team)) {
+        data.push({
+          hour: hour,
+          team_number: team,
+          quantity_produced: parseInt(producedInput?.value || 0),
+          quantity_compliant: parseInt(compliantInput?.value || 0)
+        });
+      }
+    });
+    
+    // Trier par heure
+    data.sort((a, b) => a.hour.localeCompare(b.hour));
+    
+    this.updateChart(data);
+  }
+  
   async loadTopDowntimes() {
     try {
       const response = await fetch(`/api/top-downtimes/${this.currentDate}`);
@@ -433,6 +511,12 @@ class ProductionDashboard {
         this.updateRowCalculations(row);
         this.updateKPIsFromTable();
         this.showSaveIndicator(row, 'modified');
+        
+        // Actualisation différée du graphique pour éviter trop de calculs
+        clearTimeout(this.realtimeChartTimeout);
+        this.realtimeChartTimeout = setTimeout(() => {
+          this.updateChartFromTable();
+        }, 1000);
       });
       
       // Sauvegarde automatique après 2 secondes d'inactivité
@@ -484,6 +568,48 @@ class ProductionDashboard {
       downtimeDisplay.className = 'text-orange-600 font-medium';
     } else {
       downtimeDisplay.className = 'text-green-600 font-medium';
+    }
+    
+    // MISE À JOUR ÉTAT DE LIGNE EN TEMPS RÉEL
+    this.updateLineStatus(row, produced, compliant, downtime);
+    
+    // Actualiser l'état global après un délai pour éviter trop de calculs
+    clearTimeout(this.globalStatusTimeout);
+    this.globalStatusTimeout = setTimeout(() => {
+      this.updateGlobalLineStatus();
+    }, 300);
+  }
+  
+  updateLineStatus(row, produced, compliant, downtime) {
+    const lineStatusContainer = row.querySelector('.line-status-container');
+    if (!lineStatusContainer) return;
+    
+    // Récupérer les données actuelles de la ligne
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
+    const commentInput = row.querySelector('[data-field="operator_comment"]');
+    const comment = commentInput ? commentInput.value : '';
+    
+    // Créer un objet data temporaire pour la fonction getLineStatusContent
+    const currentData = {
+      hour: hour,
+      team_number: parseInt(team),
+      quantity_produced: produced,
+      quantity_compliant: compliant,
+      operator_comment: comment
+    };
+    
+    // Régénérer le contenu de l'état de ligne
+    const newContent = this.getLineStatusContent(currentData, downtime);
+    lineStatusContainer.innerHTML = newContent;
+    
+    // Animation de mise à jour
+    const statusIcon = document.getElementById(`status-${hour}-${team}`);
+    if (statusIcon) {
+      statusIcon.classList.add('fa-spin');
+      setTimeout(() => {
+        statusIcon.classList.remove('fa-spin');
+      }, 500);
     }
   }
   
@@ -613,11 +739,15 @@ class ProductionDashboard {
       if (response.ok) {
         this.showSaveIndicator(row, 'saved');
         
-        if (!isAutoSave) {
-          // Mise à jour des KPIs et graphiques
-          this.updateKPIsFromTable();
-          this.loadTopDowntimes();
-        }
+        // ACTUALISATION AUTOMATIQUE : Toujours mettre à jour après sauvegarde
+        this.updateKPIsFromTable();
+        this.loadTopDowntimes();
+        
+        // Actualiser le graphique après un délai pour éviter trop de requêtes
+        clearTimeout(this.chartUpdateTimeout);
+        this.chartUpdateTimeout = setTimeout(() => {
+          this.refreshChart();
+        }, 500);
         
       } else {
         throw new Error('Erreur lors de la sauvegarde');
@@ -705,6 +835,160 @@ class ProductionDashboard {
     `;
   }
   
+  getLineStatusContent(data, downtime) {
+    // Évaluation intelligente de l'état de la ligne
+    const produced = data.quantity_produced || 0;
+    const compliant = data.quantity_compliant || 0;
+    const comment = (data.operator_comment || '').toLowerCase();
+    const theoretical = 2400; // 40 produits/min * 60 min
+    const efficiency = theoretical > 0 ? (produced / theoretical) * 100 : 0;
+    const qualityRate = produced > 0 ? (compliant / produced) * 100 : 100;
+    const rejects = produced - compliant;
+    
+    // Analyse des mots-clés critiques dans les commentaires
+    const criticalKeywords = ['panne', 'casse', 'arrêt', 'problème', 'défaut', 'maintenance', 'urgent'];
+    const warningKeywords = ['lent', 'bruit', 'vibration', 'chaud', 'froid', 'étrange'];
+    const hasCritical = criticalKeywords.some(keyword => comment.includes(keyword));
+    const hasWarning = warningKeywords.some(keyword => comment.includes(keyword));
+    
+    // Calcul du score global de santé (0-100)
+    let healthScore = 100;
+    let status = 'optimal';
+    let statusIcon = 'fa-check-circle';
+    let statusColor = 'text-green-600';
+    let bgColor = 'bg-green-50';
+    let borderColor = 'border-green-200';
+    let actions = [];
+    
+    // Pénalités sur le score de santé avec messages courts
+    if (downtime > 45) {
+      healthScore -= 40;
+      actions.push('🚨 Arrêt critique > 45min');
+    } else if (downtime > 20) {
+      healthScore -= 20;
+      actions.push('⚠️ Arrêt significatif');
+    } else if (downtime > 5) {
+      healthScore -= 10;
+    }
+    
+    if (efficiency < 50) {
+      healthScore -= 30;
+      actions.push('📉 Rendement faible');
+    } else if (efficiency < 70) {
+      healthScore -= 15;
+      actions.push('📊 À améliorer');
+    }
+    
+    if (qualityRate < 80) {
+      healthScore -= 25;
+      actions.push('🔴 Qualité dégradée');
+    } else if (qualityRate < 95) {
+      healthScore -= 10;
+      actions.push('🟡 Surveiller qualité');
+    }
+    
+    if (rejects > 100) {
+      healthScore -= 20;
+      actions.push('🗑️ Rebuts élevés');
+    }
+    
+    if (hasCritical) {
+      healthScore -= 35;
+      actions.push('🆘 Action urgente');
+    } else if (hasWarning) {
+      healthScore -= 15;
+      actions.push('⚠️ Attention requise');
+    }
+    
+    // Détermination du statut final
+    if (healthScore >= 85) {
+      status = 'OPTIMAL';
+      statusIcon = 'fa-check-circle';
+      statusColor = 'text-green-600';
+      bgColor = 'bg-green-50';
+      borderColor = 'border-green-200';
+    } else if (healthScore >= 65) {
+      status = 'BON';
+      statusIcon = 'fa-thumbs-up';
+      statusColor = 'text-blue-600';
+      bgColor = 'bg-blue-50';
+      borderColor = 'border-blue-200';
+    } else if (healthScore >= 45) {
+      status = 'ATTENTION';
+      statusIcon = 'fa-exclamation-triangle';
+      statusColor = 'text-yellow-600';
+      bgColor = 'bg-yellow-50';
+      borderColor = 'border-yellow-200';
+    } else if (healthScore >= 25) {
+      status = 'DÉGRADÉ';
+      statusIcon = 'fa-exclamation-circle';
+      statusColor = 'text-orange-600';
+      bgColor = 'bg-orange-50';
+      borderColor = 'border-orange-200';
+    } else {
+      status = 'CRITIQUE';
+      statusIcon = 'fa-times-circle';
+      statusColor = 'text-red-600';
+      bgColor = 'bg-red-50';
+      borderColor = 'border-red-200';
+    }
+    
+    // Génération du contenu visuel - VERSION MOBILE OPTIMISÉE
+    return `
+      <div class="line-status-box ${bgColor} ${borderColor} border rounded-lg p-2 w-full max-w-[140px]">
+        <!-- En-tête État + Score -->
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-1">
+            <i class="fas ${statusIcon} ${statusColor} text-sm"></i>
+            <span class="text-xs font-bold ${statusColor} leading-tight">${status}</span>
+          </div>
+          <div class="text-xs font-bold ${statusColor} bg-white/70 px-1 rounded">${Math.round(healthScore)}%</div>
+        </div>
+        
+        <!-- Indicateurs Compacts -->
+        <div class="space-y-1">
+          <div class="text-xs leading-tight">
+            <div class="flex justify-between items-center">
+              <span class="text-gray-600 font-medium">Efficacité</span>
+              <span class="${efficiency >= 70 ? 'text-green-600' : efficiency >= 50 ? 'text-yellow-600' : 'text-red-600'} font-bold">
+                ${Math.round(efficiency)}%
+              </span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-gray-600 font-medium">Qualité</span>
+              <span class="${qualityRate >= 95 ? 'text-green-600' : qualityRate >= 80 ? 'text-yellow-600' : 'text-red-600'} font-bold">
+                ${Math.round(qualityRate)}%
+              </span>
+            </div>
+          </div>
+          
+          <!-- Action Principale (1 seule pour éviter surcharge) -->
+          ${actions.length > 0 ? `
+            <div class="mt-2">
+              <div class="text-xs ${statusColor} bg-white/70 rounded px-2 py-1 text-center font-medium leading-tight">
+                ${actions[0]}
+              </div>
+            </div>
+          ` : `
+            <div class="mt-2">
+              <div class="text-xs text-green-600 bg-white/70 rounded px-2 py-1 text-center font-medium leading-tight">
+                ✅ Fonctionnel
+              </div>
+            </div>
+          `}
+        </div>
+        
+        <!-- Indicateur Temps Réel Discret -->
+        <div class="mt-2 flex items-center justify-center">
+          <div class="text-xs text-gray-400 flex items-center gap-1">
+            <span class="hidden sm:inline">Temps réel</span>
+            <i class="fas fa-sync-alt text-xs" id="status-${data.hour}-${data.team_number}"></i>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  
   async generateRowSuggestion(hour, team, downtime, comment, rowId) {
     const container = document.querySelector(`[data-hour="${hour}"][data-team="${team}"] .suggestion-content`);
     if (!container) return;
@@ -750,89 +1034,141 @@ class ProductionDashboard {
   }
   
   formatCompactSuggestion(suggestion, source) {
+    // Nettoyer d'abord la suggestion de tout code résiduel
+    let cleanSuggestion = suggestion;
+    
+    // Supprimer tout code JavaScript/HTML résiduel
+    cleanSuggestion = cleanSuggestion.replace(/class=\"[^\"]*\"/g, '');
+    cleanSuggestion = cleanSuggestion.replace(/style=\"[^\"]*\"/g, '');
+    cleanSuggestion = cleanSuggestion.replace(/<[^>]*>/g, '');
+    cleanSuggestion = cleanSuggestion.replace(/\\[n\"']/g, ' ');
+    cleanSuggestion = cleanSuggestion.replace(/fallback/g, '');
+    cleanSuggestion = cleanSuggestion.replace(/px-\d+/g, '');
+    cleanSuggestion = cleanSuggestion.replace(/text-\w+/g, '');
+    cleanSuggestion = cleanSuggestion.replace(/border\w*/g, '');
+    cleanSuggestion = cleanSuggestion.replace(/hover:/g, '');
+    
     // Parser la suggestion pour extraire les parties importantes
-    const lines = suggestion.split('\n').filter(line => line.trim());
+    const lines = cleanSuggestion.split('\n').filter(line => {
+      const trimmed = line.trim();
+      // Exclure les lignes qui contiennent du code résiduel
+      return trimmed && 
+             !trimmed.includes('class=') && 
+             !trimmed.includes('px-') && 
+             !trimmed.includes('text-') &&
+             !trimmed.includes('border') &&
+             !trimmed.includes('hover:') &&
+             !trimmed.includes('fallback') &&
+             trimmed.length > 5;
+    });
+    
     let cause = '';
-    let solution = '';
     let action = '';
     
+    // Parser plus robuste pour éviter les erreurs d'affichage
     lines.forEach(line => {
       const trimmedLine = line.trim();
       
-      if (trimmedLine.includes('CAUSE PROBABLE')) {
-        cause = trimmedLine.replace(/.*CAUSE PROBABLE\s*:?\s*/i, '').substring(0, 80) + '...';
-      } else if (trimmedLine.includes('SOLUTION CORRECTIVE')) {
-        solution = trimmedLine.replace(/.*SOLUTION CORRECTIVE\s*:?\s*/i, '').substring(0, 80) + '...';
-      } else if (trimmedLine.includes('ACTION RAPIDE')) {
-        action = trimmedLine.replace(/.*ACTION RAPIDE.*?:?\s*/i, '').substring(0, 80) + '...';
+      if (trimmedLine.match(/CAUSE\s*PROBABLE/i)) {
+        let extracted = trimmedLine.replace(/.*CAUSE\s*PROBABLE\s*:?\s*/i, '');
+        // Nettoyer complètement le texte
+        extracted = extracted.replace(/['\"`]/g, '').replace(/\s+/g, ' ').trim();
+        cause = extracted.length > 60 ? extracted.substring(0, 60) + '...' : extracted;
+      } else if (trimmedLine.match(/ACTION\s*RAPIDE/i)) {
+        let extracted = trimmedLine.replace(/.*ACTION\s*RAPIDE[^:]*:?\s*/i, '');
+        // Nettoyer complètement le texte
+        extracted = extracted.replace(/['\"`]/g, '').replace(/\s+/g, ' ').trim();
+        action = extracted.length > 60 ? extracted.substring(0, 60) + '...' : extracted;
       }
     });
+    
+    // Valeurs par défaut si parsing échoue
+    if (!cause || cause.length < 5) {
+      cause = 'Arrêt de production non spécifié';
+    }
+    if (!action || action.length < 5) {
+      action = 'OPÉRATEUR : URGENT: Consulter le superviseur pour diagnostic...';
+    }
     
     const sourceIcon = source === 'ai' ? 'fas fa-robot' : 'fas fa-brain';
     const sourceBadge = source === 'ai' ? 'IA' : 'Expert';
     const sourceColor = source === 'ai' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700';
     
+    // Créer une version sûre pour le modal (sans échappement dans l'onclick)
+    const modalId = 'modal_' + Date.now() + '_' + Math.random().toString(36).substring(7);
+    
+    // Stocker la suggestion dans une variable globale temporaire
+    window.tempSuggestions = window.tempSuggestions || {};
+    window.tempSuggestions[modalId] = { suggestion: cleanSuggestion, source };
+    
     return `
       <div class="space-y-2">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between mb-2">
           <span class="text-xs px-2 py-1 rounded ${sourceColor}">
             <i class="${sourceIcon} mr-1"></i>
             ${sourceBadge}
           </span>
-          <button onclick="dashboard.showFullSuggestion('${suggestion.replace(/'/g, "\\'")}', '${source}')" 
-                  class="text-xs text-blue-600 hover:text-blue-800">
+          <button onclick="dashboard.showFullSuggestionById('${modalId}')" 
+                  class="text-xs text-blue-600 hover:text-blue-800 px-2 py-1 border rounded">
             <i class="fas fa-expand-alt mr-1"></i>
             Détails
           </button>
         </div>
         
-        ${cause ? `
-        <div class="bg-orange-50 p-2 rounded text-xs">
+        <div class="bg-orange-50 border-l-3 border-orange-300 p-2 rounded text-xs">
           <div class="font-medium text-orange-800 mb-1">
             <i class="fas fa-search mr-1"></i>
             Cause:
           </div>
-          <div class="text-orange-700">${cause}</div>
+          <div class="text-orange-700">${this.escapeHtml(cause)}</div>
         </div>
-        ` : ''}
         
-        ${action ? `
-        <div class="bg-green-50 p-2 rounded text-xs">
+        <div class="bg-green-50 border-l-3 border-green-300 p-2 rounded text-xs">
           <div class="font-medium text-green-800 mb-1">
             <i class="fas fa-bolt mr-1"></i>
             Action:
           </div>
-          <div class="text-green-700">${action}</div>
+          <div class="text-green-700">${this.escapeHtml(action)}</div>
         </div>
-        ` : ''}
       </div>
     `;
   }
   
   showFullSuggestion(suggestion, source) {
+    // Nettoyer la suggestion pour l'affichage
+    const cleanSuggestion = suggestion.replace(/\\n/g, '\n').replace(/\\'/g, "'").replace(/\\"/g, '"');
+    
     // Créer un modal pour afficher la suggestion complète
     const modal = document.createElement('div');
     modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4';
+    
+    const sourceIcon = source === 'ai' ? 'fas fa-robot' : 'fas fa-brain';
+    const sourceText = source === 'ai' ? 'Analyse IA Complète' : 'Analyse Expert Complète';
+    const sourceColor = source === 'ai' ? 'text-blue-600' : 'text-purple-600';
+    
     modal.innerHTML = `
       <div class="bg-white rounded-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto">
         <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <h3 class="text-lg font-semibold text-gray-800">
-              <i class="fas fa-robot text-purple-600 mr-2"></i>
-              Suggestion Complète
+              <i class="${sourceIcon} ${sourceColor} mr-2"></i>
+              ${sourceText}
             </h3>
-            <button onclick="this.parentElement.parentElement.parentElement.parentElement.remove()" 
-                    class="text-gray-400 hover:text-gray-600">
+            <button class="modal-close text-gray-400 hover:text-gray-600 p-1">
               <i class="fas fa-times"></i>
             </button>
           </div>
-          <div class="bg-gray-50 p-4 rounded-lg">
-            <pre class="whitespace-pre-wrap text-sm text-gray-700">${suggestion}</pre>
+          <div class="bg-gradient-to-br from-blue-50 to-purple-50 p-4 rounded-lg border">
+            <div class="whitespace-pre-wrap text-sm text-gray-700 leading-relaxed">${this.formatFullSuggestion(cleanSuggestion)}</div>
           </div>
-          <div class="mt-4 flex justify-end">
-            <button onclick="this.parentElement.parentElement.parentElement.parentElement.remove()" 
-                    class="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">
+          <div class="mt-6 flex justify-end gap-3">
+            <button class="modal-close px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors">
               Fermer
+            </button>
+            <button onclick="dashboard.copySuggestion('${cleanSuggestion.replace(/'/g, "\\'")}'); dashboard.closeModal();" 
+                    class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors">
+              <i class="fas fa-copy mr-1"></i>
+              Copier
             </button>
           </div>
         </div>
@@ -841,12 +1177,111 @@ class ProductionDashboard {
     
     document.body.appendChild(modal);
     
+    // Ajouter les event listeners pour fermer le modal
+    const closeButtons = modal.querySelectorAll('.modal-close');
+    closeButtons.forEach(btn => {
+      btn.addEventListener('click', () => modal.remove());
+    });
+    
     // Fermer au clic sur le fond
     modal.addEventListener('click', (e) => {
       if (e.target === modal) {
         modal.remove();
       }
     });
+    
+    // Fermer avec la touche Escape
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') {
+        modal.remove();
+        document.removeEventListener('keydown', handleEscape);
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+  }
+  
+  formatFullSuggestion(suggestion) {
+    // Parser et formater la suggestion pour un affichage propre
+    const lines = suggestion.split('\n').filter(line => line.trim());
+    let formattedHTML = '';
+    
+    lines.forEach(line => {
+      const trimmedLine = line.trim();
+      
+      if (trimmedLine.includes('ARRÊT :')) {
+        formattedHTML += `<div class="text-lg font-bold text-red-600 mb-3">${trimmedLine}</div>`;
+      } else if (trimmedLine.includes('Commentaire opérateur :')) {
+        formattedHTML += `<div class="text-sm text-gray-600 italic mb-4">${trimmedLine}</div>`;
+      } else if (trimmedLine.includes('CAUSE PROBABLE')) {
+        const cause = trimmedLine.replace(/.*CAUSE PROBABLE\s*:?\s*/i, '');
+        formattedHTML += `
+          <div class="bg-orange-100 border-l-4 border-orange-400 p-3 rounded mb-3">
+            <div class="flex items-start">
+              <i class="fas fa-search text-orange-600 mt-1 mr-2"></i>
+              <div>
+                <p class="font-semibold text-orange-800">Cause Probable :</p>
+                <p class="text-orange-700">${cause}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (trimmedLine.includes('SOLUTION CORRECTIVE')) {
+        const solution = trimmedLine.replace(/.*SOLUTION CORRECTIVE\s*:?\s*/i, '');
+        formattedHTML += `
+          <div class="bg-blue-100 border-l-4 border-blue-400 p-3 rounded mb-3">
+            <div class="flex items-start">
+              <i class="fas fa-tools text-blue-600 mt-1 mr-2"></i>
+              <div>
+                <p class="font-semibold text-blue-800">Solution Corrective :</p>
+                <p class="text-blue-700">${solution}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (trimmedLine.includes('ACTION RAPIDE')) {
+        const action = trimmedLine.replace(/.*ACTION RAPIDE.*?:?\s*/i, '');
+        formattedHTML += `
+          <div class="bg-green-100 border-l-4 border-green-400 p-3 rounded mb-3">
+            <div class="flex items-start">
+              <i class="fas fa-bolt text-green-600 mt-1 mr-2"></i>
+              <div>
+                <p class="font-semibold text-green-800">Action Rapide Opérateur :</p>
+                <p class="text-green-700 font-medium">${action}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    });
+    
+    return formattedHTML || `<div class="text-gray-700">${suggestion}</div>`;
+  }
+  
+  copySuggestion(suggestion) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(suggestion).then(() => {
+        this.showNotification('Suggestion copiée dans le presse-papier', 'success');
+      });
+    }
+  }
+  
+  closeModal() {
+    const modal = document.querySelector('.fixed.inset-0.bg-black');
+    if (modal) modal.remove();
+  }
+  
+  showNotification(message, type = 'info') {
+    const notification = document.createElement('div');
+    notification.className = `fixed top-4 right-4 px-4 py-2 rounded shadow-lg z-50 ${
+      type === 'success' ? 'bg-green-500 text-white' : 'bg-blue-500 text-white'
+    }`;
+    notification.textContent = message;
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+      notification.remove();
+    }, 3000);
   }
   
   saveAction(hour, downtimeMinutes) {
@@ -878,6 +1313,310 @@ class ProductionDashboard {
     alert('Configuration des équipes et pauses - À implémenter selon vos besoins spécifiques');
   }
   
+  // === SYSTÈME DE CHAT DIAGNOSTIC ===
+  
+  openChat(id, hour, team) {
+    this.currentChatId = id;
+    this.currentChatHour = hour;
+    this.currentChatTeam = team;
+    
+    // Initialiser le chat
+    document.getElementById('chatHour').textContent = hour;
+    this.clearChat();
+    
+    // Afficher le modal
+    const chatModal = document.getElementById('chatModal');
+    if (chatModal) {
+      chatModal.classList.remove('hidden');
+    }
+    
+    // Configurer les événements
+    this.setupChatEventListeners();
+    
+    // Message de bienvenue
+    this.addChatMessage('assistant', 
+      `🤖 Bonjour ! Je vais vous aider à diagnostiquer l'arrêt de production de ${hour}.\n\n` +
+      `Pour commencer, pouvez-vous me décrire :\n` +
+      `• Que faisiez-vous au moment de l'arrêt ?\n` +
+      `• Avez-vous entendu des bruits anormaux ?\n` +
+      `• Y a-t-il des voyants d'alerte allumés ?`
+    );
+    
+    // Focus sur l'input
+    setTimeout(() => {
+      document.getElementById('chatInput')?.focus();
+    }, 100);
+  }
+  
+  setupChatEventListeners() {
+    // Éviter les doubles événements
+    if (this.chatListenersSetup) return;
+    this.chatListenersSetup = true;
+    
+    // Bouton fermer
+    document.getElementById('closeChatModal')?.addEventListener('click', () => {
+      this.closeChat();
+    });
+    
+    // Bouton envoyer
+    document.getElementById('sendChatMessage')?.addEventListener('click', () => {
+      this.sendMessage();
+    });
+    
+    // Entrée sur le champ de saisie
+    const chatInput = document.getElementById('chatInput');
+    chatInput?.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        this.sendMessage();
+      }
+    });
+    
+    // Compteur de caractères
+    chatInput?.addEventListener('input', (e) => {
+      const count = e.target.value.length;
+      document.getElementById('chatCharCount').textContent = count;
+      
+      if (count > 450) {
+        document.getElementById('chatCharCount').style.color = 'red';
+      } else {
+        document.getElementById('chatCharCount').style.color = '';
+      }
+    });
+    
+    // Bouton suggestions
+    document.getElementById('chatSuggestButton')?.addEventListener('click', () => {
+      this.generateChatSuggestions();
+    });
+    
+    // Bouton vider chat
+    document.getElementById('chatClearButton')?.addEventListener('click', () => {
+      if (confirm('Voulez-vous vraiment vider la conversation ?')) {
+        this.clearChat();
+        this.addChatMessage('assistant', 'Conversation effacée. Comment puis-je vous aider ?');
+      }
+    });
+    
+    // Fermer au clic sur le fond
+    document.getElementById('chatModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'chatModal') {
+        this.closeChat();
+      }
+    });
+  }
+  
+  sendMessage() {
+    const chatInput = document.getElementById('chatInput');
+    const message = chatInput?.value?.trim();
+    
+    if (!message) return;
+    
+    // Ajouter le message de l'utilisateur
+    this.addChatMessage('user', message);
+    
+    // Vider l'input
+    chatInput.value = '';
+    document.getElementById('chatCharCount').textContent = '0';
+    
+    // Générer une réponse intelligente
+    this.generateChatResponse(message);
+  }
+  
+  addChatMessage(sender, message) {
+    const messagesList = document.getElementById('chatMessagesList');
+    if (!messagesList) return;
+    
+    const isUser = sender === 'user';
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+    
+    const timestamp = new Date().toLocaleTimeString('fr-FR', { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
+    
+    messageDiv.innerHTML = `
+      <div class="max-w-[80%] ${isUser ? 'bg-blue-500 text-white' : 'bg-white border'} rounded-lg p-3 shadow-sm">
+        <div class="flex items-center gap-2 mb-1">
+          <i class="fas ${isUser ? 'fa-user' : 'fa-robot'} text-xs"></i>
+          <span class="text-xs opacity-75">${isUser ? 'Opérateur' : 'Assistant IA'}</span>
+          <span class="text-xs opacity-50 ml-auto">${timestamp}</span>
+        </div>
+        <div class="text-sm whitespace-pre-wrap">${this.escapeHtml(message)}</div>
+      </div>
+    `;
+    
+    messagesList.appendChild(messageDiv);
+    
+    // Scroll vers le bas
+    const chatMessages = document.getElementById('chatMessages');
+    if (chatMessages) {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+    
+    // Stocker dans l'historique
+    if (!this.chatHistory) this.chatHistory = [];
+    this.chatHistory.push({ sender, message, timestamp });
+  }
+  
+  generateChatResponse(userMessage) {
+    // Ajouter indicateur de "typing"
+    this.addChatMessage('assistant', '🤖 Analyse en cours...');
+    
+    setTimeout(async () => {
+      // Supprimer le message "typing"
+      const messages = document.getElementById('chatMessagesList');
+      if (messages?.lastChild) {
+        messages.removeChild(messages.lastChild);
+      }
+      
+      // Analyser le message et générer une réponse contextuelle
+      const response = await this.generateIntelligentResponse(userMessage);
+      this.addChatMessage('assistant', response);
+    }, 1500);
+  }
+  
+  async generateIntelligentResponse(userMessage) {
+    const messageLower = userMessage.toLowerCase();
+    
+    // Obtenir les données de production actuelles
+    const row = document.querySelector(`tr[data-hour="${this.currentChatHour}"][data-team="${this.currentChatTeam}"]`);
+    const currentProduction = row?.querySelector('[data-field="quantity_produced"]')?.value || 0;
+    const currentCompliant = row?.querySelector('[data-field="quantity_compliant"]')?.value || 0;
+    const currentComment = row?.querySelector('[data-field="operator_comment"]')?.value || '';
+    
+    // Questions intelligentes basées sur le contexte
+    if (messageLower.includes('bruit') || messageLower.includes('son')) {
+      return `🔧 Bruits anormaux détectés !\n\n` +
+             `Questions de diagnostic :\n` +
+             `• Le bruit est-il continu ou intermittent ?\n` +
+             `• Ressemble-t-il à un grincement, claquement ou sifflement ?\n` +
+             `• Vient-il de la zone de remplissage, bouchage ou étiquetage ?\n\n` +
+             `Ces informations m'aideront à identifier la cause exacte.`;
+    }
+    
+    if (messageLower.includes('voyant') || messageLower.includes('lumière') || messageLower.includes('alerte')) {
+      return `⚠️ Voyants d'alerte !\n\n` +
+             `Diagnostic urgentiel :\n` +
+             `• De quelle couleur est le voyant (rouge, orange, jaune) ?\n` +
+             `• Est-il fixe ou clignotant ?\n` +
+             `• Y a-t-il un code d'erreur affiché quelque part ?\n` +
+             `• D'autres voyants sont-ils allumés en même temps ?`;
+    }
+    
+    if (messageLower.includes('température') || messageLower.includes('chaud') || messageLower.includes('froid')) {
+      return `🌡️ Problème de température !\n\n` +
+             `Vérifications nécessaires :\n` +
+             `• La température est-elle trop haute ou trop basse ?\n` +
+             `• Avez-vous vérifié les consignes sur l'écran ?\n` +
+             `• Le système de refroidissement/chauffage fonctionne-t-il ?\n` +
+             `• Y a-t-il de la vapeur ou de la condensation visible ?`;
+    }
+    
+    if (messageLower.includes('bourrage') || messageLower.includes('coincé') || messageLower.includes('bloqué')) {
+      return `🚫 Bourrage détecté !\n\n` +
+             `Actions de déblocage :\n` +
+             `• Où exactement est-ce bloqué (convoyeur, remplissage, bouchage) ?\n` +
+             `• Avez-vous essayé le mode manuel/dégagement ?\n` +
+             `• Y a-t-il des produits visibles coincés ?\n` +
+             `• La machine était-elle en marche normale avant le blocage ?`;
+    }
+    
+    if (messageLower.includes('étiquette') || messageLower.includes('marquage')) {
+      return `🏷️ Problème d'étiquetage !\n\n` +
+             `Diagnostic étiqueteuse :\n` +
+             `• Les étiquettes se décollent-elles du rouleau ?\n` +
+             `• L'impression est-elle floue ou absente ?\n` +
+             `• Y a-t-il encore des étiquettes en stock ?\n` +
+             `• La tête d'impression est-elle propre ?`;
+    }
+    
+    // Réponse générale intelligente
+    return `🤔 Je comprends. Basé sur votre description "${userMessage}", voici mes questions :\n\n` +
+           `Contexte actuel :\n` +
+           `• Production : ${currentProduction} unités\n` +
+           `• Conformes : ${currentCompliant} unités\n` +
+           `• Commentaire : "${currentComment || 'Aucun'}"\n\n` +
+           `Pour un diagnostic précis :\n` +
+           `• Quand exactement l'arrêt s'est-il produit ?\n` +
+           `• Y a-t-il eu des signes avant-coureurs ?\n` +
+           `• Avez-vous tenté des actions correctives ?\n\n` +
+           `Cliquez sur "Générer Suggestions" pour obtenir des recommandations !`;
+  }
+  
+  async generateChatSuggestions() {
+    if (!this.chatHistory || this.chatHistory.length === 0) {
+      this.addChatMessage('assistant', '💡 Veuillez d\'abord décrire le problème pour obtenir des suggestions personnalisées.');
+      return;
+    }
+    
+    // Compiler la conversation
+    const conversation = this.chatHistory
+      .filter(msg => msg.sender === 'user')
+      .map(msg => msg.message)
+      .join(' | ');
+    
+    // Obtenir les données actuelles
+    const row = document.querySelector(`tr[data-hour="${this.currentChatHour}"][data-team="${this.currentChatTeam}"]`);
+    const downtime = this.calculateDowntime(
+      parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value || 0)
+    );
+    
+    this.addChatMessage('assistant', '🔄 Génération de suggestions basées sur notre conversation...');
+    
+    try {
+      // Appeler l'API avec le contexte de la conversation
+      const response = await fetch('/api/ai-suggestions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          downtime_minutes: downtime,
+          comment: conversation,
+          context: `Chat diagnostic détaillé - Équipe ${this.currentChatTeam}`,
+          hour: this.currentChatHour
+        })
+      });
+      
+      const result = await response.json();
+      
+      // Supprimer le message de chargement
+      const messages = document.getElementById('chatMessagesList');
+      if (messages?.lastChild) {
+        messages.removeChild(messages.lastChild);
+      }
+      
+      if (result.success) {
+        this.addChatMessage('assistant', `💡 SUGGESTIONS PERSONNALISÉES :\n\n${result.suggestion}\n\n✅ Ces suggestions sont basées sur notre conversation et vos descriptions détaillées.`);
+      } else {
+        this.addChatMessage('assistant', '❌ Erreur lors de la génération des suggestions. Veuillez réessayer.');
+      }
+    } catch (error) {
+      console.error('Erreur suggestions chat:', error);
+      this.addChatMessage('assistant', '❌ Erreur technique. Vérifiez votre connexion et réessayez.');
+    }
+  }
+  
+  clearChat() {
+    const messagesList = document.getElementById('chatMessagesList');
+    if (messagesList) {
+      messagesList.innerHTML = '';
+    }
+    this.chatHistory = [];
+  }
+  
+  closeChat() {
+    const chatModal = document.getElementById('chatModal');
+    if (chatModal) {
+      chatModal.classList.add('hidden');
+    }
+    
+    // Réinitialiser les variables
+    this.currentChatId = null;
+    this.currentChatHour = null;
+    this.currentChatTeam = null;
+  }
+  
   showError(message) {
     // Afficher une notification d'erreur
     console.error(message);
@@ -896,13 +1635,220 @@ class ProductionDashboard {
     `;
     
     document.body.appendChild(notification);
+  }
+  
+  // Fonction pour échapper le HTML et éviter les problèmes d'affichage
+  escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+  
+  // Nouvelle fonction pour afficher les suggestions via ID sécurisé
+  showFullSuggestionById(modalId) {
+    const suggestionData = window.tempSuggestions && window.tempSuggestions[modalId];
+    if (suggestionData) {
+      this.showFullSuggestion(suggestionData.suggestion, suggestionData.source);
+      // Nettoyer la suggestion temporaire
+      delete window.tempSuggestions[modalId];
+    } else {
+      console.error('Suggestion non trouvée:', modalId);
+    }
+  }
+  
+  // === ÉTAT GLOBAL DE LA LIGNE DE PRODUCTION ===
+  
+  updateGlobalLineStatus() {
+    const globalContainer = document.getElementById('globalLineStatus');
+    if (!globalContainer) return;
     
-    // Supprimer automatiquement après 5 secondes
-    setTimeout(() => {
-      if (notification.parentElement) {
-        notification.remove();
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    if (rows.length === 0) {
+      globalContainer.innerHTML = '<p class="text-gray-500 col-span-3 text-center">Aucune donnée de production disponible</p>';
+      return;
+    }
+    
+    // Analyser toutes les lignes de production
+    let totalProduced = 0;
+    let totalCompliant = 0;
+    let totalDowntime = 0;
+    let criticalIssues = 0;
+    let warningIssues = 0;
+    let optimalHours = 0;
+    let activeHours = 0;
+    let currentIssues = [];
+    
+    rows.forEach(row => {
+      const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value || 0);
+      const compliant = parseInt(row.querySelector('[data-field="quantity_compliant"]')?.value || 0);
+      const comment = (row.querySelector('[data-field="operator_comment"]')?.value || '').toLowerCase();
+      const hour = row.dataset.hour;
+      const downtime = this.calculateDowntime(produced);
+      
+      if (produced > 0 || comment.trim()) {
+        activeHours++;
+        totalProduced += produced;
+        totalCompliant += compliant;
+        totalDowntime += downtime;
+        
+        // Analyser les problèmes
+        if (downtime > 30 || comment.includes('panne') || comment.includes('arrêt') || comment.includes('critique')) {
+          criticalIssues++;
+          currentIssues.push(`🚨 ${hour}: Arrêt critique (${Math.round(downtime)}min)`);
+        } else if (downtime > 15 || comment.includes('problème') || comment.includes('lent')) {
+          warningIssues++;
+          currentIssues.push(`⚠️ ${hour}: Attention requise (${Math.round(downtime)}min)`);
+        } else if (downtime < 5 && (compliant / Math.max(produced, 1)) > 0.95) {
+          optimalHours++;
+        }
       }
-    }, 5000);
+    });
+    
+    // Calculs globaux
+    const globalEfficiency = activeHours > 0 ? (totalProduced / (activeHours * 2400)) * 100 : 0;
+    const globalQuality = totalProduced > 0 ? (totalCompliant / totalProduced) * 100 : 100;
+    const avgDowntime = activeHours > 0 ? totalDowntime / activeHours : 0;
+    
+    // Déterminer l'état global
+    let globalStatus = 'OPTIMAL';
+    let statusColor = 'text-green-600';
+    let statusBg = 'bg-green-50';
+    let statusIcon = 'fa-check-circle';
+    
+    if (criticalIssues > 0 || globalEfficiency < 40) {
+      globalStatus = 'CRITIQUE';
+      statusColor = 'text-red-600';
+      statusBg = 'bg-red-50';
+      statusIcon = 'fa-times-circle';
+    } else if (warningIssues > 1 || globalEfficiency < 60) {
+      globalStatus = 'DÉGRADÉ';
+      statusColor = 'text-orange-600';
+      statusBg = 'bg-orange-50';
+      statusIcon = 'fa-exclamation-circle';
+    } else if (warningIssues > 0 || globalEfficiency < 80) {
+      globalStatus = 'ATTENTION';
+      statusColor = 'text-yellow-600';
+      statusBg = 'bg-yellow-50';
+      statusIcon = 'fa-exclamation-triangle';
+    } else if (globalEfficiency > 85 && globalQuality > 95) {
+      globalStatus = 'EXCELLENT';
+      statusColor = 'text-green-600';
+      statusBg = 'bg-green-50';
+      statusIcon = 'fa-star';
+    }
+    
+    globalContainer.innerHTML = `
+      <!-- État Global -->
+      <div class="${statusBg} border border-gray-200 rounded-lg p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-semibold ${statusColor} flex items-center gap-2">
+            <i class="fas ${statusIcon}"></i>
+            État Global: ${globalStatus}
+          </h3>
+          <div class="text-xs text-gray-500">
+            ${new Date().toLocaleTimeString('fr-FR')}
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-gray-600">Efficacité:</span>
+            <span class="${globalEfficiency >= 70 ? 'text-green-600' : globalEfficiency >= 50 ? 'text-yellow-600' : 'text-red-600'} font-medium">
+              ${Math.round(globalEfficiency)}%
+            </span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-600">Qualité:</span>
+            <span class="${globalQuality >= 95 ? 'text-green-600' : globalQuality >= 80 ? 'text-yellow-600' : 'text-red-600'} font-medium">
+              ${Math.round(globalQuality)}%
+            </span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-600">Heures actives:</span>
+            <span class="font-medium">${activeHours}/16</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-600">Arrêt moyen:</span>
+            <span class="${avgDowntime <= 10 ? 'text-green-600' : avgDowntime <= 20 ? 'text-yellow-600' : 'text-red-600'} font-medium">
+              ${Math.round(avgDowntime)}min
+            </span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Alertes Prioritaires -->
+      <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+        <h3 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+          <i class="fas fa-bell text-orange-500"></i>
+          Alertes Prioritaires
+        </h3>
+        <div class="space-y-1 max-h-20 overflow-y-auto">
+          ${currentIssues.length > 0 ? currentIssues.slice(0, 3).map(issue => `
+            <div class="text-xs p-1 bg-white rounded border">
+              ${issue}
+            </div>
+          `).join('') : `
+            <div class="text-xs text-green-600 p-1 bg-white rounded border">
+              ✅ Aucune alerte critique
+            </div>
+          `}
+        </div>
+        ${currentIssues.length > 3 ? `
+          <div class="text-xs text-gray-500 mt-1">
+            +${currentIssues.length - 3} autres alertes...
+          </div>
+        ` : ''}
+      </div>
+      
+      <!-- Actions Recommandées -->
+      <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <h3 class="font-semibold text-blue-700 mb-3 flex items-center gap-2">
+          <i class="fas fa-lightbulb text-blue-500"></i>
+          Actions Recommandées
+        </h3>
+        <div class="space-y-1 text-xs">
+          ${this.generateRecommendations(globalStatus, criticalIssues, warningIssues, globalEfficiency, globalQuality).map(rec => `
+            <div class="p-1 bg-white rounded border">
+              ${rec}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+  
+  generateRecommendations(status, criticalIssues, warningIssues, efficiency, quality) {
+    const recommendations = [];
+    
+    if (criticalIssues > 0) {
+      recommendations.push('🚨 Traiter immédiatement les arrêts critiques');
+      recommendations.push('📞 Appeler superviseur si problème persiste');
+    }
+    
+    if (efficiency < 60) {
+      recommendations.push('📊 Analyser causes des faibles rendements');
+      recommendations.push('🔧 Vérifier paramètres machine');
+    }
+    
+    if (quality < 90) {
+      recommendations.push('🎯 Contrôler qualité matières premières');
+      recommendations.push('⚙️ Calibrer systèmes de contrôle');
+    }
+    
+    if (warningIssues > 2) {
+      recommendations.push('⚠️ Planifier maintenance préventive');
+    }
+    
+    if (recommendations.length === 0) {
+      if (status === 'EXCELLENT') {
+        recommendations.push('⭐ Maintenir les performances excellentes');
+        recommendations.push('📈 Documenter les bonnes pratiques');
+      } else {
+        recommendations.push('✅ Surveiller les performances');
+        recommendations.push('📋 Continuer saisie données');
+      }
+    }
+    
+    return recommendations.slice(0, 3); // Maximum 3 recommandations
   }
 }
 

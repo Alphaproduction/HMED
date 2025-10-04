@@ -108,6 +108,21 @@ app.get('/', (c) => {
               </div>
             </div>
 
+            {/* État Global de la Ligne de Production */}
+            <div class="bg-white rounded-lg shadow-sm mb-6">
+              <div class="p-4 border-b">
+                <h2 class="text-lg font-semibold flex items-center gap-2">
+                  <i class="fas fa-heartbeat text-red-500"></i>
+                  État en Temps Réel de la Ligne de Production
+                </h2>
+              </div>
+              <div class="p-4">
+                <div id="globalLineStatus" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* Sera rempli via JavaScript */}
+                </div>
+              </div>
+            </div>
+
             {/* Tableau de production */}
             <div class="bg-white rounded-lg shadow-sm mb-6">
               <div class="p-4 border-b">
@@ -145,6 +160,10 @@ app.get('/', (c) => {
                       <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
                         <i class="fas fa-robot text-purple-500 mr-1"></i>
                         Suggestions IA
+                      </th>
+                      <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                        <i class="fas fa-heartbeat text-red-500 mr-1"></i>
+                        État Ligne
                       </th>
                       <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
                     </tr>
@@ -215,6 +234,67 @@ app.get('/', (c) => {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal de Chat Diagnostic */}
+        <div id="chatModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-2xl w-full max-h-[80vh] flex flex-col">
+              {/* En-tête du chat */}
+              <div class="p-4 border-b bg-blue-50">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-lg font-semibold text-blue-800 flex items-center gap-2">
+                    <i class="fas fa-robot text-blue-600"></i>
+                    Chat Diagnostic - <span id="chatHour">--:--</span>
+                  </h3>
+                  <button id="closeChatModal" class="text-gray-400 hover:text-gray-600 p-1">
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+                <p class="text-sm text-blue-600 mt-1">Assistant IA pour diagnostic d'arrêt de production</p>
+              </div>
+              
+              {/* Zone de messages */}
+              <div id="chatMessages" class="flex-1 p-4 overflow-y-auto bg-gray-50 min-h-[300px] max-h-[400px]">
+                <div class="space-y-3" id="chatMessagesList">
+                  {/* Messages seront ajoutés ici via JavaScript */}
+                </div>
+              </div>
+              
+              {/* Zone de saisie */}
+              <div class="p-4 border-t bg-white">
+                <div class="flex gap-2">
+                  <input type="text" 
+                         id="chatInput" 
+                         class="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                         placeholder="Décrivez le problème ou répondez aux questions..."
+                         maxlength="500" />
+                  <button id="sendChatMessage" 
+                          class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 flex items-center gap-2">
+                    <i class="fas fa-paper-plane"></i>
+                    <span class="hidden sm:inline">Envoyer</span>
+                  </button>
+                </div>
+                <div class="flex justify-between items-center mt-2">
+                  <div class="flex gap-2">
+                    <button id="chatSuggestButton" 
+                            class="text-xs bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600">
+                      <i class="fas fa-lightbulb mr-1"></i>
+                      Générer Suggestions
+                    </button>
+                    <button id="chatClearButton" 
+                            class="text-xs bg-gray-500 text-white px-3 py-1 rounded hover:bg-gray-600">
+                      <i class="fas fa-trash mr-1"></i>
+                      Vider Chat
+                    </button>
+                  </div>
+                  <span class="text-xs text-gray-500">
+                    <span id="chatCharCount">0</span>/500
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -364,81 +444,179 @@ app.post('/api/ai-suggestions', async (c) => {
   const finalMinutes = endMinutes % 60
   const endTime = `${String(endHours).padStart(2, '0')}:${String(finalMinutes).padStart(2, '0')}`
   
-  // Fonction de fallback avec suggestions pré-définies
+  // SYSTÈME EXPERT OBLIGATOIREMENT INTELLIGENT - TROUVE TOUJOURS UNE SOLUTION
   const generateFallbackSuggestion = (comment, downtime, startTime, endTime) => {
     const commentLower = (comment || '').toLowerCase()
+    const [startHour] = startTime.split(':').map(Number)
     
-    let suggestion = {
-      cause: 'Arrêt de production non spécifié',
-      solution: 'Analyser la situation et identifier la cause',
-      action: 'Consulter le superviseur pour diagnostic'
+    // ANALYSE MULTI-FACTORIELLE OBLIGATOIRE
+    let suggestion = null
+    
+    // 1. ANALYSE DU COMMENTAIRE OPÉRATEUR (Base de connaissances étendue)
+    const keywordAnalysis = {
+      // Équipement de remplissage et bouchage
+      'remplissage': {
+        keywords: ['bec', 'remplissage', 'buse', 'tube', 'casser', 'cassé', 'bouchage', 'bouché', 'déboucher'],
+        cause: 'Dysfonctionnement ligne de remplissage',
+        solution: 'Purge complète + nettoyage buse + contrôle pression',
+        action: 'Arrêter ligne, démonter bec, nettoyer solvant, remonter, test'
+      },
+      // Machines et mélange
+      'melange': {
+        keywords: ['mélangeur', 'mélange', 'mixer', 'agitation', 'émulsion', 'phase', 'viscos'],
+        cause: 'Problème de mélange/émulsification',
+        solution: 'Contrôler vitesse agitation + température + ordre incorporation',
+        action: 'Vérifier paramètres mélange et ajuster température émulsion'
+      },
+      // Matières et approvisionnement
+      'logistique': {
+        keywords: ['matière', 'attente', 'stock', 'appro', 'commande', 'manque', 'rupture', 'livraison'],
+        cause: 'Rupture approvisionnement matière première',
+        solution: 'Mise en place buffer stock + alerte préventive automatique',
+        action: 'Contacter magasinier URGENT + prévoir stock sécurité'
+      },
+      // Étiquetage et conditionnement
+      'etiquetage': {
+        keywords: ['étiquette', 'etiquette', 'étiq', 'label', 'marquage', 'code', 'impression', 'trace'],
+        cause: 'Défaillance système étiquetage/codage',
+        solution: 'Nettoyer tête impression + vérifier stock étiquettes',
+        action: 'Nettoyer capteurs, changer ruban, réaligner tête impression'
+      },
+      // Qualité et contrôles
+      'qualite': {
+        keywords: ['qualité', 'contrôle', 'défaut', 'ph', 'densité', 'couleur', 'odeur', 'aspect', 'texture'],
+        cause: 'Non-conformité qualité produit',
+        solution: 'Analyse immédiate + ajustement formulation si nécessaire',
+        action: 'Prélèvement échantillon + mesures pH/densité + validation'
+      },
+      // Nettoyage et maintenance
+      'maintenance': {
+        keywords: ['nettoyage', 'cip', 'lavage', 'maintenance', 'panne', 'répar', 'entretien'],
+        cause: 'Opération maintenance/nettoyage programmée',
+        solution: 'Optimisation planning maintenance + réduction temps CIP',
+        action: 'Vérifier cycle nettoyage complet avant redémarrage production'
+      },
+      // Température et process
+      'thermique': {
+        keywords: ['température', 'temp', 'chauffage', 'refroidissement', 'thermal', 'étuve', 'etuveuse'],
+        cause: 'Dérive paramètres thermiques process',
+        solution: 'Recalibrage sondes + contrôle régulation température',
+        action: 'Mesurer température manuelle + ajuster consignes automate'
+      },
+      // Réglages et paramètres
+      'reglage': {
+        keywords: ['réglage', 'règlag', 'paramètre', 'capot', 'débit', 'pression', 'vitesse', 'cadence'],
+        cause: 'Dérèglement machine - paramètres non optimaux',
+        solution: 'Retour standards réglages + formation opérateurs',
+        action: 'Rappel régleur + check-list validation paramètres'
+      }
     }
     
-    // Analyse basée sur mots-clés du commentaire
-    if (commentLower.includes('machine') || commentLower.includes('remplissage') || commentLower.includes('bouchage')) {
-      suggestion = {
-        cause: 'Bouchage de la machine de remplissage',
-        solution: 'Vérifier buse et nettoyer immédiatement avec solvant adapté',
-        action: 'Purger la ligne avant redémarrage'
-      }
-    } else if (commentLower.includes('matière') || commentLower.includes('attente') || commentLower.includes('stock')) {
-      suggestion = {
-        cause: 'Attente matière première',
-        solution: 'Améliorer coordination logistique avec achats',
-        action: 'Prévenir magasinier avant fin du lot'
-      }
-    } else if (commentLower.includes('réglage') || commentLower.includes('capot') || commentLower.includes('paramètre')) {
-      suggestion = {
-        cause: 'Réglage capot machine',
-        solution: 'Standardiser réglages + check-list procédure',
-        action: 'Appeler régleur immédiatement'
-      }
-    } else if (commentLower.includes('température') || commentLower.includes('chauffage')) {
-      suggestion = {
-        cause: 'Problème de température du mélange',
-        solution: 'Contrôler système de régulation thermique',
-        action: 'Vérifier consigne température et ajuster'
-      }
-    } else if (commentLower.includes('nettoyage') || commentLower.includes('cip')) {
-      suggestion = {
-        cause: 'Nettoyage CIP programmé',
-        solution: 'Optimiser planning des nettoyages',
-        action: 'Vérifier cycle CIP et valider propreté'
-      }
-    } else if (commentLower.includes('changement') || commentLower.includes('lot')) {
-      suggestion = {
-        cause: 'Changement de lot/formule',
-        solution: 'Optimiser procédure de changement de lot',
-        action: 'Nettoyer ligne et vérifier paramètres'
-      }
-    } else if (commentLower.includes('maintenance') || commentLower.includes('panne')) {
-      suggestion = {
-        cause: 'Maintenance préventive',
-        solution: 'Planifier maintenance hors production',
-        action: 'Appeler technicien maintenance'
-      }
-    } else if (commentLower.includes('qualité') || commentLower.includes('contrôle')) {
-      suggestion = {
-        cause: 'Contrôle qualité non conforme',
-        solution: 'Renforcer contrôles en cours de production',
-        action: 'Refaire analyse et ajuster si nécessaire'
+    // 2. RECHERCHE DE CORRESPONDANCE DANS BASE DE CONNAISSANCES
+    for (const [category, data] of Object.entries(keywordAnalysis)) {
+      if (data.keywords.some(keyword => commentLower.includes(keyword))) {
+        suggestion = {
+          cause: data.cause,
+          solution: data.solution,
+          action: data.action,
+          category: category
+        }
+        break
       }
     }
     
-    // Ajuster selon la durée
+    // 3. ANALYSE CONTEXTUELLE SI AUCUN MATCH DIRECT
+    if (!suggestion) {
+      // Analyse selon l'heure (équipes et contexte)
+      if (startHour >= 5 && startHour < 6) {
+        suggestion = {
+          cause: 'Démarrage équipe matin - mise en route ligne',
+          solution: 'Standardiser procédure démarrage + check-list équipe',
+          action: 'Vérifier tous paramètres machine avant démarrage production',
+          category: 'demarrage'
+        }
+      } else if (startHour >= 12 && startHour < 14) {
+        suggestion = {
+          cause: 'Changement équipe - transmission consignes',
+          solution: 'Améliorer transmission d\'informations entre équipes',
+          action: 'Brief changement équipe + vérification état ligne',
+          category: 'changement_equipe'
+        }
+      } else if (startHour >= 20) {
+        suggestion = {
+          cause: 'Fin d\'équipe - arrêt et nettoyage préparatoire',
+          solution: 'Optimiser procédures fin de poste',
+          action: 'Nettoyage ligne + préparation équipe suivante',
+          category: 'fin_equipe'
+        }
+      }
+    }
+    
+    // 4. ANALYSE DURÉE D'ARRÊT POUR AFFINEMENT
+    if (!suggestion) {
+      if (downtime <= 5) {
+        suggestion = {
+          cause: 'Micro-arrêt technique - bourrage ou blocage mineur',
+          solution: 'Identifier cause récurrente + action préventive',
+          action: 'Déblocage immédiat + contrôle guidage produit',
+          category: 'micro_arret'
+        }
+      } else if (downtime <= 15) {
+        suggestion = {
+          cause: 'Arrêt court - intervention opérateur standard',
+          solution: 'Formation opérateur autonomie + outillage adapté',
+          action: 'Intervention rapide + vérification bon fonctionnement',
+          category: 'arret_court'
+        }
+      } else if (downtime <= 30) {
+        suggestion = {
+          cause: 'Arrêt moyen - problème technique nécessitant intervention',
+          solution: 'Diagnostic approfondi + pièces de rechange disponibles',
+          action: 'Appeler technicien + diagnostic système complet',
+          category: 'arret_moyen'
+        }
+      } else {
+        suggestion = {
+          cause: 'ARRÊT LONG - Panne majeure ou maintenance lourde',
+          solution: 'Plan d\'urgence + analyse défaillance + actions correctives',
+          action: 'ESCALADE: Responsable production + maintenance URGENTE',
+          category: 'arret_long'
+        }
+      }
+    }
+    
+    // 5. ENRICHISSEMENT SELON DURÉE (TOUJOURS APPLIQUÉ)
     if (downtime > 30) {
-      suggestion.action = `URGENT: ${suggestion.action} - Arrêt critique > 30 min`
+      suggestion.action = `🚨 CRITIQUE: ${suggestion.action} - Impacter TRS significativement`
+    } else if (downtime > 15) {
+      suggestion.action = `⚠️ PRIORITAIRE: ${suggestion.action} - Surveiller récurrence`
+    } else if (downtime > 5) {
+      suggestion.action = `📋 STANDARD: ${suggestion.action} - Action corrective immédiate`
+    } else {
+      suggestion.action = `⚡ RAPIDE: ${suggestion.action} - Micro-intervention`
     }
     
+    // 6. CALCUL IMPACT ET RECOMMANDATIONS ADDITIONNELLES
+    const produitsPerdus = Math.round(downtime * 40) // 40 produits/minute théorique
+    const impactTRS = ((downtime / 60) * 100).toFixed(1)
+    
+    // 7. GÉNÉRATION RÉPONSE STRUCTURÉE OBLIGATOIRE
     return `
 ARRÊT : ${Math.round(downtime)} minutes (${startTime}–${endTime})
 Commentaire opérateur : "${comment || 'Aucun commentaire'}"
+📊 Impact : ${produitsPerdus} produits perdus | TRS -${impactTRS}%
 
 • CAUSE PROBABLE : ${suggestion.cause}
 
 • SOLUTION CORRECTIVE : ${suggestion.solution}
 
 • ACTION RAPIDE OPÉRATEUR : ${suggestion.action}
+
+• PRÉVENTION : ${suggestion.category === 'remplissage' ? 'Contrôle quotidien buses + maintenance préventive' : 
+                suggestion.category === 'logistique' ? 'Stock sécurité + kanban automatique' :
+                suggestion.category === 'qualite' ? 'Autocontrôles renforcés + SPC temps réel' :
+                suggestion.category === 'maintenance' ? 'Planning optimisé + maintenance conditionnelle' :
+                'Formation équipe + procédures standardisées'}
 `
   }
 

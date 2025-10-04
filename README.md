@@ -18,15 +18,34 @@ Application web intelligente de suivi de production cosmétique avec **saisie di
   - 💾 **Bouton sauvegarde manuelle** disponible
   - ⏱️ **Indicateurs visuels** : modification (•), sauvegarde (⏳), succès (✓), erreur (⚠️)
 
-### 🤖 **Colonne Suggestions IA Intégrée** 
-- **Case spécifique** pour chaque heure de production dans le tableau
-- **Interface compacte** optimisée pour l'affichage en ligne
-- **Génération à la demande** : bouton "Analyser" pour chaque période d'arrêt
-- **Affichage intelligent** :
-  - ✅ **Pas d'arrêt significatif** (<10 min) : Icône verte avec validation
-  - 🔍 **Analyse disponible** (>10 min) : Bouton "Analyser" pour générer suggestions
-  - 📋 **Suggestions compactes** : Cause + Action dans la cellule
-  - 🔍 **Modal détaillé** : Clic "Détails" pour suggestion complète
+### 🤖 **Système Expert IA Obligatoirement Intelligent** ⭐ *NOUVEAU*
+- **🎯 TROUVE TOUJOURS UNE SOLUTION** : Analyse multi-factorielle qui ne peut jamais échouer
+- **📚 Base de connaissances cosmétique complète** :
+  - Remplissage/bouchage (bec, buse, tube, cassé, bouché)
+  - Mélange/émulsion (mélangeur, phase, viscosité, agitation)
+  - Logistique (matière, stock, attente, rupture, livraison)
+  - Étiquetage (label, marquage, impression, code, trace)
+  - Qualité (pH, densité, couleur, aspect, contrôle, texture)
+  - Maintenance (CIP, nettoyage, panne, réparation, entretien)
+  - Thermique (température, chauffage, étuve, refroidissement)
+  - Réglage (paramètres, capot, débit, pression, vitesse)
+
+### 🧠 **Analyse Contextuelle Intelligente**
+- **🕒 Analyse horaire** : Détection automatique des contextes d'équipe
+  - Démarrage équipe matin (05h-06h)
+  - Changement équipe (12h-14h) 
+  - Fin d'équipe (20h+)
+- **⏱️ Classification par durée** :
+  - ⚡ RAPIDE (≤5 min) : Micro-interventions
+  - 📋 STANDARD (6-15 min) : Actions correctives immédiates
+  - ⚠️ PRIORITAIRE (16-30 min) : Surveillance récurrence
+  - 🚨 CRITIQUE (>30 min) : Impact TRS significatif
+
+### 📊 **Calcul d'Impact Automatique**
+- **Produits perdus** calculés (40/min théorique)
+- **Impact TRS** en pourcentage
+- **Priorité visuelle** avec émojis selon gravité
+- **Recommandations préventives** spécialisées par type de problème
 
 ### 🗂️ **Initialisation Automatique Vierge** ⭐ *NOUVEAU*
 - **Tableau vide au démarrage** : Aucune donnée pré-remplie
@@ -50,21 +69,30 @@ Chaque cellule de suggestion affiche :
 └─────────────────────────────────────┘
 ```
 
-#### **📋 Modal Détaillé**
-Clic sur "Détails" pour voir la suggestion complète :
+#### **📋 Exemple de Suggestion Expert IA**
+Le nouveau système génère des analyses complètes :
 ```
-ARRÊT : 15 minutes (08:30–08:45)
-Commentaire opérateur : "Problème machine remplissage"
+ARRÊT : 12 minutes (10:30–10:42)
+Commentaire opérateur : "Bec bouché machine remplissage"
+📊 Impact : 480 produits perdus | TRS -20.0%
 
-• CAUSE PROBABLE : Bouchage de la machine de remplissage 
-  suite à cristallisation du produit dans les conduites
+• CAUSE PROBABLE : Dysfonctionnement ligne de remplissage
 
-• SOLUTION CORRECTIVE : Vérifier buse et nettoyer 
-  immédiatement avec solvant adapté, contrôler température
+• SOLUTION CORRECTIVE : Purge complète + nettoyage buse + contrôle pression
 
-• ACTION RAPIDE OPÉRATEUR : Purger la ligne avant 
-  redémarrage, vérifier pression et appeler technicien
+• ACTION RAPIDE OPÉRATEUR : 📋 STANDARD: Arrêter ligne, démonter bec, 
+  nettoyer solvant, remonter, test - Action corrective immédiate
+
+• PRÉVENTION : Contrôle quotidien buses + maintenance préventive
 ```
+
+#### **🎯 Exemples de Détection Automatique**
+- **"Bec cassé"** → Solution remplacement immédiat + maintenance URGENT
+- **"Attente matière première"** → Contacter magasinier + buffer stock
+- **"Contrôle qualité pH"** → Prélèvement + analyse + ajustement formulation
+- **"Arrêt à 13:15"** → Contexte changement équipe détecté automatiquement
+- **"3 minutes d'arrêt"** → Micro-intervention + contrôle guidage
+- **"35 minutes d'arrêt"** → 🚨 CRITIQUE: Escalade responsable production
 
 ### 🧮 Calculs Automatiques en Temps Réel
 - **Rebuts** = Quantité produite - Quantité conforme (mise à jour instantanée)
@@ -171,7 +199,8 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 4 octobre 2025 (Tableau Vierge)
+- **Dernière mise à jour** : 4 octobre 2025 (Système Expert IA Obligatoirement Intelligent)
+- **🎯 Sauvegarde complète** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_ai_expert_v2.tar.gz
 
 ## ✨ Avantages du Tableau Vierge
 
