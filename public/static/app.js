@@ -25,12 +25,18 @@ class ProductionDashboard {
     this.indicatorTimeout = null;
     this.indicatorVisible = false;
     
+    // Variables indicateur temps style Street Fighter
+    this.timeProgressInterval = null;
+    this.currentHourCell = null;
+    this.lastUpdateTime = null;
+    
     this.init();
   }
   
   init() {
     this.setupEventListeners();
     this.setupViewControls();
+    this.setupTimeProgressIndicator();
     this.loadInitialData();
     this.updateDateDisplay();
   }
@@ -240,7 +246,7 @@ class ProductionDashboard {
     const isBreakTime = this.isBreakTime(data.hour);
     
     row.innerHTML = `
-      <td class="px-4 py-3 font-medium ${isBreakTime ? 'bg-yellow-50' : ''}">${data.hour}</td>
+      <td class="px-4 py-3 font-medium hour-cell ${isBreakTime ? 'bg-yellow-50' : ''}">${data.hour}</td>
       <td class="px-4 py-3">
         <span class="px-2 py-1 rounded text-xs ${data.team_number === 1 ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}">
           Équipe ${data.team_number}
@@ -2154,6 +2160,211 @@ class ProductionDashboard {
     }, 100);
   }
 
+  // ==========================================
+  //    INDICATEUR TEMPS STYLE STREET FIGHTER
+  // ==========================================
+
+  setupTimeProgressIndicator() {
+    // Démarrer l'indicateur de progression du temps
+    this.updateTimeProgress();
+    
+    // Mettre à jour toutes les 10 secondes
+    this.timeProgressInterval = setInterval(() => {
+      this.updateTimeProgress();
+    }, 10000);
+
+    // Mise à jour plus fréquente toutes les secondes pour l'heure actuelle
+    setInterval(() => {
+      this.updateCurrentHourProgress();
+    }, 1000);
+  }
+
+  updateTimeProgress() {
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    
+    // Identifier toutes les cellules d'heure
+    const hourCells = document.querySelectorAll('[data-hour]');
+    
+    hourCells.forEach(cell => {
+      const cellHour = parseInt(cell.getAttribute('data-hour').split(':')[0]);
+      
+      if (cellHour === currentHour) {
+        this.activateCurrentHour(cell, currentMinute);
+      } else {
+        this.deactivateHour(cell);
+      }
+    });
+  }
+
+  activateCurrentHour(cell, currentMinute) {
+    if (this.currentHourCell !== cell) {
+      // Désactiver l'ancienne cellule
+      if (this.currentHourCell) {
+        this.deactivateHour(this.currentHourCell);
+      }
+      
+      this.currentHourCell = cell;
+      cell.classList.add('current-hour');
+      
+      // Ajouter l'indicateur de progression s'il n'existe pas
+      this.addProgressIndicator(cell);
+    }
+    
+    // Mettre à jour la progression
+    this.updateHourProgress(cell, currentMinute);
+  }
+
+  deactivateHour(cell) {
+    cell.classList.remove('current-hour', 'progress-green', 'progress-yellow', 'progress-orange', 'progress-red', 'progress-dark-red');
+    
+    // Retirer l'indicateur de progression
+    const progressContainer = cell.querySelector('.time-progress-container');
+    if (progressContainer) {
+      progressContainer.remove();
+    }
+  }
+
+  addProgressIndicator(cell) {
+    // Vérifier si l'indicateur existe déjà
+    if (cell.querySelector('.time-progress-container')) return;
+    
+    const progressContainer = document.createElement('div');
+    progressContainer.className = 'time-progress-container';
+    progressContainer.innerHTML = `
+      <div class="time-progress-indicator">
+        <div class="time-progress-bar"></div>
+      </div>
+      <div class="time-digital-display">
+        <span class="time-remaining">--:--</span>
+      </div>
+    `;
+    
+    // Insérer après le contenu principal de la cellule
+    const hourText = cell.querySelector('td:first-child') || cell;
+    hourText.appendChild(progressContainer);
+  }
+
+  updateHourProgress(cell, currentMinute) {
+    const progressBar = cell.querySelector('.time-progress-bar');
+    const timeDisplay = cell.querySelector('.time-remaining');
+    
+    if (!progressBar || !timeDisplay) return;
+    
+    // Calculer la progression (0-100%)
+    const progressPercent = (currentMinute / 60) * 100;
+    
+    // Mettre à jour la barre de progression
+    progressBar.style.width = `${progressPercent}%`;
+    
+    // Calculer le temps restant
+    const minutesLeft = 59 - currentMinute;
+    const secondsLeft = 60 - new Date().getSeconds();
+    const displaySeconds = secondsLeft === 60 ? 0 : secondsLeft;
+    
+    // Affichage style Street Fighter
+    timeDisplay.textContent = `${minutesLeft.toString().padStart(2, '0')}:${displaySeconds.toString().padStart(2, '0')}`;
+    
+    // Changer les couleurs selon la progression
+    this.updateProgressColor(cell, progressPercent, minutesLeft);
+  }
+
+  updateProgressColor(cell, progressPercent, minutesLeft) {
+    // Retirer toutes les classes de couleur
+    cell.classList.remove('progress-green', 'progress-yellow', 'progress-orange', 'progress-red', 'progress-dark-red');
+    
+    // Ajouter la classe appropriée selon la progression
+    if (progressPercent < 20) {
+      cell.classList.add('progress-green');
+    } else if (progressPercent < 40) {
+      cell.classList.add('progress-yellow');
+    } else if (progressPercent < 70) {
+      cell.classList.add('progress-orange');
+    } else if (progressPercent < 90) {
+      cell.classList.add('progress-red');
+    } else {
+      cell.classList.add('progress-dark-red');
+      
+      // Effet d'urgence pour les 10 dernières minutes
+      if (minutesLeft <= 10) {
+        const timeDisplay = cell.querySelector('.time-digital-display');
+        if (timeDisplay) {
+          timeDisplay.classList.add('time-remaining-urgent');
+        }
+      }
+    }
+  }
+
+  updateCurrentHourProgress() {
+    // Mise à jour rapide pour l'animation fluide
+    if (this.currentHourCell) {
+      const now = new Date();
+      const currentMinute = now.getMinutes();
+      this.updateHourProgress(this.currentHourCell, currentMinute);
+    }
+  }
+
+  // Méthode pour forcer l'affichage sur une heure spécifique (pour tests)
+  debugTimeProgress(hour, minute = 0) {
+    const targetCell = document.querySelector(`[data-hour="${hour.toString().padStart(2, '0')}:00"]`);
+    if (targetCell) {
+      // Désactiver toutes les autres heures
+      document.querySelectorAll('.current-hour').forEach(cell => {
+        this.deactivateHour(cell);
+      });
+      
+      // Activer l'heure cible
+      this.activateCurrentHour(targetCell, minute);
+      
+      console.log(`🕐 Debug: Affichage forcé sur ${hour}:${minute.toString().padStart(2, '0')}`);
+    }
+  }
+
+  // Démonstration automatique de l'indicateur (pour tests)
+  demonstrateTimeProgress() {
+    console.log('🎮 DÉMONSTRATION STYLE STREET FIGHTER - Indicateur de temps');
+    
+    const hours = [8, 9, 10, 14, 15, 16]; // Heures à démontrer
+    let currentIndex = 0;
+    
+    const demonstrate = () => {
+      if (currentIndex < hours.length) {
+        const hour = hours[currentIndex];
+        
+        // Tester différents niveaux de progression
+        const minutes = [5, 15, 30, 45, 55]; // Différents stades de progression
+        let minuteIndex = 0;
+        
+        const progressDemo = () => {
+          if (minuteIndex < minutes.length) {
+            this.debugTimeProgress(hour, minutes[minuteIndex]);
+            minuteIndex++;
+            setTimeout(progressDemo, 2000); // 2 secondes entre chaque étape
+          } else {
+            currentIndex++;
+            setTimeout(demonstrate, 1000);
+          }
+        };
+        
+        progressDemo();
+      } else {
+        console.log('✅ Démonstration terminée');
+        // Revenir à l'heure réelle
+        this.updateTimeProgress();
+      }
+    };
+    
+    demonstrate();
+  }
+
+  // Nettoyer les intervalles quand nécessaire
+  destroy() {
+    if (this.timeProgressInterval) {
+      clearInterval(this.timeProgressInterval);
+    }
+  }
+
   setViewMode(mode) {
     const container = document.getElementById('tableViewContainer');
     const indicator = document.getElementById('currentViewMode');
@@ -2432,3 +2643,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Fonction globale pour les événements onclick
 window.dashboard = dashboard;
+
+// Fonctions de test disponibles dans la console
+window.testTimeProgress = (hour, minute) => dashboard?.debugTimeProgress(hour, minute);
+window.demoTimeProgress = () => dashboard?.demonstrateTimeProgress();
