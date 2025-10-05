@@ -354,7 +354,10 @@ class ProductionDashboard {
         setTimeout(() => {
           this.updateGlobalLineStatus();
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
-        }, 100);
+          
+          // 🚨 NOUVEAU: Scanner et faire clignoter les arrêts non justifiés
+          this.scanAndBlinkDowntimes();
+        }, 500);
       }
     } catch (error) {
       console.error('Erreur lors du chargement des données:', error);
@@ -386,6 +389,9 @@ class ProductionDashboard {
       });
       tbody.appendChild(row);
     });
+    
+    // 🚨 NOUVEAU: Scanner et faire clignoter après création du tableau
+    setTimeout(() => this.scanAndBlinkDowntimes(), 500);
   }
   
   generateAllHours() {
@@ -801,6 +807,49 @@ class ProductionDashboard {
         }
       }
     }
+  }
+  
+  // 🚨 NOUVEAU: Scanner tout le tableau et faire clignoter les arrêts non justifiés
+  scanAndBlinkDowntimes() {
+    console.log('🔍 Scan des arrêts non justifiés...');
+    
+    // Arrêter tous les clignotements existants
+    this.blinkingElements.forEach((intervalId, elementId) => {
+      this.stopBlinking(elementId);
+    });
+    
+    // Scanner toutes les lignes du tableau
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    let blinkCount = 0;
+    
+    rows.forEach(row => {
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      
+      if (!hour || !team) return;
+      
+      const downtimeKey = `${hour}_${team}`;
+      const isJustified = this.justifiedDowntimes.has(downtimeKey);
+      
+      // Trouver l'élément de temps d'arrêt dans cette ligne
+      const downtimeElement = row.querySelector(`[id^="downtime_${hour}_${team}"]`);
+      
+      if (downtimeElement && !isJustified) {
+        // Vérifier si c'est un arrêt significatif (pas "OK", pas "Pause")
+        const downtimeText = downtimeElement.textContent.trim();
+        const hasButton = downtimeElement.querySelector('button');
+        
+        // Si l'élément a un bouton de justification, c'est un arrêt non justifié
+        if (hasButton) {
+          const elementId = downtimeElement.id;
+          console.log(`🚨 Arrêt non justifié détecté: ${elementId}`);
+          this.startBlinking(elementId, 0);
+          blinkCount++;
+        }
+      }
+    });
+    
+    console.log(`✅ Scan terminé: ${blinkCount} arrêt(s) en clignotement`);
   }
   
   // 🔍 ANCIEN SYSTÈME SUPPRIMÉ - Utilise maintenant le système IA unifié
@@ -1437,7 +1486,10 @@ class ProductionDashboard {
     clearTimeout(this.globalStatusTimeout);
     this.globalStatusTimeout = setTimeout(() => {
       this.updateGlobalLineStatus();
-    }, 300);
+      
+      // 🚨 NOUVEAU: Scanner et faire clignoter après mise à jour
+      this.scanAndBlinkDowntimes();
+    }, 500);
   }
   
   updateLineStatus(row, produced, compliant, downtime) {
@@ -2146,11 +2198,6 @@ class ProductionDashboard {
       const blinkClass = isJustified ? '' : 'downtime-blink-critical';
       const elementId = `downtime_${hour}_${team}`;
       
-      // 🚨 Démarrer le clignotement si pas justifié
-      if (!isJustified) {
-        setTimeout(() => this.startBlinking(elementId), 500);
-      }
-      
       return `
         <div id="${elementId}" class="downtime-display critical ${blinkClass}" style="flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
@@ -2175,11 +2222,6 @@ class ProductionDashboard {
       const blinkClass = isJustified ? '' : 'downtime-blink-warning';
       const elementId = `downtime_${hour}_${team}`;
       
-      // 🚨 Démarrer le clignotement si pas justifié
-      if (!isJustified) {
-        setTimeout(() => this.startBlinking(elementId), 500);
-      }
-      
       return `
         <div id="${elementId}" class="downtime-display warning ${blinkClass}" style="flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
@@ -2203,11 +2245,6 @@ class ProductionDashboard {
     if (roundedDowntime > 5) {
       const blinkClass = isJustified ? '' : 'downtime-blink-standard';
       const elementId = `downtime_${hour}_${team}`;
-      
-      // 🚨 Démarrer le clignotement si pas justifié
-      if (!isJustified) {
-        setTimeout(() => this.startBlinking(elementId), 500);
-      }
       
       return `
         <div id="${elementId}" class="downtime-display ${blinkClass}" style="background: #dbeafe; color: #1d4ed8; border-color: #3b82f6; flex-wrap: wrap;">
