@@ -1719,6 +1719,25 @@ class ProductionDashboard {
   }
   
   selectQuickAnswer(answer) {
+    // 🛠️ GESTION DES ACTIONS SPÉCIALES
+    if (answer.includes('Forcer réponse IA')) {
+      this.forceAIResponse();
+      document.getElementById('quickAnswers').innerHTML = '';
+      return;
+    }
+    
+    if (answer.includes('Assistance humaine')) {
+      this.addChatMessage('assistant', `📞 **Contacts d'urgence production:**\n\n• **Maintenance:** Poste 2345\n• **Chef équipe:** Poste 1234\n• **Urgence:** Poste 9999\n\n**Votre problème:** "${this.chatHistory.filter(m => m.sender === 'user').pop()?.message || 'Non spécifié'}"`);
+      document.getElementById('quickAnswers').innerHTML = '';
+      return;
+    }
+    
+    if (answer.includes('Solutions génériques')) {
+      this.showGenericSolutions();
+      document.getElementById('quickAnswers').innerHTML = '';
+      return;
+    }
+    
     // Ajouter la réponse comme message utilisateur
     this.addChatMessage('user', answer);
     
@@ -1731,10 +1750,23 @@ class ProductionDashboard {
   }
   
   sendChatMessage() {
+    console.log('sendChatMessage appelée!'); // Debug
     const chatInput = document.getElementById('chatInput');
     const message = chatInput?.value?.trim();
     
-    if (!message) return;
+    console.log('Message:', message); // Debug
+    
+    // 🛡️ VALIDATION ROBUSTE DU MESSAGE
+    if (!message || message.length < 3) {
+      this.addChatMessage('assistant', '⚠️ **Message trop court**\n\nMerci de préciser davantage votre message (minimum 3 caractères).\n\n**Exemples:**\n• "Bruit anormal"\n• "Bec bouché"\n• "Matière manque"');
+      this.showQuickAnswers(['Bruit machine', 'Bouchage buse', 'Attente matière', 'Problème qualité', 'Autre']);
+      return;
+    }
+    
+    if (message.length > 200) {
+      this.addChatMessage('assistant', '⚠️ **Message trop long**\n\nVeuillez résumer votre problème en moins de 200 caractères.');
+      return;
+    }
     
     // Ajouter le message utilisateur
     this.addChatMessage('user', message);
@@ -1752,6 +1784,13 @@ class ProductionDashboard {
     // Indicateur de frappe
     const loadingMessage = this.addChatMessage('assistant', '🤖 Analyse en cours...');
     
+    // 🔄 SYSTÈME DE RELANCE AUTOMATIQUE AVEC TIMEOUT
+    const timeoutPromise = new Promise((resolve, reject) => {
+      setTimeout(() => {
+        reject(new Error('Timeout: IA non responsive après 10 secondes'));
+      }, 10000); // 10 secondes timeout
+    });
+    
     try {
       // Récupérer les informations du problème
       const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
@@ -1759,8 +1798,8 @@ class ProductionDashboard {
       // Créer un contexte enrichi avec le message utilisateur
       const enrichedComment = `${analysis.comment} | DIALOGUE: ${userMessage}`;
       
-      // Appel à l'API avec le contexte enrichi
-      const response = await fetch('/api/ai-suggestions', {
+      // 🚀 APPEL API AVEC GESTION TIMEOUT
+      const apiPromise = fetch('/api/ai-suggestions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -1772,6 +1811,9 @@ class ProductionDashboard {
           context: `Production cosmétique - Équipe ${this.currentDiagnosticTeam} - DIALOGUE avec opérateur: "${userMessage}"`
         })
       });
+      
+      // Race entre API et timeout
+      const response = await Promise.race([apiPromise, timeoutPromise]);
       
       const result = await response.json();
       
@@ -1800,12 +1842,16 @@ class ProductionDashboard {
         messages.removeChild(messages.lastChild);
       }
       
-      // Fallback à l'ancienne méthode locale
-      const response = this.analyzeUserMessage(userMessage);
-      this.addChatMessage('assistant', response.message);
-      
-      if (response.quickAnswers) {
-        this.showQuickAnswers(response.quickAnswers);
+      // 🚨 GESTION INTELLIGENTE DES ERREURS SELON LE TYPE
+      if (error.message.includes('Timeout')) {
+        this.addChatMessage('assistant', `⏰ **L'agent IA ne répond pas**\n\nL'analyse prend plus de temps que prévu.\n\n**Que souhaitez-vous faire ?**`);
+        this.showQuickAnswers(['🔄 Réessayer', '📞 Assistance humaine', '🛠️ Solutions génériques', '🚀 Forcer réponse IA']);
+        
+        // Journalisation pour debug
+        this.logUnprocessedMessage(userMessage, 'timeout');
+      } else {
+        // Fallback intelligent avec options guidées
+        this.showIntelligentFallback(userMessage);
       }
     }
   }
@@ -2000,10 +2046,85 @@ class ProductionDashboard {
     return solution;
   }
   
+  // 🛡️ FALLBACK INTELLIGENT AVEC OPTIONS GUIDÉES
+  showIntelligentFallback(userMessage) {
+    this.addChatMessage('assistant', `🤖 **L'agent IA ne comprend pas bien**\n\nJe n'ai pas pu traiter: "${userMessage}"\n\n**Choisissez le type de problème:**`);
+    
+    // Options guidées selon votre recommandation
+    this.showQuickAnswers([
+      '🔧 Nettoyage/maintenance', 
+      '⚙️ Problème technique', 
+      '📦 Matière/approvisionnement',
+      '⚡ Panne électrique',
+      '📞 Besoin assistance humaine'
+    ]);
+    
+    // Journalisation pour analyse
+    this.logUnprocessedMessage(userMessage, 'incomprehension');
+  }
+  
+  // 📝 JOURNALISATION DES ÉCHANGES NON TRAITÉS
+  logUnprocessedMessage(message, errorType) {
+    const logEntry = {
+      timestamp: new Date().toISOString(),
+      message: message,
+      errorType: errorType,
+      hour: this.currentDiagnosticHour,
+      team: this.currentDiagnosticTeam
+    };
+    
+    console.log('Message non traité:', logEntry);
+    
+    // Stocker en localStorage pour analyse
+    const logs = JSON.parse(localStorage.getItem('unprocessedMessages') || '[]');
+    logs.push(logEntry);
+    if (logs.length > 50) logs.shift(); // Garder seulement les 50 derniers
+    localStorage.setItem('unprocessedMessages', JSON.stringify(logs));
+  }
+  
+  // 🔄 FONCTION DE RELANCE MANUELLE
+  forceAIResponse() {
+    const lastUserMessage = this.chatHistory
+      .filter(msg => msg.sender === 'user')
+      .pop()?.message;
+    
+    if (lastUserMessage) {
+      this.addChatMessage('assistant', '🔄 **Nouvelle tentative...**');
+      this.generateIntelligentResponse(lastUserMessage);
+    } else {
+      this.addChatMessage('assistant', '⚠️ **Aucun message à retraiter**\n\nVeuillez d\'abord décrire votre problème.');
+    }
+  }
+  
+  // 🛠️ SOLUTIONS GÉNÉRIQUES DE SECOURS
+  showGenericSolutions() {
+    const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
+    
+    this.addChatMessage('assistant', `🛠️ **Solutions génériques cosmétique**\n\n**Problèmes fréquents et actions:**\n\n• **Bouchage:** Arrêt ligne → Démonter buse → Nettoyer solvant → Remonter\n• **Attente matière:** Vérifier stock → Contacter magasinier → Prévoir buffer\n• **Réglage machine:** Check paramètres → Rappel standards → Formation si besoin\n• **Qualité défaut:** Contrôle pH/densité → Ajustement formulation → Validation\n• **Maintenance:** Suivre planning → Optimiser CIP → Préventif renforcé\n\n**Temps d'arrêt actuel:** ${Math.round(analysis.downtime)} minutes\n**Impact estimé:** ${Math.round(analysis.downtime * 40)} produits perdus`);
+    
+    this.showQuickAnswers(['Problème résolu', 'Appeler maintenance', 'Escalader chef équipe']);
+  }
+  
+  cleanupDiagnosticListeners() {
+    // Nettoyer les anciens événements pour éviter les doublons
+    const oldCloseBtn = document.getElementById('closeDiagnosticModal');
+    const oldSolutionBtn = document.getElementById('solutionAppliedBtn'); 
+    const oldMoreInfoBtn = document.getElementById('needMoreInfoBtn');
+    const oldBackBtn = document.getElementById('backToQuickMode');
+    const oldSendBtn = document.getElementById('sendChatMessage');
+    const oldChatInput = document.getElementById('chatInput');
+    
+    if (oldCloseBtn) oldCloseBtn.replaceWith(oldCloseBtn.cloneNode(true));
+    if (oldSolutionBtn) oldSolutionBtn.replaceWith(oldSolutionBtn.cloneNode(true));
+    if (oldMoreInfoBtn) oldMoreInfoBtn.replaceWith(oldMoreInfoBtn.cloneNode(true));
+    if (oldBackBtn) oldBackBtn.replaceWith(oldBackBtn.cloneNode(true));
+    if (oldSendBtn) oldSendBtn.replaceWith(oldSendBtn.cloneNode(true));
+    if (oldChatInput) oldChatInput.replaceWith(oldChatInput.cloneNode(true));
+  }
+  
   setupSmartDiagnosticListeners() {
-    // Éviter les doubles événements
-    if (this.diagnosticListenersSetup) return;
-    this.diagnosticListenersSetup = true;
+    // Nettoyer les anciens événements
+    this.cleanupDiagnosticListeners();
     
     // Bouton fermer
     document.getElementById('closeDiagnosticModal')?.addEventListener('click', () => {
@@ -2025,24 +2146,35 @@ class ProductionDashboard {
       this.switchToQuickMode();
     });
     
-    // Chat - Bouton envoyer
-    document.getElementById('sendChatMessage')?.addEventListener('click', () => {
-      this.sendChatMessage();
-    });
-    
-    // Chat - Entrée
-    const chatInput = document.getElementById('chatInput');
-    chatInput?.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        this.sendChatMessage();
+    // Chat - Bouton envoyer (utiliser setTimeout pour s'assurer que l'élément existe)
+    setTimeout(() => {
+      const sendBtn = document.getElementById('sendChatMessage');
+      if (sendBtn) {
+        sendBtn.addEventListener('click', () => {
+          console.log('Bouton send cliqué!'); // Debug
+          this.sendChatMessage();
+        });
       }
-    });
+    }, 100);
     
-    // Compteur de caractères
-    chatInput?.addEventListener('input', (e) => {
-      const count = e.target.value.length;
-      document.getElementById('chatCharCount').textContent = count;
-    });
+    // Chat - Entrée (utiliser setTimeout pour s'assurer que l'élément existe) 
+    setTimeout(() => {
+      const chatInput = document.getElementById('chatInput');
+      if (chatInput) {
+        chatInput.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') {
+            console.log('Entrée pressée!'); // Debug
+            this.sendChatMessage();
+          }
+        });
+        
+        // Compteur de caractères
+        chatInput.addEventListener('input', (e) => {
+          const count = e.target.value.length;
+          document.getElementById('chatCharCount').textContent = count;
+        });
+      }
+    }, 100);
     
     // Fermer au clic sur le fond
     document.getElementById('smartDiagnosticModal')?.addEventListener('click', (e) => {
