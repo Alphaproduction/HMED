@@ -1499,9 +1499,96 @@ class ProductionDashboard {
     document.getElementById('quickMode').classList.remove('hidden');
     document.getElementById('chatMode').classList.add('hidden');
     
-    // Générer les solutions
-    const solutions = this.getInstantSolution(analysis);
-    document.getElementById('quickDiagnosticContent').innerHTML = solutions;
+    // Charger la solution IA rapide
+    this.loadQuickAISolution(analysis);
+  }
+  
+  // NOUVEAU: Charger solution IA rapide via API
+  async loadQuickAISolution(analysis) {
+    const container = document.getElementById('quickDiagnosticContent');
+    
+    // Affichage de chargement
+    container.innerHTML = `
+      <div class="flex items-center justify-center p-8">
+        <div class="text-center">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-2"></div>
+          <p class="text-sm text-gray-600">Analyse intelligente en cours...</p>
+        </div>
+      </div>
+    `;
+    
+    try {
+      // Appel à l'API ai-suggestions
+      const response = await fetch('/api/ai-suggestions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          downtime_minutes: analysis.downtime,
+          comment: analysis.comment,
+          hour: this.currentDiagnosticHour,
+          context: `Production cosmétique - Équipe ${this.currentDiagnosticTeam}`
+        })
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        // Format de la solution rapide avec actions
+        container.innerHTML = `
+          <div class="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
+            <h4 class="font-bold text-green-800 mb-2">
+              <i class="fas fa-check-circle mr-1"></i>
+              Solution trouvée instantanément
+            </h4>
+            <p class="text-xs text-green-600">Source: ${result.source === 'ai' ? 'Intelligence Artificielle' : 'Base de connaissances'}</p>
+          </div>
+          
+          <div class="bg-white border rounded-lg p-4 mb-4">
+            <pre class="whitespace-pre-wrap text-sm font-mono text-gray-800">${result.suggestion}</pre>
+          </div>
+          
+          <div class="space-y-3">
+            <button onclick="dashboard.markResolved()" 
+                    class="w-full bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 font-semibold">
+              <i class="fas fa-thumbs-up mr-1"></i>
+              Problème résolu
+            </button>
+            
+            <button onclick="dashboard.switchToChatMode()" 
+                    class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600">
+              <i class="fas fa-comments mr-1"></i>
+              Besoin de plus d'aide
+            </button>
+            
+            <button onclick="dashboard.reportCritical()" 
+                    class="w-full bg-red-500 text-white py-2 rounded-lg hover:bg-red-600">
+              <i class="fas fa-exclamation-triangle mr-1"></i>
+              Escalader vers maintenance
+            </button>
+          </div>
+        `;
+      } else {
+        throw new Error(result.error || 'Erreur API');
+      }
+    } catch (error) {
+      console.error('Erreur chargement solution rapide:', error);
+      container.innerHTML = `
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+          <h4 class="font-bold text-red-800 mb-2">
+            <i class="fas fa-exclamation-triangle mr-1"></i>
+            Erreur système
+          </h4>
+          <p class="text-sm text-red-600 mb-4">Impossible de charger la solution automatique</p>
+          <button onclick="dashboard.switchToChatMode()" 
+                  class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600">
+            <i class="fas fa-comments mr-1"></i>
+            Passer au mode dialogue
+          </button>
+        </div>
+      `;
+    }
   }
   
   // NOUVEAU: Afficher mode dialogue intelligent
@@ -1579,7 +1666,7 @@ class ProductionDashboard {
   // NOUVEAU: Fonctions de dialogue intelligent
   addChatMessage(sender, message) {
     const messagesList = document.getElementById('chatMessagesList');
-    if (!messagesList) return;
+    if (!messagesList) return null;
     
     const isUser = sender === 'user';
     const messageDiv = document.createElement('div');
@@ -1607,6 +1694,9 @@ class ProductionDashboard {
     
     // Stocker dans l'historique
     this.chatHistory.push({ sender, message, timestamp });
+    
+    // Retourner l'élément créé pour pouvoir le supprimer si nécessaire
+    return messageDiv;
   }
   
   formatMessage(message) {
@@ -1658,29 +1748,66 @@ class ProductionDashboard {
     this.generateIntelligentResponse(message);
   }
   
-  generateIntelligentResponse(userMessage) {
+  async generateIntelligentResponse(userMessage) {
     // Indicateur de frappe
-    this.addChatMessage('assistant', '🤖 Analyse en cours...');
+    const loadingMessage = this.addChatMessage('assistant', '🤖 Analyse en cours...');
     
-    setTimeout(() => {
-      // Supprimer indicateur
+    try {
+      // Récupérer les informations du problème
+      const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
+      
+      // Créer un contexte enrichi avec le message utilisateur
+      const enrichedComment = `${analysis.comment} | DIALOGUE: ${userMessage}`;
+      
+      // Appel à l'API avec le contexte enrichi
+      const response = await fetch('/api/ai-suggestions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          downtime_minutes: analysis.downtime,
+          comment: enrichedComment,
+          hour: this.currentDiagnosticHour,
+          context: `Production cosmétique - Équipe ${this.currentDiagnosticTeam} - DIALOGUE avec opérateur: "${userMessage}"`
+        })
+      });
+      
+      const result = await response.json();
+      
+      // Supprimer indicateur de chargement
       const messages = document.getElementById('chatMessagesList');
-      if (messages?.lastChild) {
+      if (messages?.lastChild && messages.lastChild.textContent.includes('Analyse en cours')) {
         messages.removeChild(messages.lastChild);
       }
       
-      // Analyser et répondre
+      if (result.success) {
+        // Ajouter la réponse de l'IA
+        this.addChatMessage('assistant', `💡 **Solution basée sur vos explications:**\n\n${result.suggestion}`);
+        
+        // Proposer des actions rapides
+        this.showQuickAnswers(['Problème résolu', 'Besoin d\'autre chose', 'Escalader maintenance']);
+      } else {
+        throw new Error(result.error || 'Erreur API');
+      }
+      
+    } catch (error) {
+      console.error('Erreur génération réponse IA:', error);
+      
+      // Supprimer indicateur de chargement
+      const messages = document.getElementById('chatMessagesList');
+      if (messages?.lastChild && messages.lastChild.textContent.includes('Analyse en cours')) {
+        messages.removeChild(messages.lastChild);
+      }
+      
+      // Fallback à l'ancienne méthode locale
       const response = this.analyzeUserMessage(userMessage);
       this.addChatMessage('assistant', response.message);
       
       if (response.quickAnswers) {
         this.showQuickAnswers(response.quickAnswers);
       }
-      
-      if (response.showSolution) {
-        this.showFinalSolution(response.solution);
-      }
-    }, 1000);
+    }
   }
   
   analyzeUserMessage(message) {
