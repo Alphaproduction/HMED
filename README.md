@@ -262,9 +262,9 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 5 octobre 2025 (Corrections Pauses + Notifications Swipe)
+- **Dernière mise à jour** : 5 octobre 2025 (Pauses Intelligentes + Notifications Swipe)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
-- **✅ Backup récent (pauses + notifications swipe)** : https://page.gensparksite.com/project_backups/Corrections-Pauses-Notifications-Swipe.tar.gz
+- **✅ Backup récent (pauses intelligentes)** : https://page.gensparksite.com/project_backups/Ajustement-Pauses-Justification-Intelligente.tar.gz
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
@@ -461,23 +461,38 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 - **Étape 2** : Sélection cause précise
 - **Sauvegarde** : Automatique avec timestamp
 
-### ☕ **Gestion des Pauses** ⭐ *CORRIGÉ - 5 OCT 2025*
+### ☕ **Gestion des Pauses - Justification Intelligente** ⭐ *AJUSTÉ - 5 OCT 2025*
 
-**✅ CORRECTION APPLIQUÉE - Les pauses sont maintenant complètement désactivées !**
+**✅ SYSTÈME INTELLIGENT - Saisie + Justification selon contexte !**
 
 **17h00 = Pause identique à 10h00** ✅
-- **Affichage** : Case orange avec icône ☕ (comme 10h00)
-- **Calculs** : Exclu des calculs de production (comme 10h00)  
-- **Comportement** : **AUCUNE SAISIE POSSIBLE** - Champs désactivés ✅
-- **KPI** : N'impact pas les indicateurs de performance
-- **Justification** : **PAS de boutons de justification** sur les pauses ✅
-- **Style visuel** : Background jaune + curseur "not-allowed" ✅
+- **Affichage** : Case horaire avec fond jaune (☕ identifié visuellement)
+- **Calculs** : Production prise en compte normalement
+- **Comportement** : **SAISIE ACTIVÉE** - Production partielle possible ✅
+- **Justification intelligente** :
+  - Si **arrêt = 60min** (pause complète) → Affichage "☕ Pause" seulement
+  - Si **arrêt < 60min** (production partielle) → Boutons justification disponibles ✅
+- **Style visuel** : Background jaune (#fef3c7) pour identification
 
-**Horaires de pause :**
-- **10:00** → Équipe 1 ☕ (tous les inputs désactivés)
-- **17:00** → Équipe 2 ☕ (tous les inputs désactivés)
+**Horaires de pause avec production possible :**
+- **10:00** → Équipe 1 ☕ (ex: 10h-10h30 pause, 10h30-11h prod)
+- **17:00** → Équipe 2 ☕ (ex: 17h-17h30 pause, 17h30-18h prod)
 
-**Prêt pour utilisation immédiate en production avec pauses protégées !**
+**Cas d'usage typiques :**
+```
+📊 Ligne 10:00 avec 0 unités produites
+→ Affiche "☕ Pause" (pas de justification nécessaire)
+
+📊 Ligne 10:00 avec 1800 unités produites  
+→ Affiche "15m" + Bouton "Justifier" ✅
+→ Permet documenter arrêt lié à la pause
+
+📊 Ligne 05:00 avec 1200 unités (démarrage lent)
+→ Affiche "30m" + Bouton "Justifier" ✅
+→ Permet documenter démarrage 5h30-6h00
+```
+
+**Prêt pour utilisation en production avec justification flexible !**
 
 ### 📱 **Notifications IA Interactives** ⭐ *NOUVEAU - 5 OCT 2025*
 
