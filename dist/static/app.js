@@ -292,8 +292,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        <span class="font-medium text-orange-600">${Math.round(downtime)} min</span>
-        ${isBreakTime ? '<i class="fas fa-coffee text-yellow-500 ml-2" title="Pause prévue"></i>' : ''}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime)}
       </td>
       <td>
         <input type="text" 
@@ -909,36 +908,135 @@ class ProductionDashboard {
 
   
   getSuggestionContent(data, downtime) {
-    if (downtime < 10) {
+    const urgencyLevel = this.getUrgencyLevel(downtime, data.operator_comment);
+    
+    return `
+      <div class="ai-suggestion-card ${urgencyLevel.class}">
+        <div class="ai-header">
+          <div class="ai-status">
+            ${urgencyLevel.icon}
+            <span class="ai-label">${urgencyLevel.label}</span>
+          </div>
+          <button onclick="dashboard.generateRowSuggestion('${data.hour}', ${data.team_number}, ${downtime}, '${(data.operator_comment || '').replace(/'/g, "\\'")}', '${data.id || ''}')" 
+                  class="ai-analyze-btn ${urgencyLevel.btnClass}"
+                  title="${urgencyLevel.actionText}">
+            <i class="fas fa-brain"></i>
+            <span class="btn-text">${urgencyLevel.actionBtn}</span>
+          </button>
+        </div>
+        <div class="ai-content">
+          <div class="suggestion-display">
+            ${urgencyLevel.message}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  
+  // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt
+  getSmartDowntimeDisplay(downtime, comment, isBreakTime) {
+    const roundedDowntime = Math.round(downtime);
+    const commentLower = (comment || '').toLowerCase();
+    
+    if (isBreakTime) {
       return `
-        <div class="text-center py-2">
-          <span class="text-xs text-gray-400">
-            <i class="fas fa-check-circle text-green-500"></i>
-            Pas d'arrêt significatif
-          </span>
+        <div class="downtime-display break-time">
+          <i class="fas fa-coffee text-yellow-500"></i>
+          <span class="text-yellow-600 font-medium">Pause</span>
+        </div>
+      `;
+    }
+    
+    if (roundedDowntime < 5) {
+      return `
+        <div class="downtime-display optimal">
+          <i class="fas fa-check-circle text-green-500"></i>
+          <span class="text-green-600 font-medium">OK</span>
+        </div>
+      `;
+    }
+    
+    if (roundedDowntime > 30) {
+      return `
+        <div class="downtime-display critical">
+          <i class="fas fa-exclamation-triangle text-red-500"></i>
+          <span class="text-red-600 font-bold">${roundedDowntime}m</span>
+          <div class="urgency-indicator critical"></div>
+        </div>
+      `;
+    }
+    
+    if (roundedDowntime > 15) {
+      return `
+        <div class="downtime-display warning">
+          <i class="fas fa-clock text-orange-500"></i>
+          <span class="text-orange-600 font-semibold">${roundedDowntime}m</span>
+          <div class="urgency-indicator warning"></div>
         </div>
       `;
     }
     
     return `
-      <div class="suggestion-box bg-gray-50 rounded p-2 min-h-[80px]">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-medium text-purple-700">
-            <i class="fas fa-robot mr-1"></i>
-            Suggestions IA
-          </span>
-          <button onclick="dashboard.generateRowSuggestion('${data.hour}', ${data.team_number}, ${downtime}, '${(data.operator_comment || '').replace(/'/g, "\\'")}', '${data.id || ''}')" 
-                  class="text-purple-500 hover:text-purple-700 text-xs bg-white px-2 py-1 rounded shadow-sm border"
-                  title="Générer suggestion">
-            <i class="fas fa-lightbulb mr-1"></i>
-            Analyser
-          </button>
-        </div>
-        <div class="suggestion-content text-xs text-gray-500 italic">
-          Cliquez sur "Analyser" pour obtenir des suggestions personnalisées
-        </div>
+      <div class="downtime-display standard">
+        <i class="fas fa-clock text-blue-500"></i>
+        <span class="text-blue-600 font-medium">${roundedDowntime}m</span>
       </div>
     `;
+  }
+  
+  // 🎯 NOUVELLE FONCTION: Classification intelligente de l'urgence
+  getUrgencyLevel(downtime, comment) {
+    const commentLower = (comment || '').toLowerCase();
+    
+    // 🚨 CRITIQUE: Action immédiate requise
+    if (downtime > 30 || commentLower.includes('panne') || commentLower.includes('critique') || commentLower.includes('arrêt')) {
+      return {
+        class: 'ai-critical',
+        icon: '<i class="fas fa-exclamation-triangle text-red-500"></i>',
+        label: 'CRITIQUE',
+        btnClass: 'btn-critical',
+        actionBtn: 'ANALYSER',
+        actionText: 'Diagnostic urgent requis',
+        message: '<span class="text-red-600 font-semibold">🚨 Intervention immédiate nécessaire</span>'
+      };
+    }
+    
+    // ⚠️ ATTENTION: Surveillance renforcée
+    if (downtime > 15 || commentLower.includes('problème') || commentLower.includes('lent') || commentLower.includes('défaut')) {
+      return {
+        class: 'ai-warning',
+        icon: '<i class="fas fa-exclamation-circle text-orange-500"></i>',
+        label: 'ATTENTION',
+        btnClass: 'btn-warning',
+        actionBtn: 'DIAGNOSTIQUER',
+        actionText: 'Analyse recommandée',
+        message: '<span class="text-orange-600">⚠️ Surveillance requise</span>'
+      };
+    }
+    
+    // ✅ OPTIMAL: Fonctionnement normal
+    if (downtime < 5) {
+      return {
+        class: 'ai-optimal',
+        icon: '<i class="fas fa-check-circle text-green-500"></i>',
+        label: 'OPTIMAL',
+        btnClass: 'btn-optimal',
+        actionBtn: 'OPTIMISER',
+        actionText: 'Suggestions d\'amélioration',
+        message: '<span class="text-green-600">✅ Performance excellente</span>'
+      };
+    }
+    
+    // ℹ️ STANDARD: Fonctionnement acceptable  
+    return {
+      class: 'ai-standard',
+      icon: '<i class="fas fa-info-circle text-blue-500"></i>',
+      label: 'STANDARD',
+      btnClass: 'btn-standard', 
+      actionBtn: 'ANALYSER',
+      actionText: 'Analyse de performance',
+      message: '<span class="text-blue-600">ℹ️ Fonctionnement normal</span>'
+    };
   }
   
   getLineStatusContent(data, downtime) {

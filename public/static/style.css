@@ -713,6 +713,305 @@
   }
 }
 
+/* ================================================================= */
+/* NOUVELLE INTERFACE IA - CARTES INTELLIGENTES AVEC HIÉRARCHIE VISUELLE */
+/* ================================================================= */
+
+/* CARTE IA BASE */
+.ai-suggestion-card {
+  border-radius: 8px;
+  padding: 8px;
+  min-height: 70px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 2px solid transparent;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.ai-suggestion-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* HEADER DE LA CARTE */
+.ai-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.ai-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ai-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* BOUTONS D'ACTION INTELLIGENTS */
+.ai-analyze-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.ai-analyze-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* CONTENU DE LA CARTE */
+.ai-content {
+  margin-top: 4px;
+}
+
+.suggestion-display {
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+/* ================================================================= */
+/* VARIANTES PAR NIVEAU D'URGENCE */
+/* ================================================================= */
+
+/* 🚨 CRITIQUE */
+.ai-critical {
+  border-color: #ef4444;
+  background: linear-gradient(135deg, #fef2f2 0%, #fecaca 20%, #ffffff 100%);
+}
+
+.ai-critical .ai-label {
+  color: #dc2626;
+}
+
+.btn-critical {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  color: white;
+}
+
+.btn-critical:hover {
+  background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%);
+}
+
+/* ⚠️ ATTENTION */
+.ai-warning {
+  border-color: #f59e0b;
+  background: linear-gradient(135deg, #fffbeb 0%, #fed7aa 20%, #ffffff 100%);
+}
+
+.ai-warning .ai-label {
+  color: #d97706;
+}
+
+.btn-warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: white;
+}
+
+.btn-warning:hover {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+}
+
+/* ✅ OPTIMAL */
+.ai-optimal {
+  border-color: #10b981;
+  background: linear-gradient(135deg, #f0fdf4 0%, #bbf7d0 20%, #ffffff 100%);
+}
+
+.ai-optimal .ai-label {
+  color: #059669;
+}
+
+.btn-optimal {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+}
+
+.btn-optimal:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+}
+
+/* ℹ️ STANDARD */
+.ai-standard {
+  border-color: #3b82f6;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 20%, #ffffff 100%);
+}
+
+.ai-standard .ai-label {
+  color: #2563eb;
+}
+
+.btn-standard {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+}
+
+.btn-standard:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+}
+
+/* ================================================================= */
+/* AFFICHAGE INTELLIGENT DU TEMPS D'ARRÊT */
+/* ================================================================= */
+
+.downtime-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  position: relative;
+  transition: all 0.3s ease;
+  min-width: 60px;
+}
+
+.downtime-display:hover {
+  transform: scale(1.05);
+}
+
+/* VARIANTES PAR NIVEAU */
+.downtime-display.critical {
+  background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
+  border: 1px solid #f87171;
+}
+
+.downtime-display.warning {
+  background: linear-gradient(135deg, #fffbeb 0%, #fed7aa 100%);
+  border: 1px solid #fbbf24;
+}
+
+.downtime-display.standard {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1px solid #93c5fd;
+}
+
+.downtime-display.optimal {
+  background: linear-gradient(135deg, #f0fdf4 0%, #bbf7d0 100%);
+  border: 1px solid #86efac;
+}
+
+.downtime-display.break-time {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #fcd34d;
+}
+
+/* INDICATEUR D'URGENCE */
+.urgency-indicator {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+
+.urgency-indicator.critical {
+  background: #ef4444;
+  box-shadow: 0 0 6px #ef4444;
+}
+
+.urgency-indicator.warning {
+  background: #f59e0b;
+  box-shadow: 0 0 6px #f59e0b;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.2);
+  }
+}
+
+/* ================================================================= */
+/* RESPONSIVE MOBILE - CARTES IA OPTIMISÉES */
+/* ================================================================= */
+
+@media (max-width: 768px) {
+  .ai-suggestion-card {
+    padding: 6px;
+    min-height: 60px;
+  }
+  
+  .ai-header {
+    margin-bottom: 4px;
+  }
+  
+  .ai-label {
+    font-size: 8px;
+  }
+  
+  .ai-analyze-btn {
+    padding: 3px 6px;
+    font-size: 8px;
+    gap: 2px;
+  }
+  
+  .ai-analyze-btn .btn-text {
+    display: none; /* Cache le texte sur mobile, garde que l'icône */
+  }
+  
+  .suggestion-display {
+    font-size: 9px;
+    line-height: 1.2;
+  }
+}
+
+/* TRÈS PETITS ÉCRANS */
+@media (max-width: 480px) {
+  .ai-suggestion-card {
+    padding: 4px;
+    min-height: 50px;
+  }
+  
+  .ai-analyze-btn {
+    padding: 2px 4px;
+  }
+  
+  .ai-label {
+    font-size: 7px;
+  }
+  
+  .suggestion-display {
+    font-size: 8px;
+  }
+  
+  /* TEMPS D'ARRÊT MOBILE */
+  .downtime-display {
+    padding: 2px 4px;
+    min-width: 45px;
+  }
+  
+  .downtime-display span {
+    font-size: 9px;
+  }
+  
+  .urgency-indicator {
+    width: 6px;
+    height: 6px;
+  }
+}
+
 /* ACCESSIBILITY */
 .modern-production-table *:focus {
   outline: 2px solid #60a5fa;
