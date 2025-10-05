@@ -452,7 +452,7 @@ class ProductionDashboard {
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
+               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
         ${performanceBadge}
       </td>
       <td>
@@ -463,7 +463,7 @@ class ProductionDashboard {
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
+               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
       </td>
       <td>
         <span class="modern-rejects">${rejects}</span>
@@ -478,7 +478,7 @@ class ProductionDashboard {
                data-field="operator_comment"
                data-id="${data.id || ''}"
                placeholder="Commentaire..."
-               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
+               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
       </td>
 
       <td class="line-status-cell">
@@ -560,7 +560,7 @@ class ProductionDashboard {
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
+               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
         ${performanceBadge}
       </td>
       <td class="text-center">
@@ -571,7 +571,7 @@ class ProductionDashboard {
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
+               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
       </td>
       <td class="text-center">
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
@@ -2077,8 +2077,9 @@ class ProductionDashboard {
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
-    // 🚫 PAUSE: Pas de boutons de justification sur les pauses
-    if (isBreakTime) {
+    // ☕ PAUSE: Affichage spécial si pas de production (downtime = 60min = pause complète)
+    // Mais si production partielle (ex: 10h-10h30 pause, 10h30-11h00 prod), permettre justification
+    if (isBreakTime && roundedDowntime >= 60) {
       return `
         <div class="downtime-display" style="background: #fef3c7; color: #92400e; border-color: #f59e0b;">
           <i class="fas fa-coffee"></i>
