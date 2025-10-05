@@ -505,7 +505,7 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 
 **Prêt pour utilisation en production avec calcul précis !**
 
-### 🪟 **Tableau Détachable - Vue Séparée** ⭐ *NOUVEAU - 5 OCT 2025*
+### 🪟 **Tableau Détachable - Vue Séparée** ⭐ *AMÉLIORÉ - 5 OCT 2025*
 
 **✅ SYSTÈME COMPLET - Ouvrir le tableau dans une fenêtre séparée !**
 
@@ -513,6 +513,9 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 - 🪟 **Bouton "Ouvrir Tableau"** dans la barre d'outils (violet)
 - 📱 **Modal plein écran** avec tableau cloné (90% viewport)
 - 🔄 **Synchronisation bidirectionnelle** : Saisies synchronisées en temps réel
+- 🧮 **Calculs automatiques dans le clone** : Temps d'arrêt calculé directement dans tableau détaché
+- 🔴 **Clignotement synchronisé** : Arrêts non justifiés clignotent aussi dans vue détachée
+- ✅ **Arrêt clignotement après justification** : Le clone arrête de clignoter dès la justification
 - ➖ **Bouton réduire** : Mini-fenêtre flottante en bas à droite
 - 🔼 **Bouton restaurer** : Retour en modal maximisée
 - ❌ **Bouton fermer** : Retour au tableau principal
@@ -524,15 +527,25 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
    → Tableau s'ouvre en modal plein écran
    → Tableau principal masqué
 
-2. Cliquer "Réduire" (icône minimize)
+2. Saisir quantité produite dans le tableau détaché
+   → Calcul automatique du temps d'arrêt
+   → Clignotement activé si arrêt ≥5 min non justifié
+   → Synchronisation avec tableau principal
+
+3. Justifier un arrêt (clic sur bouton 📋)
+   → Sélection équipement + cause
+   → Sauvegarde automatique
+   → Clignotement s'arrête immédiatement dans le clone
+
+4. Cliquer "Réduire" (icône minimize)
    → Modal se transforme en mini-fenêtre (300px)
    → Positionné en bas à droite
    → Déplaçable avec la souris
 
-3. Cliquer "Restaurer" (sur mini-fenêtre)
+5. Cliquer "Restaurer" (sur mini-fenêtre)
    → Retour en modal plein écran
 
-4. Cliquer "Fermer"
+6. Cliquer "Fermer"
    → Retour au tableau principal intégré
    → Toutes les saisies conservées
 ```
@@ -541,8 +554,21 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 - ✅ Modification dans modal → Mise à jour tableau principal
 - ✅ Tous les événements réattachés automatiquement
 - ✅ Boutons de justification fonctionnels
-- ✅ Calculs automatiques synchronisés
+- ✅ Calculs automatiques synchronisés (rebuts, temps d'arrêt, état ligne)
+- ✅ Clignotement arrêts non justifiés dans le clone
+- ✅ Arrêt automatique du clignotement après justification
 - ✅ Aucune perte de données
+
+**Workflow technique des calculs dans le clone :**
+1. **Saisie quantité** : Opérateur entre valeur dans tableau détaché
+2. **Synchronisation** : Valeur copiée vers tableau principal
+3. **Calcul local** : `updateCloneRowCalculations()` exécuté dans le clone
+4. **Mise à jour affichage** : Rebuts, temps d'arrêt, état ligne actualisés
+5. **Scan clignotement** : `scanClonedTable()` détecte arrêts non justifiés
+6. **Animation** : Clignotement rouge activé si nécessaire
+7. **Justification** : Après saisie cause → `refreshCloneAfterJustification()`
+8. **Arrêt clignotement** : `stopCloneBlinking()` nettoie styles et animations
+9. **Recalcul** : Affichage mis à jour avec icône ✅ (justifié)
 
 **Mini-fenêtre draggable :**
 - Position initiale : Bas droite de l'écran

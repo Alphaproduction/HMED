@@ -931,6 +931,19 @@ class ProductionDashboard {
     const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
     this.stopBlinking(elementId);
     
+    // 🆕 ARRÊTER LE CLIGNOTEMENT DANS LE TABLEAU DÉTACHÉ (CLONE)
+    if (window.detachedTableManager && window.detachedTableManager.isDetached) {
+      const tableClone = document.querySelector('#detachedTableContent .modern-table-wrapper');
+      if (tableClone) {
+        console.log('🔄 Arrêt du clignotement dans le tableau détaché...');
+        window.detachedTableManager.refreshCloneAfterJustification(
+          tableClone, 
+          this.currentDowntimeData.hour, 
+          this.currentDowntimeData.team
+        );
+      }
+    }
+    
     // Fermer TOUS les modals de justification
     this.closeDowntimeJustification();
     this.closeCausesModal();
@@ -7135,6 +7148,11 @@ class DetachedTableManager {
   }
   
   startCloningBlinking(element, row) {
+    // Arrêter le clignotement existant d'abord
+    if (element.dataset.blinkInterval) {
+      clearInterval(parseInt(element.dataset.blinkInterval));
+    }
+    
     // Clignotement direct dans le DOM du clone (pas de Map, animation CSS directe)
     const blinkInterval = setInterval(() => {
       if (element.style.opacity === '0.3') {
@@ -7169,23 +7187,161 @@ class DetachedTableManager {
     }
   }
   
+  stopCloneBlinking(tableClone, hour, team) {
+    console.log(`🛑 Arrêt du clignotement dans le clone pour ${hour} T${team}`);
+    
+    const elementId = `downtime_${hour}_${team}`;
+    const rows = tableClone.querySelectorAll('tbody tr');
+    
+    rows.forEach(row => {
+      if (row.dataset.hour === hour && row.dataset.team === team) {
+        const downtimeElement = row.querySelector(`[id="${elementId}"]`);
+        
+        if (downtimeElement && downtimeElement.dataset.blinkInterval) {
+          // Arrêter l'interval de clignotement
+          clearInterval(parseInt(downtimeElement.dataset.blinkInterval));
+          delete downtimeElement.dataset.blinkInterval;
+          
+          // Réinitialiser les styles
+          downtimeElement.style.opacity = '1';
+          downtimeElement.style.backgroundColor = '';
+          downtimeElement.style.border = '';
+          downtimeElement.style.borderColor = '';
+          downtimeElement.style.borderRadius = '';
+          
+          // Réinitialiser les styles de la ligne
+          row.style.backgroundColor = '';
+          row.style.boxShadow = '';
+          row.classList.remove('row-blinking-unjustified');
+          
+          console.log(`✅ Clignotement arrêté pour ${elementId} dans le clone`);
+        }
+      }
+    });
+  }
+  
+  refreshCloneAfterJustification(tableClone, hour, team) {
+    console.log(`🔄 Rafraîchissement du clone après justification ${hour} T${team}`);
+    
+    // 1️⃣ Arrêter le clignotement
+    this.stopCloneBlinking(tableClone, hour, team);
+    
+    // 2️⃣ Trouver la ligne dans le clone
+    const rows = tableClone.querySelectorAll('tbody tr');
+    rows.forEach(row => {
+      if (row.dataset.hour === hour && row.dataset.team === team) {
+        // 3️⃣ Recalculer et mettre à jour l'affichage
+        this.updateCloneRowCalculations(row, tableClone);
+        console.log(`✅ Ligne ${hour} T${team} rafraîchie dans le clone`);
+      }
+    });
+  }
+  
+  updateCloneRowCalculations(row, tableClone) {
+    console.log('🧮 updateCloneRowCalculations() appelée pour clone');
+    
+    // Lire les valeurs des inputs dans le clone
+    const producedInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    const commentInput = row.querySelector('[data-field="operator_comment"]');
+    
+    const produced = parseInt(producedInput?.value) || 0;
+    const compliant = parseInt(compliantInput?.value) || 0;
+    const comment = commentInput?.value || '';
+    const hour = row.dataset.hour;
+    
+    // Extraire l'équipe depuis le badge d'équipe
+    const teamBadge = row.querySelector('.modern-team-badge');
+    const team = teamBadge ? (teamBadge.textContent.includes('1') ? '1' : '2') : '1';
+    
+    console.log(`  📊 Données clone: ${hour} T${team} - Produit: ${produced}, Conforme: ${compliant}`);
+    
+    // 1️⃣ Calcul des rebuts
+    const rejects = Math.max(0, produced - compliant);
+    const rejectsDisplay = row.querySelector('.modern-rejects');
+    if (rejectsDisplay) {
+      rejectsDisplay.textContent = rejects;
+      
+      // Mise à jour de la couleur
+      if (rejects > 0) {
+        rejectsDisplay.className = 'modern-rejects text-red-600 font-bold';
+      } else {
+        rejectsDisplay.className = 'modern-rejects text-gray-600 font-medium';
+      }
+    }
+    
+    // 2️⃣ Calcul du temps d'arrêt (utilise les méthodes du dashboard)
+    const isBreakTime = dashboard.isBreakTime(hour);
+    const downtime = dashboard.calculateDowntime(produced, hour);
+    
+    console.log(`  ⏱️  Temps d'arrêt calculé: ${downtime}m (pause: ${isBreakTime})`);
+    
+    // 3️⃣ Mise à jour de la cellule de temps d'arrêt (5ème td)
+    const cells = row.querySelectorAll('td');
+    const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
+    
+    if (downtimeCell) {
+      // Régénérer l'affichage intelligent du temps d'arrêt
+      downtimeCell.innerHTML = dashboard.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+      console.log(`  ✅ Cellule temps d'arrêt mise à jour dans le clone`);
+    }
+    
+    // 4️⃣ Mise à jour de la colonne IA (6ème td)
+    const aiCell = cells[6];
+    if (aiCell) {
+      aiCell.innerHTML = dashboard.getAIButtonDisplay(downtime, hour, team);
+    }
+    
+    // 5️⃣ Mise à jour de l'état de ligne (7ème td)
+    const lineStatusContainer = row.querySelector('.line-status-container');
+    if (lineStatusContainer) {
+      const currentData = {
+        hour: hour,
+        team_number: parseInt(team),
+        quantity_produced: produced,
+        quantity_compliant: compliant,
+        operator_comment: comment
+      };
+      
+      const newContent = dashboard.getLineStatusContent(currentData, downtime);
+      lineStatusContainer.innerHTML = newContent;
+    }
+    
+    // 6️⃣ Scanner les clignotements après 500ms
+    setTimeout(() => {
+      console.log('🔍 Scan des clignotements dans le clone après calcul...');
+      this.scanClonedTable(tableClone);
+    }, 500);
+  }
+  
   reattachEvents(tableClone) {
+    console.log('🔗 Réattachement des événements sur le clone...');
+    
     // Réattacher les événements sur les inputs du clone
     const inputs = tableClone.querySelectorAll('input');
     inputs.forEach(input => {
       input.addEventListener('input', (e) => {
-        // Synchroniser avec le tableau original
         const field = e.target.dataset.field;
-        const hour = e.target.closest('tr')?.dataset.hour;
-        const team = e.target.closest('tr')?.dataset.team;
+        const row = e.target.closest('tr');
+        const hour = row?.dataset.hour;
+        const team = row?.dataset.team;
+        
+        console.log(`📝 Saisie dans clone: ${field} = ${e.target.value} (${hour} T${team})`);
         
         if (field && hour && team) {
+          // 1️⃣ SYNCHRONISER AVEC LE TABLEAU ORIGINAL
           const originalInput = document.querySelector(
             `.modern-table-wrapper tr[data-hour="${hour}"][data-team="${team}"] input[data-field="${field}"]`
           );
           if (originalInput) {
             originalInput.value = e.target.value;
             originalInput.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          
+          // 2️⃣ CALCULER DANS LE CLONE IMMÉDIATEMENT
+          if (field === 'quantity_produced' || field === 'quantity_compliant') {
+            console.log(`🧮 Calcul automatique pour ${hour} T${team} dans le clone`);
+            this.updateCloneRowCalculations(row, tableClone);
           }
         }
       });
