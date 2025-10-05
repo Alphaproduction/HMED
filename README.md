@@ -262,9 +262,10 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 5 octobre 2025 (Clignotement lignes non justifiées + Tableau masqué)
+- **Dernière mise à jour** : 5 octobre 2025 (Système scan centralisé + logs debug)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
-- **✅ Backup récent (clignotement lignes + tableau masqué)** : https://page.gensparksite.com/project_backups/webapp_row_blinking_complete.tar.gz
+- **✅ Backup système clignotement** : https://page.gensparksite.com/project_backups/webapp_row_blinking_complete.tar.gz
+- **🔍 Guide débogage clignotement** : Voir fichier `DEBUG_BLINKING.md` dans le projet
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
@@ -587,16 +588,22 @@ Curseur: grab → grabbing pendant le drag
 - Entrée par la droite avec fondu
 - Sortie vers gauche/droite selon direction du swipe
 
-### 🚨 **Clignotement Lignes Arrêts Non Justifiés** ⭐ *NOUVEAU - 5 OCT 2025*
+### 🚨 **Clignotement Lignes Arrêts Non Justifiés** ⭐ *AMÉLIORÉ - 5 OCT 2025*
 
-**✅ ALERTES VISUELLES - Lignes entières clignotent pour arrêts critiques !**
+**✅ SYSTÈME DE SCAN CENTRALISÉ - Détection automatique des arrêts non justifiés !**
 
 **Fonctionnalités :**
 - **🔴 Clignotement complet de ligne** : Toute la ligne clignote (pas seulement la cellule)
 - **⚡ Animation CSS fluide** : 600ms cycle rouge clair/foncé
-- **🎯 Déclenchement automatique** : Dès qu'arrêt non justifié détecté
+- **🎯 Scan automatique centralisé** : `scanAndBlinkDowntimes()` vérifie tous les arrêts
+- **🔄 Déclenchement intelligent** :
+  - Après chargement des données (500ms delay)
+  - Après création du tableau (500ms delay)
+  - Après saisie de quantité (500ms delay)
+  - Après justification d'arrêt (300ms delay)
 - **✅ Arrêt automatique** : Cesse dès justification enregistrée
-- **🔄 Synchronisation parfaite** : Cellule + ligne clignotent ensemble
+- **📊 Logs détaillés** : Console affiche scan détaillé pour débogage
+- **🔧 Bouton test manuel** : Bouton jaune "Test Scan" dans barre d'outils
 - **📱 Responsive** : Fonctionne sur tous écrans (mobile/desktop)
 
 **Comportement visuel :**
@@ -628,13 +635,24 @@ Après justification :
 }
 ```
 
-**Workflow technique :**
-1. **Détection** : Arrêt ≥5 min sans justification
-2. **Démarrage** : `startBlinking(elementId)` applique animation
-3. **Clignotement** : Cellule + ligne clignotent ensemble
-4. **Justification** : Opérateur sélectionne cause d'arrêt
-5. **Arrêt** : `stopBlinking(elementId)` nettoie styles
-6. **État normal** : Ligne retrouve apparence standard
+**Workflow technique amélioré :**
+1. **Saisie quantité** : Opérateur entre production réelle
+2. **Calcul automatique** : Temps d'arrêt calculé selon cadence
+3. **Régénération HTML** : Bouton justification ajouté si arrêt ≥5 min
+4. **Scan automatique** : `scanAndBlinkDowntimes()` analyse le tableau après 500ms
+5. **Détection bouton** : `getElementById()` trouve cellule avec bouton non justifié
+6. **Démarrage animation** : `startBlinking(elementId)` avec retry mechanism (10 tentatives)
+7. **Clignotement** : Cellule + ligne clignotent ensemble (opacity + background)
+8. **Justification** : Opérateur clique bouton → sélectionne cause
+9. **Re-scan** : Après 300ms, nouveau scan vérifie justification
+10. **Arrêt animation** : `stopBlinking(elementId)` nettoie styles
+11. **État normal** : Ligne retrouve apparence standard
+
+**Débogage :**
+- 📖 **Guide complet** : Voir `DEBUG_BLINKING.md` pour instructions détaillées
+- 🔍 **Console logs** : Ouvrir console navigateur pour voir scan en temps réel
+- ⚡ **Test manuel** : Cliquer bouton "Test Scan" pour forcer un scan immédiat
+- 🎯 **Identification problèmes** : Logs montrent éléments trouvés, boutons détectés, justifications actives
 
 **Cas d'usage :**
 - 🚨 **Alerter opérateur** : Arrêt important non documenté
