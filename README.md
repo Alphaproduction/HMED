@@ -262,9 +262,9 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 5 octobre 2025 (Pauses Intelligentes + Notifications Swipe)
+- **Dernière mise à jour** : 5 octobre 2025 (Pauses 30min + Tableau Détachable)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
-- **✅ Backup récent (pauses intelligentes)** : https://page.gensparksite.com/project_backups/Ajustement-Pauses-Justification-Intelligente.tar.gz
+- **✅ Backup récent (pauses 30min + tableau détachable)** : https://page.gensparksite.com/project_backups/Pauses-Intelligentes-Tableau-Detachable.tar.gz
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
@@ -461,38 +461,99 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 - **Étape 2** : Sélection cause précise
 - **Sauvegarde** : Automatique avec timestamp
 
-### ☕ **Gestion des Pauses - Justification Intelligente** ⭐ *AJUSTÉ - 5 OCT 2025*
+### ☕ **Gestion des Pauses - Calcul Intelligent 30 Minutes** ⭐ *PERFECTIONNÉ - 5 OCT 2025*
 
-**✅ SYSTÈME INTELLIGENT - Saisie + Justification selon contexte !**
+**✅ CALCUL PRÉCIS - 30 min de production effective sur les pauses !**
 
 **17h00 = Pause identique à 10h00** ✅
 - **Affichage** : Case horaire avec fond jaune (☕ identifié visuellement)
-- **Calculs** : Production prise en compte normalement
-- **Comportement** : **SAISIE ACTIVÉE** - Production partielle possible ✅
+- **Calculs intelligents** : 
+  - **Production attendue** : 1200 unités (30 min × 40/min) au lieu de 2400
+  - **Temps d'arrêt ajusté** : Basé sur 30 min de production possible
+- **Comportement** : **SAISIE ACTIVÉE** - Production partielle documentée ✅
 - **Justification intelligente** :
-  - Si **arrêt = 60min** (pause complète) → Affichage "☕ Pause" seulement
-  - Si **arrêt < 60min** (production partielle) → Boutons justification disponibles ✅
+  - Si **arrêt = 30min** (pause complète) → Affichage "☕ Pause" seulement
+  - Si **arrêt < 30min** (production partielle) → Boutons justification disponibles ✅
 - **Style visuel** : Background jaune (#fef3c7) pour identification
 
-**Horaires de pause avec production possible :**
-- **10:00** → Équipe 1 ☕ (ex: 10h-10h30 pause, 10h30-11h prod)
-- **17:00** → Équipe 2 ☕ (ex: 17h-17h30 pause, 17h30-18h prod)
+**Horaires de pause avec calcul 30 minutes :**
+- **10:00** → Équipe 1 ☕ (1200 unités max attendues)
+- **17:00** → Équipe 2 ☕ (1200 unités max attendues)
 
-**Cas d'usage typiques :**
+**Cas d'usage typiques avec calcul 30 min :**
 ```
 📊 Ligne 10:00 avec 0 unités produites
-→ Affiche "☕ Pause" (pas de justification nécessaire)
+→ Affiche "☕ Pause" (30 min d'arrêt = pause complète)
+→ Pas de justification nécessaire
 
-📊 Ligne 10:00 avec 1800 unités produites  
-→ Affiche "15m" + Bouton "Justifier" ✅
-→ Permet documenter arrêt lié à la pause
+📊 Ligne 10:00 avec 900 unités produites  
+→ Temps d'arrêt: 7,5 min (1200 attendu - 900 produit / 40)
+→ Affiche "8m" + Bouton "Justifier" ✅
+→ Permet documenter arrêt partiel
+
+📊 Ligne 10:00 avec 1200 unités produites (production optimale)
+→ Temps d'arrêt: 0 min (production attendue atteinte)
+→ Affiche "✅ OK" vert
+→ Pause utilisée efficacement !
 
 📊 Ligne 05:00 avec 1200 unités (démarrage lent)
+→ Temps d'arrêt: 30 min (démarrage 5h30-6h00)
 → Affiche "30m" + Bouton "Justifier" ✅
-→ Permet documenter démarrage 5h30-6h00
+→ Permet documenter démarrage
 ```
 
-**Prêt pour utilisation en production avec justification flexible !**
+**Prêt pour utilisation en production avec calcul précis !**
+
+### 🪟 **Tableau Détachable - Vue Séparée** ⭐ *NOUVEAU - 5 OCT 2025*
+
+**✅ SYSTÈME COMPLET - Ouvrir le tableau dans une fenêtre séparée !**
+
+**Fonctionnalités :**
+- 🪟 **Bouton "Ouvrir Tableau"** dans la barre d'outils (violet)
+- 📱 **Modal plein écran** avec tableau cloné (90% viewport)
+- 🔄 **Synchronisation bidirectionnelle** : Saisies synchronisées en temps réel
+- ➖ **Bouton réduire** : Mini-fenêtre flottante en bas à droite
+- 🔼 **Bouton restaurer** : Retour en modal maximisée
+- ❌ **Bouton fermer** : Retour au tableau principal
+- 🖱️ **Drag & Drop** : Mini-fenêtre déplaçable partout
+
+**Workflow d'utilisation :**
+```
+1. Cliquer "Ouvrir Tableau" (barre d'outils)
+   → Tableau s'ouvre en modal plein écran
+   → Tableau principal masqué
+
+2. Cliquer "Réduire" (icône minimize)
+   → Modal se transforme en mini-fenêtre (300px)
+   → Positionné en bas à droite
+   → Déplaçable avec la souris
+
+3. Cliquer "Restaurer" (sur mini-fenêtre)
+   → Retour en modal plein écran
+
+4. Cliquer "Fermer"
+   → Retour au tableau principal intégré
+   → Toutes les saisies conservées
+```
+
+**Synchronisation des saisies :**
+- ✅ Modification dans modal → Mise à jour tableau principal
+- ✅ Tous les événements réattachés automatiquement
+- ✅ Boutons de justification fonctionnels
+- ✅ Calculs automatiques synchronisés
+- ✅ Aucune perte de données
+
+**Mini-fenêtre draggable :**
+- Position initiale : Bas droite de l'écran
+- Déplaçable : Cliquer sur header et glisser
+- Compact : 300px de largeur
+- Info : "Tableau masqué. Cliquez restaurer."
+
+**Cas d'usage :**
+- 🖥️ **Multi-écrans** : Tableau sur écran secondaire
+- 📊 **Focus données** : Vue dédiée sans distractions
+- 🔄 **Comparaison** : Basculer entre vues facilement
+- 💼 **Présentation** : Tableau en plein écran pour réunions
 
 ### 📱 **Notifications IA Interactives** ⭐ *NOUVEAU - 5 OCT 2025*
 
