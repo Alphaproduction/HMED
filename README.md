@@ -564,11 +564,21 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 2. **Synchronisation** : Valeur copiée vers tableau principal
 3. **Calcul local** : `updateCloneRowCalculations()` exécuté dans le clone
 4. **Mise à jour affichage** : Rebuts, temps d'arrêt, état ligne actualisés
-5. **Scan clignotement** : `scanClonedTable()` détecte arrêts non justifiés
-6. **Animation** : Clignotement rouge activé si nécessaire
-7. **Justification** : Après saisie cause → `refreshCloneAfterJustification()`
-8. **Arrêt clignotement** : `stopCloneBlinking()` nettoie styles et animations
-9. **Recalcul** : Affichage mis à jour avec icône ✅ (justifié)
+5. **🆕 Mise à jour KPIs globaux** : Production totale, conformité, efficacité calculés depuis tableau détaché
+6. **🆕 Mise à jour graphique** : "Évolution de la production" actualisé depuis tableau détaché
+7. **🆕 Mise à jour performances** : Cases horaires et badges mis à jour depuis tableau détaché
+8. **Scan clignotement** : `scanClonedTable()` détecte arrêts non justifiés
+9. **Animation** : Clignotement rouge activé si nécessaire
+10. **Justification** : Après saisie cause → `refreshCloneAfterJustification()`
+11. **Arrêt clignotement** : `stopCloneBlinking()` nettoie styles et animations
+12. **Recalcul** : Affichage mis à jour avec icône ✅ (justifié)
+
+**🎯 Connexion Complète Tableau Détaché :**
+- ✅ **Tous les outils connectés** : KPIs, graphique, performances lisent le tableau détaché
+- ✅ **Fonction utilitaire** : `getActiveTable()` détecte automatiquement tableau actif (principal ou détaché)
+- ✅ **Mise à jour en temps réel** : Chaque saisie dans le tableau détaché met à jour tous les indicateurs
+- ✅ **Synchronisation complète** : Tableau principal et détaché restent synchronisés
+- ✅ **Logs console** : Affichage clair du tableau utilisé ("🎯 Utilisation du tableau détaché...")
 
 **Mini-fenêtre draggable :**
 - Position initiale : Bas droite de l'écran

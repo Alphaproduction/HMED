@@ -200,6 +200,29 @@ class ProductionDashboard {
     });
   }
   
+  // 🆕 FONCTION UTILITAIRE: Obtenir le tableau actuellement actif (principal ou détaché)
+  getActiveTable() {
+    // Si le tableau détaché est ouvert, l'utiliser en priorité
+    if (window.detachedTableManager && window.detachedTableManager.isDetached) {
+      const detachedTable = document.querySelector('#detachedTableContent .modern-table-wrapper');
+      if (detachedTable) {
+        console.log('🎯 Utilisation du tableau détaché pour les mises à jour');
+        return detachedTable;
+      }
+    }
+    
+    // Sinon utiliser le tableau principal
+    const mainTable = document.querySelector('.modern-table-wrapper');
+    console.log('🎯 Utilisation du tableau principal pour les mises à jour');
+    return mainTable;
+  }
+  
+  // 🆕 FONCTION UTILITAIRE: Obtenir le tbody du tableau actuellement actif
+  getActiveTableBody() {
+    const activeTable = this.getActiveTable();
+    return activeTable ? activeTable.querySelector('#productionTableBody') : null;
+  }
+  
   setupEventListeners() {
     // Date et équipe
     const dateInput = document.getElementById('productionDate');
@@ -819,12 +842,18 @@ class ProductionDashboard {
       this.stopBlinking(elementId);
     });
     
-    // Scanner toutes les lignes du tableau
-    const rows = document.querySelectorAll('#productionTableBody tr');
+    // 🎯 Scanner le tableau actif (principal ou détaché)
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ scanAndBlinkDowntimes: Aucun tableau actif trouvé');
+      return;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr');
     let blinkCount = 0;
     let totalDowntimes = 0;
     
-    console.log(`📊 Nombre de lignes trouvées: ${rows.length}`);
+    console.log(`📊 scanAndBlinkDowntimes: ${rows.length} lignes trouvées dans le tableau actif`);
     
     rows.forEach((row, index) => {
       const hour = row.dataset.hour;
@@ -865,9 +894,16 @@ class ProductionDashboard {
   
   // 🔍 ANCIEN SYSTÈME SUPPRIMÉ - Utilise maintenant le système IA unifié
   
-  // 🔍 NOUVEAU: Trouver une ligne par heure et équipe
+  // 🔍 NOUVEAU: Trouver une ligne par heure et équipe dans le tableau actif
   findRowByHourTeam(hour, team) {
-    const rows = document.querySelectorAll('#productionTableBody tr');
+    // 🎯 Chercher dans le tableau actif (principal ou détaché)
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ findRowByHourTeam: Aucun tableau actif trouvé');
+      return null;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr');
     for (let row of rows) {
       const hourCell = row.querySelector('.modern-hour-cell .hour-time');
       const teamCell = row.querySelector('.modern-team-badge');
@@ -1343,8 +1379,17 @@ class ProductionDashboard {
   
   // Méthode pour mettre à jour le graphique avec les données actuelles du tableau
   updateChartFromTable() {
-    const rows = document.querySelectorAll('#productionTableBody tr');
+    // 🎯 Lire les données depuis le tableau actif (principal ou détaché)
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ updateChartFromTable: Aucun tableau actif trouvé');
+      return;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr');
     const data = [];
+    
+    console.log(`📊 updateChartFromTable: Lecture de ${rows.length} lignes depuis le tableau actif`);
     
     rows.forEach(row => {
       const hour = row.dataset.hour;
@@ -1708,8 +1753,15 @@ class ProductionDashboard {
   }
   
   updateKPIsFromTable() {
-    // Utiliser le tableau unifié
-    const rows = document.querySelectorAll('#productionTableBody tr');
+    // 🎯 Lire les KPIs depuis le tableau actif (principal ou détaché)
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ updateKPIsFromTable: Aucun tableau actif trouvé');
+      return;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr');
+    console.log(`📊 updateKPIsFromTable: Calcul KPIs depuis ${rows.length} lignes du tableau actif`);
     
     let totalProduced = 0;
     let totalCompliant = 0;
@@ -4819,7 +4871,17 @@ class ProductionDashboard {
     const globalContainer = document.getElementById('globalLineStatus');
     if (!globalContainer) return;
     
-    const rows = document.querySelectorAll('#productionTableBody tr');
+    // 🎯 Lire l'état global depuis le tableau actif (principal ou détaché)
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ updateGlobalLineStatus: Aucun tableau actif trouvé');
+      globalContainer.innerHTML = '<p class="text-gray-500 col-span-3 text-center">Aucune donnée de production disponible</p>';
+      return;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr');
+    console.log(`📊 updateGlobalLineStatus: Analyse de ${rows.length} lignes depuis le tableau actif`);
+    
     if (rows.length === 0) {
       globalContainer.innerHTML = '<p class="text-gray-500 col-span-3 text-center">Aucune donnée de production disponible</p>';
       return;
@@ -5507,7 +5569,15 @@ class ProductionDashboard {
 
   // Calculer et appliquer les performances horaires
   updateHourlyPerformances() {
-    const tableRows = document.querySelectorAll('#productionTableBody tr[data-hour]');
+    // 🎯 Utiliser le tableau actif (principal ou détaché)
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ Aucun tableau actif trouvé');
+      return;
+    }
+    
+    const tableRows = activeTableBody.querySelectorAll('tr[data-hour]');
+    console.log(`📊 Mise à jour performances: ${tableRows.length} lignes trouvées dans le tableau actif`);
     
     tableRows.forEach(row => {
       const hourData = this.extractRowData(row);
@@ -7307,7 +7377,20 @@ class DetachedTableManager {
       lineStatusContainer.innerHTML = newContent;
     }
     
-    // 6️⃣ Scanner les clignotements après 500ms
+    // 6️⃣ Mettre à jour les KPIs, graphique et performances globales
+    console.log('📊 Mise à jour KPIs et performances depuis le tableau détaché...');
+    dashboard.updateKPIsFromTable();
+    dashboard.updateGlobalLineStatus();
+    dashboard.updateHourlyPerformances();
+    
+    // 7️⃣ Actualiser le graphique avec délai
+    clearTimeout(dashboard.chartUpdateTimeout);
+    dashboard.chartUpdateTimeout = setTimeout(() => {
+      console.log('📈 Actualisation du graphique depuis le tableau détaché...');
+      dashboard.updateChartFromTable();
+    }, 500);
+    
+    // 8️⃣ Scanner les clignotements après 500ms
     setTimeout(() => {
       console.log('🔍 Scan des clignotements dans le clone après calcul...');
       this.scanClonedTable(tableClone);
