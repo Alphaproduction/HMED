@@ -6961,6 +6961,9 @@ class DetachedTableManager {
     // Réattacher les événements sur le clone
     this.reattachEvents(tableClone);
     
+    // 🆕 SYNCHRONISER LES DONNÉES DU TABLEAU ORIGINAL VERS LE CLONE
+    this.syncDataToClone(tableClone);
+    
     // Afficher la modale
     modal.classList.remove('hidden');
     this.isDetached = true;
@@ -7031,6 +7034,138 @@ class DetachedTableManager {
     const btn = document.getElementById('detachTableBtn');
     if (btn) {
       btn.innerHTML = '<i class="fas fa-external-link-alt"></i> Ouvrir Tableau';
+    }
+  }
+  
+  syncDataToClone(tableClone) {
+    // Synchroniser toutes les valeurs du tableau original vers le clone
+    const originalTable = document.querySelector('.modern-table-wrapper');
+    if (!originalTable) return;
+    
+    const originalRows = originalTable.querySelectorAll('tbody tr');
+    const cloneRows = tableClone.querySelectorAll('tbody tr');
+    
+    console.log('🔄 Synchronisation tableau détaché:', originalRows.length, 'lignes');
+    
+    originalRows.forEach((originalRow, index) => {
+      const cloneRow = cloneRows[index];
+      if (!cloneRow) return;
+      
+      const hour = originalRow.dataset.hour;
+      const team = originalRow.dataset.team;
+      
+      // Copier les valeurs des inputs
+      const originalInputs = originalRow.querySelectorAll('input');
+      const cloneInputs = cloneRow.querySelectorAll('input');
+      
+      originalInputs.forEach((originalInput, idx) => {
+        const cloneInput = cloneInputs[idx];
+        if (cloneInput) {
+          cloneInput.value = originalInput.value;
+        }
+      });
+      
+      // Copier le contenu des cellules calculées (rebuts, temps d'arrêt)
+      const originalRejects = originalRow.querySelector('.modern-rejects');
+      const cloneRejects = cloneRow.querySelector('.modern-rejects');
+      if (originalRejects && cloneRejects) {
+        cloneRejects.textContent = originalRejects.textContent;
+        cloneRejects.className = originalRejects.className;
+      }
+      
+      // Copier la cellule de temps d'arrêt (5ème td)
+      const originalCells = originalRow.querySelectorAll('td');
+      const cloneCells = cloneRow.querySelectorAll('td');
+      if (originalCells[5] && cloneCells[5]) {
+        cloneCells[5].innerHTML = originalCells[5].innerHTML;
+      }
+      
+      // Copier la cellule IA (6ème td)
+      if (originalCells[6] && cloneCells[6]) {
+        cloneCells[6].innerHTML = originalCells[6].innerHTML;
+      }
+      
+      // Copier la cellule état ligne (7ème td)
+      if (originalCells[7] && cloneCells[7]) {
+        cloneCells[7].innerHTML = originalCells[7].innerHTML;
+      }
+      
+      console.log(`  - Ligne ${hour} T${team} synchronisée`);
+    });
+    
+    // 🚨 SCANNER ET FAIRE CLIGNOTER DANS LE CLONE
+    setTimeout(() => {
+      console.log('🔍 Scan du tableau cloné pour clignotements...');
+      // Appliquer le scan sur le clone
+      this.scanClonedTable(tableClone);
+    }, 500);
+  }
+  
+  scanClonedTable(tableClone) {
+    // Scanner les arrêts non justifiés dans le tableau cloné
+    const rows = tableClone.querySelectorAll('tbody tr');
+    let blinkCount = 0;
+    
+    rows.forEach(row => {
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      
+      if (!hour || !team) return;
+      
+      const downtimeKey = `${hour}_${team}`;
+      const isJustified = dashboard.justifiedDowntimes.has(downtimeKey);
+      
+      // Trouver l'élément de temps d'arrêt
+      const elementId = `downtime_${hour}_${team}`;
+      const downtimeElement = row.querySelector(`[id="${elementId}"]`);
+      
+      if (downtimeElement && !isJustified) {
+        const hasButton = downtimeElement.querySelector('button');
+        
+        if (hasButton) {
+          // Appliquer le clignotement directement dans le clone
+          this.startCloningBlinking(downtimeElement, row);
+          blinkCount++;
+          console.log(`  🚨 Clignotement activé pour ${elementId} (clone)`);
+        }
+      }
+    });
+    
+    console.log(`✅ Scan clone terminé: ${blinkCount} arrêt(s) en clignotement`);
+  }
+  
+  startCloningBlinking(element, row) {
+    // Clignotement direct dans le DOM du clone (pas de Map, animation CSS directe)
+    const blinkInterval = setInterval(() => {
+      if (element.style.opacity === '0.3') {
+        element.style.opacity = '1';
+        element.style.backgroundColor = '#fef2f2';
+        element.style.borderColor = '#dc2626';
+        
+        if (row) {
+          row.style.backgroundColor = '#fef2f2';
+          row.style.boxShadow = '0 0 0 2px #dc2626 inset';
+        }
+      } else {
+        element.style.opacity = '0.3';
+        element.style.backgroundColor = '#dc2626';
+        element.style.borderColor = '#dc2626';
+        
+        if (row) {
+          row.style.backgroundColor = '#fee2e2';
+          row.style.boxShadow = '0 0 0 3px #ef4444 inset';
+        }
+      }
+    }, 600);
+    
+    // Sauvegarder l'interval dans l'élément lui-même
+    element.dataset.blinkInterval = blinkInterval;
+    
+    element.style.border = '2px solid #dc2626';
+    element.style.borderRadius = '6px';
+    
+    if (row) {
+      row.classList.add('row-blinking-unjustified');
     }
   }
   
