@@ -66,6 +66,10 @@ app.get('/', (c) => {
                   <i class="fas fa-external-link-alt"></i>
                   Ouvrir Tableau
                 </button>
+                <button onclick="dashboard.scanAndBlinkDowntimes()" class="bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600 flex items-center gap-2" title="Tester le scan de clignotement">
+                  <i class="fas fa-bolt"></i>
+                  Test Scan
+                </button>
               </div>
             </div>
 

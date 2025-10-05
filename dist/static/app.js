@@ -809,9 +809,10 @@ class ProductionDashboard {
     }
   }
   
-  // 🚨 NOUVEAU: Scanner tout le tableau et faire clignoter les arrêts non justifiés
+  // 🚨 SCANNER TOUT LE TABLEAU ET FAIRE CLIGNOTER LES ARRÊTS NON JUSTIFIÉS
   scanAndBlinkDowntimes() {
     console.log('🔍 Scan des arrêts non justifiés...');
+    console.log('📋 État justifications:', Array.from(this.justifiedDowntimes.keys()));
     
     // Arrêter tous les clignotements existants
     this.blinkingElements.forEach((intervalId, elementId) => {
@@ -821,35 +822,45 @@ class ProductionDashboard {
     // Scanner toutes les lignes du tableau
     const rows = document.querySelectorAll('#productionTableBody tr');
     let blinkCount = 0;
+    let totalDowntimes = 0;
     
-    rows.forEach(row => {
+    console.log(`📊 Nombre de lignes trouvées: ${rows.length}`);
+    
+    rows.forEach((row, index) => {
       const hour = row.dataset.hour;
       const team = row.dataset.team;
       
-      if (!hour || !team) return;
+      if (!hour || !team) {
+        console.log(`⚠️ Ligne ${index}: pas de hour/team`);
+        return;
+      }
       
       const downtimeKey = `${hour}_${team}`;
       const isJustified = this.justifiedDowntimes.has(downtimeKey);
       
-      // Trouver l'élément de temps d'arrêt dans cette ligne
-      const downtimeElement = row.querySelector(`[id^="downtime_${hour}_${team}"]`);
+      // 🔍 MÉTHODE ALTERNATIVE: Chercher par ID exact reconstruit
+      const elementId = `downtime_${hour}_${team}`;
+      const downtimeElement = document.getElementById(elementId);
       
-      if (downtimeElement && !isJustified) {
-        // Vérifier si c'est un arrêt significatif (pas "OK", pas "Pause")
-        const downtimeText = downtimeElement.textContent.trim();
+      console.log(`🔍 Ligne ${index} (${hour} T${team}): élément=${downtimeElement?.id}, justifié=${isJustified}`);
+      
+      if (downtimeElement) {
+        totalDowntimes++;
         const hasButton = downtimeElement.querySelector('button');
+        console.log(`   - Contient bouton: ${!!hasButton}`);
         
-        // Si l'élément a un bouton de justification, c'est un arrêt non justifié
-        if (hasButton) {
-          const elementId = downtimeElement.id;
-          console.log(`🚨 Arrêt non justifié détecté: ${elementId}`);
+        // Si l'élément a un bouton de justification ET n'est pas justifié
+        if (hasButton && !isJustified) {
+          console.log(`🚨 CLIGNOTEMENT ACTIVÉ pour ${elementId}`);
           this.startBlinking(elementId, 0);
           blinkCount++;
+        } else if (isJustified) {
+          console.log(`✅ Arrêt ${elementId} déjà justifié, pas de clignotement`);
         }
       }
     });
     
-    console.log(`✅ Scan terminé: ${blinkCount} arrêt(s) en clignotement`);
+    console.log(`✅ Scan terminé: ${blinkCount} arrêt(s) en clignotement sur ${totalDowntimes} arrêts détectés`);
   }
   
   // 🔍 ANCIEN SYSTÈME SUPPRIMÉ - Utilise maintenant le système IA unifié
@@ -926,6 +937,12 @@ class ProductionDashboard {
     
     // Rafraîchir l'affichage pour montrer l'état justifié
     this.updateRowCalculations(this.findRowByHourTeam(this.currentDowntimeData.hour, this.currentDowntimeData.team));
+    
+    // 🚨 SCANNER IMMÉDIATEMENT APRÈS JUSTIFICATION pour arrêter le clignotement
+    setTimeout(() => {
+      console.log('🔄 Re-scan après justification...');
+      this.scanAndBlinkDowntimes();
+    }, 300);
     
     // 🤖 ENRICHIR LES NOTIFICATIONS IA AVEC LE CONTEXTE DE JUSTIFICATION
     this.enrichAINotificationsWithContext(justification);
