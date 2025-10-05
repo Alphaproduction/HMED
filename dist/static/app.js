@@ -451,7 +451,8 @@ class ProductionDashboard {
                class="production-input"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
-               placeholder="0">
+               placeholder="0"
+               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
         ${performanceBadge}
       </td>
       <td>
@@ -461,7 +462,8 @@ class ProductionDashboard {
                class="compliant-input"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
-               placeholder="0">
+               placeholder="0"
+               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
       </td>
       <td>
         <span class="modern-rejects">${rejects}</span>
@@ -475,7 +477,8 @@ class ProductionDashboard {
                class="comment-input"
                data-field="operator_comment"
                data-id="${data.id || ''}"
-               placeholder="Commentaire...">
+               placeholder="Commentaire..."
+               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
       </td>
 
       <td class="line-status-cell">
@@ -556,7 +559,8 @@ class ProductionDashboard {
                class="production-input w-20 text-center"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
-               placeholder="0">
+               placeholder="0"
+               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
         ${performanceBadge}
       </td>
       <td class="text-center">
@@ -566,7 +570,8 @@ class ProductionDashboard {
                class="compliant-input w-20 text-center"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
-               placeholder="0">
+               placeholder="0"
+               ${isBreakTime ? 'disabled style="background-color: #fef3c7; cursor: not-allowed;"' : ''}>
       </td>
       <td class="text-center">
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
@@ -2072,6 +2077,7 @@ class ProductionDashboard {
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
+    // 🚫 PAUSE: Pas de boutons de justification sur les pauses
     if (isBreakTime) {
       return `
         <div class="downtime-display" style="background: #fef3c7; color: #92400e; border-color: #f59e0b;">
@@ -3637,6 +3643,15 @@ class ProductionDashboard {
       existingAlert.remove();
     }
     
+    // Créer ou récupérer le conteneur de notifications
+    let notificationsContainer = document.getElementById('ai-notifications-container');
+    if (!notificationsContainer) {
+      notificationsContainer = document.createElement('div');
+      notificationsContainer.id = 'ai-notifications-container';
+      notificationsContainer.className = 'ai-notifications-stack';
+      document.body.appendChild(notificationsContainer);
+    }
+    
     // Créer nouvelle alerte
     const alertDiv = document.createElement('div');
     alertDiv.id = alertId;
@@ -3649,7 +3664,7 @@ class ProductionDashboard {
       <div class="ai-alert-header">
         <span class="ai-alert-icon">${priorityIcon}</span>
         <span class="ai-alert-title">IA ${priorityText} - ${notification.hour} Équipe ${notification.team}</span>
-        <button class="ai-alert-close" onclick="this.parentElement.parentElement.remove()">✕</button>
+        <button class="ai-alert-close" onclick="dashboard.removeNotification('${alertId}')">✕</button>
       </div>
       <div class="ai-alert-content">
         <div class="ai-alert-summary">Arrêt ${notification.downtime}min détecté - Solutions disponibles</div>
@@ -3663,10 +3678,14 @@ class ProductionDashboard {
           Marquer Lu
         </button>
       </div>
+      <div class="swipe-hint">← Glisser pour fermer →</div>
     `;
     
-    // Ajouter au DOM
-    document.body.appendChild(alertDiv);
+    // Ajouter au conteneur (en haut)
+    notificationsContainer.insertBefore(alertDiv, notificationsContainer.firstChild);
+    
+    // 👆 AJOUTER GESTION SWIPE TACTILE
+    this.addSwipeGesture(alertDiv, alertId);
     
     // Animation d'entrée
     setTimeout(() => {
@@ -3677,14 +3696,116 @@ class ProductionDashboard {
     if (notification.priority !== 'critical') {
       setTimeout(() => {
         if (alertDiv.parentElement) {
-          alertDiv.classList.add('fade-out');
-          setTimeout(() => alertDiv.remove(), 300);
+          this.removeNotification(alertId);
         }
       }, 10000);
     }
     
     // Son d'alerte selon priorité  
     this.playNotificationSound(notification.priority);
+  }
+  
+  // 🆕 FONCTION: Supprimer notification avec animation
+  removeNotification(alertId) {
+    const alertDiv = document.getElementById(alertId);
+    if (!alertDiv) return;
+    
+    alertDiv.classList.add('fade-out');
+    setTimeout(() => {
+      if (alertDiv.parentElement) {
+        alertDiv.remove();
+      }
+      
+      // Nettoyer le conteneur s'il est vide
+      const container = document.getElementById('ai-notifications-container');
+      if (container && container.children.length === 0) {
+        container.remove();
+      }
+    }, 300);
+  }
+  
+  // 🆕 FONCTION: Gérer swipe pour fermer notification
+  addSwipeGesture(element, alertId) {
+    let startX = 0;
+    let currentX = 0;
+    let isDragging = false;
+    
+    // Touch events (mobile)
+    element.addEventListener('touchstart', (e) => {
+      startX = e.touches[0].clientX;
+      isDragging = true;
+      element.style.transition = 'none';
+    });
+    
+    element.addEventListener('touchmove', (e) => {
+      if (!isDragging) return;
+      
+      currentX = e.touches[0].clientX;
+      const diffX = currentX - startX;
+      
+      // Permettre glissement gauche/droite
+      if (Math.abs(diffX) > 10) {
+        element.style.transform = `translateX(${diffX}px)`;
+        element.style.opacity = Math.max(0.3, 1 - Math.abs(diffX) / 400);
+      }
+    });
+    
+    element.addEventListener('touchend', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      
+      const diffX = currentX - startX;
+      element.style.transition = 'all 0.3s ease';
+      
+      // Si glissement > 100px, fermer
+      if (Math.abs(diffX) > 100) {
+        element.style.transform = `translateX(${diffX > 0 ? '450px' : '-450px'})`;
+        element.style.opacity = '0';
+        setTimeout(() => this.removeNotification(alertId), 300);
+      } else {
+        // Sinon, revenir à la position initiale
+        element.style.transform = 'translateX(0)';
+        element.style.opacity = '1';
+      }
+    });
+    
+    // Mouse events (desktop)
+    element.addEventListener('mousedown', (e) => {
+      startX = e.clientX;
+      isDragging = true;
+      element.style.transition = 'none';
+      element.style.cursor = 'grabbing';
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      
+      currentX = e.clientX;
+      const diffX = currentX - startX;
+      
+      if (Math.abs(diffX) > 10) {
+        element.style.transform = `translateX(${diffX}px)`;
+        element.style.opacity = Math.max(0.3, 1 - Math.abs(diffX) / 400);
+      }
+    });
+    
+    document.addEventListener('mouseup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      
+      const diffX = currentX - startX;
+      element.style.transition = 'all 0.3s ease';
+      element.style.cursor = 'grab';
+      
+      if (Math.abs(diffX) > 100) {
+        element.style.transform = `translateX(${diffX > 0 ? '450px' : '-450px'})`;
+        element.style.opacity = '0';
+        setTimeout(() => this.removeNotification(alertId), 300);
+      } else {
+        element.style.transform = 'translateX(0)';
+        element.style.opacity = '1';
+      }
+    });
   }
   
   // 🔊 SON D'ALERTE SELON PRIORITÉ
