@@ -43,6 +43,9 @@ class ProductionDashboard {
     this.setupTimeProgressIndicator();
     this.loadInitialData();
     this.updateDateDisplay();
+    
+    // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
+    window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
   }
   
   setupEventListeners() {
@@ -1712,13 +1715,15 @@ class ProductionDashboard {
     
     container.innerHTML = answers.map(answer => 
       `<button class="quick-answer-btn text-sm px-3 py-1 border border-blue-300 rounded-full hover:bg-blue-50 hover:border-blue-500 transition-colors" 
-               onclick="dashboard.selectQuickAnswer('${answer.replace(/'/g, "\\'")}')">
+               onclick="selectQuickAnswer('${answer.replace(/'/g, "\\'")}')">
         ${answer}
       </button>`
     ).join('');
   }
   
   selectQuickAnswer(answer) {
+    console.log('selectQuickAnswer appelée avec:', answer); // Debug
+    
     // 🛠️ GESTION DES ACTIONS SPÉCIALES
     if (answer.includes('Forcer réponse IA')) {
       this.forceAIResponse();
@@ -1741,12 +1746,14 @@ class ProductionDashboard {
     // Ajouter la réponse comme message utilisateur
     this.addChatMessage('user', answer);
     
+    // 🔄 GÉNÉRER RÉPONSE AVEC DEBUG
+    console.log('Génération réponse pour:', answer);
+    
+    // Effacer les boutons rapides d'abord
+    document.getElementById('quickAnswers').innerHTML = '';
+    
     // Générer réponse contextuelle
     this.generateIntelligentResponse(answer);
-    
-    // Effacer l'input et les boutons rapides
-    document.getElementById('chatInput').value = '';
-    document.getElementById('quickAnswers').innerHTML = '';
   }
   
   sendChatMessage() {
@@ -1781,6 +1788,8 @@ class ProductionDashboard {
   }
   
   async generateIntelligentResponse(userMessage) {
+    console.log('generateIntelligentResponse appelée avec:', userMessage); // Debug
+    
     // Indicateur de frappe
     const loadingMessage = this.addChatMessage('assistant', '🤖 Analyse en cours...');
     
@@ -1794,9 +1803,11 @@ class ProductionDashboard {
     try {
       // Récupérer les informations du problème
       const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
+      console.log('Analysis:', analysis); // Debug
       
       // Créer un contexte enrichi avec le message utilisateur
       const enrichedComment = `${analysis.comment} | DIALOGUE: ${userMessage}`;
+      console.log('Enriched comment:', enrichedComment); // Debug
       
       // 🚀 APPEL API AVEC GESTION TIMEOUT
       const apiPromise = fetch('/api/ai-suggestions', {

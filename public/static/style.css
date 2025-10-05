@@ -64,11 +64,12 @@
 /* TABLE PRINCIPALE FLEXIBLE */
 .modern-production-table {
   width: 100%;
-  min-width: 100%; /* Assure largeur minimale */
+  min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  table-layout: auto; /* Largeur automatique selon contenu */
+  table-layout: fixed; /* Force respect largeurs colonnes */
+  font-size: 11px; /* Réduction taille police globale */
 }
 
 /* ============================================== */
@@ -422,35 +423,88 @@
     margin: 0;
   }
   
-  /* COLONNES MOBILE OPTIMISÉES */
+  /* COLONNES MOBILE ULTRA-COMPACTES - CACHE COLONNES NON ESSENTIELLES */
+  .modern-production-table th:nth-child(5), /* Rebuts */
+  .modern-production-table td:nth-child(5),
+  .modern-production-table th:nth-child(7), /* Commentaire */
+  .modern-production-table td:nth-child(7),
+  .modern-production-table th:nth-child(9), /* État ligne */
+  .modern-production-table td:nth-child(9) {
+    display: none;
+  }
+  
+  /* COLONNES ESSENTIELLES RÉDUITES */
   .modern-production-table th:nth-child(1), 
-  .modern-production-table td:nth-child(1) { width: 50px; }
+  .modern-production-table td:nth-child(1) { width: 35px; } /* H */
   
   .modern-production-table th:nth-child(2), 
-  .modern-production-table td:nth-child(2) { width: 60px; }
+  .modern-production-table td:nth-child(2) { width: 30px; } /* Eq */
   
   .modern-production-table th:nth-child(3), 
-  .modern-production-table td:nth-child(3) { width: 75px; }
+  .modern-production-table td:nth-child(3) { width: 50px; } /* Prod */
   
   .modern-production-table th:nth-child(4), 
-  .modern-production-table td:nth-child(4) { width: 75px; }
-  
-  .modern-production-table th:nth-child(5), 
-  .modern-production-table td:nth-child(5) { width: 55px; }
+  .modern-production-table td:nth-child(4) { width: 50px; } /* Conf */
   
   .modern-production-table th:nth-child(6), 
-  .modern-production-table td:nth-child(6) { width: 70px; }
+  .modern-production-table td:nth-child(6) { width: 45px; } /* Arrêt */
+  
+  .modern-production-table th:nth-child(8), 
+  .modern-production-table td:nth-child(8) { width: 40px; } /* IA */
+  
+  .modern-production-table th:nth-child(10), 
+  .modern-production-table td:nth-child(10) { width: 50px; } /* Actions */
+  
+  /* TEXTE ABRÉGÉ POUR HEADERS MOBILES */
+  .modern-production-table th:nth-child(1)::after { content: "H"; }
+  .modern-production-table th:nth-child(2)::after { content: "Eq"; }
+  .modern-production-table th:nth-child(3)::after { content: "Prod"; }
+  .modern-production-table th:nth-child(4)::after { content: "Conf"; }
+  .modern-production-table th:nth-child(6)::after { content: "Arrêt"; }
+  .modern-production-table th:nth-child(8)::after { content: "IA"; }
+  .modern-production-table th:nth-child(10)::after { content: "Act"; }
+  
+  /* CACHER TEXTE ORIGINAL SUR MOBILE */
+  .modern-production-table th {
+    font-size: 0 !important;
+    padding: 4px 2px;
+  }
+  
+  .modern-production-table th::after {
+    font-size: 9px;
+    font-weight: 600;
+    color: #475569;
+  }
   
   /* HEADERS MOBILE */
   .modern-production-table thead th {
-    padding: 8px 4px;
-    font-size: 11px;
+    padding: 4px 2px;
+    font-size: 9px;
+    line-height: 1.1;
+    font-weight: 600;
   }
   
   /* CELLULES MOBILE */
   .modern-production-table tbody td {
-    padding: 6px 4px;
-    font-size: 12px;
+    padding: 3px 2px;
+    font-size: 10px;
+  }
+  
+  /* INPUTS ET BOUTONS COMPACTS POUR MOBILE */
+  .modern-production-table input[type="number"],
+  .modern-production-table textarea {
+    padding: 1px 3px;
+    font-size: 9px;
+    min-height: 22px;
+    width: 100%;
+    border: 1px solid #d1d5db;
+  }
+  
+  .modern-production-table .action-btn {
+    padding: 1px 3px;
+    font-size: 8px;
+    min-width: 26px;
+    height: 22px;
   }
   
   .modern-production-table tbody tr {
@@ -483,8 +537,18 @@
   }
   
   /* MASQUER ICÔNES SUR MOBILE POUR ÉCONOMISER ESPACE */
+  /* CACHER TOUS LES ÉLÉMENTS NON ESSENTIELS */
   .modern-production-table thead th i {
-    display: none;
+    display: none !important;
+  }
+  
+  .modern-production-table th .fas,
+  .modern-production-table th .fa-keyboard,
+  .modern-production-table th .fa-calculator,
+  .modern-production-table th .fa-clock,
+  .modern-production-table th .fa-robot,
+  .modern-production-table th .fa-heartbeat {
+    display: none !important;
   }
 }
 
