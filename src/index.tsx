@@ -231,6 +231,67 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* Modal de Justification des Arrêts - Sélection Équipement */}
+        <div id="downtimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-3xl w-full p-6">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold" id="downtimeModalTitle">
+                  <i class="fas fa-tools text-orange-500 mr-2"></i>
+                  Justifier l'arrêt
+                </h3>
+                <button onclick="dashboard.closeDowntimeJustification()" class="text-gray-500 hover:text-gray-700">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+              
+              <p class="text-sm text-gray-600 mb-4">
+                Sélectionnez l'équipement concerné par l'arrêt :
+              </p>
+              
+              <div id="equipmentCategories" class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {/* Sera rempli dynamiquement via JavaScript */}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal de Sélection des Causes d'Arrêt */}
+        <div id="downtimeCausesModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col">
+              <div class="p-4 border-b bg-gradient-to-r from-orange-500 to-red-500 text-white flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-semibold">
+                    <i class="fas fa-exclamation-triangle mr-2"></i>
+                    Causes d'arrêt
+                  </h3>
+                  <p class="text-sm opacity-90 mt-1">
+                    Équipement : <span id="causesModalEquipment" class="font-semibold"></span>
+                  </p>
+                </div>
+                <button onclick="dashboard.closeCausesModal()" class="text-white hover:text-gray-200">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+              
+              <div class="flex-1 overflow-y-auto p-4">
+                <div id="causesList" class="space-y-2">
+                  {/* Sera rempli dynamiquement via JavaScript */}
+                </div>
+              </div>
+              
+              <div class="p-4 border-t bg-gray-50">
+                <button onclick="dashboard.backToEquipmentSelection()" 
+                        class="w-full bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 flex items-center justify-center gap-2">
+                  <i class="fas fa-arrow-left"></i>
+                  Retour à la sélection d'équipement
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* DIAGNOSTIC IA HYBRIDE - RAPIDE + DIALOGUE INTELLIGENT */}
         <div id="smartDiagnosticModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
           <div class="flex items-center justify-center min-h-screen p-4">

@@ -47,6 +47,26 @@ Application web intelligente de suivi de production cosmétique avec **saisie di
 - **Priorité visuelle** avec émojis selon gravité
 - **Recommandations préventives** spécialisées par type de problème
 
+### 🚦 **Cases Horaires Dynamiques avec Conformité** ⭐ *NOUVEAU - INTELLIGENCE COMPLÈTE*
+- **🟢 Excellence** : Production ≥2400 + Conformité ≥95% (Vert avec ✓)
+- **🟠 Production OK, Qualité Attention** : Production ≥2400 + Conformité 85-94% (Orange avec ⚠️)
+- **🟣 Retard, Qualité OK** : Production <2400 + Conformité ≥95% (Violet avec 🕒)
+- **🔴 Qualité Critique** : Production ≥2400 + Conformité <85% (Rouge avec ⚠️ + pulsation)
+- **🔴 Double Problème** : Production <2400 + Conformité <85% (Rouge avec ❌ + pulsation)
+- **☕ Pause** : Heures de pause définies (Orange avec ☕)
+- **⚡ Actualisation automatique** : Cases horaires + KPI mis à jour après chaque saisie
+- **📊 Badge conformité** : Pourcentage affiché en temps réel
+- **📱 Responsive complet** : Adaptation mobile avec badges redimensionnés
+- **☕ Pauses intégrées** : 10h00 et 17h00 automatiquement détectées
+- **🕘 Horaires étendus** : Équipe 2 maintenant 13h-21h (ajout créneau 20h-21h)
+
+### 📱 **Interface Mobile Ultra-Compacte** ⭐ *CORRIGÉ*
+- **🎯 Cartes IA minimalistes** : Version mobile ultra-compacte pour éviter débordement
+- **🔴 Point d'urgence coloré** : Indicateur visuel simple selon gravité
+- **🧠 Bouton micro IA** : Accès direct aux suggestions en un clic
+- **📏 Largeur contrôlée** : Maximum 60px (mobile) / 50px (très petit écran)
+- **⚡ Affichage optimal** : Détection automatique mobile (≤768px)
+
 ### 🕐 **Indicateur Temps Style Street Fighter** ⭐ *NOUVEAU*
 - **🎮 Progression temps réel** : Trait qui évolue du vert au rouge foncé
 - **⏰ Compteur digital** : Affichage MM:SS temps restant style arcade
@@ -305,4 +325,142 @@ Si arrêt important:
 
 🎯 **L'application démarre maintenant avec un tableau complètement vierge, prêt pour la saisie quotidienne par les opérateurs. Aucune donnée pré-remplie, interface propre et professionnelle !** 🗂️✨
 
-**Prêt pour utilisation immédiate en production avec saisie opérateur dès le premier jour.**
+## 🚀 URLs et Déploiement
+
+- **🌐 URL Publique (Développement)** : https://3000-ikxp68rnwilxvc2z2zsbz-6532622b.e2b.dev
+- **🤖 API IA** : `/api/ai-analyze`  
+- **💾 Sauvegarde Projet "Tpp"** : https://page.gensparksite.com/project_backups/Tpp.tar.gz
+- **📱 Interface Mobile** : Cartes IA ultra-compactes optimisées (≤768px)
+
+## 📱 Corrections Mobile Récentes
+
+### ✅ Problèmes Résolus
+- **Cartes IA débordantes** → Création de `ai-micro-card` ultra-compacte
+- **Texte répétitif trop long** → Point d'urgence coloré + bouton micro IA
+- **Largeur excessive** → Maximum 60px sur mobile, 50px sur très petit écran
+- **Mauvaise hiérarchie visuelle** → Classification intelligente par couleur
+
+### 🚦 Cases Horaires Dynamiques avec Conformité - Technique
+
+#### **Algorithme de Classification Intelligent**
+```javascript
+// Seuils de conformité configurables
+CONFORMITY_EXCELLENT = 95%  // ≥95% = excellent
+CONFORMITY_ACCEPTABLE = 85% // ≥85% = acceptable  
+CONFORMITY_WARNING = 70%    // ≥70% = attention
+// <70% = critique
+
+// Production théorique : 2400 produits/heure (40/min × 60min)
+```
+
+#### **États et Classes CSS**
+- **`.hour-positive`** : Vert - Production ≥2400 + Conformité ≥95%
+- **`.hour-warning-quality`** : Orange - Production ≥2400 + Conformité 85-94%
+- **`.hour-warning-quantity`** : Violet - Production <2400 + Conformité ≥95%
+- **`.hour-critical-quality`** : Rouge - Production ≥2400 + Conformité <85%
+- **`.hour-negative`** : Rouge - Production <2400 + Conformité <85%
+- **`.hour-break`** : Orange - Heures de pause
+
+#### **Actualisation Automatique Complète**
+- **Listeners** : `quantity_produced` ET `quantity_compliant`
+- **Calcul automatique** : Taux conformité = (conforme/produite) × 100
+- **Mise à jour simultanée** :
+  - Cases horaires dynamiques (couleur + badge)
+  - KPI globaux (production, conformité, efficacité)
+  - Graphique de performance
+  - État ligne production
+- **Badge dynamique** : Pourcentage conformité affiché en temps réel
+- **Animations** : Pulsation critique + effet scale mise à jour
+
+#### **Horaires et Pauses**
+- **Équipe 1** : 05h00-12h00 (8 créneaux)
+- **Équipe 2** : 13h00-21h00 (9 créneaux) ⭐ *Ajout 20h-21h*
+- **Pauses automatiques** : 10h00 + 17h00 (cases orange ☕)
+
+### 🎯 Interface Mobile Ultra-Compacte
+- **Point d'urgence** : 8px de diamètre avec couleur selon gravité
+- **Bouton IA micro** : 20px × 20px avec icône `fa-brain`
+- **Détection automatique** : Affichage mobile si `window.innerWidth <= 768`
+- **Classes CSS** : `.ai-micro-card`, `.urgency-indicator`, `.ai-btn-tiny`
+
+#### 📋 **Exemples Concrets d'États**
+
+| Heure | Production | Conforme | Taux | Case | Statut |
+|-------|------------|----------|------|------|--------|
+| 08:00 | 3000 | 2900 | 97% | 🟢 | Excellence - Production et qualité optimales |
+| 14:00 | 3000 | 2700 | 90% | 🟠 | Production OK, surveiller qualité |
+| 16:00 | 2000 | 1950 | 97% | 🟣 | Retard production, excellente qualité |
+| 19:00 | 3000 | 2400 | 80% | 🔴 | Production OK mais qualité critique |
+| **20:00** | 2500 | 2400 | 96% | 🟢 | **Nouveau créneau 20h-21h** ⭐ |
+| 10:00 | 0 | 0 | -- | ☕ | Pause 10h00 |
+| **17:00** | 0 | 0 | -- | ☕ | **Pause 17h00** (identique à 10h00) |
+
+#### ⚡ **Actualisation Automatique**
+
+**🔄 Ce qui se met à jour automatiquement lors de la saisie :**
+1. **Case horaire** : Couleur + icône + badge conformité
+2. **Temps d'arrêt** : Calcul + bouton justification ⭐ *NOUVEAU SYSTÈME*
+3. **Rebuts** : Calcul automatique (Produite - Conforme)
+4. **KPI globaux** : Production totale, conformité, temps d'arrêt, efficacité
+5. **Graphique** : Évolution production (différé 500ms)
+6. **État ligne** : Status temps réel
+7. **Indicateurs** : Performance visuelle
+
+### 🧪 **Exemple Justification d'Arrêt**
+
+**Scénario** : Production 1800 → Temps d'arrêt 15 min
+1. **Saisie** : 1800 dans "Qté Produite"
+2. **Affichage** : 🟠 15m + bouton 📋
+3. **Clic justification** :
+   - **Modal** s'ouvre avec 8 équipements
+   - **Sélection** : "Remplisseuse/Trémie"
+   - **Causes** : 10 options apparaissent
+   - **Choix** : "Buses de remplissage bouchées"
+4. **Sauvegarde** : Automatique avec confirmation
+5. **Résultat** : Justification horodatée enregistrée
+
+**🎯 Objectif** : Vision instantanée de la performance globale (quantité + qualité) pour chaque heure de production !
+
+### ⏱️ **Temps d'Arrêt Intelligent + Justification** ⭐ *NOUVEAU SYSTÈME*
+
+**Calcul automatique basé sur la production :**
+- **Formule** : `(2400 - Production) / 40` minutes
+- **Seuils visuels avec boutons justification** :
+  - `<5 min` → ✅ Vert "OK" (pas de justification)
+  - `5-15 min` → 🔵 Bleu + bouton 📋 "Justifier"
+  - `15-30 min` → 🟠 Orange + bouton 📋 "Justifier"
+  - `>30 min` → 🔴 Rouge critique + bouton 📋 "Justifier"
+- **Actualisation** : Temps réel lors saisie "Qté Produite"
+- **Justification** : Modal avec équipements et causes détaillées
+
+### 🏭 **Système de Justification d'Arrêts Cosmétiques** ⭐ *NOUVEAU*
+
+**8 Catégories d'Équipements :**
+1. **🗜️ Presse Fût/Disque/Pompe** (10 causes : Pression insuffisante, Fuite pneumatique, etc.)
+2. **📦 Chargeurs de Tubes** (10 causes : Bourrage tubes, Mal orientés, etc.)
+3. **⚖️ Trieuse Pondérale** (10 causes : Balance déréglée, Poids hors tolérance, etc.)
+4. **🚰 Remplisseuse/Trémie** (10 causes : Trémie vide, Buses bouchées, etc.)
+5. **📮 Étuyeuse** (10 causes : Bourrage tubes, Étuis mal formés, etc.)
+6. **🔄 Convoyeurs** (10 causes : Arrêt moteur, Bande désaxée, etc.)
+7. **🎁 Cellofaneuse** (10 causes : Film cassé, Soudure défaillante, etc.)
+8. **🔧 Scotcheuse** (10 causes : Bobine terminée, Adhésif défaillant, etc.)
+9. **🛠️ Général/Autres** (10 causes : Coupure électrique, Maintenance, etc.)
+
+**Interface intuitive :**
+- **Étape 1** : Sélection équipement (icônes visuelles)
+- **Étape 2** : Sélection cause précise
+- **Sauvegarde** : Automatique avec timestamp
+
+### ☕ **Gestion des Pauses**
+
+**17h00 = Pause identique à 10h00** ✅
+- **Affichage** : Case orange avec icône ☕ (comme 10h00)
+- **Calculs** : Exclu des calculs de production (comme 10h00)  
+- **Comportement** : Aucune saisie attendue (comme 10h00)
+- **KPI** : N'impact pas les indicateurs de performance
+
+**Horaires de pause :**
+- **10:00** → Équipe 1 ☕
+- **17:00** → Équipe 2 ☕ (même design que 10h00)
+
+**Prêt pour utilisation immédiate en production avec pauses standardisées !**

@@ -1,3 +1,7 @@
+// ====================================================================
+// SYSTÈME IA UNIFIÉ - SOLUTIONS CONTEXTUELLES POUR PRODUCTION
+// ====================================================================
+
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
   constructor() {
@@ -25,6 +29,10 @@ class ProductionDashboard {
     this.indicatorTimeout = null;
     this.indicatorVisible = false;
     
+    // 🚨 NOUVEAU: Tracking des arrêts justifiés
+    this.justifiedDowntimes = new Map(); // Map(hour_team -> justification)
+    this.blinkingElements = new Map(); // Map(elementId -> intervalId)
+    
     // Variables indicateur temps style Street Fighter
     this.timeProgressInterval = null;
     this.currentHourCell = null;
@@ -34,6 +42,9 @@ class ProductionDashboard {
     this.hourlyPerformances = new Map();
     this.theoreticalHourlyTarget = 40 * 60; // 40 produits/min * 60 min = 2400 produits/heure
     
+    // 🎯 Délégation d'événements pour les boutons dynamiques
+    this.setupEventDelegation();
+    
     this.init();
   }
   
@@ -41,11 +52,152 @@ class ProductionDashboard {
     this.setupEventListeners();
     this.setupViewControls();
     this.setupTimeProgressIndicator();
+    this.setupTableScrollIndicators(); // 🔄 NOUVEAU: Indicateurs de scroll
     this.loadInitialData();
     this.updateDateDisplay();
     
     // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
     window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
+    window.dashboard = this; // Rendre l'instance accessible globalement
+  }
+  
+  setupEventDelegation() {
+    // 🎯 Délégation d'événements pour les boutons IA obligatoires
+    document.addEventListener('click', (e) => {
+      // Boutons IA unifiés - Ouvrir les notifications contextuelles
+      if (e.target.closest('.ai-notification-container')) {
+        e.preventDefault();
+        const button = e.target.closest('.ai-notification-container');
+        const onclick = button.getAttribute('onclick');
+        if (onclick) {
+          // Extraire les paramètres hour et team
+          const match = onclick.match(/openAINotifications\('([^']+)',\s*'([^']+)'\)/);
+          if (match) {
+            const [, hour, team] = match;
+            this.openAINotifications(hour, team);
+          }
+        }
+      }
+      
+      // Boutons de justification
+      if (e.target.closest('.justify-btn')) {
+        e.preventDefault();
+        const button = e.target.closest('.justify-btn');
+        const onclick = button.getAttribute('onclick');
+        if (onclick) {
+          // Extraire les paramètres
+          const match = onclick.match(/openDowntimeJustification\('([^']+)',\s*'([^']+)',\s*'([^']+)',\s*'([^']+)'\)/);
+          if (match) {
+            const [, downtime, severity, hour, team] = match;
+            this.openDowntimeJustification(downtime, severity, hour, team);
+          }
+        }
+      }
+    });
+  }
+  
+  // 📱 NOUVEAU: Configuration des indicateurs de scroll horizontal
+  setupTableScrollIndicators() {
+    const scrollContainer = document.getElementById('tableScrollContainer');
+    const scrollToIaBtn = document.getElementById('scrollToIaBtn');
+    const scrollHint = document.getElementById('scrollHint');
+    
+    if (!scrollContainer) return;
+    
+    // Fonction pour mettre à jour les indicateurs
+    const updateScrollIndicators = () => {
+      const { scrollLeft, scrollWidth, clientWidth } = scrollContainer;
+      const canScrollRight = scrollLeft < scrollWidth - clientWidth - 1;
+      const canScrollLeft = scrollLeft > 0;
+      
+      // Retirer toutes les classes existantes
+      scrollContainer.classList.remove('can-scroll-left', 'can-scroll-right', 'scroll-end');
+      
+      // Peut scroller vers la gauche (pas au début)
+      if (canScrollLeft) {
+        scrollContainer.classList.add('can-scroll-left');
+      }
+      
+      // Peut scroller vers la droite (pas à la fin)
+      if (canScrollRight) {
+        scrollContainer.classList.add('can-scroll-right');
+        
+        // Afficher le bouton flottant si on peut scroller vers la droite
+        if (scrollToIaBtn) scrollToIaBtn.classList.remove('hidden');
+        
+        // Afficher le hint de scroll lors du premier chargement
+        if (scrollHint && scrollLeft === 0) {
+          scrollHint.classList.remove('hidden');
+          // Cacher le hint après 5 secondes
+          setTimeout(() => {
+            if (scrollHint) scrollHint.classList.add('hidden');
+          }, 5000);
+        }
+      } else {
+        scrollContainer.classList.add('scroll-end');
+        
+        // Cacher le bouton flottant si on ne peut plus scroller
+        if (scrollToIaBtn) scrollToIaBtn.classList.add('hidden');
+        if (scrollHint) scrollHint.classList.add('hidden');
+      }
+    };
+    
+    // Écouter les événements de scroll
+    scrollContainer.addEventListener('scroll', updateScrollIndicators);
+    
+    // Écouter le redimensionnement de la fenêtre
+    window.addEventListener('resize', () => {
+      setTimeout(updateScrollIndicators, 100);
+    });
+    
+    // Bouton flottant pour scroller vers la colonne IA
+    if (scrollToIaBtn) {
+      scrollToIaBtn.addEventListener('click', () => {
+        const iaColumn = scrollContainer.querySelector('th:nth-child(8)'); // Colonne État Ligne
+        if (iaColumn) {
+          const scrollTarget = iaColumn.offsetLeft - (scrollContainer.clientWidth / 2) + (iaColumn.offsetWidth / 2);
+          scrollContainer.scrollTo({
+            left: Math.max(0, scrollTarget),
+            behavior: 'smooth'
+          });
+        }
+      });
+    }
+    
+    // Mise à jour initiale (après chargement du contenu)
+    setTimeout(() => {
+      updateScrollIndicators();
+      // Forcer la classe can-scroll-right au démarrage si nécessaire
+      if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
+        scrollContainer.classList.add('can-scroll-right');
+      }
+    }, 500);
+    
+    // 👆 NOUVELLE FONCTIONNALITÉ: Scroll par glissement tactile amélioré
+    let isScrolling = false;
+    
+    scrollContainer.addEventListener('touchstart', () => {
+      isScrolling = true;
+      // Cacher le hint quand l'utilisateur commence à interagir
+      if (scrollHint) scrollHint.classList.add('hidden');
+    });
+    
+    scrollContainer.addEventListener('touchend', () => {
+      setTimeout(() => {
+        isScrolling = false;
+        updateScrollIndicators();
+      }, 100);
+    });
+    
+    // 🔄 Observer les mutations pour mettre à jour après ajout de contenu
+    const observer = new MutationObserver(() => {
+      setTimeout(updateScrollIndicators, 200);
+    });
+    
+    observer.observe(scrollContainer, {
+      childList: true,
+      subtree: true
+    });
   }
   
   setupEventListeners() {
@@ -79,6 +231,24 @@ class ProductionDashboard {
     if (configBtn) {
       configBtn.addEventListener('click', () => {
         this.showConfigModal();
+      });
+    }
+    
+    // Modal de diagnostic IA
+    const diagnosticModal = document.getElementById('smartDiagnosticModal');
+    const closeDiagnosticBtn = document.getElementById('closeDiagnosticModal');
+    
+    if (closeDiagnosticBtn) {
+      closeDiagnosticBtn.addEventListener('click', () => {
+        this.closeDiagnostic();
+      });
+    }
+    
+    if (diagnosticModal) {
+      diagnosticModal.addEventListener('click', (e) => {
+        if (e.target === diagnosticModal) {
+          this.closeDiagnostic();
+        }
       });
     }
     
@@ -193,6 +363,7 @@ class ProductionDashboard {
   }
   
   displayProductionData(data) {
+    // Mode unifié - Tableau unique pour les deux équipes
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
     
@@ -231,8 +402,8 @@ class ProductionDashboard {
     }
     
     if (this.currentTeam === 'all' || this.currentTeam === '2') {
-      // Équipe 2: 13:00 - 20:00
-      for (let h = 13; h <= 20; h++) {
+      // Équipe 2: 13:00 - 21:00 (17:00 = pause comme 10:00)
+      for (let h = 13; h <= 21; h++) {
         hours.push({
           hour: String(h).padStart(2, '0') + ':00',
           team: 2
@@ -253,6 +424,10 @@ class ProductionDashboard {
     const downtime = this.calculateDowntime(data.quantity_produced || 0);
     const isBreakTime = this.isBreakTime(data.hour);
     
+    // 🚦 NOUVEAU: Calcul du statut temporel avec conformité pour case horaire dynamique
+    const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
+    const dynamicHourCell = this.generateDynamicHourCell(data.hour, timeStatus, isBreakTime);
+    
     // Calcul de performance pour couleur de ligne
     const performance = this.calculatePerformance(data.quantity_produced || 0);
     const performanceClass = this.getPerformanceClass(performance, isBreakTime);
@@ -263,7 +438,7 @@ class ProductionDashboard {
     row.className = performanceClass;
     
     row.innerHTML = `
-      <td class="modern-hour-cell">${data.hour}</td>
+      <td class="modern-hour-cell">${dynamicHourCell}</td>
       <td>
         <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
           Éq. ${data.team_number}
@@ -292,7 +467,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
       </td>
       <td>
         <input type="text" 
@@ -302,15 +477,14 @@ class ProductionDashboard {
                data-id="${data.id || ''}"
                placeholder="Commentaire...">
       </td>
-      <td class="suggestions-cell">
-        <div class="suggestion-container" data-hour="${data.hour}" data-team="${data.team_number}">
-          ${this.getSuggestionContent(data, downtime)}
-        </div>
-      </td>
+
       <td class="line-status-cell">
         <div class="line-status-container" data-hour="${data.hour}" data-team="${data.team_number}">
           ${this.getLineStatusContent(data, downtime)}
         </div>
+      </td>
+      <td class="ai-cell text-center">
+        ${this.getAIButtonDisplay(downtime, data.hour, data.team_number)}
       </td>
       <td>
         <div class="flex items-center justify-center gap-2">
@@ -330,6 +504,108 @@ class ProductionDashboard {
     // Ajouter les écouteurs d'événements pour la saisie en temps réel
     this.addRowEventListeners(row);
     
+    // 🔄 NOUVEAU: Ajouter écouteurs pour mise à jour en temps réel de la case horaire
+    const quantityInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    
+    if (quantityInput) {
+      quantityInput.addEventListener('input', () => {
+        this.updateDynamicHourCell(row, data.hour);
+      });
+    }
+    
+    if (compliantInput) {
+      compliantInput.addEventListener('input', () => {
+        this.updateDynamicHourCell(row, data.hour);
+      });
+    }
+    
+    return row;
+  }
+
+  // 🚀 NOUVEAU: Version compacte pour les tableaux d'équipe séparés
+  createTeamTableRow(data) {
+    const row = document.createElement('tr');
+    row.className = 'border-b hover:bg-gray-50';
+    row.dataset.id = data.id || '';
+    row.dataset.hour = data.hour;
+    row.dataset.team = data.team_number;
+    
+    const downtime = this.calculateDowntime(data.quantity_produced || 0);
+    const isBreakTime = this.isBreakTime(data.hour);
+    
+    // Calcul du statut temporel avec conformité pour case horaire dynamique
+    const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
+    const dynamicHourCell = this.generateDynamicHourCell(data.hour, timeStatus, isBreakTime);
+    
+    // Calcul de performance pour couleur de ligne
+    const performance = this.calculatePerformance(data.quantity_produced || 0);
+    const performanceClass = this.getPerformanceClass(performance, isBreakTime);
+    const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
+    
+    // Appliquer classe de performance à la ligne
+    row.className = performanceClass;
+    
+    // Version compacte avec moins de colonnes
+    row.innerHTML = `
+      <td class="modern-hour-cell text-center">${dynamicHourCell}</td>
+      <td class="text-center">
+        <input type="number" 
+               value="${data.quantity_produced || 0}" 
+               min="0" 
+               class="production-input w-20 text-center"
+               data-field="quantity_produced"
+               data-id="${data.id || ''}"
+               placeholder="0">
+        ${performanceBadge}
+      </td>
+      <td class="text-center">
+        <input type="number" 
+               value="${data.quantity_compliant || 0}" 
+               min="0" 
+               class="compliant-input w-20 text-center"
+               data-field="quantity_compliant"
+               data-id="${data.id || ''}"
+               placeholder="0">
+      </td>
+      <td class="text-center">
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
+      </td>
+      <td class="line-status-cell text-center">
+        <div class="line-status-container" data-hour="${data.hour}" data-team="${data.team_number}">
+          ${this.getLineStatusContent(data, downtime)}
+        </div>
+      </td>
+      <td class="ai-cell text-center">
+        ${this.getAIButtonDisplay(downtime, data.hour, data.team_number)}
+      </td>
+      <td class="text-center">
+        <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
+                class="save-btn text-sm" title="Sauvegarder">
+          <i class="fas fa-save"></i>
+        </button>
+      </td>
+    `;
+    
+    // Ajouter les écouteurs d'événements pour la saisie en temps réel
+    this.addRowEventListeners(row);
+    
+    // Ajouter écouteurs pour mise à jour en temps réel de la case horaire
+    const quantityInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    
+    if (quantityInput) {
+      quantityInput.addEventListener('input', () => {
+        this.updateDynamicHourCell(row, data.hour);
+      });
+    }
+    
+    if (compliantInput) {
+      compliantInput.addEventListener('input', () => {
+        this.updateDynamicHourCell(row, data.hour);
+      });
+    }
+    
     return row;
   }
   
@@ -337,6 +613,380 @@ class ProductionDashboard {
     const theoreticalRate = 40; // produits par minute
     const expectedProduction = 60 * theoreticalRate; // production attendue par heure
     return Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
+  }
+  
+  // 🏭 NOUVEAU: Ouverture du modal de justification d'arrêt
+  openDowntimeJustification(downtime, severity, hour, team) {
+    this.currentDowntimeData = { downtime, severity, hour, team };
+    
+    // Remplir le modal avec les catégories d'équipements
+    const modal = document.getElementById('downtimeJustificationModal');
+    const categoriesContainer = document.getElementById('equipmentCategories');
+    const causes = this.getDowntimeCauses();
+    
+    categoriesContainer.innerHTML = '';
+    
+    Object.keys(causes).forEach(key => {
+      const category = causes[key];
+      const categoryDiv = document.createElement('div');
+      categoryDiv.className = 'equipment-category';
+      categoryDiv.innerHTML = `
+        <button class="category-btn" onclick="dashboard.selectEquipmentCategory('${key}')">
+          <i class="${category.icon}"></i>
+          <span>${category.name}</span>
+        </button>
+      `;
+      categoriesContainer.appendChild(categoryDiv);
+    });
+    
+    // Afficher le modal
+    modal.classList.remove('hidden');
+    
+    // Mise à jour titre modal
+    document.getElementById('downtimeModalTitle').textContent = 
+      `Justifier arrêt de ${downtime} minutes (${severity})`;
+  }
+  
+  // 🏭 NOUVEAU: Sélection catégorie équipement - Ouvre modal séparé
+  selectEquipmentCategory(categoryKey) {
+    const causes = this.getDowntimeCauses();
+    const category = causes[categoryKey];
+    
+    // Sauvegarder la sélection actuelle
+    this.selectedEquipmentKey = categoryKey;
+    
+    // Fermer le modal des équipements
+    document.getElementById('downtimeJustificationModal').classList.add('hidden');
+    
+    // Remplir et ouvrir le modal des causes
+    this.openCausesModal(category, categoryKey);
+  }
+  
+  // 🏭 NOUVEAU: Ouverture modal des causes
+  openCausesModal(category, categoryKey) {
+    const modal = document.getElementById('downtimeCausesModal');
+    const equipmentTitle = document.getElementById('causesModalEquipment');
+    const causesContainer = document.getElementById('causesList');
+    
+    // Mettre à jour le titre
+    equipmentTitle.textContent = category.name;
+    
+    // Vider et remplir les causes
+    causesContainer.innerHTML = '';
+    
+    category.causes.forEach((cause, index) => {
+      const causeDiv = document.createElement('div');
+      causeDiv.className = 'cause-item-separate';
+      causeDiv.innerHTML = `
+        <button class="cause-btn-separate" onclick="dashboard.selectDowntimeCause('${categoryKey}', ${index}, '${cause.replace(/'/g, "\\'")}')">
+          <div class="flex items-center gap-3">
+            <i class="fas fa-exclamation-circle text-orange-500 text-lg"></i>
+            <span class="text-sm">${cause}</span>
+            <i class="fas fa-chevron-right ml-auto text-gray-400"></i>
+          </div>
+        </button>
+      `;
+      causesContainer.appendChild(causeDiv);
+    });
+    
+    // Afficher le modal des causes
+    modal.classList.remove('hidden');
+  }
+  
+  // 🏭 NOUVEAU: Fermeture modal des causes
+  closeCausesModal() {
+    const modal = document.getElementById('downtimeCausesModal');
+    modal.classList.add('hidden');
+  }
+  
+  // 🏭 NOUVEAU: Retour à la sélection d'équipements
+  backToEquipmentSelection() {
+    // Fermer modal des causes
+    this.closeCausesModal();
+    
+    // Réouvrir modal des équipements
+    const equipmentModal = document.getElementById('downtimeJustificationModal');
+    equipmentModal.classList.remove('hidden');
+  }
+  
+  // 🚨 NOUVEAU: Démarrer le clignotement d'un élément
+  startBlinking(elementId) {
+    // Arrêter le clignotement existant s'il y en a un
+    this.stopBlinking(elementId);
+    
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    
+    // Créer l'animation de clignotement
+    const blinkInterval = setInterval(() => {
+      if (element.style.opacity === '0.3') {
+        element.style.opacity = '1';
+        element.style.backgroundColor = '#fef2f2'; // Rouge très clair
+        element.style.borderColor = '#dc2626'; // Rouge
+      } else {
+        element.style.opacity = '0.3';
+        element.style.backgroundColor = '#dc2626'; // Rouge
+        element.style.borderColor = '#dc2626';
+      }
+    }, 800); // Clignotement toutes les 800ms
+    
+    // Stocker l'interval pour pouvoir l'arrêter plus tard
+    this.blinkingElements.set(elementId, blinkInterval);
+    
+    // Ajouter une bordure rouge initiale
+    element.style.border = '2px solid #dc2626';
+    element.style.borderRadius = '6px';
+  }
+  
+  // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
+  stopBlinking(elementId) {
+    if (this.blinkingElements.has(elementId)) {
+      clearInterval(this.blinkingElements.get(elementId));
+      this.blinkingElements.delete(elementId);
+      
+      const element = document.getElementById(elementId);
+      if (element) {
+        element.style.opacity = '1';
+        element.style.backgroundColor = '';
+        element.style.border = '';
+        element.style.borderRadius = '';
+      }
+    }
+  }
+  
+  // 🔍 ANCIEN SYSTÈME SUPPRIMÉ - Utilise maintenant le système IA unifié
+  
+  // 🔍 NOUVEAU: Trouver une ligne par heure et équipe
+  findRowByHourTeam(hour, team) {
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    for (let row of rows) {
+      const hourCell = row.querySelector('.modern-hour-cell .hour-time');
+      const teamCell = row.querySelector('.modern-team-badge');
+      
+      if (hourCell && teamCell) {
+        const rowHour = hourCell.textContent.trim();
+        const rowTeam = teamCell.textContent.includes('1') ? '1' : '2';
+        
+        if (rowHour === hour && rowTeam === team) {
+          return row;
+        }
+      }
+    }
+    return null;
+  }
+  
+  // 🛠️ ANCIENNES FONCTIONS SUPPRIMÉES - Utilise maintenant le système IA unifié
+  
+  // 🏭 NOUVEAU: Sélection cause d'arrêt
+  selectDowntimeCause(categoryKey, causeIndex, causeText) {
+    const causes = this.getDowntimeCauses();
+    const category = causes[categoryKey];
+    
+    // 🔍 RÉCUPÉRER CONTEXTE COMPLET DE LA LIGNE POUR L'IA
+    const row = document.querySelector(`tr[data-hour="${this.currentDowntimeData.hour}"][data-team="${this.currentDowntimeData.team}"]`);
+    const operatorComment = row?.querySelector('[data-field="operator_comment"]')?.value || '';
+    const quantityProduced = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+    const quantityCompliant = parseInt(row?.querySelector('[data-field="quantity_compliant"]')?.value) || 0;
+    const rejects = quantityProduced - quantityCompliant;
+    
+    // Sauvegarder la justification COMPLÈTE avec contexte opérateur
+    const justification = {
+      downtime: this.currentDowntimeData.downtime,
+      severity: this.currentDowntimeData.severity,
+      category: category.name,
+      cause: causeText,
+      timestamp: new Date().toISOString(),
+      hour: this.currentDowntimeData.hour,
+      team: this.currentDowntimeData.team,
+      
+      // 📋 CONTEXTE OPÉRATEUR POUR L'IA
+      operatorComment: operatorComment,
+      quantityProduced: quantityProduced,
+      quantityCompliant: quantityCompliant,
+      rejects: rejects,
+      
+      // 🔧 DONNÉES ENRICHIES POUR SOLUTIONS IA
+      equipmentKey: categoryKey,
+      categoryIcon: category.icon,
+      urgencyLevel: this.currentDowntimeData.downtime > 30 ? 'critical' : 
+                   this.currentDowntimeData.downtime > 15 ? 'high' : 'medium'
+    };
+    
+    console.log('Justification d\'arrêt sauvegardée:', justification);
+    
+    // 🚨 ARRÊTER LE CLIGNOTEMENT - Marquer comme justifié
+    const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+    this.justifiedDowntimes.set(downtimeKey, justification);
+    
+    // Arrêter le clignotement de l'élément correspondant
+    const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+    this.stopBlinking(elementId);
+    
+    // Fermer TOUS les modals de justification
+    this.closeDowntimeJustification();
+    this.closeCausesModal();
+    
+    // Rafraîchir l'affichage pour montrer l'état justifié
+    this.updateRowCalculations(this.findRowByHourTeam(this.currentDowntimeData.hour, this.currentDowntimeData.team));
+    
+    // 🤖 ENRICHIR LES NOTIFICATIONS IA AVEC LE CONTEXTE DE JUSTIFICATION
+    this.enrichAINotificationsWithContext(justification);
+    
+    // 🤖 DÉCLENCHEMENT AUTOMATIQUE IA AVEC SOLUTIONS CONTEXTUELLES
+    setTimeout(() => {
+      this.openAIWithCauseContext(justification);
+    }, 500);
+    
+    // Afficher confirmation rapide
+    this.showQuickSuccess(`✅ Arrêt justifié : ${category.name} - Solutions IA contextuelles disponibles!`);
+  }
+  
+  // 🏭 NOUVEAU: Fermeture modal justification
+  closeDowntimeJustification() {
+    const modal = document.getElementById('downtimeJustificationModal');
+    modal.classList.add('hidden');
+    
+    // Reset modal - plus besoin de manipuler causesSection (modal séparé)
+    document.getElementById('equipmentCategories').innerHTML = '';
+  }
+
+  // 🚦 NOUVEAU: Calcul du statut temporel avec conformité intégrée
+  calculateTimeStatus(quantityProduced, quantityCompliant = 0) {
+    const theoreticalProduction = 60 * 40; // 2400 produits/heure théorique
+    const timeDifference = quantityProduced - theoreticalProduction;
+    
+    // Calcul du taux de conformité
+    const conformityRate = quantityProduced > 0 ? (quantityCompliant / quantityProduced) * 100 : 100;
+    
+    // Seuils de conformité
+    const CONFORMITY_EXCELLENT = 95; // ≥95% = excellent
+    const CONFORMITY_ACCEPTABLE = 85; // ≥85% = acceptable
+    const CONFORMITY_WARNING = 70;   // ≥70% = attention
+    // <70% = critique
+    
+    // Détermination du statut global
+    let status = 'negative'; // Par défaut négatif
+    let priority = 'high';
+    
+    if (quantityProduced >= theoreticalProduction) {
+      // Production dans les temps ou supérieure
+      if (conformityRate >= CONFORMITY_EXCELLENT) {
+        status = 'positive'; // Vert - Tout va bien
+        priority = 'low';
+      } else if (conformityRate >= CONFORMITY_ACCEPTABLE) {
+        status = 'warning_quality'; // Orange - Production OK mais qualité à surveiller
+        priority = 'medium';
+      } else {
+        status = 'critical_quality'; // Rouge - Production OK mais qualité critique
+        priority = 'high';
+      }
+    } else {
+      // Production en retard
+      if (conformityRate >= CONFORMITY_EXCELLENT) {
+        status = 'warning_quantity'; // Orange - Retard mais qualité excellente
+        priority = 'medium';
+      } else {
+        status = 'negative'; // Rouge - Retard ET problème qualité
+        priority = 'high';
+      }
+    }
+    
+    return {
+      status: status,
+      priority: priority,
+      isPositive: status === 'positive',
+      isNegative: status === 'negative' || status === 'critical_quality',
+      isWarning: status.includes('warning'),
+      quantityProduced: quantityProduced,
+      quantityCompliant: quantityCompliant,
+      conformityRate: conformityRate,
+      timeDifference: timeDifference,
+      percentageDeviation: theoreticalProduction > 0 ? (timeDifference / theoreticalProduction) * 100 : 0
+    };
+  }
+  
+  // 🎨 NOUVEAU: Génération de la case horaire dynamique avec conformité
+  generateDynamicHourCell(hour, timeStatus, isBreakTime = false) {
+    // Classes CSS selon le statut temporel et conformité
+    let hourClass = 'dynamic-hour-cell';
+    let statusIcon = '';
+    let statusText = '';
+    let conformityInfo = '';
+    
+    if (isBreakTime) {
+      hourClass += ' hour-break';
+      statusIcon = '<i class="fas fa-coffee"></i>';
+      statusText = 'Pause';
+    } else {
+      // Ajouter info conformité si production active
+      if (timeStatus.quantityProduced > 0) {
+        conformityInfo = ` (Conformité: ${timeStatus.conformityRate.toFixed(1)}%)`;
+      }
+      
+      switch (timeStatus.status) {
+        case 'positive':
+          hourClass += ' hour-positive';
+          statusIcon = '<i class="fas fa-check-circle"></i>';
+          statusText = `Excellent - Production et qualité${conformityInfo}`;
+          break;
+          
+        case 'warning_quality':
+          hourClass += ' hour-warning-quality';
+          statusIcon = '<i class="fas fa-exclamation-circle"></i>';
+          statusText = `Production OK, qualité à surveiller${conformityInfo}`;
+          break;
+          
+        case 'warning_quantity':
+          hourClass += ' hour-warning-quantity';
+          statusIcon = '<i class="fas fa-clock"></i>';
+          statusText = `Retard production, bonne qualité${conformityInfo}`;
+          break;
+          
+        case 'critical_quality':
+          hourClass += ' hour-critical-quality';
+          statusIcon = '<i class="fas fa-exclamation-triangle"></i>';
+          statusText = `Production OK, qualité critique${conformityInfo}`;
+          break;
+          
+        default: // 'negative'
+          hourClass += ' hour-negative';
+          statusIcon = '<i class="fas fa-times-circle"></i>';
+          statusText = `Retard production et qualité${conformityInfo}`;
+      }
+    }
+    
+    return `
+      <div class="${hourClass}" title="${statusText}">
+        <div class="hour-time">${hour}</div>
+        <div class="hour-status-indicator">${statusIcon}</div>
+        ${timeStatus.quantityProduced > 0 ? `<div class="hour-conformity-badge">${timeStatus.conformityRate.toFixed(0)}%</div>` : ''}
+      </div>
+    `;
+  }
+  
+  // 🔄 NOUVEAU: Mise à jour en temps réel de la case horaire avec conformité
+  updateDynamicHourCell(row, hour) {
+    const quantityInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    const hourCell = row.querySelector('.modern-hour-cell');
+    
+    if (!quantityInput || !hourCell) return;
+    
+    const quantityProduced = parseInt(quantityInput.value) || 0;
+    const quantityCompliant = parseInt(compliantInput?.value) || 0;
+    const isBreakTime = this.isBreakTime(hour);
+    const timeStatus = this.calculateTimeStatus(quantityProduced, quantityCompliant);
+    const dynamicHourCell = this.generateDynamicHourCell(hour, timeStatus, isBreakTime);
+    
+    // Mise à jour avec animation
+    hourCell.style.transition = 'all 0.3s ease';
+    hourCell.innerHTML = dynamicHourCell;
+    
+    // Effet visuel de mise à jour
+    hourCell.classList.add('updating');
+    setTimeout(() => {
+      hourCell.classList.remove('updating');
+    }, 300);
   }
   
   // NOUVEAU: Calcul de performance automatique
@@ -405,7 +1055,7 @@ class ProductionDashboard {
   }
   
   isBreakTime(hour) {
-    const breakTimes = ['10:00', '17:30'];
+    const breakTimes = ['10:00', '17:00'];
     return breakTimes.includes(hour);
   }
   
@@ -429,6 +1079,41 @@ class ProductionDashboard {
       const element = document.getElementById(id);
       if (element) element.textContent = value;
     });
+  }
+
+  // 🚀 NOUVEAU: Mise à jour des statistiques par équipe
+  updateTeamStats(data) {
+    // Séparer les données par équipe
+    const team1Data = data.filter(d => d.team_number === 1);
+    const team2Data = data.filter(d => d.team_number === 2);
+    
+    // Calculer statistiques Équipe 1
+    this.updateSingleTeamStats(team1Data, '1');
+    
+    // Calculer statistiques Équipe 2
+    this.updateSingleTeamStats(team2Data, '2');
+  }
+  
+  updateSingleTeamStats(teamData, teamNumber) {
+    const totalProduced = teamData.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
+    const totalCompliant = teamData.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
+    const totalDowntime = teamData.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0), 0);
+    
+    const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
+    const theoreticalTotal = teamData.length * 60 * 40; // 40 produits/min * 60 min/heure
+    const efficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
+    
+    // Mettre à jour les éléments d'affichage
+    const statsElement = document.getElementById(`team${teamNumber}-stats`);
+    const efficiencyElement = document.getElementById(`team${teamNumber}-efficiency`);
+    
+    if (statsElement) {
+      statsElement.textContent = `Production: ${totalProduced.toLocaleString()}`;
+    }
+    
+    if (efficiencyElement) {
+      efficiencyElement.textContent = `Efficacité: ${efficiency.toFixed(1)}%`;
+    }
   }
   
   updateChart(data) {
@@ -611,6 +1296,12 @@ class ProductionDashboard {
         // NOUVEAU: Mise à jour performance visuelle en temps réel
         this.updateRowPerformance(row);
         
+        // 🚦 NOUVEAU: Actualisation automatique des cases horaires dynamiques
+        const hour = row.dataset.hour;
+        if (hour) {
+          this.updateDynamicHourCell(row, hour);
+        }
+        
         // Mettre à jour les performances en temps réel
         this.onDataChanged();
         
@@ -642,34 +1333,51 @@ class ProductionDashboard {
   updateRowCalculations(row) {
     const producedInput = row.querySelector('[data-field="quantity_produced"]');
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-    const rejectsDisplay = row.querySelector('.rejects-display');
-    const downtimeDisplay = row.querySelector('.downtime-display');
+    const commentInput = row.querySelector('[data-field="operator_comment"]');
     
     const produced = parseInt(producedInput.value) || 0;
     const compliant = parseInt(compliantInput.value) || 0;
+    const comment = commentInput ? commentInput.value : '';
+    const hour = row.dataset.hour;
+    
+    // Extraire l'équipe depuis le badge d'équipe
+    const teamBadge = row.querySelector('.modern-team-badge');
+    const team = teamBadge ? (teamBadge.textContent.includes('1') ? '1' : '2') : '1';
     
     // Calcul des rebuts
     const rejects = Math.max(0, produced - compliant);
-    rejectsDisplay.textContent = rejects;
-    
-    // Calcul du temps d'arrêt
-    const downtime = this.calculateDowntime(produced);
-    downtimeDisplay.textContent = `${Math.round(downtime)} min`;
-    
-    // Mise à jour de l'indicateur couleur pour les rebuts
-    if (rejects > 0) {
-      rejectsDisplay.className = 'text-red-600 font-bold';
-    } else {
-      rejectsDisplay.className = 'text-gray-600 font-medium';
+    const rejectsDisplay = row.querySelector('.modern-rejects');
+    if (rejectsDisplay) {
+      rejectsDisplay.textContent = rejects;
     }
     
-    // Mise à jour de l'indicateur couleur pour les temps d'arrêt
-    if (downtime > 30) {
-      downtimeDisplay.className = 'text-red-600 font-bold';
-    } else if (downtime > 10) {
-      downtimeDisplay.className = 'text-orange-600 font-medium';
-    } else {
-      downtimeDisplay.className = 'text-green-600 font-medium';
+    // 🚦 NOUVEAU: Calcul et mise à jour du temps d'arrêt intelligent
+    const downtime = this.calculateDowntime(produced);
+    const isBreakTime = this.isBreakTime(hour);
+    
+    // Trouver la cellule de temps d'arrêt (5ème td)
+    const cells = row.querySelectorAll('td');
+    const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
+    
+    if (downtimeCell) {
+      // Régénérer l'affichage intelligent du temps d'arrêt (SANS les boutons IA)
+      downtimeCell.innerHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+    }
+    
+    // 🤖 SYSTÈME IA AUTOMATIQUE: Mise à jour colonne IA + génération notifications (6ème td) 
+    const aiCell = cells[6]; // Index 6 = nouvelle colonne IA
+    if (aiCell) {
+      // Régénérer l'affichage IA (cela déclenche automatiquement les notifications)
+      aiCell.innerHTML = this.getAIButtonDisplay(downtime, hour, team);
+    }
+    
+    // Mise à jour de l'indicateur couleur pour les rebuts
+    if (rejectsDisplay) {
+      if (rejects > 0) {
+        rejectsDisplay.className = 'modern-rejects text-red-600 font-bold';
+      } else {
+        rejectsDisplay.className = 'modern-rejects text-gray-600 font-medium';
+      }
     }
     
     // MISE À JOUR ÉTAT DE LIGNE EN TEMPS RÉEL
@@ -868,7 +1576,9 @@ class ProductionDashboard {
   }
   
   updateKPIsFromTable() {
+    // Utiliser le tableau unifié
     const rows = document.querySelectorAll('#productionTableBody tr');
+    
     let totalProduced = 0;
     let totalCompliant = 0;
     let totalDowntime = 0;
@@ -907,42 +1617,466 @@ class ProductionDashboard {
   
 
   
-  getSuggestionContent(data, downtime) {
-    const urgencyLevel = this.getUrgencyLevel(downtime, data.operator_comment);
+
+  
+  // 🏭 BASE DE DONNÉES DES CAUSES D'ARRÊTS COSMÉTIQUES
+  getDowntimeCauses() {
+    return {
+      "presse_fut": {
+        name: "Presse Fût/Disque/Pompe",
+        icon: "fas fa-compress-arrows-alt",
+        causes: [
+          "Pression insuffisante dans cuve",
+          "Fuite pneumatique sur presse",
+          "Disque de pompe usé/défaillant",
+          "Cuve sous pression - niveau bas",
+          "Aspiration bloquée - produit figé",
+          "Joint pompe défectueux",
+          "Valve de régulation défaillante",
+          "Capteur pression en panne",
+          "Tuyauterie d'aspiration bouchée",
+          "Température produit inadéquate"
+        ]
+      },
+      "chargeur_tube": {
+        name: "Chargeurs de Tubes",
+        icon: "fas fa-layer-group",
+        causes: [
+          "Bourrage tubes dans chargeur",
+          "Tubes mal orientés/retournés",
+          "Capteur de présence tube défaillant",
+          "Vérin de poussée bloqué",
+          "Rail de guidage désaligné",
+          "Tubes déformés/écrasés",
+          "Bol vibrant en panne",
+          "Détecteur tubes vides défaillant",
+          "Système d'éjection bloqué",
+          "Mauvaise cadence d'alimentation"
+        ]
+      },
+      "trieuse_ponderale": {
+        name: "Trieuse Pondérale",
+        icon: "fas fa-balance-scale",
+        causes: [
+          "Balance déréglée/décalibrée",
+          "Poids produit hors tolérance",
+          "Capteur de pesage défaillant",
+          "Système d'éjection bloqué",
+          "Tube mal positionné sur balance",
+          "Vibrations perturbant pesage",
+          "Logiciel de tri en erreur",
+          "Seuils de tolérance inadéquats",
+          "Nettoyage balance nécessaire",
+          "Dérive de la cellule de charge"
+        ]
+      },
+      "remplisseuse": {
+        name: "Remplisseuse (Trémie)",
+        icon: "fas fa-fill-drip",
+        causes: [
+          "Trémie vide - manque produit vrac",
+          "Buses de remplissage bouchées",
+          "Débit irrégulier - pompe doseuse",
+          "Niveau produit bas dans trémie",
+          "Système de dosage déréglé",
+          "Capteur niveau trémie défaillant",
+          "Agitateur trémie bloqué",
+          "Viscosité produit inadéquate",
+          "Bulles d'air dans circuit",
+          "Bec verseur obstrué"
+        ]
+      },
+      "etuyeuse": {
+        name: "Étuyeuse",
+        icon: "fas fa-box-open",
+        causes: [
+          "Bourrage tubes dans étuyeuse",
+          "Étuis mal formés/non ouverts",
+          "Magasin étuis vide",
+          "Système insertion tube bloqué",
+          "Étuis coincés dans guide",
+          "Capteur présence étui défaillant",
+          "Vérin d'insertion en panne",
+          "Étuis déformés/endommagés",
+          "Mauvais alignement tube/étui",
+          "Ventouses étuis sans aspiration"
+        ]
+      },
+      "convoyeur": {
+        name: "Convoyeurs",
+        icon: "fas fa-conveyor-belt",
+        causes: [
+          "Arrêt moteur convoyeur",
+          "Bourrage produits sur bande",
+          "Bande convoyeur désaxée",
+          "Patinage courroie moteur",
+          "Capteur bourrage activé",
+          "Guide latéral déréglé",
+          "Vitesse convoyeur inadéquate",
+          "Accumulation excessive produits",
+          "Nettoyage bande nécessaire",
+          "Réducteur convoyeur défaillant"
+        ]
+      },
+      "cellofaneuse": {
+        name: "Cellofaneuse",
+        icon: "fas fa-gift",
+        causes: [
+          "Film cellophane cassé",
+          "Bobine cellophane vide",
+          "Soudure cellophane défaillante",
+          "Température soudage incorrecte",
+          "Tension film mal réglée",
+          "Lame de coupe émoussée",
+          "Système d'entraînement bloqué",
+          "Bourrage film dans guide",
+          "Capteur film cassé activé",
+          "Rouleau presseur usé"
+        ]
+      },
+      "scotcheuse": {
+        name: "Scotcheuse",
+        icon: "fas fa-tape",
+        causes: [
+          "Bobine scotch terminée",
+          "Adhésif scotch défaillant",
+          "Système de coupe scotch bloqué",
+          "Rouleau applicateur usé",
+          "Tension scotch mal réglée",
+          "Scotch collé sur rouleau",
+          "Capteur fin bobine défaillant",
+          "Mécanisme déroulage grippé",
+          "Lame coupe scotch émoussée",
+          "Pression application insuffisante"
+        ]
+      },
+      "general": {
+        name: "Général/Autres",
+        icon: "fas fa-tools",
+        causes: [
+          "Coupure électrique/tension",
+          "Arrêt d'urgence activé",
+          "Intervention maintenance préventive",
+          "Changement de série/format",
+          "Nettoyage ligne obligatoire",
+          "Contrôle qualité/prélèvement",
+          "Formation opérateur nouvelle équipe",
+          "Attente matière première",
+          "Problème environnement (T°, hygrométrie)",
+          "Intervention sécurité/audit"
+        ]
+      }
+    };
+  }
+
+  // 🤖 SYSTÈME IA AUTOMATIQUE - RÉACTION OBLIGATOIRE AUX ARRÊTS
+  getAIButtonDisplay(downtime, hour, team) {
+    const roundedDowntime = Math.round(downtime);
+    const isBreakTime = this.isBreakTime(hour);
+    
+    // Pas de IA pendant les pauses
+    if (isBreakTime) {
+      return `<span class="text-gray-400 text-xs">☕</span>`;
+    }
+    
+    // Vérifier si une cause d'arrêt spécifique a été identifiée
+    const downtimeKey = `${hour}_${team}`;
+    const hasJustification = this.justifiedDowntimes.has(downtimeKey);
+    
+    // 🚨 DÉCLENCHEMENT AUTOMATIQUE IA SELON GRAVITÉ ARRÊT
+    if (roundedDowntime >= 5) {
+      // Générer automatiquement une notification IA
+      this.generateAutoAINotification(hour, team, roundedDowntime);
+    }
+    
+    // Aucun arrêt = OK
+    if (roundedDowntime < 5) {
+      return `<span class="text-green-500 text-xs font-bold">✓</span>`;
+    }
+    
+    // Compter les notifications non lues pour cette cellule
+    const notificationKey = `${hour}_${team}`;
+    const unreadCount = this.aiNotifications?.[notificationKey]?.length || 0;
+    
+    // Badge avec nombre de notifications non lues
+    let badgeClass = '';
+    let title = '';
+    let icon = '';
+    
+    if (roundedDowntime > 30) {
+      badgeClass = 'ai-notification-critical';
+      title = hasJustification ? 'ARRÊT CRITIQUE - Cause Identifiée' : 'ARRÊT CRITIQUE - Solutions IA Disponibles';
+      icon = hasJustification ? '🎯' : '🚨';
+    } else if (roundedDowntime > 15) {
+      badgeClass = 'ai-notification-warning'; 
+      title = hasJustification ? 'ARRÊT IMPORTANT - Cause Identifiée' : 'ARRÊT IMPORTANT - Solutions IA Prêtes';
+      icon = hasJustification ? '🎯' : '⚠️';
+    } else {
+      badgeClass = 'ai-notification-info';
+      title = hasJustification ? 'Cause Identifiée - Solutions Spécialisées' : 'Solutions IA Disponibles';
+      icon = hasJustification ? '🎯' : '💡';
+    }
+    
+    // Ajouter indicateur de justification dans le badge
+    const justificationBadge = hasJustification ? '<div class="justification-indicator">📋</div>' : '';
     
     return `
-      <div class="ai-suggestion-card ${urgencyLevel.class}">
-        <div class="ai-header">
-          <div class="ai-status">
-            ${urgencyLevel.icon}
-            <span class="ai-label">${urgencyLevel.label}</span>
-          </div>
-          <button onclick="dashboard.generateRowSuggestion('${data.hour}', ${data.team_number}, ${downtime}, '${(data.operator_comment || '').replace(/'/g, "\\'")}', '${data.id || ''}')" 
-                  class="ai-analyze-btn ${urgencyLevel.btnClass}"
-                  title="${urgencyLevel.actionText}">
-            <i class="fas fa-brain"></i>
-            <span class="btn-text">${urgencyLevel.actionBtn}</span>
-          </button>
-        </div>
-        <div class="ai-content">
-          <div class="suggestion-display">
-            ${urgencyLevel.message}
-          </div>
+      <div class="ai-notification-container" onclick="dashboard.openAINotifications('${hour}', '${team}')" title="${title}">
+        <div class="ai-notification-badge ${badgeClass} ${hasJustification ? 'has-justification' : ''}">
+          <div class="ai-icon">${icon}</div>
+          <div class="ai-count">${unreadCount}</div>
+          ${justificationBadge}
+          <div class="ai-pulse"></div>
         </div>
       </div>
     `;
   }
   
-  // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt
-  getSmartDowntimeDisplay(downtime, comment, isBreakTime) {
+  // 🔔 GÉNÉRATION AUTOMATIQUE DES NOTIFICATIONS IA
+  generateAutoAINotification(hour, team, downtime) {
+    const notificationKey = `${hour}_${team}`;
+    
+    // Initialiser le système de notifications si nécessaire
+    if (!this.aiNotifications) {
+      this.aiNotifications = {};
+    }
+    
+    if (!this.aiNotifications[notificationKey]) {
+      this.aiNotifications[notificationKey] = [];
+    }
+    
+    // Vérifier si on a déjà généré une notification pour cette situation
+    const hasExisting = this.aiNotifications[notificationKey].some(n => 
+      Math.abs(n.downtime - downtime) < 2
+    );
+    
+    if (hasExisting) return; // Pas de doublon
+    
+    // Récupérer le contexte de la ligne
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    const comment = row?.querySelector('[data-field="operator_comment"]')?.value || '';
+    const production = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+    
+    // 🎯 ANALYSE INTELLIGENTE DE LA CAUSE
+    const aiSolution = this.generateSmartSolution(downtime, comment, hour, team, production);
+    
+    // Créer la notification avec contexte enrichi si justification disponible
+    const downtimeKey = `${hour}_${team}`;
+    const existingJustification = this.justifiedDowntimes.get(downtimeKey);
+    
+    const notification = {
+      id: Date.now(),
+      hour,
+      team,
+      downtime,
+      comment,
+      production,
+      solution: aiSolution,
+      timestamp: new Date(),
+      read: false,
+      priority: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium',
+      // Ajouter les données de justification si disponibles
+      justification: existingJustification,
+      enrichedContext: existingJustification ? {
+        hasJustification: true,
+        category: existingJustification.category,
+        cause: existingJustification.cause,
+        severity: existingJustification.severity
+      } : null
+    };
+    
+    // Ajouter à la liste
+    this.aiNotifications[notificationKey].push(notification);
+    
+    // 🔔 NOTIFICATION VISUELLE IMMÉDIATE
+    this.showAIAlert(notification);
+    
+    console.log('🤖 IA: Notification générée automatiquement:', notification);
+  }
+
+  // 🎯 GÉNÉRATION DE SOLUTIONS IA PERTINENTES
+  generateSmartSolution(downtime, comment, hour, team, production) {
+    // 🔍 PRIORITÉ 1: Vérifier s'il existe une justification spécifique
+    const downtimeKey = `${hour}_${team}`;
+    const existingJustification = this.justifiedDowntimes.get(downtimeKey);
+    
+    if (existingJustification) {
+      console.log('🤖 Utilisation justification existante:', existingJustification);
+      // Utiliser les solutions spécialisées basées sur la cause identifiée
+      return {
+        type: 'specialized',
+        title: `Solutions ${existingJustification.category}`,
+        content: `Diagnostic contextuel pour ${existingJustification.cause}`,
+        specializedSolutions: this.generateSolutionsByCategory(existingJustification),
+        justification: existingJustification
+      };
+    }
+    
+    const commentLower = (comment || '').toLowerCase();
+    const [hourNum] = hour.split(':').map(Number);
+    
+    // 🔍 PRIORITÉ 2: ANALYSE DES MOTS-CLÉS POUR DIAGNOSTIC PRÉCIS (si pas de justification)
+    let problemType = 'generic';
+    let solution = '';
+    
+    console.log('🤖 Aucune justification trouvée, analyse des commentaires...');
+    
+    // ANALYSE PAR MOTS-CLÉS OPÉRATEUR
+    if (commentLower.includes('bec') || commentLower.includes('buse') || commentLower.includes('bouché')) {
+      problemType = 'clogging';
+      solution = `🔧 **BOUCHAGE DÉTECTÉ**
+      
+**ACTIONS IMMÉDIATES:**
+✅ 1. ARRÊTER la ligne immédiatement  
+✅ 2. DÉMONTER le bec/buse défaillant
+✅ 3. NETTOYER avec solvant approprié
+✅ 4. VÉRIFIER la pression d'alimentation
+✅ 5. REMONTER et TESTER
+
+**⏱️ Temps estimé:** 8-12 minutes  
+**👤 Opérateur:** Formation débouchage requise  
+**📞 Escalade:** Si récurrent > 3x/jour`;
+      
+    } else if (commentLower.includes('matière') || commentLower.includes('stock') || commentLower.includes('attente')) {
+      problemType = 'supply';
+      solution = `📦 **RUPTURE APPROVISIONNEMENT**
+      
+**ACTIONS IMMÉDIATES:**
+✅ 1. VÉRIFIER stock en temps réel
+✅ 2. CONTACTER magasinier (Poste 1234)
+✅ 3. PRÉVOIR buffer 30min minimum
+✅ 4. OPTIMISER planning livraisons
+
+**⏱️ Temps estimé:** 15-25 minutes  
+**📊 Impact:** ${Math.round(downtime * 40)} produits perdus  
+**🔄 Prévention:** Système d'alerte stock bas`;
+      
+    } else if (commentLower.includes('panne') || commentLower.includes('défaut') || commentLower.includes('cassé')) {
+      problemType = 'breakdown';
+      solution = `⚙️ **PANNE ÉQUIPEMENT**
+      
+**ACTIONS IMMÉDIATES:**
+✅ 1. SÉCURISER la zone de travail
+✅ 2. DIAGNOSTIQUER via check-list
+✅ 3. APPELER maintenance (Poste 2345)
+✅ 4. PRÉPARER description précise
+
+**⚠️ CRITIQUE:** Arrêt ${downtime}min = Impact production majeur  
+**🛠️ Maintenance:** Intervention prioritaire  
+**📋 Suivi:** Identifier cause racine obligatoire`;
+      
+    } else if (commentLower.includes('qualité') || commentLower.includes('défaut') || commentLower.includes('rebut')) {
+      problemType = 'quality';
+      solution = `🎯 **PROBLÈME QUALITÉ**
+      
+**CONTRÔLES IMMÉDIATS:**
+✅ 1. VÉRIFIER pH/densité produit
+✅ 2. CONTRÔLER température émulsion  
+✅ 3. EXAMINER état des outils
+✅ 4. AJUSTER paramètres si nécessaire
+
+**📊 Conformité:** Risque dégradation lot  
+**⚗️ Labo:** Analyse rapide recommandée  
+**📈 TRS:** Impact qualité = ${Math.round((downtime/60)*100)}%`;
+      
+    } else {
+      // ANALYSE CONTEXTUELLE INTELLIGENTE
+      if (downtime > 30) {
+        solution = `🚨 **ARRÊT CRITIQUE ${downtime}MIN**
+        
+**IMPACT MAJEUR:**
+🎯 Cause d'arrêt: À identifier immédiatement
+📦 Production perdue: ${Math.round(downtime * 40)} produits  
+⏱️ Retard planning: ${Math.round(downtime)} minutes
+
+**ACTIONS PRIORITAIRES:**
+✅ 1. DIAGNOSTIQUER cause racine
+✅ 2. APPELER superviseur immédiatement
+✅ 3. DOCUMENTER incident complet
+✅ 4. CORRIGER et REDÉMARRER
+
+**🚀 REDÉMARRAGE:** Vérification complète obligatoire`;
+        
+      } else if (downtime > 15) {
+        solution = `⚠️ **ARRÊT SIGNIFICATIF ${downtime}MIN**
+        
+**ANALYSE RECOMMANDÉE:**
+📊 Perte production: ${Math.round(downtime * 40)} produits
+📈 Efficacité réduite: ${Math.round((downtime/60)*100)}%
+
+**VÉRIFICATIONS SUGGÉRÉES:**
+✅ 1. État convoyeurs et transferts
+✅ 2. Niveaux consommables
+✅ 3. Paramètres machines standard
+✅ 4. Formation équipe si besoin
+
+**🔄 OPTIMISATION:** Prévention arrêts futurs`;
+        
+      } else {
+        solution = `💡 **ARRÊT MINEUR ${downtime}MIN**
+        
+**AMÉLIORATION CONTINUE:**
+📈 Gain potentiel: ${Math.round(downtime * 40)} produits
+🎯 Optimisation possible
+
+**CONSEILS:**
+✅ 1. Anticiper les besoins
+✅ 2. Maintenance préventive  
+✅ 3. Formation équipe
+✅ 4. Standardisation gestes
+
+**⚡ EFFICACITÉ:** Chaque minute compte !`;
+      }
+    }
+    
+    return {
+      type: problemType,
+      title: `Solution IA - Arrêt ${downtime}min`,
+      content: solution,
+      urgency: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium',
+      estimatedTime: this.getEstimatedResolutionTime(problemType, downtime),
+      actions: this.getActionPlan(problemType, downtime)
+    };
+  }
+  
+  // 📋 PLANS D'ACTION SPÉCIFIQUES
+  getActionPlan(problemType, downtime) {
+    const plans = {
+      clogging: ['Arrêter ligne', 'Démonter bec', 'Nettoyer solvant', 'Tester pression', 'Remonter', 'Redémarrer'],
+      supply: ['Vérifier stock', 'Contacter magasin', 'Organiser livraison', 'Préparer buffer', 'Redémarrer'],
+      breakdown: ['Sécuriser zone', 'Diagnostiquer', 'Appeler maintenance', 'Attendre intervention', 'Tester', 'Redémarrer'],
+      quality: ['Contrôler paramètres', 'Analyser produit', 'Ajuster réglages', 'Valider qualité', 'Redémarrer'],
+      generic: ['Diagnostiquer', 'Corriger', 'Tester', 'Redémarrer']
+    };
+    
+    return plans[problemType] || plans.generic;
+  }
+  
+  // ⏱️ ESTIMATION TEMPS DE RÉSOLUTION
+  getEstimatedResolutionTime(problemType, downtime) {
+    const baseTimes = {
+      clogging: 10,
+      supply: 20, 
+      breakdown: 30,
+      quality: 15,
+      generic: Math.max(10, downtime * 0.8)
+    };
+    
+    return baseTimes[problemType] || 15;
+  }
+
+  // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt avec clignotement
+  getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team) {
     const roundedDowntime = Math.round(downtime);
     const commentLower = (comment || '').toLowerCase();
+    const downtimeKey = `${hour}_${team}`;
+    const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
     if (isBreakTime) {
       return `
-        <div class="downtime-display break-time">
-          <i class="fas fa-coffee text-yellow-500"></i>
-          <span class="text-yellow-600 font-medium">Pause</span>
+        <div class="downtime-display" style="background: #fef3c7; color: #92400e; border-color: #f59e0b;">
+          <i class="fas fa-coffee"></i>
+          <span class="font-medium">Pause</span>
         </div>
       `;
     }
@@ -950,36 +2084,103 @@ class ProductionDashboard {
     if (roundedDowntime < 5) {
       return `
         <div class="downtime-display optimal">
-          <i class="fas fa-check-circle text-green-500"></i>
-          <span class="text-green-600 font-medium">OK</span>
+          <i class="fas fa-check-circle"></i>
+          <span class="font-medium">OK</span>
         </div>
       `;
     }
     
     if (roundedDowntime > 30) {
+      const blinkClass = isJustified ? '' : 'downtime-blink-critical';
+      const elementId = `downtime_${hour}_${team}`;
+      
+      // 🚨 Démarrer le clignotement si pas justifié
+      if (!isJustified) {
+        setTimeout(() => this.startBlinking(elementId), 100);
+      }
+      
       return `
-        <div class="downtime-display critical">
-          <i class="fas fa-exclamation-triangle text-red-500"></i>
-          <span class="text-red-600 font-bold">${roundedDowntime}m</span>
-          <div class="urgency-indicator critical"></div>
+        <div id="${elementId}" class="downtime-display critical ${blinkClass}" style="flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
+            <i class="fas fa-exclamation-triangle" style="color: #dc2626;"></i>
+            <span style="font-weight: bold; color: #dc2626;">${roundedDowntime}m</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
+            ${isJustified ? 
+              `<i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;" title="Arrêt justifié"></i>` :
+              `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'critical', '${hour}', '${team}')" 
+                      style="background: #dc2626; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
+                      title="URGENT: Justifier cet arrêt critique">
+                <i class="fas fa-clipboard-list"></i>
+              </button>`
+            }
+          </div>
         </div>
       `;
     }
     
     if (roundedDowntime > 15) {
+      const blinkClass = isJustified ? '' : 'downtime-blink-warning';
+      const elementId = `downtime_${hour}_${team}`;
+      
+      // 🚨 Démarrer le clignotement si pas justifié
+      if (!isJustified) {
+        setTimeout(() => this.startBlinking(elementId), 100);
+      }
+      
       return `
-        <div class="downtime-display warning">
-          <i class="fas fa-clock text-orange-500"></i>
-          <span class="text-orange-600 font-semibold">${roundedDowntime}m</span>
-          <div class="urgency-indicator warning"></div>
+        <div id="${elementId}" class="downtime-display warning ${blinkClass}" style="flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
+            <i class="fas fa-clock" style="color: #f59e0b;"></i>
+            <span style="font-weight: 600; color: #f59e0b;">${roundedDowntime}m</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
+            ${isJustified ? 
+              `<i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;" title="Arrêt justifié"></i>` :
+              `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'warning', '${hour}', '${team}')" 
+                      style="background: #f59e0b; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
+                      title="Justifier cet arrêt important">
+                <i class="fas fa-clipboard-list"></i>
+              </button>`
+            }
+          </div>
+        </div>
+      `;
+    }
+    
+    if (roundedDowntime > 5) {
+      const blinkClass = isJustified ? '' : 'downtime-blink-standard';
+      const elementId = `downtime_${hour}_${team}`;
+      
+      // 🚨 Démarrer le clignotement si pas justifié
+      if (!isJustified) {
+        setTimeout(() => this.startBlinking(elementId), 100);
+      }
+      
+      return `
+        <div id="${elementId}" class="downtime-display ${blinkClass}" style="background: #dbeafe; color: #1d4ed8; border-color: #3b82f6; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
+            <i class="fas fa-clock"></i>
+            <span style="font-weight: 500;">${roundedDowntime}m</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
+            ${isJustified ? 
+              `<i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;" title="Arrêt justifié"></i>` :
+              `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'standard', '${hour}', '${team}')" 
+                      style="background: #3b82f6; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
+                      title="Justifier cet arrêt">
+                <i class="fas fa-clipboard-list"></i>
+              </button>`
+            }
+          </div>
         </div>
       `;
     }
     
     return `
-      <div class="downtime-display standard">
-        <i class="fas fa-clock text-blue-500"></i>
-        <span class="text-blue-600 font-medium">${roundedDowntime}m</span>
+      <div class="downtime-display optimal">
+        <i class="fas fa-check-circle"></i>
+        <span class="font-medium">OK</span>
       </div>
     `;
   }
@@ -992,12 +2193,12 @@ class ProductionDashboard {
     if (downtime > 30 || commentLower.includes('panne') || commentLower.includes('critique') || commentLower.includes('arrêt')) {
       return {
         class: 'ai-critical',
-        icon: '<i class="fas fa-exclamation-triangle text-red-500"></i>',
+        icon: '<i class="fas fa-exclamation-triangle"></i>',
         label: 'CRITIQUE',
         btnClass: 'btn-critical',
-        actionBtn: 'ANALYSER',
-        actionText: 'Diagnostic urgent requis',
-        message: '<span class="text-red-600 font-semibold">🚨 Intervention immédiate nécessaire</span>'
+        actionBtn: 'IA URGENT',
+        actionText: 'Diagnostic IA urgent - ' + Math.round(downtime) + ' minutes d\'arrêt',
+        message: '<span class="text-red-600 font-semibold">🚨 Action immédiate requise</span>'
       };
     }
     
@@ -1005,11 +2206,11 @@ class ProductionDashboard {
     if (downtime > 15 || commentLower.includes('problème') || commentLower.includes('lent') || commentLower.includes('défaut')) {
       return {
         class: 'ai-warning',
-        icon: '<i class="fas fa-exclamation-circle text-orange-500"></i>',
+        icon: '<i class="fas fa-exclamation-circle"></i>',
         label: 'ATTENTION',
         btnClass: 'btn-warning',
-        actionBtn: 'DIAGNOSTIQUER',
-        actionText: 'Analyse recommandée',
+        actionBtn: 'IA VÉRIF',
+        actionText: 'Diagnostic IA recommandé - ' + Math.round(downtime) + ' minutes',
         message: '<span class="text-orange-600">⚠️ Surveillance requise</span>'
       };
     }
@@ -1018,11 +2219,11 @@ class ProductionDashboard {
     if (downtime < 5) {
       return {
         class: 'ai-optimal',
-        icon: '<i class="fas fa-check-circle text-green-500"></i>',
+        icon: '<i class="fas fa-check-circle"></i>',
         label: 'OPTIMAL',
         btnClass: 'btn-optimal',
-        actionBtn: 'OPTIMISER',
-        actionText: 'Suggestions d\'amélioration',
+        actionBtn: 'IA OPTIM',
+        actionText: 'Optimisation IA disponible',
         message: '<span class="text-green-600">✅ Performance excellente</span>'
       };
     }
@@ -1030,11 +2231,11 @@ class ProductionDashboard {
     // ℹ️ STANDARD: Fonctionnement acceptable  
     return {
       class: 'ai-standard',
-      icon: '<i class="fas fa-info-circle text-blue-500"></i>',
+      icon: '<i class="fas fa-info-circle"></i>',
       label: 'STANDARD',
       btnClass: 'btn-standard', 
-      actionBtn: 'ANALYSER',
-      actionText: 'Analyse de performance',
+      actionBtn: 'IA ANALYSE',
+      actionText: 'Analyse IA de performance',
       message: '<span class="text-blue-600">ℹ️ Fonctionnement normal</span>'
     };
   }
@@ -1058,137 +2259,109 @@ class ProductionDashboard {
     // Calcul du score global de santé (0-100)
     let healthScore = 100;
     let status = 'optimal';
-    let statusIcon = 'fa-check-circle';
-    let statusColor = 'text-green-600';
-    let bgColor = 'bg-green-50';
-    let borderColor = 'border-green-200';
+    let statusClass = 'status-optimal';
+    let statusLabelClass = 'status-label-optimal';
     let actions = [];
     
     // Pénalités sur le score de santé avec messages courts
     if (downtime > 45) {
       healthScore -= 40;
-      actions.push('🚨 Arrêt critique > 45min');
+      actions.push('Arrêt critique > 45min');
     } else if (downtime > 20) {
       healthScore -= 20;
-      actions.push('⚠️ Arrêt significatif');
+      actions.push('Arrêt significatif');
     } else if (downtime > 5) {
       healthScore -= 10;
     }
     
     if (efficiency < 50) {
       healthScore -= 30;
-      actions.push('📉 Rendement faible');
+      actions.push('Rendement faible');
     } else if (efficiency < 70) {
       healthScore -= 15;
-      actions.push('📊 À améliorer');
+      actions.push('À améliorer');
     }
     
     if (qualityRate < 80) {
       healthScore -= 25;
-      actions.push('🔴 Qualité dégradée');
+      actions.push('Qualité dégradée');
     } else if (qualityRate < 95) {
       healthScore -= 10;
-      actions.push('🟡 Surveiller qualité');
+      actions.push('Surveiller qualité');
     }
     
     if (rejects > 100) {
       healthScore -= 20;
-      actions.push('🗑️ Rebuts élevés');
+      actions.push('Rebuts élevés');
     }
     
     if (hasCritical) {
       healthScore -= 35;
-      actions.push('🆘 Action urgente');
+      actions.push('Action urgente');
     } else if (hasWarning) {
       healthScore -= 15;
-      actions.push('⚠️ Attention requise');
+      actions.push('Attention requise');
     }
     
-    // Détermination du statut final
+    // Détermination du statut final avec classes CSS correctes
     if (healthScore >= 85) {
       status = 'OPTIMAL';
-      statusIcon = 'fa-check-circle';
-      statusColor = 'text-green-600';
-      bgColor = 'bg-green-50';
-      borderColor = 'border-green-200';
+      statusClass = 'status-optimal';
+      statusLabelClass = 'status-label-optimal';
     } else if (healthScore >= 65) {
       status = 'BON';
-      statusIcon = 'fa-thumbs-up';
-      statusColor = 'text-blue-600';
-      bgColor = 'bg-blue-50';
-      borderColor = 'border-blue-200';
+      statusClass = 'status-optimal';
+      statusLabelClass = 'status-label-optimal';
     } else if (healthScore >= 45) {
       status = 'ATTENTION';
-      statusIcon = 'fa-exclamation-triangle';
-      statusColor = 'text-yellow-600';
-      bgColor = 'bg-yellow-50';
-      borderColor = 'border-yellow-200';
+      statusClass = 'status-attention';
+      statusLabelClass = 'status-label-attention';
     } else if (healthScore >= 25) {
       status = 'DÉGRADÉ';
-      statusIcon = 'fa-exclamation-circle';
-      statusColor = 'text-orange-600';
-      bgColor = 'bg-orange-50';
-      borderColor = 'border-orange-200';
+      statusClass = 'status-degraded';
+      statusLabelClass = 'status-label-degraded';
     } else {
       status = 'CRITIQUE';
-      statusIcon = 'fa-times-circle';
-      statusColor = 'text-red-600';
-      bgColor = 'bg-red-50';
-      borderColor = 'border-red-200';
+      statusClass = 'status-critical';
+      statusLabelClass = 'status-label-critical';
     }
     
-    // Génération du contenu visuel - VERSION MOBILE OPTIMISÉE
+    // Déterminer les couleurs d'efficacité et qualité
+    const efficiencyClass = efficiency >= 100 ? 'efficiency-good' : efficiency >= 70 ? 'efficiency-warning' : 'efficiency-critical';
+    const qualityClass = qualityRate >= 95 ? 'efficiency-good' : qualityRate >= 80 ? 'efficiency-warning' : 'efficiency-critical';
+    
+    // Génération du contenu visuel - VERSION INDUSTRIELLE CORRIGÉE
     return `
-      <div class="line-status-box ${bgColor} ${borderColor} border rounded-lg p-2 w-full max-w-[140px]">
+      <div class="line-status-box ${statusClass}">
         <!-- En-tête État + Score -->
         <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-1">
-            <i class="fas ${statusIcon} ${statusColor} text-sm"></i>
-            <span class="text-xs font-bold ${statusColor} leading-tight">${status}</span>
-          </div>
-          <div class="text-xs font-bold ${statusColor} bg-white/70 px-1 rounded">${Math.round(healthScore)}%</div>
+          <div class="${statusLabelClass}">${status} ${Math.round(healthScore)}%</div>
         </div>
         
-        <!-- Indicateurs Compacts -->
-        <div class="space-y-1">
-          <div class="text-xs leading-tight">
-            <div class="flex justify-between items-center">
-              <span class="text-gray-600 font-medium">Efficacité</span>
-              <span class="${efficiency >= 70 ? 'text-green-600' : efficiency >= 50 ? 'text-yellow-600' : 'text-red-600'} font-bold">
-                ${Math.round(efficiency)}%
-              </span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-gray-600 font-medium">Qualité</span>
-              <span class="${qualityRate >= 95 ? 'text-green-600' : qualityRate >= 80 ? 'text-yellow-600' : 'text-red-600'} font-bold">
-                ${Math.round(qualityRate)}%
-              </span>
-            </div>
-          </div>
-          
-          <!-- Action Principale (1 seule pour éviter surcharge) -->
-          ${actions.length > 0 ? `
-            <div class="mt-2">
-              <div class="text-xs ${statusColor} bg-white/70 rounded px-2 py-1 text-center font-medium leading-tight">
-                ${actions[0]}
-              </div>
-            </div>
-          ` : `
-            <div class="mt-2">
-              <div class="text-xs text-green-600 bg-white/70 rounded px-2 py-1 text-center font-medium leading-tight">
-                ✅ Fonctionnel
-              </div>
-            </div>
-          `}
+        <!-- Indicateurs Efficacité/Qualité ALIGNÉS -->
+        <div class="efficiency-indicator">
+          <span class="efficiency-label">Efficacité:</span>
+          <span class="efficiency-value ${efficiencyClass}">${Math.round(efficiency)}%</span>
+        </div>
+        <div class="efficiency-indicator">
+          <span class="efficiency-label">Qualité:</span>
+          <span class="efficiency-value ${qualityClass}">${Math.round(qualityRate)}%</span>
         </div>
         
-        <!-- Indicateur Temps Réel Discret -->
-        <div class="mt-2 flex items-center justify-center">
-          <div class="text-xs text-gray-400 flex items-center gap-1">
-            <span class="hidden sm:inline">Temps réel</span>
-            <i class="fas fa-sync-alt text-xs" id="status-${data.hour}-${data.team_number}"></i>
+        <!-- Alerte Temporelle (si nécessaire) -->
+        ${actions.length > 0 && downtime > 45 ? `
+          <div class="time-alert">
+            ${actions[0]}
           </div>
-        </div>
+        ` : ''}
+        
+        <!-- Indicateur Fonctionnel -->
+        ${actions.length === 0 || healthScore >= 65 ? `
+          <div class="functional-indicator">
+            <i class="fas fa-check"></i>
+            <span>Fonctionnel</span>
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -1519,40 +2692,32 @@ class ProductionDashboard {
   
   // === DIAGNOSTIC RAPIDE - SOLUTIONS INSTANTANÉES ===
   
+  // ✅ FONCTION SIMPLIFIÉE - Ouvre directement les notifications IA contextuelles
   openChat(id, hour, team) {
-    this.currentDiagnosticId = id;
-    this.currentDiagnosticHour = hour;
-    this.currentDiagnosticTeam = team;
-    this.currentMode = 'quick'; // quick ou chat
-    this.chatHistory = [];
-    
-    // Initialiser l'interface
-    document.getElementById('diagnosticHour').textContent = hour;
-    
-    // Analyser le problème et déterminer le mode initial
-    const problemAnalysis = this.analyzeInitialProblem(id, hour, team);
-    
-    if (problemAnalysis.canQuickSolve) {
-      // Mode diagnostic rapide
-      this.showQuickMode(problemAnalysis);
-    } else {
-      // Mode dialogue intelligent requis
-      this.showChatMode(problemAnalysis);
-    }
-    
-    // Afficher le modal
-    const modal = document.getElementById('smartDiagnosticModal');
-    if (modal) {
-      modal.classList.remove('hidden');
-    }
-    
-    // Configurer les événements
-    this.setupSmartDiagnosticListeners();
+    // Utiliser le nouveau système unifié
+    this.openAINotifications(hour, team);
   }
   
   // NOUVEAU: Analyse intelligente pour déterminer si dialogue nécessaire
   analyzeInitialProblem(id, hour, team) {
+    console.log('analyzeInitialProblem:', { id, hour, team }); // Debug
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    console.log('Ligne trouvée:', row); // Debug
+    
+    if (!row) {
+      console.warn('Aucune ligne trouvée pour hour:', hour, 'team:', team);
+      // Retourner une analyse par défaut
+      return {
+        canQuickSolve: false,
+        downtime: 0,
+        comment: 'Aucun commentaire',
+        production: 0,
+        problemType: 'unknown',
+        needsInfo: true,
+        urgency: 'medium'
+      };
+    }
+    
     const production = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
     const comment = (row?.querySelector('[data-field="operator_comment"]')?.value || '').toLowerCase().trim();
     const downtime = this.calculateDowntime(production);
@@ -1855,11 +3020,21 @@ class ProductionDashboard {
   }
   
   sendChatMessage() {
-    console.log('sendChatMessage appelée!'); // Debug
-    const chatInput = document.getElementById('chatInput');
-    const message = chatInput?.value?.trim();
+    console.log('=== sendChatMessage appelée! ==='); // Debug
+    console.log('Contexte this:', this); // Debug
     
-    console.log('Message:', message); // Debug
+    const chatInput = document.getElementById('chatInput');
+    console.log('ChatInput trouvé:', chatInput); // Debug
+    
+    const message = chatInput?.value?.trim();
+    console.log('Message extrait:', message); // Debug
+    
+    // Test de fonction de base
+    if (!this.addChatMessage) {
+      console.error('ERREUR: addChatMessage not found on this context!');
+      alert('Erreur: Contexte perdu dans sendChatMessage');
+      return;
+    }
     
     // 🛡️ VALIDATION ROBUSTE DU MESSAGE
     if (!message || message.length < 3) {
@@ -1887,6 +3062,11 @@ class ProductionDashboard {
   
   async generateIntelligentResponse(userMessage) {
     console.log('generateIntelligentResponse appelée avec:', userMessage); // Debug
+    console.log('Variables diagnostiques:', {
+      id: this.currentDiagnosticId,
+      hour: this.currentDiagnosticHour,
+      team: this.currentDiagnosticTeam
+    }); // Debug ajouté
     
     // Indicateur de frappe
     const loadingMessage = this.addChatMessage('assistant', '🤖 Analyse en cours...');
@@ -1899,9 +3079,19 @@ class ProductionDashboard {
     });
     
     try {
+      // 🛡️ VÉRIFICATION DES VARIABLES CRITIQUES
+      if (!this.currentDiagnosticHour || !this.currentDiagnosticTeam) {
+        throw new Error('Variables de diagnostic manquantes');
+      }
+      
       // Récupérer les informations du problème
       const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
       console.log('Analysis:', analysis); // Debug
+      
+      // 🛡️ VÉRIFICATION DE L'ANALYSE
+      if (!analysis) {
+        throw new Error('Échec de l\'analyse du problème');
+      }
       
       // Créer un contexte enrichi avec le message utilisateur
       const enrichedComment = `${analysis.comment} | DIALOGUE: ${userMessage}`;
@@ -2255,35 +3445,70 @@ class ProductionDashboard {
       this.switchToQuickMode();
     });
     
-    // Chat - Bouton envoyer (utiliser setTimeout pour s'assurer que l'élément existe)
+    // APPROCHE SIMPLE ET DIRECTE - FONCTIONNE À COUP SÛR
     setTimeout(() => {
+      console.log('=== Configuration des listeners de chat ===');
+      
+      // Créer une fonction globale de test accessible
+      window.sendChatTest = () => {
+        console.log('Test chat global appelé');
+        const input = document.getElementById('chatInput');
+        if (input && input.value.trim()) {
+          console.log('Envoi message:', input.value);
+          dashboard.addChatMessage('user', input.value);
+          dashboard.addChatMessage('assistant', '✅ **Test réussi!** Le chat IA fonctionne correctement.');
+          input.value = '';
+        } else {
+          console.log('Pas de message ou input non trouvé');
+        }
+      };
+      
+      // Event listeners avec fonction globale
       const sendBtn = document.getElementById('sendChatMessage');
-      if (sendBtn) {
-        sendBtn.addEventListener('click', () => {
-          console.log('Bouton send cliqué!'); // Debug
-          this.sendChatMessage();
-        });
-      }
-    }, 100);
-    
-    // Chat - Entrée (utiliser setTimeout pour s'assurer que l'élément existe) 
-    setTimeout(() => {
       const chatInput = document.getElementById('chatInput');
-      if (chatInput) {
-        chatInput.addEventListener('keypress', (e) => {
-          if (e.key === 'Enter') {
-            console.log('Entrée pressée!'); // Debug
-            this.sendChatMessage();
+      
+      if (sendBtn) {
+        sendBtn.onclick = () => {
+          console.log('Click sur send - appel dashboard.sendChatMessage');
+          if (window.dashboard && window.dashboard.sendChatMessage) {
+            window.dashboard.sendChatMessage();
+          } else {
+            console.error('Dashboard ou sendChatMessage non trouvé');
+            window.sendChatTest();
           }
-        });
-        
-        // Compteur de caractères
-        chatInput.addEventListener('input', (e) => {
-          const count = e.target.value.length;
-          document.getElementById('chatCharCount').textContent = count;
-        });
+        };
+        console.log('Listener onclick ajouté au bouton send');
       }
-    }, 100);
+      
+      if (chatInput) {
+        chatInput.onkeypress = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            console.log('Enter pressé - appel dashboard.sendChatMessage');
+            if (window.dashboard && window.dashboard.sendChatMessage) {
+              window.dashboard.sendChatMessage();
+            } else {
+              console.error('Dashboard ou sendChatMessage non trouvé');
+              window.sendChatTest();
+            }
+          }
+        };
+        
+        chatInput.oninput = (e) => {
+          const count = e.target.value.length;
+          const charCountElement = document.getElementById('chatCharCount');
+          if (charCountElement) {
+            charCountElement.textContent = count;
+          }
+        };
+        console.log('Listeners ajoutés au chat input');
+      }
+      
+      // Rendre dashboard globalement accessible  
+      window.dashboard = this;
+      console.log('Dashboard rendu global:', window.dashboard);
+      
+    }, 200);
     
     // Fermer au clic sur le fond
     document.getElementById('smartDiagnosticModal')?.addEventListener('click', (e) => {
@@ -2323,18 +3548,26 @@ class ProductionDashboard {
   
   // NOUVEAU: Fermer diagnostic
   closeDiagnostic() {
-    const modal = document.getElementById('smartDiagnosticModal');
-    if (modal) {
-      modal.classList.add('hidden');
-    }
+    // Utiliser la nouvelle méthode de fermeture propre
+    this.closeAIModal('smartDiagnosticModal');
+    
     // Réinitialiser
-    document.getElementById('emergencyHelp').classList.add('hidden');
-    this.clearChatMessages();
-    this.currentDiagnosticId = null;
-    this.currentDiagnosticHour = null;
-    this.currentDiagnosticTeam = null;
-    this.currentMode = null;
-    this.chatHistory = [];
+    setTimeout(() => {
+      document.getElementById('emergencyHelp')?.classList.add('hidden');
+      this.clearChatMessages();
+      this.currentDiagnosticId = null;
+      this.currentDiagnosticHour = null;
+      this.currentDiagnosticTeam = null;
+      this.currentMode = null;
+      this.chatHistory = [];
+      
+      // Arrêter le timer IA si actif
+      if (this.aiTimerInterval) {
+        this.resetAITimer();
+      }
+      
+      console.log('🚪 Diagnostic IA fermé et réinitialisé');
+    }, 300);
   }
   
   // NOUVEAU: Notification de succès
@@ -2364,6 +3597,751 @@ class ProductionDashboard {
     }, 3000);
   }
   
+  // NOUVEAU: Notification rapide (1 seconde) pour justifications d'arrêt
+  showQuickSuccess(message) {
+    const notification = document.createElement('div');
+    notification.className = 'fixed top-20 right-4 bg-green-500 text-white p-3 rounded-lg shadow-lg z-50 transform translate-x-full transition-all duration-300';
+    notification.innerHTML = `
+      <div class="flex items-center gap-2">
+        <i class="fas fa-check-circle"></i>
+        <span class="text-sm">${message}</span>
+      </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Animation d'entrée
+    setTimeout(() => {
+      notification.style.transform = 'translateX(0)';
+    }, 10);
+    
+    // Suppression rapide après 1 seconde
+    setTimeout(() => {
+      notification.style.transform = 'translateX(100%)';
+      setTimeout(() => {
+        if (notification.parentNode) {
+          document.body.removeChild(notification);
+        }
+      }, 300);
+    }, 1000);
+  }
+  
+  // 🔔 AFFICHAGE ALERTE IA IMMÉDIATE
+  showAIAlert(notification) {
+    // Créer une notification toast persistante
+    const alertId = `ai-alert-${notification.id}`;
+    
+    // Supprimer alerte existante si présente
+    const existingAlert = document.getElementById(alertId);
+    if (existingAlert) {
+      existingAlert.remove();
+    }
+    
+    // Créer nouvelle alerte
+    const alertDiv = document.createElement('div');
+    alertDiv.id = alertId;
+    alertDiv.className = `ai-alert-toast ${notification.priority}`;
+    
+    const priorityIcon = notification.priority === 'critical' ? '🚨' : notification.priority === 'high' ? '⚠️' : '💡';
+    const priorityText = notification.priority === 'critical' ? 'CRITIQUE' : notification.priority === 'high' ? 'IMPORTANT' : 'INFO';
+    
+    alertDiv.innerHTML = `
+      <div class="ai-alert-header">
+        <span class="ai-alert-icon">${priorityIcon}</span>
+        <span class="ai-alert-title">IA ${priorityText} - ${notification.hour} Équipe ${notification.team}</span>
+        <button class="ai-alert-close" onclick="this.parentElement.parentElement.remove()">✕</button>
+      </div>
+      <div class="ai-alert-content">
+        <div class="ai-alert-summary">Arrêt ${notification.downtime}min détecté - Solutions disponibles</div>
+        <div class="ai-alert-preview">${notification.solution.content.substring(0, 100)}...</div>
+      </div>
+      <div class="ai-alert-actions">
+        <button class="ai-btn-primary" onclick="dashboard.openAINotifications('${notification.hour}', '${notification.team}')">
+          Voir Solutions IA
+        </button>
+        <button class="ai-btn-secondary" onclick="dashboard.markNotificationRead('${notification.hour}', '${notification.team}', ${notification.id})">
+          Marquer Lu
+        </button>
+      </div>
+    `;
+    
+    // Ajouter au DOM
+    document.body.appendChild(alertDiv);
+    
+    // Animation d'entrée
+    setTimeout(() => {
+      alertDiv.classList.add('show');
+    }, 100);
+    
+    // Auto-masquage après 10 secondes pour les notifications non-critiques
+    if (notification.priority !== 'critical') {
+      setTimeout(() => {
+        if (alertDiv.parentElement) {
+          alertDiv.classList.add('fade-out');
+          setTimeout(() => alertDiv.remove(), 300);
+        }
+      }, 10000);
+    }
+    
+    // Son d'alerte selon priorité  
+    this.playNotificationSound(notification.priority);
+  }
+  
+  // 🔊 SON D'ALERTE SELON PRIORITÉ
+  playNotificationSound(priority) {
+    // Créer des bips audio selon la priorité
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    
+    const beepCount = priority === 'critical' ? 3 : priority === 'high' ? 2 : 1;
+    const frequency = priority === 'critical' ? 800 : priority === 'high' ? 600 : 400;
+    
+    for (let i = 0; i < beepCount; i++) {
+      setTimeout(() => {
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.value = frequency;
+        oscillator.type = 'square';
+        
+        gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.2);
+      }, i * 300);
+    }
+  }
+  
+  // 📱 OUVERTURE PANEL NOTIFICATIONS IA
+  openAINotifications(hour, team) {
+    const notificationKey = `${hour}_${team}`;
+    const notifications = this.aiNotifications?.[notificationKey] || [];
+    
+    if (notifications.length === 0) {
+      this.showQuickMessage('Aucune notification IA disponible');
+      return;
+    }
+    
+    // Créer modal de notifications
+    const modalHtml = `
+      <div id="aiNotificationsModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] flex flex-col">
+          <div class="p-4 border-b bg-gradient-to-r from-blue-500 to-purple-500 text-white">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-semibold flex items-center gap-2">
+                🤖 Solutions IA - ${hour} Équipe ${team}
+              </h3>
+              <button onclick="dashboard.closeAIModal('aiNotificationsModal')" class="text-white hover:text-gray-200 p-1">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+            <p class="text-sm mt-1 opacity-90">${notifications.length} notification(s) IA disponible(s)</p>
+          </div>
+          <div class="flex-1 overflow-y-auto p-6 space-y-4">
+            ${notifications.map(n => this.renderNotificationCard(n)).join('')}
+          </div>
+          <div class="p-4 border-t bg-gray-50 flex justify-between items-center">
+            <button onclick="dashboard.markAllNotificationsRead('${hour}', '${team}')" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+              <i class="fas fa-check mr-1"></i>Tout marquer lu
+            </button>
+            <button onclick="dashboard.closeAIModal('aiNotificationsModal')" class="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">
+              <i class="fas fa-times mr-1"></i>Fermer
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    // Supprimer modal existant et ajouter nouveau
+    const existingModal = document.getElementById('aiNotificationsModal');
+    if (existingModal) existingModal.remove();
+    
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // Ajouter event listener pour fermeture avec ESC
+    const modal = document.getElementById('aiNotificationsModal');
+    modal.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        modal.remove();
+      }
+    });
+    
+    // Focus sur le modal pour les événements clavier
+    modal.focus();
+    modal.setAttribute('tabindex', '-1');
+    
+    // Auto-fermeture après 30 secondes si pas d'interaction
+    let autoCloseTimeout = setTimeout(() => {
+      if (modal && modal.parentElement) {
+        modal.remove();
+        console.log('🤖 Modal IA fermé automatiquement après 30s');
+      }
+    }, 30000);
+    
+    // Annuler l'auto-fermeture si l'utilisateur interagit
+    modal.addEventListener('click', () => {
+      clearTimeout(autoCloseTimeout);
+      // Relancer un timer de 30s
+      autoCloseTimeout = setTimeout(() => {
+        if (modal && modal.parentElement) {
+          modal.remove();
+          console.log('🤖 Modal IA fermé automatiquement après interaction');
+        }
+      }, 30000);
+    });
+  }
+  
+  // 📋 RENDU CARTE NOTIFICATION
+  renderNotificationCard(notification) {
+    const timeAgo = this.getTimeAgo(notification.timestamp);
+    const priorityClass = notification.read ? 'read' : notification.priority;
+    
+    // Vérifier si cette notification a des données de justification
+    const hasJustification = notification.justification || notification.enrichedContext?.hasJustification;
+    const contextInfo = notification.justification || notification.enrichedContext || {};
+    
+    return `
+      <div class="ai-notification-card ${priorityClass} ${hasJustification ? 'has-context' : ''}">
+        <div class="notification-header">
+          <div class="notification-priority">
+            ${notification.priority === 'critical' ? '🚨 CRITIQUE' : notification.priority === 'high' ? '⚠️ IMPORTANT' : '💡 INFO'}
+            ${hasJustification ? '<span class="context-badge">📋 JUSTIFIÉ</span>' : ''}
+          </div>
+          <div class="notification-time">${timeAgo}</div>
+        </div>
+        
+        ${hasJustification ? `
+          <div class="justification-context">
+            <div class="context-header">
+              <i class="fas fa-info-circle text-blue-500 mr-2"></i>
+              <strong>Contexte d'arrêt identifié</strong>
+            </div>
+            <div class="context-details">
+              <div class="context-item">
+                <span class="context-label">Équipement:</span>
+                <span class="context-value">${contextInfo.category || 'Non spécifié'}</span>
+              </div>
+              <div class="context-item">
+                <span class="context-label">Cause:</span>
+                <span class="context-value">${contextInfo.cause || 'Non spécifiée'}</span>
+              </div>
+              ${contextInfo.severity ? `
+                <div class="context-item">
+                  <span class="context-label">Gravité:</span>
+                  <span class="context-value severity-${contextInfo.severity}">${contextInfo.severity}</span>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
+        
+        <div class="notification-title">${notification.solution.title}</div>
+        <div class="notification-content">
+          <pre class="whitespace-pre-wrap">${notification.solution.content}</pre>
+        </div>
+        
+        ${notification.solution.specializedSolutions && notification.solution.specializedSolutions.length > 0 ? `
+          <div class="specialized-solutions">
+            <div class="solutions-header">
+              <i class="fas fa-wrench text-green-500 mr-2"></i>
+              <strong>Solutions Spécialisées (${notification.solution.specializedSolutions.length})</strong>
+            </div>
+            <div class="solutions-preview">
+              ${notification.solution.specializedSolutions.slice(0, 2).map(solution => `
+                <div class="solution-preview-card">
+                  <div class="solution-preview-title">${solution.title}</div>
+                  <div class="solution-preview-time">${solution.timeEstimate}</div>
+                </div>
+              `).join('')}
+              ${notification.solution.specializedSolutions.length > 2 ? `
+                <div class="more-solutions">+${notification.solution.specializedSolutions.length - 2} autres solutions...</div>
+              ` : ''}
+            </div>
+            <button onclick="dashboard.showDetailedSolutions('${notification.hour}', '${notification.team}', ${notification.id})" 
+                    class="btn-view-detailed-solutions">
+              <i class="fas fa-eye mr-1"></i>Voir toutes les solutions
+            </button>
+          </div>
+        ` : `
+          <div class="notification-actions">
+            <div class="action-plan">
+              <strong>Plan d'action:</strong>
+              <ol class="action-list">
+                ${notification.solution.actions ? notification.solution.actions.map(action => `<li>${action}</li>`).join('') : '<li>Plan d\'action en cours de génération...</li>'}
+              </ol>
+            </div>
+            <div class="notification-meta">
+              <span class="estimated-time">⏱️ Temps estimé: ${notification.solution.estimatedTime || '15-30'}min</span>
+            </div>
+          </div>
+        `}
+      </div>
+    `;
+  }
+  
+  // 👁️ AFFICHAGE SOLUTIONS DÉTAILLÉES 
+  showDetailedSolutions(hour, team, notificationId) {
+    console.log('🔍 DÉBUT showDetailedSolutions pour:', { hour, team, notificationId });
+    
+    const notificationKey = `${hour}_${team}`;
+    console.log('🔍 Recherche notification avec clé:', notificationKey);
+    console.log('🔍 Notifications disponibles:', this.aiNotifications);
+    
+    const notification = this.aiNotifications?.[notificationKey]?.find(n => n.id == notificationId);
+    console.log('🔍 Notification trouvée:', notification);
+    
+    if (!notification || !notification.solution?.specializedSolutions) {
+      console.log('❌ Notification ou solutions spécialisées non trouvées');
+      console.log('❌ notification:', !!notification);
+      console.log('❌ solution:', notification?.solution);
+      console.log('❌ specializedSolutions:', notification?.solution?.specializedSolutions);
+      this.showQuickMessage('Solutions détaillées non disponibles');
+      return;
+    }
+    
+    console.log('✅ Notification trouvée avec', notification.solution.specializedSolutions.length, 'solutions');
+    console.log('✅ Justification:', notification.justification);
+    
+    // Fermer d'abord le modal de notifications IA
+    const notificationsModal = document.getElementById('aiNotificationsModal');
+    if (notificationsModal) {
+      notificationsModal.remove();
+      console.log('🗂️ Modal notifications fermé');
+    }
+    
+    // Attendre un petit délai pour une transition fluide
+    setTimeout(() => {
+      console.log('🤖 Appel showAIModalWithSolutions...');
+      // Ouvrir le modal de solutions spécialisées avec le contexte de justification
+      this.showAIModalWithSolutions(notification.justification, notification.solution.specializedSolutions);
+      console.log('🤖 Modal solutions détaillées ouvert');
+    }, 200);
+  }
+
+  // ⏰ CALCUL TEMPS RELATIF
+  getTimeAgo(timestamp) {
+    const now = new Date();
+    const diff = Math.floor((now - timestamp) / 1000);
+    
+    if (diff < 60) return `${diff}s`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}min`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+    return `${Math.floor(diff / 86400)}j`;
+  }
+  
+  // ✅ MARQUER NOTIFICATIONS LUES
+  markNotificationRead(hour, team, notificationId) {
+    const notificationKey = `${hour}_${team}`;
+    if (this.aiNotifications?.[notificationKey]) {
+      const notification = this.aiNotifications[notificationKey].find(n => n.id === notificationId);
+      if (notification) {
+        notification.read = true;
+        this.updateAIDisplay(hour, team);
+      }
+    }
+  }
+  
+  markAllNotificationsRead(hour, team) {
+    const notificationKey = `${hour}_${team}`;
+    if (this.aiNotifications?.[notificationKey]) {
+      this.aiNotifications[notificationKey].forEach(n => n.read = true);
+      this.updateAIDisplay(hour, team);
+      
+      // Fermer le modal après avoir marqué comme lu
+      const modal = document.getElementById('aiNotificationsModal');
+      if (modal) {
+        // Animation de fermeture
+        modal.style.opacity = '0.5';
+        setTimeout(() => {
+          modal.remove();
+          console.log('📖 Toutes notifications marquées lues et modal fermé');
+        }, 500);
+      }
+    }
+  }
+  
+  // 🚪 FERMETURE PROPRE DES MODALS IA
+  closeAIModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+      if (modalId === 'aiNotificationsModal') {
+        // Pour les modals créés dynamiquement, les supprimer
+        modal.style.transition = 'opacity 0.3s ease';
+        modal.style.opacity = '0';
+        
+        setTimeout(() => {
+          if (modal.parentElement) {
+            modal.remove();
+            console.log(`🚪 Modal ${modalId} supprimé proprement`);
+          }
+        }, 300);
+      } else {
+        // Pour les modals permanents (comme smartDiagnosticModal), les masquer
+        modal.style.transition = 'opacity 0.3s ease';
+        modal.style.opacity = '0';
+        
+        setTimeout(() => {
+          modal.classList.add('hidden');
+          modal.style.opacity = ''; // Reset opacity
+          console.log(`🚪 Modal ${modalId} masqué proprement`);
+        }, 300);
+      }
+    }
+  }
+  
+  // 🧹 NETTOYAGE COMPLET DES MODALS IA
+  cleanupAIModals() {
+    const aiModals = ['aiNotificationsModal', 'smartDiagnosticModal'];
+    aiModals.forEach(modalId => {
+      const modal = document.getElementById(modalId);
+      if (modal && !modal.classList.contains('hidden')) {
+        modal.classList.add('hidden');
+        console.log(`🧹 Modal ${modalId} masqué`);
+      }
+    });
+  }
+
+  // 🔄 MISE À JOUR AFFICHAGE IA
+  updateAIDisplay(hour, team) {
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    if (row) {
+      const aiCell = row.querySelector('.ai-cell');
+      if (aiCell) {
+        const production = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+        const downtime = this.calculateDowntime(production);
+        aiCell.innerHTML = this.getAIButtonDisplay(downtime, hour, team);
+      }
+    }
+  }
+
+  // 💬 MESSAGE RAPIDE
+  showQuickMessage(message, type = 'info') {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `quick-message ${type}`;
+    messageDiv.textContent = message;
+    messageDiv.style.cssText = `
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: ${type === 'error' ? '#dc2626' : '#3b82f6'};
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      z-index: 10001;
+      font-weight: 500;
+    `;
+    
+    document.body.appendChild(messageDiv);
+    
+    setTimeout(() => {
+      messageDiv.style.opacity = '0';
+      setTimeout(() => messageDiv.remove(), 300);
+    }, 2000);
+  }
+
+
+  
+  // 🎯 GÉNÉRATION DE SOLUTIONS SELON CATÉGORIE D'ÉQUIPEMENT
+  generateSolutionsByCategory(justification) {
+    const { category, cause, downtime, severity } = justification;
+    
+    // Base de solutions par catégorie d'équipement
+    const solutionsByCategory = {
+      'Ligne de Remplissage': {
+        icon: '🔧',
+        urgency: 'high',
+        solutions: [
+          {
+            title: 'Nettoyage Complet Buse',
+            steps: [
+              'Arrêter alimentation produit immédiatement',
+              'Démonter la buse de remplissage défaillante', 
+              'Nettoyer avec solvant adapté (IPA ou acétone)',
+              'Contrôler l\'usure et l\'alignement',
+              'Remonter en respectant le couple de serrage',
+              'Test à vide puis en production'
+            ],
+            time: '8-12 min',
+            tools: ['Clés Allen', 'Solvant', 'Chiffons propres'],
+            prevention: 'Nettoyage préventif toutes les 4h'
+          },
+          {
+            title: 'Vérification Pression',
+            steps: [
+              'Contrôler manomètre ligne principale',
+              'Vérifier filtres d\'alimentation',
+              'Tester vannes de régulation',
+              'Purger circuit si nécessaire'
+            ],
+            time: '5-8 min',
+            tools: ['Manomètre', 'Kit purge'],
+            prevention: 'Contrôle pression 2x/poste'
+          }
+        ]
+      },
+      'Système de Bouchage': {
+        icon: '🔩',
+        urgency: 'high',
+        solutions: [
+          {
+            title: 'Déblocage Mécanisme Bouchage',
+            steps: [
+              'Mise en sécurité de la zone',
+              'Retrait manuel des tubes bloqués',
+              'Nettoyage des guides et rails',
+              'Lubrification points critiques',
+              'Test cycle complet à vide',
+              'Reprise production normale'
+            ],
+            time: '10-15 min',
+            tools: ['Lubrifiant', 'Outils déblocage'],
+            prevention: 'Lubrification quotidienne'
+          }
+        ]
+      },
+      'Convoyage et Transfert': {
+        icon: '🔄',
+        urgency: 'medium',
+        solutions: [
+          {
+            title: 'Remise en Route Convoyeur',
+            steps: [
+              'Localiser point de bourrage',
+              'Évacuer produits bloqués',
+              'Vérifier tension courroie/chaîne',
+              'Contrôler alignement',
+              'Test rotation manuelle',
+              'Redémarrage progressif'
+            ],
+            time: '5-10 min',
+            tools: ['Outils débourrage', 'Tensionmètre'],
+            prevention: 'Contrôle tension hebdomadaire'
+          }
+        ]
+      },
+      'Équipement de Mélange': {
+        icon: '🌀',
+        urgency: 'high',
+        solutions: [
+          {
+            title: 'Correction Mélange Défaillant',
+            steps: [
+              'Arrêt agitation et vidange partielle',
+              'Contrôle température émulsion',
+              'Vérification pH et densité',
+              'Ajustement formulation si nécessaire',
+              'Reprise agitation progressive',
+              'Validation lot avant suite production'
+            ],
+            time: '15-25 min',
+            tools: ['pH-mètre', 'Densimètre', 'Thermomètre'],
+            prevention: 'Contrôle paramètres toutes les heures'
+          }
+        ]
+      },
+      'Logistique et Approvisionnement': {
+        icon: '📦',
+        urgency: 'medium',
+        solutions: [
+          {
+            title: 'Gestion Rupture Stock',
+            steps: [
+              'Contact immédiat magasinier (Poste 1234)',
+              'Vérification stock de sécurité',
+              'Organisation livraison express si besoin',
+              'Préparation buffer 30min minimum',
+              'Mise à jour planning production',
+              'Information chef d\'équipe'
+            ],
+            time: '10-20 min',
+            tools: ['Téléphone', 'Planning'],
+            prevention: 'Alerte stock bas automatique'
+          }
+        ]
+      },
+      'Contrôle Qualité': {
+        icon: '🎯',
+        urgency: 'high',
+        solutions: [
+          {
+            title: 'Correction Défaut Qualité',
+            steps: [
+              'Isolement lot en cours',
+              'Prélèvement échantillon urgent',
+              'Analyse rapide paramètres critiques',
+              'Ajustement process selon résultats',
+              'Validation nouveau réglage',
+              'Reprise avec surveillance renforcée'
+            ],
+            time: '12-20 min',
+            tools: ['Kit analyse', 'Étiquettes isolement'],
+            prevention: 'Contrôles systématiques début poste'
+          }
+        ]
+      },
+      'Maintenance Préventive': {
+        icon: '🔧',
+        urgency: 'low',
+        solutions: [
+          {
+            title: 'Intervention Maintenance Planifiée',
+            steps: [
+              'Préparation zone intervention',
+              'Application procédure maintenance',
+              'Contrôle post-intervention',
+              'Test fonctionnel complet',
+              'Mise à jour carnet de bord',
+              'Redémarrage production'
+            ],
+            time: '20-45 min',
+            tools: ['Outillage spécialisé', 'Carnet maintenance'],
+            prevention: 'Respect planning maintenance'
+          }
+        ]
+      },
+      'Formation et Procédures': {
+        icon: '👨‍🏫',
+        urgency: 'low',
+        solutions: [
+          {
+            title: 'Rappel Procédure Opérateur',
+            steps: [
+              'Identification écart procédure',
+              'Rappel consigne de poste',
+              'Démonstration gestuelle correcte',
+              'Validation compréhension',
+              'Suivi renforcé temporaire',
+              'Formation complémentaire si besoin'
+            ],
+            time: '8-15 min',
+            tools: ['Procédures poste', 'Support formation'],
+            prevention: 'Formation continue équipe'
+          }
+        ]
+      },
+      'Autres': {
+        icon: '❓',
+        urgency: 'medium',
+        solutions: [
+          {
+            title: 'Diagnostic Général',
+            steps: [
+              'Analyse symptômes observés',
+              'Vérification paramètres standards',
+              'Test fonctionnements de base',
+              'Contact support technique si besoin',
+              'Application solution identifiée',
+              'Documentation incident'
+            ],
+            time: '10-30 min',
+            tools: ['Check-list diagnostic', 'Contacts support'],
+            prevention: 'Formation diagnostic équipe'
+          }
+        ]
+      }
+    };
+    
+    // Retourner les solutions pour la catégorie ou solution générique
+    return solutionsByCategory[category] || solutionsByCategory['Autres'];
+  }
+  
+
+  // ⏱️ DÉMARRAGE TIMER SOLUTION
+  startSolutionTimer(solutionIndex, timeEstimate) {
+    const [min, max] = timeEstimate.split('-').map(t => parseInt(t.replace(' min', '')));
+    const avgTime = Math.round((min + max) / 2);
+    
+    // Créer notification timer
+    this.showTimerNotification(`⏱️ Solution ${solutionIndex + 1} en cours`, avgTime);
+    
+    // Auto-complétion après le temps estimé
+    setTimeout(() => {
+      this.showQuickMessage(`✅ Temps écoulé pour solution ${solutionIndex + 1} - Vérifiez le résultat`);
+    }, avgTime * 60 * 1000);
+  }
+  
+  // ✅ MARQUER SOLUTION TERMINÉE
+  markSolutionCompleted(solutionIndex) {
+    this.showQuickMessage(`✅ Solution ${solutionIndex + 1} marquée comme terminée`);
+    
+    // Mettre à jour le badge de la solution
+    const solutionCard = document.querySelectorAll('.solution-card')[solutionIndex];
+    if (solutionCard) {
+      solutionCard.style.opacity = '0.7';
+      solutionCard.style.background = 'linear-gradient(135deg, #d1fae5 0%, #f0fdf4 100%)';
+      
+      const completeBtn = solutionCard.querySelector('button:last-child');
+      if (completeBtn) {
+        completeBtn.innerHTML = '✅ Terminé';
+        completeBtn.disabled = true;
+        completeBtn.className = 'bg-green-600 text-white px-3 py-1 rounded text-sm cursor-not-allowed';
+      }
+    }
+  }
+  
+  // 🔔 NOTIFICATION TIMER
+  showTimerNotification(message, minutes) {
+    const notification = document.createElement('div');
+    notification.className = 'timer-notification';
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #3b82f6;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      z-index: 10001;
+      font-weight: 500;
+      animation: slideDown 0.3s ease;
+    `;
+    
+    notification.innerHTML = `
+      <div class="flex items-center gap-2">
+        <span>${message}</span>
+        <span class="timer-countdown">${minutes}:00</span>
+      </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Décompte en temps réel
+    let totalSeconds = minutes * 60;
+    const countdown = notification.querySelector('.timer-countdown');
+    
+    const interval = setInterval(() => {
+      totalSeconds--;
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      countdown.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+      
+      if (totalSeconds <= 0) {
+        clearInterval(interval);
+        notification.style.background = '#10b981';
+        countdown.textContent = 'Terminé !';
+        setTimeout(() => notification.remove(), 3000);
+      }
+    }, 1000);
+    
+    // Auto-suppression après temps + 30s
+    setTimeout(() => {
+      clearInterval(interval);
+      notification.remove();
+    }, (minutes * 60 + 30) * 1000);
+  }
+  
+  // 🏗️ CRÉATION MODAL IA SI INEXISTANT
+  createAIDiagnosticModal() {
+    // Si le modal n'existe pas déjà, on le trouve dans le DOM existant
+    return document.getElementById('smartDiagnosticModal');
+  }
+
   // === FIN MODULE DIAGNOSTIC RAPIDE ===
   
   addChatMessage(sender, message) {
@@ -3759,6 +5737,824 @@ class ProductionDashboard {
       }
     }
   }
+
+  // 🤖 INTÉGRATION AI-JUSTIFICATION - OUVERTURE IA AVEC CONTEXTE DE CAUSE D'ARRÊT
+  openAIWithCauseContext(justification) {
+    console.log('🤖 Ouverture IA avec contexte de cause:', justification);
+    
+    // Définir le contexte pour l'IA
+    this.currentDiagnosticId = `justified_${justification.hour}_${justification.team}`;
+    this.currentDiagnosticHour = justification.hour;
+    this.currentDiagnosticTeam = justification.team;
+    this.currentJustification = justification; // Stocker la justification
+    
+    // Générer des solutions spécialisées selon la cause
+    const solutions = this.generateSolutionsByCategory(justification);
+    
+    // Ouvrir le modal IA avec les solutions pré-générées
+    this.showAIModalWithSolutions(justification, solutions);
+  }
+
+  // 🤖 GÉNÉRATION DE SOLUTIONS SPÉCIALISÉES PAR CATÉGORIE D'ÉQUIPEMENT
+  generateSolutionsByCategory(justification) {
+    const category = justification.category;
+    const cause = justification.cause;
+    const downtime = justification.downtime;
+    
+    // 📋 RÉCUPÉRER CONTEXTE OPÉRATEUR POUR SOLUTIONS PERTINENTES
+    const operatorComment = justification.operatorComment || '';
+    const quantityProduced = justification.quantityProduced || 0;
+    const rejects = justification.rejects || 0;
+    const urgencyLevel = justification.urgencyLevel || 'medium';
+    
+    console.log('🤖 Génération de solutions pour:', { 
+      category, 
+      cause, 
+      downtime, 
+      operatorComment, 
+      quantityProduced, 
+      rejects, 
+      urgencyLevel 
+    });
+
+    // 🔄 MAPPING ÉQUIPEMENT SPÉCIFIQUE → CATÉGORIE GÉNÉRALE
+    const equipmentMapping = {
+      'Presse Fût/Disque/Pompe': 'Ligne de Remplissage',
+      'Chargeurs de Tubes': 'Convoyage et Transfert',
+      'Trieuse Pondérale': 'Contrôle Qualité',
+      'Remplisseuse (Trémie)': 'Ligne de Remplissage',
+      'Étuyeuse': 'Conditionnement',
+      'Boucheuse': 'Système de Bouchage',
+      'Sertisseuse': 'Système de Bouchage',
+      'Capsuleuse': 'Système de Bouchage',
+      'Étiqueteuse': 'Étiquetage et Codage',
+      'Codeuse Jet d\'encre': 'Étiquetage et Codage',
+      'Station de Contrôle': 'Contrôle Qualité',
+      'Cellofaneuse': 'Emballage Final',
+      'Cellophaneuse': 'Emballage Final',
+      'Scotcheuse': 'Emballage Final',
+      'Emballeuse': 'Emballage Final',
+      'Palettiseur': 'Emballage Final'
+    };
+    
+    // Mapper vers catégorie générale si nécessaire
+    const generalCategory = equipmentMapping[category] || category;
+    console.log('🤖 Mapping:', category, '→', generalCategory);
+
+    let solutions = [];
+
+    // 🏭 SOLUTIONS SELON LA CATÉGORIE D'ÉQUIPEMENT AVEC CONTEXTE OPÉRATEUR
+    const context = {
+      operatorComment: operatorComment,
+      quantityProduced: quantityProduced,
+      rejects: rejects,
+      urgencyLevel: urgencyLevel
+    };
+    
+    switch(generalCategory) {
+      case 'Ligne de Remplissage':
+        solutions = this.getSolutionsRemplissage(cause, downtime, context);
+        break;
+      case 'Système de Bouchage':
+        solutions = this.getSolutionsBouchage(cause, downtime, context);
+        break;
+      case 'Convoyage et Transfert':
+        solutions = this.getSolutionsConvoyage(cause, downtime, context);
+        break;
+      case 'Équipement de Mélange':
+        solutions = this.getSolutionsMelange(cause, downtime, context);
+        break;
+      case 'Contrôle Qualité':
+        solutions = this.getSolutionsQualite(cause, downtime, context);
+        break;
+      case 'Conditionnement':
+        solutions = this.getSolutionsConditionnement(cause, downtime, context);
+        break;
+      case 'Étiquetage et Codage':
+        solutions = this.getSolutionsEtiquetage(cause, downtime, context);
+        break;
+      case 'Emballage Final':
+        solutions = this.getSolutionsEmballage(cause, downtime, context);
+        break;
+      case 'Arrêts Planifiés':
+        solutions = this.getSolutionsArretsPlannifies(cause, downtime, context);
+        break;
+      default:
+        solutions = this.getSolutionsGeneriques(cause, downtime, context);
+    }
+
+    return solutions;
+  }
+
+  // 🏭 SOLUTIONS SPÉCIALISÉES - LIGNE DE REMPLISSAGE
+  getSolutionsRemplissage(cause, downtime) {
+    const solutions = [
+      {
+        id: 1,
+        title: "Vérification Système de Remplissage",
+        steps: [
+          "Contrôler le niveau des réservoirs de produit",
+          "Vérifier la pression des pompes doseuses",
+          "Nettoyer les buses de remplissage encrassées",
+          "Calibrer le volume de dose selon spécifications",
+          "Tester le fonctionnement des capteurs de niveau"
+        ],
+        timeEstimate: "15-20 minutes",
+        tools: ["Manomètre", "Outils de nettoyage", "Calibreur volumétrique"],
+        prevention: "Maintenance préventive hebdomadaire des buses et pompes"
+      },
+      {
+        id: 2,
+        title: "Diagnostic Précision Dosage",
+        steps: [
+          "Mesurer le volume réel vs volume théorique",
+          "Ajuster les paramètres de débit",
+          "Remplacer les joints défaillants",
+          "Régler la synchronisation remplissage/avancement",
+          "Valider la conformité sur 10 échantillons"
+        ],
+        timeEstimate: "25-30 minutes",
+        tools: ["Éprouvettes graduées", "Clés de réglage", "Joints de rechange"],
+        prevention: "Étalonnage mensuel du système de dosage"
+      }
+    ];
+
+    if (downtime > 30) {
+      solutions.push({
+        id: 3,
+        title: "INTERVENTION TECHNIQUE MAJEURE",
+        steps: [
+          "Arrêt complet et consignation de la ligne",
+          "Démontage complet du système de remplissage",
+          "Inspection des pièces d'usure (joints, pistons)",
+          "Remplacement préventif des composants critiques",
+          "Test complet avant remise en service"
+        ],
+        timeEstimate: "60-90 minutes",
+        tools: ["Kit de démontage", "Pièces de rechange", "Appareil de test"],
+        prevention: "Révision générale trimestrielle programmée"
+      });
+    }
+
+    return solutions;
+  }
+
+  // 🏭 SOLUTIONS SPÉCIALISÉES - SYSTÈME DE BOUCHAGE
+  getSolutionsBouchage(cause, downtime) {
+    return [
+      {
+        id: 1,
+        title: "Réglage Système de Bouchage",
+        steps: [
+          "Vérifier l'alignement des têtes de bouchage",
+          "Contrôler la pression de vissage",
+          "Nettoyer les filetages d'entraînement",
+          "Ajuster la hauteur de prise bouchon",
+          "Tester le couple de serrage"
+        ],
+        timeEstimate: "10-15 minutes",
+        tools: ["Clés dynamométriques", "Compresseur d'air", "Nettoyants"],
+        prevention: "Contrôle quotidien de l'alignement des têtes"
+      }
+    ];
+  }
+
+  // 🏭 SOLUTIONS SPÉCIALISÉES - CONVOYAGE ET TRANSFERT
+  getSolutionsConvoyage(cause, downtime) {
+    return [
+      {
+        id: 1,
+        title: "Maintenance Convoyeurs",
+        steps: [
+          "Lubrifier les chaînes et roulements",
+          "Ajuster la tension des courroies",
+          "Nettoyer les guides et rails",
+          "Vérifier l'état des capteurs de présence",
+          "Tester la synchronisation des vitesses"
+        ],
+        timeEstimate: "20-25 minutes",
+        tools: ["Graisse industrielle", "Tendeurs", "Chiffons de nettoyage"],
+        prevention: "Graissage hebdomadaire des points de lubrification"
+      }
+    ];
+  }
+
+  // 🏭 SOLUTIONS AUTRES CATÉGORIES (simplifiées pour l'exemple)
+  getSolutionsMelange(cause, downtime) {
+    return [
+      {
+        id: 1,
+        title: "Contrôle Système de Mélange",
+        steps: ["Vérifier viscosité", "Ajuster vitesse mélangeur", "Contrôler température"],
+        timeEstimate: "15 minutes",
+        tools: ["Viscosimètre", "Thermomètre"],
+        prevention: "Nettoyage quotidien des mélangeurs"
+      }
+    ];
+  }
+
+  getSolutionsQualite(cause, downtime, context = {}) {
+    let solutions = [];
+    const operatorComment = context.operatorComment || '';
+    const rejects = context.rejects || 0;
+    const urgencyLevel = context.urgencyLevel || 'medium';
+    
+    console.log(`🎯 Solutions Qualité avec contexte: cause="${cause}", commentaire="${operatorComment}", rebuts=${rejects}`);
+    
+    // 🔍 ANALYSE CONTEXTE TRIEUSE PONDÉRALE
+    let qualityInsights = [];
+    if (operatorComment.toLowerCase().includes('poids') || operatorComment.toLowerCase().includes('léger') || operatorComment.toLowerCase().includes('lourd')) {
+      qualityInsights.push("⚖️ Problème de poids détecté → Recalibration balance prioritaire");
+    }
+    if (rejects > 15) {
+      qualityInsights.push("📈 Taux rebuts élevé → Réglage seuils de tolérance");
+    }
+    if (operatorComment.toLowerCase().includes('vibre') || operatorComment.toLowerCase().includes('bouge')) {
+      qualityInsights.push("📳 Vibrations détectées → Vérifier ancrage machine");
+    }
+    
+    // Solutions spécifiques pour trieuse pondérale selon la cause ET contexte
+    if (cause && (cause.includes('positionn') || cause.includes('balance') || cause.includes('pesage'))) {
+      solutions.push({
+        id: 1,
+        title: "Correction Positionnement Balance",
+        steps: [
+          "Arrêter la ligne et sécuriser la zone",
+          "Vérifier alignement des guides d'entrée tube",
+          "Contrôler la planéité de la balance",
+          "Nettoyer plateau de pesée (résidus/poussière)",
+          "Ajuster hauteur guides latéraux",
+          "Calibrer zéro balance à vide",
+          "Tester positionnement avec tubes témoins",
+          "Valider pesée sur 10 tubes consécutifs",
+          "Reprendre production normale"
+        ],
+        timeEstimate: urgencyLevel === 'critical' ? "10-15 minutes (URGENT)" : "15-20 minutes",
+        tools: ["Niveau à bulle", "Poids étalons", "Chiffons antistatiques", "Gabarits tube"],
+        prevention: "Contrôle alignement et calibration balance 2x/poste",
+        contextualInsights: qualityInsights
+      });
+    }
+    
+    if (cause && (cause.includes('déréglée') || cause.includes('décalibrée') || cause.includes('Balance'))) {
+      solutions.push({
+        id: 2,
+        title: "Re-calibration Balance Pondérale",
+        steps: [
+          "Effectuer cycle d'auto-calibration",
+          "Vérifier avec poids étalonnés (50g, 100g, 200g)",
+          "Ajuster paramètres de tolérance ±0.5g",
+          "Contrôler dérive sur 1 heure",
+          "Nettoyer cellule de charge",
+          "Vérifier absence vibrations parasites"
+        ],
+        timeEstimate: "25-30 minutes",
+        tools: ["Jeu poids étalons", "Certificat étalonnage", "Multimètre"],
+        prevention: "Étalonnage hebdomadaire avec poids certifiés"
+      });
+    }
+    
+    if (cause && (cause.includes('tolérance') || cause.includes('seuil') || cause.includes('tri'))) {
+      solutions.push({
+        id: 3,
+        title: "Optimisation Seuils de Tri",
+        steps: [
+          "Analyser historique poids sur dernière heure",
+          "Recalculer moyenne et écart-type produit",
+          "Ajuster seuils min/max selon spécifications",
+          "Tester avec lot témoin homogène",
+          "Valider taux de rejet acceptable (<2%)",
+          "Mettre à jour paramètres système"
+        ],
+        timeEstimate: "12-15 minutes",
+        tools: ["Statistiques production", "Calculatrice", "Tubes témoins"],
+        prevention: "Révision seuils à chaque changement de lot"
+      });
+    }
+    
+    // Solutions génériques contrôle qualité
+    solutions.push({
+      id: 4,
+      title: "Contrôle Qualité Général",
+      steps: ["Recalibrer instruments", "Refaire échantillonnage", "Ajuster critères"],
+      timeEstimate: "20 minutes",
+      tools: ["Étalons", "Échantillons témoins"],
+      prevention: "Étalonnage mensuel des instruments"
+    });
+    
+    return solutions;
+  }
+
+  getSolutionsConditionnement(cause, downtime) {
+    return [
+      {
+        id: 1,
+        title: "Réglage Conditionnement",
+        steps: ["Ajuster format contenants", "Vérifier alignement", "Test fonctionnel"],
+        timeEstimate: "10 minutes",
+        tools: ["Gabarits", "Outils de réglage"],
+        prevention: "Contrôle format à chaque changement série"
+      }
+    ];
+  }
+
+  getSolutionsEtiquetage(cause, downtime) {
+    return [
+      {
+        id: 1,
+        title: "Maintenance Étiquetage",
+        steps: ["Nettoyer têtes d'impression", "Remplacer étiquettes", "Calibrer positionnement"],
+        timeEstimate: "12 minutes",
+        tools: ["Solvant nettoyage", "Rouleaux étiquettes"],
+        prevention: "Nettoyage quotidien têtes d'impression"
+      }
+    ];
+  }
+
+  getSolutionsEmballage(cause, downtime, context = {}) {
+    let solutions = [];
+    const operatorComment = context.operatorComment || '';
+    const rejects = context.rejects || 0;
+    const urgencyLevel = context.urgencyLevel || 'medium';
+    
+    console.log(`🎯 Solutions Emballage avec contexte: cause="${cause}", commentaire="${operatorComment}", rebuts=${rejects}`);
+    
+    // 🔍 ANALYSE CONTEXTE OPÉRATEUR POUR SOLUTIONS PERTINENTES
+    let contextualInsights = [];
+    if (operatorComment.toLowerCase().includes('bruit')) {
+      contextualInsights.push("⚠️ Bruit anormal signalé → Vérifier roulements et alignement");
+    }
+    if (operatorComment.toLowerCase().includes('vapeur') || operatorComment.toLowerCase().includes('fumée')) {
+      contextualInsights.push("🌡️ Surchauffe détectée → Contrôler température soudage");
+    }
+    if (rejects > 20) {
+      contextualInsights.push("📊 Taux rebuts élevé → Réglage précision requis");
+    }
+    if (operatorComment.toLowerCase().includes('coinc') || operatorComment.toLowerCase().includes('bloqué')) {
+      contextualInsights.push("🚨 Blocage mécanique → Procédure sécurité prioritaire");
+    }
+    
+    // Solutions spécifiques selon la cause ET le contexte opérateur
+    if (cause && cause.includes('lame de coupe') || cause && cause.includes('Lame de coupe')) {
+      solutions.push({
+        id: 1,
+        title: "Remplacement Lame de Coupe",
+        steps: [
+          "Arrêter la machine et verrouiller sécurité",
+          "Démonter le carter de protection lame", 
+          "Retirer la lame émoussée avec précaution",
+          "Nettoyer le support et vérifier l'alignement",
+          "Monter la lame neuve en respectant le sens",
+          "Ajuster la pression et l'angle de coupe",
+          "Tester la coupe sur film cellophane témoin",
+          "Reprendre production normale"
+        ],
+        timeEstimate: urgencyLevel === 'critical' ? "8-12 minutes (URGENT)" : "12-15 minutes",
+        tools: ["Lames neuves", "Clés Allen", "Nettoyant", "EPI sécurité"],
+        prevention: "Remplacement lames toutes les 8h de fonctionnement",
+        contextualInsights: contextualInsights
+      });
+    }
+    
+    if (cause && cause.includes('film') || cause && cause.includes('Film')) {
+      solutions.push({
+        id: 2,  
+        title: "Diagnostic Film Cellophane",
+        steps: [
+          "Vérifier tension bobine film",
+          "Contrôler température soudage (160-180°C)",
+          "Nettoyer rouleaux d'entraînement",
+          "Ajuster guides film latéraux",
+          "Tester soudure sur échantillon",
+          "Régler vitesse selon épaisseur film"
+        ],
+        timeEstimate: "10-12 minutes", 
+        tools: ["Thermomètre laser", "Films test", "Nettoyant rouleaux"],
+        prevention: "Contrôle tension et température à chaque changement bobine"
+      });
+    }
+    
+    // Solutions génériques emballage
+    solutions.push({
+      id: 3,
+      title: "Contrôle Général Emballage",
+      steps: ["Vérifier formation cartons", "Ajuster fermeture", "Test résistance"],
+      timeEstimate: "8 minutes",
+      tools: ["Adhésif", "Outils formation"],
+      prevention: "Contrôle qualité fermeture par lot"
+    });
+    
+    return solutions;
+  }
+
+  getSolutionsArretsPlannifies(cause, downtime) {
+    return [
+      {
+        id: 1,
+        title: "Optimisation Arrêt Planifié",
+        steps: ["Préparer outils nécessaires", "Séquencer interventions", "Minimiser durée"],
+        timeEstimate: "Variable",
+        tools: ["Planning", "Kit intervention"],
+        prevention: "Planification optimisée des maintenances"
+      }
+    ];
+  }
+
+  getSolutionsGeneriques(cause, downtime) {
+    return [
+      {
+        id: 1,
+        title: "Diagnostic Général",
+        steps: ["Identifier source problème", "Appliquer procédure standard", "Vérifier résolution"],
+        timeEstimate: "15-30 minutes",
+        tools: ["Outils de diagnostic", "Procédures"],
+        prevention: "Maintenance préventive régulière"
+      }
+    ];
+  }
+
+  // 🤖 AFFICHAGE MODAL IA AVEC SOLUTIONS PRÉ-GÉNÉRÉES
+  showAIModalWithSolutions(justification, solutions) {
+    console.log('🤖 DÉBUT showAIModalWithSolutions');
+    console.log('🤖 justification:', justification);
+    console.log('🤖 solutions:', solutions);
+    
+    // Nettoyer d'abord tous les modals existants
+    this.cleanupAIModals();
+    
+    // Utiliser le modal de diagnostic existant
+    const modal = document.getElementById('smartDiagnosticModal');
+    const content = document.getElementById('quickDiagnosticContent');
+    
+    console.log('🤖 modal trouvé:', !!modal);
+    console.log('🤖 content trouvé:', !!content);
+    
+    if (!modal || !content) {
+      console.error('❌ Modal ou content non trouvé!');
+      return;
+    }
+    
+    console.log('🤖 Affichage modal IA avec solutions:', solutions);
+
+    // Créer le contenu spécialisé avec timer et solutions
+    content.innerHTML = `
+      <div class="ai-solutions-header">
+        <h3 class="text-lg font-bold text-gray-800 mb-2">
+          <i class="fas fa-robot text-purple-500 mr-2"></i>
+          Assistant IA - Solutions Contextuelles
+        </h3>
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+          <div class="flex items-center gap-2 text-sm text-blue-800">
+            <i class="fas fa-info-circle"></i>
+            <span><strong>Contexte:</strong> ${justification.category} - ${justification.cause}</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm text-blue-600 mt-1">
+            <i class="fas fa-clock"></i>
+            <span>Temps d'arrêt: ${justification.downtime} minutes</span>
+          </div>
+          ${justification.operatorComment ? `
+          <div class="flex items-center gap-2 text-sm text-blue-600 mt-1">
+            <i class="fas fa-comment"></i>
+            <span><strong>Opérateur:</strong> "${justification.operatorComment}"</span>
+          </div>` : ''}
+        </div>
+        
+        <!-- Timer de résolution -->
+        <div class="ai-timer-container mb-4">
+          <div class="bg-orange-50 border border-orange-200 rounded-lg p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-orange-800">
+                <i class="fas fa-stopwatch mr-1"></i>
+                Temps de résolution
+              </span>
+              <span id="aiTimer" class="text-lg font-bold text-orange-600">00:00</span>
+            </div>
+            <div class="mt-2">
+              <button onclick="dashboard.startAITimer()" class="btn-timer-start">
+                <i class="fas fa-play mr-1"></i>Démarrer
+              </button>
+              <button onclick="dashboard.pauseAITimer()" class="btn-timer-pause ml-2">
+                <i class="fas fa-pause mr-1"></i>Pause
+              </button>
+              <button onclick="dashboard.resetAITimer()" class="btn-timer-reset ml-2">
+                <i class="fas fa-stop mr-1"></i>Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Solutions générées -->
+      <div class="ai-solutions-container">
+        <h4 class="font-semibold text-gray-700 mb-3">
+          <i class="fas fa-lightbulb text-yellow-500 mr-1"></i>
+          Solutions Recommandées (${solutions.length})
+        </h4>
+        
+        <div class="solutions-list">
+          ${solutions.map(solution => `
+            <div class="solution-card" data-solution-id="${solution.id}">
+              <div class="solution-header">
+                <h5 class="solution-title">
+                  <i class="fas fa-wrench text-blue-500 mr-1"></i>
+                  ${solution.title}
+                </h5>
+                <div class="solution-meta">
+                  <span class="time-estimate">
+                    <i class="fas fa-clock mr-1"></i>${solution.timeEstimate}
+                  </span>
+                  <button onclick="dashboard.toggleSolutionDetails(${solution.id})" class="toggle-details">
+                    <i class="fas fa-chevron-down"></i>
+                  </button>
+                </div>
+              </div>
+              
+              <div class="solution-details" id="solutionDetails_${solution.id}" style="display: none;">
+                <div class="solution-steps">
+                  <h6 class="steps-title">Étapes à suivre :</h6>
+                  <ol class="steps-list">
+                    ${solution.steps.map(step => `<li>${step}</li>`).join('')}
+                  </ol>
+                </div>
+                
+                ${solution.contextualInsights && solution.contextualInsights.length > 0 ? `
+                <div class="contextual-insights">
+                  <h6 class="insights-title">🎯 Analyse contextuelle :</h6>
+                  <div class="insights-list">
+                    ${solution.contextualInsights.map(insight => `<div class="insight-item">${insight}</div>`).join('')}
+                  </div>
+                </div>` : ''}
+                
+                <div class="solution-tools">
+                  <h6 class="tools-title">Outils requis :</h6>
+                  <div class="tools-list">
+                    ${solution.tools.map(tool => `<span class="tool-tag">${tool}</span>`).join('')}
+                  </div>
+                </div>
+                
+                <div class="solution-prevention">
+                  <h6 class="prevention-title">Prévention :</h6>
+                  <p class="prevention-text">${solution.prevention}</p>
+                </div>
+                
+                <div class="solution-actions">
+                  <button onclick="dashboard.markSolutionCompleted(${solution.id})" class="btn-solution-complete">
+                    <i class="fas fa-check mr-1"></i>Marquer comme effectué
+                  </button>
+                  <button onclick="dashboard.startSolutionTimer(${solution.id})" class="btn-solution-timer ml-2">
+                    <i class="fas fa-play mr-1"></i>Démarrer timer
+                  </button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        
+        <!-- Actions globales -->
+        <div class="ai-actions-footer mt-4">
+          <button onclick="dashboard.markAllSolutionsCompleted()" class="btn-complete-all">
+            <i class="fas fa-check-double mr-1"></i>
+            Marquer tout comme résolu
+          </button>
+          <button onclick="dashboard.requestAdditionalHelp()" class="btn-additional-help ml-2">
+            <i class="fas fa-question-circle mr-1"></i>
+            Demander aide supplémentaire
+          </button>
+        </div>
+      </div>
+    `;
+    
+    // Mettre à jour le titre du modal
+    const titleElement = document.getElementById('diagnosticTitle');
+    const hourElement = document.getElementById('diagnosticHour');
+    const subtitleElement = document.getElementById('diagnosticSubtitle');
+    
+    if (titleElement) titleElement.textContent = 'Solutions Contextuelles IA';
+    if (hourElement) hourElement.textContent = `${justification.hour} Équipe ${justification.team}`;
+    if (subtitleElement) subtitleElement.textContent = `${justification.category} - ${justification.cause}`;
+    
+    // Afficher le modal
+    modal.classList.remove('hidden');
+    
+    // Démarrer automatiquement le timer principal
+    this.startAITimer();
+  }
+
+  // 🤖 ENRICHISSEMENT DES NOTIFICATIONS IA AVEC CONTEXTE DE JUSTIFICATION
+  enrichAINotificationsWithContext(justification) {
+    const notificationKey = `${justification.hour}_${justification.team}`;
+    
+    console.log('🤖 Enrichissement des notifications IA avec justification:', justification);
+    
+    // Initialiser le système de notifications si nécessaire
+    if (!this.aiNotifications) {
+      this.aiNotifications = {};
+    }
+    
+    if (!this.aiNotifications[notificationKey]) {
+      this.aiNotifications[notificationKey] = [];
+    }
+    
+    // Créer ou enrichir la notification principale avec le contexte de justification
+    let contextualNotification = this.aiNotifications[notificationKey].find(n => n.type === 'contextual');
+    
+    if (!contextualNotification) {
+      // Créer une nouvelle notification contextuelle
+      contextualNotification = {
+        id: Date.now(),
+        hour: justification.hour,
+        team: justification.team,
+        type: 'contextual', // Marquer comme contextuelle
+        priority: justification.downtime > 30 ? 'critical' : justification.downtime > 15 ? 'high' : 'medium',
+        downtime: justification.downtime,
+        timestamp: justification.timestamp,
+        read: false,
+        // Données de justification
+        justification: justification,
+        context: {
+          category: justification.category,
+          cause: justification.cause,
+          severity: justification.severity
+        },
+        solution: {
+          title: `Solutions ${justification.category}`,
+          content: `Diagnostic contextuel pour ${justification.cause}`,
+          specializedSolutions: this.generateSolutionsByCategory(justification)
+        }
+      };
+      
+      // Ajouter en premier dans la liste (priorité)
+      this.aiNotifications[notificationKey].unshift(contextualNotification);
+    } else {
+      // Enrichir la notification existante avec de nouvelles données
+      contextualNotification.justification = justification;
+      contextualNotification.context = {
+        category: justification.category,
+        cause: justification.cause,
+        severity: justification.severity
+      };
+      contextualNotification.solution.specializedSolutions = this.generateSolutionsByCategory(justification);
+      contextualNotification.timestamp = justification.timestamp;
+      contextualNotification.read = false; // Marquer comme non-lue
+    }
+    
+    // Mettre à jour toutes les autres notifications de cette cellule avec le contexte
+    this.aiNotifications[notificationKey].forEach(notification => {
+      if (notification.id !== contextualNotification.id) {
+        notification.enrichedContext = {
+          category: justification.category,
+          cause: justification.cause,
+          hasJustification: true
+        };
+      }
+    });
+    
+    console.log(`🤖 Notifications enrichies pour ${notificationKey}:`, this.aiNotifications[notificationKey]);
+    
+    // Rafraîchir l'affichage de la colonne IA pour cette cellule
+    this.refreshAIColumnDisplay(justification.hour, justification.team);
+  }
+  
+  // 🔄 RAFRAÎCHISSEMENT AFFICHAGE COLONNE IA
+  refreshAIColumnDisplay(hour, team) {
+    // Trouver la cellule IA correspondante dans le tableau
+    const aiCell = document.querySelector(`[data-hour="${hour}"][data-team="${team}"] .ai-cell`);
+    if (!aiCell) return;
+    
+    // Calculer le temps d'arrêt pour cette cellule
+    const row = this.findRowByHourTeam(hour, team);
+    if (!row) return;
+    
+    const downtime = this.calculateDowntime(row.quantity_produced || 0);
+    
+    // Regénérer l'affichage IA avec contexte enrichi
+    aiCell.innerHTML = this.getAIButtonDisplay(downtime, hour, team);
+    
+    console.log(`🔄 Colonne IA rafraîchie pour ${hour} équipe ${team}`);
+  }
+
+  // 🤖 GESTION TIMER IA
+  startAITimer() {
+    if (this.aiTimerInterval) return; // Déjà démarré
+    
+    this.aiStartTime = Date.now();
+    this.aiPausedTime = 0;
+    
+    this.aiTimerInterval = setInterval(() => {
+      const elapsed = Date.now() - this.aiStartTime - this.aiPausedTime;
+      const minutes = Math.floor(elapsed / 60000);
+      const seconds = Math.floor((elapsed % 60000) / 1000);
+      
+      const timerElement = document.getElementById('aiTimer');
+      if (timerElement) {
+        timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      }
+    }, 1000);
+    
+    console.log('⏰ Timer IA démarré');
+  }
+
+  pauseAITimer() {
+    if (!this.aiTimerInterval) return;
+    
+    clearInterval(this.aiTimerInterval);
+    this.aiTimerInterval = null;
+    this.aiPausedTime += Date.now() - this.aiStartTime;
+    
+    console.log('⏸️ Timer IA mis en pause');
+  }
+
+  resetAITimer() {
+    if (this.aiTimerInterval) {
+      clearInterval(this.aiTimerInterval);
+      this.aiTimerInterval = null;
+    }
+    
+    this.aiStartTime = 0;
+    this.aiPausedTime = 0;
+    
+    const timerElement = document.getElementById('aiTimer');
+    if (timerElement) {
+      timerElement.textContent = '00:00';
+    }
+    
+    console.log('🔄 Timer IA remis à zéro');
+  }
+
+  // 🤖 GESTION SOLUTIONS INDIVIDUELLES
+  toggleSolutionDetails(solutionId) {
+    const details = document.getElementById(`solutionDetails_${solutionId}`);
+    const button = details?.parentElement.querySelector('.toggle-details i');
+    
+    if (details && button) {
+      if (details.style.display === 'none') {
+        details.style.display = 'block';
+        button.className = 'fas fa-chevron-up';
+      } else {
+        details.style.display = 'none';
+        button.className = 'fas fa-chevron-down';
+      }
+    }
+  }
+
+  markSolutionCompleted(solutionId) {
+    const solutionCard = document.querySelector(`[data-solution-id="${solutionId}"]`);
+    if (solutionCard) {
+      solutionCard.classList.add('solution-completed');
+      
+      // Ajouter une coche verte
+      const header = solutionCard.querySelector('.solution-header');
+      if (header && !header.querySelector('.completed-check')) {
+        const checkIcon = document.createElement('i');
+        checkIcon.className = 'fas fa-check-circle text-green-500 completed-check ml-2';
+        header.appendChild(checkIcon);
+      }
+    }
+    
+    console.log(`✅ Solution ${solutionId} marquée comme terminée`);
+  }
+
+  markAllSolutionsCompleted() {
+    const allSolutions = document.querySelectorAll('.solution-card');
+    allSolutions.forEach(card => {
+      const solutionId = card.getAttribute('data-solution-id');
+      this.markSolutionCompleted(solutionId);
+    });
+    
+    // Arrêter le timer
+    this.pauseAITimer();
+    
+    // Afficher notification de succès
+    this.showQuickSuccess('🎉 Toutes les solutions ont été appliquées avec succès !');
+    
+    console.log('🎯 Toutes les solutions marquées comme terminées');
+  }
+
+  requestAdditionalHelp() {
+    // Simuler une demande d'aide supplémentaire
+    const content = document.getElementById('aiDiagnosticContent');
+    const additionalHelp = document.createElement('div');
+    additionalHelp.className = 'additional-help-section mt-4';
+    additionalHelp.innerHTML = `
+      <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+        <h5 class="font-semibold text-yellow-800 mb-2">
+          <i class="fas fa-phone-alt mr-1"></i>
+          Aide Supplémentaire Demandée
+        </h5>
+        <p class="text-yellow-700 text-sm mb-3">
+          Un technicien spécialisé a été contacté et arrivera dans les 10-15 minutes.
+        </p>
+        <div class="contact-info text-xs text-yellow-600">
+          <div><strong>Contact:</strong> Maintenance Centrale - Poste 1234</div>
+          <div><strong>Ticket:</strong> #${Date.now().toString().slice(-6)}</div>
+        </div>
+      </div>
+    `;
+    
+    content.appendChild(additionalHelp);
+    
+    console.log('📞 Aide supplémentaire demandée');
+  }
 }
 
 // Initialiser l'application
@@ -3769,6 +6565,125 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Fonction globale pour les événements onclick
 window.dashboard = dashboard;
+
+// 🔗 OUVERTURE FENÊTRES DÉDIÉES POUR ÉQUIPES 1 ET 2
+function openDedicatedTable() {
+  const currentDate = document.getElementById('productionDate')?.value || new Date().toISOString().split('T')[0];
+  
+  // Configuration des fenêtres
+  const team1WindowFeatures = [
+    'width=1400',
+    'height=900',
+    'left=50',     // Fenêtre équipe 1 à gauche
+    'top=50',
+    'scrollbars=yes',
+    'resizable=yes',
+    'status=yes',
+    'menubar=no',
+    'toolbar=no',
+    'location=no'
+  ].join(',');
+  
+  const team2WindowFeatures = [
+    'width=1400',
+    'height=900',
+    'left=1500',   // Fenêtre équipe 2 à droite (décalée)
+    'top=50',
+    'scrollbars=yes',
+    'resizable=yes',
+    'status=yes',
+    'menubar=no',
+    'toolbar=no',
+    'location=no'
+  ].join(',');
+  
+  // URLs pour chaque équipe
+  const team1Params = new URLSearchParams();
+  team1Params.append('team', '1');
+  if (currentDate !== new Date().toISOString().split('T')[0]) {
+    team1Params.append('date', currentDate);
+  }
+  
+  const team2Params = new URLSearchParams();
+  team2Params.append('team', '2');
+  if (currentDate !== new Date().toISOString().split('T')[0]) {
+    team2Params.append('date', currentDate);
+  }
+  
+  const team1Url = '/tableau?' + team1Params.toString();
+  const team2Url = '/tableau?' + team2Params.toString();
+  
+  // Ouvrir fenêtre équipe 1
+  const team1Window = window.open(team1Url, 'TableauEquipe1', team1WindowFeatures);
+  
+  // Délai léger puis ouvrir fenêtre équipe 2
+  setTimeout(() => {
+    const team2Window = window.open(team2Url, 'TableauEquipe2', team2WindowFeatures);
+    
+    // Vérifications et messages
+    if (team1Window && team2Window) {
+      team1Window.focus();
+      console.log('📊 Tableaux équipes ouverts:', { team1: team1Url, team2: team2Url });
+      showQuickMessage('📊 Tableaux Équipe 1 et 2 ouverts simultanément', 'success');
+    } else if (team1Window || team2Window) {
+      showQuickMessage('⚠️ Une seule fenêtre a pu s\'ouvrir - Autorisez les popups', 'warning');
+    } else {
+      // Popup bloqué - Fallback
+      showQuickMessage('❌ Popups bloqués - Ouverture en onglets...', 'error');
+      
+      setTimeout(() => {
+        window.open(team1Url, '_blank');
+        setTimeout(() => {
+          window.open(team2Url, '_blank');
+          showQuickMessage('📊 Tableaux ouverts dans de nouveaux onglets', 'info');
+        }, 500);
+      }, 1000);
+    }
+  }, 300); // Délai pour éviter conflit popup
+}
+
+// Rendre la fonction disponible globalement
+window.openDedicatedTable = openDedicatedTable;
+
+// Fonction helper pour messages rapides
+function showQuickMessage(message, type = 'info') {
+  const messageDiv = document.createElement('div');
+  messageDiv.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10000;
+    padding: 12px 20px;
+    border-radius: 8px;
+    color: white;
+    font-weight: 500;
+    font-size: 14px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    opacity: 1;
+    transition: opacity 0.3s ease;
+    max-width: 400px;
+    word-wrap: break-word;
+  `;
+  
+  // Couleurs selon le type
+  const colors = {
+    success: '#22c55e',
+    error: '#ef4444', 
+    info: '#3b82f6',
+    warning: '#f59e0b'
+  };
+  
+  messageDiv.style.background = colors[type] || colors.info;
+  messageDiv.textContent = message;
+  
+  document.body.appendChild(messageDiv);
+  
+  // Auto-suppression
+  setTimeout(() => {
+    messageDiv.style.opacity = '0';
+    setTimeout(() => messageDiv.remove(), 300);
+  }, 3000);
+}
 
 // Fonctions de test disponibles dans la console
 window.testTimeProgress = (hour, minute) => dashboard?.debugTimeProgress(hour, minute);
