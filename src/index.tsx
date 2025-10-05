@@ -124,8 +124,8 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* TABLEAU MODERNE DE PRODUCTION */}
-            <div class="modern-table-wrapper">
+            {/* TABLEAU MODERNE DE PRODUCTION - MASQUÉ PAR DÉFAUT */}
+            <div class="modern-table-wrapper" style="display: none;">
 
 
               <div class="overflow-x-auto">

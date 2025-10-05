@@ -727,18 +727,33 @@ class ProductionDashboard {
     const element = document.getElementById(elementId);
     if (!element) return;
     
+    // 🆕 TROUVER LA LIGNE ENTIÈRE pour clignotement complet
+    const row = element.closest('tr');
+    
     // Créer l'animation de clignotement
     const blinkInterval = setInterval(() => {
       if (element.style.opacity === '0.3') {
         element.style.opacity = '1';
         element.style.backgroundColor = '#fef2f2'; // Rouge très clair
         element.style.borderColor = '#dc2626'; // Rouge
+        
+        // 🆕 Faire clignoter toute la ligne
+        if (row) {
+          row.style.backgroundColor = '#fef2f2'; // Rouge très clair
+          row.style.boxShadow = '0 0 0 2px #dc2626 inset';
+        }
       } else {
         element.style.opacity = '0.3';
         element.style.backgroundColor = '#dc2626'; // Rouge
         element.style.borderColor = '#dc2626';
+        
+        // 🆕 Faire clignoter toute la ligne
+        if (row) {
+          row.style.backgroundColor = '#fee2e2'; // Rouge plus clair
+          row.style.boxShadow = '0 0 0 3px #ef4444 inset';
+        }
       }
-    }, 800); // Clignotement toutes les 800ms
+    }, 600); // 🆕 Clignotement plus rapide (600ms au lieu de 800ms)
     
     // Stocker l'interval pour pouvoir l'arrêter plus tard
     this.blinkingElements.set(elementId, blinkInterval);
@@ -746,6 +761,11 @@ class ProductionDashboard {
     // Ajouter une bordure rouge initiale
     element.style.border = '2px solid #dc2626';
     element.style.borderRadius = '6px';
+    
+    // 🆕 Ajouter classe pour animation CSS
+    if (row) {
+      row.classList.add('row-blinking-unjustified');
+    }
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
@@ -760,6 +780,15 @@ class ProductionDashboard {
         element.style.backgroundColor = '';
         element.style.border = '';
         element.style.borderRadius = '';
+        element.style.borderColor = '';
+        
+        // 🆕 NETTOYER LE STYLE DE LA LIGNE ENTIÈRE
+        const row = element.closest('tr');
+        if (row) {
+          row.style.backgroundColor = '';
+          row.style.boxShadow = '';
+          row.classList.remove('row-blinking-unjustified');
+        }
       }
     }
   }
@@ -6858,6 +6887,10 @@ class DetachedTableManager {
     
     // Cloner le tableau
     const tableClone = originalTable.cloneNode(true);
+    
+    // 🆕 FORCER L'AFFICHAGE DU CLONE (car il hérite de display: none)
+    tableClone.style.display = 'block';
+    
     content.innerHTML = '';
     content.appendChild(tableClone);
     
@@ -6868,7 +6901,7 @@ class DetachedTableManager {
     modal.classList.remove('hidden');
     this.isDetached = true;
     
-    // Masquer le tableau original
+    // Masquer le tableau original (déjà masqué mais on s'assure)
     originalTable.style.display = 'none';
     
     // Changer le texte du bouton
@@ -6885,7 +6918,8 @@ class DetachedTableManager {
     if (!modal || !originalTable) return;
     
     modal.classList.add('hidden');
-    originalTable.style.display = 'block';
+    // 🆕 NE PAS AFFICHER LE TABLEAU ORIGINAL - RESTER MASQUÉ
+    originalTable.style.display = 'none';
     this.isDetached = false;
     
     // Restaurer le texte du bouton
@@ -6924,7 +6958,8 @@ class DetachedTableManager {
     if (!minimized || !originalTable) return;
     
     minimized.classList.add('hidden');
-    originalTable.style.display = 'block';
+    // 🆕 NE PAS AFFICHER LE TABLEAU ORIGINAL - RESTER MASQUÉ
+    originalTable.style.display = 'none';
     this.isDetached = false;
     this.isMinimized = false;
     

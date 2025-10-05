@@ -262,9 +262,9 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 5 octobre 2025 (Pauses 30min + Tableau Détachable)
+- **Dernière mise à jour** : 5 octobre 2025 (Clignotement lignes non justifiées + Tableau masqué)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
-- **✅ Backup récent (pauses 30min + tableau détachable)** : https://page.gensparksite.com/project_backups/Pauses-Intelligentes-Tableau-Detachable.tar.gz
+- **✅ Backup récent (clignotement lignes + tableau masqué)** : https://page.gensparksite.com/project_backups/webapp_row_blinking_complete.tar.gz
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
@@ -586,3 +586,97 @@ Curseur: grab → grabbing pendant le drag
 - Transition fluide 0.3s
 - Entrée par la droite avec fondu
 - Sortie vers gauche/droite selon direction du swipe
+
+### 🚨 **Clignotement Lignes Arrêts Non Justifiés** ⭐ *NOUVEAU - 5 OCT 2025*
+
+**✅ ALERTES VISUELLES - Lignes entières clignotent pour arrêts critiques !**
+
+**Fonctionnalités :**
+- **🔴 Clignotement complet de ligne** : Toute la ligne clignote (pas seulement la cellule)
+- **⚡ Animation CSS fluide** : 600ms cycle rouge clair/foncé
+- **🎯 Déclenchement automatique** : Dès qu'arrêt non justifié détecté
+- **✅ Arrêt automatique** : Cesse dès justification enregistrée
+- **🔄 Synchronisation parfaite** : Cellule + ligne clignotent ensemble
+- **📱 Responsive** : Fonctionne sur tous écrans (mobile/desktop)
+
+**Comportement visuel :**
+```
+État initial (arrêt non justifié) :
+→ Cellule temps d'arrêt clignote (rouge)
+→ Ligne entière clignote (fond rouge clair/foncé)
+→ Box-shadow rouge inset (2-3px)
+→ Animation CSS continue
+
+Après justification :
+→ Cellule retrouve couleur normale
+→ Ligne retrouve couleur normale
+→ Animation supprimée
+→ Classe CSS retirée
+```
+
+**Animation CSS :**
+```css
+@keyframes row-blink-alert {
+  0%, 100% {
+    background-color: #fef2f2;
+    box-shadow: 0 0 0 2px #dc2626 inset;
+  }
+  50% {
+    background-color: #fee2e2;
+    box-shadow: 0 0 0 3px #ef4444 inset;
+  }
+}
+```
+
+**Workflow technique :**
+1. **Détection** : Arrêt ≥5 min sans justification
+2. **Démarrage** : `startBlinking(elementId)` applique animation
+3. **Clignotement** : Cellule + ligne clignotent ensemble
+4. **Justification** : Opérateur sélectionne cause d'arrêt
+5. **Arrêt** : `stopBlinking(elementId)` nettoie styles
+6. **État normal** : Ligne retrouve apparence standard
+
+**Cas d'usage :**
+- 🚨 **Alerter opérateur** : Arrêt important non documenté
+- 📋 **Inciter justification** : Visual feedback urgent
+- 🔍 **Suivi temps réel** : Identifier rapidement problèmes
+- 📊 **Amélioration continue** : Documenter tous arrêts
+
+### 🏠 **Tableau Masqué de l'Écran d'Accueil** ⭐ *NOUVEAU - 5 OCT 2025*
+
+**✅ OPTIMISATION ESPACE - Tableau accessible uniquement via bouton !**
+
+**Fonctionnalités :**
+- **👁️ Tableau masqué par défaut** : `display: none` sur `.modern-table-wrapper`
+- **🎯 Bouton "Ouvrir Tableau"** : Seul accès au tableau (barre d'outils)
+- **🏠 Écran d'accueil optimisé** : Plus d'espace pour KPIs et indicateurs
+- **🔄 Workflow simplifié** : Clic → Modal → Travail → Fermeture
+- **💾 Données préservées** : Toutes saisies conservées même tableau masqué
+
+**Écran d'accueil affiche :**
+```
+✅ Barre d'outils (Date, Équipe, Actualiser, Config, Ouvrir Tableau)
+✅ KPIs (Production, Conformité, Temps d'Arrêt, Efficacité)
+✅ État Global Ligne Production
+✅ Top 3 Arrêts les Plus Longs
+✅ Graphique Évolution Production
+❌ Tableau de production (masqué)
+```
+
+**Pour accéder au tableau :**
+1. Cliquer "Ouvrir Tableau" (bouton violet)
+2. Tableau s'ouvre en modal plein écran
+3. Saisie et modifications normales
+4. Fermer le modal pour retourner à l'accueil
+
+**Avantages :**
+- 🎯 **Focus KPIs** : Vue d'ensemble sans distraction
+- 📱 **Mobile friendly** : Moins de scroll sur petits écrans
+- ⚡ **Performance** : Moins d'éléments DOM à charger
+- 🧹 **Interface propre** : Écran d'accueil épuré et professionnel
+
+**Compatibilité :**
+- ✅ Fonctionne avec tableau détachable
+- ✅ Clone du tableau affiche correctement (force `display: block`)
+- ✅ Fermeture retourne à tableau masqué (pas de réaffichage)
+- ✅ Mini-fenêtre fonctionne normalement

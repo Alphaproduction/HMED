@@ -166,6 +166,22 @@
   overflow: hidden;
 }
 
+/* 🆕 ANIMATION CLIGNOTEMENT LIGNE ENTIÈRE POUR ARRÊTS NON JUSTIFIÉS */
+.row-blinking-unjustified {
+  animation: row-blink-alert 600ms infinite;
+}
+
+@keyframes row-blink-alert {
+  0%, 100% {
+    background-color: #fef2f2;
+    box-shadow: 0 0 0 2px #dc2626 inset;
+  }
+  50% {
+    background-color: #fee2e2;
+    box-shadow: 0 0 0 3px #ef4444 inset;
+  }
+}
+
 /* TEMPS D'ARRÊT - AFFICHAGE PROPRE */
 .downtime-display {
   display: flex;
