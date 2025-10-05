@@ -262,9 +262,9 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 5 octobre 2025 (Correction Modals Justification)
+- **Dernière mise à jour** : 5 octobre 2025 (Corrections Pauses + Notifications Swipe)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
-- **✅ Backup récent (après correction modals)** : https://page.gensparksite.com/project_backups/Correction-Modals-Justification-Arrets.tar.gz
+- **✅ Backup récent (pauses + notifications swipe)** : https://page.gensparksite.com/project_backups/Corrections-Pauses-Notifications-Swipe.tar.gz
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
@@ -461,16 +461,52 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 - **Étape 2** : Sélection cause précise
 - **Sauvegarde** : Automatique avec timestamp
 
-### ☕ **Gestion des Pauses**
+### ☕ **Gestion des Pauses** ⭐ *CORRIGÉ - 5 OCT 2025*
+
+**✅ CORRECTION APPLIQUÉE - Les pauses sont maintenant complètement désactivées !**
 
 **17h00 = Pause identique à 10h00** ✅
 - **Affichage** : Case orange avec icône ☕ (comme 10h00)
 - **Calculs** : Exclu des calculs de production (comme 10h00)  
-- **Comportement** : Aucune saisie attendue (comme 10h00)
+- **Comportement** : **AUCUNE SAISIE POSSIBLE** - Champs désactivés ✅
 - **KPI** : N'impact pas les indicateurs de performance
+- **Justification** : **PAS de boutons de justification** sur les pauses ✅
+- **Style visuel** : Background jaune + curseur "not-allowed" ✅
 
 **Horaires de pause :**
-- **10:00** → Équipe 1 ☕
-- **17:00** → Équipe 2 ☕ (même design que 10h00)
+- **10:00** → Équipe 1 ☕ (tous les inputs désactivés)
+- **17:00** → Équipe 2 ☕ (tous les inputs désactivés)
 
-**Prêt pour utilisation immédiate en production avec pauses standardisées !**
+**Prêt pour utilisation immédiate en production avec pauses protégées !**
+
+### 📱 **Notifications IA Interactives** ⭐ *NOUVEAU - 5 OCT 2025*
+
+**✅ SYSTÈME SCROLLABLE + SWIPE POUR FERMER !**
+
+**Fonctionnalités:**
+- **📜 Conteneur scrollable** : Empile plusieurs notifications sans débordement
+- **👆 Swipe tactile** : Glisser gauche/droite pour fermer (mobile)
+- **🖱️ Drag & drop** : Glisser avec la souris pour fermer (desktop)
+- **📏 Scrollbar élégante** : Personnalisée et discrète
+- **🎯 Seuil de fermeture** : 100px de glissement = fermeture
+- **💡 Indice visuel** : "← Glisser pour fermer →" en bas de chaque notification
+- **⏱️ Auto-fermeture** : 10 secondes pour notifications non-critiques
+- **🚨 Persistence** : Notifications critiques restent affichées
+- **🧹 Auto-nettoyage** : Conteneur supprimé automatiquement s'il est vide
+
+**Gestion tactile (mobile):**
+```
+Toucher notification → Glisser > 100px → Fermeture animée
+```
+
+**Gestion souris (desktop):**
+```
+Clic maintenu → Glisser > 100px → Fermeture animée
+Curseur: grab → grabbing pendant le drag
+```
+
+**Animations:**
+- Opacité dynamique pendant le glissement
+- Transition fluide 0.3s
+- Entrée par la droite avec fondu
+- Sortie vers gauche/droite selon direction du swipe
