@@ -262,8 +262,9 @@ Si arrêt important:
   - **Base de données** : Cloudflare D1 (SQLite) - vierge par défaut
   - **IA Intégrée** : Cloudflare AI + Fallback expert cosmétique
   - **Interface** : Tableau responsive avec saisie directe
-- **Dernière mise à jour** : 4 octobre 2025 (Diagnostic Rapide Ultra-Efficace)
+- **Dernière mise à jour** : 5 octobre 2025 (Correction Modals Justification)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
+- **✅ Backup récent (après correction modals)** : https://page.gensparksite.com/project_backups/Correction-Modals-Justification-Arrets.tar.gz
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
@@ -421,7 +422,11 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
 
 **🎯 Objectif** : Vision instantanée de la performance globale (quantité + qualité) pour chaque heure de production !
 
-### ⏱️ **Temps d'Arrêt Intelligent + Justification** ⭐ *NOUVEAU SYSTÈME*
+### ⏱️ **Temps d'Arrêt Intelligent + Justification** ⭐ *SYSTÈME CORRIGÉ - 5 OCT 2025*
+
+**✅ CORRECTION APPLIQUÉE - Les modals fonctionnent maintenant !**
+
+**Problème résolu** : Les modals de justification (`downtimeJustificationModal` et `downtimeCausesModal`) étaient manquants dans le HTML après restauration git. Les opérateurs ne pouvaient pas justifier les arrêts.
 
 **Calcul automatique basé sur la production :**
 - **Formule** : `(2400 - Production) / 40` minutes
@@ -431,11 +436,16 @@ CONFORMITY_WARNING = 70%    // ≥70% = attention
   - `15-30 min` → 🟠 Orange + bouton 📋 "Justifier"
   - `>30 min` → 🔴 Rouge critique + bouton 📋 "Justifier"
 - **Actualisation** : Temps réel lors saisie "Qté Produite"
-- **Justification** : Modal avec équipements et causes détaillées
+- **Justification** : Modal avec équipements et causes détaillées ✅ **FONCTIONNEL**
 
-### 🏭 **Système de Justification d'Arrêts Cosmétiques** ⭐ *NOUVEAU*
+### 🏭 **Système de Justification d'Arrêts Cosmétiques** ⭐ *CORRIGÉ ET FONCTIONNEL*
 
-**8 Catégories d'Équipements :**
+**✅ Les modals sont maintenant présents et fonctionnels !**
+- Modal 1: `downtimeJustificationModal` - Sélection équipement
+- Modal 2: `downtimeCausesModal` - Sélection cause
+- Workflow: Clic "Justifier" → Choix équipement → Choix cause → Sauvegarde auto
+
+**9 Catégories d'Équipements :**
 1. **🗜️ Presse Fût/Disque/Pompe** (10 causes : Pression insuffisante, Fuite pneumatique, etc.)
 2. **📦 Chargeurs de Tubes** (10 causes : Bourrage tubes, Mal orientés, etc.)
 3. **⚖️ Trieuse Pondérale** (10 causes : Balance déréglée, Poids hors tolérance, etc.)
