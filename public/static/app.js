@@ -720,12 +720,20 @@ class ProductionDashboard {
   }
   
   // 🚨 NOUVEAU: Démarrer le clignotement d'un élément
-  startBlinking(elementId) {
+  startBlinking(elementId, retryCount = 0) {
     // Arrêter le clignotement existant s'il y en a un
     this.stopBlinking(elementId);
     
     const element = document.getElementById(elementId);
-    if (!element) return;
+    if (!element) {
+      // 🔄 RÉESSAYER jusqu'à 10 fois si l'élément n'existe pas encore
+      if (retryCount < 10) {
+        setTimeout(() => this.startBlinking(elementId, retryCount + 1), 200);
+      } else {
+        console.warn(`Élément ${elementId} introuvable après 10 tentatives`);
+      }
+      return;
+    }
     
     // 🆕 TROUVER LA LIGNE ENTIÈRE pour clignotement complet
     const row = element.closest('tr');
@@ -766,6 +774,8 @@ class ProductionDashboard {
     if (row) {
       row.classList.add('row-blinking-unjustified');
     }
+    
+    console.log(`✅ Clignotement démarré pour ${elementId}`);
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
@@ -2138,7 +2148,7 @@ class ProductionDashboard {
       
       // 🚨 Démarrer le clignotement si pas justifié
       if (!isJustified) {
-        setTimeout(() => this.startBlinking(elementId), 100);
+        setTimeout(() => this.startBlinking(elementId), 500);
       }
       
       return `
@@ -2167,7 +2177,7 @@ class ProductionDashboard {
       
       // 🚨 Démarrer le clignotement si pas justifié
       if (!isJustified) {
-        setTimeout(() => this.startBlinking(elementId), 100);
+        setTimeout(() => this.startBlinking(elementId), 500);
       }
       
       return `
@@ -2196,7 +2206,7 @@ class ProductionDashboard {
       
       // 🚨 Démarrer le clignotement si pas justifié
       if (!isJustified) {
-        setTimeout(() => this.startBlinking(elementId), 100);
+        setTimeout(() => this.startBlinking(elementId), 500);
       }
       
       return `
