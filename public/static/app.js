@@ -1416,113 +1416,256 @@ class ProductionDashboard {
     alert('Configuration des équipes et pauses - À implémenter selon vos besoins spécifiques');
   }
   
-  // === SYSTÈME DE CHAT DIAGNOSTIC ===
+  // === DIAGNOSTIC RAPIDE - SOLUTIONS INSTANTANÉES ===
   
   openChat(id, hour, team) {
-    this.currentChatId = id;
-    this.currentChatHour = hour;
-    this.currentChatTeam = team;
+    this.currentDiagnosticId = id;
+    this.currentDiagnosticHour = hour;
+    this.currentDiagnosticTeam = team;
     
-    // Initialiser le chat
-    document.getElementById('chatHour').textContent = hour;
-    this.clearChat();
+    // Afficher diagnostic rapide
+    document.getElementById('diagnosticHour').textContent = hour;
+    
+    // Analyser immédiatement le problème
+    const solutions = this.getInstantSolution(id, hour, team);
+    document.getElementById('diagnosticContent').innerHTML = solutions;
     
     // Afficher le modal
-    const chatModal = document.getElementById('chatModal');
-    if (chatModal) {
-      chatModal.classList.remove('hidden');
+    const modal = document.getElementById('quickDiagnosticModal');
+    if (modal) {
+      modal.classList.remove('hidden');
     }
     
     // Configurer les événements
-    this.setupChatEventListeners();
-    
-    // Message de bienvenue
-    this.addChatMessage('assistant', 
-      `🤖 Bonjour ! Je vais vous aider à diagnostiquer l'arrêt de production de ${hour}.\n\n` +
-      `Pour commencer, pouvez-vous me décrire :\n` +
-      `• Que faisiez-vous au moment de l'arrêt ?\n` +
-      `• Avez-vous entendu des bruits anormaux ?\n` +
-      `• Y a-t-il des voyants d'alerte allumés ?`
-    );
-    
-    // Focus sur l'input
-    setTimeout(() => {
-      document.getElementById('chatInput')?.focus();
-    }, 100);
+    this.setupQuickDiagnosticListeners();
   }
   
-  setupChatEventListeners() {
+  // NOUVEAU: Solutions instantanées selon problème détecté
+  getInstantSolution(id, hour, team) {
+    // Analyser les données actuelles
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    const production = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+    const comment = (row?.querySelector('[data-field="operator_comment"]')?.value || '').toLowerCase();
+    const downtime = this.calculateDowntime(production);
+    
+    // Détection automatique du problème
+    let problemType = 'unknown';
+    let solution = '';
+    let urgency = 'normal';
+    
+    // ANALYSE INTELLIGENTE RAPIDE
+    if (downtime > 30) {
+      urgency = 'high';
+      if (comment.includes('bec') || comment.includes('bouché') || comment.includes('buse')) {
+        problemType = 'clogging';
+        solution = `
+          <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-4">
+            <h4 class="font-bold text-red-800">🚨 BOUCHAGE DÉTECTÉ</h4>
+            <p class="text-red-700">Arrêt critique: ${Math.round(downtime)} minutes</p>
+          </div>
+          <div class="space-y-3">
+            <div class="bg-white border rounded p-3">
+              <h5 class="font-semibold text-green-600">✅ SOLUTION IMMÉDIATE:</h5>
+              <ol class="list-decimal list-inside text-sm mt-2 space-y-1">
+                <li>ARRÊTER la ligne immédiatement</li>
+                <li>DÉMONTER le bec/buse bouché</li>
+                <li>NETTOYER avec solvant approprié</li>
+                <li>VÉRIFIER l'étanchéité</li>
+                <li>REMONTER et tester</li>
+              </ol>
+            </div>
+            <div class="bg-yellow-50 border rounded p-3">
+              <h5 class="font-semibold text-orange-600">⚠️ PRÉVENTION:</h5>
+              <p class="text-sm">Contrôle quotidien buses + nettoyage préventif</p>
+            </div>
+          </div>
+        `;
+      } else if (comment.includes('matière') || comment.includes('stock') || comment.includes('attente')) {
+        problemType = 'supply';
+        solution = `
+          <div class="bg-orange-50 border-l-4 border-orange-500 p-4 mb-4">
+            <h4 class="font-bold text-orange-800">📦 PROBLÈME D'APPROVISIONNEMENT</h4>
+            <p class="text-orange-700">Arrêt: ${Math.round(downtime)} minutes</p>
+          </div>
+          <div class="space-y-3">
+            <div class="bg-white border rounded p-3">
+              <h5 class="font-semibold text-green-600">✅ ACTIONS IMMÉDIATES:</h5>
+              <ol class="list-decimal list-inside text-sm mt-2 space-y-1">
+                <li>CONTACTER magasinier (Poste 2222)</li>
+                <li>VÉRIFIER stock tampon</li>
+                <li>PRÉPARER ligne pour redémarrage</li>
+                <li>ANTICIPER prochaine livraison</li>
+              </ol>
+            </div>
+          </div>
+        `;
+      } else if (comment.includes('panne') || comment.includes('défaut') || comment.includes('cassé')) {
+        problemType = 'breakdown';
+        solution = `
+          <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-4">
+            <h4 class="font-bold text-red-800">🔧 PANNE ÉQUIPEMENT</h4>
+            <p class="text-red-700">Arrêt critique: ${Math.round(downtime)} minutes</p>
+          </div>
+          <div class="space-y-3">
+            <div class="bg-white border rounded p-3">
+              <h5 class="font-semibold text-green-600">✅ PROCÉDURE D'URGENCE:</h5>
+              <ol class="list-decimal list-inside text-sm mt-2 space-y-1">
+                <li>SÉCURISER la zone (arrêt d'urgence)</li>
+                <li>APPELER maintenance (Poste 2345)</li>
+                <li>NE PAS redémarrer avant diagnostic</li>
+                <li>PRÉPARER pièces de rechange si connues</li>
+              </ol>
+            </div>
+          </div>
+        `;
+      } else {
+        // Problème générique
+        solution = `
+          <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+            <h4 class="font-bold text-blue-800">🔍 DIAGNOSTIC REQUIS</h4>
+            <p class="text-blue-700">Arrêt: ${Math.round(downtime)} minutes</p>
+          </div>
+          <div class="space-y-3">
+            <div class="bg-white border rounded p-3">
+              <h5 class="font-semibold text-green-600">✅ VÉRIFICATIONS STANDARD:</h5>
+              <ol class="list-decimal list-inside text-sm mt-2 space-y-1">
+                <li>VÉRIFIER alimentation électrique</li>
+                <li>CONTRÔLER pression air/eau</li>
+                <li>EXAMINER voyants d'alerte</li>
+                <li>TESTER redémarrage simple</li>
+              </ol>
+            </div>
+          </div>
+        `;
+      }
+    } else if (downtime > 10) {
+      // Arrêt mineur
+      solution = `
+        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mb-4">
+          <h4 class="font-bold text-yellow-800">⚠️ ARRÊT MINEUR</h4>
+          <p class="text-yellow-700">Durée: ${Math.round(downtime)} minutes</p>
+        </div>
+        <div class="space-y-3">
+          <div class="bg-white border rounded p-3">
+            <h5 class="font-semibold text-green-600">✅ ACTIONS RAPIDES:</h5>
+            <ol class="list-decimal list-inside text-sm mt-2 space-y-1">
+              <li>REDÉMARRER la ligne</li>
+              <li>SURVEILLER production 5 min</li>
+              <li>NOTER l'heure de reprise</li>
+              <li>SIGNALER si récurrent</li>
+            </ol>
+          </div>
+        </div>
+      `;
+    } else {
+      // Production normale
+      solution = `
+        <div class="bg-green-50 border-l-4 border-green-500 p-4 mb-4">
+          <h4 class="font-bold text-green-800">✅ PRODUCTION NORMALE</h4>
+          <p class="text-green-700">Performance OK</p>
+        </div>
+        <div class="bg-white border rounded p-3">
+          <p class="text-sm text-gray-600">Aucune action requise. Continuez la production.</p>
+        </div>
+      `;
+    }
+    
+    return solution;
+  }
+  
+  setupQuickDiagnosticListeners() {
     // Éviter les doubles événements
-    if (this.chatListenersSetup) return;
-    this.chatListenersSetup = true;
+    if (this.diagnosticListenersSetup) return;
+    this.diagnosticListenersSetup = true;
     
     // Bouton fermer
-    document.getElementById('closeChatModal')?.addEventListener('click', () => {
-      this.closeChat();
+    document.getElementById('closeDiagnosticModal')?.addEventListener('click', () => {
+      this.closeDiagnostic();
     });
     
-    // Bouton envoyer
-    document.getElementById('sendChatMessage')?.addEventListener('click', () => {
-      this.sendMessage();
+    // Bouton "Problème Résolu"
+    document.getElementById('solutionAppliedBtn')?.addEventListener('click', () => {
+      this.markResolved();
     });
     
-    // Entrée sur le champ de saisie
-    const chatInput = document.getElementById('chatInput');
-    chatInput?.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        this.sendMessage();
-      }
-    });
-    
-    // Compteur de caractères
-    chatInput?.addEventListener('input', (e) => {
-      const count = e.target.value.length;
-      document.getElementById('chatCharCount').textContent = count;
-      
-      if (count > 450) {
-        document.getElementById('chatCharCount').style.color = 'red';
-      } else {
-        document.getElementById('chatCharCount').style.color = '';
-      }
-    });
-    
-    // Bouton suggestions
-    document.getElementById('chatSuggestButton')?.addEventListener('click', () => {
-      this.generateChatSuggestions();
-    });
-    
-    // Bouton vider chat
-    document.getElementById('chatClearButton')?.addEventListener('click', () => {
-      if (confirm('Voulez-vous vraiment vider la conversation ?')) {
-        this.clearChat();
-        this.addChatMessage('assistant', 'Conversation effacée. Comment puis-je vous aider ?');
-      }
+    // Bouton "Besoin d'Aide"
+    document.getElementById('needHelpBtn')?.addEventListener('click', () => {
+      this.showExtraHelp();
     });
     
     // Fermer au clic sur le fond
-    document.getElementById('chatModal')?.addEventListener('click', (e) => {
-      if (e.target.id === 'chatModal') {
-        this.closeChat();
+    document.getElementById('quickDiagnosticModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'quickDiagnosticModal') {
+        this.closeDiagnostic();
       }
     });
   }
   
-  sendMessage() {
-    const chatInput = document.getElementById('chatInput');
-    const message = chatInput?.value?.trim();
+  // NOUVEAU: Marquer problème comme résolu (RAPIDE)
+  markResolved() {
+    // Mise à jour immédiate du commentaire
+    const row = document.querySelector(`tr[data-hour="${this.currentDiagnosticHour}"][data-team="${this.currentDiagnosticTeam}"]`);
+    const commentInput = row?.querySelector('[data-field="operator_comment"]');
+    if (commentInput && !commentInput.value.includes('RÉSOLU')) {
+      commentInput.value = (commentInput.value + ' - RÉSOLU').trim();
+      // Sauvegarder automatiquement
+      this.saveRowData(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
+    }
     
-    if (!message) return;
-    
-    // Ajouter le message de l'utilisateur
-    this.addChatMessage('user', message);
-    
-    // Vider l'input
-    chatInput.value = '';
-    document.getElementById('chatCharCount').textContent = '0';
-    
-    // Générer une réponse intelligente
-    this.generateChatResponse(message);
+    // Notification de succès
+    this.showSuccessNotification('✅ Problème marqué comme résolu');
+    this.closeDiagnostic();
   }
+  
+  // NOUVEAU: Afficher aide supplémentaire
+  showExtraHelp() {
+    document.getElementById('extraHelpSection').classList.remove('hidden');
+    // Cacher le bouton pour éviter les clics multiples
+    document.getElementById('needHelpBtn').style.display = 'none';
+  }
+  
+  // NOUVEAU: Fermer diagnostic
+  closeDiagnostic() {
+    const modal = document.getElementById('quickDiagnosticModal');
+    if (modal) {
+      modal.classList.add('hidden');
+    }
+    // Réinitialiser
+    document.getElementById('extraHelpSection').classList.add('hidden');
+    document.getElementById('needHelpBtn').style.display = 'block';
+    this.currentDiagnosticId = null;
+    this.currentDiagnosticHour = null;
+    this.currentDiagnosticTeam = null;
+  }
+  
+  // NOUVEAU: Notification de succès
+  showSuccessNotification(message) {
+    const notification = document.createElement('div');
+    notification.className = 'fixed top-20 right-4 bg-green-500 text-white p-4 rounded-lg shadow-lg z-50 transform transition-all duration-300';
+    notification.innerHTML = `
+      <div class="flex items-center gap-2">
+        <i class="fas fa-check-circle"></i>
+        <span>${message}</span>
+      </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Animation d'entrée
+    setTimeout(() => {
+      notification.style.transform = 'translateX(0)';
+    }, 10);
+    
+    // Suppression automatique après 3 secondes
+    setTimeout(() => {
+      notification.style.transform = 'translateX(100%)';
+      setTimeout(() => {
+        document.body.removeChild(notification);
+      }, 300);
+    }, 3000);
+  }
+  
+  // === FIN MODULE DIAGNOSTIC RAPIDE ===
   
   addChatMessage(sender, message) {
     const messagesList = document.getElementById('chatMessagesList');

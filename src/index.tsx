@@ -231,61 +231,61 @@ app.get('/', (c) => {
           </div>
         </div>
 
-        {/* Modal de Chat Diagnostic */}
-        <div id="chatModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        {/* DIAGNOSTIC RAPIDE - SOLUTIONS INSTANTANÉES */}
+        <div id="quickDiagnosticModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
           <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg max-w-2xl w-full max-h-[80vh] flex flex-col">
-              {/* En-tête du chat */}
-              <div class="p-4 border-b bg-blue-50">
+            <div class="bg-white rounded-lg max-w-lg w-full">
+              {/* En-tête */}
+              <div class="p-4 border-b bg-gradient-to-r from-red-500 to-orange-500 text-white">
                 <div class="flex items-center justify-between">
-                  <h3 class="text-lg font-semibold text-blue-800 flex items-center gap-2">
-                    <i class="fas fa-robot text-blue-600"></i>
-                    Chat Diagnostic - <span id="chatHour">--:--</span>
+                  <h3 class="text-lg font-semibold flex items-center gap-2">
+                    <i class="fas fa-tools"></i>
+                    Diagnostic Rapide - <span id="diagnosticHour">--:--</span>
                   </h3>
-                  <button id="closeChatModal" class="text-gray-400 hover:text-gray-600 p-1">
+                  <button id="closeDiagnosticModal" class="text-white hover:text-gray-200 p-1">
                     <i class="fas fa-times"></i>
                   </button>
                 </div>
-                <p class="text-sm text-blue-600 mt-1">Assistant IA pour diagnostic d'arrêt de production</p>
+                <p class="text-sm mt-1 opacity-90">Solutions immédiates en 30 secondes max</p>
               </div>
               
-              {/* Zone de messages */}
-              <div id="chatMessages" class="flex-1 p-4 overflow-y-auto bg-gray-50 min-h-[300px] max-h-[400px]">
-                <div class="space-y-3" id="chatMessagesList">
-                  {/* Messages seront ajoutés ici via JavaScript */}
+              {/* Solutions instantanées */}
+              <div class="p-6">
+                <div id="diagnosticContent">
+                  {/* Contenu généré dynamiquement */}
                 </div>
-              </div>
-              
-              {/* Zone de saisie */}
-              <div class="p-4 border-t bg-white">
-                <div class="flex gap-2">
-                  <input type="text" 
-                         id="chatInput" 
-                         class="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" 
-                         placeholder="Décrivez le problème ou répondez aux questions..."
-                         maxlength="500" />
-                  <button id="sendChatMessage" 
-                          class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 flex items-center gap-2">
-                    <i class="fas fa-paper-plane"></i>
-                    <span class="hidden sm:inline">Envoyer</span>
+                
+                {/* Boutons d'action rapide */}
+                <div class="flex gap-3 mt-6">
+                  <button id="solutionAppliedBtn" 
+                          class="flex-1 bg-green-500 text-white py-3 px-4 rounded-lg hover:bg-green-600 font-semibold">
+                    <i class="fas fa-check mr-2"></i>
+                    Problème Résolu
+                  </button>
+                  <button id="needHelpBtn" 
+                          class="flex-1 bg-orange-500 text-white py-3 px-4 rounded-lg hover:bg-orange-600 font-semibold">
+                    <i class="fas fa-question mr-2"></i>
+                    Besoin d'Aide
                   </button>
                 </div>
-                <div class="flex justify-between items-center mt-2">
-                  <div class="flex gap-2">
-                    <button id="chatSuggestButton" 
-                            class="text-xs bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600">
-                      <i class="fas fa-lightbulb mr-1"></i>
-                      Générer Suggestions
+                
+                {/* Zone d'aide supplémentaire (cachée par défaut) */}
+                <div id="extraHelpSection" class="hidden mt-4 p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded">
+                  <h4 class="font-semibold text-yellow-800 mb-2">
+                    <i class="fas fa-phone mr-1"></i>
+                    Contacter l'équipe technique
+                  </h4>
+                  <div class="space-y-2">
+                    <button class="w-full text-left p-2 bg-white border rounded hover:bg-gray-50">
+                      📞 Maintenance: Poste 2345
                     </button>
-                    <button id="chatClearButton" 
-                            class="text-xs bg-gray-500 text-white px-3 py-1 rounded hover:bg-gray-600">
-                      <i class="fas fa-trash mr-1"></i>
-                      Vider Chat
+                    <button class="w-full text-left p-2 bg-white border rounded hover:bg-gray-50">
+                      👨‍🔧 Responsable Production: Poste 1234
+                    </button>
+                    <button class="w-full text-left p-2 bg-white border rounded hover:bg-gray-50">
+                      🚨 Urgence: Poste 9999
                     </button>
                   </div>
-                  <span class="text-xs text-gray-500">
-                    <span id="chatCharCount">0</span>/500
-                  </span>
                 </div>
               </div>
             </div>
