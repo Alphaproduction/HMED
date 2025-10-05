@@ -421,8 +421,8 @@ class ProductionDashboard {
     row.dataset.hour = data.hour;
     row.dataset.team = data.team_number;
     
-    const downtime = this.calculateDowntime(data.quantity_produced || 0);
     const isBreakTime = this.isBreakTime(data.hour);
+    const downtime = this.calculateDowntime(data.quantity_produced || 0, data.hour);
     
     // 🚦 NOUVEAU: Calcul du statut temporel avec conformité pour case horaire dynamique
     const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
@@ -534,8 +534,8 @@ class ProductionDashboard {
     row.dataset.hour = data.hour;
     row.dataset.team = data.team_number;
     
-    const downtime = this.calculateDowntime(data.quantity_produced || 0);
     const isBreakTime = this.isBreakTime(data.hour);
+    const downtime = this.calculateDowntime(data.quantity_produced || 0, data.hour);
     
     // Calcul du statut temporel avec conformité pour case horaire dynamique
     const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
@@ -614,9 +614,14 @@ class ProductionDashboard {
     return row;
   }
   
-  calculateDowntime(quantityProduced) {
+  calculateDowntime(quantityProduced, hour = null) {
     const theoreticalRate = 40; // produits par minute
-    const expectedProduction = 60 * theoreticalRate; // production attendue par heure
+    
+    // 🆕 GESTION PAUSES: 30 min de production effective seulement
+    const isBreakHour = hour && this.isBreakTime(hour);
+    const productionMinutes = isBreakHour ? 30 : 60; // 30 min si pause, 60 min sinon
+    
+    const expectedProduction = productionMinutes * theoreticalRate;
     return Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
   }
   
@@ -1052,7 +1057,8 @@ class ProductionDashboard {
     }
     
     // Mise à jour temps d'arrêt
-    const downtime = this.calculateDowntime(quantityProduced);
+    const hour = row.dataset.hour;
+    const downtime = this.calculateDowntime(quantityProduced, hour);
     const downtimeDisplay = row.querySelector('.font-medium.text-orange-600');
     if (downtimeDisplay) {
       downtimeDisplay.innerHTML = `${Math.round(downtime)} min`;
@@ -1067,7 +1073,7 @@ class ProductionDashboard {
   updateKPIs(data) {
     const totalProduced = data.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
     const totalCompliant = data.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
-    const totalDowntime = data.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0), 0);
+    const totalDowntime = data.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour), 0);
     
     const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     const theoreticalTotal = data.length * 60 * 40; // 40 produits/min * 60 min/heure
@@ -1102,7 +1108,7 @@ class ProductionDashboard {
   updateSingleTeamStats(teamData, teamNumber) {
     const totalProduced = teamData.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
     const totalCompliant = teamData.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
-    const totalDowntime = teamData.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0), 0);
+    const totalDowntime = teamData.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour), 0);
     
     const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     const theoreticalTotal = teamData.length * 60 * 40; // 40 produits/min * 60 min/heure
@@ -1357,8 +1363,8 @@ class ProductionDashboard {
     }
     
     // 🚦 NOUVEAU: Calcul et mise à jour du temps d'arrêt intelligent
-    const downtime = this.calculateDowntime(produced);
     const isBreakTime = this.isBreakTime(hour);
+    const downtime = this.calculateDowntime(produced, hour);
     
     // Trouver la cellule de temps d'arrêt (5ème td)
     const cells = row.querySelectorAll('td');
@@ -6806,6 +6812,205 @@ function showQuickMessage(message, type = 'info') {
     setTimeout(() => messageDiv.remove(), 300);
   }, 3000);
 }
+
+// 🆕 SYSTÈME DE TABLEAU DÉTACHÉ
+class DetachedTableManager {
+  constructor() {
+    this.isDetached = false;
+    this.isMinimized = false;
+    this.setupEventListeners();
+    this.makeDraggable();
+  }
+  
+  setupEventListeners() {
+    // Bouton ouvrir tableau détaché
+    document.getElementById('detachTableBtn')?.addEventListener('click', () => {
+      this.openDetachedTable();
+    });
+    
+    // Bouton fermer tableau détaché
+    document.getElementById('closeDetachedTableBtn')?.addEventListener('click', () => {
+      this.closeDetachedTable();
+    });
+    
+    // Bouton réduire tableau
+    document.getElementById('minimizeTableBtn')?.addEventListener('click', () => {
+      this.minimizeTable();
+    });
+    
+    // Bouton restaurer depuis réduit
+    document.getElementById('restoreTableBtn')?.addEventListener('click', () => {
+      this.restoreTable();
+    });
+    
+    // Bouton fermer fenêtre réduite
+    document.getElementById('closeMinimizedTableBtn')?.addEventListener('click', () => {
+      this.closeMinimizedWindow();
+    });
+  }
+  
+  openDetachedTable() {
+    const modal = document.getElementById('detachedTableModal');
+    const content = document.getElementById('detachedTableContent');
+    const originalTable = document.querySelector('.modern-table-wrapper');
+    
+    if (!modal || !content || !originalTable) return;
+    
+    // Cloner le tableau
+    const tableClone = originalTable.cloneNode(true);
+    content.innerHTML = '';
+    content.appendChild(tableClone);
+    
+    // Réattacher les événements sur le clone
+    this.reattachEvents(tableClone);
+    
+    // Afficher la modale
+    modal.classList.remove('hidden');
+    this.isDetached = true;
+    
+    // Masquer le tableau original
+    originalTable.style.display = 'none';
+    
+    // Changer le texte du bouton
+    const btn = document.getElementById('detachTableBtn');
+    if (btn) {
+      btn.innerHTML = '<i class="fas fa-compress-alt"></i> Fermer Tableau';
+    }
+  }
+  
+  closeDetachedTable() {
+    const modal = document.getElementById('detachedTableModal');
+    const originalTable = document.querySelector('.modern-table-wrapper');
+    
+    if (!modal || !originalTable) return;
+    
+    modal.classList.add('hidden');
+    originalTable.style.display = 'block';
+    this.isDetached = false;
+    
+    // Restaurer le texte du bouton
+    const btn = document.getElementById('detachTableBtn');
+    if (btn) {
+      btn.innerHTML = '<i class="fas fa-external-link-alt"></i> Ouvrir Tableau';
+    }
+  }
+  
+  minimizeTable() {
+    const modal = document.getElementById('detachedTableModal');
+    const minimized = document.getElementById('minimizedTableWindow');
+    
+    if (!modal || !minimized) return;
+    
+    modal.classList.add('hidden');
+    minimized.classList.remove('hidden');
+    this.isMinimized = true;
+  }
+  
+  restoreTable() {
+    const modal = document.getElementById('detachedTableModal');
+    const minimized = document.getElementById('minimizedTableWindow');
+    
+    if (!modal || !minimized) return;
+    
+    minimized.classList.add('hidden');
+    modal.classList.remove('hidden');
+    this.isMinimized = false;
+  }
+  
+  closeMinimizedWindow() {
+    const minimized = document.getElementById('minimizedTableWindow');
+    const originalTable = document.querySelector('.modern-table-wrapper');
+    
+    if (!minimized || !originalTable) return;
+    
+    minimized.classList.add('hidden');
+    originalTable.style.display = 'block';
+    this.isDetached = false;
+    this.isMinimized = false;
+    
+    // Restaurer le texte du bouton
+    const btn = document.getElementById('detachTableBtn');
+    if (btn) {
+      btn.innerHTML = '<i class="fas fa-external-link-alt"></i> Ouvrir Tableau';
+    }
+  }
+  
+  reattachEvents(tableClone) {
+    // Réattacher les événements sur les inputs du clone
+    const inputs = tableClone.querySelectorAll('input');
+    inputs.forEach(input => {
+      input.addEventListener('input', (e) => {
+        // Synchroniser avec le tableau original
+        const field = e.target.dataset.field;
+        const hour = e.target.closest('tr')?.dataset.hour;
+        const team = e.target.closest('tr')?.dataset.team;
+        
+        if (field && hour && team) {
+          const originalInput = document.querySelector(
+            `.modern-table-wrapper tr[data-hour="${hour}"][data-team="${team}"] input[data-field="${field}"]`
+          );
+          if (originalInput) {
+            originalInput.value = e.target.value;
+            originalInput.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+      });
+    });
+    
+    // Réattacher les événements des boutons
+    const buttons = tableClone.querySelectorAll('button');
+    buttons.forEach(button => {
+      const onclick = button.getAttribute('onclick');
+      if (onclick) {
+        button.addEventListener('click', () => {
+          eval(onclick);
+        });
+      }
+    });
+  }
+  
+  makeDraggable() {
+    const header = document.getElementById('minimizedTableHeader');
+    const window = document.getElementById('minimizedTableWindow');
+    
+    if (!header || !window) return;
+    
+    let isDragging = false;
+    let currentX, currentY, initialX, initialY;
+    
+    header.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      initialX = e.clientX - window.offsetLeft;
+      initialY = e.clientY - window.offsetTop;
+      header.style.cursor = 'grabbing';
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      
+      e.preventDefault();
+      currentX = e.clientX - initialX;
+      currentY = e.clientY - initialY;
+      
+      window.style.left = `${currentX}px`;
+      window.style.top = `${currentY}px`;
+      window.style.bottom = 'auto';
+      window.style.right = 'auto';
+    });
+    
+    document.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        header.style.cursor = 'move';
+      }
+    });
+  }
+}
+
+// Initialiser le gestionnaire de tableau détaché
+document.addEventListener('DOMContentLoaded', () => {
+  window.detachedTableManager = new DetachedTableManager();
+});
 
 // Fonctions de test disponibles dans la console
 window.testTimeProgress = (hour, minute) => dashboard?.debugTimeProgress(hour, minute);

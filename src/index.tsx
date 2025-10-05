@@ -62,6 +62,10 @@ app.get('/', (c) => {
                   <i class="fas fa-cog"></i>
                   Configuration
                 </button>
+                <button id="detachTableBtn" class="bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 flex items-center gap-2">
+                  <i class="fas fa-external-link-alt"></i>
+                  Ouvrir Tableau
+                </button>
               </div>
             </div>
 
@@ -394,6 +398,52 @@ app.get('/', (c) => {
               </div>
               
             </div>
+          </div>
+        </div>
+
+        {/* Modal Tableau Détaché */}
+        <div id="detachedTableModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full h-[90vh] max-w-[95vw] flex flex-col">
+              <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-blue-500 text-white flex items-center justify-between">
+                <h3 class="text-lg font-semibold flex items-center gap-2">
+                  <i class="fas fa-table"></i>
+                  Tableau de Production - Vue Détachée
+                </h3>
+                <div class="flex items-center gap-2">
+                  <button id="minimizeTableBtn" class="text-white hover:text-gray-200 p-2" title="Réduire">
+                    <i class="fas fa-window-minimize"></i>
+                  </button>
+                  <button id="closeDetachedTableBtn" class="text-white hover:text-gray-200 p-2" title="Fermer">
+                    <i class="fas fa-times text-xl"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="flex-1 overflow-auto p-4" id="detachedTableContent">
+                {/* Le contenu du tableau sera cloné ici */}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Mini fenêtre réduite */}
+        <div id="minimizedTableWindow" class="fixed bottom-4 right-4 bg-white rounded-lg shadow-2xl hidden z-50" style="width: 300px;">
+          <div class="p-3 bg-gradient-to-r from-purple-500 to-blue-500 text-white flex items-center justify-between rounded-t-lg cursor-move" id="minimizedTableHeader">
+            <span class="text-sm font-semibold flex items-center gap-2">
+              <i class="fas fa-table"></i>
+              Tableau de Production
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="restoreTableBtn" class="text-white hover:text-gray-200" title="Restaurer">
+                <i class="fas fa-window-restore"></i>
+              </button>
+              <button id="closeMinimizedTableBtn" class="text-white hover:text-gray-200" title="Fermer">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+          </div>
+          <div class="p-3 text-sm text-gray-600">
+            Tableau masqué. Cliquez sur <i class="fas fa-window-restore"></i> pour restaurer.
           </div>
         </div>
 
