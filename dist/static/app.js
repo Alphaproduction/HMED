@@ -1422,36 +1422,336 @@ class ProductionDashboard {
     this.currentDiagnosticId = id;
     this.currentDiagnosticHour = hour;
     this.currentDiagnosticTeam = team;
+    this.currentMode = 'quick'; // quick ou chat
+    this.chatHistory = [];
     
-    // Afficher diagnostic rapide
+    // Initialiser l'interface
     document.getElementById('diagnosticHour').textContent = hour;
     
-    // Analyser immédiatement le problème
-    const solutions = this.getInstantSolution(id, hour, team);
-    document.getElementById('diagnosticContent').innerHTML = solutions;
+    // Analyser le problème et déterminer le mode initial
+    const problemAnalysis = this.analyzeInitialProblem(id, hour, team);
+    
+    if (problemAnalysis.canQuickSolve) {
+      // Mode diagnostic rapide
+      this.showQuickMode(problemAnalysis);
+    } else {
+      // Mode dialogue intelligent requis
+      this.showChatMode(problemAnalysis);
+    }
     
     // Afficher le modal
-    const modal = document.getElementById('quickDiagnosticModal');
+    const modal = document.getElementById('smartDiagnosticModal');
     if (modal) {
       modal.classList.remove('hidden');
     }
     
     // Configurer les événements
-    this.setupQuickDiagnosticListeners();
+    this.setupSmartDiagnosticListeners();
+  }
+  
+  // NOUVEAU: Analyse intelligente pour déterminer si dialogue nécessaire
+  analyzeInitialProblem(id, hour, team) {
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    const production = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+    const comment = (row?.querySelector('[data-field="operator_comment"]')?.value || '').toLowerCase().trim();
+    const downtime = this.calculateDowntime(production);
+    
+    // Critères pour diagnostic rapide vs dialogue
+    const hasSpecificKeywords = comment.includes('bec') || comment.includes('bouché') || 
+                               comment.includes('matière') || comment.includes('stock') || 
+                               comment.includes('panne') || comment.includes('cassé');
+    
+    const hasEnoughInfo = comment.length > 5 && hasSpecificKeywords;
+    const isMinorIssue = downtime < 15;
+    const canQuickSolve = hasEnoughInfo || isMinorIssue;
+    
+    return {
+      canQuickSolve,
+      downtime,
+      comment,
+      production,
+      problemType: this.detectProblemType(comment, downtime),
+      needsInfo: !hasEnoughInfo && downtime > 15,
+      urgency: downtime > 30 ? 'high' : downtime > 15 ? 'medium' : 'low'
+    };
+  }
+  
+  // NOUVEAU: Détection du type de problème
+  detectProblemType(comment, downtime) {
+    if (comment.includes('bec') || comment.includes('bouché') || comment.includes('buse')) return 'clogging';
+    if (comment.includes('matière') || comment.includes('stock') || comment.includes('attente')) return 'supply';
+    if (comment.includes('panne') || comment.includes('défaut') || comment.includes('cassé')) return 'breakdown';
+    if (downtime > 30) return 'major_unknown';
+    if (downtime > 15) return 'minor_unknown';
+    return 'normal';
+  }
+  
+  // NOUVEAU: Afficher mode diagnostic rapide
+  showQuickMode(analysis) {
+    this.currentMode = 'quick';
+    
+    // Mettre à jour l'en-tête
+    document.getElementById('diagnosticTitle').textContent = 'Diagnostic Rapide';
+    document.getElementById('diagnosticSubtitle').textContent = 'Solutions immédiates disponibles';
+    document.getElementById('diagnosticHeader').className = 'p-4 border-b bg-gradient-to-r from-green-500 to-blue-500 text-white';
+    
+    // Afficher le mode rapide
+    document.getElementById('quickMode').classList.remove('hidden');
+    document.getElementById('chatMode').classList.add('hidden');
+    
+    // Générer les solutions
+    const solutions = this.getInstantSolution(analysis);
+    document.getElementById('quickDiagnosticContent').innerHTML = solutions;
+  }
+  
+  // NOUVEAU: Afficher mode dialogue intelligent
+  showChatMode(analysis) {
+    this.currentMode = 'chat';
+    
+    // Mettre à jour l'en-tête
+    document.getElementById('diagnosticTitle').textContent = 'Dialogue IA';
+    document.getElementById('diagnosticSubtitle').textContent = 'Questions ciblées pour solution pertinente';
+    document.getElementById('diagnosticHeader').className = 'p-4 border-b bg-gradient-to-r from-purple-500 to-blue-500 text-white';
+    
+    // Afficher le mode dialogue
+    document.getElementById('quickMode').classList.add('hidden');
+    document.getElementById('chatMode').classList.remove('hidden');
+    
+    // Démarrer la conversation intelligente
+    this.startIntelligentConversation(analysis);
+  }
+  
+  // NOUVEAU: Démarrer conversation intelligente selon contexte
+  startIntelligentConversation(analysis) {
+    this.clearChatMessages();
+    
+    let welcomeMessage = '';
+    let quickAnswers = [];
+    
+    if (analysis.urgency === 'high') {
+      welcomeMessage = `🚨 **ARRÊT CRITIQUE** détecté (${Math.round(analysis.downtime)} minutes)\n\n` +
+                      `Pour vous donner la solution la plus efficace, j'ai besoin de savoir :\n\n` +
+                      `**Que s'est-il passé exactement au moment de l'arrêt ?**`;
+      
+      quickAnswers = [
+        'Bruit anormal entendu',
+        'Machine s\'est arrêtée seule', 
+        'Voyant rouge allumé',
+        'Matière qui sort mal',
+        'Blocage mécanique'
+      ];
+    } else if (analysis.urgency === 'medium') {
+      welcomeMessage = `⚠️ **Arrêt modéré** détecté (${Math.round(analysis.downtime)} minutes)\n\n` +
+                      `Pour identifier la cause rapidement :\n\n` +
+                      `**Pouvez-vous me dire ce qui vous a fait arrêter la production ?**`;
+      
+      quickAnswers = [
+        'Qualité produit douteuse',
+        'Réglage nécessaire',
+        'Nettoyage/maintenance',
+        'Changement de série',
+        'Autre problème'
+      ];
+    } else {
+      welcomeMessage = `ℹ️ **Situation normale** (${Math.round(analysis.downtime)} minutes)\n\n` +
+                      `Pour m'assurer que tout va bien :\n\n` +
+                      `**Y a-t-il quelque chose de particulier à signaler ?**`;
+      
+      quickAnswers = [
+        'Tout va bien',
+        'Pause programmée',
+        'Test de qualité',
+        'Formation opérateur',
+        'Petit ajustement'
+      ];
+    }
+    
+    this.addChatMessage('assistant', welcomeMessage);
+    this.showQuickAnswers(quickAnswers);
+    
+    // Focus sur l'input si urgence élevée
+    if (analysis.urgency === 'high') {
+      setTimeout(() => document.getElementById('chatInput')?.focus(), 100);
+    }
   }
   
   // NOUVEAU: Solutions instantanées selon problème détecté
-  getInstantSolution(id, hour, team) {
-    // Analyser les données actuelles
-    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
-    const production = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
-    const comment = (row?.querySelector('[data-field="operator_comment"]')?.value || '').toLowerCase();
-    const downtime = this.calculateDowntime(production);
+  // NOUVEAU: Fonctions de dialogue intelligent
+  addChatMessage(sender, message) {
+    const messagesList = document.getElementById('chatMessagesList');
+    if (!messagesList) return;
     
-    // Détection automatique du problème
-    let problemType = 'unknown';
+    const isUser = sender === 'user';
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `flex ${isUser ? 'justify-end' : 'justify-start'} mb-3`;
+    
+    const timestamp = new Date().toLocaleTimeString('fr-FR', { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
+    
+    messageDiv.innerHTML = `
+      <div class="max-w-[80%] ${isUser ? 'bg-blue-500 text-white' : 'bg-white border'} rounded-lg p-3">
+        <div class="text-sm whitespace-pre-line">${this.formatMessage(message)}</div>
+        <div class="text-xs ${isUser ? 'text-blue-200' : 'text-gray-500'} mt-1">${timestamp}</div>
+      </div>
+    `;
+    
+    messagesList.appendChild(messageDiv);
+    
+    // Scroll vers le bas
+    const chatMessages = document.getElementById('chatMessages');
+    if (chatMessages) {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+    
+    // Stocker dans l'historique
+    this.chatHistory.push({ sender, message, timestamp });
+  }
+  
+  formatMessage(message) {
+    return message
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/^\• /gm, '• ')
+      .replace(/^(\d+\.)/gm, '<span class="font-semibold text-blue-600">$1</span>');
+  }
+  
+  showQuickAnswers(answers) {
+    const container = document.getElementById('quickAnswers');
+    if (!container) return;
+    
+    container.innerHTML = answers.map(answer => 
+      `<button class="quick-answer-btn text-sm px-3 py-1 border border-blue-300 rounded-full hover:bg-blue-50 hover:border-blue-500 transition-colors" 
+               onclick="dashboard.selectQuickAnswer('${answer.replace(/'/g, "\\'")}')">
+        ${answer}
+      </button>`
+    ).join('');
+  }
+  
+  selectQuickAnswer(answer) {
+    // Ajouter la réponse comme message utilisateur
+    this.addChatMessage('user', answer);
+    
+    // Générer réponse contextuelle
+    this.generateIntelligentResponse(answer);
+    
+    // Effacer l'input et les boutons rapides
+    document.getElementById('chatInput').value = '';
+    document.getElementById('quickAnswers').innerHTML = '';
+  }
+  
+  sendChatMessage() {
+    const chatInput = document.getElementById('chatInput');
+    const message = chatInput?.value?.trim();
+    
+    if (!message) return;
+    
+    // Ajouter le message utilisateur
+    this.addChatMessage('user', message);
+    
+    // Vider l'input
+    chatInput.value = '';
+    document.getElementById('chatCharCount').textContent = '0';
+    document.getElementById('quickAnswers').innerHTML = '';
+    
+    // Générer réponse intelligente
+    this.generateIntelligentResponse(message);
+  }
+  
+  generateIntelligentResponse(userMessage) {
+    // Indicateur de frappe
+    this.addChatMessage('assistant', '🤖 Analyse en cours...');
+    
+    setTimeout(() => {
+      // Supprimer indicateur
+      const messages = document.getElementById('chatMessagesList');
+      if (messages?.lastChild) {
+        messages.removeChild(messages.lastChild);
+      }
+      
+      // Analyser et répondre
+      const response = this.analyzeUserMessage(userMessage);
+      this.addChatMessage('assistant', response.message);
+      
+      if (response.quickAnswers) {
+        this.showQuickAnswers(response.quickAnswers);
+      }
+      
+      if (response.showSolution) {
+        this.showFinalSolution(response.solution);
+      }
+    }, 1000);
+  }
+  
+  analyzeUserMessage(message) {
+    const msgLower = message.toLowerCase();
+    const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
+    
+    // Analyse contextuelle intelligente
+    if (msgLower.includes('bruit') || msgLower.includes('son') || msgLower.includes('vibration')) {
+      return {
+        message: `🔧 **Problème de bruit détecté**\n\nPour préciser le diagnostic :\n\n**Le bruit vient-il de :**`,
+        quickAnswers: ['Moteur principal', 'Système pneumatique', 'Courroies/chaînes', 'Pompe', 'Autre zone'],
+        showSolution: false
+      };
+    }
+    
+    if (msgLower.includes('voyant') || msgLower.includes('rouge') || msgLower.includes('alarme')) {
+      return {
+        message: `🚨 **Alarme détectée**\n\n**Quel voyant/alarme est actif ?**`,
+        quickAnswers: ['Sécurité', 'Température', 'Pression', 'Bourrage', 'Maintenance'],
+        showSolution: false
+      };
+    }
+    
+    if (msgLower.includes('matière') || msgLower.includes('produit') || msgLower.includes('sort mal')) {
+      return {
+        message: `📦 **Problème de matière/produit**\n\n**SOLUTION IMMÉDIATE :**\n\n1. **VÉRIFIER** alimentation matière première\n2. **CONTRÔLER** réglages débit\n3. **NETTOYER** conduits si nécessaire\n4. **TESTER** redémarrage progressif\n\n**Cette solution résout-elle le problème ?**`,
+        quickAnswers: ['Oui, résolu', 'Partiellement', 'Non, toujours bloqué'],
+        showSolution: true,
+        solution: 'supply_flow'
+      };
+    }
+    
+    if (msgLower.includes('blocage') || msgLower.includes('coincé') || msgLower.includes('bloqué')) {
+      return {
+        message: `⚠️ **Blocage mécanique détecté**\n\n**PROCÉDURE SÉCURISÉE :**\n\n1. **ARRÊT D'URGENCE** immédiat\n2. **CONSIGNATION** électrique\n3. **LOCALISER** le blocage visuellement\n4. **APPELER** maintenance si doute\n\n**Pouvez-vous localiser le blocage ?**`,
+        quickAnswers: ['Oui, trouvé', 'Zone suspecte', 'Rien de visible', 'Besoin aide'],
+        showSolution: true,
+        solution: 'mechanical_jam'
+      };
+    }
+    
+    // Réponses génériques intelligentes
+    return {
+      message: `💡 **Merci pour ces informations**\n\nBasé sur vos explications, voici la **solution recommandée** :\n\n${this.generateContextualSolution(message, analysis)}`,
+      quickAnswers: ['Problème résolu', 'Besoin précisions', 'Autre problème'],
+      showSolution: true
+    };
+  }
+  
+  generateContextualSolution(userMessage, analysis) {
+    const urgency = analysis.urgency;
+    
+    if (urgency === 'high') {
+      return `**🚨 INTERVENTION URGENTE :**\n\n1. **SÉCURISER** immédiatement la zone\n2. **APPELER** maintenance (Poste 2345)\n3. **NE PAS** tenter de redémarrer\n4. **DOCUMENTER** l'incident\n\n**Temps estimé résolution : 15-30 min**`;
+    } else if (urgency === 'medium') {
+      return `**⚠️ ACTION CORRECTIVE :**\n\n1. **IDENTIFIER** la cause exacte\n2. **APPLIQUER** procédure standard\n3. **TESTER** redémarrage supervisé\n4. **SURVEILLER** 10 minutes\n\n**Temps estimé résolution : 5-15 min**`;
+    } else {
+      return `**✅ VÉRIFICATION STANDARD :**\n\n1. **CONTRÔLER** paramètres habituels\n2. **REDÉMARRER** normalement\n3. **NOTER** l'incident si récurrent\n\n**Temps estimé résolution : 2-5 min**`;
+    }
+  }
+  
+  clearChatMessages() {
+    const messagesList = document.getElementById('chatMessagesList');
+    if (messagesList) {
+      messagesList.innerHTML = '';
+    }
+  }
+  
+  getInstantSolution(analysis) {
+    const { problemType, downtime, comment, urgency } = analysis;
     let solution = '';
-    let urgency = 'normal';
     
     // ANALYSE INTELLIGENTE RAPIDE
     if (downtime > 30) {
@@ -1573,7 +1873,7 @@ class ProductionDashboard {
     return solution;
   }
   
-  setupQuickDiagnosticListeners() {
+  setupSmartDiagnosticListeners() {
     // Éviter les doubles événements
     if (this.diagnosticListenersSetup) return;
     this.diagnosticListenersSetup = true;
@@ -1588,17 +1888,53 @@ class ProductionDashboard {
       this.markResolved();
     });
     
-    // Bouton "Besoin d'Aide"
-    document.getElementById('needHelpBtn')?.addEventListener('click', () => {
-      this.showExtraHelp();
+    // Bouton "Expliquer le Problème" (passage en mode chat)
+    document.getElementById('needMoreInfoBtn')?.addEventListener('click', () => {
+      this.switchToChatMode();
+    });
+    
+    // Bouton "Retour diagnostic rapide"
+    document.getElementById('backToQuickMode')?.addEventListener('click', () => {
+      this.switchToQuickMode();
+    });
+    
+    // Chat - Bouton envoyer
+    document.getElementById('sendChatMessage')?.addEventListener('click', () => {
+      this.sendChatMessage();
+    });
+    
+    // Chat - Entrée
+    const chatInput = document.getElementById('chatInput');
+    chatInput?.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        this.sendChatMessage();
+      }
+    });
+    
+    // Compteur de caractères
+    chatInput?.addEventListener('input', (e) => {
+      const count = e.target.value.length;
+      document.getElementById('chatCharCount').textContent = count;
     });
     
     // Fermer au clic sur le fond
-    document.getElementById('quickDiagnosticModal')?.addEventListener('click', (e) => {
-      if (e.target.id === 'quickDiagnosticModal') {
+    document.getElementById('smartDiagnosticModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'smartDiagnosticModal') {
         this.closeDiagnostic();
       }
     });
+  }
+  
+  // NOUVEAU: Basculer vers mode chat
+  switchToChatMode() {
+    const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
+    this.showChatMode(analysis);
+  }
+  
+  // NOUVEAU: Basculer vers mode rapide
+  switchToQuickMode() {
+    const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
+    this.showQuickMode(analysis);
   }
   
   // NOUVEAU: Marquer problème comme résolu (RAPIDE)
@@ -1617,25 +1953,20 @@ class ProductionDashboard {
     this.closeDiagnostic();
   }
   
-  // NOUVEAU: Afficher aide supplémentaire
-  showExtraHelp() {
-    document.getElementById('extraHelpSection').classList.remove('hidden');
-    // Cacher le bouton pour éviter les clics multiples
-    document.getElementById('needHelpBtn').style.display = 'none';
-  }
-  
   // NOUVEAU: Fermer diagnostic
   closeDiagnostic() {
-    const modal = document.getElementById('quickDiagnosticModal');
+    const modal = document.getElementById('smartDiagnosticModal');
     if (modal) {
       modal.classList.add('hidden');
     }
     // Réinitialiser
-    document.getElementById('extraHelpSection').classList.add('hidden');
-    document.getElementById('needHelpBtn').style.display = 'block';
+    document.getElementById('emergencyHelp').classList.add('hidden');
+    this.clearChatMessages();
     this.currentDiagnosticId = null;
     this.currentDiagnosticHour = null;
     this.currentDiagnosticTeam = null;
+    this.currentMode = null;
+    this.chatHistory = [];
   }
   
   // NOUVEAU: Notification de succès
