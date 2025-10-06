@@ -1,5 +1,6 @@
 // ====================================================================
 // SYSTÈME IA UNIFIÉ - SOLUTIONS CONTEXTUELLES POUR PRODUCTION
+// MISE À JOUR: 2025-10-06 05:11 - BOUTONS JUSTIFICATION AJOUTÉS
 // ====================================================================
 
 // Application de Tableau de Production Cosmétique
@@ -942,6 +943,26 @@ class ProductionDashboard {
     document.getElementById('downtimeModalTitle').textContent = 
       `Justifier arrêt de ${downtime} minutes (${severity})`;
   }
+
+  // 🏭 NOUVEAU: Ouverture du modal de justification depuis une alerte
+  openDowntimeJustificationFromAlert(hour, team, downtime) {
+    // Déterminer la sévérité basée sur la durée
+    let severity = 'normal';
+    if (downtime > 30) {
+      severity = 'critique';
+    } else if (downtime > 15) {
+      severity = 'importante';
+    }
+    
+    // Utiliser la fonction existante
+    this.openDowntimeJustification(downtime, severity, hour, team);
+    
+    // Optionnel: Ajouter une indication visuelle que la justification vient d'une alerte
+    const modalTitle = document.getElementById('downtimeModalTitle');
+    if (modalTitle) {
+      modalTitle.textContent = `🚨 Justifier arrêt depuis alerte - ${hour} Équipe ${team} (${downtime}min)`;
+    }
+  }
   
   // 🏭 NOUVEAU: Sélection catégorie équipement - Ouvre modal séparé
   selectEquipmentCategory(categoryKey) {
@@ -1541,13 +1562,34 @@ class ProductionDashboard {
     }
   }
   
+  // 📈 NOUVEAU: Système de lissage des données pour éviter les oscillations
+  smoothData(data, factor = 0.7) {
+    if (!data || data.length <= 1) return data;
+    
+    const smoothed = [data[0]]; // Premier point inchangé
+    
+    for (let i = 1; i < data.length; i++) {
+      // Lissage exponentiel : nouvelle_valeur = facteur * ancienne + (1-facteur) * nouvelle
+      const smoothedValue = factor * smoothed[i-1] + (1 - factor) * data[i];
+      smoothed.push(Math.round(smoothedValue));
+    }
+    
+    return smoothed;
+  }
+
+  // 📈 OPTIMISÉ: Mise à jour intelligente du graphique sans oscillations
   updateChart(data) {
+    // Debouncing pour éviter les mises à jour trop fréquentes
+    if (this.chartUpdateInProgress) {
+      clearTimeout(this.chartUpdateTimeout);
+      this.chartUpdateTimeout = setTimeout(() => this.updateChart(data), 300);
+      return;
+    }
+    
     const ctx = document.getElementById('productionChart');
     if (!ctx) return;
     
-    if (this.chart) {
-      this.chart.destroy();
-    }
+    this.chartUpdateInProgress = true;
     
     // Vérifier si nous avons des données
     if (!data || data.length === 0) {
@@ -1562,13 +1604,18 @@ class ProductionDashboard {
           </div>
         </div>
       `;
+      this.chartUpdateInProgress = false;
       return;
     }
     
     const labels = data.map(d => d.hour);
-    const producedData = data.map(d => d.quantity_produced || 0);
-    const compliantData = data.map(d => d.quantity_compliant || 0);
+    const rawProducedData = data.map(d => d.quantity_produced || 0);
+    const rawCompliantData = data.map(d => d.quantity_compliant || 0);
     const theoreticalData = data.map(() => 2400); // 40 produits/min * 60 min
+    
+    // 🎯 ANTI-OSCILLATION: Appliquer le lissage des données
+    const producedData = this.smoothData(rawProducedData, 0.6);
+    const compliantData = this.smoothData(rawCompliantData, 0.6);
     
     // S'assurer que le canvas existe
     const container = ctx.parentElement;
@@ -1576,64 +1623,89 @@ class ProductionDashboard {
       container.innerHTML = '<canvas id="productionChart" class="absolute inset-0 w-full h-full"></canvas>';
     }
     
-    this.chart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: labels,
-        datasets: [
-          {
-            label: 'Production Réelle',
-            data: producedData,
-            borderColor: 'rgb(59, 130, 246)',
-            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-            tension: 0.4
-          },
-          {
-            label: 'Production Conforme',
-            data: compliantData,
-            borderColor: 'rgb(34, 197, 94)',
-            backgroundColor: 'rgba(34, 197, 94, 0.1)',
-            tension: 0.4
-          },
-          {
-            label: 'Objectif Théorique',
-            data: theoreticalData,
-            borderColor: 'rgb(156, 163, 175)',
-            backgroundColor: 'transparent',
-            borderDash: [5, 5],
-            tension: 0
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: {
-          intersect: false,
-          mode: 'index'
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            grid: {
-              color: 'rgba(156, 163, 175, 0.2)'
+    // 🚀 OPTIMISATION: Mise à jour intelligente du graphique
+    if (this.chart && this.chart.data) {
+      // Mise à jour des données existantes (plus fluide)
+      this.chart.data.labels = labels;
+      this.chart.data.datasets[0].data = producedData;
+      this.chart.data.datasets[1].data = compliantData;
+      this.chart.data.datasets[2].data = theoreticalData;
+      
+      // Animation fluide
+      this.chart.update('none'); // Pas d'animation pour éviter les oscillations
+    } else {
+      // Création initiale du graphique
+      if (this.chart) {
+        this.chart.destroy();
+      }
+      
+      this.chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Production Réelle',
+              data: producedData,
+              borderColor: 'rgb(59, 130, 246)',
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              tension: 0.3, // Réduit pour plus de stabilité
+              pointRadius: 4,
+              pointHoverRadius: 6
             },
-            title: {
-              display: true,
-              text: 'Quantité (unités)',
-              font: {
-                size: 14,
-                weight: 'bold'
-              },
-              color: '#374151'
+            {
+              label: 'Production Conforme',
+              data: compliantData,
+              borderColor: 'rgb(34, 197, 94)',
+              backgroundColor: 'rgba(34, 197, 94, 0.1)',
+              tension: 0.3,
+              pointRadius: 4,
+              pointHoverRadius: 6
             },
-            ticks: {
-              font: {
-                size: 12
-              },
-              color: '#6B7280'
+            {
+              label: 'Objectif Théorique',
+              data: theoreticalData,
+              borderColor: 'rgb(156, 163, 175)',
+              backgroundColor: 'transparent',
+              borderDash: [5, 5],
+              tension: 0,
+              pointRadius: 0
             }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 150, // Animation très courte pour éviter les oscillations
+            easing: 'easeOutQuart'
           },
+          interaction: {
+            intersect: false,
+            mode: 'index'
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(156, 163, 175, 0.2)'
+              },
+              title: {
+                display: true,
+                text: 'Quantité (unités)',
+                font: {
+                  size: 14,
+                  weight: 'bold'
+                },
+                color: '#374151'
+              },
+              ticks: {
+                font: {
+                  size: 12
+                },
+                color: '#6B7280'
+              }
+            },
           x: {
             grid: {
               color: 'rgba(156, 163, 175, 0.2)'
@@ -1654,6 +1726,7 @@ class ProductionDashboard {
               color: '#6B7280'
             }
           }
+        },
         },
         plugins: {
           legend: {
@@ -1713,8 +1786,13 @@ class ProductionDashboard {
             borderWidth: 3
           }
         }
-      }
-    });
+      });
+    }
+    
+    // Marquer la mise à jour comme terminée
+    setTimeout(() => {
+      this.chartUpdateInProgress = false;
+    }, 100);
   }
   
   // Nouvelle méthode pour actualiser le graphique en rechargeant les données
@@ -3821,7 +3899,11 @@ class ProductionDashboard {
           alerts.push({
             type: 'critical',
             icon: 'fas fa-exclamation-triangle',
-            message: `Arrêt non justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`
+            message: `Arrêt non justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
+            needsJustification: true,
+            hour: hour,
+            team: parseInt(team),
+            downtime: Math.round(downtime)
           });
         }
       }
@@ -3905,10 +3987,22 @@ class ProductionDashboard {
                         alert.type === 'warning' ? 'bg-yellow-50 border-yellow-400 text-yellow-800' :
                         'bg-red-50 border-red-400 text-red-800';
       
+      // Créer le bouton de justification si nécessaire
+      const justificationButton = alert.needsJustification ? `
+        <button 
+          onclick="dashboard.openDowntimeJustificationFromAlert('${alert.hour}', ${alert.team}, ${alert.downtime})"
+          class="ml-auto px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs rounded-md font-medium transition-colors duration-200 flex items-center gap-1"
+          title="Justifier cet arrêt">
+          <i class="fas fa-edit"></i>
+          Justifier
+        </button>
+      ` : '';
+      
       return `
         <div class="flex items-center space-x-3 p-3 ${colorClass} rounded-lg border-l-4">
           <i class="${alert.icon}"></i>
-          <span class="font-medium">${alert.message}</span>
+          <span class="font-medium flex-1">${alert.message}</span>
+          ${justificationButton}
         </div>
       `;
     }).join('');
@@ -6823,13 +6917,47 @@ class ProductionDashboard {
         totalCompliant += compliant;
         totalDowntime += downtime;
         
+        // Vérifier si l'arrêt est justifié
+        const team = parseInt(row.dataset.team);
+        const isJustified = this.isDowntimeJustified(hour, team);
+        
         // Analyser les problèmes
         if (downtime > 30 || comment.includes('panne') || comment.includes('arrêt') || comment.includes('critique')) {
           criticalIssues++;
-          currentIssues.push(`🚨 ${hour}: Arrêt critique (${Math.round(downtime)}min)`);
+          if (!isJustified && downtime >= 5) {
+            currentIssues.push({
+              type: 'critical',
+              hour: hour,
+              team: team,
+              downtime: Math.round(downtime),
+              message: `🚨 Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
+              needsJustification: true
+            });
+          } else {
+            currentIssues.push({
+              type: 'critical', 
+              message: `🚨 ${hour}: Arrêt critique (${Math.round(downtime)}min)`,
+              needsJustification: false
+            });
+          }
         } else if (downtime > 15 || comment.includes('problème') || comment.includes('lent')) {
           warningIssues++;
-          currentIssues.push(`⚠️ ${hour}: Attention requise (${Math.round(downtime)}min)`);
+          if (!isJustified && downtime >= 5) {
+            currentIssues.push({
+              type: 'warning',
+              hour: hour,
+              team: team, 
+              downtime: Math.round(downtime),
+              message: `⚠️ Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
+              needsJustification: true
+            });
+          } else {
+            currentIssues.push({
+              type: 'warning',
+              message: `⚠️ ${hour}: Attention requise (${Math.round(downtime)}min)`,
+              needsJustification: false
+            });
+          }
         } else if (downtime < 5 && (compliant / Math.max(produced, 1)) > 0.95) {
           optimalHours++;
         }
@@ -6915,8 +7043,10 @@ class ProductionDashboard {
         </h3>
         <div class="space-y-1 max-h-20 overflow-y-auto">
           ${currentIssues.length > 0 ? currentIssues.slice(0, 3).map(issue => `
-            <div class="text-xs p-1 bg-white rounded border">
-              ${issue}
+            <div class="text-xs p-1 bg-white rounded border ${issue.needsJustification ? 'cursor-pointer hover:bg-blue-50 border-orange-300' : ''}" 
+                 ${issue.needsJustification ? `onclick="dashboard.openDowntimeJustificationFromAlert('${issue.hour}', ${issue.team}, ${issue.downtime})"` : ''}>
+              ${issue.message}
+              ${issue.needsJustification ? '<i class="fas fa-hand-pointer ml-1 text-blue-500" title="Cliquer pour justifier"></i>' : ''}
             </div>
           `).join('') : `
             <div class="text-xs text-green-600 p-1 bg-white rounded border">
