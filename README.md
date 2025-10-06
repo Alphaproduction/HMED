@@ -268,6 +268,7 @@ Si arrêt important:
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
 - **✅ Backup système clignotement** : https://page.gensparksite.com/project_backups/webapp_row_blinking_complete.tar.gz
 - **🧬 Backup IA Experte Cosmétique** : https://page.gensparksite.com/project_backups/aic-cosmetic-final-stable.tar.gz ⭐ *NOUVEAU*
+- **🔗 Backup Top 3 Connecté Tableau** : https://page.gensparksite.com/project_backups/aic-top3-connected-final.tar.gz ⭐ *CORRECTION MAJEURE*
 - **🔍 Guide débogage clignotement** : Voir fichier `DEBUG_BLINKING.md` dans le projet
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
@@ -324,6 +325,55 @@ Si arrêt important:
 'qualité défaut' → Réviser paramètres process, formation
 'changement produit' → Optimiser SMED, planification
 ```
+
+### 🔗 **TOP 3 ARRÊTS CONNECTÉ AU TABLEAU** ⭐ *CORRECTION MAJEURE - OCT 2025*
+
+#### **🎯 Problème Résolu**
+- **Avant** : Top 3 arrêts affichait des données génériques (API non connectée)
+- **Après** : Lecture directe des données du tableau de production en temps réel
+
+#### **⚡ Fonctionnalités Corrigées**
+- **📊 Lecture directe DOM** : `loadTopDowntimesFromTable()` analyse le tableau actif
+- **🔄 Calculs temps réel** : Temps d'arrêt calculé selon production saisie 
+- **🎯 Top 3 dynamique** : Tri automatique par durée d'arrêt décroissante
+- **💬 Commentaires réels** : Affichage vrais commentaires opérateurs
+- **⏱️ Seuils intelligents** : Seuls arrêts ≥5 min affichés
+- **☕ Gestion pauses** : Calcul ajusté pour heures 10:00 et 17:00 (30min production)
+
+#### **🔧 Workflow Technique**
+1. **Saisie opérateur** : Quantité produite dans tableau
+2. **Calcul automatique** : Temps d'arrêt = (2400 - Production) / 40 minutes  
+3. **Détection arrêts** : Filtre arrêts significatifs (≥5 min)
+4. **Tri intelligent** : Top 3 par durée décroissante
+5. **Affichage temps réel** : Mise à jour automatique section "Top 3 Arrêts"
+
+#### **📋 Format d'Affichage**
+```
+1. 13:00 - Équipe 2        [60 min] 🔴
+   "Panne pompe doseuse"
+   
+2. 14:00 - Équipe 2        [45 min] 🟠  
+   "Changement recette"
+   
+3. 08:00 - Équipe 1        [25 min] 🟡
+   "Contrôle qualité pH"
+```
+
+#### **🎨 Synchronisation Complète**
+- ✅ **Tableau principal** → Top 3 mis à jour
+- ✅ **Tableau détaché** → Top 3 synchronisé  
+- ✅ **Après sauvegarde** → Recalcul automatique
+- ✅ **Changement équipe** → Filtre par équipe active
+- ✅ **Mobile responsive** → Affichage adapté
+
+#### **📊 Logs Console pour Débogage**
+```javascript
+// Console navigateur (F12) affiche :
+"📊 Top 3 arrêts calculés depuis tableau: 3 arrêts significatifs trouvés"
+"📊 Utilisation du tableau principal pour la collecte de données"
+```
+
+**🎯 Le Top 3 des arrêts est maintenant entièrement connecté aux vraies données saisies par les opérateurs dans le tableau de production !**
 
 ## ✨ Avantages du Tableau Vierge
 
