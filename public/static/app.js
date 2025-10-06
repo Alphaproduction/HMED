@@ -2436,7 +2436,12 @@ class ProductionDashboard {
       // 5️⃣ Mettre à jour les indicateurs visuels de temps
       // this.updateTimeProgressIndicator(); // Commenté temporairement
       
-      console.log('✅ Tous les outils mis à jour avec succès');
+      // 6️⃣ 🏍️ NOUVEAU: Compteurs TRS/TRG temps réel
+      if (window.trsManager) {
+        window.trsManager.updateFromTable();
+      }
+      
+      console.log('✅ Tous les outils mis à jour avec succès (incluant TRS/TRG)');
       
     } catch (error) {
       console.error('❌ Erreur lors de la mise à jour des outils:', error);
@@ -8861,6 +8866,13 @@ class ProductionDashboard {
 let dashboard;
 document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
+  
+  // 🏍️ Initialiser les compteurs TRS/TRG après un court délai
+  setTimeout(() => {
+    if (window.trsManager) {
+      window.trsManager.init();
+    }
+  }, 1000); // 1 seconde pour s'assurer que le tableau est chargé
 });
 
 // Fonction globale pour les événements onclick
@@ -9480,11 +9492,255 @@ document.addEventListener('DOMContentLoaded', () => {
   window.detachedTableManager = new DetachedTableManager();
 });
 
+// ================================================================= 
+// 🏍️ SYSTÈME TRS/TRG - COMPTEURS STYLE MOTO TEMPS RÉEL
+// =================================================================
+
+class TRSGaugeManager {
+  constructor() {
+    this.trsValue = 0;
+    this.trgValue = 0;
+    this.availability = 0;
+    this.performance = 0;
+    this.quality = 0;
+    
+    console.log('🏍️ TRS/TRG Gauge Manager initialisé');
+  }
+
+  // 📊 Calcul des métriques depuis le tableau actif
+  calculateMetricsFromTable() {
+    try {
+      // Utiliser la même fonction que les autres outils pour détecter le tableau actif
+      const activeTable = this.getActiveTable();
+      if (!activeTable) {
+        console.log('⚠️ TRS/TRG: Aucun tableau actif trouvé');
+        return null;
+      }
+
+      console.log('📊 TRS/TRG: Calcul depuis tableau actif');
+      
+      const rows = activeTable.querySelectorAll('tbody tr[data-hour]');
+      let totalProduced = 0;
+      let totalCompliant = 0;
+      let totalDowntime = 0;
+      let totalTheoreticalTime = 0;
+      let validHours = 0;
+
+      // Constantes pour calculs
+      const THEORETICAL_RATE = 40; // produits par minute
+      const MINUTES_PER_HOUR = 60;
+      const THEORETICAL_PER_HOUR = THEORETICAL_RATE * MINUTES_PER_HOUR; // 2400
+
+      rows.forEach(row => {
+        const hour = row.dataset.hour;
+        if (!hour) return;
+
+        // Récupérer les valeurs saisies
+        const producedInput = row.querySelector('input[data-field="quantity_produced"]');
+        const compliantInput = row.querySelector('input[data-field="quantity_compliant"]');
+        
+        if (!producedInput || !compliantInput) return;
+
+        const produced = parseInt(producedInput.value) || 0;
+        const compliant = parseInt(compliantInput.value) || 0;
+
+        // Calculer le temps d'arrêt selon production
+        let downtime = 0;
+        
+        // Gestion spéciale des pauses (10:00 et 17:00)
+        const isPauseHour = (hour === '10:00' || hour === '17:00');
+        if (isPauseHour) {
+          // Pause = 30 min de production possible
+          const expectedProduction = THEORETICAL_RATE * 30; // 1200
+          downtime = Math.max(0, (expectedProduction - produced) / THEORETICAL_RATE);
+          totalTheoreticalTime += 30; // 30 minutes de production possible
+        } else {
+          // Heure normale = 60 min de production
+          downtime = Math.max(0, (THEORETICAL_PER_HOUR - produced) / THEORETICAL_RATE);
+          totalTheoreticalTime += MINUTES_PER_HOUR; // 60 minutes
+        }
+
+        totalProduced += produced;
+        totalCompliant += compliant;
+        totalDowntime += downtime;
+        validHours++;
+      });
+
+      if (validHours === 0) {
+        return {
+          availability: 0,
+          performance: 0,
+          quality: 0,
+          trs: 0,
+          trg: 0
+        };
+      }
+
+      // 🔧 CALCULS TRS (Taux de Rendement Synthétique)
+      
+      // 1. DISPONIBILITÉ = (Temps ouverture - Temps d'arrêt) / Temps ouverture
+      const totalAvailableTime = totalTheoreticalTime; // Temps théorique total
+      const actualUptime = totalAvailableTime - totalDowntime;
+      const availability = Math.max(0, Math.min(100, (actualUptime / totalAvailableTime) * 100));
+
+      // 2. PERFORMANCE = Production réelle / Production théorique (sur temps utile)
+      const theoreticalProduction = actualUptime * THEORETICAL_RATE; // Sur temps utile
+      const performance = theoreticalProduction > 0 ? 
+        Math.min(100, (totalProduced / theoreticalProduction) * 100) : 0;
+
+      // 3. QUALITÉ = Production conforme / Production totale
+      const quality = totalProduced > 0 ? (totalCompliant / totalProduced) * 100 : 0;
+
+      // 4. TRS = Disponibilité × Performance × Qualité
+      const trs = (availability * performance * quality) / 10000; // Division par 10000 car 3 pourcentages
+
+      // 🌍 CALCULS TRG (Taux de Rendement Global)
+      // TRG inclut tous les temps (changements produit, nettoyages, etc.)
+      const totalTheoreticalProduction = totalTheoreticalTime * THEORETICAL_RATE;
+      const globalPerformance = totalTheoreticalProduction > 0 ? 
+        (totalProduced / totalTheoreticalProduction) * 100 : 0;
+      
+      const trg = (globalPerformance * quality) / 100; // TRG simplifié
+
+      console.log(`📊 TRS/TRG calculé:
+        - Disponibilité: ${availability.toFixed(1)}%
+        - Performance: ${performance.toFixed(1)}%  
+        - Qualité: ${quality.toFixed(1)}%
+        - TRS: ${trs.toFixed(1)}%
+        - TRG: ${trg.toFixed(1)}%`);
+
+      return {
+        availability: Math.max(0, Math.min(100, availability)),
+        performance: Math.max(0, Math.min(100, performance)),
+        quality: Math.max(0, Math.min(100, quality)),
+        trs: Math.max(0, Math.min(100, trs)),
+        trg: Math.max(0, Math.min(100, trg))
+      };
+
+    } catch (error) {
+      console.error('❌ Erreur calcul TRS/TRG:', error);
+      return null;
+    }
+  }
+
+  // 🎯 Détecter le tableau actif (principal ou détaché)
+  getActiveTable() {
+    // D'abord vérifier si le tableau détaché est visible
+    const detachedModal = document.getElementById('detachedTableModal');
+    if (detachedModal && !detachedModal.classList.contains('hidden')) {
+      const detachedTable = detachedModal.querySelector('table.modern-production-table');
+      if (detachedTable) {
+        return detachedTable;
+      }
+    }
+    
+    // Sinon utiliser le tableau principal
+    return document.querySelector('.modern-production-table');
+  }
+
+  // 🎨 Mettre à jour l'affichage des compteurs
+  updateGaugeDisplay(metrics) {
+    if (!metrics) return;
+
+    // Stocker les valeurs
+    this.availability = metrics.availability;
+    this.performance = metrics.performance;
+    this.quality = metrics.quality;
+    this.trs = metrics.trs;
+    this.trg = metrics.trg;
+
+    // Mettre à jour l'affichage des valeurs
+    this.updateValueDisplay('trsValue', this.trs, '%');
+    this.updateValueDisplay('trgValue', this.trg, '%');
+    this.updateValueDisplay('availabilityValue', this.availability, '%');
+    this.updateValueDisplay('performanceValue', this.performance, '%');
+    this.updateValueDisplay('qualityValue', this.quality, '%');
+
+    // Animer les aiguilles et arcs
+    this.animateGauge('trs', this.trs);
+    this.animateGauge('trg', this.trg);
+  }
+
+  // 📱 Mettre à jour l'affichage d'une valeur
+  updateValueDisplay(elementId, value, unit) {
+    const element = document.getElementById(elementId);
+    if (element) {
+      element.textContent = `${value.toFixed(1)}${unit}`;
+      
+      // Couleur selon la valeur
+      const colorClass = this.getColorClass(value);
+      element.className = element.className.replace(/text-\w+-\d+/g, '');
+      element.classList.add(colorClass);
+    }
+  }
+
+  // 🎨 Obtenir la classe de couleur selon la valeur
+  getColorClass(value) {
+    if (value >= 85) return 'text-green-600';
+    if (value >= 70) return 'text-blue-600';  
+    if (value >= 50) return 'text-orange-600';
+    return 'text-red-600';
+  }
+
+  // 🏍️ Animer les compteurs (aiguille + arc)
+  animateGauge(type, value) {
+    const gauge = document.querySelector(`.${type}-gauge`);
+    const needle = gauge?.querySelector(`.${type}-needle`);
+    const progress = gauge?.querySelector(`.${type}-progress`);
+    
+    if (!gauge || !needle || !progress) return;
+
+    // 📐 Calculer l'angle de l'aiguille (0° à 180° pour 0% à 100%)
+    const angle = (value / 100) * 180;
+    needle.style.transform = `rotate(${angle}deg)`;
+
+    // 📊 Calculer l'arc de progression (circonférence = 314)
+    const circumference = 314;
+    const offset = circumference - (value / 100) * circumference;
+    progress.style.strokeDashoffset = offset;
+
+    // 🎨 Classe de couleur selon performance
+    gauge.classList.remove('excellent', 'good', 'average', 'poor', 'critical');
+    
+    if (value >= 85) {
+      gauge.classList.add('excellent');
+    } else if (value >= 70) {
+      gauge.classList.add('good');
+    } else if (value >= 50) {
+      gauge.classList.add('average');
+    } else if (value >= 30) {
+      gauge.classList.add('poor');
+    } else {
+      gauge.classList.add('critical');
+    }
+  }
+
+  // 🔄 Mise à jour complète depuis le tableau
+  updateFromTable() {
+    const metrics = this.calculateMetricsFromTable();
+    if (metrics) {
+      this.updateGaugeDisplay(metrics);
+    }
+  }
+
+  // 🚀 Initialiser les compteurs
+  init() {
+    // Calculer et afficher les métriques initiales
+    this.updateFromTable();
+    
+    console.log('✅ TRS/TRG Compteurs initialisés');
+  }
+}
+
+// 🏍️ Instance globale du gestionnaire TRS/TRG
+window.trsManager = new TRSGaugeManager();
+
 // Fonctions de test disponibles dans la console
 window.testTimeProgress = (hour, minute) => dashboard?.debugTimeProgress(hour, minute);
 window.demoTimeProgress = () => dashboard?.demonstrateTimeProgress();
 window.updatePerformances = () => dashboard?.updateHourlyPerformances();
 window.getPerformanceSummary = () => dashboard?.getPerformanceSummary();
+window.updateTRS = () => window.trsManager?.updateFromTable(); // Nouvelle fonction test
 
 // 🕐 HORLOGE TEMPS RÉEL DANS LE HEADER
 function updateClock() {

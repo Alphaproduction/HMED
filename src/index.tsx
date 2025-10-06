@@ -127,26 +127,140 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* SECTION 3: ACTIONS SYSTÈME */}
+            {/* SECTION 3: COMPTEURS TRS/TRG STYLE MOTO */}
             <div class="p-6">
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
-                <i class="fas fa-cogs text-orange-500"></i>
-                Actions Système
+                <i class="fas fa-tachometer-alt text-blue-500"></i>
+                Indicateurs Performance Temps Réel
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <button id="resetBtn" class="group bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-eraser group-hover:animate-pulse"></i>
-                  <span>Réinitialiser</span>
-                </button>
+              
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* TRS - Taux de Rendement Synthétique */}
+                <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-200">
+                  <div class="flex items-center justify-between mb-4">
+                    <div>
+                      <h4 class="text-lg font-bold text-gray-800">TRS</h4>
+                      <p class="text-sm text-gray-600">Taux de Rendement Synthétique</p>
+                    </div>
+                    <div class="bg-blue-500 p-2 rounded-lg">
+                      <i class="fas fa-chart-line text-white text-lg"></i>
+                    </div>
+                  </div>
+                  
+                  {/* Compteur TRS */}
+                  <div class="relative w-32 h-32 mx-auto mb-4">
+                    <div class="trs-gauge-container">
+                      <svg class="trs-gauge" width="128" height="128" viewBox="0 0 128 128">
+                        {/* Fond du compteur */}
+                        <circle cx="64" cy="64" r="50" fill="none" stroke="#e5e7eb" stroke-width="8" />
+                        {/* Arc de progression */}
+                        <circle cx="64" cy="64" r="50" fill="none" stroke="#3b82f6" stroke-width="8" 
+                                stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" 
+                                transform="rotate(-90 64 64)" class="trs-progress" />
+                        {/* Aiguille */}
+                        <line x1="64" y1="64" x2="64" y2="20" stroke="#1f2937" stroke-width="2" 
+                              stroke-linecap="round" class="trs-needle" transform-origin="64 64" />
+                        {/* Centre */}
+                        <circle cx="64" cy="64" r="4" fill="#1f2937" />
+                      </svg>
+                      {/* Graduations */}
+                      <div class="gauge-labels">
+                        <span class="gauge-label-0">0</span>
+                        <span class="gauge-label-50">50</span>
+                        <span class="gauge-label-100">100</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="text-center">
+                    <div class="text-2xl font-bold text-blue-600" id="trsValue">0.0%</div>
+                    <div class="text-xs text-gray-500 mt-1">Disponibilité × Performance × Qualité</div>
+                  </div>
+                </div>
+
+                {/* TRG - Taux de Rendement Global */}
+                <div class="bg-gradient-to-br from-emerald-50 to-green-50 p-6 rounded-xl border border-emerald-200">
+                  <div class="flex items-center justify-between mb-4">
+                    <div>
+                      <h4 class="text-lg font-bold text-gray-800">TRG</h4>
+                      <p class="text-sm text-gray-600">Taux de Rendement Global</p>
+                    </div>
+                    <div class="bg-emerald-500 p-2 rounded-lg">
+                      <i class="fas fa-globe text-white text-lg"></i>
+                    </div>
+                  </div>
+                  
+                  {/* Compteur TRG */}
+                  <div class="relative w-32 h-32 mx-auto mb-4">
+                    <div class="trg-gauge-container">
+                      <svg class="trg-gauge" width="128" height="128" viewBox="0 0 128 128">
+                        {/* Fond du compteur */}
+                        <circle cx="64" cy="64" r="50" fill="none" stroke="#e5e7eb" stroke-width="8" />
+                        {/* Arc de progression */}
+                        <circle cx="64" cy="64" r="50" fill="none" stroke="#10b981" stroke-width="8" 
+                                stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" 
+                                transform="rotate(-90 64 64)" class="trg-progress" />
+                        {/* Aiguille */}
+                        <line x1="64" y1="64" x2="64" y2="20" stroke="#1f2937" stroke-width="2" 
+                              stroke-linecap="round" class="trg-needle" transform-origin="64 64" />
+                        {/* Centre */}
+                        <circle cx="64" cy="64" r="4" fill="#1f2937" />
+                      </svg>
+                      {/* Graduations */}
+                      <div class="gauge-labels">
+                        <span class="gauge-label-0">0</span>
+                        <span class="gauge-label-50">50</span>
+                        <span class="gauge-label-100">100</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="text-center">
+                    <div class="text-2xl font-bold text-emerald-600" id="trgValue">0.0%</div>
+                    <div class="text-xs text-gray-500 mt-1">Performance globale incluant changements</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Détail des calculs */}
+              <div class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div class="bg-white p-4 rounded-lg shadow-sm border">
+                  <div class="flex items-center gap-2 mb-2">
+                    <i class="fas fa-clock text-blue-500"></i>
+                    <span class="font-semibold text-gray-700">Disponibilité</span>
+                  </div>
+                  <div class="text-xl font-bold text-blue-600" id="availabilityValue">0.0%</div>
+                  <div class="text-xs text-gray-500">Temps utile / Temps ouverture</div>
+                </div>
                 
-                <button id="configBtn" class="group bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-cog group-hover:rotate-90 transition-transform duration-300"></i>
-                  <span>Configuration</span>
-                </button>
+                <div class="bg-white p-4 rounded-lg shadow-sm border">
+                  <div class="flex items-center gap-2 mb-2">
+                    <i class="fas fa-rocket text-orange-500"></i>
+                    <span class="font-semibold text-gray-700">Performance</span>
+                  </div>
+                  <div class="text-xl font-bold text-orange-600" id="performanceValue">0.0%</div>
+                  <div class="text-xs text-gray-500">Production réelle / Production théorique</div>
+                </div>
                 
-                <button onclick="dashboard.scanAndBlinkDowntimes()" class="group bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-600 hover:to-amber-600 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Test de clignotement des arrêts">
-                  <i class="fas fa-bolt group-hover:animate-bounce"></i>
-                  <span>Test Scan</span>
+                <div class="bg-white p-4 rounded-lg shadow-sm border">
+                  <div class="flex items-center gap-2 mb-2">
+                    <i class="fas fa-shield-alt text-green-500"></i>
+                    <span class="font-semibold text-gray-700">Qualité</span>
+                  </div>
+                  <div class="text-xl font-bold text-green-600" id="qualityValue">0.0%</div>
+                  <div class="text-xs text-gray-500">Production conforme / Production totale</div>
+                </div>
+              </div>
+              
+              {/* Actions Système - Version compacte */}
+              <div class="mt-6 flex flex-wrap gap-3 justify-center">
+                <button id="resetBtn" class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+                  <i class="fas fa-eraser"></i>
+                  <span>Reset</span>
+                </button>
+                <button onclick="dashboard.scanAndBlinkDowntimes()" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+                  <i class="fas fa-bolt"></i>
+                  <span>Test</span>
                 </button>
               </div>
             </div>

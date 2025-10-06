@@ -4012,3 +4012,118 @@
     padding: 8px;
   }
 }
+
+/* ================================================================= */
+/* COMPTEURS TRS/TRG STYLE MOTO - AIGUILLES ANIMÉES */
+/* ================================================================= */
+
+.trs-gauge-container, .trg-gauge-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trs-gauge, .trg-gauge {
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+/* Animations des arcs de progression */
+.trs-progress, .trg-progress {
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* Animations des aiguilles */
+.trs-needle, .trg-needle {
+  transition: transform 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+
+/* Graduations du compteur */
+.gauge-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gauge-label-0, .gauge-label-50, .gauge-label-100 {
+  position: absolute;
+  font-size: 10px;
+  font-weight: bold;
+  color: #6b7280;
+}
+
+.gauge-label-0 {
+  bottom: 8px;
+  left: 8px;
+}
+
+.gauge-label-50 {
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.gauge-label-100 {
+  bottom: 8px;
+  right: 8px;
+}
+
+/* Couleurs d'état pour les compteurs */
+.trs-gauge.excellent .trs-progress,
+.trg-gauge.excellent .trg-progress {
+  stroke: #10b981; /* Vert excellent */
+}
+
+.trs-gauge.good .trs-progress,
+.trg-gauge.good .trg-progress {
+  stroke: #3b82f6; /* Bleu bon */
+}
+
+.trs-gauge.average .trs-progress,
+.trg-gauge.average .trg-progress {
+  stroke: #f59e0b; /* Orange moyen */
+}
+
+.trs-gauge.poor .trs-progress,
+.trg-gauge.poor .trg-progress {
+  stroke: #ef4444; /* Rouge faible */
+}
+
+/* Animation de pulsation pour valeurs critiques */
+.trs-gauge.critical .trs-progress,
+.trg-gauge.critical .trg-progress {
+  animation: gauge-pulse 2s ease-in-out infinite;
+}
+
+@keyframes gauge-pulse {
+  0%, 100% {
+    stroke: #ef4444;
+    opacity: 1;
+  }
+  50% {
+    stroke: #dc2626;
+    opacity: 0.7;
+  }
+}
+
+/* Responsive pour compteurs */
+@media (max-width: 768px) {
+  .trs-gauge-container, .trg-gauge-container {
+    width: 100px;
+    height: 100px;
+  }
+  
+  .trs-gauge, .trg-gauge {
+    width: 100px;
+    height: 100px;
+  }
+  
+  .gauge-label-0, .gauge-label-50, .gauge-label-100 {
+    font-size: 8px;
+  }
+}
