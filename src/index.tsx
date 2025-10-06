@@ -252,23 +252,23 @@ app.get('/', (c) => {
           {/* GRAPHIQUE DE PRODUCTION - PLEINE LARGEUR */}
           <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
             <div class="bg-gradient-to-r from-emerald-500 to-green-600 p-6 text-white">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div class="flex items-center space-x-4">
-                  <div class="bg-white/20 p-3 rounded-xl">
+                  <div class="bg-white/20 p-3 rounded-xl flex-shrink-0">
                     <i class="fas fa-chart-line text-2xl"></i>
                   </div>
-                  <div>
-                    <h3 class="text-2xl font-bold">Évolution de la Production</h3>
+                  <div class="min-w-0">
+                    <h3 class="text-xl lg:text-2xl font-bold">Évolution de la Production</h3>
                     <p class="text-green-100 text-sm mt-1">Analyse des tendances et performances en temps réel</p>
                   </div>
                 </div>
-                <div class="flex items-center space-x-4">
-                  <div class="flex items-center space-x-2 bg-white/10 px-4 py-2 rounded-lg">
-                    <div class="w-3 h-3 bg-green-300 rounded-full animate-pulse"></div>
-                    <span class="font-medium">Temps réel</span>
+                <div class="flex items-center gap-3 flex-shrink-0">
+                  <div class="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-lg whitespace-nowrap">
+                    <div class="w-3 h-3 bg-green-300 rounded-full animate-pulse flex-shrink-0"></div>
+                    <span class="font-medium text-sm">Temps réel</span>
                   </div>
-                  <div class="bg-white/10 px-4 py-2 rounded-lg">
-                    <i class="fas fa-expand-arrows-alt mr-2"></i>
+                  <div class="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-lg whitespace-nowrap">
+                    <i class="fas fa-expand-arrows-alt text-sm flex-shrink-0"></i>
                     <span class="text-sm">Vue étendue</span>
                   </div>
                 </div>
