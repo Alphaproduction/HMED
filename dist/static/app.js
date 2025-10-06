@@ -2032,12 +2032,24 @@ class ProductionDashboard {
       this.aiNotifications[notificationKey] = [];
     }
     
-    // Vérifier si on a déjà généré une notification pour cette situation
-    const hasExisting = this.aiNotifications[notificationKey].some(n => 
-      Math.abs(n.downtime - downtime) < 2
-    );
+    // 🚫 PRÉVENTION STRICTE DES DOUBLONS
+    const now = Date.now();
+    const hasExisting = this.aiNotifications[notificationKey].some(n => {
+      // Même heure/équipe ET notification récente (< 30 secondes)
+      const isRecent = (now - n.timestamp) < 30000;
+      const isSameDowntime = Math.abs(n.downtime - downtime) < 2;
+      return isRecent && isSameDowntime;
+    });
     
-    if (hasExisting) return; // Pas de doublon
+    if (hasExisting) {
+      console.log(`🚫 Notification déjà générée pour ${notificationKey} - ignoré`);
+      return; // Pas de doublon
+    }
+    
+    // 🧹 NETTOYAGE DES ANCIENNES NOTIFICATIONS (> 5 minutes)
+    this.aiNotifications[notificationKey] = this.aiNotifications[notificationKey].filter(n => 
+      (now - n.timestamp) < 300000 // Garder seulement les 5 dernières minutes
+    );
     
     // Récupérer le contexte de la ligne
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
