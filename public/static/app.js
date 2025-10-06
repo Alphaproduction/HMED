@@ -1848,16 +1848,86 @@ class ProductionDashboard {
     this.scheduleChartUpdate('legacy_call', 'normal');
   }
   
+  // 📊 NOUVELLE: Charger Top 3 arrêts directement depuis le tableau DOM
+  loadTopDowntimesFromTable() {
+    try {
+      // 🎯 Lire les données depuis le tableau actif (principal ou détaché)
+      const activeTableBody = this.getActiveTableBody();
+      if (!activeTableBody) {
+        console.warn('⚠️ loadTopDowntimesFromTable: Aucun tableau actif trouvé');
+        this.displayTopDowntimes([]);
+        return;
+      }
+      
+      const rows = activeTableBody.querySelectorAll('tr');
+      const downtimes = [];
+      
+      rows.forEach(row => {
+        const hour = row.dataset.hour;
+        const team = parseInt(row.dataset.team);
+        const producedInput = row.querySelector('[data-field="quantity_produced"]');
+        const commentInput = row.querySelector('[data-field="operator_comment"]');
+        
+        if (hour && producedInput) {
+          const produced = parseInt(producedInput.value || 0);
+          const comment = commentInput ? commentInput.value.trim() : '';
+          
+          // Calcul temps d'arrêt basé sur la production théorique
+          const theoreticalTarget = this.isBreakTime(hour) ? 1200 : 2400; // 30min ou 60min de production
+          let downtimeMinutes = 0;
+          
+          if (produced < theoreticalTarget) {
+            downtimeMinutes = (theoreticalTarget - produced) / 40; // 40 produits/minute
+          }
+          
+          // Ajouter seulement les arrêts significatifs (≥5 min)
+          if (downtimeMinutes >= 5) {
+            downtimes.push({
+              hour: hour,
+              team_number: team,
+              downtime_minutes: downtimeMinutes,
+              operator_comment: comment || 'Pas de commentaire',
+              quantity_produced: produced,
+              theoretical_target: theoreticalTarget
+            });
+          }
+        }
+      });
+      
+      // Trier par temps d'arrêt décroissant et prendre les 3 premiers
+      downtimes.sort((a, b) => b.downtime_minutes - a.downtime_minutes);
+      const top3 = downtimes.slice(0, 3);
+      
+      console.log(`📊 Top 3 arrêts calculés depuis tableau: ${top3.length} arrêts significatifs trouvés`);
+      
+      this.displayTopDowntimes(top3);
+      
+    } catch (error) {
+      console.error('❌ Erreur lors du calcul des top arrêts depuis tableau:', error);
+      this.displayTopDowntimes([]);
+    }
+  }
+  
+  // 📊 COMPATIBLE: Méthode API en fallback (conservée pour compatibilité)
   async loadTopDowntimes() {
+    // 🎯 PRIORITÉ: Essayer d'abord depuis le tableau
+    this.loadTopDowntimesFromTable();
+    
+    // 🔄 Fallback API (si nécessaire pour données historiques)
     try {
       const response = await fetch(`/api/top-downtimes/${this.currentDate}`);
       const result = await response.json();
       
-      if (result.success) {
-        this.displayTopDowntimes(result.data);
+      if (result.success && result.data && result.data.length > 0) {
+        console.log('📡 Données top arrêts reçues depuis API (fallback)');
+        // Utiliser API seulement si tableau vide
+        const currentContainer = document.getElementById('topDowntimes');
+        if (currentContainer && currentContainer.innerHTML.includes('Aucun arrêt significatif')) {
+          this.displayTopDowntimes(result.data);
+        }
       }
     } catch (error) {
-      console.error('Erreur lors du chargement des arrêts:', error);
+      console.log('ℹ️ API top arrêts non disponible, utilisation données tableau uniquement');
     }
   }
   
@@ -2276,8 +2346,8 @@ class ProductionDashboard {
       // 1️⃣ Alertes prioritaires (basées sur données du tableau)
       this.updatePriorityAlerts();
       
-      // 2️⃣ Top 3 arrêts les plus longs (déjà intégré dans updatePriorityAlerts)
-      this.loadTopDowntimes();
+      // 2️⃣ Top 3 arrêts les plus longs - LECTURE DIRECTE TABLEAU
+      this.loadTopDowntimesFromTable();
       
       // 3️⃣ Performances horaires
       this.onDataChanged();
