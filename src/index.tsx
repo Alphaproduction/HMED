@@ -367,22 +367,7 @@ app.get('/', (c) => {
                     <span class="text-green-800 font-medium">Aucune alerte critique</span>
                   </div>
                   
-                  <div class="space-y-2">
-                    <h4 class="font-semibold text-gray-700 flex items-center">
-                      <i class="fas fa-lightbulb text-blue-500 mr-2"></i>
-                      Actions Recommandées
-                    </h4>
-                    <div class="space-y-2">
-                      <div class="flex items-center space-x-2 text-sm">
-                        <i class="fas fa-chart-bar text-blue-400"></i>
-                        <span>Analyser causes des faibles rendements</span>
-                      </div>
-                      <div class="flex items-center space-x-2 text-sm">
-                        <i class="fas fa-wrench text-orange-400"></i>
-                        <span>Vérifier paramètres machine</span>
-                      </div>
-                    </div>
-                  </div>
+
                 </div>
               </div>
             </div>
