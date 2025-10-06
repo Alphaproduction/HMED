@@ -421,8 +421,8 @@ class ProductionDashboard {
     const hours = [];
     
     if (this.currentTeam === 'all' || this.currentTeam === '1') {
-      // Équipe 1: 05:00 - 12:00
-      for (let h = 5; h <= 12; h++) {
+      // Équipe 1: 05:00 - 13:00 (inclut la période 12h-13h)
+      for (let h = 5; h <= 13; h++) {
         hours.push({
           hour: String(h).padStart(2, '0') + ':00',
           team: 1
@@ -431,8 +431,8 @@ class ProductionDashboard {
     }
     
     if (this.currentTeam === 'all' || this.currentTeam === '2') {
-      // Équipe 2: 13:00 - 21:00 (17:00 = pause comme 10:00)
-      for (let h = 13; h <= 21; h++) {
+      // Équipe 2: 14:00 - 21:00 (17:00 = pause comme 10:00)
+      for (let h = 14; h <= 21; h++) {
         hours.push({
           hour: String(h).padStart(2, '0') + ':00',
           team: 2
