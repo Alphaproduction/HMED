@@ -2023,6 +2023,12 @@ class ProductionDashboard {
   generateAutoAINotification(hour, team, downtime) {
     const notificationKey = `${hour}_${team}`;
     
+    console.log(`🔔 APPEL generateAutoAINotification:`, {
+      hour, team, downtime, notificationKey,
+      timestamp: new Date().toISOString(),
+      stack: new Error().stack?.split('\n')[1]
+    });
+    
     // Initialiser le système de notifications si nécessaire
     if (!this.aiNotifications) {
       this.aiNotifications = {};
@@ -2032,18 +2038,13 @@ class ProductionDashboard {
       this.aiNotifications[notificationKey] = [];
     }
     
-    // 🚫 PRÉVENTION STRICTE DES DOUBLONS
+    // 🚫 PRÉVENTION ULTRA-STRICTE DES DOUBLONS
     const now = Date.now();
-    const hasExisting = this.aiNotifications[notificationKey].some(n => {
-      // Même heure/équipe ET notification récente (< 30 secondes)
-      const isRecent = (now - n.timestamp) < 30000;
-      const isSameDowntime = Math.abs(n.downtime - downtime) < 2;
-      return isRecent && isSameDowntime;
-    });
     
-    if (hasExisting) {
-      console.log(`🚫 Notification déjà générée pour ${notificationKey} - ignoré`);
-      return; // Pas de doublon
+    // Vider complètement les notifications pour cette heure/équipe avant d'en créer une nouvelle
+    if (this.aiNotifications[notificationKey].length > 0) {
+      console.log(`🧹 Suppression ${this.aiNotifications[notificationKey].length} notification(s) existante(s) pour ${notificationKey}`);
+      this.aiNotifications[notificationKey] = [];
     }
     
     // 🧹 NETTOYAGE DES ANCIENNES NOTIFICATIONS (> 5 minutes)
