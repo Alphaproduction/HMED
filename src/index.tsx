@@ -249,52 +249,96 @@ app.get('/', (c) => {
               </div>
             </div>
 
-          {/* SECTION ANALYSES - LAYOUT MODERNE */}
-          <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
-            {/* ANALYSE DES ARRÊTS */}
-            <div class="xl:col-span-1">
-              <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden h-full">
-                <div class="bg-gradient-to-r from-amber-500 to-orange-600 p-4 text-white">
-                  <div class="flex items-center space-x-3">
-                    <div class="bg-white/20 p-2 rounded-lg">
-                      <i class="fas fa-exclamation-triangle text-lg"></i>
-                    </div>
-                    <div>
-                      <h3 class="text-lg font-bold">Top 3 Arrêts</h3>
-                      <p class="text-orange-100 text-sm">Incidents prioritaires</p>
-                    </div>
+          {/* GRAPHIQUE DE PRODUCTION - PLEINE LARGEUR */}
+          <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
+            <div class="bg-gradient-to-r from-emerald-500 to-green-600 p-6 text-white">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                  <div class="bg-white/20 p-3 rounded-xl">
+                    <i class="fas fa-chart-line text-2xl"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-2xl font-bold">Évolution de la Production</h3>
+                    <p class="text-green-100 text-sm mt-1">Analyse des tendances et performances en temps réel</p>
                   </div>
                 </div>
-                <div class="p-6">
-                  <div id="topDowntimes">
-                    {/* Sera rempli via JavaScript */}
+                <div class="flex items-center space-x-4">
+                  <div class="flex items-center space-x-2 bg-white/10 px-4 py-2 rounded-lg">
+                    <div class="w-3 h-3 bg-green-300 rounded-full animate-pulse"></div>
+                    <span class="font-medium">Temps réel</span>
+                  </div>
+                  <div class="bg-white/10 px-4 py-2 rounded-lg">
+                    <i class="fas fa-expand-arrows-alt mr-2"></i>
+                    <span class="text-sm">Vue étendue</span>
                   </div>
                 </div>
               </div>
             </div>
+            <div class="p-8">
+              <div class="h-96">
+                <canvas id="productionChart" class="w-full h-full"></canvas>
+              </div>
+            </div>
+          </div>
 
-            {/* GRAPHIQUE DE PRODUCTION */}
-            <div class="xl:col-span-2">
-              <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden h-full">
-                <div class="bg-gradient-to-r from-emerald-500 to-green-600 p-4 text-white">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                      <div class="bg-white/20 p-2 rounded-lg">
-                        <i class="fas fa-chart-line text-lg"></i>
-                      </div>
-                      <div>
-                        <h3 class="text-lg font-bold">Évolution de la Production</h3>
-                        <p class="text-green-100 text-sm">Tendances et performances</p>
-                      </div>
-                    </div>
-                    <div class="flex items-center space-x-2 bg-white/10 px-3 py-1 rounded-lg">
-                      <div class="w-2 h-2 bg-green-300 rounded-full animate-pulse"></div>
-                      <span class="text-sm">Temps réel</span>
-                    </div>
+          {/* SECTION ANALYSES SECONDAIRES */}
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* ANALYSE DES ARRÊTS */}
+            <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
+              <div class="bg-gradient-to-r from-amber-500 to-orange-600 p-4 text-white">
+                <div class="flex items-center space-x-3">
+                  <div class="bg-white/20 p-2 rounded-lg">
+                    <i class="fas fa-exclamation-triangle text-lg"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-lg font-bold">Top 3 Arrêts les Plus Critiques</h3>
+                    <p class="text-orange-100 text-sm">Incidents nécessitant une attention immédiate</p>
                   </div>
                 </div>
-                <div class="p-6">
-                  <canvas id="productionChart" width="400" height="200"></canvas>
+              </div>
+              <div class="p-6">
+                <div id="topDowntimes">
+                  {/* Sera rempli via JavaScript */}
+                </div>
+              </div>
+            </div>
+
+            {/* ALERTES ET ACTIONS */}
+            <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
+              <div class="bg-gradient-to-r from-blue-500 to-indigo-600 p-4 text-white">
+                <div class="flex items-center space-x-3">
+                  <div class="bg-white/20 p-2 rounded-lg">
+                    <i class="fas fa-bell text-lg"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-lg font-bold">Alertes Prioritaires</h3>
+                    <p class="text-blue-100 text-sm">Notifications et actions recommandées</p>
+                  </div>
+                </div>
+              </div>
+              <div class="p-6">
+                <div class="space-y-4">
+                  <div class="flex items-center space-x-3 p-3 bg-green-50 rounded-lg border-l-4 border-green-400">
+                    <i class="fas fa-check-circle text-green-500"></i>
+                    <span class="text-green-800 font-medium">Aucune alerte critique</span>
+                  </div>
+                  
+                  <div class="space-y-2">
+                    <h4 class="font-semibold text-gray-700 flex items-center">
+                      <i class="fas fa-lightbulb text-blue-500 mr-2"></i>
+                      Actions Recommandées
+                    </h4>
+                    <div class="space-y-2">
+                      <div class="flex items-center space-x-2 text-sm">
+                        <i class="fas fa-chart-bar text-blue-400"></i>
+                        <span>Analyser causes des faibles rendements</span>
+                      </div>
+                      <div class="flex items-center space-x-2 text-sm">
+                        <i class="fas fa-wrench text-orange-400"></i>
+                        <span>Vérifier paramètres machine</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

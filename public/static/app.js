@@ -1328,27 +1328,95 @@ class ProductionDashboard {
       },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          intersect: false,
+          mode: 'index'
+        },
         scales: {
           y: {
             beginAtZero: true,
+            grid: {
+              color: 'rgba(156, 163, 175, 0.2)'
+            },
             title: {
               display: true,
-              text: 'Quantité'
+              text: 'Quantité (unités)',
+              font: {
+                size: 14,
+                weight: 'bold'
+              },
+              color: '#374151'
+            },
+            ticks: {
+              font: {
+                size: 12
+              },
+              color: '#6B7280'
             }
           },
           x: {
+            grid: {
+              color: 'rgba(156, 163, 175, 0.2)'
+            },
             title: {
               display: true,
-              text: 'Heure'
+              text: 'Heure de Production',
+              font: {
+                size: 14,
+                weight: 'bold'
+              },
+              color: '#374151'
+            },
+            ticks: {
+              font: {
+                size: 12
+              },
+              color: '#6B7280'
             }
           }
         },
         plugins: {
           legend: {
-            position: 'top'
+            position: 'top',
+            labels: {
+              padding: 20,
+              font: {
+                size: 13,
+                weight: '500'
+              },
+              usePointStyle: true,
+              pointStyle: 'line'
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(17, 24, 39, 0.95)',
+            titleColor: '#F9FAFB',
+            bodyColor: '#F9FAFB',
+            borderColor: 'rgba(156, 163, 175, 0.2)',
+            borderWidth: 1,
+            titleFont: {
+              size: 14,
+              weight: 'bold'
+            },
+            bodyFont: {
+              size: 13
+            },
+            padding: 12,
+            cornerRadius: 8
           },
           title: {
             display: false
+          }
+        },
+        elements: {
+          point: {
+            radius: 4,
+            hoverRadius: 6,
+            borderWidth: 2
+          },
+          line: {
+            borderWidth: 3
           }
         }
       }
