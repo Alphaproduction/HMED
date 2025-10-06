@@ -356,7 +356,7 @@ app.get('/', (c) => {
                   </div>
                   <div>
                     <h3 class="text-lg font-bold">Alertes Prioritaires</h3>
-                    <p class="text-blue-100 text-sm">Notifications et actions recommandées</p>
+                    <p class="text-blue-100 text-sm">Notifications prioritaires</p>
                   </div>
                 </div>
               </div>

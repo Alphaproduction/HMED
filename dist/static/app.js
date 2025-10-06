@@ -3913,24 +3913,7 @@ class ProductionDashboard {
       `;
     }).join('');
     
-    const actionsHTML = `
-      <div class="space-y-2 mt-4">
-        <h4 class="font-semibold text-gray-700 flex items-center">
-          <i class="fas fa-lightbulb text-blue-500 mr-2"></i>
-          Actions Recommandées
-        </h4>
-        <div class="space-y-2">
-          ${actions.map(action => `
-            <div class="flex items-center space-x-2 text-sm">
-              <i class="${action.icon} text-blue-400"></i>
-              <span>${action.text}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-    
-    alertsContainer.innerHTML = alertsHTML + actionsHTML;
+    alertsContainer.innerHTML = alertsHTML;
   }
 
   // 🔔 GÉNÉRATION AUTOMATIQUE DES NOTIFICATIONS IA
@@ -6947,58 +6930,11 @@ class ProductionDashboard {
           </div>
         ` : ''}
       </div>
-      
-      <!-- Actions Recommandées -->
-      <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <h3 class="font-semibold text-blue-700 mb-3 flex items-center gap-2">
-          <i class="fas fa-lightbulb text-blue-500"></i>
-          Actions Recommandées
-        </h3>
-        <div class="space-y-1 text-xs">
-          ${this.generateRecommendations(globalStatus, criticalIssues, warningIssues, globalEfficiency, globalQuality).map(rec => `
-            <div class="p-1 bg-white rounded border">
-              ${rec}
-            </div>
-          `).join('')}
-        </div>
-      </div>
+
     `;
   }
   
-  generateRecommendations(status, criticalIssues, warningIssues, efficiency, quality) {
-    const recommendations = [];
-    
-    if (criticalIssues > 0) {
-      recommendations.push('🚨 Traiter immédiatement les arrêts critiques');
-      recommendations.push('📞 Appeler superviseur si problème persiste');
-    }
-    
-    if (efficiency < 60) {
-      recommendations.push('📊 Analyser causes des faibles rendements');
-      recommendations.push('🔧 Vérifier paramètres machine');
-    }
-    
-    if (quality < 90) {
-      recommendations.push('🎯 Contrôler qualité matières premières');
-      recommendations.push('⚙️ Calibrer systèmes de contrôle');
-    }
-    
-    if (warningIssues > 2) {
-      recommendations.push('⚠️ Planifier maintenance préventive');
-    }
-    
-    if (recommendations.length === 0) {
-      if (status === 'EXCELLENT') {
-        recommendations.push('⭐ Maintenir les performances excellentes');
-        recommendations.push('📈 Documenter les bonnes pratiques');
-      } else {
-        recommendations.push('✅ Surveiller les performances');
-        recommendations.push('📋 Continuer saisie données');
-      }
-    }
-    
-    return recommendations.slice(0, 3); // Maximum 3 recommandations
-  }
+
 
   // ==========================================
   //    SYSTÈME DE VUE ADAPTATIVE INTELLIGENTE
