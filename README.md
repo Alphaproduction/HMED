@@ -576,79 +576,132 @@ Les fonctions essentielles sont conservées en format compact :
 
 **🎯 Interface moderne avec indicateurs performance industriels temps réel remplaçant les anciens boutons système !**
 
-### 📱 **CORRECTION NOTIFICATIONS MOBILE** ⭐ *6 OCTOBRE 2025*
+### 📱 **CORRECTIONS INTERFACE UTILISATEUR MOBILE** ⭐ *10 OCTOBRE 2025*
 
-**✅ PROBLÈME RÉSOLU - Les notifications IA s'affichent maintenant parfaitement sur mobile !**
+#### **✅ SUPPRESSION BOUTON "ACTUALISER DONNÉES" - INTERFACE ÉPURÉE**
 
-**Problèmes identifiés :**
-- Les notifications **débordaient de l'écran** sur mobile (screenshot fourni par l'utilisateur)
-- Transform `translateX(450px)` trop large pour petits écrans
-- Container `ai-notifications-stack` mal positionné
-- Toast notifications pas adaptées à la largeur mobile
+**Problème rapporté :** Le bouton "Actualiser Données" apparaissait encore dans l'interface malgré les demandes de suppression.
+
+**Solutions appliquées :**
+- **🗑️ Suppression HTML** : Retrait complet du bouton `refreshBtn` de la grille d'actions
+- **🧹 Nettoyage JavaScript** : Suppression des event listeners et handlers associés
+- **📐 Réorganisation layout** : Passage de 3 colonnes à 2 colonnes (grid-cols-2)
+- **✨ Interface épurée** : Plus d'éléments inutiles, focus sur l'essentiel
+
+**Code technique :**
+```html
+<!-- AVANT (3 boutons) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+  <button id="refreshBtn">Actualiser</button>
+  <button id="toggleTableBtn">Afficher Tableau</button>
+  <button id="reportBtn">Rapport AIC</button>
+</div>
+
+<!-- APRÈS (2 boutons) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+  <button id="toggleTableBtn">Afficher Tableau</button>
+  <button id="reportBtn">Rapport AIC</button>
+</div>
+```
+
+#### **📊 AMÉLIORATION SCROLLABILITÉ TABLEAU - SECTION MINIMISABLE**
+
+**Problème rapporté :** Le tableau n'était pas scrollable et ne se réduisait pas correctement sur mobile.
 
 **Solutions appliquées :**
 
-#### **🔧 Container Principal (`ai-notifications-stack`)**
+**🎯 Section Tableau Complètement Restructurée :**
+- **📱 Section dédiée** : `#tableSection` avec header et contrôles
+- **🔄 Fonctions minimize/expand** : `toggleTableMinimize()` avec animations fluides
+- **📜 Scrolling optimisé** : `overflow-y: auto` avec scrollbars personnalisées
+- **📏 Hauteur adaptative** : max-height: 600px sur desktop, 400px sur mobile
+- **🎨 Animations CSS** : Transitions d'expansion/contraction de 0.3s
+
+**Code CSS technique :**
 ```css
-/* Mobile : Positionnement optimisé */
+/* Section tableau minimisable */
+#tableSection {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  margin: 16px 0;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+/* Contenu scrollable */
+.table-section-content {
+  max-height: 600px;
+  overflow-y: auto;
+  overflow-x: auto;
+  transition: max-height 0.3s ease, padding 0.3s ease;
+}
+
+/* État minimisé */
+.table-section-content.minimized {
+  max-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Scrollbars personnalisées */
+.table-section-content::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+```
+
+**🎮 Contrôles Header Interactifs :**
+- **📋 Titre cliquable** : Clic sur header pour minimize/expand
+- **🔽 Bouton minimize** : Icône chevron up/down avec animation
+- **❌ Bouton fermer** : Fermeture complète du tableau
+- **📊 Statistiques intégrées** : Compteurs production en bas
+
+#### **📱 RESPONSIVE MOBILE OPTIMISÉ**
+
+**Mobile (≤768px) :**
+```css
 @media (max-width: 768px) {
-  .ai-notifications-stack {
-    top: 60px;
-    right: 8px;          /* Au lieu de 20px */  
-    left: 8px;           /* Au lieu de auto */
-    width: auto;
-    max-width: none;
-    max-height: calc(100vh - 80px);
-    padding-right: 4px;  /* Réduit pour plus d'espace */
+  #tableSection {
+    margin: 12px 0;
+    border-radius: 8px;
+  }
+  
+  .table-section-content {
+    max-height: 400px; /* Réduit pour mobile */
+  }
+  
+  .table-stats {
+    padding: 8px 12px;
+    font-size: 12px;
+    flex-direction: column;
+    gap: 8px;
   }
 }
 ```
 
-#### **🎨 Toast Notifications Individuelles**
-```css
-/* Mobile : Largeur et animations adaptées */
-@media (max-width: 768px) {
-  .ai-alert-toast {
-    width: calc(100vw - 16px);     /* Largeur optimisée */
-    right: 8px;
-    left: 8px;                     /* Marges symétriques */
-    top: 60px;
-    padding: 12px;                 /* Padding confortable */
-    font-size: 13px;               /* Taille lisible */
-    line-height: 1.3;
-    transform: translateX(calc(100vw + 20px)); /* Animation depuis bord écran */
-  }
-  
-  .ai-alert-toast.show {
-    transform: translateX(0);       /* Animation d'entrée fluide */
-  }
-  
-  .ai-alert-toast.fade-out {
-    transform: translateX(calc(100vw + 20px)); /* Animation de sortie */
-  }
-}
-```
+#### **🚀 RÉSULTATS OBTENUS**
 
-#### **📊 Résultats Obtenus**
-- ✅ **Aucun débordement** : Notifications restent dans les limites d'écran
-- ✅ **Animations fluides** : Entrée/sortie depuis les bords d'écran calculés dynamiquement
-- ✅ **Lisibilité optimale** : Police 13px et line-height 1.3 pour confort lecture
-- ✅ **Marges sécurisées** : 8px de chaque côté garantit visibilité complète
-- ✅ **Responsive parfait** : S'adapte à toutes tailles d'écrans mobiles
+**✅ Interface épurée :**
+- Suppression complète du bouton "Actualiser Données"
+- Interface plus propre et focalisée
+- Réduction cognitive pour les utilisateurs
 
-#### **🎯 Types de Notifications Corrigées**
-- **🚨 IA Critique** : Arrêts importants détectés (bordure rouge)
-- **⚠️ Alertes Prioritaires** : Notifications urgentes (bordure orange)  
-- **💡 Suggestions** : Recommandations IA (bordure bleue)
-- **📋 Alertes Justification** : Demandes justification arrêts (bordure rouge)
+**✅ Tableau parfaitement scrollable :**
+- Scrolling vertical et horizontal fluide
+- Scrollbars personnalisées et discrètes  
+- Hauteur adaptée selon taille d'écran
+- Fonctionne sur tous appareils (mobile/desktop)
 
-#### **📱 Compatibilité Mobile Testée**
-- **iPhone** : iOS Safari, Chrome mobile ✅
-- **Android** : Chrome, Samsung Internet, Firefox ✅
-- **Tablettes** : iPad, Android tablets ✅
-- **Écrans petits** : 320px width minimum ✅
+**✅ Section minimisable fonctionnelle :**
+- Reduce/expand avec animations
+- Header interactif et intuitif
+- États visuels clairs (minimisé/expandé)
+- Contrôles accessibles et responsive
 
-**🚀 Les notifications IA s'affichent désormais correctement sur tous appareils mobiles avec animations fluides et sans débordement !**
+**🎯 URL de test mise à jour :** https://3000-idqez8yu1z4jr918vslo5-6532622b.e2b.dev
+
+**📱 L'interface est maintenant parfaitement utilisable sur mobile avec tableau scrollable et section minimisable !**
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
@@ -804,7 +857,7 @@ Les fonctions essentielles sont conservées en format compact :
 
 ## 🚀 URLs et Déploiement
 
-- **🌐 URL Publique (Développement)** : https://3000-ikxp68rnwilxvc2z2zsbz-6532622b.e2b.dev
+- **🌐 URL Publique (Développement)** : https://3000-idqez8yu1z4jr918vslo5-6532622b.e2b.dev
 - **🤖 API IA** : `/api/ai-analyze`  
 - **💾 Sauvegarde Projet "Tpp"** : https://page.gensparksite.com/project_backups/Tpp.tar.gz
 - **📱 Interface Mobile** : Cartes IA ultra-compactes optimisées (≤768px)

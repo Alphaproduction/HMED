@@ -150,21 +150,171 @@ app.get('/', (c) => {
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <button id="refreshBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-sync-alt group-hover:animate-spin"></i>
-                  <span>Actualiser</span>
-                </button>
-                
-                <button id="detachTableBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-external-link-alt group-hover:scale-110 transition-transform"></i>
-                  <span>Ouvrir Tableau</span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button id="toggleTableBtn" onclick="toggleTableVisibility()" class="group bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-table group-hover:scale-110 transition-transform"></i>
+                  <span id="toggleTableText">Afficher Tableau</span>
                 </button>
                 
                 <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-file-chart-line group-hover:scale-110 transition-transform"></i>
                   <span>Rapport AIC</span>
                 </button>
+              </div>
+            </div>
+
+            {/* SECTION TABLEAU DE PRODUCTION INTÉGRÉE */}
+            <div id="tableSection" class="hidden">
+              <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl border border-white/20 overflow-hidden">
+                
+                {/* BARRE DE TITRE RÉDUISIBLE */}
+                <div id="tableHeader" class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-6 py-4 cursor-pointer select-none">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                      <div class="bg-white/10 p-2 rounded-lg backdrop-blur-sm">
+                        <i class="fas fa-table text-xl"></i>
+                      </div>
+                      <div>
+                        <h3 class="text-xl font-bold">Tableau de Production</h3>
+                        <p class="text-slate-300 text-sm">Cliquez pour réduire/agrandir</p>
+                      </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                      {/* Filtres */}
+                      <div class="flex items-center gap-2">
+                        <select id="tableTeamFilter" class="bg-white/10 border border-white/20 text-white px-3 py-1 rounded text-sm backdrop-blur-sm">
+                          <option value="all" style="color: black;">Toutes équipes</option>
+                          <option value="1" style="color: black;">Équipe 1</option>
+                          <option value="2" style="color: black;">Équipe 2</option>
+                        </select>
+                        <input type="date" id="tableDateFilter" class="bg-white/10 border border-white/20 text-white px-3 py-1 rounded text-sm backdrop-blur-sm" />
+                      </div>
+                      
+                      {/* Bouton réduire/agrandir */}
+                      <button id="minimizeTableBtn" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg backdrop-blur-sm transition-all">
+                        <i id="minimizeTableIcon" class="fas fa-chevron-up transition-transform"></i>
+                      </button>
+                      
+                      {/* Bouton fermer */}
+                      <button id="closeTableBtn" class="bg-red-500/20 hover:bg-red-500/30 px-3 py-2 rounded-lg backdrop-blur-sm transition-all">
+                        <i class="fas fa-times"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* CONTENU DU TABLEAU */}
+                <div id="tableContent" class="transition-all duration-300 ease-out">
+                  {/* Barre d'informations */}
+                  <div class="bg-gradient-to-r from-slate-50 to-slate-100 px-6 py-3 border-b border-slate-200">
+                    <div class="flex items-center justify-between text-sm">
+                      <div class="flex items-center gap-6">
+                        <div class="flex items-center gap-2">
+                          <div class="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
+                          <span class="text-slate-700">Temps réel</span>
+                        </div>
+                        <div class="text-slate-600">
+                          <i class="fas fa-clock mr-1"></i>
+                          <span id="tableLastUpdate">Dernière mise à jour: -</span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-4 text-slate-600">
+                        <div>
+                          <span class="font-semibold text-blue-600" id="tableTotalLines">18</span> lignes
+                        </div>
+                        <div>
+                          <span class="font-semibold text-green-600" id="tableActiveLines">0</span> actives
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* LE TABLEAU PRINCIPAL */}
+                  <div class="p-4 bg-gradient-to-br from-slate-25 to-slate-50 max-h-[70vh] overflow-auto">
+                    <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-slate-200">
+                      <table id="mainProductionTable" class="modern-production-table w-full">
+                        <thead class="bg-gradient-to-r from-slate-800 to-slate-900 text-white sticky top-0">
+                          <tr>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-clock text-blue-300"></i>
+                                <span class="header-text">Heure</span>
+                              </div>
+                            </th>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-users text-green-300"></i>
+                                <span class="header-text">Équipe</span>
+                              </div>
+                            </th>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-cogs text-purple-300"></i>
+                                <span class="header-text">Qté Produite</span>
+                              </div>
+                            </th>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-check-circle text-green-300"></i>
+                                <span class="header-text">Qté Conforme</span>
+                              </div>
+                            </th>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-times-circle text-red-300"></i>
+                                <span class="header-text">Rebuts</span>
+                              </div>
+                            </th>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-pause-circle text-orange-300"></i>
+                                <span class="header-text">Arrêts (min)</span>
+                              </div>
+                            </th>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-comment text-blue-300"></i>
+                                <span class="header-text">Commentaires</span>
+                              </div>
+                            </th>
+                            <th class="modern-header-cell">
+                              <div class="modern-header-content">
+                                <i class="fas fa-wrench text-yellow-300"></i>
+                                <span class="header-text">Actions</span>
+                              </div>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody id="productionTableBody">
+                          {/* Le contenu sera chargé dynamiquement */}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* STATISTIQUES EN BAS */}
+                  <div class="p-4 bg-gradient-to-r from-slate-50 to-slate-100 border-t border-slate-200">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 text-center">
+                        <div class="text-2xl font-bold text-blue-600" id="tableStatProducts">0</div>
+                        <div class="text-sm text-slate-600 font-medium">Produits Total</div>
+                      </div>
+                      <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 text-center">
+                        <div class="text-2xl font-bold text-green-600" id="tableStatConformes">0</div>
+                        <div class="text-sm text-slate-600 font-medium">Conformes</div>
+                      </div>
+                      <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 text-center">
+                        <div class="text-2xl font-bold text-red-600" id="tableStatRebuts">0</div>
+                        <div class="text-sm text-slate-600 font-medium">Rebuts</div>
+                      </div>
+                      <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 text-center">
+                        <div class="text-2xl font-bold text-orange-600" id="tableStatDowntime">0</div>
+                        <div class="text-sm text-slate-600 font-medium">Arrêts (min)</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -400,7 +550,7 @@ app.get('/', (c) => {
             </div>
           </div>
 
-            {/* TABLEAU MODERNE DE PRODUCTION - MASQUÉ PAR DÉFAUT */}
+            {/* TABLEAU MODERNE DE PRODUCTION - MASQUÉ POUR SECTION SÉPARÉE */}
             <div class="modern-table-wrapper" style="display: none;">
 
 
@@ -724,51 +874,9 @@ app.get('/', (c) => {
           </div>
         </div>
 
-        {/* Modal Tableau Détaché */}
-        <div id="detachedTableModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-          <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg w-full h-[90vh] max-w-[95vw] flex flex-col">
-              <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-blue-500 text-white flex items-center justify-between">
-                <h3 class="text-lg font-semibold flex items-center gap-2">
-                  <i class="fas fa-table"></i>
-                  Tableau de Production - Vue Détachée
-                </h3>
-                <div class="flex items-center gap-2">
-                  <button id="minimizeTableBtn" class="text-white hover:text-gray-200 p-2" title="Réduire">
-                    <i class="fas fa-window-minimize"></i>
-                  </button>
-                  <button id="closeDetachedTableBtn" class="text-white hover:text-gray-200 p-2" title="Fermer">
-                    <i class="fas fa-times text-xl"></i>
-                  </button>
-                </div>
-              </div>
-              <div class="flex-1 overflow-auto p-4" id="detachedTableContent">
-                {/* Le contenu du tableau sera cloné ici */}
-              </div>
-            </div>
-          </div>
-        </div>
 
-        {/* Mini fenêtre réduite */}
-        <div id="minimizedTableWindow" class="fixed bottom-4 right-4 bg-white rounded-lg shadow-2xl hidden z-50" style="width: 300px;">
-          <div class="p-3 bg-gradient-to-r from-purple-500 to-blue-500 text-white flex items-center justify-between rounded-t-lg cursor-move" id="minimizedTableHeader">
-            <span class="text-sm font-semibold flex items-center gap-2">
-              <i class="fas fa-table"></i>
-              Tableau de Production
-            </span>
-            <div class="flex items-center gap-2">
-              <button id="restoreTableBtn" class="text-white hover:text-gray-200" title="Restaurer">
-                <i class="fas fa-window-restore"></i>
-              </button>
-              <button id="closeMinimizedTableBtn" class="text-white hover:text-gray-200" title="Fermer">
-                <i class="fas fa-times"></i>
-              </button>
-            </div>
-          </div>
-          <div class="p-3 text-sm text-gray-600">
-            Tableau masqué. Cliquez sur <i class="fas fa-window-restore"></i> pour restaurer.
-          </div>
-        </div>
+
+        {/* Modals supprimés - Tableau principal intégré */}
 
         {/* Modal Rapport AIC */}
         <div id="reportModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
@@ -1111,5 +1219,7 @@ app.post('/api/config/breaks', async (c) => {
   
   return c.json({ success: true })
 })
+
+
 
 export default app

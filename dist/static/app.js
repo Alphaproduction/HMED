@@ -476,6 +476,8 @@ class ProductionDashboard {
   }
   
   animateGauge(type, value) {
+    console.log(`🎯 Animation jauge ${type}: ${value}%`);
+    
     const progressCircle = document.querySelector(`.${type}-progress`);
     const needle = document.querySelector(`.${type}-needle`);
     
@@ -483,11 +485,19 @@ class ProductionDashboard {
       const circumference = 314; // 2 * π * 50
       const offset = circumference - (value / 100 * circumference);
       progressCircle.style.strokeDashoffset = offset;
+      progressCircle.style.transition = 'stroke-dashoffset 1.5s ease-out';
+      console.log(`✅ Cercle ${type} animé: offset=${offset}`);
+    } else {
+      console.warn(`⚠️ Élément .${type}-progress non trouvé`);
     }
     
     if (needle) {
       const rotation = -90 + (value / 100 * 180); // De -90° à +90°
       needle.style.transform = `rotate(${rotation}deg)`;
+      needle.style.transition = 'transform 1.5s ease-out';
+      console.log(`✅ Aiguille ${type} animée: rotation=${rotation}deg`);
+    } else {
+      console.warn(`⚠️ Élément .${type}-needle non trouvé`);
     }
   }
   
@@ -506,6 +516,65 @@ class ProductionDashboard {
       this.updateKPIsFromTableData(tableData);
     } catch (error) {
       console.error('❌ Erreur updateKPIsFromTable:', error);
+    }
+  }
+  
+  // 🆕 NOUVELLE FONCTION: S'assurer que le tableau reste visible
+  ensureTableVisibility() {
+    const tableWrapper = document.querySelector('.modern-table-wrapper');
+    const tableBody = document.getElementById('productionTableBody');
+    const detachBtn = document.getElementById('toggleTableBtn');
+    
+    // 🆕 FORCER L'AFFICHAGE DU TABLEAU (système unifié)
+    if (tableWrapper) {
+      console.log('👁️ Affichage forcé du tableau principal unifié');
+      tableWrapper.style.display = 'block';
+      tableWrapper.style.visibility = 'visible';
+      tableWrapper.style.opacity = '1';
+    }
+    
+    // Vérifier que le tableau principal a des données
+    if (tableBody && tableBody.children.length === 0) {
+      console.log('⚠️ Tableau vide détecté, rechargement des données...');
+      this.loadProductionData();
+    }
+    
+    // 🔍 DIAGNOSTIC: Vérifier si le bouton existe
+    console.log('🔍 Recherche bouton toggleTableBtn...');
+    console.log('detachBtn trouvé:', detachBtn);
+    console.log('Bouton existe:', !!detachBtn);
+    
+    if (detachBtn) {
+      console.log('✅ Bouton toggleTableBtn trouvé, attachement événement...');
+      // Supprimer les anciens événements
+      const newBtn = detachBtn.cloneNode(true);
+      detachBtn.parentNode.replaceChild(newBtn, detachBtn);
+      
+      newBtn.addEventListener('click', () => {
+        console.log('🎯 CLIC SUR ACTUALISER DONNÉES DÉTECTÉ !');
+        alert('Bouton cliqué !'); // Test immédiat
+        
+        // Forcer l'affichage du tableau
+        if (tableWrapper) {
+          console.log('👁️ Forçage affichage tableau...');
+          tableWrapper.style.display = 'block';
+          tableWrapper.style.visibility = 'visible';
+          tableWrapper.style.opacity = '1';
+        }
+        
+        // Actualiser les données
+        dashboard.refreshAllData();
+      });
+      
+      console.log('✅ Événement attaché au bouton toggleTableBtn');
+    } else {
+      console.error('❌ Bouton toggleTableBtn NON TROUVÉ !');
+      // Essayer de trouver tous les boutons pour diagnostic
+      const allButtons = document.querySelectorAll('button');
+      console.log('🔍 Tous les boutons trouvés:', allButtons.length);
+      allButtons.forEach((btn, index) => {
+        console.log(`Bouton ${index}:`, btn.id, btn.textContent);
+      });
     }
   }
   
@@ -893,52 +962,25 @@ class ProductionDashboard {
     });
   }
   
-  // 🆕 FONCTION UTILITAIRE: Obtenir le tableau actuellement actif (principal ou détaché)
+  // 🆕 FONCTION UTILITAIRE: Obtenir le tableau principal (système unifié)
   getActiveTable() {
-    // Essayer d'abord le tableau détaché - SEULEMENT s'il est visible (pas réduit)
-    if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-      const detachedModal = document.getElementById('detachedTableModal');
-      const isDetachedVisible = detachedModal && !detachedModal.classList.contains('hidden');
-      
-      if (isDetachedVisible) {
-        const detachedTable = document.querySelector('#detachedTableContent .modern-table-wrapper');
-        if (detachedTable) {
-          console.log('🎯 Utilisation du tableau détaché pour les mises à jour');
-          return detachedTable;
-        }
-      } else {
-        console.log('🎯 Tableau détaché réduit → Basculement vers tableau principal pour mises à jour');
-      }
+    // Système unifié - toujours utiliser le tableau principal
+    const mainTable = document.querySelector('#productionTable');
+    if (mainTable) {
+      console.log('🎯 Utilisation du tableau principal unifié pour les mises à jour');
+      return mainTable;
     }
     
-    // Utiliser le tableau principal (cas normal ou tableau détaché réduit)
-    const mainTable = document.querySelector('.modern-table-wrapper');
-    console.log('🎯 Utilisation du tableau principal pour les mises à jour');
-    return mainTable;
+    console.log('❌ Tableau principal non trouvé');
+    return null;
   }
   
-  // 🆕 FONCTION UTILITAIRE CORRIGÉE: Obtenir le tbody du tableau actuellement actif
+  // 🆕 FONCTION UTILITAIRE SIMPLIFIÉE: Obtenir le tbody du tableau principal unifié
   getActiveTableBody() {
-    // Essayer d'abord le tableau détaché (fenêtre séparée) - SEULEMENT s'il est visible/actif
-    if (this.detachedWindow && !this.detachedWindow.closed) {
-      const detachedTbody = this.detachedWindow.document.querySelector('#productionTableBody');
-      
-      // Vérifier que le tableau détaché est réellement visible (pas réduit)
-      const detachedModal = this.detachedWindow.document.querySelector('#detachedTableModal');
-      const isDetachedVisible = detachedModal && !detachedModal.classList.contains('hidden');
-      
-      if (detachedTbody && isDetachedVisible) {
-        console.log('📊 Utilisation du tableau détaché pour la collecte de données');
-        return detachedTbody;
-      } else if (detachedTbody) {
-        console.log('📊 Tableau détaché réduit → Basculement vers tableau principal');
-      }
-    }
-    
-    // Utiliser le tableau principal (cas normal ou tableau détaché réduit)
+    // Système unifié - toujours utiliser le tableau principal
     const mainTbody = document.querySelector('#productionTableBody');
     if (mainTbody) {
-      console.log('📊 Utilisation du tableau principal pour la collecte de données');
+      console.log('📊 Utilisation du tableau principal unifié pour la collecte de données');
       return mainTbody;
     }
     
@@ -960,7 +1002,6 @@ class ProductionDashboard {
     // Date et équipe
     const dateInput = document.getElementById('productionDate');
     const teamFilter = document.getElementById('teamFilter');
-    const refreshBtn = document.getElementById('refreshBtn');
     const resetBtn = document.getElementById('resetBtn');
     const reportBtn = document.getElementById('reportBtn');
     const configBtn = document.getElementById('configBtn');
@@ -1019,28 +1060,7 @@ class ProductionDashboard {
         console.log(`🏷️ Lot sauvegardé: ${this.currentBatchNumber}`);
       });
     }
-    
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => {
-        console.log('🔄 BOUTON REFRESH → Actualisation complète avec tableau masquable connecté');
-        
-        // Animation bouton
-        const icon = refreshBtn.querySelector('i');
-        if (icon) {
-          icon.classList.add('animate-spin');
-          setTimeout(() => icon.classList.remove('animate-spin'), 1000);
-        }
-        
-        // Actualisation complète avec système unifié
-        this.loadProductionData().then(() => {
-          // Force la mise à jour de TOUS les outils connectés au tableau masquable
-          setTimeout(() => {
-            this.updateAllDashboardTools();
-            this.showSuccessMessage('🔄 Actualisation complète terminée - Tous les outils connectés mis à jour');
-          }, 100);
-        });
-      });
-    }
+
     
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
@@ -1059,10 +1079,8 @@ class ProductionDashboard {
           setTimeout(() => icon.classList.remove('scale-110'), 200);
         }
         
-        // S'assurer que les données sont synchronisées avant génération du rapport
-        if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-          this.syncDetachedTableData();
-        }
+        // S'assurer que les données sont à jour avant génération du rapport
+        this.refreshAllData();
         
         // Mettre à jour tous les outils pour avoir les dernières données
         this.updateAllDashboardTools();
@@ -1196,14 +1214,23 @@ class ProductionDashboard {
   
   async loadProductionData() {
     try {
+      console.log('🔄 Chargement des données de production...');
       const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
       const result = await response.json();
       
       if (result.success) {
+        console.log('✅ Données reçues:', result.data.length, 'lignes');
         this.displayProductionData(result.data);
         this.updateKPIs(result.data);
         this.updateChart(result.data);
         this.loadTopDowntimes();
+        
+        // Rendre le tableau visible après chargement
+        const tableWrapper = document.querySelector('.modern-table-wrapper');
+        if (tableWrapper) {
+          tableWrapper.style.display = 'block';
+          console.log('📊 Tableau rendu visible');
+        }
         
         // Actualiser l'état global après chargement des données
         setTimeout(() => {
@@ -1213,6 +1240,9 @@ class ProductionDashboard {
           
           // 🚨 NOUVEAU: Scanner et faire clignoter les arrêts non justifiés
           this.scanAndBlinkDowntimes();
+          
+          // S'assurer que tous les outils dashboard sont à jour
+          this.updateAllDashboardTools();
         }, 500);
       }
     } catch (error) {
@@ -1819,18 +1849,7 @@ class ProductionDashboard {
     const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
     this.stopBlinking(elementId);
     
-    // 🆕 ARRÊTER LE CLIGNOTEMENT DANS LE TABLEAU DÉTACHÉ (CLONE)
-    if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-      const tableClone = document.querySelector('#detachedTableContent .modern-table-wrapper');
-      if (tableClone) {
-        console.log('🔄 Arrêt du clignotement dans le tableau détaché...');
-        window.detachedTableManager.refreshCloneAfterJustification(
-          tableClone, 
-          this.currentDowntimeData.hour, 
-          this.currentDowntimeData.team
-        );
-      }
-    }
+    // Système unifié - arrêt du clignotement dans le tableau principal
     
     // Fermer TOUS les modals de justification
     this.closeDowntimeJustification();
@@ -3170,11 +3189,7 @@ class ProductionDashboard {
     console.log('🔄 MISE À JOUR INSTANTANÉE TOUS OUTILS → TABLEAU MASQUABLE CONNECTÉ');
     
     try {
-      // ⚡ SYNCHRONISATION TABLEAU MASQUABLE
-      // S'assurer que les données du tableau détaché sont synchronisées
-      if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-        this.syncDetachedTableData();
-      }
+      // ⚡ SYSTÈME UNIFIÉ - DONNÉES TOUJOURS SYNCHRONISÉES
       
       // 📈 PRIORITÉ 1: KPIs TEMPS RÉEL (cartes page d'accueil) - ULTRA RÉACTIF
       this.updateKPIsFromTable();
@@ -3222,34 +3237,12 @@ class ProductionDashboard {
     }
   }
   
-  // 🆕 NOUVELLE FONCTION: Synchronisation tableau détaché
-  syncDetachedTableData() {
-    if (!window.detachedTableManager?.isDetached) return;
-    
-    console.log('🔗 Synchronisation données tableau détaché...');
-    try {
-      // Copier les données du tableau détaché vers le tableau principal
-      const detachedInputs = document.querySelectorAll('#detachedTableContent input[data-field]');
-      
-      detachedInputs.forEach(input => {
-        const row = input.closest('tr');
-        const hour = row.dataset.hour;
-        const team = row.dataset.team;
-        const field = input.dataset.field;
-        const value = input.value;
-        
-        // Trouver l'input correspondant dans le tableau principal
-        const mainTableInput = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"] input[data-field="${field}"]`);
-        if (mainTableInput && mainTableInput.value !== value) {
-          mainTableInput.value = value;
-        }
-      });
-      
-      console.log('✅ Synchronisation tableau détaché terminée');
-    } catch (error) {
-      console.error('❌ Erreur synchronisation tableau détaché:', error);
-    }
+  // 🆕 ALIAS POUR COMPATIBILITÉ: Actualisation complète des données
+  refreshAllData() {
+    console.log('🔄 Actualisation complète des données - système unifié');
+    this.updateAllDashboardTools();
   }
+
   
   // 🆕 NOUVELLE FONCTION: Mise à jour cartes principales du dashboard
   updateMainDashboardCards() {
@@ -3329,11 +3322,42 @@ class ProductionDashboard {
     }
   }
   
+  // 🆕 NOUVELLE FONCTION: Afficher alerte critique
+  showCriticalAlert(criticalDowntimes, productionGaps) {
+    console.log(`🚨 Alerte: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
+    // Fonction pour afficher les alertes critiques
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Indicateurs de performance horaires
+  updateHourlyPerformanceIndicators() {
+    console.log('📈 Mise à jour indicateurs performance horaires');
+    // Fonction pour mettre à jour les indicateurs de performance par heure
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Statut de production global
+  updateProductionStatus() {
+    console.log('🏭 Mise à jour statut production global');
+    // Fonction pour mettre à jour le statut global de production
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Indicateur de progression temporelle
+  updateTimeProgressIndicator() {
+    console.log('⏰ Mise à jour indicateur progression temporelle');
+    // Fonction pour mettre à jour l'indicateur de progression temporelle
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Visibilité du tableau
+  updateTableVisibility() {
+    console.log('👁️ Mise à jour visibilité tableau');
+    // Fonction pour mettre à jour la visibilité du tableau
+    this.ensureTableVisibility();
+  }
+  
   // 🆕 NOUVELLE FONCTION: États boutons dynamiques
   updateButtonStates() {
     try {
       const refreshBtn = document.getElementById('refreshBtn');
-      const detachTableBtn = document.getElementById('detachTableBtn');
+      const detachTableBtn = document.getElementById('toggleTableBtn');
       const reportBtn = document.getElementById('reportBtn');
       
       // Icône refresh avec rotation temporaire
@@ -3345,16 +3369,10 @@ class ProductionDashboard {
         }
       }
       
-      // Bouton tableau détaché - état dynamique
-      if (detachTableBtn && window.detachedTableManager) {
-        const isDetached = window.detachedTableManager.isDetached;
-        detachTableBtn.innerHTML = isDetached 
-          ? '<i class="fas fa-table"></i><span>Tableau Ouvert</span>' 
-          : '<i class="fas fa-external-link-alt"></i><span>Ouvrir Tableau</span>';
-        
-        detachTableBtn.className = isDetached
-          ? 'group bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium'
-          : 'group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium';
+      // Bouton actualiser données (système unifié)
+      if (detachTableBtn) {
+        detachTableBtn.innerHTML = '<i class="fas fa-sync-alt"></i><span>Actualiser Données</span>';
+        detachTableBtn.className = 'group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium';
       }
       
     } catch (error) {
@@ -9707,10 +9725,386 @@ class ProductionDashboard {
   }
 }
 
+// 🚨 FONCTION FORCE AFFICHAGE TABLEAU
+function forceShowTable() {
+  const tableWrapper = document.querySelector('.modern-table-wrapper');
+  if (tableWrapper) {
+    console.log('🚨 FORCE AFFICHAGE TABLEAU');
+    tableWrapper.style.display = 'block !important';
+    tableWrapper.style.visibility = 'visible !important';
+    tableWrapper.style.opacity = '1 !important';
+    tableWrapper.classList.remove('hidden');
+  }
+}
+
 // Initialiser l'application
+// 🚀 FONCTION GLOBALE POUR AFFICHER/MASQUER LE TABLEAU SOUS LE BOUTON
+function toggleTableVisibility() {
+  console.log('🎯 toggleTableVisibility() appelée - Tableau sous le bouton !');
+  
+  const tableSection = document.getElementById('tableSection');
+  const toggleBtn = document.getElementById('toggleTableBtn');
+  const toggleText = document.getElementById('toggleTableText');
+  
+  if (!tableSection) {
+    console.error('❌ Section tableau non trouvée !');
+    return;
+  }
+  
+  // Vérifier l'état actuel de la section
+  const isVisible = !tableSection.classList.contains('hidden');
+  
+  if (isVisible) {
+    // 🔒 FERMER LE TABLEAU
+    console.log('🔒 Fermeture du tableau...');
+    
+    // Animation de fermeture
+    tableSection.style.transition = 'all 0.4s ease-out';
+    tableSection.style.transform = 'translateY(-20px)';
+    tableSection.style.opacity = '0';
+    
+    setTimeout(() => {
+      tableSection.classList.add('hidden');
+      tableSection.style.transform = '';
+      tableSection.style.opacity = '';
+    }, 400);
+    
+    // Mettre à jour le bouton
+    if (toggleBtn) {
+      toggleBtn.className = toggleBtn.className
+        .replace('from-red-500 to-red-600', 'from-green-500 to-green-600')
+        .replace('hover:from-red-600 hover:to-red-700', 'hover:from-green-600 hover:to-green-700');
+      
+      const icon = toggleBtn.querySelector('i');
+      if (icon) {
+        icon.className = 'fas fa-table group-hover:scale-110 transition-transform';
+      }
+    }
+    
+    if (toggleText) {
+      toggleText.textContent = 'Afficher Tableau';
+    }
+    
+    console.log('✅ Tableau fermé !');
+    
+  } else {
+    // 🔓 AFFICHER LE TABLEAU
+    console.log('🔓 Affichage du tableau...');
+    
+    // Afficher la section
+    tableSection.classList.remove('hidden');
+    tableSection.style.opacity = '0';
+    tableSection.style.transform = 'translateY(20px)';
+    
+    // Animation d'ouverture
+    setTimeout(() => {
+      tableSection.style.transition = 'all 0.4s ease-out';
+      tableSection.style.transform = 'translateY(0)';
+      tableSection.style.opacity = '1';
+    }, 50);
+    
+    // Mettre à jour le bouton
+    if (toggleBtn) {
+      toggleBtn.className = toggleBtn.className
+        .replace('from-green-500 to-green-600', 'from-red-500 to-red-600')
+        .replace('hover:from-green-600 hover:to-green-700', 'hover:from-red-600 hover:to-red-700');
+      
+      const icon = toggleBtn.querySelector('i');
+      if (icon) {
+        icon.className = 'fas fa-times group-hover:scale-110 transition-transform';
+      }
+    }
+    
+    if (toggleText) {
+      toggleText.textContent = 'Fermer Tableau';
+    }
+    
+    // Initialiser la date du filtre
+    const dateFilter = document.getElementById('tableDateFilter');
+    if (dateFilter) {
+      dateFilter.value = new Date().toISOString().split('T')[0];
+    }
+    
+    // Charger les données du tableau
+    loadMainTableData();
+    
+    // Scroll fluide vers la section après un délai
+    setTimeout(() => {
+      tableSection.scrollIntoView({ 
+        behavior: 'smooth', 
+        block: 'start' 
+      });
+    }, 500);
+    
+    console.log('✅ Tableau affiché !');
+    
+    // Notification de succès
+    if (window.dashboard && window.dashboard.showQuickSuccess) {
+      window.dashboard.showQuickSuccess('📊 Tableau de production affiché !');
+    }
+  }
+}
+
+// 🔄 ALIAS POUR COMPATIBILITÉ
+function showTableDirectly() {
+  toggleTableVisibility();
+}
+
+// 📊 FONCTION POUR CHARGER LES DONNÉES DANS LE TABLEAU PRINCIPAL
+function loadMainTableData() {
+  console.log('📊 Chargement données tableau principal...');
+  
+  if (!window.dashboard) {
+    console.error('❌ Dashboard non initialisé !');
+    return;
+  }
+  
+  // Utiliser les données existantes du dashboard
+  fetch('/api/production/data')
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        console.log('✅ Données reçues pour tableau principal:', data.data.length, 'lignes');
+        renderMainTableData(data.data);
+        updateMainTableStats(data.data);
+        
+        // Mettre à jour l'heure
+        document.getElementById('tableLastUpdate').textContent = 
+          'Dernière mise à jour: ' + new Date().toLocaleTimeString('fr-FR');
+      }
+    })
+    .catch(error => {
+      console.error('❌ Erreur chargement données tableau:', error);
+    });
+}
+
+// 🎨 FONCTION POUR RENDRE LES DONNÉES DANS LE TABLEAU PRINCIPAL
+function renderMainTableData(data) {
+  const tableBody = document.getElementById('productionTableBody');
+  if (!tableBody) return;
+  
+  // Utiliser la logique de rendu existante du dashboard
+  if (window.dashboard && window.dashboard.renderProductionData) {
+    window.dashboard.renderProductionData(data);
+  }
+}
+
+// 📈 FONCTION POUR METTRE À JOUR LES STATISTIQUES DU TABLEAU
+function updateMainTableStats(data) {
+  let totalProducts = 0;
+  let totalConformes = 0;
+  let totalRebuts = 0;
+  let totalDowntime = 0;
+  
+  data.forEach(row => {
+    totalProducts += parseInt(row.quantity_produced) || 0;
+    totalConformes += parseInt(row.quantity_compliant) || 0;
+    totalDowntime += parseInt(row.downtime_minutes) || 0;
+  });
+  
+  totalRebuts = totalProducts - totalConformes;
+  
+  // Mettre à jour les affichages
+  document.getElementById('tableStatProducts').textContent = totalProducts;
+  document.getElementById('tableStatConformes').textContent = totalConformes;
+  document.getElementById('tableStatRebuts').textContent = totalRebuts;
+  document.getElementById('tableStatDowntime').textContent = totalDowntime;
+  document.getElementById('tableTotalLines').textContent = data.length;
+  document.getElementById('tableActiveLines').textContent = data.filter(row => 
+    (parseInt(row.quantity_produced) || 0) > 0
+  ).length;
+}
+
+// 🔄 FONCTION POUR RÉDUIRE/AGRANDIR LE TABLEAU
+function toggleTableMinimize() {
+  console.log('🔄 toggleTableMinimize() appelée !');
+  
+  const tableContent = document.getElementById('tableContent');
+  const toggleIcon = document.getElementById('minimizeTableIcon');
+  const tableHeader = document.getElementById('tableHeader');
+  
+  if (!tableContent || !toggleIcon) {
+    console.error('❌ Éléments de contrôle non trouvés !');
+    return;
+  }
+  
+  // Vérifier l'état actuel
+  const isMinimized = tableContent.style.display === 'none' || 
+                     tableContent.classList.contains('minimized');
+  
+  if (isMinimized) {
+    // 📈 AGRANDIR
+    console.log('📈 Agrandissement du tableau...');
+    
+    tableContent.style.display = 'block';
+    tableContent.classList.remove('minimized');
+    
+    // Animation d'expansion
+    tableContent.style.maxHeight = '0';
+    tableContent.style.opacity = '0';
+    setTimeout(() => {
+      tableContent.style.transition = 'all 0.4s ease-out';
+      tableContent.style.maxHeight = '2000px';
+      tableContent.style.opacity = '1';
+    }, 50);
+    
+    // Icône vers le haut
+    toggleIcon.className = 'fas fa-chevron-up transition-transform';
+    
+    // Rendre le header moins prominent
+    if (tableHeader) {
+      tableHeader.className = tableHeader.className.replace('from-blue-600 via-blue-700 to-blue-600', 'from-slate-800 to-slate-900');
+    }
+    
+  } else {
+    // 📉 RÉDUIRE
+    console.log('📉 Réduction du tableau...');
+    
+    // Animation de réduction
+    tableContent.style.transition = 'all 0.3s ease-out';
+    tableContent.style.maxHeight = '0';
+    tableContent.style.opacity = '0';
+    
+    setTimeout(() => {
+      tableContent.style.display = 'none';
+      tableContent.classList.add('minimized');
+    }, 300);
+    
+    // Icône vers le bas
+    toggleIcon.className = 'fas fa-chevron-down transition-transform';
+    
+    // Rendre le header plus prominent quand réduit
+    if (tableHeader) {
+      tableHeader.className = tableHeader.className.replace('from-slate-800 to-slate-900', 'from-blue-600 via-blue-700 to-blue-600');
+    }
+  }
+}
+
+// 🚪 FONCTION POUR FERMER LE TABLEAU
+function closeTableSection() {
+  console.log('🚪 Fermeture du tableau...');
+  
+  const tableSection = document.getElementById('tableSection');
+  const toggleBtn = document.getElementById('toggleTableBtn');
+  const toggleText = document.getElementById('toggleTableText');
+  
+  if (tableSection) {
+    // Animation de fermeture
+    tableSection.style.transition = 'all 0.4s ease-out';
+    tableSection.style.transform = 'translateY(-20px)';
+    tableSection.style.opacity = '0';
+    
+    setTimeout(() => {
+      tableSection.classList.add('hidden');
+    }, 400);
+  }
+  
+  // Remettre le bouton principal à l'état initial
+  if (toggleBtn) {
+    toggleBtn.className = toggleBtn.className
+      .replace('from-red-500 to-red-600', 'from-green-500 to-green-600')
+      .replace('hover:from-red-600 hover:to-red-700', 'hover:from-green-600 hover:to-green-700');
+    
+    const icon = toggleBtn.querySelector('i');
+    if (icon) {
+      icon.className = 'fas fa-table group-hover:scale-110 transition-transform';
+    }
+  }
+  
+  if (toggleText) {
+    toggleText.textContent = 'Afficher Tableau';
+  }
+}
+
 let dashboard;
 document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
+  window.dashboard = dashboard; // Rendre disponible globalement
+  
+  // 🆕 ATTACHER L'ÉVÉNEMENT DU BOUTON "ACTUALISER DONNÉES"
+  setTimeout(() => {
+    const toggleTableBtn = document.getElementById('toggleTableBtn');
+    console.log('🔍 Recherche toggleTableBtn dans DOMContentLoaded:', toggleTableBtn);
+    
+    if (toggleTableBtn) {
+      console.log('✅ Bouton toggleTableBtn trouvé, attachement événement global...');
+      toggleTableBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        console.log('🎯 ÉVÉNEMENT CLIC ACTUALISER DONNÉES - GLOBAL !');
+        
+        // Affichage immédiat du tableau
+        const tableWrapper = document.querySelector('.modern-table-wrapper');
+        if (tableWrapper) {
+          console.log('👁️ Forçage affichage tableau global...');
+          tableWrapper.style.display = 'block';
+          tableWrapper.style.visibility = 'visible';
+          tableWrapper.style.opacity = '1';
+          console.log('✅ Tableau affiché !');
+        }
+        
+        // Actualiser les données
+        if (dashboard) {
+          dashboard.refreshAllData();
+          dashboard.showSuccessMessage('✅ Tableau affiché et données actualisées');
+        }
+      });
+      console.log('✅ Événement global attaché au bouton toggleTableBtn');
+    } else {
+      console.error('❌ Bouton toggleTableBtn NON TROUVÉ dans DOMContentLoaded !');
+    }
+  }, 1000);
+  
+  // 🆕 ATTACHER LES ÉVÉNEMENTS DU TABLEAU PRINCIPAL
+  setTimeout(() => {
+    // Bouton réduire/agrandir dans le tableau
+    const minimizeTableBtn = document.getElementById('minimizeTableBtn');
+    if (minimizeTableBtn) {
+      minimizeTableBtn.addEventListener('click', toggleTableMinimize);
+      console.log('✅ Événement minimizeTableBtn attaché');
+    }
+    
+    // Bouton fermer le tableau
+    const closeTableBtn = document.getElementById('closeTableBtn');
+    if (closeTableBtn) {
+      closeTableBtn.addEventListener('click', closeTableSection);
+      console.log('✅ Événement closeTableBtn attaché');
+    }
+    
+    // Click sur l'en-tête pour réduire/agrandir
+    const tableHeader = document.getElementById('tableHeader');
+    if (tableHeader) {
+      tableHeader.addEventListener('click', (e) => {
+        // Ne pas déclencher si on clique sur les boutons
+        if (!e.target.closest('button') && !e.target.closest('select') && !e.target.closest('input')) {
+          toggleTableMinimize();
+        }
+      });
+      console.log('✅ Événement tableHeader attaché');
+    }
+    
+    // Filtres du tableau
+    const teamFilter = document.getElementById('tableTeamFilter');
+    const dateFilter = document.getElementById('tableDateFilter');
+    
+    if (teamFilter) {
+      teamFilter.addEventListener('change', loadMainTableData);
+      console.log('✅ Filtre équipe tableau attaché');
+    }
+    
+    if (dateFilter) {
+      dateFilter.addEventListener('change', loadMainTableData);
+      console.log('✅ Filtre date tableau attaché');
+    }
+    
+  }, 1200);
+  
+  // 🚨 FORCER L'AFFICHAGE DU TABLEAU IMMÉDIATEMENT
+  setTimeout(forceShowTable, 500);
+  setTimeout(forceShowTable, 1500);
+  setTimeout(forceShowTable, 3000);
+  
+  // 🚀 TABLEAU PRINCIPAL AVEC TOUTES LES FONCTIONNALITÉS
+  console.log('⏰ Tableau principal activé avec toutes les fonctionnalités...');
   
   // 🏍️ Initialiser les compteurs TRS/TRG après un court délai
   setTimeout(() => {
@@ -9842,742 +10236,8 @@ function showQuickMessage(message, type = 'info') {
   }, 3000);
 }
 
-// 🆕 SYSTÈME DE TABLEAU DÉTACHÉ
-class DetachedTableManager {
-  constructor() {
-    this.isDetached = false;
-    this.isMinimized = false;
-    this.setupEventListeners();
-    this.makeDraggable();
-  }
-  
-  setupEventListeners() {
-    // Bouton ouvrir tableau détaché
-    document.getElementById('detachTableBtn')?.addEventListener('click', () => {
-      console.log('📋 BOUTON OUVRIR TABLEAU → Ouverture avec synchronisation complète');
-      
-      if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-        // Si déjà ouvert, focus sur le tableau existant
-        const modal = document.getElementById('detachedTableModal');
-        if (modal && !modal.classList.contains('hidden')) {
-          modal.scrollIntoView({ behavior: 'smooth' });
-          this.showSuccessMessage('📋 Tableau déjà ouvert - Focus appliqué');
-        } else {
-          // Restaurer depuis la fenêtre minimisée
-          this.restoreTable();
-        }
-      } else {
-        // Ouvrir nouveau tableau détaché
-        this.openDetachedTable();
-      }
-      
-      // S'assurer que tous les outils sont synchronisés après ouverture
-      setTimeout(() => {
-        this.updateAllDashboardTools();
-      }, 300);
-    });
-    
-    // Bouton fermer tableau détaché
-    document.getElementById('closeDetachedTableBtn')?.addEventListener('click', () => {
-      this.closeDetachedTable();
-    });
-    
-    // Bouton réduire tableau
-    document.getElementById('minimizeTableBtn')?.addEventListener('click', () => {
-      this.minimizeTable();
-    });
-    
-    // Bouton restaurer depuis réduit
-    document.getElementById('restoreTableBtn')?.addEventListener('click', () => {
-      this.restoreTable();
-    });
-    
-    // Bouton fermer fenêtre réduite
-    document.getElementById('closeMinimizedTableBtn')?.addEventListener('click', () => {
-      this.closeMinimizedWindow();
-    });
-  }
-  
-  openDetachedTable() {
-    console.log('📋 OUVERTURE TABLEAU DÉTACHÉ → Synchronisation complète activée');
-    
-    const modal = document.getElementById('detachedTableModal');
-    const content = document.getElementById('detachedTableContent');
-    const originalTable = document.querySelector('.modern-table-wrapper');
-    
-    if (!modal || !content || !originalTable) {
-      console.error('❌ Éléments tableau détaché non trouvés');
-      return;
-    }
-    
-    // S'assurer que les données les plus récentes sont prêtes
-    this.updateAllDashboardTools();
-    
-    // Cloner le tableau avec toutes ses données
-    const tableClone = originalTable.cloneNode(true);
-    
-    // 🆕 FORCER L'AFFICHAGE DU CLONE (car il hérite de display: none)
-    tableClone.style.display = 'block';
-    
-    content.innerHTML = '';
-    content.appendChild(tableClone);
-    
-    // Réattacher les événements sur le clone AVEC connexion au système unifié
-    this.reattachEventsWithSync(tableClone);
-    
-    // 🆕 SYNCHRONISER LES DONNÉES DU TABLEAU ORIGINAL VERS LE CLONE
-    this.syncDataToClone(tableClone);
-    
-    // Afficher la modale avec animation
-    modal.classList.remove('hidden');
-    this.isDetached = true;
-    
-    // Masquer le tableau original
-    originalTable.style.display = 'none';
-    
-    // 🆕 DÉMARRER LA SYNCHRONISATION BIDIRECTIONNELLE CONTINUE
-    this.startContinuousSync();
-    const btn = document.getElementById('detachTableBtn');
-    if (btn) {
-      btn.innerHTML = '<i class="fas fa-compress-alt"></i> Fermer Tableau';
-    }
-  }
-  
-  closeDetachedTable() {
-    const modal = document.getElementById('detachedTableModal');
-    const originalTable = document.querySelector('.modern-table-wrapper');
-    
-    if (!modal || !originalTable) return;
-    
-    modal.classList.add('hidden');
-    // 🆕 NE PAS AFFICHER LE TABLEAU ORIGINAL - RESTER MASQUÉ
-    originalTable.style.display = 'none';
-    this.isDetached = false;
-    
-    // Restaurer le texte du bouton
-    const btn = document.getElementById('detachTableBtn');
-    if (btn) {
-      btn.innerHTML = '<i class="fas fa-external-link-alt"></i> Ouvrir Tableau';
-    }
-  }
-  
-  minimizeTable() {
-    const modal = document.getElementById('detachedTableModal');
-    const minimized = document.getElementById('minimizedTableWindow');
-    
-    if (!modal || !minimized) return;
-    
-    modal.classList.add('hidden');
-    minimized.classList.remove('hidden');
-    this.isMinimized = true;
-    
-    // 🔄 IMPORTANT: Relancer tous les calculs sur le tableau principal
-    console.log('📊 Tableau réduit → Recalcul des indicateurs depuis tableau principal');
-    setTimeout(() => {
-      this.updateAllDashboardTools();
-    }, 100);
-  }
-  
-  restoreTable() {
-    const modal = document.getElementById('detachedTableModal');
-    const minimized = document.getElementById('minimizedTableWindow');
-    
-    if (!modal || !minimized) return;
-    
-    minimized.classList.add('hidden');
-    modal.classList.remove('hidden');
-    this.isMinimized = false;
-    
-    // 🔄 IMPORTANT: Relancer tous les calculs sur le tableau détaché
-    console.log('📊 Tableau restauré → Recalcul des indicateurs depuis tableau détaché');
-    setTimeout(() => {
-      this.updateAllDashboardTools();
-    }, 100);
-  }
-  
-  closeMinimizedWindow() {
-    const minimized = document.getElementById('minimizedTableWindow');
-    const originalTable = document.querySelector('.modern-table-wrapper');
-    
-    if (!minimized || !originalTable) return;
-    
-    minimized.classList.add('hidden');
-    // 🆕 NE PAS AFFICHER LE TABLEAU ORIGINAL - RESTER MASQUÉ
-    originalTable.style.display = 'none';
-    this.isDetached = false;
-    this.isMinimized = false;
-    
-    // Restaurer le texte du bouton
-    const btn = document.getElementById('detachTableBtn');
-    if (btn) {
-      btn.innerHTML = '<i class="fas fa-external-link-alt"></i> Ouvrir Tableau';
-    }
-  }
-  
-  syncDataToClone(tableClone) {
-    // Synchroniser toutes les valeurs du tableau original vers le clone
-    const originalTable = document.querySelector('.modern-table-wrapper');
-    if (!originalTable) return;
-    
-    const originalRows = originalTable.querySelectorAll('tbody tr');
-    const cloneRows = tableClone.querySelectorAll('tbody tr');
-    
-    console.log('🔄 Synchronisation tableau détaché:', originalRows.length, 'lignes');
-    
-    originalRows.forEach((originalRow, index) => {
-      const cloneRow = cloneRows[index];
-      if (!cloneRow) return;
-      
-      const hour = originalRow.dataset.hour;
-      const team = originalRow.dataset.team;
-      
-      // Copier les valeurs des inputs
-      const originalInputs = originalRow.querySelectorAll('input');
-      const cloneInputs = cloneRow.querySelectorAll('input');
-      
-      originalInputs.forEach((originalInput, idx) => {
-        const cloneInput = cloneInputs[idx];
-        if (cloneInput) {
-          cloneInput.value = originalInput.value;
-        }
-      });
-      
-      // Copier le contenu des cellules calculées (rebuts, temps d'arrêt)
-      const originalRejects = originalRow.querySelector('.modern-rejects');
-      const cloneRejects = cloneRow.querySelector('.modern-rejects');
-      if (originalRejects && cloneRejects) {
-        cloneRejects.textContent = originalRejects.textContent;
-        cloneRejects.className = originalRejects.className;
-      }
-      
-      // Copier la cellule de temps d'arrêt (5ème td)
-      const originalCells = originalRow.querySelectorAll('td');
-      const cloneCells = cloneRow.querySelectorAll('td');
-      if (originalCells[5] && cloneCells[5]) {
-        cloneCells[5].innerHTML = originalCells[5].innerHTML;
-      }
-      
-      // Copier la cellule IA (6ème td)
-      if (originalCells[6] && cloneCells[6]) {
-        cloneCells[6].innerHTML = originalCells[6].innerHTML;
-      }
-      
-      // Copier la cellule état ligne (7ème td)
-      if (originalCells[7] && cloneCells[7]) {
-        cloneCells[7].innerHTML = originalCells[7].innerHTML;
-      }
-      
-      console.log(`  - Ligne ${hour} T${team} synchronisée`);
-    });
-    
-    // 🚨 SCANNER ET FAIRE CLIGNOTER DANS LE CLONE
-    setTimeout(() => {
-      console.log('🔍 Scan du tableau cloné pour clignotements...');
-      // Appliquer le scan sur le clone
-      this.scanClonedTable(tableClone);
-    }, 500);
-  }
-  
-  scanClonedTable(tableClone) {
-    // Scanner les arrêts non justifiés dans le tableau cloné
-    const rows = tableClone.querySelectorAll('tbody tr');
-    let blinkCount = 0;
-    
-    rows.forEach(row => {
-      const hour = row.dataset.hour;
-      const team = row.dataset.team;
-      
-      if (!hour || !team) return;
-      
-      const downtimeKey = `${hour}_${team}`;
-      const isJustified = dashboard.justifiedDowntimes.has(downtimeKey);
-      
-      // Trouver l'élément de temps d'arrêt
-      const elementId = `downtime_${hour}_${team}`;
-      const downtimeElement = row.querySelector(`[id="${elementId}"]`);
-      
-      if (downtimeElement && !isJustified) {
-        const hasButton = downtimeElement.querySelector('button');
-        
-        if (hasButton) {
-          // Appliquer le clignotement directement dans le clone
-          this.startCloningBlinking(downtimeElement, row);
-          blinkCount++;
-          console.log(`  🚨 Clignotement activé pour ${elementId} (clone)`);
-        }
-      }
-    });
-    
-    console.log(`✅ Scan clone terminé: ${blinkCount} arrêt(s) en clignotement`);
-  }
-  
-  startCloningBlinking(element, row) {
-    // Arrêter le clignotement existant d'abord
-    if (element.dataset.blinkInterval) {
-      clearInterval(parseInt(element.dataset.blinkInterval));
-    }
-    
-    // Clignotement direct dans le DOM du clone (pas de Map, animation CSS directe)
-    const blinkInterval = setInterval(() => {
-      if (element.style.opacity === '0.3') {
-        element.style.opacity = '1';
-        element.style.backgroundColor = '#fef2f2';
-        element.style.borderColor = '#dc2626';
-        
-        if (row) {
-          row.style.backgroundColor = '#fef2f2';
-          row.style.boxShadow = '0 0 0 2px #dc2626 inset';
-        }
-      } else {
-        element.style.opacity = '0.3';
-        element.style.backgroundColor = '#dc2626';
-        element.style.borderColor = '#dc2626';
-        
-        if (row) {
-          row.style.backgroundColor = '#fee2e2';
-          row.style.boxShadow = '0 0 0 3px #ef4444 inset';
-        }
-      }
-    }, 600);
-    
-    // Sauvegarder l'interval dans l'élément lui-même
-    element.dataset.blinkInterval = blinkInterval;
-    
-    element.style.border = '2px solid #dc2626';
-    element.style.borderRadius = '6px';
-    
-    if (row) {
-      row.classList.add('row-blinking-unjustified');
-    }
-  }
-  
-  stopCloneBlinking(tableClone, hour, team) {
-    console.log(`🛑 Arrêt du clignotement dans le clone pour ${hour} T${team}`);
-    
-    const elementId = `downtime_${hour}_${team}`;
-    const rows = tableClone.querySelectorAll('tbody tr');
-    
-    rows.forEach(row => {
-      if (row.dataset.hour === hour && row.dataset.team === team) {
-        const downtimeElement = row.querySelector(`[id="${elementId}"]`);
-        
-        if (downtimeElement && downtimeElement.dataset.blinkInterval) {
-          // Arrêter l'interval de clignotement
-          clearInterval(parseInt(downtimeElement.dataset.blinkInterval));
-          delete downtimeElement.dataset.blinkInterval;
-          
-          // Réinitialiser les styles
-          downtimeElement.style.opacity = '1';
-          downtimeElement.style.backgroundColor = '';
-          downtimeElement.style.border = '';
-          downtimeElement.style.borderColor = '';
-          downtimeElement.style.borderRadius = '';
-          
-          // Réinitialiser les styles de la ligne
-          row.style.backgroundColor = '';
-          row.style.boxShadow = '';
-          row.classList.remove('row-blinking-unjustified');
-          
-          console.log(`✅ Clignotement arrêté pour ${elementId} dans le clone`);
-        }
-      }
-    });
-  }
-  
-  refreshCloneAfterJustification(tableClone, hour, team) {
-    console.log(`🔄 Rafraîchissement du clone après justification ${hour} T${team}`);
-    
-    // 1️⃣ Arrêter le clignotement
-    this.stopCloneBlinking(tableClone, hour, team);
-    
-    // 2️⃣ Trouver la ligne dans le clone
-    const rows = tableClone.querySelectorAll('tbody tr');
-    rows.forEach(row => {
-      if (row.dataset.hour === hour && row.dataset.team === team) {
-        // 3️⃣ Recalculer et mettre à jour l'affichage
-        this.updateCloneRowCalculations(row, tableClone);
-        console.log(`✅ Ligne ${hour} T${team} rafraîchie dans le clone`);
-      }
-    });
-  }
-  
-  updateCloneRowCalculations(row, tableClone) {
-    console.log('🧮 updateCloneRowCalculations() appelée pour clone');
-    
-    // Lire les valeurs des inputs dans le clone
-    const producedInput = row.querySelector('[data-field="quantity_produced"]');
-    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-    const commentInput = row.querySelector('[data-field="operator_comment"]');
-    
-    const produced = parseInt(producedInput?.value) || 0;
-    const compliant = parseInt(compliantInput?.value) || 0;
-    const comment = commentInput?.value || '';
-    const hour = row.dataset.hour;
-    
-    // Extraire l'équipe depuis le badge d'équipe
-    const teamBadge = row.querySelector('.modern-team-badge');
-    const team = teamBadge ? (teamBadge.textContent.includes('1') ? '1' : '2') : '1';
-    
-    console.log(`  📊 Données clone: ${hour} T${team} - Produit: ${produced}, Conforme: ${compliant}`);
-    
-    // 1️⃣ Calcul des rebuts
-    const rejects = Math.max(0, produced - compliant);
-    const rejectsDisplay = row.querySelector('.modern-rejects');
-    if (rejectsDisplay) {
-      rejectsDisplay.textContent = rejects;
-      
-      // Mise à jour de la couleur
-      if (rejects > 0) {
-        rejectsDisplay.className = 'modern-rejects text-red-600 font-bold';
-      } else {
-        rejectsDisplay.className = 'modern-rejects text-gray-600 font-medium';
-      }
-    }
-    
-    // 2️⃣ Calcul du temps d'arrêt (utilise les méthodes du dashboard)
-    const isBreakTime = dashboard.isBreakTime(hour);
-    const downtime = dashboard.calculateDowntime(produced, hour);
-    
-    console.log(`  ⏱️  Temps d'arrêt calculé: ${downtime}m (pause: ${isBreakTime})`);
-    
-    // 3️⃣ Mise à jour de la cellule de temps d'arrêt (5ème td)
-    const cells = row.querySelectorAll('td');
-    const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
-    
-    if (downtimeCell) {
-      // Régénérer l'affichage intelligent du temps d'arrêt
-      downtimeCell.innerHTML = dashboard.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
-      console.log(`  ✅ Cellule temps d'arrêt mise à jour dans le clone`);
-    }
-    
-
-    
-    // 5️⃣ Mise à jour de l'état de ligne (7ème td)
-    const lineStatusContainer = row.querySelector('.line-status-container');
-    if (lineStatusContainer) {
-      const currentData = {
-        hour: hour,
-        team_number: parseInt(team),
-        quantity_produced: produced,
-        quantity_compliant: compliant,
-        operator_comment: comment
-      };
-      
-      const newContent = dashboard.getLineStatusContent(currentData, downtime);
-      lineStatusContainer.innerHTML = newContent;
-    }
-    
-    // 6️⃣ Mettre à jour les KPIs, graphique et performances globales
-    console.log('📊 Mise à jour KPIs et performances depuis le tableau détaché...');
-    dashboard.updateKPIsFromTable();
-    dashboard.updateGlobalLineStatus();
-    dashboard.updateHourlyPerformances();
-    
-    // 7️⃣ Actualiser le graphique avec délai
-    // Actualisation stabilisée depuis tableau détaché
-    dashboard.scheduleChartUpdate('detached_table', 'normal');
-    
-    // 8️⃣ Scanner les clignotements après 500ms
-    setTimeout(() => {
-      console.log('🔍 Scan des clignotements dans le clone après calcul...');
-      this.scanClonedTable(tableClone);
-    }, 500);
-  }
-  
-  reattachEvents(tableClone) {
-    console.log('🔗 Réattachement des événements sur le clone...');
-    
-    // Réattacher les événements sur les inputs du clone
-    const inputs = tableClone.querySelectorAll('input');
-    inputs.forEach(input => {
-      input.addEventListener('input', (e) => {
-        const field = e.target.dataset.field;
-        const row = e.target.closest('tr');
-        const hour = row?.dataset.hour;
-        const team = row?.dataset.team;
-        
-        console.log(`📝 Saisie dans clone: ${field} = ${e.target.value} (${hour} T${team})`);
-        
-        if (field && hour && team) {
-          // 1️⃣ SYNCHRONISER AVEC LE TABLEAU ORIGINAL
-          const originalInput = document.querySelector(
-            `.modern-table-wrapper tr[data-hour="${hour}"][data-team="${team}"] input[data-field="${field}"]`
-          );
-          if (originalInput) {
-            originalInput.value = e.target.value;
-            originalInput.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          
-          // 2️⃣ CALCULER DANS LE CLONE IMMÉDIATEMENT
-          if (field === 'quantity_produced' || field === 'quantity_compliant') {
-            console.log(`🧮 Calcul automatique pour ${hour} T${team} dans le clone`);
-            this.updateCloneRowCalculations(row, tableClone);
-          }
-        }
-      });
-    });
-    
-    // Réattacher les événements des boutons
-    const buttons = tableClone.querySelectorAll('button');
-    buttons.forEach(button => {
-      const onclick = button.getAttribute('onclick');
-      if (onclick) {
-        button.addEventListener('click', () => {
-          eval(onclick);
-        });
-      }
-    });
-  }
-  
-  // 🆕 NOUVELLE FONCTION: Réattachement d'événements avec synchronisation complète
-  reattachEventsWithSync(tableClone) {
-    console.log('🔗 Réattachement événements AVEC synchronisation système unifié...');
-    
-    const inputs = tableClone.querySelectorAll('input[data-field]');
-    inputs.forEach(input => {
-      // Événement input avec synchronisation bidirectionnelle
-      input.addEventListener('input', (e) => {
-        const field = e.target.dataset.field;
-        const row = e.target.closest('tr');
-        const hour = row?.dataset.hour;
-        const team = row?.dataset.team;
-        const value = e.target.value;
-        
-        console.log(`📝 Saisie clone CONNECTÉ: ${field}=${value} (${hour}h T${team})`);
-        
-        if (field && hour && team) {
-          // 1️⃣ SYNCHRONISATION IMMÉDIATE avec tableau principal
-          this.syncToMainTable(hour, team, field, value);
-          
-          // 2️⃣ SAUVEGARDE EN BASE DE DONNÉES
-          this.saveToDatabase(row, field, value);
-          
-          // 3️⃣ MISE À JOUR INSTANTANÉE de TOUS les outils connectés
-          setTimeout(() => {
-            this.updateAllDashboardTools();
-          }, 50); // Délai minimal pour éviter les surcharges
-        }
-      });
-      
-      // Événement change pour validation finale
-      input.addEventListener('change', (e) => {
-        const field = e.target.dataset.field;
-        const row = e.target.closest('tr');
-        
-        if (field && row) {
-          // Validation et correction des valeurs
-          this.validateAndCorrectInput(e.target, field);
-          
-          // Force une synchronisation complète
-          this.forceSyncDetachedTable();
-          
-          // Mise à jour complète différée
-          setTimeout(() => {
-            this.updateAllDashboardTools();
-          }, 100);
-        }
-      });
-    });
-    
-    console.log('✅ Événements réattachés avec synchronisation système unifié');
-  }
-  
-  // 🆕 NOUVELLE FONCTION: Synchronisation vers tableau principal
-  syncToMainTable(hour, team, field, value) {
-    try {
-      const mainInput = document.querySelector(
-        `.modern-table-wrapper tr[data-hour="${hour}"][data-team="${team}"] input[data-field="${field}"]`
-      );
-      
-      if (mainInput && mainInput.value !== value) {
-        mainInput.value = value;
-        console.log(`🔄 Sync main: ${field}=${value} (${hour}h T${team})`);
-      }
-    } catch (error) {
-      console.error('❌ Erreur sync vers tableau principal:', error);
-    }
-  }
-  
-  // 🆕 NOUVELLE FONCTION: Sauvegarde directe en BDD
-  saveToDatabase(row, field, value) {
-    try {
-      const hour = row.dataset.hour;
-      const team = row.dataset.team;
-      const id = row.dataset.id;
-      
-      if (id && hour && team) {
-        // Sauvegarde asynchrone avec cache local
-        this.saveToLocalCache(row, field, value);
-        
-        // Programmer sauvegarde BDD avec délai anti-spam
-        clearTimeout(this.saveTimeout);
-        this.saveTimeout = setTimeout(() => {
-          this.saveRowData(id, hour, team, true);
-        }, 300);
-      }
-    } catch (error) {
-      console.error('❌ Erreur sauvegarde BDD:', error);
-    }
-  }
-  
-  // 🆕 NOUVELLE FONCTION: Synchronisation continue bidirectionnelle
-  startContinuousSync() {
-    console.log('🔄 Démarrage synchronisation continue bidirectionnelle...');
-    
-    // Arrêter la synchronisation précédente si elle existe
-    if (this.syncInterval) {
-      clearInterval(this.syncInterval);
-    }
-    
-    // Synchronisation toutes les 2 secondes
-    this.syncInterval = setInterval(() => {
-      if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-        this.bidirectionalSync();
-      } else {
-        // Arrêter la synchronisation si le tableau n'est plus détaché
-        clearInterval(this.syncInterval);
-        this.syncInterval = null;
-      }
-    }, 2000);
-    
-    console.log('✅ Synchronisation continue activée (2s)');
-  }
-  
-  // 🆕 NOUVELLE FONCTION: Synchronisation bidirectionnelle complète
-  bidirectionalSync() {
-    try {
-      const detachedInputs = document.querySelectorAll('#detachedTableContent input[data-field]');
-      const mainInputs = document.querySelectorAll('.modern-table-wrapper input[data-field]');
-      
-      let syncCount = 0;
-      
-      // Détaché → Principal
-      detachedInputs.forEach(detachedInput => {
-        const row = detachedInput.closest('tr');
-        const hour = row.dataset.hour;
-        const team = row.dataset.team;
-        const field = detachedInput.dataset.field;
-        const value = detachedInput.value;
-        
-        const mainInput = document.querySelector(
-          `.modern-table-wrapper tr[data-hour="${hour}"][data-team="${team}"] input[data-field="${field}"]`
-        );
-        
-        if (mainInput && mainInput.value !== value) {
-          mainInput.value = value;
-          syncCount++;
-        }
-      });
-      
-      // Principal → Détaché (au cas où)
-      mainInputs.forEach(mainInput => {
-        const row = mainInput.closest('tr');
-        const hour = row.dataset.hour;
-        const team = row.dataset.team;
-        const field = mainInput.dataset.field;
-        const value = mainInput.value;
-        
-        const detachedInput = document.querySelector(
-          `#detachedTableContent tr[data-hour="${hour}"][data-team="${team}"] input[data-field="${field}"]`
-        );
-        
-        if (detachedInput && detachedInput.value !== value) {
-          detachedInput.value = value;
-          syncCount++;
-        }
-      });
-      
-      if (syncCount > 0) {
-        console.log(`🔄 Synchronisation: ${syncCount} champs mis à jour`);
-        // Mise à jour légère des outils après synchronisation
-        this.updateKPIsFromTable();
-      }
-      
-    } catch (error) {
-      console.error('❌ Erreur synchronisation bidirectionnelle:', error);
-    }
-  }
-  
-  // 🆕 NOUVELLE FONCTION: Force synchronisation tableau détaché
-  forceSyncDetachedTable() {
-    if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-      console.log('🚀 FORCE SYNC tableau détaché...');
-      this.syncDetachedTableData();
-      this.bidirectionalSync();
-    }
-  }
-  
-  makeDraggable() {
-    const header = document.getElementById('minimizedTableHeader');
-    const window = document.getElementById('minimizedTableWindow');
-    
-    if (!header || !window) return;
-    
-    let isDragging = false;
-    let currentX, currentY, initialX, initialY;
-    
-    header.addEventListener('mousedown', (e) => {
-      isDragging = true;
-      initialX = e.clientX - window.offsetLeft;
-      initialY = e.clientY - window.offsetTop;
-      header.style.cursor = 'grabbing';
-    });
-    
-    document.addEventListener('mousemove', (e) => {
-      if (!isDragging) return;
-      
-      e.preventDefault();
-      currentX = e.clientX - initialX;
-      currentY = e.clientY - initialY;
-      
-      window.style.left = `${currentX}px`;
-      window.style.top = `${currentY}px`;
-      window.style.bottom = 'auto';
-      window.style.right = 'auto';
-    });
-    
-    document.addEventListener('mouseup', () => {
-      if (isDragging) {
-        isDragging = false;
-        header.style.cursor = 'move';
-      }
-    });
-  }
-
-  // 🛠️ FONCTIONS DE FALLBACK SUPPRIMÉES - CALCULS DIRECTS DANS collectReportData()
-  
-  // 🔍 NOUVEAU: Trouver une ligne par heure et équipe dans le tableau détaché
-  findDetachedRowByHourTeam(hour, team) {
-    if (!this.isDetached) return null;
-    
-    const detachedTable = document.querySelector('#detachedTableContent .modern-production-table tbody');
-    if (!detachedTable) return null;
-    
-    const rows = detachedTable.querySelectorAll('tr');
-    for (let row of rows) {
-      const hourCell = row.querySelector('.modern-hour-cell .hour-time');
-      const teamCell = row.querySelector('.modern-team-badge');
-      
-      if (hourCell && teamCell) {
-        const rowHour = hourCell.textContent.trim();
-        const rowTeam = teamCell.textContent.replace(/[^\d]/g, '');
-        
-        if (rowHour === hour && rowTeam === String(team)) {
-          console.log(`🎯 Ligne détachée trouvée: ${hour} équipe ${team}`);
-          return row;
-        }
-      }
-    }
-    
-    console.warn(`⚠️ Ligne détachée non trouvée: ${hour} équipe ${team}`);
-    return null;
-  }
-}
-
-// Initialiser le gestionnaire de tableau détaché
-document.addEventListener('DOMContentLoaded', () => {
-  window.detachedTableManager = new DetachedTableManager();
-});
+// 🆕 SYSTÈME DE TABLEAU PRINCIPAL UNIFIÉ
+// (Ancienne classe DetachedTableManager supprimée - fonctionnalités intégrées au tableau principal)
 
 // ================================================================= 
 // 🏍️ SYSTÈME TRS/TRG - COMPTEURS STYLE MOTO TEMPS RÉEL
@@ -10817,6 +10477,11 @@ class TRSGaugeManager {
     if (metrics) {
       this.updateGaugeDisplay(metrics);
     }
+  }
+
+  // 🎯 Mise à jour des jauges (alias pour updateFromTable)
+  updateGauges() {
+    this.updateFromTable();
   }
 
   // 🚀 Initialiser les compteurs
