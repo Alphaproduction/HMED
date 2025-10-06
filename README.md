@@ -182,7 +182,7 @@ getPerformanceSummary();      // Résumé global performances
 ## 🌐 URLs et Points d'Accès
 
 - **🏭 Application Web (Développement)** : https://3000-igt3ji48vc1iyy4zgbt0c-6532622b.e2b.dev
-- **🌍 Application Web (Production)** : https://aic-760-production.pages.dev ⭐ *OSCILLATIONS YO-YO CORRIGÉES*
+- **🌍 Application Web (Production)** : https://aic-760-production.pages.dev ⭐ *COMPTEURS TRS/TRG AJOUTÉS*
 - **📊 API Production** : `/api/production/:date`
 - **🤖 API Suggestions IA** : `/api/ai-suggestions`
 - **📚 API Base de Connaissances** : `/api/suggestions-library`
@@ -270,6 +270,7 @@ Si arrêt important:
 - **🧬 Backup IA Experte Cosmétique** : https://page.gensparksite.com/project_backups/aic-cosmetic-final-stable.tar.gz ⭐ *NOUVEAU*
 - **🔗 Backup Top 3 Connecté Tableau** : https://page.gensparksite.com/project_backups/aic-top3-connected-final.tar.gz ⭐ *CORRECTION MAJEURE*
 - **🎯 Backup Correction Oscillations** : https://page.gensparksite.com/project_backups/tableau-production-fix-oscillations.tar.gz ⭐ *DÉPLOIEMENT 6 OCT 2025*
+- **🏍️ Backup Compteurs TRS/TRG Moto** : https://page.gensparksite.com/project_backups/tableau-production-trs-trg-compteurs-moto.tar.gz ⭐ *COMPTEURS TEMPS RÉEL 6 OCT 2025*
 - **🔍 Guide débogage clignotement** : Voir fichier `DEBUG_BLINKING.md` dans le projet
 
 ### 🎯 **CORRECTIONS OSCILLATIONS YO-YO GRAPHIQUE** ⭐ *6 OCTOBRE 2025*
@@ -329,6 +330,139 @@ if (this.chart && this.chart.data) {
 **Déployé en production :** https://aic-760-production.pages.dev
 
 **🎯 Le graphique de production affiche maintenant des courbes fluides et stables sans oscillations !**
+
+### 🏍️ **COMPTEURS TRS/TRG STYLE MOTO TEMPS RÉEL** ⭐ *6 OCTOBRE 2025*
+
+**✅ NOUVEAUX INDICATEURS PERFORMANCE - Style compteurs de moto avec aiguilles animées !**
+
+**Remplacement de la section "Actions Système" :**
+Les anciens boutons peu utilisés ont été remplacés par des **compteurs professionnels TRS/TRG** avec animations fluides et calculs temps réel.
+
+#### **🎯 Compteurs Disponibles**
+
+1. **🏍️ TRS (Taux de Rendement Synthétique)**
+   - **Aiguille animée** avec arc de progression bleu
+   - **Formule** : Disponibilité × Performance × Qualité  
+   - **Standard industriel** pour mesurer l'efficacité globale (OEE)
+   - **Seuils visuels** : >85% Excellent (vert), >70% Bon (bleu), >50% Moyen (orange), <50% Critique (rouge)
+
+2. **🌍 TRG (Taux de Rendement Global)**
+   - **Aiguille animée** avec arc de progression vert
+   - **Formule** : Performance globale × Qualité (inclut changements produit)
+   - **Vision élargie** incluant tous les temps de production
+   - **Couleurs dynamiques** selon performance avec pulsation si critique
+
+#### **📊 Métriques Détaillées Affichées**
+
+3. **🕒 Disponibilité** : `(Temps ouverture - Temps d'arrêt) / Temps ouverture`
+4. **⚡ Performance** : `Production réelle / Production théorique (sur temps utile)`  
+5. **🛡️ Qualité** : `Production conforme / Production totale`
+
+#### **🔧 Calculs Intelligents Temps Réel**
+
+**Sources de données :**
+- **Lecture directe tableau** : Utilise les mêmes données que le graphique et KPIs
+- **Gestion pauses** : Calcul ajusté pour 10:00 et 17:00 (30 min production)
+- **Cadence théorique** : 40 produits/minute = 2400/heure standard
+- **Temps réel** : Mise à jour automatique à chaque saisie opérateur
+
+**Algorithmes de calcul :**
+```javascript
+// Disponibilité
+const actualUptime = totalTheoreticalTime - totalDowntime;
+const availability = (actualUptime / totalTheoreticalTime) * 100;
+
+// Performance (sur temps utile)
+const theoreticalProduction = actualUptime * 40; // 40/min
+const performance = (totalProduced / theoreticalProduction) * 100;
+
+// Qualité
+const quality = (totalCompliant / totalProduced) * 100;
+
+// TRS = Produit des 3 composants
+const trs = (availability * performance * quality) / 10000;
+
+// TRG = Performance globale (inclut changements)
+const globalPerformance = (totalProduced / (totalTime * 40)) * 100;
+const trg = (globalPerformance * quality) / 100;
+```
+
+#### **🎨 Animations et Interactivité**
+
+**Aiguilles animées :**
+- **Rotation fluide** de 0° à 180° (0% à 100%)
+- **Transition CSS** : 1.5s cubic-bezier pour mouvement naturel
+- **Drop-shadow** pour effet 3D réaliste
+
+**Arcs de progression :**
+- **Stroke-dasharray** animé selon pourcentage
+- **Couleur dynamique** : Vert (>85%) → Bleu (>70%) → Orange (>50%) → Rouge (<50%)
+- **Animation pulsation** si valeur critique (<30%)
+
+**Graduations visuelles :**
+- **Labels 0-50-100** positionnés précisément
+- **Responsive** : Adaptation mobile (100px → 128px desktop)
+
+#### **🔄 Synchronisation Complète**
+
+**Déclencheurs de mise à jour :**
+- ✅ **Saisie quantité produite** : Recalcul immédiat disponibilité + performance
+- ✅ **Saisie quantité conforme** : Recalcul qualité + TRS/TRG
+- ✅ **Tableau détaché** : Synchronisation bidirectionnelle  
+- ✅ **Changement date/équipe** : Rechargement données
+- ✅ **Sauvegarde** : Validation calculs après persistance
+
+**Intégration système :**
+```javascript
+// Dans updateAllDashboardTools()
+if (window.trsManager) {
+  window.trsManager.updateFromTable();
+}
+
+// Test manuel console navigateur (F12)
+window.updateTRS(); // Force recalcul TRS/TRG
+```
+
+#### **📱 Interface Mobile Optimisée**
+
+- **Compteurs compacts** : 100px sur mobile (vs 128px desktop)
+- **Grid responsive** : 1 colonne mobile, 2 colonnes desktop
+- **Labels réduits** : Police 8px sur mobile
+- **Graduations ajustées** : Positionnement optimisé petits écrans
+
+#### **🏭 Valeurs Typiques Industries Cosmétiques**
+
+| Métrique | Excellent | Bon | Moyen | Critique |
+|----------|-----------|-----|--------|----------|
+| **TRS** | >85% | 70-85% | 50-70% | <50% |
+| **Disponibilité** | >95% | 85-95% | 70-85% | <70% |
+| **Performance** | >90% | 80-90% | 65-80% | <65% |
+| **Qualité** | >98% | 95-98% | 90-95% | <90% |
+
+#### **🔍 Fonctionnalités Debug**
+
+**Logs console détaillés :**
+```
+📊 TRS/TRG calculé:
+  - Disponibilité: 87.5%
+  - Performance: 92.3%
+  - Qualité: 96.8%
+  - TRS: 78.2%
+  - TRG: 75.1%
+```
+
+**Tests disponibles :**
+- `window.updateTRS()` : Force recalcul manuel
+- `window.trsManager.calculateMetricsFromTable()` : Voir calculs bruts
+- Console navigateur affiche logs détaillés calculs
+
+#### **⚡ Actions Système Conservées**
+
+Les fonctions essentielles sont conservées en format compact :
+- **🔄 Reset** : Bouton rouge discret (réinitialisation)  
+- **⚡ Test Scan** : Bouton jaune pour test clignotement arrêts
+
+**🎯 Interface moderne avec indicateurs performance industriels temps réel remplaçant les anciens boutons système !**
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
