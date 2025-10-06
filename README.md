@@ -181,10 +181,12 @@ getPerformanceSummary();      // Résumé global performances
 
 ## 🌐 URLs et Points d'Accès
 
-- **🏭 Application Web** : https://3000-ikxp68rnwilxvc2z2zsbz-6532622b.e2b.dev
+- **🏭 Application Web (Développement)** : https://3000-igt3ji48vc1iyy4zgbt0c-6532622b.e2b.dev
+- **🌍 Application Web (Production)** : https://0ec1a4dc.aic-760-8z3.pages.dev ⭐ *NOUVEAU*
 - **📊 API Production** : `/api/production/:date`
 - **🤖 API Suggestions IA** : `/api/ai-suggestions`
 - **📚 API Base de Connaissances** : `/api/suggestions-library`
+- **📋 API Rapport AIC** : `/api/generate-aic-report` ⭐ *NOUVEAU*
 - **⚙️ API Configuration** : `/api/config/teams` et `/api/config/breaks`
 
 ## 🗄️ Structure du Tableau Vierge
@@ -265,6 +267,7 @@ Si arrêt important:
 - **Dernière mise à jour** : 5 octobre 2025 (Système scan centralisé + logs debug)
 - **🎯 Sauvegarde complète V3 FINALE** : https://page.gensparksite.com/project_backups/tableau_production_cosmetique_complet_v3_final.tar.gz
 - **✅ Backup système clignotement** : https://page.gensparksite.com/project_backups/webapp_row_blinking_complete.tar.gz
+- **🧬 Backup IA Experte Cosmétique** : https://page.gensparksite.com/project_backups/aic-cosmetic-final-stable.tar.gz ⭐ *NOUVEAU*
 - **🔍 Guide débogage clignotement** : Voir fichier `DEBUG_BLINKING.md` dans le projet
 
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
@@ -278,6 +281,49 @@ Si arrêt important:
 - **🎨 Notifications visuelles** : Confirmation succès avec animations
 - **❌ Suppression chat bavard** : Plus de perte de temps avec discussions
 - **🚀 Efficacité opérateur** : 1-2 clics maximum pour résoudre
+
+### 🧬 **IA EXPERTE COSMÉTIQUE - Système de Recommandations Avancées** ⭐ *NOUVEAU - OCT 2025*
+
+#### **🔬 Analyse Spécialisée Production Cosmétique**
+- **💡 Recommandations techniques spécialisées** : Viscosité, pH, homogénéisation, émulsion
+- **🏭 Analyse patterns d'arrêts** : Classification automatique (thermique, mécanique, qualité, changeover, nettoyage)
+- **📊 Calculs ROI détaillés** : Impact économique, projections d'amélioration, retour sur investissement
+- **🎯 Seuils cosmétiques** : Standards qualité 98%+, efficacité 85%+, conformité réglementaire
+- **🤖 Score de maturité innovation** : Évaluation automatique pour digitalisation et Industrie 4.0
+
+#### **📋 Sections du Rapport AIC Intelligent**
+1. **🛡️ SÉCURITÉ** : Incidents, presqu'accidents, score sécurité
+2. **👥 PRODUCTION PAR ÉQUIPE ET PAR JOUR** : Métriques détaillées extraction directe tableau
+3. **🔬 QUALITÉ DE PROD OU REPRISE** : Conformité, rejets, analyses qualité
+4. **⚠️ CAUSES DES ARRÊTS LES PLUS IMPORTANTS** : Top 5 arrêts avec patterns détaillés
+5. **🚀 AMÉLIORATION CONTINUE PROPOSÉE** : Recommandations IA spécialisées cosmétique
+
+#### **🎯 Recommandations Spécialisées par Contexte**
+- **Qualité Critique** (conformité < 98%) : Contrôle pH, viscosité, homogénéisation, CIP/SIP
+- **Efficacité Faible** (< 85%) : Optimisation changements produit, équilibrage cadences, formation
+- **Arrêts Fréquents** : Maintenance prédictive, analyse vibratoire, stock pièces rechange
+- **Innovation Ready** : Digitalisation IoT, jumeau numérique, IA prédictive, blockchain traçabilité
+
+#### **💰 Analyse Économique Intégrée**
+- **Valeur produite** : Calcul automatique (2.5€/produit cosmétique)
+- **Pertes non-conformes** : Impact financier rejets qualité
+- **Pertes arrêts** : Manque à gagner temps d'arrêt
+- **ROI projections** : Réduction 50% rejets, 30% arrêts, +10% efficacité
+
+#### **🎨 Interface Avancée IA Cosmétique**
+- **🟢 Recommandations prioritaires** : Actions immédiates (CIP, formulation, maintenance)
+- **🟠 Optimisations techniques** : Amélioration process (température, pression, vitesses)
+- **🔵 Facteurs humains** : Formation BPF, compétences rhéologie/microbiologie
+- **🟣 Innovation & digitalisation** : Capteurs IoT, maintenance prédictive, RA formation
+
+#### **🔍 Détection Patterns Intelligente**
+```javascript
+// Analyse automatique commentaires opérateurs
+'température' → Vérifier échangeurs, isolation, sondes
+'panne moteur' → Maintenance préventive paliers, courroies
+'qualité défaut' → Réviser paramètres process, formation
+'changement produit' → Optimiser SMED, planification
+```
 
 ## ✨ Avantages du Tableau Vierge
 
