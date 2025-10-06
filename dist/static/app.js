@@ -1973,10 +1973,8 @@ class ProductionDashboard {
     // 🚨 DÉCLENCHEMENT AUTOMATIQUE IA SEULEMENT APRÈS JUSTIFICATION D'ARRÊT
     // Les notifications ne doivent apparaître qu'après que l'utilisateur ait renseigné une cause d'arrêt
     
-    // Générer notification IA seulement si arrêt justifié (pas au chargement initial)
-    if (roundedDowntime >= 5 && hasJustification) {
-      this.generateAutoAINotification(hour, team, roundedDowntime);
-    }
+    // Note: Les notifications IA sont générées uniquement après justification d'arrêt
+    // (voir saveJustification() ligne 967)
     
     // Aucun arrêt = OK
     if (roundedDowntime < 5) {
