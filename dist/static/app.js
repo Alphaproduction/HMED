@@ -1292,10 +1292,32 @@ class ProductionDashboard {
       this.chart.destroy();
     }
     
+    // Vérifier si nous avons des données
+    if (!data || data.length === 0) {
+      // Afficher un message de données vides
+      const container = ctx.parentElement;
+      container.innerHTML = `
+        <div class="flex items-center justify-center h-full">
+          <div class="text-center text-gray-500">
+            <i class="fas fa-chart-line text-4xl mb-4 text-gray-300"></i>
+            <p class="text-lg font-medium">Aucune donnée disponible</p>
+            <p class="text-sm">Sélectionnez une date avec des données de production</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+    
     const labels = data.map(d => d.hour);
     const producedData = data.map(d => d.quantity_produced || 0);
     const compliantData = data.map(d => d.quantity_compliant || 0);
     const theoreticalData = data.map(() => 2400); // 40 produits/min * 60 min
+    
+    // S'assurer que le canvas existe
+    const container = ctx.parentElement;
+    if (!container.querySelector('#productionChart')) {
+      container.innerHTML = '<canvas id="productionChart" class="absolute inset-0 w-full h-full"></canvas>';
+    }
     
     this.chart = new Chart(ctx, {
       type: 'line',
@@ -1403,7 +1425,22 @@ class ProductionDashboard {
               size: 13
             },
             padding: 12,
-            cornerRadius: 8
+            cornerRadius: 8,
+            displayColors: true,
+            position: 'nearest',
+            external: function(context) {
+              // Améliorer le positionnement du tooltip
+              const tooltipEl = context.tooltip;
+              if (tooltipEl.opacity === 0) return;
+              
+              // S'assurer que le tooltip reste dans les limites du container
+              const chartArea = context.chart.chartArea;
+              if (tooltipEl.caretX < chartArea.left + 50) {
+                tooltipEl.xAlign = 'left';
+              } else if (tooltipEl.caretX > chartArea.right - 50) {
+                tooltipEl.xAlign = 'right';
+              }
+            }
           },
           title: {
             display: false

@@ -275,8 +275,8 @@ app.get('/', (c) => {
               </div>
             </div>
             <div class="p-8">
-              <div class="h-96">
-                <canvas id="productionChart" class="w-full h-full"></canvas>
+              <div class="relative h-96 overflow-hidden">
+                <canvas id="productionChart" class="absolute inset-0 w-full h-full"></canvas>
               </div>
             </div>
           </div>
