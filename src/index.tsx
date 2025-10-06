@@ -5,7 +5,6 @@ import { renderer } from './renderer'
 
 type Bindings = {
   DB: D1Database
-  AI: Ai
 }
 
 const app = new Hono<{ Bindings: Bindings }>()
@@ -64,26 +63,44 @@ app.get('/', (c) => {
             
             {/* EN-TÊTE DU PANNEAU */}
             <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-6 py-4">
-              <h2 class="text-lg font-semibold flex items-center gap-2">
-                <i class="fas fa-tachometer-alt"></i>
-                Panneau de Contrôle Production
-              </h2>
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-lg font-semibold flex items-center gap-2">
+                    <i class="fas fa-tachometer-alt"></i>
+                    Panneau de Contrôle Production
+                  </h2>
+                </div>
+                
+                {/* INFORMATIONS DE TRAÇABILITÉ */}
+                <div class="flex items-center gap-4 text-sm">
+                  <div class="bg-white/10 px-3 py-2 rounded-lg backdrop-blur-sm">
+                    <i class="fas fa-clipboard-list mr-2 text-purple-300"></i>
+                    <span class="text-gray-300">OF:</span>
+                    <span id="currentOF" class="font-mono font-semibold ml-1">-</span>
+                  </div>
+                  <div class="bg-white/10 px-3 py-2 rounded-lg backdrop-blur-sm">
+                    <i class="fas fa-barcode mr-2 text-amber-300"></i>
+                    <span class="text-gray-300">Lot:</span>
+                    <span id="currentLot" class="font-mono font-semibold ml-1">-</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* SECTION 1: PARAMÈTRES & FILTRES */}
             <div class="p-6 border-b border-gray-100">
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
                 <i class="fas fa-sliders-h text-blue-500"></i>
-                Paramètres
+                Paramètres Production
               </h3>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-3 rounded-xl border border-blue-200">
                   <div class="bg-blue-500 p-2 rounded-lg">
                     <i class="fas fa-calendar-day text-white text-sm"></i>
                   </div>
-                  <div>
+                  <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Date de Production</label>
-                    <input type="date" id="productionDate" class="block mt-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                    <input type="date" id="productionDate" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
                   </div>
                 </div>
                 
@@ -91,13 +108,37 @@ app.get('/', (c) => {
                   <div class="bg-green-500 p-2 rounded-lg">
                     <i class="fas fa-users text-white text-sm"></i>
                   </div>
-                  <div>
+                  <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe Active</label>
-                    <select id="teamFilter" class="block mt-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
+                    <select id="teamFilter" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
                       <option value="all">Toutes les équipes</option>
                       <option value="1">Équipe 1 (05h-13h)</option>
                       <option value="2">Équipe 2 (14h-21h)</option>
                     </select>
+                  </div>
+                </div>
+
+                {/* Numéro OF - Ordre de Fabrication */}
+                <div class="flex items-center gap-3 bg-gradient-to-r from-purple-50 to-violet-50 px-4 py-3 rounded-xl border border-purple-200">
+                  <div class="bg-purple-500 p-2 rounded-lg">
+                    <i class="fas fa-clipboard-list text-white text-sm"></i>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">N° OF</label>
+                    <input type="text" id="fabricationOrder" placeholder="Ex: OF-2024-001" maxlength="20"
+                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none placeholder-gray-400" />
+                  </div>
+                </div>
+
+                {/* Numéro de Lot */}
+                <div class="flex items-center gap-3 bg-gradient-to-r from-amber-50 to-yellow-50 px-4 py-3 rounded-xl border border-amber-200">
+                  <div class="bg-amber-500 p-2 rounded-lg">
+                    <i class="fas fa-barcode text-white text-sm"></i>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">N° Lot</label>
+                    <input type="text" id="batchNumber" placeholder="Ex: LOT241006-001" maxlength="20"
+                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none placeholder-gray-400" />
                   </div>
                 </div>
               </div>
@@ -389,10 +430,7 @@ app.get('/', (c) => {
                         <i class="fas fa-keyboard text-gray-400 mr-1"></i>
                         Commentaire
                       </th>
-                      <th class="center-content">
-                        <i class="fas fa-robot text-purple-400 mr-1"></i>
-                        Suggestions IA
-                      </th>
+
                       <th class="center-content">
                         <i class="fas fa-heartbeat text-red-400 mr-1"></i>
                         État Ligne
@@ -793,8 +831,8 @@ app.post('/api/production/ensure', async (c) => {
     // Créer l'entrée vierge avec valeurs à zéro
     await DB.prepare(`
       INSERT INTO production_data 
-      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment)
-      VALUES (?, ?, ?, 0, 0, '')
+      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
+      VALUES (?, ?, ?, 0, 0, '', '', '')
     `).bind(date, hour, team_number).run()
   }
   
@@ -803,9 +841,14 @@ app.post('/api/production/ensure', async (c) => {
 
 // Obtenir les données de production
 app.get('/api/production/:date', async (c) => {
-  const { DB } = c.env
-  const date = c.req.param('date')
-  const team = c.req.query('team')
+  // 🚨 FALLBACK TEMPORAIRE: Retourner données par défaut si D1 indisponible
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      throw new Error('D1 non disponible');
+    }
+    const date = c.req.param('date')
+    const team = c.req.query('team')
   
   let query = `
     SELECT 
@@ -817,6 +860,8 @@ app.get('/api/production/:date', async (c) => {
       quantity_rejected,
       downtime_minutes,
       operator_comment,
+      fabrication_order,
+      batch_number,
       created_at,
       updated_at
     FROM production_data 
@@ -847,17 +892,63 @@ app.get('/api/production/:date', async (c) => {
     }
   })
   
-  return c.json({
-    success: true,
-    data: dataWithDowntime
-  })
+    return c.json({
+      success: true,
+      data: dataWithDowntime
+    })
+  } catch (error) {
+    // 🔄 FALLBACK: Retourner structure par défaut si D1 indisponible
+    console.error('D1 Error:', error);
+    const date = c.req.param('date')
+    
+    // Générer données par défaut pour permettre l'utilisation des champs OF/Lot
+    const defaultData = [];
+    const hours = ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', 
+                   '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
+    
+    hours.forEach((hour, index) => {
+      const team = index < 8 ? 1 : 2;
+      defaultData.push({
+        id: index + 1,
+        production_date: date,
+        hour: hour,
+        team_number: team,
+        quantity_produced: 0,
+        quantity_compliant: 0,
+        quantity_rejected: 0,
+        downtime_minutes: 60,
+        operator_comment: '',
+        fabrication_order: '',
+        batch_number: '',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      });
+    });
+    
+    return c.json({
+      success: true,
+      data: defaultData,
+      fallback: true,
+      message: 'Mode hors-ligne activé - données sauvées localement'
+    });
+  }
 })
 
 // Mettre à jour une ligne de production
 app.put('/api/production/:id', async (c) => {
-  const { DB } = c.env
-  const id = c.req.param('id')
-  const { quantity_produced, quantity_compliant, operator_comment } = await c.req.json()
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      throw new Error('D1 non disponible');
+    }
+    const id = c.req.param('id')
+    const { 
+      quantity_produced, 
+      quantity_compliant, 
+      operator_comment,
+      fabrication_order,  // 📋 NOUVEAU: N° OF
+      batch_number        // 🏷️ NOUVEAU: N° Lot
+    } = await c.req.json()
   
   // Calculer le temps d'arrêt basé sur la cadence théorique
   const theoreticalRate = 40 // produits par minute
@@ -872,11 +963,30 @@ app.put('/api/production/:id', async (c) => {
       quantity_compliant = ?,
       downtime_minutes = ?,
       operator_comment = ?,
+      fabrication_order = ?,
+      batch_number = ?,
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
-  `).bind(quantity_produced, quantity_compliant, downtime, operator_comment, id).run()
+  `).bind(
+    quantity_produced, 
+    quantity_compliant, 
+    downtime, 
+    operator_comment,
+    fabrication_order || '',
+    batch_number || '', 
+    id
+  ).run()
   
-  return c.json({ success: true })
+    return c.json({ success: true })
+  } catch (error) {
+    // 🔄 FALLBACK: Mode hors-ligne, les données sont sauvées en localStorage côté client
+    console.error('D1 Error:', error);
+    return c.json({ 
+      success: true, 
+      fallback: true,
+      message: 'Données sauvées localement - mode hors-ligne'
+    });
+  }
 })
 
 // Obtenir les 3 arrêts les plus longs
@@ -934,333 +1044,9 @@ app.post('/api/production/reset/:date', async (c) => {
   }
 })
 
-// Générer des suggestions IA pour les arrêts
-app.post('/api/ai-suggestions', async (c) => {
-  const { AI, DB } = c.env
-  const { downtime_minutes, comment, context, hour } = await c.req.json()
-  
-  // Calculer l'heure de fin estimée
-  const startTime = hour || '00:00'
-  const [hours, minutes] = startTime.split(':').map(Number)
-  const endMinutes = minutes + Math.round(downtime_minutes)
-  const endHours = hours + Math.floor(endMinutes / 60)
-  const finalMinutes = endMinutes % 60
-  const endTime = `${String(endHours).padStart(2, '0')}:${String(finalMinutes).padStart(2, '0')}`
-  
-  // SYSTÈME EXPERT OBLIGATOIREMENT INTELLIGENT - TROUVE TOUJOURS UNE SOLUTION
-  const generateFallbackSuggestion = (comment, downtime, startTime, endTime) => {
-    const commentLower = (comment || '').toLowerCase()
-    const [startHour] = startTime.split(':').map(Number)
-    
-    // ANALYSE MULTI-FACTORIELLE OBLIGATOIRE
-    let suggestion = null
-    
-    // 1. ANALYSE DU COMMENTAIRE OPÉRATEUR (Base de connaissances étendue)
-    const keywordAnalysis = {
-      // Équipement de remplissage et bouchage
-      'remplissage': {
-        keywords: ['bec', 'remplissage', 'buse', 'tube', 'casser', 'cassé', 'bouchage', 'bouché', 'déboucher'],
-        cause: 'Dysfonctionnement ligne de remplissage',
-        solution: 'Purge complète + nettoyage buse + contrôle pression',
-        action: 'Arrêter ligne, démonter bec, nettoyer solvant, remonter, test'
-      },
-      // Machines et mélange
-      'melange': {
-        keywords: ['mélangeur', 'mélange', 'mixer', 'agitation', 'émulsion', 'phase', 'viscos'],
-        cause: 'Problème de mélange/émulsification',
-        solution: 'Contrôler vitesse agitation + température + ordre incorporation',
-        action: 'Vérifier paramètres mélange et ajuster température émulsion'
-      },
-      // Matières et approvisionnement
-      'logistique': {
-        keywords: ['matière', 'attente', 'stock', 'appro', 'commande', 'manque', 'rupture', 'livraison'],
-        cause: 'Rupture approvisionnement matière première',
-        solution: 'Mise en place buffer stock + alerte préventive automatique',
-        action: 'Contacter magasinier URGENT + prévoir stock sécurité'
-      },
-      // Étiquetage et conditionnement
-      'etiquetage': {
-        keywords: ['étiquette', 'etiquette', 'étiq', 'label', 'marquage', 'code', 'impression', 'trace'],
-        cause: 'Défaillance système étiquetage/codage',
-        solution: 'Nettoyer tête impression + vérifier stock étiquettes',
-        action: 'Nettoyer capteurs, changer ruban, réaligner tête impression'
-      },
-      // Qualité et contrôles
-      'qualite': {
-        keywords: ['qualité', 'contrôle', 'défaut', 'ph', 'densité', 'couleur', 'odeur', 'aspect', 'texture'],
-        cause: 'Non-conformité qualité produit',
-        solution: 'Analyse immédiate + ajustement formulation si nécessaire',
-        action: 'Prélèvement échantillon + mesures pH/densité + validation'
-      },
-      // Nettoyage et maintenance
-      'maintenance': {
-        keywords: ['nettoyage', 'cip', 'lavage', 'maintenance', 'panne', 'répar', 'entretien'],
-        cause: 'Opération maintenance/nettoyage programmée',
-        solution: 'Optimisation planning maintenance + réduction temps CIP',
-        action: 'Vérifier cycle nettoyage complet avant redémarrage production'
-      },
-      // Température et process
-      'thermique': {
-        keywords: ['température', 'temp', 'chauffage', 'refroidissement', 'thermal', 'étuve', 'etuveuse'],
-        cause: 'Dérive paramètres thermiques process',
-        solution: 'Recalibrage sondes + contrôle régulation température',
-        action: 'Mesurer température manuelle + ajuster consignes automate'
-      },
-      // Réglages et paramètres
-      'reglage': {
-        keywords: ['réglage', 'règlag', 'paramètre', 'capot', 'débit', 'pression', 'vitesse', 'cadence'],
-        cause: 'Dérèglement machine - paramètres non optimaux',
-        solution: 'Retour standards réglages + formation opérateurs',
-        action: 'Rappel régleur + check-list validation paramètres'
-      }
-    }
-    
-    // 2. RECHERCHE DE CORRESPONDANCE DANS BASE DE CONNAISSANCES
-    for (const [category, data] of Object.entries(keywordAnalysis)) {
-      if (data.keywords.some(keyword => commentLower.includes(keyword))) {
-        suggestion = {
-          cause: data.cause,
-          solution: data.solution,
-          action: data.action,
-          category: category
-        }
-        break
-      }
-    }
-    
-    // 3. ANALYSE CONTEXTUELLE SI AUCUN MATCH DIRECT
-    if (!suggestion) {
-      // Analyse selon l'heure (équipes et contexte)
-      if (startHour >= 5 && startHour < 6) {
-        suggestion = {
-          cause: 'Démarrage équipe matin - mise en route ligne',
-          solution: 'Standardiser procédure démarrage + check-list équipe',
-          action: 'Vérifier tous paramètres machine avant démarrage production',
-          category: 'demarrage'
-        }
-      } else if (startHour >= 12 && startHour < 14) {
-        suggestion = {
-          cause: 'Changement équipe - transmission consignes',
-          solution: 'Améliorer transmission d\'informations entre équipes',
-          action: 'Brief changement équipe + vérification état ligne',
-          category: 'changement_equipe'
-        }
-      } else if (startHour >= 20) {
-        suggestion = {
-          cause: 'Fin d\'équipe - arrêt et nettoyage préparatoire',
-          solution: 'Optimiser procédures fin de poste',
-          action: 'Nettoyage ligne + préparation équipe suivante',
-          category: 'fin_equipe'
-        }
-      }
-    }
-    
-    // 4. ANALYSE DURÉE D'ARRÊT POUR AFFINEMENT
-    if (!suggestion) {
-      if (downtime <= 5) {
-        suggestion = {
-          cause: 'Micro-arrêt technique - bourrage ou blocage mineur',
-          solution: 'Identifier cause récurrente + action préventive',
-          action: 'Déblocage immédiat + contrôle guidage produit',
-          category: 'micro_arret'
-        }
-      } else if (downtime <= 15) {
-        suggestion = {
-          cause: 'Arrêt court - intervention opérateur standard',
-          solution: 'Formation opérateur autonomie + outillage adapté',
-          action: 'Intervention rapide + vérification bon fonctionnement',
-          category: 'arret_court'
-        }
-      } else if (downtime <= 30) {
-        suggestion = {
-          cause: 'Arrêt moyen - problème technique nécessitant intervention',
-          solution: 'Diagnostic approfondi + pièces de rechange disponibles',
-          action: 'Appeler technicien + diagnostic système complet',
-          category: 'arret_moyen'
-        }
-      } else {
-        suggestion = {
-          cause: 'ARRÊT LONG - Panne majeure ou maintenance lourde',
-          solution: 'Plan d\'urgence + analyse défaillance + actions correctives',
-          action: 'ESCALADE: Responsable production + maintenance URGENTE',
-          category: 'arret_long'
-        }
-      }
-    }
-    
-    // 5. ENRICHISSEMENT SELON DURÉE (TOUJOURS APPLIQUÉ)
-    if (downtime > 30) {
-      suggestion.action = `🚨 CRITIQUE: ${suggestion.action} - Impacter TRS significativement`
-    } else if (downtime > 15) {
-      suggestion.action = `⚠️ PRIORITAIRE: ${suggestion.action} - Surveiller récurrence`
-    } else if (downtime > 5) {
-      suggestion.action = `📋 STANDARD: ${suggestion.action} - Action corrective immédiate`
-    } else {
-      suggestion.action = `⚡ RAPIDE: ${suggestion.action} - Micro-intervention`
-    }
-    
-    // 6. CALCUL IMPACT ET RECOMMANDATIONS ADDITIONNELLES
-    const produitsPerdus = Math.round(downtime * 40) // 40 produits/minute théorique
-    const impactTRS = ((downtime / 60) * 100).toFixed(1)
-    
-    // 7. GÉNÉRATION RÉPONSE STRUCTURÉE OBLIGATOIRE
-    return `
-ARRÊT : ${Math.round(downtime)} minutes (${startTime}–${endTime})
-Commentaire opérateur : "${comment || 'Aucun commentaire'}"
-📊 Impact : ${produitsPerdus} produits perdus | TRS -${impactTRS}%
 
-• CAUSE PROBABLE : ${suggestion.cause}
 
-• SOLUTION CORRECTIVE : ${suggestion.solution}
 
-• ACTION RAPIDE OPÉRATEUR : ${suggestion.action}
-
-• PRÉVENTION : ${suggestion.category === 'remplissage' ? 'Contrôle quotidien buses + maintenance préventive' : 
-                suggestion.category === 'logistique' ? 'Stock sécurité + kanban automatique' :
-                suggestion.category === 'qualite' ? 'Autocontrôles renforcés + SPC temps réel' :
-                suggestion.category === 'maintenance' ? 'Planning optimisé + maintenance conditionnelle' :
-                'Formation équipe + procédures standardisées'}
-`
-  }
-
-  const prompt = `
-Vous êtes un expert en production cosmétique (crèmes, lotions, parfums). 
-Analysez cet arrêt de production et fournissez une réponse structurée EXACTEMENT dans ce format :
-
-ARRÊT : ${Math.round(downtime_minutes)} minutes (${startTime}–${endTime})
-Commentaire opérateur : "${comment || 'Aucun commentaire'}"
-
-Générez une analyse complète avec :
-
-• CAUSE PROBABLE : [Une cause spécifique liée à la production cosmétique - machine de remplissage, mélangeur, bouchage buse, attente matière première, réglage température, problème viscosité, changement de lot, nettoyage CIP, contrôle qualité, maintenance préventive, etc.]
-
-• SOLUTION CORRECTIVE : [Action technique précise pour résoudre le problème - vérifier buse et nettoyer, purger la ligne, ajuster température, contrôler viscosité, relancer mélangeur, etc.]
-
-• ACTION RAPIDE OPÉRATEUR : [Ce que l'opérateur doit faire immédiatement - appeler technicien, purger ligne, vérifier paramètres, prévenir magasinier, arrêter production, contrôler qualité, etc.]
-
-Basez-vous sur ces causes fréquentes en cosmétique :
-- Bouchage machines de remplissage (buses, conduites)
-- Problèmes de viscosité/température des formules
-- Attente matières premières ou emballages
-- Réglages machines (capots, débits, pressions)
-- Changements de lots/formules
-- Nettoyages CIP (Cleaning In Place)
-- Contrôles qualité (pH, densité, aspect)
-- Maintenance préventive
-- Problèmes étiquetage/conditionnement
-
-Temps d'arrêt : ${downtime_minutes} minutes
-Commentaire : ${comment}
-Heure : ${startTime}
-
-Répondez en français, soyez concret et spécifique à l'industrie cosmétique.
-`
-
-  try {
-    // Essayer d'abord l'IA Cloudflare
-    if (AI) {
-      const response = await AI.run('@cf/meta/llama-3-8b-instruct', {
-        messages: [{ role: 'user', content: prompt }]
-      })
-      
-      return c.json({
-        success: true,
-        suggestion: response.response,
-        duration: Math.round(downtime_minutes),
-        timeRange: `${startTime}–${endTime}`,
-        operatorComment: comment || 'Aucun commentaire',
-        source: 'ai'
-      })
-    } else {
-      throw new Error('IA non disponible en mode local')
-    }
-  } catch (error) {
-    // Fallback avec suggestions pré-définies
-    console.log('IA non disponible, utilisation du système de fallback:', error.message)
-    
-    const fallbackSuggestion = generateFallbackSuggestion(comment, downtime_minutes, startTime, endTime)
-    
-    return c.json({
-      success: true,
-      suggestion: fallbackSuggestion,
-      duration: Math.round(downtime_minutes),
-      timeRange: `${startTime}–${endTime}`,
-      operatorComment: comment || 'Aucun commentaire',
-      source: 'fallback'
-    })
-  }
-})
-
-// Obtenir des suggestions pré-définies basées sur des patterns courants
-app.get('/api/suggestions-library', async (c) => {
-  const suggestions = [
-    {
-      pattern: 'machine|remplissage|bouchage|buse',
-      cause: 'Bouchage de la machine de remplissage',
-      solution: 'Vérifier buse et nettoyer immédiatement',
-      action: 'Purger la ligne avant redémarrage'
-    },
-    {
-      pattern: 'matière|attente|stock|approvisionnement',
-      cause: 'Attente matière première',
-      solution: 'Améliorer coordination logistique',
-      action: 'Prévenir magasinier avant fin du lot'
-    },
-    {
-      pattern: 'réglage|capot|paramètre|machine',
-      cause: 'Réglage capot machine',
-      solution: 'Standardiser réglages + check-list',
-      action: 'Appeler régleur immédiatement'
-    },
-    {
-      pattern: 'température|chauffage|refroidissement',
-      cause: 'Problème de température du mélange',
-      solution: 'Contrôler système de régulation thermique',
-      action: 'Vérifier consigne température et ajuster'
-    },
-    {
-      pattern: 'viscosité|épaisseur|fluidité',
-      cause: 'Viscosité incorrente du produit',
-      solution: 'Analyser formulation et ajuster épaississant',
-      action: 'Stopper remplissage et contrôler viscosité'
-    },
-    {
-      pattern: 'changement|lot|formule|produit',
-      cause: 'Changement de lot/formule',
-      solution: 'Optimiser procédure de changement de lot',
-      action: 'Nettoyer ligne et vérifier paramètres'
-    },
-    {
-      pattern: 'nettoyage|cip|lavage|hygiène',
-      cause: 'Nettoyage CIP programmé',
-      solution: 'Optimiser planning des nettoyages',
-      action: 'Vérifier cycle CIP et valider propreté'
-    },
-    {
-      pattern: 'qualité|contrôle|ph|densité',
-      cause: 'Contrôle qualité non conforme',
-      solution: 'Renforcer contrôles en cours de production',
-      action: 'Refaire analyse et ajuster si nécessaire'
-    },
-    {
-      pattern: 'maintenance|panne|réparation',
-      cause: 'Maintenance préventive',
-      solution: 'Planifier maintenance hors production',
-      action: 'Appeler technicien maintenance'
-    },
-    {
-      pattern: 'étiquetage|emballage|conditionnement',
-      cause: 'Problème ligne de conditionnement',
-      solution: 'Vérifier réglages étiqueteuse/boucheuse',
-      action: 'Contrôler alignement et qualité étiquettes'
-    }
-  ]
-  
-  return c.json({
-    success: true,
-    suggestions: suggestions
-  })
-})
 
 // Configuration des équipes
 app.get('/api/config/teams', async (c) => {

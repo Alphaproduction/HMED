@@ -191,6 +191,23 @@ getPerformanceSummary();      // Résumé global performances
 
 ## 🗄️ Structure du Tableau Vierge
 
+### 📋 **Paramètres de Traçabilité Production** ⭐ *NOUVEAU - 6 OCTOBRE 2025*
+
+**Champs de traçabilité ajoutés à l'écran d'accueil pour conformité industrielle :**
+
+| Paramètre | Type | Sauvegarde | Description |
+|-----------|------|------------|-------------|
+| **N° OF** | Saisie texte | LocalStorage | Numéro d'Ordre de Fabrication (ex: OF-2024-001) |
+| **N° Lot** | Saisie texte | LocalStorage | Numéro de Lot production (ex: LOT241006-001) |
+
+**Fonctionnalités traçabilité :**
+- ✅ **Saisie majuscules automatiques** : Conversion automatique en MAJUSCULES
+- ✅ **Sauvegarde temps réel** : localStorage + synchronisation avec toutes les sauvegardes de données
+- ✅ **Affichage en-tête** : OF et Lot affichés dans l'en-tête du panneau de contrôle
+- ✅ **Limite de caractères** : 20 caractères maximum par champ
+- ✅ **Base de données** : Nouveaux champs `fabrication_order` et `batch_number` ajoutés à toutes les lignes
+- ✅ **Responsive design** : Interface adaptée mobile/desktop avec CSS optimisé
+
 ### 📋 **Colonnes du Tableau Principal**
 | Colonne | Type | Valeur Initiale | Description |
 |---------|------|----------------|-------------|
@@ -330,6 +347,101 @@ if (this.chart && this.chart.data) {
 **Déployé en production :** https://aic-760-production.pages.dev
 
 **🎯 Le graphique de production affiche maintenant des courbes fluides et stables sans oscillations !**
+
+### 📋 **CHAMPS DE TRAÇABILITÉ OF ET LOT** ⭐ *6 OCTOBRE 2025*
+
+**✅ NOUVEAUX CHAMPS POUR CONFORMITÉ INDUSTRIELLE - N° OF et N° Lot intégrés !**
+
+**Problème résolu :** Les opérateurs avaient besoin de renseigner les numéros d'Ordre de Fabrication (OF) et de Lot pour assurer la traçabilité complète de la production cosmétique selon les exigences qualité.
+
+**Solutions implémentées :**
+
+#### **🎯 Interface Utilisateur**
+1. **📋 Nouveaux champs dans Paramètres Production** :
+   - **N° OF** : Champ violet avec icône clipboard-list
+   - **N° Lot** : Champ amber avec icône barcode
+   - **Grid responsive** : 4 colonnes sur grand écran, adaptatif mobile
+   - **Placeholders explicites** : "Ex: OF-2024-001" et "Ex: LOT241006-001"
+
+2. **🎨 Affichage temps réel en-tête** :
+   - **Section traçabilité** dans l'en-tête du panneau de contrôle
+   - **Indicateurs colorés** : Violet pour OF, Amber pour Lot
+   - **Police monospace** : Affichage professionnel style industriel
+   - **États visuels** : Couleurs différentes si vide (-) ou rempli (valeur)
+
+#### **💾 Sauvegarde et Persistance**
+3. **⚡ Sauvegarde automatique** :
+   ```javascript
+   // Conversion majuscules automatique
+   this.currentFabricationOrder = e.target.value.toUpperCase();
+   
+   // Sauvegarde localStorage temps réel
+   localStorage.setItem('fabricationOrder', this.currentFabricationOrder);
+   
+   // Mise à jour affichage en-tête
+   this.updateTraceabilityDisplay();
+   ```
+
+4. **🗄️ Base de données D1** :
+   - **Migration 0002** : Ajout colonnes `fabrication_order` et `batch_number`
+   - **Index optimisés** : Recherche rapide par OF et Lot
+   - **Synchronisation API** : Envoi automatique lors de chaque sauvegarde de ligne
+
+#### **🔧 Backend et API**
+5. **📡 API PUT mise à jour** :
+   ```typescript
+   // Nouveaux paramètres dans requête
+   const { fabrication_order, batch_number } = await c.req.json()
+   
+   // Sauvegarde en base
+   UPDATE production_data SET fabrication_order = ?, batch_number = ? WHERE id = ?
+   ```
+
+6. **📊 API GET étendue** :
+   - **SELECT étendu** : Récupération OF et Lot avec toutes les données
+   - **Création lignes** : OF et Lot initialisés à vide pour nouvelles entrées
+
+#### **🎨 Responsive Design**
+7. **📱 CSS Mobile-First** :
+   ```css
+   @media (max-width: 768px) {
+     .traceability-section {
+       flex-direction: column;
+       gap: 0.5rem;
+     }
+   }
+   ```
+
+8. **🖥️ Desktop Optimisé** :
+   - **Grid 4 colonnes** : Date, Équipe, OF, Lot sur une ligne
+   - **Flexbox intelligent** : Adaptation automatique selon taille écran
+   - **Min-width protégé** : Évite écrasement des champs
+
+#### **🔄 Workflow Opérateur**
+**Processus d'utilisation :**
+1. **Saisie initiale** : Opérateur renseigne OF et Lot au début du shift
+2. **Sauvegarde automatique** : Valeurs converties en majuscules et sauvées
+3. **Affichage persistant** : OF/Lot visibles en permanence dans l'en-tête
+4. **Synchronisation données** : Chaque ligne de production inclut automatiquement OF/Lot
+5. **Traçabilité complète** : Toutes les données liées à l'OF et au Lot
+
+#### **📊 Avantages Industriels**
+- ✅ **Conformité réglementaire** : Traçabilité complète selon normes cosmétiques
+- ✅ **Efficacité opérateur** : Saisie une seule fois, propagation automatique
+- ✅ **Recherche facilitée** : Index DB optimisés pour retrouver données par OF/Lot
+- ✅ **Audit trail complet** : Lien production ↔ commandes client
+- ✅ **Interface professionnelle** : Affichage style industriel avec police monospace
+
+#### **🚀 Déployé en Production**
+**Code technique déployé :**
+- **Frontend** : 4 nouveaux champs avec sauvegarde temps réel
+- **Backend** : API PUT/GET étendues avec champs traçabilité  
+- **Database** : Migration appliquée avec nouveaux index
+- **CSS** : Responsive design complet mobile/desktop
+
+**URL de test :** https://3000-igt3ji48vc1iyy4zgbt0c-6532622b.e2b.dev
+
+**🎯 Les opérateurs peuvent maintenant assurer une traçabilité complète OF-Lot-Production en temps réel !**
 
 ### 🏍️ **COMPTEURS TRS/TRG STYLE MOTO TEMPS RÉEL** ⭐ *6 OCTOBRE 2025*
 

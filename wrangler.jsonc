@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "aic-760",
+  "name": "aic-760-production",
   "compatibility_date": "2025-10-04",
   "pages_build_output_dir": "./dist",
   "compatibility_flags": [
@@ -13,7 +13,5 @@
       "database_id": "44be7146-bc40-4e6e-81e9-e06064306641"
     }
   ],
-  "ai": {
-    "binding": "AI"
-  }
+
 }

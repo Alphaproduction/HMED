@@ -29,16 +29,7 @@ CREATE TABLE IF NOT EXISTS production_data (
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
--- Table pour stocker les suggestions IA
-CREATE TABLE IF NOT EXISTS ai_suggestions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  production_data_id INTEGER NOT NULL,
-  downtime_minutes REAL NOT NULL,
-  suggested_cause TEXT NOT NULL,
-  suggested_action TEXT NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (production_data_id) REFERENCES production_data(id)
-);
+
 
 -- Configuration système (cadence théorique, etc.)
 CREATE TABLE IF NOT EXISTS system_config (
@@ -51,7 +42,7 @@ CREATE TABLE IF NOT EXISTS system_config (
 -- Index pour optimiser les performances
 CREATE INDEX IF NOT EXISTS idx_production_date_hour ON production_data(production_date, hour);
 CREATE INDEX IF NOT EXISTS idx_production_team ON production_data(team_number);
-CREATE INDEX IF NOT EXISTS idx_ai_suggestions_production ON ai_suggestions(production_data_id);
+
 
 -- Données initiales
 INSERT OR IGNORE INTO team_config (team_number, start_time, end_time) VALUES 

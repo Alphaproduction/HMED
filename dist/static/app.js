@@ -1,5 +1,5 @@
 // ====================================================================
-// SYSTÈME IA UNIFIÉ - SOLUTIONS CONTEXTUELLES POUR PRODUCTION
+// SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
 // MISE À JOUR: 2025-10-06 05:11 - BOUTONS JUSTIFICATION AJOUTÉS
 // ====================================================================
 
@@ -8,6 +8,8 @@ class ProductionDashboard {
   constructor() {
     this.currentDate = new Date().toISOString().split('T')[0];
     this.currentTeam = 'all';
+    this.currentFabricationOrder = ''; // 📋 NOUVEAU: Numéro OF
+    this.currentBatchNumber = '';      // 🏷️ NOUVEAU: Numéro de lot
     this.chart = null;
     this.editingId = null;
     
@@ -63,10 +65,31 @@ class ProductionDashboard {
     this.setupBeforeUnloadHandler(); // 💾 NOUVEAU: Sauvegarde avant fermeture
     this.loadInitialData();
     this.updateDateDisplay();
+    this.updateTraceabilityDisplay(); // 📋 NOUVEAU: Affichage traçabilité
     
     // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
     window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
     window.dashboard = this; // Rendre l'instance accessible globalement
+  }
+
+  // 📋 NOUVEAU: Mettre à jour l'affichage des informations de traçabilité
+  updateTraceabilityDisplay() {
+    const currentOFElement = document.getElementById('currentOF');
+    const currentLotElement = document.getElementById('currentLot');
+    
+    if (currentOFElement) {
+      currentOFElement.textContent = this.currentFabricationOrder || '-';
+      currentOFElement.className = this.currentFabricationOrder ? 
+        'font-mono font-semibold ml-1 text-purple-200' : 
+        'font-mono font-semibold ml-1 text-gray-400';
+    }
+    
+    if (currentLotElement) {
+      currentLotElement.textContent = this.currentBatchNumber || '-';
+      currentLotElement.className = this.currentBatchNumber ? 
+        'font-mono font-semibold ml-1 text-amber-200' : 
+        'font-mono font-semibold ml-1 text-gray-400';
+    }
   }
   
   setupEventDelegation() {
@@ -410,16 +433,23 @@ class ProductionDashboard {
   
   // 🆕 FONCTION UTILITAIRE: Obtenir le tableau actuellement actif (principal ou détaché)
   getActiveTable() {
-    // Si le tableau détaché est ouvert, l'utiliser en priorité
+    // Essayer d'abord le tableau détaché - SEULEMENT s'il est visible (pas réduit)
     if (window.detachedTableManager && window.detachedTableManager.isDetached) {
-      const detachedTable = document.querySelector('#detachedTableContent .modern-table-wrapper');
-      if (detachedTable) {
-        console.log('🎯 Utilisation du tableau détaché pour les mises à jour');
-        return detachedTable;
+      const detachedModal = document.getElementById('detachedTableModal');
+      const isDetachedVisible = detachedModal && !detachedModal.classList.contains('hidden');
+      
+      if (isDetachedVisible) {
+        const detachedTable = document.querySelector('#detachedTableContent .modern-table-wrapper');
+        if (detachedTable) {
+          console.log('🎯 Utilisation du tableau détaché pour les mises à jour');
+          return detachedTable;
+        }
+      } else {
+        console.log('🎯 Tableau détaché réduit → Basculement vers tableau principal pour mises à jour');
       }
     }
     
-    // Sinon utiliser le tableau principal
+    // Utiliser le tableau principal (cas normal ou tableau détaché réduit)
     const mainTable = document.querySelector('.modern-table-wrapper');
     console.log('🎯 Utilisation du tableau principal pour les mises à jour');
     return mainTable;
@@ -427,16 +457,23 @@ class ProductionDashboard {
   
   // 🆕 FONCTION UTILITAIRE CORRIGÉE: Obtenir le tbody du tableau actuellement actif
   getActiveTableBody() {
-    // Essayer d'abord le tableau détaché (fenêtre séparée)
+    // Essayer d'abord le tableau détaché (fenêtre séparée) - SEULEMENT s'il est visible/actif
     if (this.detachedWindow && !this.detachedWindow.closed) {
       const detachedTbody = this.detachedWindow.document.querySelector('#productionTableBody');
-      if (detachedTbody) {
+      
+      // Vérifier que le tableau détaché est réellement visible (pas réduit)
+      const detachedModal = this.detachedWindow.document.querySelector('#detachedTableModal');
+      const isDetachedVisible = detachedModal && !detachedModal.classList.contains('hidden');
+      
+      if (detachedTbody && isDetachedVisible) {
         console.log('📊 Utilisation du tableau détaché pour la collecte de données');
         return detachedTbody;
+      } else if (detachedTbody) {
+        console.log('📊 Tableau détaché réduit → Basculement vers tableau principal');
       }
     }
     
-    // Sinon utiliser le tableau principal
+    // Utiliser le tableau principal (cas normal ou tableau détaché réduit)
     const mainTbody = document.querySelector('#productionTableBody');
     if (mainTbody) {
       console.log('📊 Utilisation du tableau principal pour la collecte de données');
@@ -478,6 +515,46 @@ class ProductionDashboard {
       teamFilter.addEventListener('change', (e) => {
         this.currentTeam = e.target.value;
         this.loadProductionData();
+      });
+    }
+
+    // 📋 NOUVEAU: Gestion des champs OF et Lot
+    const fabricationOrderInput = document.getElementById('fabricationOrder');
+    const batchNumberInput = document.getElementById('batchNumber');
+    
+    if (fabricationOrderInput) {
+      // Restaurer depuis localStorage
+      const savedOF = localStorage.getItem('fabricationOrder');
+      if (savedOF) {
+        fabricationOrderInput.value = savedOF;
+        this.currentFabricationOrder = savedOF;
+      }
+      
+      // Sauvegarde automatique
+      fabricationOrderInput.addEventListener('input', (e) => {
+        this.currentFabricationOrder = e.target.value.toUpperCase();
+        fabricationOrderInput.value = this.currentFabricationOrder; // Forcer majuscules
+        localStorage.setItem('fabricationOrder', this.currentFabricationOrder);
+        this.updateTraceabilityDisplay(); // 🔄 Mettre à jour l'affichage
+        console.log(`📋 OF sauvegardé: ${this.currentFabricationOrder}`);
+      });
+    }
+    
+    if (batchNumberInput) {
+      // Restaurer depuis localStorage  
+      const savedBatch = localStorage.getItem('batchNumber');
+      if (savedBatch) {
+        batchNumberInput.value = savedBatch;
+        this.currentBatchNumber = savedBatch;
+      }
+      
+      // Sauvegarde automatique
+      batchNumberInput.addEventListener('input', (e) => {
+        this.currentBatchNumber = e.target.value.toUpperCase();
+        batchNumberInput.value = this.currentBatchNumber; // Forcer majuscules
+        localStorage.setItem('batchNumber', this.currentBatchNumber);
+        this.updateTraceabilityDisplay(); // 🔄 Mettre à jour l'affichage
+        console.log(`🏷️ Lot sauvegardé: ${this.currentBatchNumber}`);
       });
     }
     
@@ -773,9 +850,7 @@ class ProductionDashboard {
           ${this.getLineStatusContent(data, downtime)}
         </div>
       </td>
-      <td class="ai-cell text-center">
-        ${this.getAIButtonDisplay(downtime, data.hour, data.team_number)}
-      </td>
+
       <td>
         <div class="flex items-center justify-center gap-2">
           <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
@@ -868,9 +943,7 @@ class ProductionDashboard {
           ${this.getLineStatusContent(data, downtime)}
         </div>
       </td>
-      <td class="ai-cell text-center">
-        ${this.getAIButtonDisplay(downtime, data.hour, data.team_number)}
-      </td>
+
       <td class="text-center">
         <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
                 class="save-btn text-sm" title="Sauvegarder">
@@ -1265,6 +1338,9 @@ class ProductionDashboard {
     this.closeDowntimeJustification();
     this.closeCausesModal();
     
+    // 💾 NOUVEAU: Sauvegarder la justification dans le tableau ET la base de données
+    this.saveJustificationToTable(justification);
+    
     // Rafraîchir l'affichage pour montrer l'état justifié
     this.updateRowCalculations(this.findRowByHourTeam(this.currentDowntimeData.hour, this.currentDowntimeData.team));
     
@@ -1293,6 +1369,62 @@ class ProductionDashboard {
     
     // Reset modal - plus besoin de manipuler causesSection (modal séparé)
     document.getElementById('equipmentCategories').innerHTML = '';
+  }
+  
+  // 💾 NOUVEAU: Sauvegarder la justification dans le tableau et la base de données
+  async saveJustificationToTable(justification) {
+    try {
+      console.log('💾 Sauvegarde justification dans tableau...', justification);
+      
+      // 1️⃣ Trouver la ligne correspondante dans le tableau actif
+      const row = this.findRowByHourTeam(justification.hour, justification.team);
+      if (!row) {
+        console.warn('⚠️ Ligne tableau non trouvée pour justification:', justification);
+        return;
+      }
+      
+      // 2️⃣ Mettre à jour le champ commentaire dans le tableau
+      const commentInput = row.querySelector('input[data-field="operator_comment"]');
+      if (commentInput) {
+        // Créer un commentaire descriptif avec la justification
+        const justificationText = `🔧 ${justification.equipmentName}: ${justification.cause}`;
+        
+        // Si il y a déjà un commentaire, l'ajouter à la suite
+        const existingComment = commentInput.value.trim();
+        const newComment = existingComment ? 
+          `${existingComment} | ${justificationText}` : 
+          justificationText;
+        
+        commentInput.value = newComment;
+        
+        // 3️⃣ Déclencher la sauvegarde automatique de la ligne
+        commentInput.dispatchEvent(new Event('input', { bubbles: true }));
+        commentInput.dispatchEvent(new Event('blur', { bubbles: true }));
+        
+        console.log(`✅ Commentaire mis à jour: "${newComment}"`);
+      }
+      
+      // 4️⃣ Sauvegarder aussi dans le tableau détaché si actif
+      if (window.detachedTableManager && window.detachedTableManager.isDetached) {
+        const detachedRow = window.detachedTableManager.findDetachedRowByHourTeam(justification.hour, justification.team);
+        if (detachedRow) {
+          const detachedCommentInput = detachedRow.querySelector('input[data-field="operator_comment"]');
+          if (detachedCommentInput && commentInput) {
+            detachedCommentInput.value = commentInput.value;
+            console.log('🔄 Commentaire synchronisé dans tableau détaché');
+          }
+        }
+      }
+      
+      // 5️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
+      setTimeout(() => {
+        this.updatePriorityAlerts();
+        console.log('🔄 Alertes prioritaires mises à jour après justification');
+      }, 500);
+      
+    } catch (error) {
+      console.error('❌ Erreur sauvegarde justification dans tableau:', error);
+    }
   }
 
   // 🚦 NOUVEAU: Calcul du statut temporel avec conformité intégrée
@@ -2158,12 +2290,7 @@ class ProductionDashboard {
       downtimeCell.innerHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
     }
     
-    // 🤖 SYSTÈME IA AUTOMATIQUE: Mise à jour colonne IA + génération notifications (6ème td) 
-    const aiCell = cells[6]; // Index 6 = nouvelle colonne IA
-    if (aiCell) {
-      // Régénérer l'affichage IA (cela déclenche automatiquement les notifications)
-      aiCell.innerHTML = this.getAIButtonDisplay(downtime, hour, team);
-    }
+
     
     // Mise à jour de l'indicateur couleur pour les rebuts
     if (rejectsDisplay) {
@@ -2339,7 +2466,9 @@ class ProductionDashboard {
         body: JSON.stringify({
           quantity_produced: produced,
           quantity_compliant: compliant,
-          operator_comment: comment
+          operator_comment: comment,
+          fabrication_order: this.currentFabricationOrder || '',   // 📋 NOUVEAU: N° OF
+          batch_number: this.currentBatchNumber || ''              // 🏷️ NOUVEAU: N° Lot
         })
       });
       
@@ -2418,7 +2547,10 @@ class ProductionDashboard {
     console.log('🔄 Mise à jour instantanée de tous les outils...');
     
     try {
-      // 📈 PRIORITÉ 1: Évolution de Production (graphique) - STABILISÉ
+      // 📈 PRIORITÉ 1: KPIs principaux (cartes de la page d'accueil) - CRITIQUE
+      this.updateKPIsFromTable();
+      
+      // 📈 PRIORITÉ 2: Évolution de Production (graphique) - STABILISÉ
       this.scheduleChartUpdate('dashboard_tools', 'high');
       
       // 1️⃣ Alertes prioritaires (basées sur données du tableau)
@@ -2433,15 +2565,18 @@ class ProductionDashboard {
       // 4️⃣ Scanner et faire clignoter les arrêts non justifiés
       this.scanAndBlinkDowntimes();
       
-      // 5️⃣ Mettre à jour les indicateurs visuels de temps
-      // this.updateTimeProgressIndicator(); // Commenté temporairement
+      // 5️⃣ État global de la ligne de production
+      this.updateGlobalLineStatus();
       
-      // 6️⃣ 🏍️ NOUVEAU: Compteurs TRS/TRG temps réel
+      // 6️⃣ 🏍️ Compteurs TRS/TRG temps réel
       if (window.trsManager) {
         window.trsManager.updateFromTable();
       }
       
-      console.log('✅ Tous les outils mis à jour avec succès (incluant TRS/TRG)');
+      // 7️⃣ Mettre à jour les indicateurs visuels de temps
+      // this.updateTimeProgressIndicator(); // Commenté temporairement
+      
+      console.log('✅ TOUS les outils mis à jour avec succès (KPIs + TRS/TRG + Top3 + Graphique)');
       
     } catch (error) {
       console.error('❌ Erreur lors de la mise à jour des outils:', error);
@@ -3800,68 +3935,7 @@ class ProductionDashboard {
     };
   }
 
-  // 🤖 SYSTÈME IA AUTOMATIQUE - RÉACTION OBLIGATOIRE AUX ARRÊTS
-  getAIButtonDisplay(downtime, hour, team) {
-    const roundedDowntime = Math.round(downtime);
-    const isBreakTime = this.isBreakTime(hour);
-    
-    // Pas de IA pendant les pauses
-    if (isBreakTime) {
-      return `<span class="text-gray-400 text-xs">☕</span>`;
-    }
-    
-    // Vérifier si une cause d'arrêt spécifique a été identifiée
-    const downtimeKey = `${hour}_${team}`;
-    const hasJustification = this.justifiedDowntimes.has(downtimeKey);
-    
-    // 🚨 DÉCLENCHEMENT AUTOMATIQUE IA SEULEMENT APRÈS JUSTIFICATION D'ARRÊT
-    // Les notifications ne doivent apparaître qu'après que l'utilisateur ait renseigné une cause d'arrêt
-    
-    // Note: Les notifications IA sont générées uniquement après justification d'arrêt
-    // (voir saveJustification() ligne 967)
-    
-    // Aucun arrêt = OK
-    if (roundedDowntime < 5) {
-      return `<span class="text-green-500 text-xs font-bold">✓</span>`;
-    }
-    
-    // Compter les notifications non lues pour cette cellule
-    const notificationKey = `${hour}_${team}`;
-    const unreadCount = this.aiNotifications?.[notificationKey]?.length || 0;
-    
-    // Badge avec nombre de notifications non lues
-    let badgeClass = '';
-    let title = '';
-    let icon = '';
-    
-    if (roundedDowntime > 30) {
-      badgeClass = 'ai-notification-critical';
-      title = hasJustification ? 'ARRÊT CRITIQUE - Cause Identifiée' : 'ARRÊT CRITIQUE - Solutions IA Disponibles';
-      icon = hasJustification ? '🎯' : '🚨';
-    } else if (roundedDowntime > 15) {
-      badgeClass = 'ai-notification-warning'; 
-      title = hasJustification ? 'ARRÊT IMPORTANT - Cause Identifiée' : 'ARRÊT IMPORTANT - Solutions IA Prêtes';
-      icon = hasJustification ? '🎯' : '⚠️';
-    } else {
-      badgeClass = 'ai-notification-info';
-      title = hasJustification ? 'Cause Identifiée - Solutions Spécialisées' : 'Solutions IA Disponibles';
-      icon = hasJustification ? '🎯' : '💡';
-    }
-    
-    // Ajouter indicateur de justification dans le badge
-    const justificationBadge = hasJustification ? '<div class="justification-indicator">📋</div>' : '';
-    
-    return `
-      <div class="ai-notification-container" onclick="dashboard.openAINotifications('${hour}', '${team}')" title="${title}">
-        <div class="ai-notification-badge ${badgeClass} ${hasJustification ? 'has-justification' : ''}">
-          <div class="ai-icon">${icon}</div>
-          <div class="ai-count">${unreadCount}</div>
-          ${justificationBadge}
-          <div class="ai-pulse"></div>
-        </div>
-      </div>
-    `;
-  }
+
   
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
   updatePriorityAlerts() {
@@ -6306,12 +6380,7 @@ class ProductionDashboard {
   updateAIDisplay(hour, team) {
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     if (row) {
-      const aiCell = row.querySelector('.ai-cell');
-      if (aiCell) {
-        const production = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
-        const downtime = this.calculateDowntime(production);
-        aiCell.innerHTML = this.getAIButtonDisplay(downtime, hour, team);
-      }
+
     }
   }
 
@@ -8717,26 +8786,10 @@ class ProductionDashboard {
     console.log(`🤖 Notifications enrichies pour ${notificationKey}:`, this.aiNotifications[notificationKey]);
     
     // Rafraîchir l'affichage de la colonne IA pour cette cellule
-    this.refreshAIColumnDisplay(justification.hour, justification.team);
+
   }
   
-  // 🔄 RAFRAÎCHISSEMENT AFFICHAGE COLONNE IA
-  refreshAIColumnDisplay(hour, team) {
-    // Trouver la cellule IA correspondante dans le tableau
-    const aiCell = document.querySelector(`[data-hour="${hour}"][data-team="${team}"] .ai-cell`);
-    if (!aiCell) return;
-    
-    // Calculer le temps d'arrêt pour cette cellule
-    const row = this.findRowByHourTeam(hour, team);
-    if (!row) return;
-    
-    const downtime = this.calculateDowntime(row.quantity_produced || 0);
-    
-    // Regénérer l'affichage IA avec contexte enrichi
-    aiCell.innerHTML = this.getAIButtonDisplay(downtime, hour, team);
-    
-    console.log(`🔄 Colonne IA rafraîchie pour ${hour} équipe ${team}`);
-  }
+
 
   // 🤖 GESTION TIMER IA
   startAITimer() {
@@ -9096,6 +9149,12 @@ class DetachedTableManager {
     modal.classList.add('hidden');
     minimized.classList.remove('hidden');
     this.isMinimized = true;
+    
+    // 🔄 IMPORTANT: Relancer tous les calculs sur le tableau principal
+    console.log('📊 Tableau réduit → Recalcul des indicateurs depuis tableau principal');
+    setTimeout(() => {
+      this.updateAllDashboardTools();
+    }, 100);
   }
   
   restoreTable() {
@@ -9107,6 +9166,12 @@ class DetachedTableManager {
     minimized.classList.add('hidden');
     modal.classList.remove('hidden');
     this.isMinimized = false;
+    
+    // 🔄 IMPORTANT: Relancer tous les calculs sur le tableau détaché
+    console.log('📊 Tableau restauré → Recalcul des indicateurs depuis tableau détaché');
+    setTimeout(() => {
+      this.updateAllDashboardTools();
+    }, 100);
   }
   
   closeMinimizedWindow() {
@@ -9364,11 +9429,7 @@ class DetachedTableManager {
       console.log(`  ✅ Cellule temps d'arrêt mise à jour dans le clone`);
     }
     
-    // 4️⃣ Mise à jour de la colonne IA (6ème td)
-    const aiCell = cells[6];
-    if (aiCell) {
-      aiCell.innerHTML = dashboard.getAIButtonDisplay(downtime, hour, team);
-    }
+
     
     // 5️⃣ Mise à jour de l'état de ligne (7ème td)
     const lineStatusContainer = row.querySelector('.line-status-container');
@@ -9485,6 +9546,33 @@ class DetachedTableManager {
   }
 
   // 🛠️ FONCTIONS DE FALLBACK SUPPRIMÉES - CALCULS DIRECTS DANS collectReportData()
+  
+  // 🔍 NOUVEAU: Trouver une ligne par heure et équipe dans le tableau détaché
+  findDetachedRowByHourTeam(hour, team) {
+    if (!this.isDetached) return null;
+    
+    const detachedTable = document.querySelector('#detachedTableContent .modern-production-table tbody');
+    if (!detachedTable) return null;
+    
+    const rows = detachedTable.querySelectorAll('tr');
+    for (let row of rows) {
+      const hourCell = row.querySelector('.modern-hour-cell .hour-time');
+      const teamCell = row.querySelector('.modern-team-badge');
+      
+      if (hourCell && teamCell) {
+        const rowHour = hourCell.textContent.trim();
+        const rowTeam = teamCell.textContent.replace(/[^\d]/g, '');
+        
+        if (rowHour === hour && rowTeam === String(team)) {
+          console.log(`🎯 Ligne détachée trouvée: ${hour} équipe ${team}`);
+          return row;
+        }
+      }
+    }
+    
+    console.warn(`⚠️ Ligne détachée non trouvée: ${hour} équipe ${team}`);
+    return null;
+  }
 }
 
 // Initialiser le gestionnaire de tableau détaché
@@ -9625,17 +9713,26 @@ class TRSGaugeManager {
 
   // 🎯 Détecter le tableau actif (principal ou détaché)
   getActiveTable() {
-    // D'abord vérifier si le tableau détaché est visible
+    // Vérifier si le tableau détaché est visible ET non réduit
     const detachedModal = document.getElementById('detachedTableModal');
-    if (detachedModal && !detachedModal.classList.contains('hidden')) {
+    const isDetachedVisible = detachedModal && !detachedModal.classList.contains('hidden');
+    
+    if (isDetachedVisible) {
       const detachedTable = detachedModal.querySelector('table.modern-production-table');
       if (detachedTable) {
+        console.log('🎯 TRS/TRG: Utilisation du tableau détaché');
         return detachedTable;
       }
+    } else if (detachedModal) {
+      console.log('🎯 TRS/TRG: Tableau détaché réduit → Basculement vers tableau principal');
     }
     
-    // Sinon utiliser le tableau principal
-    return document.querySelector('.modern-production-table');
+    // Utiliser le tableau principal (cas normal ou tableau détaché réduit)
+    const mainTable = document.querySelector('.modern-production-table');
+    if (mainTable) {
+      console.log('🎯 TRS/TRG: Utilisation du tableau principal');
+    }
+    return mainTable;
   }
 
   // 🎨 Mettre à jour l'affichage des compteurs
