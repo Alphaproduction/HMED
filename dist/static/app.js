@@ -7506,3 +7506,24 @@ window.testTimeProgress = (hour, minute) => dashboard?.debugTimeProgress(hour, m
 window.demoTimeProgress = () => dashboard?.demonstrateTimeProgress();
 window.updatePerformances = () => dashboard?.updateHourlyPerformances();
 window.getPerformanceSummary = () => dashboard?.getPerformanceSummary();
+
+// 🕐 HORLOGE TEMPS RÉEL DANS LE HEADER
+function updateClock() {
+  const now = new Date();
+  const timeString = now.toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+  
+  const clockElement = document.getElementById('currentTime');
+  if (clockElement) {
+    clockElement.textContent = timeString;
+  }
+}
+
+// Démarrer l'horloge
+document.addEventListener('DOMContentLoaded', () => {
+  updateClock(); // Première mise à jour immédiate
+  setInterval(updateClock, 1000); // Mise à jour chaque seconde
+});

@@ -28,105 +28,178 @@ app.get('/', (c) => {
         <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
         <link href="/static/style.css" rel="stylesheet" />
       </head>
-      <body class="bg-gray-50">
-        {/* BANDEAU FIXE MODE PLEIN ÉCRAN */}
-        <div class="fullscreen-header">
-          <i class="fas fa-expand"></i>
-          Mode Plein Écran - Tableau de Production Cosmétique
-        </div>
-        <div id="app" class="min-h-screen modern-table-container">
+      <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
+        {/* HEADER MODERNE */}
+        <header class="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-xl">
+          <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-4">
+                <div class="bg-white/10 p-3 rounded-lg backdrop-blur-sm">
+                  <i class="fas fa-industry text-2xl"></i>
+                </div>
+                <div>
+                  <h1 class="text-2xl font-bold">Tableau de Production Cosmétique</h1>
+                  <p class="text-blue-100 text-sm">Supervision en temps réel</p>
+                </div>
+              </div>
+              <div class="flex items-center space-x-4">
+                <div class="bg-white/10 px-4 py-2 rounded-lg backdrop-blur-sm">
+                  <i class="fas fa-clock mr-2"></i>
+                  <span id="currentTime"></span>
+                </div>
+                <div class="bg-green-500/20 px-3 py-2 rounded-lg">
+                  <i class="fas fa-circle text-green-400 mr-1 animate-pulse"></i>
+                  <span class="text-sm">En ligne</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
 
-          <main>
-            {/* Barre d'outils */}
-            <div class="bg-white rounded-lg shadow-sm p-4 mb-6">
-              <div class="flex flex-wrap items-center gap-4">
-                <div class="flex items-center gap-2">
-                  <i class="fas fa-calendar-day text-blue-500"></i>
-                  <span class="font-medium">Date:</span>
-                  <input type="date" id="productionDate" class="border rounded px-3 py-1" />
+        <main>
+          <div id="app" class="container mx-auto px-6 py-8 space-y-8">
+          {/* PANNEAU DE CONTRÔLE MODERNE */}
+          <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 border border-white/20">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between space-y-4 lg:space-y-0">
+              <div class="flex flex-wrap items-center gap-6">
+                <div class="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-3 rounded-xl border border-blue-200">
+                  <div class="bg-blue-500 p-2 rounded-lg">
+                    <i class="fas fa-calendar-day text-white text-sm"></i>
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Date</label>
+                    <input type="date" id="productionDate" class="block mt-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                  </div>
                 </div>
-                <div class="flex items-center gap-2">
-                  <i class="fas fa-users text-green-500"></i>
-                  <span class="font-medium">Équipe:</span>
-                  <select id="teamFilter" class="border rounded px-3 py-1">
-                    <option value="all">Toutes les équipes</option>
-                    <option value="1">Équipe 1 (05h-13h)</option>
-                    <option value="2">Équipe 2 (13h-21h)</option>
-                  </select>
+                
+                <div class="flex items-center gap-3 bg-gradient-to-r from-emerald-50 to-green-50 px-4 py-3 rounded-xl border border-green-200">
+                  <div class="bg-green-500 p-2 rounded-lg">
+                    <i class="fas fa-users text-white text-sm"></i>
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe</label>
+                    <select id="teamFilter" class="block mt-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
+                      <option value="all">Toutes les équipes</option>
+                      <option value="1">Équipe 1 (05h-13h)</option>
+                      <option value="2">Équipe 2 (14h-21h)</option>
+                    </select>
+                  </div>
                 </div>
-                <button id="refreshBtn" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 flex items-center gap-2">
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <button id="refreshBtn" class="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium">
                   <i class="fas fa-sync-alt"></i>
                   Actualiser
                 </button>
-                <button id="configBtn" class="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 flex items-center gap-2">
+                <button id="configBtn" class="bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium">
                   <i class="fas fa-cog"></i>
                   Configuration
                 </button>
-                <button id="detachTableBtn" class="bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 flex items-center gap-2">
+                <button id="detachTableBtn" class="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium">
                   <i class="fas fa-external-link-alt"></i>
                   Ouvrir Tableau
                 </button>
-                <button onclick="dashboard.scanAndBlinkDowntimes()" class="bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600 flex items-center gap-2" title="Tester le scan de clignotement">
+                <button onclick="dashboard.scanAndBlinkDowntimes()" class="bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-600 hover:to-amber-600 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium" title="Test de scan">
                   <i class="fas fa-bolt"></i>
                   Test Scan
                 </button>
               </div>
             </div>
+          </div>
 
-            {/* Indicateurs clés */}
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-              <div class="bg-white p-4 rounded-lg shadow-sm">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm text-gray-600">Production Totale</p>
-                    <p class="text-2xl font-bold text-blue-600" id="totalProduction">0</p>
+          {/* INDICATEURS CLÉS MODERNES */}
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+            <div class="group bg-gradient-to-br from-blue-500 to-blue-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-blue-100 text-sm font-medium uppercase tracking-wide">Production Totale</p>
+                  <p class="text-3xl font-bold mt-2" id="totalProduction">0</p>
+                  <div class="flex items-center mt-2 text-blue-200">
+                    <i class="fas fa-trending-up mr-1 text-xs"></i>
+                    <span class="text-xs">unités</span>
                   </div>
-                  <i class="fas fa-boxes text-blue-500 text-2xl"></i>
                 </div>
-              </div>
-              <div class="bg-white p-4 rounded-lg shadow-sm">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm text-gray-600">Conformité</p>
-                    <p class="text-2xl font-bold text-green-600" id="conformityRate">0%</p>
-                  </div>
-                  <i class="fas fa-check-circle text-green-500 text-2xl"></i>
-                </div>
-              </div>
-              <div class="bg-white p-4 rounded-lg shadow-sm">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm text-gray-600">Temps d'Arrêt</p>
-                    <p class="text-2xl font-bold text-red-600" id="totalDowntime">0 min</p>
-                  </div>
-                  <i class="fas fa-pause-circle text-red-500 text-2xl"></i>
-                </div>
-              </div>
-              <div class="bg-white p-4 rounded-lg shadow-sm">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm text-gray-600">Efficacité</p>
-                    <p class="text-2xl font-bold text-purple-600" id="efficiency">0%</p>
-                  </div>
-                  <i class="fas fa-tachometer-alt text-purple-500 text-2xl"></i>
+                <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
+                  <i class="fas fa-boxes text-2xl"></i>
                 </div>
               </div>
             </div>
 
-            {/* État Global de la Ligne de Production */}
-            <div class="bg-white rounded-lg shadow-sm mb-6">
-              <div class="p-4 border-b">
-                <h2 class="text-lg font-semibold flex items-center gap-2">
-                  <i class="fas fa-heartbeat text-red-500"></i>
-                  État en Temps Réel de la Ligne de Production
-                </h2>
-              </div>
-              <div class="p-4">
-                <div id="globalLineStatus" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* Sera rempli via JavaScript */}
+            <div class="group bg-gradient-to-br from-emerald-500 to-green-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-green-100 text-sm font-medium uppercase tracking-wide">Conformité</p>
+                  <p class="text-3xl font-bold mt-2" id="conformityRate">0.0%</p>
+                  <div class="flex items-center mt-2 text-green-200">
+                    <i class="fas fa-check-circle mr-1 text-xs"></i>
+                    <span class="text-xs">qualité</span>
+                  </div>
+                </div>
+                <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
+                  <i class="fas fa-shield-alt text-2xl"></i>
                 </div>
               </div>
             </div>
+
+            <div class="group bg-gradient-to-br from-red-500 to-rose-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-red-100 text-sm font-medium uppercase tracking-wide">Temps d'Arrêt</p>
+                  <p class="text-3xl font-bold mt-2" id="totalDowntime">900 min</p>
+                  <div class="flex items-center mt-2 text-red-200">
+                    <i class="fas fa-exclamation-triangle mr-1 text-xs"></i>
+                    <span class="text-xs">à optimiser</span>
+                  </div>
+                </div>
+                <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
+                  <i class="fas fa-pause-circle text-2xl"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="group bg-gradient-to-br from-purple-500 to-violet-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-purple-100 text-sm font-medium uppercase tracking-wide">Efficacité</p>
+                  <p class="text-3xl font-bold mt-2" id="efficiency">0.0%</p>
+                  <div class="flex items-center mt-2 text-purple-200">
+                    <i class="fas fa-rocket mr-1 text-xs"></i>
+                    <span class="text-xs">performance</span>
+                  </div>
+                </div>
+                <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
+                  <i class="fas fa-tachometer-alt text-2xl"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ÉTAT GLOBAL DE LA LIGNE - DESIGN MODERNE */}
+          <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
+            <div class="bg-gradient-to-r from-slate-800 to-gray-900 p-6 text-white">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                  <div class="bg-red-500/20 p-3 rounded-xl">
+                    <i class="fas fa-heartbeat text-red-400 text-xl animate-pulse"></i>
+                  </div>
+                  <div>
+                    <h2 class="text-xl font-bold">État en Temps Réel de la Ligne de Production</h2>
+                    <p class="text-gray-300 text-sm mt-1">Supervision continue des équipements</p>
+                  </div>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <div class="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
+                  <span class="text-sm font-medium">Actif</span>
+                </div>
+              </div>
+            </div>
+            <div class="p-6">
+              <div id="globalLineStatus" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* Sera rempli via JavaScript */}
+              </div>
+            </div>
+          </div>
 
             {/* TABLEAU MODERNE DE PRODUCTION - MASQUÉ PAR DÉFAUT */}
             <div class="modern-table-wrapper" style="display: none;">
@@ -176,16 +249,23 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* Analyse des arrêts */}
-            <div class="mb-6">
-              <div class="bg-white rounded-lg shadow-sm">
-                <div class="p-4 border-b">
-                  <h3 class="text-lg font-semibold flex items-center gap-2">
-                    <i class="fas fa-exclamation-triangle text-yellow-500"></i>
-                    Top 3 Arrêts les Plus Longs
-                  </h3>
+          {/* SECTION ANALYSES - LAYOUT MODERNE */}
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+            {/* ANALYSE DES ARRÊTS */}
+            <div class="xl:col-span-1">
+              <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden h-full">
+                <div class="bg-gradient-to-r from-amber-500 to-orange-600 p-4 text-white">
+                  <div class="flex items-center space-x-3">
+                    <div class="bg-white/20 p-2 rounded-lg">
+                      <i class="fas fa-exclamation-triangle text-lg"></i>
+                    </div>
+                    <div>
+                      <h3 class="text-lg font-bold">Top 3 Arrêts</h3>
+                      <p class="text-orange-100 text-sm">Incidents prioritaires</p>
+                    </div>
+                  </div>
                 </div>
-                <div class="p-4">
+                <div class="p-6">
                   <div id="topDowntimes">
                     {/* Sera rempli via JavaScript */}
                   </div>
@@ -193,20 +273,34 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* Graphique de production */}
-            <div class="bg-white rounded-lg shadow-sm">
-              <div class="p-4 border-b">
-                <h3 class="text-lg font-semibold flex items-center gap-2">
-                  <i class="fas fa-chart-line text-green-500"></i>
-                  Évolution de la Production
-                </h3>
-              </div>
-              <div class="p-4">
-                <canvas id="productionChart" width="400" height="200"></canvas>
+            {/* GRAPHIQUE DE PRODUCTION */}
+            <div class="xl:col-span-2">
+              <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden h-full">
+                <div class="bg-gradient-to-r from-emerald-500 to-green-600 p-4 text-white">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                      <div class="bg-white/20 p-2 rounded-lg">
+                        <i class="fas fa-chart-line text-lg"></i>
+                      </div>
+                      <div>
+                        <h3 class="text-lg font-bold">Évolution de la Production</h3>
+                        <p class="text-green-100 text-sm">Tendances et performances</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center space-x-2 bg-white/10 px-3 py-1 rounded-lg">
+                      <div class="w-2 h-2 bg-green-300 rounded-full animate-pulse"></div>
+                      <span class="text-sm">Temps réel</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-6">
+                  <canvas id="productionChart" width="400" height="200"></canvas>
+                </div>
               </div>
             </div>
-          </main>
-        </div>
+          </div>
+          </div>
+        </main>
 
         {/* Modal de modification */}
         <div id="editModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
