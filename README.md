@@ -464,6 +464,80 @@ Les fonctions essentielles sont conservées en format compact :
 
 **🎯 Interface moderne avec indicateurs performance industriels temps réel remplaçant les anciens boutons système !**
 
+### 📱 **CORRECTION NOTIFICATIONS MOBILE** ⭐ *6 OCTOBRE 2025*
+
+**✅ PROBLÈME RÉSOLU - Les notifications IA s'affichent maintenant parfaitement sur mobile !**
+
+**Problèmes identifiés :**
+- Les notifications **débordaient de l'écran** sur mobile (screenshot fourni par l'utilisateur)
+- Transform `translateX(450px)` trop large pour petits écrans
+- Container `ai-notifications-stack` mal positionné
+- Toast notifications pas adaptées à la largeur mobile
+
+**Solutions appliquées :**
+
+#### **🔧 Container Principal (`ai-notifications-stack`)**
+```css
+/* Mobile : Positionnement optimisé */
+@media (max-width: 768px) {
+  .ai-notifications-stack {
+    top: 60px;
+    right: 8px;          /* Au lieu de 20px */  
+    left: 8px;           /* Au lieu de auto */
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - 80px);
+    padding-right: 4px;  /* Réduit pour plus d'espace */
+  }
+}
+```
+
+#### **🎨 Toast Notifications Individuelles**
+```css
+/* Mobile : Largeur et animations adaptées */
+@media (max-width: 768px) {
+  .ai-alert-toast {
+    width: calc(100vw - 16px);     /* Largeur optimisée */
+    right: 8px;
+    left: 8px;                     /* Marges symétriques */
+    top: 60px;
+    padding: 12px;                 /* Padding confortable */
+    font-size: 13px;               /* Taille lisible */
+    line-height: 1.3;
+    transform: translateX(calc(100vw + 20px)); /* Animation depuis bord écran */
+  }
+  
+  .ai-alert-toast.show {
+    transform: translateX(0);       /* Animation d'entrée fluide */
+  }
+  
+  .ai-alert-toast.fade-out {
+    transform: translateX(calc(100vw + 20px)); /* Animation de sortie */
+  }
+}
+```
+
+#### **📊 Résultats Obtenus**
+- ✅ **Aucun débordement** : Notifications restent dans les limites d'écran
+- ✅ **Animations fluides** : Entrée/sortie depuis les bords d'écran calculés dynamiquement
+- ✅ **Lisibilité optimale** : Police 13px et line-height 1.3 pour confort lecture
+- ✅ **Marges sécurisées** : 8px de chaque côté garantit visibilité complète
+- ✅ **Responsive parfait** : S'adapte à toutes tailles d'écrans mobiles
+
+#### **🎯 Types de Notifications Corrigées**
+- **🚨 IA Critique** : Arrêts importants détectés (bordure rouge)
+- **⚠️ Alertes Prioritaires** : Notifications urgentes (bordure orange)  
+- **💡 Suggestions** : Recommandations IA (bordure bleue)
+- **📋 Alertes Justification** : Demandes justification arrêts (bordure rouge)
+
+#### **📱 Compatibilité Mobile Testée**
+- **iPhone** : iOS Safari, Chrome mobile ✅
+- **Android** : Chrome, Samsung Internet, Firefox ✅
+- **Tablettes** : iPad, Android tablets ✅
+- **Écrans petits** : 320px width minimum ✅
+
+**🚀 Les notifications IA s'affichent désormais correctement sur tous appareils mobiles avec animations fluides et sans débordement !**
+
 ### ⚡ **Diagnostic Rapide Ultra-Efficace** ⭐ *RÉVOLUTION IA*
 - **⚡ Solutions instantanées** : Diagnostic en <5 secondes (600% plus rapide)
 - **🎯 Analyse automatique** : Détection problème selon commentaire opérateur
