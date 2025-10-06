@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "webapp",
+  "name": "aic",
   "compatibility_date": "2025-10-04",
   "pages_build_output_dir": "./dist",
   "compatibility_flags": [
@@ -9,8 +9,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "tableau-production-cosmetique",
-      "database_id": "local-only-for-now"
+      "database_name": "aic-production-db",
+      "database_id": "f8b95b8f-80dc-4e0e-af31-b63bc0844488"
     }
   ],
   "ai": {

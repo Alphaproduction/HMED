@@ -963,6 +963,9 @@ class ProductionDashboard {
     const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
     this.justifiedDowntimes.set(downtimeKey, justification);
     
+    // 🤖 MAINTENANT GÉNÉRER LA NOTIFICATION IA (après justification)
+    this.generateAutoAINotification(this.currentDowntimeData.hour, this.currentDowntimeData.team, this.currentDowntimeData.downtime);
+    
     // Arrêter le clignotement de l'élément correspondant
     const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
     this.stopBlinking(elementId);
@@ -1967,9 +1970,11 @@ class ProductionDashboard {
     const downtimeKey = `${hour}_${team}`;
     const hasJustification = this.justifiedDowntimes.has(downtimeKey);
     
-    // 🚨 DÉCLENCHEMENT AUTOMATIQUE IA SELON GRAVITÉ ARRÊT
-    if (roundedDowntime >= 5) {
-      // Générer automatiquement une notification IA
+    // 🚨 DÉCLENCHEMENT AUTOMATIQUE IA SEULEMENT APRÈS JUSTIFICATION D'ARRÊT
+    // Les notifications ne doivent apparaître qu'après que l'utilisateur ait renseigné une cause d'arrêt
+    
+    // Générer notification IA seulement si arrêt justifié (pas au chargement initial)
+    if (roundedDowntime >= 5 && hasJustification) {
       this.generateAutoAINotification(hour, team, roundedDowntime);
     }
     
