@@ -1997,6 +1997,322 @@
 }
 
 /* ================================================================= */
+/* STYLES PROFESSIONNELS POUR PANNEAU DE CONTRÔLE RÉORGANISÉ */
+/* ================================================================= */
+
+/* Conteneur principal du panneau */
+.control-panel-container {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  box-shadow: 
+    0 8px 32px rgba(0, 0, 0, 0.1),
+    0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.control-panel-container:hover {
+  transform: translateY(-1px);
+  box-shadow: 
+    0 12px 40px rgba(0, 0, 0, 0.12),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* En-tête des sections */
+.section-header {
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  color: white;
+  padding: 16px 24px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  position: relative;
+}
+
+.section-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+}
+
+.section-header i {
+  font-size: 18px;
+  opacity: 0.9;
+}
+
+/* Sous-titres des sections */
+.section-subtitle {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.section-subtitle i {
+  font-size: 14px;
+  color: #3b82f6;
+}
+
+/* Conteneurs de sections */
+.section-content {
+  padding: 24px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.section-content:last-child {
+  border-bottom: none;
+}
+
+/* Grille de boutons professionnelle */
+.professional-button-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+/* Boutons professionnels réorganisés */
+.professional-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-weight: 500;
+  font-size: 14px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  text-decoration: none;
+  position: relative;
+  overflow: hidden;
+  min-height: 48px;
+}
+
+.professional-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.professional-btn:hover::before {
+  opacity: 1;
+}
+
+.professional-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.professional-btn:active {
+  transform: translateY(0);
+  transition: transform 0.1s ease;
+}
+
+/* Types de boutons */
+.btn-primary {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  border-color: #2563eb;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+}
+
+.btn-secondary {
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  color: white;
+  border-color: #4f46e5;
+}
+
+.btn-secondary:hover {
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+  box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4);
+}
+
+.btn-success {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+  border-color: #059669;
+}
+
+.btn-success:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+}
+
+.btn-warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: white;
+  border-color: #d97706;
+}
+
+.btn-warning:hover {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  box-shadow: 0 8px 25px rgba(245, 158, 11, 0.4);
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border-color: #dc2626;
+}
+
+.btn-danger:hover {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
+}
+
+.btn-neutral {
+  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+  color: white;
+  border-color: #4b5563;
+}
+
+.btn-neutral:hover {
+  background: linear-gradient(135deg, #4b5563 0%, #374151 100%);
+  box-shadow: 0 8px 25px rgba(107, 114, 128, 0.4);
+}
+
+/* Icônes des boutons */
+.professional-btn i {
+  font-size: 18px;
+  opacity: 0.9;
+  transition: all 0.3s ease;
+}
+
+.professional-btn:hover i {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+/* Animations spécifiques par bouton */
+.btn-refresh:hover i {
+  animation: spin 0.5s linear;
+}
+
+.btn-config:hover i {
+  animation: rotate 0.3s ease;
+}
+
+.btn-test:hover i {
+  animation: bounce 0.6s ease;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(90deg); }
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* Responsive pour mobile */
+@media (max-width: 768px) {
+  .professional-button-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  
+  .professional-btn {
+    padding: 10px 14px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+  
+  .professional-btn i {
+    font-size: 16px;
+  }
+  
+  .section-content {
+    padding: 16px;
+  }
+  
+  .section-header {
+    padding: 12px 16px;
+    font-size: 15px;
+  }
+  
+  .section-subtitle {
+    font-size: 11px;
+    margin-bottom: 12px;
+  }
+}
+
+/* Grille 2 colonnes pour écrans moyens */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .professional-button-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Grille 3 colonnes pour grands écrans */
+@media (min-width: 1024px) {
+  .professional-button-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Effet de focus pour accessibilité */
+.professional-btn:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* Indicateur de statut sur les boutons */
+.btn-status-indicator {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+
+.btn-status-active {
+  background: #10b981;
+}
+
+.btn-status-warning {
+  background: #f59e0b;
+}
+
+.btn-status-error {
+  background: #ef4444;
+}
+
+/* ================================================================= */
 /* ANIMATIONS ET TRANSITIONS */
 /* ================================================================= */
 

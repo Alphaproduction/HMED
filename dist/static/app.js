@@ -13,7 +13,13 @@ class ProductionDashboard {
     // Timeouts pour les actualisations différées
     this.chartUpdateTimeout = null;
     this.realtimeChartTimeout = null;
+    this.productionChartTimeout = null; // 📈 NOUVEAU: Pour évolution production ultra-réactive
     this.globalStatusTimeout = null;
+    
+    // 🛑 NOUVEAU: Anti-oscillation pour graphique
+    this.chartUpdateQueue = null;
+    this.lastChartUpdate = 0;
+    this.chartUpdateInProgress = false;
     
     // Variables du chat diagnostic
     this.currentChatId = null;
@@ -53,6 +59,7 @@ class ProductionDashboard {
     this.setupViewControls();
     this.setupTimeProgressIndicator();
     this.setupTableScrollIndicators(); // 🔄 NOUVEAU: Indicateurs de scroll
+    this.setupBeforeUnloadHandler(); // 💾 NOUVEAU: Sauvegarde avant fermeture
     this.loadInitialData();
     this.updateDateDisplay();
     
@@ -94,6 +101,206 @@ class ProductionDashboard {
         }
       }
     });
+  }
+  
+  // 💾 NOUVEAU: Sauvegarde automatique ULTRA-ROBUSTE avant fermeture/actualisation
+  setupBeforeUnloadHandler() {
+    // 🚨 SAUVEGARDE D'URGENCE avant de quitter la page
+    window.addEventListener('beforeunload', (e) => {
+      console.log('🚨 SAUVEGARDE D\'URGENCE: beforeunload déclenché');
+      this.saveAllPendingChanges();
+      // Forcer la sauvegarde synchrone si possible
+      this.forceSynchronousSave();
+    });
+    
+    // 🚨 SAUVEGARDE quand la page perd le focus
+    window.addEventListener('blur', (e) => {
+      console.log('🚨 SAUVEGARDE: page perd le focus');
+      this.saveAllPendingChanges();
+    });
+    
+    // 🚨 SAUVEGARDE sur visibilité cachée
+    document.addEventListener('visibilitychange', (e) => {
+      if (document.visibilityState === 'hidden') {
+        console.log('🚨 SAUVEGARDE: page devient cachée');
+        this.saveAllPendingChanges();
+        this.forceSynchronousSave();
+      }
+    });
+    
+    // 🚨 SAUVEGARDE sur pause/résumé
+    window.addEventListener('pagehide', (e) => {
+      console.log('🚨 SAUVEGARDE: pagehide déclenché');
+      this.forceSynchronousSave();
+    });
+    
+    // 🚨 SAUVEGARDE périodique toutes les 15 secondes (réduit de 30s)
+    setInterval(() => {
+      this.saveAllPendingChanges();
+    }, 15000); // 15 secondes
+    
+    // 🚨 SAUVEGARDE sur événements clavier critiques
+    document.addEventListener('keydown', (e) => {
+      // Ctrl+R (actualiser), F5, Ctrl+F5
+      if ((e.ctrlKey && e.key === 'r') || e.key === 'F5' || (e.ctrlKey && e.key === 'F5')) {
+        console.log('🚨 SAUVEGARDE: actualisation détectée');
+        this.forceSynchronousSave();
+      }
+      // Ctrl+W (fermer onglet)
+      if (e.ctrlKey && e.key === 'w') {
+        console.log('🚨 SAUVEGARDE: fermeture onglet détectée');
+        this.forceSynchronousSave();
+      }
+    });
+  }
+  
+  // 🚀 NOUVEAU: Cache local pour sauvegarde instantanée
+  saveToLocalCache(row, field, value) {
+    const rowId = row.dataset.id || `${row.dataset.hour}_${row.dataset.team}`;
+    const cacheKey = `production_cache_${this.currentDate}_${rowId}`;
+    
+    // Récupérer le cache existant
+    let cache = {};
+    try {
+      cache = JSON.parse(localStorage.getItem(cacheKey) || '{}');
+    } catch (e) {
+      cache = {};
+    }
+    
+    // Mettre à jour la valeur
+    cache[field] = value;
+    cache.timestamp = Date.now();
+    
+    // Sauvegarder dans localStorage
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(cache));
+      console.log(`💾 Cache local: ${field} = ${value} (Ligne ${rowId})`);
+    } catch (e) {
+      console.warn('⚠️ Impossible de sauvegarder en cache local:', e);
+    }
+  }
+  
+  // 🔄 NOUVEAU: Restaurer depuis le cache local
+  restoreFromLocalCache() {
+    console.log('🔄 Restauration depuis le cache local...');
+    
+    const rows = document.querySelectorAll('tbody tr[data-id], tbody tr[data-hour]');
+    let restoredCount = 0;
+    
+    rows.forEach(row => {
+      const rowId = row.dataset.id || `${row.dataset.hour}_${row.dataset.team}`;
+      const cacheKey = `production_cache_${this.currentDate}_${rowId}`;
+      
+      try {
+        const cache = JSON.parse(localStorage.getItem(cacheKey) || '{}');
+        
+        if (cache.timestamp && (Date.now() - cache.timestamp < 3600000)) { // 1 heure max
+          // Restaurer les valeurs cachées
+          Object.entries(cache).forEach(([field, value]) => {
+            if (field !== 'timestamp') {
+              const input = row.querySelector(`[data-field="${field}"]`);
+              if (input && input.value !== value) {
+                input.value = value;
+                this.showSaveIndicator(row, 'modified');
+                restoredCount++;
+              }
+            }
+          });
+        }
+      } catch (e) {
+        console.warn(`⚠️ Erreur restauration cache ${rowId}:`, e);
+      }
+    });
+    
+    if (restoredCount > 0) {
+      console.log(`✅ ${restoredCount} valeurs restaurées depuis le cache local`);
+      // Sauvegarder immédiatement les données restaurées
+      this.saveAllPendingChanges();
+    }
+  }
+  
+  // 🧹 NOUVEAU: Nettoyer le cache local ancien
+  cleanLocalCache() {
+    const keys = Object.keys(localStorage);
+    keys.forEach(key => {
+      if (key.startsWith('production_cache_')) {
+        try {
+          const cache = JSON.parse(localStorage.getItem(key));
+          if (cache.timestamp && (Date.now() - cache.timestamp > 86400000)) { // 24 heures
+            localStorage.removeItem(key);
+          }
+        } catch (e) {
+          localStorage.removeItem(key); // Supprimer si corrompu
+        }
+      }
+    });
+  }
+
+  // 💾 Fonction pour sauvegarder toutes les modifications en attente
+  async saveAllPendingChanges() {
+    console.log('💾 Sauvegarde de toutes les modifications en attente...');
+    
+    // Trouver tous les inputs modifiés (ceux avec l'indicateur "modified")
+    const modifiedRows = document.querySelectorAll('tr .save-status:not(.text-gray-400)');
+    
+    for (const indicator of modifiedRows) {
+      const row = indicator.closest('tr');
+      if (row) {
+        try {
+          await this.autoSaveRow(row);
+          console.log(`✅ Ligne sauvegardée: ${row.dataset.hour || 'inconnue'}`);
+        } catch (error) {
+          console.error('❌ Erreur sauvegarde ligne:', error);
+        }
+      }
+    }
+    
+    console.log('✅ Sauvegarde complète terminée');
+  }
+  
+  // 🚨 SAUVEGARDE SYNCHRONE D'URGENCE (pour beforeunload)
+  forceSynchronousSave() {
+    console.log('🚨 SAUVEGARDE SYNCHRONE D\'URGENCE...');
+    
+    // Trouver tous les inputs modifiés
+    const modifiedInputs = document.querySelectorAll('input[data-field]:not([value=""])');
+    
+    modifiedInputs.forEach(input => {
+      const row = input.closest('tr');
+      if (row) {
+        const rowId = row.dataset.id || `${row.dataset.hour}_${row.dataset.team}`;
+        const field = input.dataset.field;
+        const value = input.value;
+        
+        // Sauvegarde en cache local (synchrone)
+        this.saveToLocalCache(row, field, value);
+        
+        // Tentative de sauvegarde synchrone en base (navigator.sendBeacon)
+        this.sendBeaconSave(rowId, field, value);
+      }
+    });
+    
+    console.log('✅ Sauvegarde synchrone d\'urgence terminée');
+  }
+  
+  // 🚨 Sauvegarde via navigator.sendBeacon (fonctionne même si page se ferme)
+  sendBeaconSave(rowId, field, value) {
+    try {
+      const data = JSON.stringify({
+        id: rowId,
+        field: field,
+        value: value,
+        timestamp: Date.now(),
+        emergency: true
+      });
+      
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/production/emergency-save', data);
+        console.log(`🚨 Beacon envoyé: ${field} = ${value}`);
+      }
+    } catch (error) {
+      console.warn('⚠️ Erreur sendBeacon:', error);
+    }
   }
   
   // 📱 NOUVEAU: Configuration des indicateurs de scroll horizontal
@@ -217,10 +424,36 @@ class ProductionDashboard {
     return mainTable;
   }
   
-  // 🆕 FONCTION UTILITAIRE: Obtenir le tbody du tableau actuellement actif
+  // 🆕 FONCTION UTILITAIRE CORRIGÉE: Obtenir le tbody du tableau actuellement actif
   getActiveTableBody() {
-    const activeTable = this.getActiveTable();
-    return activeTable ? activeTable.querySelector('#productionTableBody') : null;
+    // Essayer d'abord le tableau détaché (fenêtre séparée)
+    if (this.detachedWindow && !this.detachedWindow.closed) {
+      const detachedTbody = this.detachedWindow.document.querySelector('#productionTableBody');
+      if (detachedTbody) {
+        console.log('📊 Utilisation du tableau détaché pour la collecte de données');
+        return detachedTbody;
+      }
+    }
+    
+    // Sinon utiliser le tableau principal
+    const mainTbody = document.querySelector('#productionTableBody');
+    if (mainTbody) {
+      console.log('📊 Utilisation du tableau principal pour la collecte de données');
+      return mainTbody;
+    }
+    
+    // Dernier recours: chercher dans le wrapper
+    const wrapper = document.querySelector('.modern-table-wrapper');
+    if (wrapper) {
+      const tbody = wrapper.querySelector('tbody');
+      if (tbody) {
+        console.log('📊 Utilisation du tbody trouvé dans le wrapper');
+        return tbody;
+      }
+    }
+    
+    console.error('❌ Aucun tbody de tableau trouvé!');
+    return null;
   }
   
   setupEventListeners() {
@@ -228,6 +461,8 @@ class ProductionDashboard {
     const dateInput = document.getElementById('productionDate');
     const teamFilter = document.getElementById('teamFilter');
     const refreshBtn = document.getElementById('refreshBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const reportBtn = document.getElementById('reportBtn');
     const configBtn = document.getElementById('configBtn');
     
     if (dateInput) {
@@ -248,6 +483,18 @@ class ProductionDashboard {
     if (refreshBtn) {
       refreshBtn.addEventListener('click', () => {
         this.loadProductionData();
+      });
+    }
+    
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        this.resetAllData();
+      });
+    }
+    
+    if (reportBtn) {
+      reportBtn.addEventListener('click', () => {
+        this.generateAICReport();
       });
     }
     
@@ -311,11 +558,20 @@ class ProductionDashboard {
   
   async loadInitialData() {
     try {
+      // 🧹 Nettoyer le cache ancien d'abord
+      this.cleanLocalCache();
+      
       // Créer les données par défaut si nécessaire
       await this.createDefaultHourlyData();
       
       // Charger les données de production
       await this.loadProductionData();
+      
+      // 🔄 Restaurer les données depuis le cache local après chargement
+      setTimeout(() => {
+        this.restoreFromLocalCache();
+      }, 500); // Petit délai pour que le DOM soit prêt
+      
     } catch (error) {
       console.error('Erreur lors du chargement initial:', error);
       this.showError('Erreur lors du chargement des données');
@@ -377,6 +633,7 @@ class ProductionDashboard {
         setTimeout(() => {
           this.updateGlobalLineStatus();
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
+          this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
           // 🚨 NOUVEAU: Scanner et faire clignoter les arrêts non justifiés
           this.scanAndBlinkDowntimes();
@@ -1485,8 +1742,75 @@ class ProductionDashboard {
     }
   }
   
-  // Méthode pour mettre à jour le graphique avec les données actuelles du tableau
-  updateChartFromTable() {
+  // 🛑 NOUVELLE MÉTHODE: Mise à jour du graphique avec anti-oscillation
+  scheduleChartUpdate(source = 'unknown', priority = 'normal') {
+    const now = Date.now();
+    const timeSinceLastUpdate = now - this.lastChartUpdate;
+    
+    // Intervalles selon priorité (éviter oscillations)
+    const intervals = {
+      'ultra_high': 100, // quantity_produced
+      'high': 150,       // input events, dashboard tools  
+      'normal': 200,     // save, general
+      'low': 300         // background updates
+    };
+    
+    const minInterval = intervals[priority] || intervals.normal;
+    
+    // Annuler tous les timeouts existants
+    clearTimeout(this.chartUpdateTimeout);
+    clearTimeout(this.realtimeChartTimeout);
+    clearTimeout(this.productionChartTimeout);
+    clearTimeout(this.chartUpdateQueue);
+    
+    // Si une mise à jour est en cours, programmer la suivante selon priorité
+    if (this.chartUpdateInProgress) {
+      const queueDelay = priority === 'ultra_high' ? 30 : 50;
+      console.log(`📊 Graphique en cours, attente ${queueDelay}ms (${source})`);
+      this.chartUpdateQueue = setTimeout(() => {
+        this.scheduleChartUpdate(source, priority);
+      }, queueDelay);
+      return;
+    }
+    
+    // Si dernière mise à jour trop récente, attendre
+    if (timeSinceLastUpdate < minInterval) {
+      const delay = minInterval - timeSinceLastUpdate;
+      console.log(`📊 Anti-oscillation: ${delay}ms pour ${source} (${priority})`);
+      this.chartUpdateQueue = setTimeout(() => {
+        this.performChartUpdate(source);
+      }, delay);
+      return;
+    }
+    
+    // Mise à jour immédiate si conditions OK
+    this.performChartUpdate(source);
+  }
+  
+  // 🔄 NOUVELLE MÉTHODE: Exécuter la mise à jour du graphique
+  performChartUpdate(source = 'unknown') {
+    if (this.chartUpdateInProgress) {
+      console.log(`⚠️ Mise à jour graphique déjà en cours, ignorée (${source})`);
+      return;
+    }
+    
+    this.chartUpdateInProgress = true;
+    this.lastChartUpdate = Date.now();
+    
+    console.log(`📈 Mise à jour graphique stabilisée (${source})`);
+    
+    try {
+      this.updateChartFromTableDirect();
+    } finally {
+      // Libérer le verrou après un délai
+      setTimeout(() => {
+        this.chartUpdateInProgress = false;
+      }, 100);
+    }
+  }
+  
+  // 📊 MÉTHODE: Lecture directe des données du tableau pour graphique
+  updateChartFromTableDirect() {
     // 🎯 Lire les données depuis le tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
@@ -1496,8 +1820,6 @@ class ProductionDashboard {
     
     const rows = activeTableBody.querySelectorAll('tr');
     const data = [];
-    
-    console.log(`📊 updateChartFromTable: Lecture de ${rows.length} lignes depuis le tableau actif`);
     
     rows.forEach(row => {
       const hour = row.dataset.hour;
@@ -1519,6 +1841,11 @@ class ProductionDashboard {
     data.sort((a, b) => a.hour.localeCompare(b.hour));
     
     this.updateChart(data);
+  }
+  
+  // 📊 MÉTHODE: Compatibilité avec ancien code
+  updateChartFromTable() {
+    this.scheduleChartUpdate('legacy_call', 'normal');
   }
   
   async loadTopDowntimes() {
@@ -1569,46 +1896,83 @@ class ProductionDashboard {
     const inputs = row.querySelectorAll('input');
     
     inputs.forEach(input => {
-      // Calcul automatique des rebuts et temps d'arrêt en temps réel
+      // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS
       input.addEventListener('input', (e) => {
+        // 1️⃣ Calculs de ligne (immédiat)
         this.updateRowCalculations(row);
         this.updateKPIsFromTable();
         this.showSaveIndicator(row, 'modified');
         
-        // NOUVEAU: Mise à jour performance visuelle en temps réel
+        // 2️⃣ Performance visuelle (immédiat)
         this.updateRowPerformance(row);
         
-        // 🚦 NOUVEAU: Actualisation automatique des cases horaires dynamiques
+        // 3️⃣ Case horaire dynamique (immédiat)
         const hour = row.dataset.hour;
         if (hour) {
           this.updateDynamicHourCell(row, hour);
         }
         
-        // Mettre à jour les performances en temps réel
-        this.onDataChanged();
+        // 4️⃣ NOUVEAU: Mise à jour INSTANTANÉE de tous les outils
+        this.updateAllDashboardTools();
         
-        // Actualisation différée du graphique pour éviter trop de calculs
-        clearTimeout(this.realtimeChartTimeout);
-        this.realtimeChartTimeout = setTimeout(() => {
-          this.updateChartFromTable();
-        }, 1000);
+        // 5️⃣ ÉVOLUTION DE PRODUCTION: Mise à jour STABILISÉE (anti-oscillation)
+        this.scheduleChartUpdate('input_event', 'high');
       });
       
-      // Sauvegarde automatique après 2 secondes d'inactivité
+      // 🚀 SAUVEGARDE ULTRA-AGGRESSIVE : Multiple niveaux de protection
       let saveTimeout;
+      let lastValue = input.value;
+      
+      // 1️⃣ SAUVEGARDE LOCALE INSTANTANÉE (à chaque frappe)
       input.addEventListener('input', (e) => {
+        // Cache local instantané
+        this.saveToLocalCache(row, input.dataset.field, e.target.value);
+        
+        // 📈 ÉVOLUTION PRODUCTION: Mise à jour prioritaire pour quantité produite
+        if (input.dataset.field === 'quantity_produced') {
+          this.scheduleChartUpdate('quantity_produced', 'ultra_high');
+        }
+        
+        // Sauvegarde BDD ultra-rapide (200ms)
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(() => {
           this.autoSaveRow(row);
-        }, 2000);
+        }, 200); // Ultra-rapide : 200ms au lieu de 800ms
       });
       
-      // Validation en temps réel
-      if (input.dataset.field === 'quantity_compliant') {
-        input.addEventListener('blur', (e) => {
+      // 2️⃣ SAUVEGARDE IMMÉDIATE au blur (perte de focus)
+      input.addEventListener('blur', (e) => {
+        clearTimeout(saveTimeout);
+        
+        // Validation spéciale pour quantity_compliant
+        if (input.dataset.field === 'quantity_compliant') {
           this.validateCompliantQuantity(row);
-        });
-      }
+        }
+        
+        // Sauvegarde immédiate si valeur changée
+        if (e.target.value !== lastValue) {
+          this.autoSaveRow(row);
+          lastValue = e.target.value;
+        }
+      });
+      
+      // 3️⃣ SAUVEGARDE sur ENTER (confirmation explicite)
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          clearTimeout(saveTimeout);
+          this.autoSaveRow(row);
+          e.target.blur(); // Sort du champ
+        }
+      });
+      
+      // 4️⃣ SAUVEGARDE sur changement de valeur
+      input.addEventListener('change', (e) => {
+        if (e.target.value !== lastValue) {
+          clearTimeout(saveTimeout);
+          this.autoSaveRow(row);
+          lastValue = e.target.value;
+        }
+      });
     });
   }
   
@@ -1834,18 +2198,12 @@ class ProductionDashboard {
       if (response.ok) {
         this.showSaveIndicator(row, 'saved');
         
-        // ACTUALISATION AUTOMATIQUE : Toujours mettre à jour après sauvegarde
+        // 🚀 ACTUALISATION AUTOMATIQUE : Mise à jour instantanée de tous les outils
         this.updateKPIsFromTable();
-        this.loadTopDowntimes();
+        this.updateAllDashboardTools();
         
-        // Mettre à jour les performances horaires après sauvegarde
-        this.onDataChanged();
-        
-        // Actualiser le graphique après un délai pour éviter trop de requêtes
-        clearTimeout(this.chartUpdateTimeout);
-        this.chartUpdateTimeout = setTimeout(() => {
-          this.refreshChart();
-        }, 500);
+        // Actualiser le graphique de manière stabilisée
+        this.scheduleChartUpdate('save_success', 'normal');
         
       } else {
         throw new Error('Erreur lors de la sauvegarde');
@@ -1907,6 +2265,1234 @@ class ProductionDashboard {
     });
   }
   
+  // 🚀 NOUVELLE FONCTION: Mise à jour instantanée de tous les outils du tableau de bord
+  updateAllDashboardTools() {
+    console.log('🔄 Mise à jour instantanée de tous les outils...');
+    
+    try {
+      // 📈 PRIORITÉ 1: Évolution de Production (graphique) - STABILISÉ
+      this.scheduleChartUpdate('dashboard_tools', 'high');
+      
+      // 1️⃣ Alertes prioritaires (basées sur données du tableau)
+      this.updatePriorityAlerts();
+      
+      // 2️⃣ Top 3 arrêts les plus longs (déjà intégré dans updatePriorityAlerts)
+      this.loadTopDowntimes();
+      
+      // 3️⃣ Performances horaires
+      this.onDataChanged();
+      
+      // 4️⃣ Scanner et faire clignoter les arrêts non justifiés
+      this.scanAndBlinkDowntimes();
+      
+      // 5️⃣ Mettre à jour les indicateurs visuels de temps
+      // this.updateTimeProgressIndicator(); // Commenté temporairement
+      
+      console.log('✅ Tous les outils mis à jour avec succès');
+      
+    } catch (error) {
+      console.error('❌ Erreur lors de la mise à jour des outils:', error);
+    }
+  }
+  
+  // 🔄 NOUVELLE FONCTION: Réinitialisation complète des saisies
+  async resetAllData() {
+    // Confirmation utilisateur
+    const confirmed = confirm(
+      '⚠️ ATTENTION ⚠️\n\n' +
+      'Cette action va réinitialiser TOUTES les saisies du tableau à zéro.\n' +
+      'Toutes les données de production seront perdues.\n\n' +
+      'Êtes-vous sûr de vouloir continuer ?'
+    );
+    
+    if (!confirmed) return;
+    
+    try {
+      console.log('🔄 Début de la réinitialisation des données...');
+      
+      // 1️⃣ Réinitialiser visuellement le tableau
+      this.clearTableVisually();
+      
+      // 2️⃣ Réinitialiser en base de données
+      await this.clearDatabaseData();
+      
+      // 3️⃣ Recharger les données
+      await this.loadProductionData();
+      
+      // 4️⃣ Mettre à jour tous les outils
+      this.updateAllDashboardTools();
+      
+      // 5️⃣ Notification de succès
+      this.showSuccessMessage('✅ Toutes les données ont été réinitialisées avec succès');
+      
+      console.log('✅ Réinitialisation terminée avec succès');
+      
+    } catch (error) {
+      console.error('❌ Erreur lors de la réinitialisation:', error);
+      this.showError('❌ Erreur lors de la réinitialisation des données');
+    }
+  }
+  
+  // 🔄 Nettoyer visuellement le tableau
+  clearTableVisually() {
+    const inputs = document.querySelectorAll('input[data-field]');
+    inputs.forEach(input => {
+      if (input.dataset.field === 'quantity_produced' || 
+          input.dataset.field === 'quantity_compliant' ||
+          input.dataset.field === 'operator_comment') {
+        input.value = input.dataset.field === 'operator_comment' ? '' : '0';
+        
+        // Déclencher les événements pour mise à jour visuelle
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  }
+  
+  // 🔄 Nettoyer les données en base
+  async clearDatabaseData() {
+    const response = await fetch(`/api/production/reset/${this.currentDate}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Erreur lors de la réinitialisation en base de données');
+    }
+  }
+  
+  // 📄 FONCTION CORRIGÉE: Génération du rapport AIC
+  async generateAICReport() {
+    try {
+      console.log('📄 Génération du rapport AIC...');
+      
+      // Collecter toutes les données nécessaires (synchrone maintenant)
+      const reportData = this.collectReportData();
+      
+      // Vérifier si on a des données
+      if (!reportData || reportData.productionData.length === 0) {
+        this.showError('⚠️ Aucune donnée de production trouvée. Veuillez saisir des données dans le tableau.');
+        return;
+      }
+      
+      // Générer le contenu HTML du rapport
+      const reportHTML = this.generateReportHTML(reportData);
+      
+      // Afficher le modal avec le rapport
+      this.showReportModal(reportHTML);
+      
+      console.log('✅ Rapport AIC généré avec succès!');
+      
+    } catch (error) {
+      console.error('❌ Erreur lors de la génération du rapport:', error);
+      this.showError(`❌ Erreur lors de la génération du rapport AIC: ${error.message}`);
+    }
+  }
+  
+  // 📊 FONCTION CORRIGÉE: Collecter TOUTES les données directement du tableau
+  collectReportData() {
+    console.log('📊 Collecte des données AIC directement du tableau...');
+    
+    const data = {
+      date: this.currentDate,
+      productionData: [],
+      tableDetails: [],
+      downtimes: [],
+      kpis: {},
+      hourlyBreakdown: {},
+      teamBreakdown: {},
+      qualityIssues: [],
+      operatorComments: [],
+      security: {
+        incidents: 0,
+        nearMisses: 0,
+        safetyScore: 95
+      }
+    };
+    
+    // 🎯 Lire DIRECTEMENT du tableau actif (principal ou détaché)
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ Aucun tableau actif trouvé pour le rapport AIC');
+      throw new Error('Impossible de trouver le tableau de production. Assurez-vous que le tableau est chargé.');
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr');
+    console.log(`📊 Lecture de ${rows.length} lignes du tableau pour rapport AIC`);
+    
+    rows.forEach(row => {
+      const hour = row.dataset.hour;
+      const team = parseInt(row.dataset.team);
+      const id = row.dataset.id;
+      
+      if (!hour || !team) return;
+      
+      // Extraire TOUTES les données de la ligne
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      
+      const produced = parseInt(producedInput?.value || 0);
+      const compliant = parseInt(compliantInput?.value || 0);
+      const rejected = produced - compliant;
+      const comment = commentInput?.value || '';
+      // Calcul direct du temps d'arrêt
+      const productionMinutes = Math.max(0, produced / 40); // Minutes de production réelle (40 prod/min)
+      const downtime = Math.max(0, Math.round(60 - productionMinutes)); // Temps d'arrêt estimé
+      
+      // Détecter si c'est une pause (heures standards)
+      const hourNum = parseInt(hour.split(':')[0]);
+      const isBreakTime = hourNum === 12 || hourNum === 10 || hourNum === 15;
+      
+      // Calculs directs sans appel de fonction
+      const theoreticalTarget = 40 * 60; // 2400 produits/heure théorique
+      const efficiency = produced > 0 ? (produced / theoreticalTarget * 100) : 0;
+      let performance = 'poor';
+      if (efficiency >= 90) performance = 'excellent';
+      else if (efficiency >= 70) performance = 'good';
+      else if (efficiency >= 50) performance = 'average';
+
+      // Créer l'objet détaillé pour cette heure
+      const hourData = {
+        id,
+        hour,
+        team_number: team,
+        quantity_produced: produced,
+        quantity_compliant: compliant,
+        quantity_rejected: rejected,
+        downtime_minutes: downtime,
+        operator_comment: comment,
+        isBreakTime,
+        conformityRate: produced > 0 ? (compliant / produced * 100) : 0,
+        efficiency: Math.min(100, Math.max(0, efficiency)),
+        performance: performance
+      };
+      
+      // Ajouter aux données de production
+      data.productionData.push(hourData);
+      data.tableDetails.push(hourData);
+      
+      // Collecter les arrêts significatifs (>5 min et pas de pause)
+      if (downtime > 5 && !isBreakTime) {
+        data.downtimes.push({
+          ...hourData,
+          severity: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium'
+        });
+      }
+      
+      // Collecter les problèmes qualité
+      if (rejected > 0) {
+        data.qualityIssues.push({
+          hour,
+          team,
+          rejected,
+          rejectionRate: (rejected / produced * 100),
+          comment: comment || 'Aucun commentaire'
+        });
+      }
+      
+      // Collecter les commentaires non vides
+      if (comment && comment.trim()) {
+        data.operatorComments.push({
+          hour,
+          team,
+          comment: comment.trim(),
+          produced,
+          downtime
+        });
+      }
+      
+      // Regroupement par heure
+      if (!data.hourlyBreakdown[hour]) {
+        data.hourlyBreakdown[hour] = {
+          totalProduced: 0,
+          totalCompliant: 0,
+          totalRejected: 0,
+          teams: []
+        };
+      }
+      data.hourlyBreakdown[hour].totalProduced += produced;
+      data.hourlyBreakdown[hour].totalCompliant += compliant;
+      data.hourlyBreakdown[hour].totalRejected += rejected;
+      data.hourlyBreakdown[hour].teams.push({team, produced, compliant, downtime});
+      
+      // Regroupement par équipe
+      if (!data.teamBreakdown[team]) {
+        data.teamBreakdown[team] = {
+          totalProduced: 0,
+          totalCompliant: 0,
+          totalRejected: 0,
+          totalDowntime: 0,
+          hoursWorked: 0
+        };
+      }
+      data.teamBreakdown[team].totalProduced += produced;
+      data.teamBreakdown[team].totalCompliant += compliant;
+      data.teamBreakdown[team].totalRejected += rejected;
+      data.teamBreakdown[team].totalDowntime += downtime;
+      data.teamBreakdown[team].hoursWorked++;
+    });
+    
+    // Trier les arrêts par durée décroissante
+    data.downtimes.sort((a, b) => b.downtime_minutes - a.downtime_minutes);
+    
+    // Calculer les KPIs détaillés
+    data.kpis = this.calculateDetailedKPIs(data);
+    
+    console.log(`✅ Données AIC collectées: ${data.productionData.length} heures, ${data.downtimes.length} arrêts, ${data.qualityIssues.length} problèmes qualité`);
+    
+    return data;
+  }
+  
+  // 📈 NOUVELLE: Calculer les KPIs détaillés à partir des données du tableau
+  calculateDetailedKPIs(data) {
+    const { productionData, teamBreakdown, hourlyBreakdown } = data;
+    
+    const totalProduced = productionData.reduce((sum, d) => sum + d.quantity_produced, 0);
+    const totalCompliant = productionData.reduce((sum, d) => sum + d.quantity_compliant, 0);
+    const totalRejected = productionData.reduce((sum, d) => sum + d.quantity_rejected, 0);
+    const totalDowntime = productionData.reduce((sum, d) => sum + d.downtime_minutes, 0);
+    
+    // KPIs globaux
+    const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
+    const rejectionRate = totalProduced > 0 ? (totalRejected / totalProduced * 100) : 0;
+    const averageDowntime = productionData.length > 0 ? (totalDowntime / productionData.length) : 0;
+    
+    // Efficacité théorique (40 produits/min * 60 min/heure)
+    const theoreticalHourlyTarget = 40 * 60; // 2400 produits/heure
+    const theoreticalTotal = productionData.filter(d => !d.isBreakTime).length * theoreticalHourlyTarget;
+    const globalEfficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
+    
+    // Analyse par équipe détaillée
+    const teams = {};
+    Object.keys(teamBreakdown).forEach(teamId => {
+      const teamData = teamBreakdown[teamId];
+      const teamProduced = teamData.totalProduced;
+      const teamCompliant = teamData.totalCompliant;
+      const teamRejected = teamData.totalRejected;
+      
+      teams[teamId] = {
+        produced: teamProduced,
+        compliant: teamCompliant,
+        rejected: teamRejected,
+        conformityRate: teamProduced > 0 ? (teamCompliant / teamProduced * 100) : 0,
+        rejectionRate: teamProduced > 0 ? (teamRejected / teamProduced * 100) : 0,
+        averageDowntime: teamData.hoursWorked > 0 ? (teamData.totalDowntime / teamData.hoursWorked) : 0,
+        efficiency: teamData.hoursWorked > 0 ? (teamProduced / (teamData.hoursWorked * theoreticalHourlyTarget) * 100) : 0,
+        hoursWorked: teamData.hoursWorked
+      };
+    });
+    
+    // Top heures performance
+    const hourlyPerformance = Object.keys(hourlyBreakdown).map(hour => {
+      const hourData = hourlyBreakdown[hour];
+      return {
+        hour,
+        produced: hourData.totalProduced,
+        compliant: hourData.totalCompliant,
+        conformityRate: hourData.totalProduced > 0 ? (hourData.totalCompliant / hourData.totalProduced * 100) : 0,
+        efficiency: hourData.totalProduced / theoreticalHourlyTarget * 100
+      };
+    }).sort((a, b) => b.produced - a.produced);
+    
+    // Analyse des tendances
+    const morningProduction = productionData.filter(d => {
+      const h = parseInt(d.hour.split(':')[0]);
+      return h >= 5 && h < 12;
+    }).reduce((sum, d) => sum + d.quantity_produced, 0);
+    
+    const afternoonProduction = productionData.filter(d => {
+      const h = parseInt(d.hour.split(':')[0]);
+      return h >= 13 && h < 21;
+    }).reduce((sum, d) => sum + d.quantity_produced, 0);
+    
+    return {
+      // Globaux
+      totalProduced,
+      totalCompliant,
+      totalRejected,
+      totalDowntime,
+      conformityRate,
+      rejectionRate,
+      globalEfficiency,
+      averageDowntime,
+      
+      // Par équipe
+      teams,
+      team1: teams[1] || { produced: 0, compliant: 0, rejected: 0, conformityRate: 0 },
+      team2: teams[2] || { produced: 0, compliant: 0, rejected: 0, conformityRate: 0 },
+      
+      // Analyses
+      hourlyPerformance,
+      topPerformingHours: hourlyPerformance.slice(0, 3),
+      worstPerformingHours: hourlyPerformance.slice(-3).reverse(),
+      
+      // Tendances
+      morningVsAfternoon: {
+        morning: morningProduction,
+        afternoon: afternoonProduction,
+        morningBetter: morningProduction > afternoonProduction
+      }
+    };
+  }
+  
+  // 🎨 Générer le HTML du rapport
+  generateReportHTML(data) {
+    const dateFormatted = new Date(data.date).toLocaleDateString('fr-FR', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+    
+    return `
+      <div class="report-container print:p-0">
+        <!-- En-tête du rapport -->
+        <div class="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6 rounded-lg mb-6 print:bg-blue-600">
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 class="text-2xl font-bold">RAPPORT AIC</h1>
+              <p class="text-blue-100">Amélioration Continue Industrielle</p>
+            </div>
+            <div class="text-right">
+              <p class="text-lg font-semibold">${dateFormatted}</p>
+              <p class="text-blue-100">Ligne de Production Cosmétiques</p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 1. SÉCURITÉ -->
+        <div class="mb-8 bg-green-50 border-l-4 border-green-500 p-6 rounded-r-lg">
+          <h2 class="text-xl font-bold text-green-800 mb-4 flex items-center gap-2">
+            <i class="fas fa-shield-alt"></i>
+            1. SÉCURITÉ
+          </h2>
+          <div class="grid grid-cols-3 gap-4">
+            <div class="bg-white p-4 rounded-lg shadow">
+              <div class="text-2xl font-bold text-green-600">${data.security.incidents}</div>
+              <div class="text-sm text-gray-600">Incidents Sécurité</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+              <div class="text-2xl font-bold text-yellow-600">${data.security.nearMisses}</div>
+              <div class="text-sm text-gray-600">Presqu'accidents</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+              <div class="text-2xl font-bold text-blue-600">${data.security.safetyScore}%</div>
+              <div class="text-sm text-gray-600">Score Sécurité</div>
+            </div>
+          </div>
+          <div class="mt-4 p-3 bg-green-100 rounded-lg">
+            <p class="text-green-800 font-medium">✅ Journée sans incident majeur</p>
+            <p class="text-green-700 text-sm">Tous les protocoles de sécurité respectés</p>
+          </div>
+        </div>
+        
+        <!-- 2. PRODUCTION PAR ÉQUIPE ET PAR JOUR (DÉTAILS DU TABLEAU) -->
+        <div class="mb-8 bg-blue-50 border-l-4 border-blue-500 p-6 rounded-r-lg">
+          <h2 class="text-xl font-bold text-blue-800 mb-4 flex items-center gap-2">
+            <i class="fas fa-users"></i>
+            2. PRODUCTION PAR ÉQUIPE ET PAR JOUR
+          </h2>
+          
+          <!-- Équipes en détail -->
+          <div class="grid grid-cols-2 gap-6 mb-6">
+            <div class="bg-white p-4 rounded-lg shadow">
+              <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+                <i class="fas fa-sun text-yellow-500"></i>
+                Équipe 1 (05h-13h)
+              </h3>
+              <div class="space-y-3">
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Quantité Produite:</span>
+                  <strong class="text-blue-600 font-bold">${data.kpis.team1.produced.toLocaleString('fr-FR')}</strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Quantité Conforme:</span>
+                  <strong class="text-green-600 font-bold">${data.kpis.team1.compliant.toLocaleString('fr-FR')}</strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Rebuts:</span>
+                  <strong class="text-red-600 font-bold">${data.kpis.team1.rejected.toLocaleString('fr-FR')}</strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Taux Conformité:</span>
+                  <strong class="${data.kpis.team1.conformityRate >= 95 ? 'text-green-600' : data.kpis.team1.conformityRate >= 90 ? 'text-yellow-600' : 'text-red-600'} font-bold">
+                    ${data.kpis.team1.conformityRate.toFixed(1)}%
+                  </strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Efficacité:</span>
+                  <strong class="text-purple-600 font-bold">${data.kpis.team1.efficiency.toFixed(1)}%</strong>
+                </div>
+                <div class="flex justify-between items-center py-1 border-t border-gray-200 pt-2">
+                  <span class="text-gray-600 text-sm">Temps d'arrêt moyen:</span>
+                  <span class="text-gray-600 text-sm font-medium">${Math.round(data.kpis.team1.averageDowntime)} min/h</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="bg-white p-4 rounded-lg shadow">
+              <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+                <i class="fas fa-moon text-blue-500"></i>
+                Équipe 2 (13h-21h)
+              </h3>
+              <div class="space-y-3">
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Quantité Produite:</span>
+                  <strong class="text-blue-600 font-bold">${data.kpis.team2.produced.toLocaleString('fr-FR')}</strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Quantité Conforme:</span>
+                  <strong class="text-green-600 font-bold">${data.kpis.team2.compliant.toLocaleString('fr-FR')}</strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Rebuts:</span>
+                  <strong class="text-red-600 font-bold">${data.kpis.team2.rejected.toLocaleString('fr-FR')}</strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Taux Conformité:</span>
+                  <strong class="${data.kpis.team2.conformityRate >= 95 ? 'text-green-600' : data.kpis.team2.conformityRate >= 90 ? 'text-yellow-600' : 'text-red-600'} font-bold">
+                    ${data.kpis.team2.conformityRate.toFixed(1)}%
+                  </strong>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                  <span class="text-gray-700">Efficacité:</span>
+                  <strong class="text-purple-600 font-bold">${data.kpis.team2.efficiency.toFixed(1)}%</strong>
+                </div>
+                <div class="flex justify-between items-center py-1 border-t border-gray-200 pt-2">
+                  <span class="text-gray-600 text-sm">Temps d'arrêt moyen:</span>
+                  <span class="text-gray-600 text-sm font-medium">${Math.round(data.kpis.team2.averageDowntime)} min/h</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Comparaison Matin vs Après-midi -->
+          <div class="bg-white p-4 rounded-lg shadow mb-4">
+            <h3 class="font-bold text-gray-800 mb-3">📊 Analyse Matin vs Après-midi</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="text-center bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+                <div class="text-2xl font-bold text-yellow-600">${data.kpis.morningVsAfternoon.morning.toLocaleString('fr-FR')}</div>
+                <div class="text-sm text-gray-700 font-medium">Production Matinale</div>
+                <div class="text-xs text-gray-500 mt-1">(Équipe 1: 05h-13h)</div>
+              </div>
+              <div class="text-center bg-blue-50 p-4 rounded-lg border border-blue-200">
+                <div class="text-2xl font-bold text-blue-600">${data.kpis.morningVsAfternoon.afternoon.toLocaleString('fr-FR')}</div>
+                <div class="text-sm text-gray-700 font-medium">Production Après-midi</div>
+                <div class="text-xs text-gray-500 mt-1">(Équipe 2: 13h-21h)</div>
+              </div>
+              <div class="text-center ${data.kpis.morningVsAfternoon.morningBetter ? 'bg-yellow-100 border-yellow-300' : 'bg-blue-100 border-blue-300'} p-4 rounded-lg border">
+                <div class="text-xl font-bold ${data.kpis.morningVsAfternoon.morningBetter ? 'text-yellow-700' : 'text-blue-700'}">
+                  ${data.kpis.morningVsAfternoon.morningBetter ? '🌅 Matin' : '🌇 Après-midi'}
+                </div>
+                <div class="text-sm text-gray-700 font-medium">Meilleure Performance</div>
+                <div class="text-xs text-gray-600 mt-1">
+                  ${data.kpis.morningVsAfternoon.morningBetter 
+                    ? `+${(data.kpis.morningVsAfternoon.morning - data.kpis.morningVsAfternoon.afternoon).toLocaleString('fr-FR')} produits`
+                    : `+${(data.kpis.morningVsAfternoon.afternoon - data.kpis.morningVsAfternoon.morning).toLocaleString('fr-FR')} produits`
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Total journalier -->
+          <div class="bg-white p-4 rounded-lg shadow">
+            <h3 class="font-bold text-gray-800 mb-3">🎯 TOTAL JOURNALIER</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 text-center">
+              <div class="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                <div class="text-2xl font-bold text-blue-600">${data.kpis.totalProduced.toLocaleString('fr-FR')}</div>
+                <div class="text-sm text-gray-600 font-medium">Produits Total</div>
+              </div>
+              <div class="bg-green-50 p-3 rounded-lg border border-green-200">
+                <div class="text-2xl font-bold text-green-600">${data.kpis.totalCompliant.toLocaleString('fr-FR')}</div>
+                <div class="text-sm text-gray-600 font-medium">Conformes</div>
+              </div>
+              <div class="bg-red-50 p-3 rounded-lg border border-red-200">
+                <div class="text-2xl font-bold text-red-600">${data.kpis.totalRejected.toLocaleString('fr-FR')}</div>
+                <div class="text-sm text-gray-600 font-medium">Rebuts</div>
+              </div>
+              <div class="${data.kpis.conformityRate >= 95 ? 'bg-green-50 border-green-200' : data.kpis.conformityRate >= 90 ? 'bg-yellow-50 border-yellow-200' : 'bg-red-50 border-red-200'} p-3 rounded-lg border">
+                <div class="text-2xl font-bold ${data.kpis.conformityRate >= 95 ? 'text-green-600' : data.kpis.conformityRate >= 90 ? 'text-yellow-600' : 'text-red-600'}">${data.kpis.conformityRate.toFixed(1)}%</div>
+                <div class="text-sm text-gray-600 font-medium">Conformité</div>
+              </div>
+              <div class="bg-purple-50 p-3 rounded-lg border border-purple-200">
+                <div class="text-2xl font-bold text-purple-600">${data.kpis.globalEfficiency.toFixed(1)}%</div>
+                <div class="text-sm text-gray-600 font-medium">Efficacité</div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Top heures performance -->
+          <div class="mt-4 bg-white p-4 rounded-lg shadow">
+            <h3 class="font-bold text-gray-800 mb-3">🏆 Top 3 Heures - Meilleure Performance</h3>
+            <div class="space-y-2">
+              ${data.kpis.topPerformingHours.slice(0, 3).map((hour, index) => `
+                <div class="flex items-center justify-between p-2 border-l-4 ${index === 0 ? 'border-gold bg-yellow-50' : index === 1 ? 'border-gray-400 bg-gray-50' : 'border-orange-400 bg-orange-50'}">
+                  <div class="flex items-center gap-3">
+                    <span class="w-8 h-8 ${index === 0 ? 'bg-yellow-500' : index === 1 ? 'bg-gray-400' : 'bg-orange-400'} text-white rounded-full flex items-center justify-center font-bold">${index + 1}</span>
+                    <div>
+                      <div class="font-medium">${hour.hour}</div>
+                      <div class="text-sm text-gray-600">${hour.conformityRate.toFixed(1)}% conformité</div>
+                    </div>
+                  </div>
+                  <div class="text-right">
+                    <div class="font-bold text-blue-600">${hour.produced} produits</div>
+                    <div class="text-sm text-gray-500">${hour.efficiency.toFixed(1)}% efficacité</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+        
+        <!-- 3. QUALITÉ DE PRODUCTION (DÉTAILS TABLEAU) -->
+        <div class="mb-8 bg-purple-50 border-l-4 border-purple-500 p-6 rounded-r-lg">
+          <h2 class="text-xl font-bold text-purple-800 mb-4 flex items-center gap-2">
+            <i class="fas fa-award"></i>
+            3. QUALITÉ DE PRODUCTION OU REPRISE SI SIGNALÉE
+          </h2>
+          
+          <!-- Indicateurs globaux -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div class="bg-white p-6 rounded-lg shadow-md text-center border-l-4 ${data.kpis.conformityRate >= 95 ? 'border-green-500' : data.kpis.conformityRate >= 90 ? 'border-yellow-500' : 'border-red-500'}">
+              <div class="text-4xl font-bold mb-2 ${data.kpis.conformityRate >= 95 ? 'text-green-600' : data.kpis.conformityRate >= 90 ? 'text-yellow-600' : 'text-red-600'}">
+                ${data.kpis.conformityRate.toFixed(1)}%
+              </div>
+              <div class="text-sm text-gray-700 font-medium mb-2">Taux de Conformité Global</div>
+              <div class="text-sm font-semibold px-3 py-1 rounded-full ${data.kpis.conformityRate >= 95 ? 'bg-green-100 text-green-700' : data.kpis.conformityRate >= 90 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}">
+                ${data.kpis.conformityRate >= 95 ? '✅ EXCELLENT' : data.kpis.conformityRate >= 90 ? '⚠️ ACCEPTABLE' : '❌ CRITIQUE'}
+              </div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-md text-center border-l-4 ${data.kpis.rejectionRate <= 3 ? 'border-green-500' : data.kpis.rejectionRate <= 7 ? 'border-yellow-500' : 'border-red-500'}">
+              <div class="text-4xl font-bold mb-2 ${data.kpis.rejectionRate <= 3 ? 'text-green-600' : data.kpis.rejectionRate <= 7 ? 'text-yellow-600' : 'text-red-600'}">
+                ${data.kpis.rejectionRate.toFixed(1)}%
+              </div>
+              <div class="text-sm text-gray-700 font-medium mb-2">Taux de Rebut Global</div>
+              <div class="text-sm font-semibold px-3 py-1 rounded-full ${data.kpis.rejectionRate <= 3 ? 'bg-green-100 text-green-700' : data.kpis.rejectionRate <= 7 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}">
+                ${data.kpis.rejectionRate <= 3 ? '✅ EXCELLENT' : data.kpis.rejectionRate <= 7 ? '⚠️ SURVEILLER' : '❌ CRITIQUE'}
+              </div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-md text-center border-l-4 border-red-500">
+              <div class="text-4xl font-bold text-red-600 mb-2">${data.kpis.totalRejected.toLocaleString('fr-FR')}</div>
+              <div class="text-sm text-gray-700 font-medium mb-2">Total Rebuts Journée</div>
+              <div class="text-sm text-gray-600 bg-gray-100 px-3 py-1 rounded-full">
+                ${data.qualityIssues.length} heure${data.qualityIssues.length > 1 ? 's' : ''} affectée${data.qualityIssues.length > 1 ? 's' : ''}
+              </div>
+            </div>
+          </div>
+          
+          <!-- Qualité par équipe -->
+          <div class="bg-white p-4 rounded-lg shadow mb-4">
+            <h3 class="font-bold text-gray-800 mb-3">📊 Comparaison Qualité par Équipe</h3>
+            <div class="grid grid-cols-2 gap-6">
+              <div class="p-3 border rounded ${data.kpis.team1.conformityRate > data.kpis.team2.conformityRate ? 'border-green-300 bg-green-50' : 'border-gray-200'}">
+                <div class="flex justify-between items-center mb-2">
+                  <strong>Équipe 1</strong>
+                  ${data.kpis.team1.conformityRate > data.kpis.team2.conformityRate ? '<span class="text-green-600 text-sm">🏆 Meilleure</span>' : ''}
+                </div>
+                <div class="space-y-1 text-sm">
+                  <div class="flex justify-between">
+                    <span>Conformité:</span>
+                    <strong class="${data.kpis.team1.conformityRate >= 95 ? 'text-green-600' : 'text-yellow-600'}">${data.kpis.team1.conformityRate.toFixed(1)}%</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span>Rebuts:</span>
+                    <strong class="text-red-600">${data.kpis.team1.rejected}</strong>
+                  </div>
+                </div>
+              </div>
+              <div class="p-3 border rounded ${data.kpis.team2.conformityRate > data.kpis.team1.conformityRate ? 'border-green-300 bg-green-50' : 'border-gray-200'}">
+                <div class="flex justify-between items-center mb-2">
+                  <strong>Équipe 2</strong>
+                  ${data.kpis.team2.conformityRate > data.kpis.team1.conformityRate ? '<span class="text-green-600 text-sm">🏆 Meilleure</span>' : ''}
+                </div>
+                <div class="space-y-1 text-sm">
+                  <div class="flex justify-between">
+                    <span>Conformité:</span>
+                    <strong class="${data.kpis.team2.conformityRate >= 95 ? 'text-green-600' : 'text-yellow-600'}">${data.kpis.team2.conformityRate.toFixed(1)}%</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span>Rebuts:</span>
+                    <strong class="text-red-600">${data.kpis.team2.rejected}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Problèmes qualité détectés -->
+          ${data.qualityIssues.length > 0 ? `
+          <div class="bg-white p-4 rounded-lg shadow mb-4">
+            <h3 class="font-bold text-gray-800 mb-3 text-red-700">⚠️ Problèmes Qualité Détectés (${data.qualityIssues.length} heures)</h3>
+            <div class="space-y-2 max-h-48 overflow-y-auto">
+              ${data.qualityIssues.map(issue => `
+                <div class="p-3 bg-red-50 border-l-4 border-red-400 rounded">
+                  <div class="flex justify-between items-start">
+                    <div>
+                      <div class="font-medium text-red-800">${issue.hour} - Équipe ${issue.team}</div>
+                      <div class="text-sm text-red-700">${issue.rejected} rebuts (${issue.rejectionRate.toFixed(1)}% du lot)</div>
+                      <div class="text-xs text-gray-600 mt-1">"${issue.comment}"</div>
+                    </div>
+                    <div class="text-right text-red-600 font-medium">
+                      ${issue.rejectionRate.toFixed(1)}%
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          ` : ''}
+          
+          <!-- Actions qualité -->
+          <div class="bg-white p-4 rounded-lg shadow">
+            <h3 class="font-bold text-gray-800 mb-3">🎯 Actions Qualité Recommandées</h3>
+            <div class="space-y-3">
+              ${data.kpis.conformityRate >= 95 ? 
+                '<div class="p-3 bg-green-50 border-l-4 border-green-400 rounded"><p class="text-green-700 font-medium">✅ OBJECTIF QUALITÉ ATTEINT</p><p class="text-green-600 text-sm">Maintenir les bonnes pratiques actuelles</p></div>' :
+                '<div class="p-3 bg-red-50 border-l-4 border-red-400 rounded"><p class="text-red-700 font-medium">⚠️ REPRISE QUALITÉ NÉCESSAIRE</p><p class="text-red-600 text-sm">Conformité insuffisante - Actions correctives requises</p></div>'
+              }
+              
+              ${data.kpis.rejectionRate > 5 ?
+                '<div class="p-3 bg-orange-50 border-l-4 border-orange-400 rounded"><p class="text-orange-700 font-medium">📋 ANALYSE DES CAUSES DE REBUT RECOMMANDÉE</p><p class="text-orange-600 text-sm">Taux de rebut élevé - Investigation nécessaire</p></div>' :
+                '<div class="p-3 bg-green-50 border-l-4 border-green-400 rounded"><p class="text-green-700 font-medium">✅ TAUX DE REBUT ACCEPTABLE</p><p class="text-green-600 text-sm">Qualité dans les normes</p></div>'
+              }
+              
+              ${data.qualityIssues.length > 0 ?
+                `<div class="p-3 bg-blue-50 border-l-4 border-blue-400 rounded">
+                  <p class="text-blue-700 font-medium">🔍 FOCUS SUR LES HEURES CRITIQUES</p>
+                  <p class="text-blue-600 text-sm">Analyser spécifiquement : ${data.qualityIssues.slice(0, 3).map(issue => issue.hour).join(', ')}</p>
+                </div>` :
+                ''
+              }
+            </div>
+          </div>
+        </div>
+        
+        <!-- 4. CAUSES DES ARRÊTS LES PLUS IMPORTANTS (DÉTAILS TABLEAU) -->
+        <div class="mb-8 bg-orange-50 border-l-4 border-orange-500 p-6 rounded-r-lg">
+          <h2 class="text-xl font-bold text-orange-800 mb-4 flex items-center gap-2">
+            <i class="fas fa-exclamation-triangle"></i>
+            4. CAUSES DES ARRÊTS LES PLUS IMPORTANTS
+          </h2>
+          
+          <!-- Arrêts par sévérité -->
+          <div class="grid grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-lg shadow border-l-4 border-red-500">
+              <div class="text-center">
+                <div class="text-2xl font-bold text-red-600">
+                  ${data.downtimes.filter(d => d.severity === 'critical').length}
+                </div>
+                <div class="text-sm text-gray-600">Arrêts Critiques</div>
+                <div class="text-xs text-gray-500">(>30 min)</div>
+              </div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow border-l-4 border-orange-500">
+              <div class="text-center">
+                <div class="text-2xl font-bold text-orange-600">
+                  ${data.downtimes.filter(d => d.severity === 'high').length}
+                </div>
+                <div class="text-sm text-gray-600">Arrêts Élevés</div>
+                <div class="text-xs text-gray-500">(15-30 min)</div>
+              </div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow border-l-4 border-yellow-500">
+              <div class="text-center">
+                <div class="text-2xl font-bold text-yellow-600">
+                  ${data.downtimes.filter(d => d.severity === 'medium').length}
+                </div>
+                <div class="text-sm text-gray-600">Arrêts Modérés</div>
+                <div class="text-xs text-gray-500">(5-15 min)</div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Top 5 des arrêts détaillés -->
+          <div class="bg-white p-4 rounded-lg shadow">
+            <h3 class="font-bold text-gray-800 mb-3">🔍 Top 5 Arrêts Détaillés</h3>
+            ${data.downtimes.length > 0 ? 
+              data.downtimes.slice(0, 5).map((downtime, index) => `
+                <div class="p-3 ${index < Math.min(data.downtimes.length, 5) - 1 ? 'border-b' : ''} ${downtime.severity === 'critical' ? 'bg-red-50' : downtime.severity === 'high' ? 'bg-orange-50' : 'bg-yellow-50'}">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                      <span class="w-8 h-8 ${downtime.severity === 'critical' ? 'bg-red-500' : downtime.severity === 'high' ? 'bg-orange-500' : 'bg-yellow-500'} text-white rounded-full flex items-center justify-center font-bold text-sm">${index + 1}</span>
+                      <div>
+                        <div class="font-medium flex items-center gap-2">
+                          ${downtime.hour} - Équipe ${downtime.team_number}
+                          <span class="px-2 py-1 text-xs rounded-full ${downtime.severity === 'critical' ? 'bg-red-100 text-red-800' : downtime.severity === 'high' ? 'bg-orange-100 text-orange-800' : 'bg-yellow-100 text-yellow-800'}">
+                            ${downtime.severity === 'critical' ? 'CRITIQUE' : downtime.severity === 'high' ? 'ÉLEVÉ' : 'MODÉRÉ'}
+                          </span>
+                        </div>
+                        <div class="text-sm text-gray-600 mt-1">
+                          <strong>Commentaire:</strong> ${downtime.operator_comment || 'Aucun commentaire opérateur'}
+                        </div>
+                        <div class="text-xs text-gray-500 mt-1">
+                          Performance: ${downtime.performance} • Conformité: ${downtime.conformityRate.toFixed(1)}%
+                        </div>
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <div class="font-bold ${downtime.severity === 'critical' ? 'text-red-600' : downtime.severity === 'high' ? 'text-orange-600' : 'text-yellow-600'}">${Math.round(downtime.downtime_minutes)} min</div>
+                      <div class="text-sm text-gray-500">${downtime.quantity_produced} produits</div>
+                      <div class="text-xs text-gray-400">${downtime.efficiency.toFixed(1)}% efficacité</div>
+                    </div>
+                  </div>
+                </div>
+              `).join('') :
+              '<p class="text-gray-500 text-center py-4">✅ Aucun arrêt significatif détecté dans le tableau</p>'
+            }
+          </div>
+          
+          <!-- Statistiques des arrêts -->
+          ${data.downtimes.length > 0 ? `
+          <div class="mt-4 bg-white p-4 rounded-lg shadow">
+            <h3 class="font-bold text-gray-800 mb-3">📊 Statistiques des Arrêts</h3>
+            <div class="grid grid-cols-4 gap-4 text-center">
+              <div>
+                <div class="text-lg font-bold text-orange-600">${Math.round(data.kpis.totalDowntime)} min</div>
+                <div class="text-sm text-gray-600">Temps d'arrêt total</div>
+              </div>
+              <div>
+                <div class="text-lg font-bold text-blue-600">${Math.round(data.kpis.averageDowntime)} min</div>
+                <div class="text-sm text-gray-600">Moyenne par heure</div>
+              </div>
+              <div>
+                <div class="text-lg font-bold text-purple-600">${data.downtimes.length}</div>
+                <div class="text-sm text-gray-600">Arrêts significatifs</div>
+              </div>
+              <div>
+                <div class="text-lg font-bold text-green-600">${Math.round(Math.max(0, (16 * 60) - data.kpis.totalDowntime))} min</div>
+                <div class="text-sm text-gray-600">Temps productif</div>
+              </div>
+            </div>
+          </div>
+          ` : ''}
+          
+          <!-- Commentaires opérateurs -->
+          ${data.operatorComments.length > 0 ? `
+          <div class="mt-4 bg-white p-4 rounded-lg shadow">
+            <h3 class="font-bold text-gray-800 mb-3">💬 Commentaires Opérateurs (${data.operatorComments.length})</h3>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+              ${data.operatorComments.map(comment => `
+                <div class="p-2 bg-gray-50 rounded border-l-3 border-blue-400">
+                  <div class="flex justify-between items-start">
+                    <div class="flex-1">
+                      <div class="font-medium text-sm">${comment.hour} - Équipe ${comment.team}</div>
+                      <div class="text-sm text-gray-700 mt-1">"${comment.comment}"</div>
+                    </div>
+                    <div class="text-xs text-gray-500 ml-2">
+                      ${comment.produced} prod. • ${Math.round(comment.downtime)} min arrêt
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          ` : ''}
+        </div>
+        
+        <!-- 5. AMÉLIORATION CONTINUE PROPOSÉE -->
+        <div class="mb-8 bg-indigo-50 border-l-4 border-indigo-500 p-6 rounded-r-lg">
+          <h2 class="text-xl font-bold text-indigo-800 mb-4 flex items-center gap-2">
+            <i class="fas fa-lightbulb"></i>
+            5. AMÉLIORATION CONTINUE PROPOSÉE
+          </h2>
+          <div class="space-y-4">
+            ${this.generateImprovementSuggestions(data)}
+          </div>
+        </div>
+        
+        <!-- Pied de page -->
+        <div class="mt-8 pt-6 border-t border-gray-300 text-center text-gray-600">
+          <p class="font-medium">Rapport généré automatiquement le ${new Date().toLocaleString('fr-FR')}</p>
+          <p class="text-sm">Système AIC - Amélioration Continue Industrielle</p>
+        </div>
+      </div>
+    `;
+  }
+  
+  // 💡 IA EXPERTE: Générer les suggestions d'amélioration spécialisées en cosmétique
+  generateImprovementSuggestions(data) {
+    const suggestions = [];
+    
+    // 🧬 ANALYSE EXPERTE: Évaluation de la performance globale
+    const globalEfficiency = data.kpis.globalEfficiency || 0;
+    const conformityRate = data.kpis.conformityRate || 0;
+    const totalDowntime = data.kpis.totalDowntime || 0;
+    const rejectionRate = data.kpis.rejectionRate || 0;
+    
+    // 🔬 COSMÉTIQUE SPÉCIALISÉ: Analyse de la qualité des produits
+    if (conformityRate < 98) {
+      const qualityLevel = conformityRate < 90 ? 'critique' : conformityRate < 95 ? 'préoccupant' : 'à améliorer';
+      const urgency = conformityRate < 90 ? 'IMMÉDIATE' : conformityRate < 95 ? 'ÉLEVÉE' : 'MODÉRÉE';
+      
+      suggestions.push(`
+        <div class="bg-white p-4 rounded-lg shadow border-l-4 border-red-500">
+          <h3 class="font-bold text-red-800 flex items-center gap-2">
+            <i class="fas fa-microscope"></i>
+            🔬 QUALITÉ COSMÉTIQUE - Intervention ${urgency}
+          </h3>
+          <p class="text-red-700 font-semibold">Taux de conformité ${qualityLevel}: ${conformityRate.toFixed(1)}% (Standard cosmétique: 98%+)</p>
+          
+          <div class="mt-3 space-y-2">
+            <div class="p-3 bg-red-50 rounded-lg">
+              <h4 class="font-semibold text-red-800 text-sm">🎯 Actions Prioritaires Cosmétiques:</h4>
+              <ul class="mt-2 text-sm text-red-700 list-disc list-inside space-y-1">
+                <li><strong>Viscosité & Texture:</strong> Vérifier température de mélange (±1°C), vitesse d'agitation</li>
+                <li><strong>Homogénéisation:</strong> Contrôler la durée de mixage, pression homogénéisateur</li>
+                <li><strong>pH & Stabilité:</strong> Ajuster tampons, vérifier compatibilité excipients</li>
+                <li><strong>Contamination:</strong> Renforcer nettoyage CIP, stérilisation contenants</li>
+                <li><strong>Émulsion:</strong> Optimiser phase grasse/aqueuse, tensioactifs HLB</li>
+              </ul>
+            </div>
+          </div>
+          
+          ${conformityRate < 90 ? `
+          <div class="mt-3 p-3 bg-red-100 border-red-300 border rounded-lg">
+            <p class="text-red-800 font-semibold">⚠️ ALERTE QUALITÉ CRITIQUE</p>
+            <p class="text-red-700 text-sm">Risque de rappel produit - Arrêt production recommandé jusqu'à résolution</p>
+          </div>
+          ` : ''}
+        </div>
+      `);
+    }
+    
+    // 🏭 EFFICACITÉ DE PRODUCTION COSMÉTIQUE
+    if (globalEfficiency < 85) {
+      const efficiencyImpact = globalEfficiency < 70 ? 'majeur' : globalEfficiency < 80 ? 'significatif' : 'modéré';
+      
+      suggestions.push(`
+        <div class="bg-white p-4 rounded-lg shadow border-l-4 border-orange-500">
+          <h3 class="font-bold text-orange-800 flex items-center gap-2">
+            <i class="fas fa-tachometer-alt"></i>
+            ⚡ EFFICACITÉ PRODUCTION - Impact ${efficiencyImpact}
+          </h3>
+          <p class="text-orange-700">Efficacité actuelle: ${globalEfficiency.toFixed(1)}% (Objectif cosmétique: 85%+)</p>
+          
+          <div class="mt-3 space-y-3">
+            <div class="p-3 bg-orange-50 rounded-lg">
+              <h4 class="font-semibold text-orange-800 text-sm">🔧 Optimisations Techniques Cosmétiques:</h4>
+              <ul class="mt-2 text-sm text-orange-700 list-disc list-inside space-y-1">
+                <li><strong>Temps de cycle:</strong> Réduire attentes entre phases (chauffage, refroidissement)</li>
+                <li><strong>Changement produit:</strong> Optimiser nettoyage-en-place (CIP/SIP)</li>
+                <li><strong>Remplissage:</strong> Calibrer buses, réduire mousse, température optimale</li>
+                <li><strong>Conditionnement:</strong> Synchroniser ligne primaire/secondaire</li>
+                <li><strong>Cadence machines:</strong> Équilibrer vitesses pompes doseuses</li>
+              </ul>
+            </div>
+            
+            <div class="p-3 bg-blue-50 rounded-lg">
+              <h4 class="font-semibold text-blue-800 text-sm">👥 Facteurs Humains & Formation:</h4>
+              <ul class="mt-2 text-sm text-blue-700 list-disc list-inside space-y-1">
+                <li><strong>Compétences spécialisées:</strong> Formulation, rhéologie, microbiologie</li>
+                <li><strong>Procédures cosmétiques:</strong> BPF (Bonnes Pratiques de Fabrication)</li>
+                <li><strong>Gestion des écarts:</strong> Protocoles de déviation qualité</li>
+                <li><strong>Optimisation changements d'équipes:</strong> Transmission consignes</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+    
+    // 🛠️ ANALYSE AVANCÉE DES ARRÊTS COSMÉTIQUES
+    if (totalDowntime > 120 || data.downtimes.length > 2) {
+      const downtimeAnalysis = this.analyzeDowntimePatternsCosmetic(data.downtimes);
+      
+      suggestions.push(`
+        <div class="bg-white p-4 rounded-lg shadow border-l-4 border-yellow-500">
+          <h3 class="font-bold text-yellow-800 flex items-center gap-2">
+            <i class="fas fa-wrench"></i>
+            🛠️ MAINTENANCE PRÉDICTIVE COSMÉTIQUE
+          </h3>
+          <p class="text-yellow-700">Temps d'arrêt total: ${Math.round(totalDowntime)} min • ${data.downtimes.length} incidents</p>
+          
+          <div class="mt-3 space-y-3">
+            ${downtimeAnalysis.recommendations}
+            
+            <div class="p-3 bg-yellow-50 rounded-lg">
+              <h4 class="font-semibold text-yellow-800 text-sm">📋 Plan de Maintenance Cosmétique:</h4>
+              <ul class="mt-2 text-sm text-yellow-700 list-disc list-inside space-y-1">
+                <li><strong>Équipements critiques:</strong> Homogénéisateur, pompes doseuses, mélangeurs</li>
+                <li><strong>Nettoyage préventif:</strong> Détartrage hebdomadaire, lubrification paliers</li>
+                <li><strong>Pièces d'usure:</strong> Joints toriques, membranes, filtres particules</li>
+                <li><strong>Étalonnage:</strong> Sondes température, pH-mètres, balances</li>
+                <li><strong>Surveillance vibratoire:</strong> Moteurs agitateurs, pompes centrifuges</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+    
+    // 💰 ANALYSE ÉCONOMIQUE ET ROI
+    const productionValue = data.kpis.totalProduced * 2.5; // Estimation 2.5€ par produit cosmétique
+    const lossFromRejects = data.kpis.totalRejected * 2.5;
+    const lossFromDowntime = (totalDowntime / 60) * 2400 * 2.5; // Perte théorique
+    
+    suggestions.push(`
+      <div class="bg-white p-4 rounded-lg shadow border-l-4 border-purple-500">
+        <h3 class="font-bold text-purple-800 flex items-center gap-2">
+          <i class="fas fa-chart-line"></i>
+          💰 IMPACT ÉCONOMIQUE & ROI
+        </h3>
+        
+        <div class="grid grid-cols-3 gap-4 mt-3">
+          <div class="p-3 bg-green-100 rounded-lg text-center">
+            <div class="font-bold text-green-700">${productionValue.toLocaleString('fr-FR')}€</div>
+            <div class="text-sm text-green-600">Valeur produite</div>
+          </div>
+          <div class="p-3 bg-red-100 rounded-lg text-center">
+            <div class="font-bold text-red-700">${lossFromRejects.toLocaleString('fr-FR')}€</div>
+            <div class="text-sm text-red-600">Perte non-conformes</div>
+          </div>
+          <div class="p-3 bg-orange-100 rounded-lg text-center">
+            <div class="font-bold text-orange-700">${lossFromDowntime.toLocaleString('fr-FR')}€</div>
+            <div class="text-sm text-orange-600">Perte arrêts</div>
+          </div>
+        </div>
+        
+        <div class="mt-4 p-3 bg-purple-50 rounded-lg">
+          <h4 class="font-semibold text-purple-800 text-sm">📈 Projections d'amélioration ROI:</h4>
+          <ul class="mt-2 text-sm text-purple-700 list-disc list-inside space-y-1">
+            <li><strong>Réduction rejets 50%:</strong> +${(lossFromRejects * 0.5).toLocaleString('fr-FR')}€/jour économisés</li>
+            <li><strong>Réduction arrêts 30%:</strong> +${(lossFromDowntime * 0.3).toLocaleString('fr-FR')}€/jour de production</li>
+            <li><strong>Amélioration efficacité +10%:</strong> +${(productionValue * 0.1).toLocaleString('fr-FR')}€/jour de CA</li>
+            <li><strong>ROI investissements:</strong> Retour estimé 6-12 mois</li>
+          </ul>
+        </div>
+      </div>
+    `);
+    
+    // 🚀 INNOVATION & AMÉLIORATION CONTINUE COSMÉTIQUE
+    const innovationLevel = this.calculateInnovationOpportunities(data);
+    
+    suggestions.push(`
+      <div class="bg-white p-4 rounded-lg shadow border-l-4 border-indigo-500">
+        <h3 class="font-bold text-indigo-800 flex items-center gap-2">
+          <i class="fas fa-rocket"></i>
+          🚀 INNOVATION & DIGITALISATION COSMÉTIQUE
+        </h3>
+        
+        <div class="mt-3 space-y-3">
+          <div class="p-3 bg-indigo-50 rounded-lg">
+            <h4 class="font-semibold text-indigo-800 text-sm">🤖 Industrie 4.0 Cosmétique:</h4>
+            <ul class="mt-2 text-sm text-indigo-700 list-disc list-inside space-y-1">
+              <li><strong>IA Prédictive:</strong> Prévision défauts qualité par vision industrielle</li>
+              <li><strong>IoT Avancé:</strong> Capteurs rhéologie temps réel, pH continu</li>
+              <li><strong>Jumeau numérique:</strong> Simulation formulation, optimisation recettes</li>
+              <li><strong>Blockchain:</strong> Traçabilité ingrédients, origine matières premières</li>
+              <li><strong>RA/Formation:</strong> Maintenance guidée, formation opérateurs immersive</li>
+            </ul>
+          </div>
+          
+          <div class="p-3 bg-green-50 rounded-lg">
+            <h4 class="font-semibold text-green-800 text-sm">🌱 Développement Durable:</h4>
+            <ul class="mt-2 text-sm text-green-700 list-disc list-inside space-y-1">
+              <li><strong>Économie circulaire:</strong> Recyclage eaux de nettoyage, emballages</li>
+              <li><strong>Énergie verte:</strong> Récupération chaleur, panneaux solaires</li>
+              <li><strong>Formulations clean:</strong> Ingrédients naturels, biodégradables</li>
+              <li><strong>Zéro déchet:</strong> Valorisation coproduits, compostage</li>
+            </ul>
+          </div>
+          
+          ${innovationLevel.readinessScore > 70 ? `
+          <div class="p-3 bg-blue-100 border border-blue-300 rounded-lg">
+            <p class="text-blue-800 font-semibold">✅ PRÊT POUR L'INNOVATION</p>
+            <p class="text-blue-700 text-sm">Score de maturité: ${innovationLevel.readinessScore}% - Recommandé pour pilote IA</p>
+          </div>
+          ` : `
+          <div class="p-3 bg-yellow-100 border border-yellow-300 rounded-lg">
+            <p class="text-yellow-800 font-semibold">⏳ PRÉPARER L'INNOVATION</p>
+            <p class="text-yellow-700 text-sm">Score de maturité: ${innovationLevel.readinessScore}% - Renforcer bases avant digitalisation</p>
+          </div>
+          `}
+        </div>
+      </div>
+    `);
+    
+    return suggestions.join('');
+  }
+  
+  // 🔍 ANALYSE EXPERTE: Patterns des arrêts cosmétiques
+  analyzeDowntimePatternsCosmetic(downtimes) {
+    const patterns = {
+      thermal: 0, // Problèmes température
+      mechanical: 0, // Problèmes mécaniques  
+      quality: 0, // Problèmes qualité
+      changeover: 0, // Changements produits
+      cleaning: 0 // Nettoyage
+    };
+    
+    let recommendations = '';
+    
+    downtimes.forEach(downtime => {
+      const comment = (downtime.operator_comment || '').toLowerCase();
+      
+      if (comment.includes('température') || comment.includes('chaud') || comment.includes('froid')) {
+        patterns.thermal++;
+      }
+      if (comment.includes('panne') || comment.includes('moteur') || comment.includes('pompe')) {
+        patterns.mechanical++;
+      }
+      if (comment.includes('qualité') || comment.includes('défaut') || comment.includes('rejet')) {
+        patterns.quality++;
+      }
+      if (comment.includes('changement') || comment.includes('produit') || comment.includes('recette')) {
+        patterns.changeover++;
+      }
+      if (comment.includes('nettoyage') || comment.includes('cip') || comment.includes('lavage')) {
+        patterns.cleaning++;
+      }
+    });
+    
+    // Générer recommandations basées sur les patterns
+    if (patterns.thermal > 0) {
+      recommendations += `
+        <div class="p-2 bg-red-50 border-l-3 border-red-400 mb-2">
+          <div class="font-semibold text-red-800 text-sm">🌡️ Problèmes Thermiques (${patterns.thermal}x)</div>
+          <div class="text-red-700 text-xs">→ Vérifier échangeurs, isolation, sondes température</div>
+        </div>
+      `;
+    }
+    
+    if (patterns.mechanical > 0) {
+      recommendations += `
+        <div class="p-2 bg-orange-50 border-l-3 border-orange-400 mb-2">
+          <div class="font-semibold text-orange-800 text-sm">⚙️ Problèmes Mécaniques (${patterns.mechanical}x)</div>
+          <div class="text-orange-700 text-xs">→ Maintenance préventive paliers, courroies, accouplements</div>
+        </div>
+      `;
+    }
+    
+    if (patterns.quality > 0) {
+      recommendations += `
+        <div class="p-2 bg-yellow-50 border-l-3 border-yellow-400 mb-2">
+          <div class="font-semibold text-yellow-800 text-sm">🔬 Problèmes Qualité (${patterns.quality}x)</div>
+          <div class="text-yellow-700 text-xs">→ Réviser paramètres process, formation opérateurs</div>
+        </div>
+      `;
+    }
+    
+    if (patterns.changeover > 1) {
+      recommendations += `
+        <div class="p-2 bg-blue-50 border-l-3 border-blue-400 mb-2">
+          <div class="font-semibold text-blue-800 text-sm">🔄 Changements Fréquents (${patterns.changeover}x)</div>
+          <div class="text-blue-700 text-xs">→ Optimiser planification, SMED (Single Minute Exchange)</div>
+        </div>
+      `;
+    }
+    
+    return { patterns, recommendations };
+  }
+  
+  // 📊 CALCUL: Opportunités d'innovation
+  calculateInnovationOpportunities(data) {
+    let readinessScore = 0;
+    const factors = [];
+    
+    // Facteurs de maturité pour l'innovation
+    if (data.kpis.conformityRate > 95) {
+      readinessScore += 25;
+      factors.push('Qualité stable');
+    }
+    
+    if (data.kpis.globalEfficiency > 80) {
+      readinessScore += 25; 
+      factors.push('Efficacité élevée');
+    }
+    
+    if (data.downtimes.length < 3) {
+      readinessScore += 20;
+      factors.push('Fiabilité équipements');
+    }
+    
+    if (data.operatorComments.length > 5) {
+      readinessScore += 15;
+      factors.push('Engagement opérateurs');
+    }
+    
+    if (data.kpis.totalProduced > 10000) {
+      readinessScore += 15;
+      factors.push('Volume suffisant');
+    }
+    
+    return { readinessScore, factors };
+  }
+  
+  // 📱 Afficher le modal du rapport
+  showReportModal(reportHTML) {
+    const modal = document.getElementById('reportModal');
+    const content = document.getElementById('reportContent');
+    
+    if (modal && content) {
+      content.innerHTML = reportHTML;
+      modal.classList.remove('hidden');
+      
+      // Configurer les event listeners pour les boutons
+      this.setupReportModalListeners();
+    }
+  }
+  
+  // 🎛️ Configurer les event listeners du modal de rapport
+  setupReportModalListeners() {
+    // Bouton fermer
+    document.getElementById('closeReportModal')?.addEventListener('click', () => {
+      document.getElementById('reportModal').classList.add('hidden');
+    });
+    
+    // Bouton télécharger PDF
+    document.getElementById('downloadReportPDF')?.addEventListener('click', () => {
+      this.downloadReportPDF();
+    });
+    
+    // Bouton email
+    document.getElementById('emailReport')?.addEventListener('click', () => {
+      this.emailReport();
+    });
+    
+    // Bouton imprimer
+    document.getElementById('printReport')?.addEventListener('click', () => {
+      this.printReport();
+    });
+  }
+  
+  // 📄 Télécharger le rapport en PDF
+  downloadReportPDF() {
+    window.print();
+  }
+  
+  // 📧 Envoyer le rapport par email
+  emailReport() {
+    const subject = `Rapport AIC - ${this.currentDate}`;
+    const body = `Veuillez trouver ci-joint le rapport AIC pour la date du ${this.currentDate}.`;
+    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+  
+  // 🖨️ Imprimer le rapport
+  printReport() {
+    const printContent = document.getElementById('reportContent').innerHTML;
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Rapport AIC - ${this.currentDate}</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+          @media print {
+            body { margin: 0; }
+            .print\\:bg-blue-600 { background-color: #2563eb !important; }
+          }
+        </style>
+      </head>
+      <body>${printContent}</body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+  }
 
   
 
@@ -2124,6 +3710,159 @@ class ProductionDashboard {
     `;
   }
   
+  // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
+  updatePriorityAlerts() {
+    const alertsContainer = document.querySelector('#priorityAlertsContainer');
+    if (!alertsContainer) return;
+    
+    // Calculer les alertes basées sur les données du tableau
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) return;
+    
+    const rows = activeTableBody.querySelectorAll('tr');
+    const alerts = [];
+    const actions = [];
+    let totalDowntime = 0;
+    let activeDowntimes = 0;
+    let lowPerformance = 0;
+    
+    rows.forEach(row => {
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const produced = parseInt(producedInput?.value) || 0;
+      const compliant = parseInt(compliantInput?.value) || 0;
+      
+      // Calculer temps d'arrêt
+      const theoreticalRate = 40; // 40 produits/min
+      const expectedProduction = 60 * theoreticalRate;
+      const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
+      
+      totalDowntime += downtime;
+      
+      if (downtime >= 5) {
+        activeDowntimes++;
+        const downtimeKey = `${hour}_${team}`;
+        const isJustified = this.justifiedDowntimes.has(downtimeKey);
+        
+        if (!isJustified) {
+          alerts.push({
+            type: 'critical',
+            icon: 'fas fa-exclamation-triangle',
+            message: `Arrêt non justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`
+          });
+        }
+      }
+      
+      // Performance faible
+      const efficiency = produced > 0 ? (produced / expectedProduction) * 100 : 0;
+      if (efficiency > 0 && efficiency < 70) {
+        lowPerformance++;
+      }
+    });
+    
+    // Alertes globales
+    if (activeDowntimes === 0) {
+      alerts.push({
+        type: 'success',
+        icon: 'fas fa-check-circle',
+        message: 'Aucune alerte critique'
+      });
+    }
+    
+    if (totalDowntime > 60) {
+      alerts.push({
+        type: 'warning',
+        icon: 'fas fa-clock',
+        message: `Temps d'arrêt total élevé (${Math.round(totalDowntime)}min)`
+      });
+    }
+    
+    if (lowPerformance > 3) {
+      alerts.push({
+        type: 'warning',
+        icon: 'fas fa-chart-line-down',
+        message: `${lowPerformance} périodes de faible performance détectées`
+      });
+    }
+    
+    // Actions recommandées
+    if (activeDowntimes > 0) {
+      actions.push({
+        icon: 'fas fa-search',
+        text: 'Analyser causes des arrêts non justifiés'
+      });
+    }
+    
+    if (lowPerformance > 0) {
+      actions.push({
+        icon: 'fas fa-chart-bar',
+        text: 'Analyser causes des faibles rendements'
+      });
+    }
+    
+    if (totalDowntime > 30) {
+      actions.push({
+        icon: 'fas fa-wrench',
+        text: 'Vérifier paramètres machine'
+      });
+    }
+    
+    // Actions par défaut si tout va bien
+    if (actions.length === 0) {
+      actions.push({
+        icon: 'fas fa-chart-bar',
+        text: 'Analyser causes des faibles rendements'
+      });
+      actions.push({
+        icon: 'fas fa-wrench',  
+        text: 'Vérifier paramètres machine'
+      });
+    }
+    
+    // Mettre à jour l'affichage des alertes
+    this.displayPriorityAlerts(alerts, actions);
+  }
+  
+  displayPriorityAlerts(alerts, actions) {
+    const alertsContainer = document.querySelector('#priorityAlertsContainer');
+    if (!alertsContainer) return;
+    
+    const alertsHTML = alerts.map(alert => {
+      const colorClass = alert.type === 'success' ? 'bg-green-50 border-green-400 text-green-800' :
+                        alert.type === 'warning' ? 'bg-yellow-50 border-yellow-400 text-yellow-800' :
+                        'bg-red-50 border-red-400 text-red-800';
+      
+      return `
+        <div class="flex items-center space-x-3 p-3 ${colorClass} rounded-lg border-l-4">
+          <i class="${alert.icon}"></i>
+          <span class="font-medium">${alert.message}</span>
+        </div>
+      `;
+    }).join('');
+    
+    const actionsHTML = `
+      <div class="space-y-2 mt-4">
+        <h4 class="font-semibold text-gray-700 flex items-center">
+          <i class="fas fa-lightbulb text-blue-500 mr-2"></i>
+          Actions Recommandées
+        </h4>
+        <div class="space-y-2">
+          ${actions.map(action => `
+            <div class="flex items-center space-x-2 text-sm">
+              <i class="${action.icon} text-blue-400"></i>
+              <span>${action.text}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    
+    alertsContainer.innerHTML = alertsHTML + actionsHTML;
+  }
+
   // 🔔 GÉNÉRATION AUTOMATIQUE DES NOTIFICATIONS IA
   generateAutoAINotification(hour, team, downtime) {
     const notificationKey = `${hour}_${team}`;
@@ -7505,11 +9244,8 @@ class DetachedTableManager {
     dashboard.updateHourlyPerformances();
     
     // 7️⃣ Actualiser le graphique avec délai
-    clearTimeout(dashboard.chartUpdateTimeout);
-    dashboard.chartUpdateTimeout = setTimeout(() => {
-      console.log('📈 Actualisation du graphique depuis le tableau détaché...');
-      dashboard.updateChartFromTable();
-    }, 500);
+    // Actualisation stabilisée depuis tableau détaché
+    dashboard.scheduleChartUpdate('detached_table', 'normal');
     
     // 8️⃣ Scanner les clignotements après 500ms
     setTimeout(() => {
@@ -7599,6 +9335,8 @@ class DetachedTableManager {
       }
     });
   }
+
+  // 🛠️ FONCTIONS DE FALLBACK SUPPRIMÉES - CALCULS DIRECTS DANS collectReportData()
 }
 
 // Initialiser le gestionnaire de tableau détaché

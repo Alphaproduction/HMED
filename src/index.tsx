@@ -59,15 +59,30 @@ app.get('/', (c) => {
         <main>
           <div id="app" class="container mx-auto px-6 py-8 space-y-8">
           {/* PANNEAU DE CONTRÔLE MODERNE */}
-          <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 border border-white/20">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between space-y-4 lg:space-y-0">
-              <div class="flex flex-wrap items-center gap-6">
+          {/* PANNEAU DE CONTRÔLE PROFESSIONNEL RÉORGANISÉ */}
+          <div class="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
+            
+            {/* EN-TÊTE DU PANNEAU */}
+            <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-6 py-4">
+              <h2 class="text-lg font-semibold flex items-center gap-2">
+                <i class="fas fa-tachometer-alt"></i>
+                Panneau de Contrôle Production
+              </h2>
+            </div>
+
+            {/* SECTION 1: PARAMÈTRES & FILTRES */}
+            <div class="p-6 border-b border-gray-100">
+              <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
+                <i class="fas fa-sliders-h text-blue-500"></i>
+                Paramètres
+              </h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-3 rounded-xl border border-blue-200">
                   <div class="bg-blue-500 p-2 rounded-lg">
                     <i class="fas fa-calendar-day text-white text-sm"></i>
                   </div>
                   <div>
-                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Date</label>
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Date de Production</label>
                     <input type="date" id="productionDate" class="block mt-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
                   </div>
                 </div>
@@ -77,7 +92,7 @@ app.get('/', (c) => {
                     <i class="fas fa-users text-white text-sm"></i>
                   </div>
                   <div>
-                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe</label>
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe Active</label>
                     <select id="teamFilter" class="block mt-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
                       <option value="all">Toutes les équipes</option>
                       <option value="1">Équipe 1 (05h-13h)</option>
@@ -86,23 +101,52 @@ app.get('/', (c) => {
                   </div>
                 </div>
               </div>
+            </div>
 
-              <div class="flex flex-wrap items-center gap-3">
-                <button id="refreshBtn" class="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium">
-                  <i class="fas fa-sync-alt"></i>
-                  Actualiser
+            {/* SECTION 2: ACTIONS PRINCIPALES */}
+            <div class="p-6 border-b border-gray-100">
+              <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
+                <i class="fas fa-play-circle text-green-500"></i>
+                Actions Principales
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <button id="refreshBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-sync-alt group-hover:animate-spin"></i>
+                  <span>Actualiser</span>
                 </button>
-                <button id="configBtn" class="bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium">
-                  <i class="fas fa-cog"></i>
-                  Configuration
+                
+                <button id="detachTableBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-external-link-alt group-hover:scale-110 transition-transform"></i>
+                  <span>Ouvrir Tableau</span>
                 </button>
-                <button id="detachTableBtn" class="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium">
-                  <i class="fas fa-external-link-alt"></i>
-                  Ouvrir Tableau
+                
+                <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-file-chart-line group-hover:scale-110 transition-transform"></i>
+                  <span>Rapport AIC</span>
                 </button>
-                <button onclick="dashboard.scanAndBlinkDowntimes()" class="bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-600 hover:to-amber-600 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-2 font-medium" title="Test de scan">
-                  <i class="fas fa-bolt"></i>
-                  Test Scan
+              </div>
+            </div>
+
+            {/* SECTION 3: ACTIONS SYSTÈME */}
+            <div class="p-6">
+              <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
+                <i class="fas fa-cogs text-orange-500"></i>
+                Actions Système
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <button id="resetBtn" class="group bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-eraser group-hover:animate-pulse"></i>
+                  <span>Réinitialiser</span>
+                </button>
+                
+                <button id="configBtn" class="group bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-cog group-hover:rotate-90 transition-transform duration-300"></i>
+                  <span>Configuration</span>
+                </button>
+                
+                <button onclick="dashboard.scanAndBlinkDowntimes()" class="group bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-600 hover:to-amber-600 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Test de clignotement des arrêts">
+                  <i class="fas fa-bolt group-hover:animate-bounce"></i>
+                  <span>Test Scan</span>
                 </button>
               </div>
             </div>
@@ -317,7 +361,7 @@ app.get('/', (c) => {
                 </div>
               </div>
               <div class="p-6">
-                <div class="space-y-4">
+                <div id="priorityAlertsContainer" class="space-y-4">
                   <div class="flex items-center space-x-3 p-3 bg-green-50 rounded-lg border-l-4 border-green-400">
                     <i class="fas fa-check-circle text-green-500"></i>
                     <span class="text-green-800 font-medium">Aucune alerte critique</span>
@@ -589,6 +633,44 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* Modal Rapport AIC */}
+        <div id="reportModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-y-auto flex flex-col">
+              <div class="p-6 border-b bg-gradient-to-r from-purple-500 to-blue-500 text-white flex items-center justify-between">
+                <h3 class="text-xl font-semibold flex items-center gap-2">
+                  <i class="fas fa-file-pdf"></i>
+                  Rapport AIC - Amélioration Continue Industrielle
+                </h3>
+                <button id="closeReportModal" class="text-white hover:text-gray-200 p-1">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+              
+              <div class="p-6 flex-1">
+                <div id="reportContent" class="space-y-6">
+                  {/* Le contenu sera généré dynamiquement */}
+                </div>
+                
+                <div class="flex gap-4 mt-6 pt-6 border-t">
+                  <button id="downloadReportPDF" class="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg flex items-center gap-2 font-medium">
+                    <i class="fas fa-download"></i>
+                    Télécharger PDF
+                  </button>
+                  <button id="emailReport" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg flex items-center gap-2 font-medium">
+                    <i class="fas fa-envelope"></i>
+                    Envoyer par Email
+                  </button>
+                  <button id="printReport" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg flex items-center gap-2 font-medium">
+                    <i class="fas fa-print"></i>
+                    Imprimer
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <script src="/static/app.js"></script>
       </body>
     </html>
@@ -719,6 +801,38 @@ app.get('/api/top-downtimes/:date', async (c) => {
     success: true,
     data: result.results
   })
+})
+
+// Réinitialiser les données de production pour une date
+app.post('/api/production/reset/:date', async (c) => {
+  const { DB } = c.env
+  const date = c.req.param('date')
+  
+  try {
+    // Réinitialiser toutes les données pour la date donnée
+    const result = await DB.prepare(`
+      UPDATE production_data 
+      SET 
+        quantity_produced = 0,
+        quantity_compliant = 0,
+        downtime_minutes = 60,
+        operator_comment = '',
+        updated_at = CURRENT_TIMESTAMP
+      WHERE production_date = ?
+    `).bind(date).run()
+    
+    return c.json({
+      success: true,
+      message: `${result.changes} enregistrements réinitialisés pour le ${date}`,
+      rowsAffected: result.changes
+    })
+  } catch (error) {
+    console.error('Erreur réinitialisation:', error)
+    return c.json({
+      success: false,
+      error: error.message
+    }, 500)
+  }
 })
 
 // Générer des suggestions IA pour les arrêts
