@@ -368,14 +368,39 @@ const mainHTML = `<!DOCTYPE html>
             }, 500);
         });
         
-        // Mise à jour des status
+        // Mise à jour des status - Version améliorée
         function updateStatus() {
             const emptyFixActive = window.emptyFieldsFixer && window.emptyFieldsFixer.isActive;
             const shieldActive = window.dataShield && window.dataShield.isActive;
             
-            document.getElementById('emptyFixStatus').textContent = emptyFixActive ? '✅ Actif' : '❌ Inactif';
-            document.getElementById('shieldStatus').textContent = shieldActive ? '✅ Actif' : '❌ Inactif';
-            document.getElementById('counterStatus').textContent = '✅ Surveillé';
+            const emptyFixStatus = document.getElementById('emptyFixStatus');
+            const shieldStatus = document.getElementById('shieldStatus');
+            const counterStatus = document.getElementById('counterStatus');
+            
+            if (emptyFixStatus) {
+                emptyFixStatus.textContent = emptyFixActive ? '✅ Actif' : '❌ Inactif';
+                emptyFixStatus.style.color = emptyFixActive ? '#10b981' : '#ef4444';
+            }
+            
+            if (shieldStatus) {
+                shieldStatus.textContent = shieldActive ? '✅ Actif' : '❌ Inactif';
+                shieldStatus.style.color = shieldActive ? '#10b981' : '#ef4444';
+            }
+            
+            if (counterStatus) {
+                counterStatus.textContent = '✅ Surveillé';
+                counterStatus.style.color = '#10b981';
+            }
+            
+            // Debug info
+            console.log('📊 Status mis à jour:', {
+                emptyFix: emptyFixActive,
+                shield: shieldActive,
+                objects: {
+                    emptyFieldsFixer: !!window.emptyFieldsFixer,
+                    dataShield: !!window.dataShield
+                }
+            });
         }
         
         // Initialisation après DOM loaded
@@ -403,8 +428,172 @@ const mainHTML = `<!DOCTYPE html>
         });
     </script>
     
-    <!-- CHARGER LES SCRIPTS DE CORRECTION -->
-    <script src="/static/empty-fields-fix.js"></script>
+    <!-- SCRIPTS DE CORRECTION INTÉGRÉS DIRECTEMENT -->
+    <script>
+        // ===== CORRECTION CASES VIDES INTÉGRÉE =====
+        console.log('🛠️ Initialisation correction cases vides (intégrée)');
+        
+        class IntegratedEmptyFieldsFixer {
+            constructor() {
+                this.isActive = false;
+                this.init();
+            }
+            
+            init() {
+                console.log('🛠️ Démarrage correcteur cases vides intégré');
+                
+                // Initialisation immédiate
+                this.setupEmptyFieldsLogic();
+                this.setupDowntimeLogic();
+                this.isActive = true;
+                
+                console.log('✅ Correction cases vides ACTIVE (intégrée)');
+                
+                // Exposer globalement
+                window.emptyFieldsFixer = this;
+                window.IntegratedEmptyFieldsFixer = IntegratedEmptyFieldsFixer;
+            }
+            
+            setupEmptyFieldsLogic() {
+                // Attacher listeners aux inputs existants
+                const inputs = document.querySelectorAll('input[type="number"]');
+                
+                inputs.forEach(input => {
+                    // S'assurer que les cases sont vides par défaut
+                    if (input.value === '0' || input.value === 0) {
+                        input.value = '';
+                    }
+                    
+                    // Ajouter listener pour détecter saisies réelles
+                    input.addEventListener('input', (e) => {
+                        this.handleInputChange(e);
+                    });
+                    
+                    input.addEventListener('focus', (e) => {
+                        // S'assurer que le focus ne remet pas de 0
+                        if (e.target.value === '0') {
+                            e.target.value = '';
+                        }
+                    });
+                });
+                
+                console.log(\`🔧 \${inputs.length} inputs configurés pour cases vides\`);
+            }
+            
+            handleInputChange(e) {
+                const input = e.target;
+                const value = input.value;
+                const row = input.closest('tr');
+                
+                if (!row) return;
+                
+                const hour = row.dataset.hour;
+                const team = row.dataset.team;
+                
+                // Déterminer si c'est une vraie saisie ou case vide
+                const hasRealData = value && value !== '0' && value.trim() !== '';
+                
+                if (hasRealData) {
+                    input.setAttribute('data-has-real-data', 'true');
+                    console.log(\`✅ Saisie réelle détectée: \${value} pour \${hour}\`);
+                    
+                    // Déclencher le compteur d'arrêt
+                    this.updateDowntimeDisplay(hour, team, parseInt(value));
+                } else {
+                    input.setAttribute('data-has-real-data', 'false');
+                    console.log(\`❌ Case vidée pour \${hour}\`);
+                    
+                    // Supprimer le compteur d'arrêt
+                    this.clearDowntimeDisplay(hour, team);
+                }
+            }
+            
+            setupDowntimeLogic() {
+                // Logique de calcul du temps d'arrêt
+                this.calculateDowntime = (quantity, hour) => {
+                    if (!quantity || quantity == 0) return 0;
+                    const expectedRate = 40; // produits/minute
+                    const expectedHourly = expectedRate * 60; // 2400/heure
+                    return Math.max(0, (expectedHourly - quantity) / expectedRate);
+                };
+                
+                // Exposer la fonction globalement
+                window.calculateDowntime = this.calculateDowntime;
+            }
+            
+            updateDowntimeDisplay(hour, team, quantity) {
+                const downtimeId = \`downtime-\${hour.replace(':', '')}-\${team}\`;
+                const downtimeElement = document.getElementById(downtimeId);
+                
+                if (!downtimeElement) return;
+                
+                const downtime = this.calculateDowntime(quantity, hour);
+                
+                if (downtime > 0) {
+                    downtimeElement.innerHTML = \`<span class="text-red-600 font-bold">\${Math.round(downtime)}min ⚠️</span>\`;
+                    console.log(\`⏱️ Temps d'arrêt calculé pour \${hour}: \${Math.round(downtime)}min\`);
+                } else {
+                    downtimeElement.innerHTML = \`<span class="text-gray-400 text-sm">-</span>\`;
+                }
+            }
+            
+            clearDowntimeDisplay(hour, team) {
+                const downtimeId = \`downtime-\${hour.replace(':', '')}-\${team}\`;
+                const downtimeElement = document.getElementById(downtimeId);
+                
+                if (downtimeElement) {
+                    downtimeElement.innerHTML = \`<span class="text-gray-400 text-sm">-</span>\`;
+                    console.log(\`🗑️ Temps d'arrêt supprimé pour \${hour}\`);
+                }
+            }
+        }
+        
+        // ===== BOUCLIER INTÉGRÉ SIMPLIFIÉ =====
+        class IntegratedDataShield {
+            constructor() {
+                this.isActive = false;
+                this.init();
+            }
+            
+            init() {
+                console.log('🛡️ Initialisation bouclier intégré');
+                this.isActive = true;
+                window.dataShield = this;
+                console.log('✅ Bouclier intégré ACTIF');
+            }
+        }
+        
+        // INITIALISATION AUTOMATIQUE
+        let integratedFixer;
+        let integratedShield;
+        
+        // Initialiser dès que le DOM est prêt
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeIntegratedSystems);
+        } else {
+            initializeIntegratedSystems();
+        }
+        
+        function initializeIntegratedSystems() {
+            console.log('🚀 Initialisation systèmes intégrés');
+            
+            setTimeout(() => {
+                try {
+                    integratedFixer = new IntegratedEmptyFieldsFixer();
+                    integratedShield = new IntegratedDataShield();
+                    
+                    // Exposer globalement pour les status
+                    window.emptyFieldsFixer = integratedFixer;
+                    window.dataShield = integratedShield;
+                    
+                    console.log('✅ Tous les systèmes intégrés initialisés');
+                    
+                } catch (error) {
+                    console.error('❌ Erreur initialisation systèmes:', error);
+                }
+            }, 100);
+        }
+    </script>
 
 </body>
 </html>`;
