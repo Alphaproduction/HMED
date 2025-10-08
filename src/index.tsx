@@ -938,12 +938,15 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        <script src="/static/data-protection-shield.js"></script>
         <script src="/static/app.js"></script>
+        <script src="/static/empty-fields-fix.js"></script>
         <script src="/static/table-fix.js"></script>
         <script src="/static/table-resize-addon.js"></script>
         <script src="/static/advanced-dashboard.js"></script>
         <script src="/static/kpi-fixes.js"></script>
         <script src="/static/aic-report-fixes.js"></script>
+        <script src="/static/production-fixes-critical.js"></script>
         <script src="/static/stable-tools-connector.js"></script>
       </body>
     </html>
