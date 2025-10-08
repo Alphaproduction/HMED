@@ -944,6 +944,8 @@ app.get('/', (c) => {
         <script src="/static/advanced-dashboard.js"></script>
         <script src="/static/kpi-fixes.js"></script>
         <script src="/static/aic-report-fixes.js"></script>
+        <script src="/static/downtime-manager.js"></script>
+        <script src="/static/tools-connector.js"></script>
       </body>
     </html>
   )
