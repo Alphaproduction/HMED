@@ -8,12 +8,14 @@ console.log('🔗 Chargement du Connecteur d\'Outils Stable...');
 // CLASSE PRINCIPALE POUR LA CONNEXION STABLE
 class StableToolsConnector {
   constructor() {
-    this.updateInterval = 5000; // 5 secondes - plus lent pour éviter oscillations
-    this.debounceDelay = 1000; // 1 seconde de debounce
+    this.updateInterval = 10000; // 10 secondes - beaucoup plus lent
+    this.debounceDelay = 2000; // 2 secondes de debounce
     this.isRunning = false;
     this.lastData = null;
     this.updateQueue = new Map();
     this.debounceTimers = new Map();
+    this.stableCounter = 0; // Compteur de stabilité
+    this.maxStableUpdates = 3; // Arrêter après 3 updates stables
     
     // Cache des valeurs pour éviter les mises à jour inutiles
     this.cachedValues = {
@@ -43,12 +45,18 @@ class StableToolsConnector {
     
     this.isRunning = true;
     
-    // Synchronisation principale toutes les 5 secondes
+    // Synchronisation principale avec logique d'arrêt automatique
     this.syncTimer = setInterval(() => {
+      // Si trop stable, mettre en pause automatiquement
+      if (this.stableCounter >= this.maxStableUpdates) {
+        this.pauseSync();
+        return;
+      }
+      
       this.stableSync();
     }, this.updateInterval);
     
-    console.log(`🔄 Synchronisation stable démarrée (${this.updateInterval}ms)`);
+    console.log(`🔄 Synchronisation ultra-stable démarrée (${this.updateInterval}ms avec seuils élevés)`);
   }
 
   // 🔄 SYNCHRONISATION STABLE PRINCIPALE
@@ -118,15 +126,16 @@ class StableToolsConnector {
     return data;
   }
 
-  // 🔍 VÉRIFICATION DES CHANGEMENTS SIGNIFICATIFS
+  // 🔍 VÉRIFICATION DES CHANGEMENTS SIGNIFICATIFS (SEUILS ÉLEVÉS)
   hasSignificantChange(newData) {
     if (!this.lastData) return true;
     
+    // Seuils très élevés pour éviter toute oscillation
     const threshold = {
-      totalProduction: 10, // Changement minimum de 10 unités
-      conformityRate: 0.5, // Changement minimum de 0.5%
-      efficiency: 1, // Changement minimum de 1%
-      totalDowntime: 2 // Changement minimum de 2 minutes
+      totalProduction: 50, // Changement minimum de 50 unités
+      conformityRate: 2.0, // Changement minimum de 2%
+      efficiency: 5, // Changement minimum de 5%
+      totalDowntime: 10 // Changement minimum de 10 minutes
     };
     
     // Vérifier chaque valeur critique
@@ -140,7 +149,17 @@ class StableToolsConnector {
     const hasChange = Object.values(changes).some(changed => changed);
     
     if (hasChange) {
-      console.log('📊 Changements détectés:', changes);
+      console.log('📊 Changements SIGNIFICATIFS détectés:', changes);
+      this.stableCounter = 0; // Reset compteur
+    } else {
+      this.stableCounter++;
+      console.log(`📊 Données stables (${this.stableCounter}/${this.maxStableUpdates})`);
+      
+      // Si données stables pendant longtemps, ralentir encore plus
+      if (this.stableCounter >= this.maxStableUpdates) {
+        console.log('💤 Données très stables - synchronisation en pause');
+        return false;
+      }
     }
     
     return hasChange;
@@ -185,36 +204,67 @@ class StableToolsConnector {
     this.debounceTimers.set(key, timer);
   }
 
-  // 📈 MISE À JOUR STABLE D'UN ÉLÉMENT
+  // 📈 MISE À JOUR STABLE D'UN ÉLÉMENT (AVEC VÉRIFICATION STRICTE)
   updateElementValue(elementId, newValue) {
     const element = document.getElementById(elementId);
-    if (element && element.textContent !== newValue.toString()) {
-      const oldValue = element.textContent;
-      element.textContent = newValue;
+    if (element) {
+      const currentValue = element.textContent;
+      const newValueStr = newValue.toString();
       
-      // Animation subtile sans oscillation
-      this.smoothAnimation(element);
-      
-      console.log(`📊 ${elementId}: ${oldValue} → ${newValue}`);
+      // Vérification stricte - seulement si vraiment différent
+      if (currentValue !== newValueStr) {
+        // Vérifier si c'est un changement numérique significatif
+        if (this.isSignificantNumericChange(currentValue, newValueStr, elementId)) {
+          const oldValue = element.textContent;
+          element.textContent = newValue;
+          
+          // Animation subtile UNE SEULE FOIS
+          this.smoothAnimation(element);
+          
+          console.log(`📊 ${elementId}: ${oldValue} → ${newValue}`);
+        }
+      }
     }
   }
+  
+  // 🔢 VÉRIFICATION DE CHANGEMENT NUMÉRIQUE SIGNIFICATIF
+  isSignificantNumericChange(oldValue, newValue, elementId) {
+    // Extraire les nombres des chaînes
+    const oldNum = parseFloat(oldValue.replace(/[^0-9.-]/g, '')) || 0;
+    const newNum = parseFloat(newValue.replace(/[^0-9.-]/g, '')) || 0;
+    
+    // Seuils par type d'élément
+    const thresholds = {
+      'totalProduction': 50,
+      'conformityRate': 2.0,
+      'efficiency': 5.0,
+      'totalDowntime': 10,
+      'trsValue': 1.0,
+      'trgValue': 1.0
+    };
+    
+    const threshold = thresholds[elementId] || 1;
+    const diff = Math.abs(newNum - oldNum);
+    
+    return diff >= threshold;
+  }
 
-  // 📊 MISE À JOUR STABLE DES COMPTEURS TRS/TRG
+  // 📊 MISE À JOUR STABLE DES COMPTEURS TRS/TRG (SEUILS ÉLEVÉS)
   updateTRSStable(data) {
-    // Calculs TRS stables (arrondi à 0.1% près)
-    const availability = Math.round(Math.max(0, 100 - (data.totalDowntime / 60 * 100)) * 10) / 10;
-    const performance = data.efficiency;
-    const quality = data.conformityRate;
-    const trs = Math.round((availability * performance * quality) / 100) / 100;
-    const trg = Math.round(trs * 0.95 * 10) / 10;
+    // Calculs TRS stables (arrondi à 1% près pour éviter fluctuations)
+    const availability = Math.round(Math.max(0, 100 - (data.totalDowntime / 60 * 100)));
+    const performance = Math.round(data.efficiency);
+    const quality = Math.round(data.conformityRate);
+    const trs = Math.round((availability * performance * quality) / 10000 * 10) / 10;
+    const trg = Math.round(trs * 0.95);
 
-    // Mise à jour seulement si changement significatif (>= 0.5%)
-    if (!this.cachedValues.trs || Math.abs(trs - this.cachedValues.trs) >= 0.5) {
+    // Mise à jour seulement si changement significatif (>= 2%)
+    if (!this.cachedValues.trs || Math.abs(trs - this.cachedValues.trs) >= 2) {
       this.updateElementValue('trsValue', `${trs.toFixed(1)}%`);
       this.cachedValues.trs = trs;
     }
 
-    if (!this.cachedValues.trg || Math.abs(trg - this.cachedValues.trg) >= 0.5) {
+    if (!this.cachedValues.trg || Math.abs(trg - this.cachedValues.trg) >= 2) {
       this.updateElementValue('trgValue', `${trg.toFixed(1)}%`);
       this.cachedValues.trg = trg;
     }
@@ -278,7 +328,7 @@ class StableToolsConnector {
       let lastUpdate = 0;
       updateDataBtn.addEventListener('click', () => {
         const now = Date.now();
-        if (now - lastUpdate > 2000) { // Minimum 2 secondes entre updates
+        if (now - lastUpdate > 5000) { // Minimum 5 secondes entre updates
           this.forceStableSync();
           this.showNotification('🔄 Données actualisées');
           lastUpdate = now;
@@ -363,7 +413,7 @@ class StableToolsConnector {
   forceStableSync() {
     console.log('🔄 Synchronisation forcée stable');
     
-    // Réinitialiser le cache pour forcer la mise à jour
+    // Réinitialiser complètement le système
     this.cachedValues = {
       totalProduction: null,
       conformityRate: null,
@@ -374,7 +424,20 @@ class StableToolsConnector {
     };
     
     this.lastData = null;
+    this.stableCounter = 0;
     this.stableSync();
+  }
+  
+  // 🛑 PAUSE TEMPORAIRE DE LA SYNCHRONISATION
+  pauseSync() {
+    console.log('⏸️ Synchronisation en pause');
+    this.stop();
+    
+    // Redémarrer après 30 secondes
+    setTimeout(() => {
+      console.log('▶️ Reprise de la synchronisation');
+      this.startStableSync();
+    }, 30000);
   }
 
   // 💾 SAUVEGARDE DES OBJECTIFS
@@ -495,13 +558,21 @@ class StableToolsConnector {
   }
 }
 
-// INITIALISATION AUTOMATIQUE RETARDÉE
+// INITIALISATION AUTOMATIQUE RETARDÉE AVEC MODE LECTURE SEULE
 document.addEventListener('DOMContentLoaded', function() {
   // Attendre que tous les composants soient chargés et stables
   setTimeout(() => {
     if (typeof window.stableConnector === 'undefined') {
       window.stableConnector = new StableToolsConnector();
       console.log('🚀 Connecteur Stable initialisé automatiquement');
+      
+      // Après 60 secondes, passer en mode lecture seule si très stable
+      setTimeout(() => {
+        if (window.stableConnector.stableCounter >= 5) {
+          console.log('📖 Mode lecture seule activé - données très stables');
+          window.stableConnector.stop();
+        }
+      }, 60000);
     }
   }, 4000); // 4 secondes pour laisser le temps à tout de se stabiliser
 });
