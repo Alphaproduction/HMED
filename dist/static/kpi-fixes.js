@@ -163,21 +163,34 @@ if (typeof ProductionDashboard !== 'undefined') {
     console.log('✅ TRS/TRG mis à jour:', { trs: trs.toFixed(1), trg: trg.toFixed(1) });
   };
   
-  // 🔥 NOUVELLE FONCTION: Mise à jour avec animation
+  // 🔥 FONCTION OPTIMISÉE: Mise à jour SEULEMENT si changement réel
   ProductionDashboard.prototype.updateElementWithAnimation = function(elementId, value) {
     const element = document.getElementById(elementId);
-    if (element && element.textContent !== value.toString()) {
-      // Animation de pulsation
-      element.style.transform = 'scale(1.05)';
-      element.style.transition = 'transform 0.2s ease';
-      element.style.color = '#10b981'; // Vert temporaire
-      
-      setTimeout(() => {
-        element.textContent = value;
-        element.style.transform = 'scale(1)';
-        element.style.color = ''; // Retour couleur normale
-      }, 100);
+    if (!element) {
+      console.warn(`⚠️ Élément ${elementId} non trouvé`);
+      return;
     }
+    
+    const currentValue = element.textContent.trim();
+    const newValue = value.toString().trim();
+    
+    // 🚫 NE RIEN FAIRE si la valeur est identique
+    if (currentValue === newValue) {
+      return; // Pas de changement, pas de mise à jour
+    }
+    
+    console.log(`🔄 ${elementId}: "${currentValue}" → "${newValue}"`);
+    
+    // Animation de changement SEULEMENT si valeur différente
+    element.style.transform = 'scale(1.05)';
+    element.style.transition = 'transform 0.2s ease';
+    element.style.color = '#10b981'; // Vert temporaire
+    
+    setTimeout(() => {
+      element.textContent = newValue;
+      element.style.transform = 'scale(1)';
+      element.style.color = ''; // Retour couleur normale
+    }, 100);
   };
   
   // 🔥 CORRECTIF: Override de la fonction updateKPIs pour utiliser les nouvelles fonctions
@@ -203,39 +216,41 @@ if (typeof ProductionDashboard !== 'undefined') {
     // Ajouter nos écouteurs pour mise à jour temps réel
     const inputs = row.querySelectorAll('input[data-field]');
     inputs.forEach(input => {
-      // Écouteur pour mise à jour immédiate
+      // Écouteur pour mise à jour immédiate optimisée
       input.addEventListener('input', () => {
-        // Petite temporisation pour éviter trop d'appels
+        // Temporisation plus longue pour éviter fluctuations
         clearTimeout(this.displayUpdateTimeout);
         this.displayUpdateTimeout = setTimeout(() => {
           this.updateAllDisplays();
-        }, 500);
+        }, 1500); // 1.5 seconde au lieu de 0.5
       });
       
-      // Écouteur pour mise à jour à la perte de focus
+      // Écouteur pour mise à jour à la perte de focus (instantanée)
       input.addEventListener('blur', () => {
-        this.updateAllDisplays();
+        clearTimeout(this.displayUpdateTimeout);
+        setTimeout(() => {
+          this.updateAllDisplays();
+        }, 200); // Petite temporisation pour éviter conflit
       });
     });
   };
   
   // 🔥 CORRECTIF: Démarrer mise à jour automatique
   ProductionDashboard.prototype.startRealTimeDisplayUpdates = function() {
-    console.log('🚀 Démarrage mise à jour temps réel des afficheurs...');
+    console.log('⚡ Démarrage mise à jour OPTIMISÉE des afficheurs...');
     
     // Mise à jour immédiate
     this.updateAllDisplays();
     
-    // Mise à jour périodique toutes les 3 secondes
+    // 🚫 DÉSACTIVÉ: Mise à jour automatique constante
     if (this.displayUpdateInterval) {
       clearInterval(this.displayUpdateInterval);
+      this.displayUpdateInterval = null;
     }
     
-    this.displayUpdateInterval = setInterval(() => {
-      this.updateAllDisplays();
-    }, 3000);
-    
-    console.log('✅ Mise à jour temps réel activée');
+    // ✨ NOUVEAU: Mise à jour manuelle uniquement
+    console.log('✅ Mode mise à jour MANUELLE activé (plus de fluctuations)');
+    console.log('📝 Les indicateurs se mettront à jour lors des saisies uniquement');
   };
   
   // 🔥 CORRECTIF CRITIQUE: Persistence des temps d'arrêt 
@@ -301,8 +316,9 @@ if (typeof ProductionDashboard !== 'undefined') {
       restoreDowntimesFromLocal();
     }, 1000);
     
-    // Sauvegarder automatiquement toutes les 10 secondes
-    setInterval(saveDowntimesToLocal, 10000);
+    // 🚫 DÉSACTIVÉ: Sauvegarder automatiquement pour éviter fluctuations
+    console.log('🚫 TIMER DÉSACTIVÉ: saveDowntimesToLocal périodique');
+    // setInterval(saveDowntimesToLocal, 10000);
     
     // Sauvegarder avant fermeture
     window.addEventListener('beforeunload', saveDowntimesToLocal);
@@ -351,7 +367,7 @@ if (!activateKPIFixes()) {
   }, 500);
 }
 
-// 🔥 FONCTION GLOBALE: Forcer mise à jour (pour debug)
+// 🔥 FONCTIONS GLOBALES: Gestion manuelle des mises à jour
 window.forceUpdateDisplays = function() {
   if (window.dashboard && typeof window.dashboard.updateAllDisplays === 'function') {
     window.dashboard.updateAllDisplays();
@@ -361,4 +377,96 @@ window.forceUpdateDisplays = function() {
   }
 };
 
-console.log('🔧 Correctifs KPI chargés - Utilisez forceUpdateDisplays() pour debug');
+// 🔧 NOUVELLE: Réactiver les mises à jour automatiques (en cas de besoin)
+window.enableAutoUpdates = function(intervalSeconds = 5) {
+  if (window.dashboard) {
+    // Nettoyer ancien intervalle
+    if (window.dashboard.displayUpdateInterval) {
+      clearInterval(window.dashboard.displayUpdateInterval);
+    }
+    
+    // Créer nouvel intervalle
+    window.dashboard.displayUpdateInterval = setInterval(() => {
+      window.dashboard.updateAllDisplays();
+    }, intervalSeconds * 1000);
+    
+    console.log(`✨ Mises à jour automatiques réactivées (${intervalSeconds}s)`);
+  } else {
+    console.error('❌ Dashboard non disponible');
+  }
+};
+
+// 🚫 NOUVELLE: Désactiver TOUS les timers automatiques
+window.disableAutoUpdates = function() {
+  if (window.dashboard) {
+    // Désactiver tous les intervalles possibles
+    const intervals = [
+      'displayUpdateInterval',
+      'kpiUpdateInterval', 
+      'fullUpdateInterval',
+      'realtimeChartTimeout',
+      'chartUpdateTimeout',
+      'globalStatusTimeout'
+    ];
+    
+    let stopped = 0;
+    intervals.forEach(intervalName => {
+      if (window.dashboard[intervalName]) {
+        clearInterval(window.dashboard[intervalName]);
+        clearTimeout(window.dashboard[intervalName]);
+        window.dashboard[intervalName] = null;
+        stopped++;
+      }
+    });
+    
+    console.log(`✅ ${stopped} timers automatiques arrêtés`);
+    console.log('🚫 Toutes les mises à jour automatiques désactivées');
+  } else {
+    console.error('❌ Dashboard non disponible');
+  }
+};
+
+// 🔍 NOUVELLE: Afficher l'état actuel des timers
+window.showTimersStatus = function() {
+  if (window.dashboard) {
+    console.log('🔍 ÉTAT DES TIMERS:');
+    const intervals = {
+      'displayUpdateInterval': 'KPI Updates',
+      'kpiUpdateInterval': 'Main KPI Updates', 
+      'fullUpdateInterval': 'Full Dashboard Updates',
+      'clockUpdateInterval': 'Clock Updates',
+      'realtimeChartTimeout': 'Chart Updates',
+      'chartUpdateTimeout': 'Chart Timeout',
+      'globalStatusTimeout': 'Status Updates'
+    };
+    
+    Object.entries(intervals).forEach(([key, desc]) => {
+      const status = window.dashboard[key] ? '✅ ACTIF' : '❌ INACTIF';
+      console.log(`  ${desc}: ${status}`);
+    });
+  } else {
+    console.error('❌ Dashboard non disponible');
+  }
+};
+
+// 🕰️ NOUVELLE: Désactiver même l'horloge si nécessaire
+window.disableAllUpdates = function() {
+  window.disableAutoUpdates(); // Désactiver tous les timers
+  
+  // Désactiver aussi l'horloge
+  if (window.dashboard && window.dashboard.clockUpdateInterval) {
+    clearInterval(window.dashboard.clockUpdateInterval);
+    window.dashboard.clockUpdateInterval = null;
+    console.log('🕰️ Horloge aussi désactivée');
+  }
+  
+  console.log('🚫 TOUS les timers désactivés (interface 100% statique)');
+};
+
+console.log('🔧 Correctifs KPI chargés - INDICATEURS STABLES');
+console.log('📝 Commandes console disponibles (F12):');
+console.log('  - forceUpdateDisplays()  : Mise à jour manuelle');
+console.log('  - disableAutoUpdates()   : Arrêter timers automatiques');
+console.log('  - disableAllUpdates()    : Arrêter TOUS les timers (même horloge)');
+console.log('  - enableAutoUpdates(5)   : Réactiver auto (5s)');
+console.log('  - showTimersStatus()     : Voir état des timers');

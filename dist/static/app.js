@@ -79,43 +79,46 @@ class ProductionDashboard {
   setupAutoRefreshSystem() {
     console.log('🔄 Démarrage système mise à jour automatique temps réel...');
     
-    // 1️⃣ Mise à jour ultra-fréquente des KPIs (toutes les 3 secondes)
-    this.kpiUpdateInterval = setInterval(() => {
-      try {
-        this.updateKPIsFromTable();
-        this.updateMainDashboardCards();
-        
-        // Mise à jour TRS/TRG si disponible
-        if (window.trsManager) {
-          window.trsManager.updateFromTable();
-        }
-      } catch (error) {
-        console.error('❌ Erreur mise à jour KPIs auto:', error);
-      }
-    }, 3000); // 3 secondes
+    // 🚫 DÉSACTIVÉ: Mise à jour ultra-fréquente pour éviter fluctuations constantes
+    // Les indicateurs se mettront à jour uniquement lors des saisies utilisateur
+    // this.kpiUpdateInterval = setInterval(() => {
+    //   try {
+    //     this.updateKPIsFromTable();
+    //     this.updateMainDashboardCards();
+    //     
+    //     // Mise à jour TRS/TRG si disponible
+    //     if (window.trsManager) {
+    //       window.trsManager.updateFromTable();
+    //     }
+    //   } catch (error) {
+    //     console.error('❌ Erreur mise à jour KPIs auto:', error);
+    //   }
+    // }, 3000); // 3 secondes
     
-    // 2️⃣ Mise à jour complète moins fréquente (toutes les 10 secondes)
-    this.fullUpdateInterval = setInterval(() => {
-      try {
-        if (!this.isUserTyping()) { // Ne pas interrompre si l'utilisateur tape
-          this.updateAllDashboardTools();
-        }
-      } catch (error) {
-        console.error('❌ Erreur mise à jour complète auto:', error);
-      }
-    }, 10000); // 10 secondes
+    // 🚫 COMPLÈTEMENT DÉSACTIVÉ: Plus aucune mise à jour automatique
+    // Toutes les mises à jour se feront uniquement lors des actions utilisateur
+    // this.fullUpdateInterval = setInterval(() => {
+    //   try {
+    //     if (!this.isUserTyping()) { 
+    //       console.log('🔄 Mise à jour automatique programmée (30s)');
+    //       this.updateAllDashboardTools();
+    //     }
+    //   } catch (error) {
+    //     console.error('❌ Erreur mise à jour complète auto:', error);
+    //   }
+    // }, 30000); // DÉSACTIVÉ COMPLÈTEMENT
     
     // 3️⃣ Synchronisation tableau détaché (déjà géré par startContinuousSync)
     
-    // 4️⃣ Mise à jour horloge temps réel (toutes les secondes)
-    this.clockUpdateInterval = setInterval(() => {
-      this.updateCurrentTimeDisplay();
-    }, 1000); // 1 seconde
+    // 🚫 COMPLÈTEMENT DÉSACTIVÉ: Même l'horloge pour éviter tout déclenchement
+    // this.clockUpdateInterval = setInterval(() => {
+    //   this.updateCurrentTimeDisplay();
+    // }, 1000); // DÉSACTIVÉ POUR STABILITÉ TOTALE
     
-    console.log('✅ Système de mise à jour automatique activé');
-    console.log('   - KPIs: toutes les 3s');
-    console.log('   - Complet: toutes les 10s');
-    console.log('   - Horloge: toutes les 1s');
+    console.log('✅ Système de mise à jour MANUEL activé');
+    console.log('   - KPIs: DÉSACTIVÉ (mise à jour manuelle uniquement)');
+    console.log('   - Complet: DÉSACTIVÉ (mise à jour manuelle uniquement)');
+    console.log('   - Horloge: toutes les 1s (seule fonction automatique)');
   }
   
   // 🆕 NOUVELLE FONCTION: Vérifier si l'utilisateur est en train de taper
@@ -689,10 +692,11 @@ class ProductionDashboard {
       this.forceSynchronousSave();
     });
     
-    // 🚨 SAUVEGARDE périodique toutes les 15 secondes (réduit de 30s)
-    setInterval(() => {
-      this.saveAllPendingChanges();
-    }, 15000); // 15 secondes
+    // 🚫 DÉSACTIVÉ: SAUVEGARDE périodique pour éviter fluctuations KPI
+    console.log('🚫 TIMER DÉSACTIVÉ: sauvegarde périodique');
+    // setInterval(() => {
+    //   this.saveAllPendingChanges();
+    // }, 15000); // 15 secondes
     
     // 🚨 SAUVEGARDE sur événements clavier critiques
     document.addEventListener('keydown', (e) => {
@@ -8250,18 +8254,19 @@ class ProductionDashboard {
   // ==========================================
 
   setupTimeProgressIndicator() {
-    // Démarrer l'indicateur de progression du temps
-    this.updateTimeProgress();
+    // 🚫 DÉSACTIVÉ: Indicateur de progression du temps pour éviter fluctuations
+    console.log('🚫 TIMER DÉSACTIVÉ: setupTimeProgressIndicator');
+    // this.updateTimeProgress();
     
-    // Mettre à jour toutes les 10 secondes
-    this.timeProgressInterval = setInterval(() => {
-      this.updateTimeProgress();
-    }, 10000);
+    // 🚫 DÉSACTIVÉ: Mettre à jour toutes les 10 secondes
+    // this.timeProgressInterval = setInterval(() => {
+    //   this.updateTimeProgress();
+    // }, 10000);
 
-    // Mise à jour plus fréquente toutes les secondes pour l'heure actuelle
-    setInterval(() => {
-      this.updateCurrentHourProgress();
-    }, 1000);
+    // 🚫 DÉSACTIVÉ: Mise à jour plus fréquente toutes les secondes pour l'heure actuelle
+    // setInterval(() => {
+    //   this.updateCurrentHourProgress();
+    // }, 1000);
   }
 
   updateTimeProgress() {
