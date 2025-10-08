@@ -26,6 +26,7 @@ app.get('/', (c) => {
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
         <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
         <link href="/static/style.css" rel="stylesheet" />
+        <link href="/static/scroll-styles.css" rel="stylesheet" />
       </head>
       <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
         {/* HEADER MODERNE */}
@@ -144,16 +145,66 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* SECTION 2: ACTIONS PRINCIPALES */}
+            {/* SECTION 2: OBJECTIFS DE PRODUCTION */}
+            <div class="p-6 border-b border-gray-100">
+              <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
+                <i class="fas fa-target text-orange-500"></i>
+                Objectifs de Production
+              </h3>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="flex items-center gap-3 bg-gradient-to-r from-orange-50 to-red-50 px-4 py-3 rounded-xl border border-orange-200">
+                  <div class="bg-orange-500 p-2 rounded-lg">
+                    <i class="fas fa-bullseye text-white text-sm"></i>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Objectif Horaire</label>
+                    <input type="number" id="hourlyTarget" value="2400" min="0" max="10000"
+                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                    <span class="text-xs text-gray-500">unités/heure</span>
+                  </div>
+                </div>
+                
+                <div class="flex items-center gap-3 bg-gradient-to-r from-green-50 to-emerald-50 px-4 py-3 rounded-xl border border-green-200">
+                  <div class="bg-green-500 p-2 rounded-lg">
+                    <i class="fas fa-percentage text-white text-sm"></i>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Taux Conformité</label>
+                    <input type="number" id="conformityTarget" value="98" min="80" max="100" step="0.1"
+                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                    <span class="text-xs text-gray-500">% minimum</span>
+                  </div>
+                </div>
+                
+                <div class="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-3 rounded-xl border border-blue-200">
+                  <div class="bg-blue-500 p-2 rounded-lg">
+                    <i class="fas fa-clock text-white text-sm"></i>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Arrêt Max</label>
+                    <input type="number" id="maxDowntime" value="10" min="0" max="60"
+                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                    <span class="text-xs text-gray-500">min/heure</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* SECTION 3: ACTIONS PRINCIPALES */}
             <div class="p-6 border-b border-gray-100">
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button id="toggleTableBtn" onclick="toggleTableVisibility()" class="group bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-table group-hover:scale-110 transition-transform"></i>
-                  <span id="toggleTableText">Afficher Tableau</span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
+                  <span>Actualiser Données</span>
+                </button>
+                
+                <button id="saveTargetsBtn" class="group bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-save group-hover:scale-110 transition-transform"></i>
+                  <span>Sauver Objectifs</span>
                 </button>
                 
                 <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
@@ -164,11 +215,11 @@ app.get('/', (c) => {
             </div>
 
             {/* SECTION TABLEAU DE PRODUCTION INTÉGRÉE */}
-            <div id="tableSection" class="hidden">
-              <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl border border-white/20 overflow-hidden">
+            <div id="tableSection" class="block">
+              <div class="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
                 
                 {/* BARRE DE TITRE RÉDUISIBLE */}
-                <div id="tableHeader" class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-6 py-4 cursor-pointer select-none">
+                <div id="tableHeader" class="bg-gradient-to-r from-gray-700 to-gray-800 text-white px-6 py-4 cursor-pointer select-none hover:from-gray-600 hover:to-gray-700 transition-all" onclick="toggleTableContent()">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center gap-4">
                       <div class="bg-white/10 p-2 rounded-lg backdrop-blur-sm">
@@ -176,7 +227,7 @@ app.get('/', (c) => {
                       </div>
                       <div>
                         <h3 class="text-xl font-bold">Tableau de Production</h3>
-                        <p class="text-slate-300 text-sm">Cliquez pour réduire/agrandir</p>
+                        <p class="text-slate-300 text-sm">Cliquez pour ouvrir/fermer</p>
                       </div>
                     </div>
                     
@@ -193,7 +244,7 @@ app.get('/', (c) => {
                       
                       {/* Bouton réduire/agrandir */}
                       <button id="minimizeTableBtn" class="bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg backdrop-blur-sm transition-all">
-                        <i id="minimizeTableIcon" class="fas fa-chevron-up transition-transform"></i>
+                        <i id="minimizeTableIcon" class="fas fa-chevron-down transition-transform"></i>
                       </button>
                       
                       {/* Bouton fermer */}
@@ -205,23 +256,23 @@ app.get('/', (c) => {
                 </div>
 
                 {/* CONTENU DU TABLEAU */}
-                <div id="tableContent" class="transition-all duration-300 ease-out">
+                <div id="tableContent" class="hidden transition-all duration-300 ease-out">
                   {/* Barre d'informations */}
-                  <div class="bg-gradient-to-r from-slate-50 to-slate-100 px-6 py-3 border-b border-slate-200">
+                  <div class="bg-gradient-to-r from-green-50 to-green-100 px-6 py-2 border-b border-green-200">
                     <div class="flex items-center justify-between text-sm">
                       <div class="flex items-center gap-6">
                         <div class="flex items-center gap-2">
-                          <div class="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
-                          <span class="text-slate-700">Temps réel</span>
+                          <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                          <span class="text-green-700 text-xs font-medium">Temps réel</span>
                         </div>
-                        <div class="text-slate-600">
-                          <i class="fas fa-clock mr-1"></i>
-                          <span id="tableLastUpdate">Dernière mise à jour: -</span>
+                        <div class="text-gray-600">
+                          <i class="fas fa-clock mr-1 text-xs"></i>
+                          <span id="tableLastUpdate" class="text-xs">Dernière mise à jour: 14:26:40</span>
                         </div>
                       </div>
-                      <div class="flex items-center gap-4 text-slate-600">
+                      <div class="flex items-center gap-4 text-gray-600 text-xs">
                         <div>
-                          <span class="font-semibold text-blue-600" id="tableTotalLines">18</span> lignes
+                          <span class="font-semibold text-blue-600" id="tableTotalLines">17</span> lignes
                         </div>
                         <div>
                           <span class="font-semibold text-green-600" id="tableActiveLines">0</span> actives
@@ -230,58 +281,64 @@ app.get('/', (c) => {
                     </div>
                   </div>
 
-                  {/* LE TABLEAU PRINCIPAL */}
-                  <div class="p-4 bg-gradient-to-br from-slate-25 to-slate-50 max-h-[70vh] overflow-auto">
-                    <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-slate-200">
-                      <table id="mainProductionTable" class="modern-production-table w-full">
-                        <thead class="bg-gradient-to-r from-slate-800 to-slate-900 text-white sticky top-0">
-                          <tr>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-clock text-blue-300"></i>
-                                <span class="header-text">Heure</span>
+                  {/* LE TABLEAU PRINCIPAL - SCROLLABLE HORIZONTALEMENT */}
+                  <div class="p-4 bg-gradient-to-br from-slate-25 to-slate-50 max-h-[70vh] overflow-y-auto">
+                    <div class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-x-auto">
+                      <table id="mainProductionTable" class="modern-production-table min-w-[1200px] w-full">
+                        <thead class="bg-gradient-to-r from-gray-600 to-gray-700 text-white">
+                          <tr class="text-xs">
+                            <th class="px-4 py-3 text-left font-medium bg-blue-100 text-blue-800 border-r border-gray-300 min-w-[80px] sticky left-0 z-10">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-clock text-xs"></i>
+                                <span>Heure</span>
                               </div>
                             </th>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-users text-green-300"></i>
-                                <span class="header-text">Équipe</span>
+                            <th class="px-4 py-3 text-left font-medium bg-green-100 text-green-800 border-r border-gray-300 min-w-[80px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-users text-xs"></i>
+                                <span>Équipe</span>
                               </div>
                             </th>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-cogs text-purple-300"></i>
-                                <span class="header-text">Qté Produite</span>
+                            <th class="px-4 py-3 text-left font-medium bg-purple-100 text-purple-800 border-r border-gray-300 min-w-[100px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-cogs text-xs"></i>
+                                <span>Qté Produite</span>
                               </div>
                             </th>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-check-circle text-green-300"></i>
-                                <span class="header-text">Qté Conforme</span>
+                            <th class="px-4 py-3 text-left font-medium bg-green-100 text-green-800 border-r border-gray-300 min-w-[100px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-check-circle text-xs"></i>
+                                <span>Qté Conforme</span>
                               </div>
                             </th>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-times-circle text-red-300"></i>
-                                <span class="header-text">Rebuts</span>
+                            <th class="px-4 py-3 text-left font-medium bg-red-100 text-red-800 border-r border-gray-300 min-w-[80px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-times-circle text-xs"></i>
+                                <span>Rebuts</span>
                               </div>
                             </th>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-pause-circle text-orange-300"></i>
-                                <span class="header-text">Arrêts (min)</span>
+                            <th class="px-4 py-3 text-left font-medium bg-orange-100 text-orange-800 border-r border-gray-300 min-w-[100px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-pause-circle text-xs"></i>
+                                <span>Arrêts (min)</span>
                               </div>
                             </th>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-comment text-blue-300"></i>
-                                <span class="header-text">Commentaires</span>
+                            <th class="px-4 py-3 text-left font-medium bg-yellow-100 text-yellow-800 border-r border-gray-300 min-w-[80px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-target text-xs"></i>
+                                <span>Objectif</span>
                               </div>
                             </th>
-                            <th class="modern-header-cell">
-                              <div class="modern-header-content">
-                                <i class="fas fa-wrench text-yellow-300"></i>
-                                <span class="header-text">Actions</span>
+                            <th class="px-4 py-3 text-left font-medium bg-blue-100 text-blue-800 border-r border-gray-300 min-w-[150px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-comment text-xs"></i>
+                                <span>Commentaires</span>
+                              </div>
+                            </th>
+                            <th class="px-4 py-3 text-left font-medium bg-gray-100 text-gray-800 min-w-[120px]">
+                              <div class="flex items-center gap-1">
+                                <i class="fas fa-wrench text-xs"></i>
+                                <span>Actions</span>
                               </div>
                             </th>
                           </tr>
@@ -453,6 +510,14 @@ app.get('/', (c) => {
                   <i class="fas fa-bolt"></i>
                   <span>Test</span>
                 </button>
+                <button onclick="resetProductionTableWidths()" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réinitialiser la largeur des colonnes">
+                  <i class="fas fa-arrows-alt-h"></i>
+                  <span>Reset Colonnes</span>
+                </button>
+                <button onclick="showProductionTableWidths()" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Afficher les largeurs des colonnes">
+                  <i class="fas fa-ruler-horizontal"></i>
+                  <span>Largeurs</span>
+                </button>
               </div>
             </div>
           </div>
@@ -550,50 +615,7 @@ app.get('/', (c) => {
             </div>
           </div>
 
-            {/* TABLEAU MODERNE DE PRODUCTION - MASQUÉ POUR SECTION SÉPARÉE */}
-            <div class="modern-table-wrapper" style="display: none;">
 
-
-              <div class="overflow-x-auto">
-                <table class="modern-production-table">
-                  <thead>
-                    <tr>
-                      <th class="center-content">Heure</th>
-                      <th class="center-content">Équipe</th>
-                      <th class="center-content">
-                        <i class="fas fa-keyboard text-blue-400 mr-1"></i>
-                        Qté Produite
-                      </th>
-                      <th class="center-content">
-                        <i class="fas fa-keyboard text-green-400 mr-1"></i>
-                        Qté Conforme
-                      </th>
-                      <th class="center-content">
-                        <i class="fas fa-calculator text-red-400 mr-1"></i>
-                        Rebuts
-                      </th>
-                      <th class="center-content">
-                        <i class="fas fa-clock text-orange-400 mr-1"></i>
-                        Temps d'Arrêt
-                      </th>
-                      <th class="center-content">
-                        <i class="fas fa-keyboard text-gray-400 mr-1"></i>
-                        Commentaire
-                      </th>
-
-                      <th class="center-content">
-                        <i class="fas fa-heartbeat text-red-400 mr-1"></i>
-                        État Ligne
-                      </th>
-                      <th class="center-content">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="productionTableBody">
-                    {/* Sera rempli via JavaScript */}
-                  </tbody>
-                </table>
-              </div>
-            </div>
 
           {/* GRAPHIQUE DE PRODUCTION - PLEINE LARGEUR */}
           <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
@@ -917,6 +939,11 @@ app.get('/', (c) => {
         </div>
 
         <script src="/static/app.js"></script>
+        <script src="/static/table-fix.js"></script>
+        <script src="/static/table-resize-addon.js"></script>
+        <script src="/static/advanced-dashboard.js"></script>
+        <script src="/static/kpi-fixes.js"></script>
+        <script src="/static/aic-report-fixes.js"></script>
       </body>
     </html>
   )
