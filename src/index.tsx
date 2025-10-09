@@ -948,6 +948,9 @@ app.get('/', (c) => {
         <script src="/static/aic-report-fixes.js"></script>
         <script src="/static/production-fixes-critical.js"></script>
         <script src="/static/stable-tools-connector.js"></script>
+        
+        {/* 🔥 v4.1 - AUTO-COPIE + KPI ROBUSTE (sans bus conflictuel) */}
+        <script src="/static/force-auto-copie.js"></script>
       </body>
     </html>
   )
