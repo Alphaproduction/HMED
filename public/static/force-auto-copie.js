@@ -1,133 +1,181 @@
 // ====================================================================
-// FORCE AUTO-COPIE - S'exécute en dernier et FORCE tout
-// Version 2.0 - Inclut détection d'arrêts
+// FORCE AUTO-COPIE v3.0 - SOLUTION ROBUSTE
+// Utilise la délégation d'événements - PAS de clonage
 // ====================================================================
 
 (function() {
-  console.log('🔥 FORCE AUTO-COPIE v2.0 - Activation forcée avec détection arrêts');
+  console.log('🔥 FORCE AUTO-COPIE v3.0 - Solution robuste avec délégation événements');
   
-  function forceAutoSystem() {
+  // Flag pour éviter les doubles initialisations
+  let isInitialized = false;
+  
+  // Fonction principale robuste
+  function initAutoSystem() {
+    if (isInitialized) {
+      console.log('⚠️ Système déjà initialisé, on réinitialise...');
+      isInitialized = false;
+    }
+    
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
       console.log('⏳ Table pas prête, réessai dans 500ms...');
-      setTimeout(forceAutoSystem, 500);
+      setTimeout(initAutoSystem, 500);
       return;
     }
     
     const rows = tbody.querySelectorAll('tr[data-hour]');
     if (rows.length === 0) {
-      console.log('⏳ Aucune ligne, réessai dans 500ms...');
-      setTimeout(forceAutoSystem, 500);
+      console.log('⏳ Aucune ligne trouvée, réessai dans 500ms...');
+      setTimeout(initAutoSystem, 500);
       return;
     }
     
-    console.log(`🔥 FORÇAGE sur ${rows.length} lignes avec détection arrêts`);
+    console.log(`🔥 Initialisation sur ${rows.length} lignes avec délégation événements`);
     
-    let successCount = 0;
+    // ============================================
+    // STRATÉGIE ROBUSTE: Délégation d'événements
+    // Attacher UN seul listener sur le tbody
+    // Au lieu d'attacher des listeners sur chaque input
+    // ============================================
     
-    rows.forEach((row, index) => {
+    // Supprimer ancien listener si existe
+    if (tbody._autoSystemHandler) {
+      tbody.removeEventListener('input', tbody._autoSystemHandler);
+      console.log('🗑️ Ancien listener supprimé');
+    }
+    
+    // Créer le handler de délégation
+    tbody._autoSystemHandler = function(event) {
+      const target = event.target;
+      
+      // Vérifier que c'est un input avec data-field
+      if (!target || !target.dataset || !target.dataset.field) {
+        return;
+      }
+      
+      const field = target.dataset.field;
+      const row = target.closest('tr[data-hour]');
+      
+      if (!row) {
+        console.warn('⚠️ Ligne parent non trouvée');
+        return;
+      }
+      
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      
+      // Récupérer tous les inputs de la ligne
       const quantityInput = row.querySelector('[data-field="quantity_produced"]');
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       const rejectedInput = row.querySelector('[data-field="quantity_rejected"]');
       
-      if (!quantityInput || !compliantInput) {
-        console.warn(`⚠️ Ligne ${index}: inputs manquants`);
+      if (!quantityInput || !compliantInput || !rejectedInput) {
+        console.warn(`⚠️ Inputs manquants pour ${hour}`);
         return;
       }
       
-      // Si rebuts n'est pas un input, le créer
-      if (!rejectedInput || rejectedInput.tagName !== 'INPUT') {
-        console.log(`🔧 Ligne ${index}: Conversion rebuts en input`);
-        const cell = row.querySelector('td:nth-child(5)'); // 5ème colonne = rebuts
-        if (cell) {
-          const currentValue = cell.textContent.trim() || '0';
-          cell.innerHTML = `<input type="number" 
-                                   value="${currentValue}" 
-                                   min="0" 
-                                   class="rejected-input"
-                                   data-field="quantity_rejected"
-                                   style="width: 80px; padding: 4px; text-align: center;">`;
-        }
-      }
-      
-      // Récupérer à nouveau après modification
-      const finalQuantity = row.querySelector('[data-field="quantity_produced"]');
-      const finalCompliant = row.querySelector('[data-field="quantity_compliant"]');
-      const finalRejected = row.querySelector('[data-field="quantity_rejected"]');
-      
-      if (!finalQuantity || !finalCompliant || !finalRejected) {
-        console.warn(`⚠️ Ligne ${index}: inputs finaux manquants`);
-        return;
-      }
-      
-      // Supprimer TOUS les listeners existants en clonant
-      const newQuantity = finalQuantity.cloneNode(true);
-      const newCompliant = finalCompliant.cloneNode(true);
-      const newRejected = finalRejected.cloneNode(true);
-      
-      finalQuantity.replaceWith(newQuantity);
-      finalCompliant.replaceWith(newCompliant);
-      finalRejected.replaceWith(newRejected);
-      
-      // Récupérer les nouveaux éléments
-      const q = row.querySelector('[data-field="quantity_produced"]');
-      const c = row.querySelector('[data-field="quantity_compliant"]');
-      const r = row.querySelector('[data-field="quantity_rejected"]');
-      
-      // ✨ AUTO-COPIE: Qté Produite → Qté Conforme
-      q.addEventListener('input', function() {
-        c.value = q.value;
+      // ============================================
+      // RÈGLE 1: Si Qté Produite change
+      // ============================================
+      if (field === 'quantity_produced') {
+        const produced = parseInt(quantityInput.value) || 0;
         
-        // Auto-calcul rebuts
-        const produced = parseInt(q.value) || 0;
-        const compliant = parseInt(c.value) || 0;
-        r.value = Math.max(0, produced - compliant);
+        console.log(`📝 Qté Produite modifiée: ${produced} (${hour} T${team})`);
         
-        console.log(`✨ Ligne ${index}: ${produced} → ${compliant}, Rebuts: ${r.value}`);
+        // ✅ AUTO-COPIE: Copier dans Qté Conforme
+        compliantInput.value = produced;
+        console.log(`   ↪️ Auto-copie: Conforme = ${produced}`);
         
-        // 🚨 NOUVEAU: Mise à jour de la cellule heure (détection arrêt)
+        // ✅ AUTO-CALCUL: Recalculer les rebuts
+        const compliant = parseInt(compliantInput.value) || 0;
+        const rejects = Math.max(0, produced - compliant);
+        rejectedInput.value = rejects;
+        console.log(`   ↪️ Auto-calcul: Rebuts = ${rejects}`);
+        
+        // ✅ DÉTECTION ARRÊT: Mise à jour cellule heure
         if (window.dashboard && typeof window.dashboard.updateDynamicHourCell === 'function') {
-          const hour = row.dataset.hour;
-          if (hour) {
-            window.dashboard.updateDynamicHourCell(row, hour);
-            console.log(`🔔 Mise à jour cellule heure pour ${hour}`);
-          }
+          window.dashboard.updateDynamicHourCell(row, hour);
+          console.log(`   🔔 Cellule heure mise à jour`);
         }
         
-        // 🚨 NOUVEAU: Scanner les arrêts après saisie
+        // ✅ SCAN ARRÊTS: Scanner après 500ms
         if (window.dashboard && typeof window.dashboard.scanAndBlinkDowntimes === 'function') {
           setTimeout(() => {
             window.dashboard.scanAndBlinkDowntimes();
-            console.log(`🔍 Scan des arrêts déclenché`);
+            console.log(`   🔍 Scan arrêts effectué`);
           }, 500);
         }
-      });
+      }
       
-      // ✨ AUTO-CALCUL: (Production - Conformes) → Rebuts
-      c.addEventListener('input', function() {
-        const produced = parseInt(q.value) || 0;
-        const compliant = parseInt(c.value) || 0;
-        r.value = Math.max(0, produced - compliant);
+      // ============================================
+      // RÈGLE 2: Si Qté Conforme change
+      // ============================================
+      else if (field === 'quantity_compliant') {
+        const produced = parseInt(quantityInput.value) || 0;
+        const compliant = parseInt(compliantInput.value) || 0;
         
-        console.log(`✨ Ligne ${index}: Rebuts = ${produced} - ${compliant} = ${r.value}`);
+        console.log(`📝 Qté Conforme modifiée: ${compliant} (${hour} T${team})`);
         
-        // 🚨 NOUVEAU: Mise à jour de la cellule heure
+        // ✅ AUTO-CALCUL: Recalculer les rebuts
+        const rejects = Math.max(0, produced - compliant);
+        rejectedInput.value = rejects;
+        console.log(`   ↪️ Auto-calcul: Rebuts = ${rejects}`);
+        
+        // ✅ DÉTECTION ARRÊT: Mise à jour cellule heure
         if (window.dashboard && typeof window.dashboard.updateDynamicHourCell === 'function') {
-          const hour = row.dataset.hour;
-          if (hour) {
-            window.dashboard.updateDynamicHourCell(row, hour);
-          }
+          window.dashboard.updateDynamicHourCell(row, hour);
+          console.log(`   🔔 Cellule heure mise à jour`);
         }
-      });
+      }
       
-      successCount++;
+      // ============================================
+      // RÈGLE 3: Si Rebuts change manuellement
+      // ============================================
+      else if (field === 'quantity_rejected') {
+        const rejects = parseInt(rejectedInput.value) || 0;
+        console.log(`📝 Rebuts modifiés manuellement: ${rejects} (${hour} T${team})`);
+        
+        // Si l'utilisateur modifie les rebuts manuellement,
+        // on peut recalculer les conformes si nécessaire
+        // (optionnel - peut être désactivé)
+      }
+    };
+    
+    // Attacher le listener avec délégation
+    tbody.addEventListener('input', tbody._autoSystemHandler);
+    console.log('✅ Listener de délégation attaché sur tbody');
+    
+    // Vérifier que les colonnes rebuts sont des inputs
+    let convertedCount = 0;
+    rows.forEach((row, index) => {
+      const rejectedCell = row.querySelector('td:nth-child(5)');
+      if (rejectedCell) {
+        const rejectedInput = rejectedCell.querySelector('[data-field="quantity_rejected"]');
+        
+        // Si pas un input, convertir
+        if (!rejectedInput || rejectedInput.tagName !== 'INPUT') {
+          const currentValue = rejectedCell.textContent.trim() || '0';
+          rejectedCell.innerHTML = `<input type="number" 
+                                           value="${currentValue}" 
+                                           min="0" 
+                                           class="rejected-input"
+                                           data-field="quantity_rejected"
+                                           data-id=""
+                                           style="width: 80px; padding: 4px; text-align: center; border: 1px solid #ddd; border-radius: 4px;">`;
+          convertedCount++;
+        }
+      }
     });
     
-    console.log(`✅ AUTO-COPIE FORCÉE sur ${successCount}/${rows.length} lignes`);
-    console.log(`🔔 Détection d'arrêts activée (updateDynamicHourCell + scanAndBlinkDowntimes)`);
-    console.log('🎯 TESTEZ MAINTENANT: Tapez une valeur dans Qté Produite');
+    if (convertedCount > 0) {
+      console.log(`🔧 ${convertedCount} colonnes Rebuts converties en inputs`);
+    }
     
-    // 🚨 LANCER UN SCAN INITIAL DES ARRÊTS
+    isInitialized = true;
+    console.log(`✅ Système initialisé sur ${rows.length} lignes`);
+    console.log('🎯 TESTEZ: Tapez une valeur dans Qté Produite');
+    
+    // Scan initial des arrêts
     if (window.dashboard && typeof window.dashboard.scanAndBlinkDowntimes === 'function') {
       setTimeout(() => {
         console.log('🔍 Scan initial des arrêts...');
@@ -136,33 +184,74 @@
     }
   }
   
-  // Lancer après chargement DOM
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      setTimeout(forceAutoSystem, 2000);
-    });
-  } else {
-    setTimeout(forceAutoSystem, 2000);
+  // ============================================
+  // Démarrage du système
+  // ============================================
+  
+  // Attendre que le DOM soit chargé
+  function startSystem() {
+    if (document.readyState === 'loading') {
+      console.log('⏳ DOM en chargement, attente...');
+      document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(initAutoSystem, 2000);
+      });
+    } else {
+      console.log('✅ DOM déjà chargé, démarrage immédiat');
+      setTimeout(initAutoSystem, 2000);
+    }
   }
   
-  // Re-forcer à chaque changement de date
-  const dateInput = document.getElementById('productionDate');
-  if (dateInput) {
-    dateInput.addEventListener('change', () => {
-      console.log('📅 Date changée, re-forçage dans 2s...');
-      setTimeout(forceAutoSystem, 2000);
-    });
-  } else {
-    // Si pas encore chargé, réessayer dans 500ms
-    setTimeout(() => {
-      const retryDateInput = document.getElementById('productionDate');
-      if (retryDateInput) {
-        retryDateInput.addEventListener('change', () => {
-          console.log('📅 Date changée, re-forçage dans 2s...');
-          setTimeout(forceAutoSystem, 2000);
-        });
+  // ============================================
+  // Réinitialisation sur changement de date
+  // ============================================
+  
+  function setupDateListener() {
+    const dateInput = document.getElementById('productionDate');
+    
+    if (dateInput) {
+      // Supprimer ancien listener si existe
+      if (dateInput._dateChangeHandler) {
+        dateInput.removeEventListener('change', dateInput._dateChangeHandler);
       }
-    }, 500);
+      
+      dateInput._dateChangeHandler = function() {
+        console.log('📅 Date changée, réinitialisation dans 2s...');
+        isInitialized = false;
+        setTimeout(initAutoSystem, 2000);
+      };
+      
+      dateInput.addEventListener('change', dateInput._dateChangeHandler);
+      console.log('📅 Listener date configuré');
+    } else {
+      // Réessayer dans 500ms
+      setTimeout(setupDateListener, 500);
+    }
   }
+  
+  // ============================================
+  // API Globale pour réinitialisation manuelle
+  // ============================================
+  
+  window.forceAutoCopieSolution = {
+    version: '3.0',
+    reinit: function() {
+      console.log('🔄 Réinitialisation manuelle demandée');
+      isInitialized = false;
+      initAutoSystem();
+    },
+    status: function() {
+      console.log('📊 Status:', {
+        initialized: isInitialized,
+        version: '3.0',
+        method: 'Event Delegation'
+      });
+    }
+  };
+  
+  // Démarrer le système
+  startSystem();
+  setupDateListener();
+  
+  console.log('✅ Force Auto-Copie v3.0 chargé - API: window.forceAutoCopieSolution');
   
 })();
