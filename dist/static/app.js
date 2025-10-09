@@ -2275,7 +2275,7 @@ class ProductionDashboard {
             },
             {
               label: '🟠 Temps d\'Arrêt (min)',
-              data: data.map(d => d.downtime || 0),
+              data: data.map(d => d.downtime_minutes || 0),
               borderColor: 'rgb(249, 115, 22)',
               backgroundColor: 'rgba(249, 115, 22, 0.2)',
               tension: 0.4,
@@ -2510,7 +2510,7 @@ class ProductionDashboard {
     return data.map(row => {
       const produced = parseFloat(row.quantity_produced) || 0;
       const compliant = parseFloat(row.quantity_compliant) || 0;
-      const downtime = parseFloat(row.downtime) || 0;
+      const downtime = parseFloat(row.downtime_minutes) || 0;
       
       // Calcul TRS horaire
       const availableTime = 60 - downtime; // Minutes disponibles
@@ -2649,8 +2649,8 @@ class ProductionDashboard {
         const produced = parseInt(producedInput.value) || 0;
         const compliant = parseInt(compliantInput.value) || 0;
         
-        // Extraire aussi le temps d'arrêt depuis le champ downtime
-        const downtimeInput = row.querySelector('[data-field="downtime"]');
+        // Extraire aussi le temps d'arrêt depuis le champ downtime_minutes
+        const downtimeInput = row.querySelector('[data-field="downtime_minutes"]');
         const downtime = parseFloat(downtimeInput ? downtimeInput.value : 0) || 0;
         
         data.push({
@@ -2659,7 +2659,7 @@ class ProductionDashboard {
           quantity_produced: produced,
           quantity_compliant: compliant,
           quantity_rejected: produced - compliant,
-          downtime: downtime
+          downtime_minutes: downtime
         });
       }
     });
@@ -2694,7 +2694,7 @@ class ProductionDashboard {
         }
         hourlyData[item.hour].produced += item.quantity_produced;
         hourlyData[item.hour].compliant += item.quantity_compliant;
-        hourlyData[item.hour].downtime += item.downtime || 0;
+        hourlyData[item.hour].downtime += item.downtime_minutes || 0;
         hourlyData[item.hour].teams.push(item.team);
       });
       
@@ -10463,3 +10463,150 @@ document.addEventListener('DOMContentLoaded', () => {
   updateClock(); // Première mise à jour immédiate
   setInterval(updateClock, 1000); // Mise à jour chaque seconde
 });
+
+// ==========================================
+//    CONTRÔLES D'AFFICHAGE DES COURBES
+// ==========================================
+
+class ChartVisibilityManager {
+  constructor() {
+    this.dashboard = null; // Référence au dashboard principal
+    this.init();
+  }
+  
+  init() {
+    // Attendre que le dashboard soit disponible
+    const waitForDashboard = () => {
+      if (window.dashboard) {
+        this.dashboard = window.dashboard;
+        this.setupEventListeners();
+        console.log('🎛️ Contrôles de visibilité du graphique initialisés');
+      } else {
+        setTimeout(waitForDashboard, 500);
+      }
+    };
+    
+    // Attendre que le DOM soit prêt
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', waitForDashboard);
+    } else {
+      waitForDashboard();
+    }
+  }
+  
+  setupEventListeners() {
+    // Contrôles individuels des courbes
+    document.querySelectorAll('.chart-toggle').forEach(checkbox => {
+      checkbox.addEventListener('change', (e) => {
+        const datasetIndex = parseInt(e.target.dataset.dataset);
+        this.toggleDataset(datasetIndex, e.target.checked);
+      });
+    });
+    
+    // Boutons de contrôle rapide
+    const showAllBtn = document.getElementById('showAll');
+    const hideAllBtn = document.getElementById('hideAll');
+    const productionOnlyBtn = document.getElementById('productionOnly');
+    const trsOnlyBtn = document.getElementById('trsOnly');
+    
+    if (showAllBtn) {
+      showAllBtn.addEventListener('click', () => this.showAllDatasets());
+    }
+    
+    if (hideAllBtn) {
+      hideAllBtn.addEventListener('click', () => this.hideAllDatasets());
+    }
+    
+    if (productionOnlyBtn) {
+      productionOnlyBtn.addEventListener('click', () => this.showProductionOnly());
+    }
+    
+    if (trsOnlyBtn) {
+      trsOnlyBtn.addEventListener('click', () => this.showTRSOnly());
+    }
+  }
+  
+  toggleDataset(datasetIndex, visible) {
+    if (!this.dashboard?.chart) return;
+    
+    try {
+      const dataset = this.dashboard.chart.data.datasets[datasetIndex];
+      if (dataset) {
+        dataset.hidden = !visible;
+        this.dashboard.chart.update('none');
+        console.log(`📊 Courbe ${datasetIndex} ${visible ? 'affichée' : 'masquée'}`);
+      }
+    } catch (error) {
+      console.error('❌ Erreur toggle dataset:', error);
+    }
+  }
+  
+  showAllDatasets() {
+    document.querySelectorAll('.chart-toggle').forEach(checkbox => {
+      checkbox.checked = true;
+      const datasetIndex = parseInt(checkbox.dataset.dataset);
+      this.toggleDataset(datasetIndex, true);
+    });
+    console.log('👁️ Toutes les courbes affichées');
+  }
+  
+  hideAllDatasets() {
+    document.querySelectorAll('.chart-toggle').forEach(checkbox => {
+      checkbox.checked = false;
+      const datasetIndex = parseInt(checkbox.dataset.dataset);
+      this.toggleDataset(datasetIndex, false);
+    });
+    console.log('👁️‍🗨️ Toutes les courbes masquées');
+  }
+  
+  showProductionOnly() {
+    // Afficher seulement Production (0), Conforme (1), Objectif (2)
+    const productionIndices = [0, 1, 2];
+    
+    document.querySelectorAll('.chart-toggle').forEach(checkbox => {
+      const datasetIndex = parseInt(checkbox.dataset.dataset);
+      const shouldShow = productionIndices.includes(datasetIndex);
+      
+      checkbox.checked = shouldShow;
+      this.toggleDataset(datasetIndex, shouldShow);
+    });
+    console.log('🏭 Mode Production Seule activé');
+  }
+  
+  showTRSOnly() {
+    // Afficher seulement TRS (4), TRG (5) et Arrêts (3)
+    const trsIndices = [3, 4, 5];
+    
+    document.querySelectorAll('.chart-toggle').forEach(checkbox => {
+      const datasetIndex = parseInt(checkbox.dataset.dataset);
+      const shouldShow = trsIndices.includes(datasetIndex);
+      
+      checkbox.checked = shouldShow;
+      this.toggleDataset(datasetIndex, shouldShow);
+    });
+    console.log('📊 Mode TRS/TRG Seuls activé');
+  }
+  
+  // Fonction utilitaire pour synchroniser l'état des checkboxes avec le graphique
+  syncCheckboxesWithChart() {
+    if (!this.dashboard?.chart) return;
+    
+    document.querySelectorAll('.chart-toggle').forEach(checkbox => {
+      const datasetIndex = parseInt(checkbox.dataset.dataset);
+      const dataset = this.dashboard.chart.data.datasets[datasetIndex];
+      
+      if (dataset) {
+        checkbox.checked = !dataset.hidden;
+      }
+    });
+  }
+}
+
+// 🎛️ Instance globale du gestionnaire de visibilité
+window.chartVisibilityManager = new ChartVisibilityManager();
+
+// Fonctions d'accès global pour la console
+window.showAllCurves = () => window.chartVisibilityManager?.showAllDatasets();
+window.hideAllCurves = () => window.chartVisibilityManager?.hideAllDatasets();
+window.showProductionOnly = () => window.chartVisibilityManager?.showProductionOnly();
+window.showTRSOnly = () => window.chartVisibilityManager?.showTRSOnly();

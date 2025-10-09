@@ -619,33 +619,64 @@ app.get('/', (c) => {
               </div>
             </div>
             
-            {/* LÉGENDE DES COURBES */}
+            {/* CONTRÔLES D'AFFICHAGE DES COURBES */}
             <div class="px-8 py-4 bg-white/5 border-y border-white/10">
-              <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-                <div class="flex items-center gap-2">
-                  <div class="w-3 h-0.5 bg-blue-500 rounded"></div>
-                  <span class="text-white/90">Production</span>
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                
+                {/* LÉGENDE DES COURBES */}
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" id="showProduction" class="chart-toggle" data-dataset="0" checked />
+                    <div class="w-3 h-0.5 bg-blue-500 rounded"></div>
+                    <span class="text-white/90">Production</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" id="showCompliant" class="chart-toggle" data-dataset="1" checked />
+                    <div class="w-3 h-0.5 bg-green-500 rounded"></div>
+                    <span class="text-white/90">Conforme</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" id="showObjective" class="chart-toggle" data-dataset="2" checked />
+                    <div class="w-3 h-0.5 bg-gray-400 border-dashed border rounded"></div>
+                    <span class="text-white/90">Objectif</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" id="showDowntime" class="chart-toggle" data-dataset="3" checked />
+                    <div class="w-3 h-0.5 bg-orange-500 rounded"></div>
+                    <span class="text-white/90">🟠 Arrêts</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" id="showTRS" class="chart-toggle" data-dataset="4" checked />
+                    <div class="w-3 h-0.5 bg-purple-500 rounded"></div>
+                    <span class="text-white/90">TRS</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" id="showTRG" class="chart-toggle" data-dataset="5" />
+                    <div class="w-3 h-0.5 bg-pink-500 border-dashed border rounded"></div>
+                    <span class="text-white/90">TRG</span>
+                  </label>
                 </div>
-                <div class="flex items-center gap-2">
-                  <div class="w-3 h-0.5 bg-green-500 rounded"></div>
-                  <span class="text-white/90">Conforme</span>
+                
+                {/* BOUTONS DE CONTRÔLE RAPIDE */}
+                <div class="flex items-center gap-2 text-xs">
+                  <button id="showAll" class="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded transition-colors">
+                    <i class="fas fa-eye mr-1"></i>
+                    Tout Afficher
+                  </button>
+                  <button id="hideAll" class="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded transition-colors">
+                    <i class="fas fa-eye-slash mr-1"></i>
+                    Tout Masquer
+                  </button>
+                  <button id="productionOnly" class="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded transition-colors">
+                    <i class="fas fa-industry mr-1"></i>
+                    Production Seule
+                  </button>
+                  <button id="trsOnly" class="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded transition-colors">
+                    <i class="fas fa-tachometer-alt mr-1"></i>
+                    TRS/TRG Seuls
+                  </button>
                 </div>
-                <div class="flex items-center gap-2">
-                  <div class="w-3 h-0.5 bg-gray-400 border-dashed border rounded"></div>
-                  <span class="text-white/90">Objectif</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <div class="w-3 h-0.5 bg-orange-500 rounded"></div>
-                  <span class="text-white/90">🟠 Arrêts</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <div class="w-3 h-0.5 bg-purple-500 rounded"></div>
-                  <span class="text-white/90">TRS</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <div class="w-3 h-0.5 bg-pink-500 border-dashed border rounded"></div>
-                  <span class="text-white/90">TRG</span>
-                </div>
+                
               </div>
             </div>
             
