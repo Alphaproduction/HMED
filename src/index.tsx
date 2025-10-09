@@ -602,8 +602,8 @@ app.get('/', (c) => {
                     <i class="fas fa-chart-line text-2xl"></i>
                   </div>
                   <div class="min-w-0">
-                    <h3 class="text-xl lg:text-2xl font-bold">Évolution de la Production</h3>
-                    <p class="text-green-100 text-sm mt-1">Analyse des tendances et performances en temps réel</p>
+                    <h3 class="text-xl lg:text-2xl font-bold">Évolution Production + TRS/TRG</h3>
+                    <p class="text-green-100 text-sm mt-1">Production, Arrêts, TRS et TRG synchronisés en temps réel</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-3 flex-shrink-0">
@@ -618,6 +618,37 @@ app.get('/', (c) => {
                 </div>
               </div>
             </div>
+            
+            {/* LÉGENDE DES COURBES */}
+            <div class="px-8 py-4 bg-white/5 border-y border-white/10">
+              <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                <div class="flex items-center gap-2">
+                  <div class="w-3 h-0.5 bg-blue-500 rounded"></div>
+                  <span class="text-white/90">Production</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="w-3 h-0.5 bg-green-500 rounded"></div>
+                  <span class="text-white/90">Conforme</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="w-3 h-0.5 bg-gray-400 border-dashed border rounded"></div>
+                  <span class="text-white/90">Objectif</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="w-3 h-0.5 bg-orange-500 rounded"></div>
+                  <span class="text-white/90">🟠 Arrêts</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="w-3 h-0.5 bg-purple-500 rounded"></div>
+                  <span class="text-white/90">TRS</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="w-3 h-0.5 bg-pink-500 border-dashed border rounded"></div>
+                  <span class="text-white/90">TRG</span>
+                </div>
+              </div>
+            </div>
+            
             <div class="p-8">
               <div class="relative h-96 overflow-hidden">
                 <canvas id="productionChart" class="absolute inset-0 w-full h-full"></canvas>

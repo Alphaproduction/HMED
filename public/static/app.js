@@ -2248,9 +2248,10 @@ class ProductionDashboard {
               data: producedData,
               borderColor: 'rgb(59, 130, 246)',
               backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              tension: 0.3, // Réduit pour plus de stabilité
+              tension: 0.3,
               pointRadius: 4,
-              pointHoverRadius: 6
+              pointHoverRadius: 6,
+              yAxisID: 'y'
             },
             {
               label: 'Production Conforme',
@@ -2259,7 +2260,8 @@ class ProductionDashboard {
               backgroundColor: 'rgba(34, 197, 94, 0.1)',
               tension: 0.3,
               pointRadius: 4,
-              pointHoverRadius: 6
+              pointHoverRadius: 6,
+              yAxisID: 'y'
             },
             {
               label: 'Objectif Théorique',
@@ -2268,7 +2270,45 @@ class ProductionDashboard {
               backgroundColor: 'transparent',
               borderDash: [5, 5],
               tension: 0,
-              pointRadius: 0
+              pointRadius: 0,
+              yAxisID: 'y'
+            },
+            {
+              label: '🟠 Temps d\'Arrêt (min)',
+              data: data.map(d => d.downtime || 0),
+              borderColor: 'rgb(249, 115, 22)',
+              backgroundColor: 'rgba(249, 115, 22, 0.2)',
+              tension: 0.4,
+              pointRadius: 5,
+              pointHoverRadius: 8,
+              pointBackgroundColor: 'rgb(249, 115, 22)',
+              pointBorderColor: '#fff',
+              pointBorderWidth: 2,
+              yAxisID: 'y1',
+              fill: true
+            },
+            {
+              label: 'TRS (%)',
+              data: this.calculateTRSData(data),
+              borderColor: 'rgb(168, 85, 247)',
+              backgroundColor: 'rgba(168, 85, 247, 0.1)',
+              tension: 0.3,
+              pointRadius: 3,
+              pointHoverRadius: 6,
+              borderWidth: 2,
+              yAxisID: 'y2'
+            },
+            {
+              label: 'TRG (%)',
+              data: this.calculateTRGData(data),
+              borderColor: 'rgb(236, 72, 153)',
+              backgroundColor: 'rgba(236, 72, 153, 0.1)',
+              tension: 0.3,
+              pointRadius: 3,
+              pointHoverRadius: 6,
+              borderWidth: 2,
+              borderDash: [3, 3],
+              yAxisID: 'y2'
             }
           ]
         },
@@ -2285,13 +2325,16 @@ class ProductionDashboard {
           },
           scales: {
             y: {
+              type: 'linear',
+              display: true,
+              position: 'left',
               beginAtZero: true,
               grid: {
                 color: 'rgba(156, 163, 175, 0.2)'
               },
               title: {
                 display: true,
-                text: 'Quantité (unités)',
+                text: 'Production (unités)',
                 font: {
                   size: 14,
                   weight: 'bold'
@@ -2303,6 +2346,47 @@ class ProductionDashboard {
                   size: 12
                 },
                 color: '#6B7280'
+              }
+            },
+            y1: {
+              type: 'linear',
+              display: true,
+              position: 'right',
+              beginAtZero: true,
+              max: 60,
+              grid: {
+                drawOnChartArea: false,
+              },
+              title: {
+                display: true,
+                text: 'Temps Arrêt (min)',
+                font: {
+                  size: 12,
+                  weight: 'bold'
+                },
+                color: 'rgb(249, 115, 22)'
+              },
+              ticks: {
+                font: {
+                  size: 11
+                },
+                color: 'rgb(249, 115, 22)'
+              }
+            },
+            y2: {
+              type: 'linear',
+              display: false,
+              position: 'right',
+              beginAtZero: true,
+              max: 100,
+              title: {
+                display: true,
+                text: 'TRS/TRG (%)',
+                font: {
+                  size: 12,
+                  weight: 'bold'
+                },
+                color: 'rgb(168, 85, 247)'
               }
             },
           x: {
@@ -2419,6 +2503,48 @@ class ProductionDashboard {
     }
   }
   
+  // 📊 NOUVELLES FONCTIONS: Calcul des données TRS et TRG pour le graphique
+  calculateTRSData(data) {
+    if (!data || data.length === 0) return [];
+    
+    return data.map(row => {
+      const produced = parseFloat(row.quantity_produced) || 0;
+      const compliant = parseFloat(row.quantity_compliant) || 0;
+      const downtime = parseFloat(row.downtime) || 0;
+      
+      // Calcul TRS horaire
+      const availableTime = 60 - downtime; // Minutes disponibles
+      const availability = availableTime / 60 * 100;
+      
+      const theoreticalProduction = 60 * 40; // 40 unités/min * 60 min
+      const performance = theoreticalProduction > 0 ? (produced / theoreticalProduction) * 100 : 0;
+      
+      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
+      
+      const trs = (availability * performance * quality) / 10000;
+      
+      return Math.max(0, Math.min(100, trs));
+    });
+  }
+  
+  calculateTRGData(data) {
+    if (!data || data.length === 0) return [];
+    
+    return data.map(row => {
+      const produced = parseFloat(row.quantity_produced) || 0;
+      const compliant = parseFloat(row.quantity_compliant) || 0;
+      
+      // TRG = Performance globale * Qualité (sans disponibilité)
+      const theoreticalProduction = 60 * 40; // 40 unités/min * 60 min
+      const globalPerformance = theoreticalProduction > 0 ? (produced / theoreticalProduction) * 100 : 0;
+      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
+      
+      const trg = (globalPerformance * quality) / 100;
+      
+      return Math.max(0, Math.min(100, trg));
+    });
+  }
+  
   // 🛑 NOUVELLE MÉTHODE: Mise à jour du graphique avec anti-oscillation
   scheduleChartUpdate(source = 'unknown', priority = 'normal') {
     const now = Date.now();
@@ -2523,12 +2649,17 @@ class ProductionDashboard {
         const produced = parseInt(producedInput.value) || 0;
         const compliant = parseInt(compliantInput.value) || 0;
         
+        // Extraire aussi le temps d'arrêt depuis le champ downtime
+        const downtimeInput = row.querySelector('[data-field="downtime"]');
+        const downtime = parseFloat(downtimeInput ? downtimeInput.value : 0) || 0;
+        
         data.push({
           hour,
           team,
           quantity_produced: produced,
           quantity_compliant: compliant,
-          quantity_rejected: produced - compliant
+          quantity_rejected: produced - compliant,
+          downtime: downtime
         });
       }
     });
@@ -2557,11 +2688,13 @@ class ProductionDashboard {
           hourlyData[item.hour] = {
             produced: 0,
             compliant: 0,
+            downtime: 0,
             teams: []
           };
         }
         hourlyData[item.hour].produced += item.quantity_produced;
         hourlyData[item.hour].compliant += item.quantity_compliant;
+        hourlyData[item.hour].downtime += item.downtime || 0;
         hourlyData[item.hour].teams.push(item.team);
       });
       
@@ -2570,22 +2703,69 @@ class ProductionDashboard {
       const producedData = labels.map(hour => hourlyData[hour].produced);
       const compliantData = labels.map(hour => hourlyData[hour].compliant);
       const theoreticalData = labels.map(() => 2400); // 40/min * 60min = 2400/h
+      const downtimeData = labels.map(hour => hourlyData[hour].downtime);
+      
+      // Calculer TRS et TRG pour chaque heure
+      const trsData = labels.map(hour => {
+        const hData = hourlyData[hour];
+        const availability = Math.max(0, (60 - hData.downtime) / 60 * 100);
+        const performance = hData.produced > 0 ? (hData.produced / 2400) * 100 : 0;
+        const quality = hData.produced > 0 ? (hData.compliant / hData.produced) * 100 : 100;
+        const trs = (availability * performance * quality) / 10000;
+        return Math.max(0, Math.min(100, trs));
+      });
+      
+      const trgData = labels.map(hour => {
+        const hData = hourlyData[hour];
+        const globalPerformance = hData.produced > 0 ? (hData.produced / 2400) * 100 : 0;
+        const quality = hData.produced > 0 ? (hData.compliant / hData.produced) * 100 : 100;
+        const trg = (globalPerformance * quality) / 100;
+        return Math.max(0, Math.min(100, trg));
+      });
       
       // Mettre à jour le graphique avec animation fluide
       if (this.chart.data) {
         this.chart.data.labels = labels;
-        this.chart.data.datasets[0].data = producedData;
-        this.chart.data.datasets[1].data = compliantData;
-        this.chart.data.datasets[2].data = theoreticalData;
+        this.chart.data.datasets[0].data = producedData;      // Production Réelle
+        this.chart.data.datasets[1].data = compliantData;     // Production Conforme  
+        this.chart.data.datasets[2].data = theoreticalData;   // Objectif Théorique
+        this.chart.data.datasets[3].data = downtimeData;      // 🟠 Temps d'Arrêt
+        this.chart.data.datasets[4].data = trsData;           // TRS
+        this.chart.data.datasets[5].data = trgData;           // TRG
         
         // Animation fluide
         this.chart.update('none'); // Pas d'animation pour réactivité
+        
+        // 🔄 SYNCHRONISATION: Mettre à jour les jauges TRS/TRG avec les données du graphique
+        this.syncTRSGaugesWithChart(trsData, trgData, labels);
       }
       
-      console.log(`📊 Graphique mis à jour: ${labels.length} points`);
+      console.log(`📊 Graphique mis à jour: ${labels.length} points (avec TRS/TRG + Arrêts)`);
       
     } catch (error) {
       console.error('❌ Erreur mise à jour données graphique:', error);
+    }
+  }
+  
+  // 🔄 NOUVELLE FONCTION: Synchronisation des jauges TRS/TRG avec le graphique
+  syncTRSGaugesWithChart(trsData, trgData, labels) {
+    try {
+      // Calculer les moyennes pondérées pour les jauges
+      const avgTRS = trsData.length > 0 ? trsData.reduce((sum, val) => sum + val, 0) / trsData.length : 0;
+      const avgTRG = trgData.length > 0 ? trgData.reduce((sum, val) => sum + val, 0) / trgData.length : 0;
+      
+      // Synchroniser avec le gestionnaire TRS/TRG existant
+      if (window.trsManager) {
+        // Forcer une mise à jour avec nos données calculées
+        window.trsManager.trsValue = avgTRS;
+        window.trsManager.trgValue = avgTRG;
+        window.trsManager.updateGauges();
+      }
+      
+      console.log(`🔄 Jauges TRS/TRG synchronisées: TRS=${avgTRS.toFixed(1)}%, TRG=${avgTRG.toFixed(1)}%`);
+      
+    } catch (error) {
+      console.error('❌ Erreur synchronisation TRS/TRG:', error);
     }
   }
   
