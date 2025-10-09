@@ -180,7 +180,7 @@ class ProductionDashboard {
       this.updateChartFromTableData(tableData);
       
       // 6. Mettre à jour l'état de la ligne
-      this.updateLineStatusFromTableData(tableData);
+
       
       // 7. Mettre à jour le top des arrêts
       this.updateTopDowntimes(tableData);
@@ -329,15 +329,7 @@ class ProductionDashboard {
     this.chart.update('active');
   }
   
-  // 🆕 NOUVELLE FONCTION: Mettre à jour l'état de la ligne
-  updateLineStatusFromTableData(tableData) {
-    const lineStatus = this.calculateLineStatus(tableData);
-    const container = document.getElementById('globalLineStatus');
-    
-    if (container) {
-      container.innerHTML = this.generateLineStatusHTML(lineStatus);
-    }
-  }
+
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour le top des arrêts
   updateTopDowntimes(tableData) {
@@ -401,53 +393,7 @@ class ProductionDashboard {
     };
   }
   
-  calculateLineStatus(tableData) {
-    // Analyser l'état global de la ligne basé sur les données récentes
-    const recentData = tableData.slice(-3); // 3 dernières heures
-    const avgProduction = recentData.reduce((sum, row) => sum + row.quantityProduced, 0) / Math.max(1, recentData.length);
-    const avgDowntime = recentData.reduce((sum, row) => sum + row.downtime, 0) / Math.max(1, recentData.length);
-    
-    let status = 'optimal';
-    if (avgDowntime > 30) status = 'critical';
-    else if (avgDowntime > 15) status = 'warning';
-    else if (avgProduction < 1500) status = 'attention';
-    
-    return {
-      status,
-      avgProduction: avgProduction.toFixed(0),
-      avgDowntime: avgDowntime.toFixed(1),
-      efficiency: avgProduction > 0 ? ((avgProduction / 2400) * 100).toFixed(1) : '0'
-    };
-  }
-  
-  generateLineStatusHTML(lineStatus) {
-    const statusConfig = {
-      optimal: { icon: 'fa-check-circle', color: 'green', text: 'Optimal' },
-      attention: { icon: 'fa-exclamation-circle', color: 'yellow', text: 'Attention' },
-      warning: { icon: 'fa-exclamation-triangle', color: 'orange', text: 'Alerte' },
-      critical: { icon: 'fa-times-circle', color: 'red', text: 'Critique' }
-    };
-    
-    const config = statusConfig[lineStatus.status] || statusConfig.optimal;
-    
-    return `
-      <div class="col-span-full bg-${config.color}-50 border border-${config.color}-200 rounded-xl p-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <i class="fas ${config.icon} text-${config.color}-500 text-xl"></i>
-            <div>
-              <h4 class="font-semibold text-${config.color}-800">${config.text}</h4>
-              <p class="text-sm text-${config.color}-600">Production moyenne: ${lineStatus.avgProduction}/h</p>
-            </div>
-          </div>
-          <div class="text-right">
-            <div class="text-2xl font-bold text-${config.color}-600">${lineStatus.efficiency}%</div>
-            <div class="text-xs text-${config.color}-500">Efficacité</div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
+
   
   generateTopDowntimesHTML(topDowntimes) {
     if (topDowntimes.length === 0) {
@@ -1238,7 +1184,7 @@ class ProductionDashboard {
         
         // Actualiser l'état global après chargement des données
         setTimeout(() => {
-          this.updateGlobalLineStatus();
+
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
           this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
@@ -2953,7 +2899,7 @@ class ProductionDashboard {
     // Actualiser l'état global après un délai pour éviter trop de calculs
     clearTimeout(this.globalStatusTimeout);
     this.globalStatusTimeout = setTimeout(() => {
-      this.updateGlobalLineStatus();
+
       
       // 🚨 NOUVEAU: Scanner et faire clignoter après mise à jour
       this.scanAndBlinkDowntimes();
@@ -3215,7 +3161,7 @@ class ProductionDashboard {
       
       // 🚦 PRIORITÉ 6: État ligne + clignotements - VISUEL IMMÉDIAT
       this.scanAndBlinkDowntimes();
-      this.updateGlobalLineStatus();
+
       this.updateProductionStatus(); // 🆕 STATUT PRODUCTION GLOBAL
       
       // 🏍️ PRIORITÉ 7: Compteurs TRS/TRG - TEMPS RÉEL ABSOLU
@@ -7760,197 +7706,6 @@ class ProductionDashboard {
     }
   }
   
-  // === ÉTAT GLOBAL DE LA LIGNE DE PRODUCTION ===
-  
-  updateGlobalLineStatus() {
-    const globalContainer = document.getElementById('globalLineStatus');
-    if (!globalContainer) return;
-    
-    // 🎯 Lire l'état global depuis le tableau actif (principal ou détaché)
-    const activeTableBody = this.getActiveTableBody();
-    if (!activeTableBody) {
-      console.warn('⚠️ updateGlobalLineStatus: Aucun tableau actif trouvé');
-      globalContainer.innerHTML = '<p class="text-gray-500 col-span-3 text-center">Aucune donnée de production disponible</p>';
-      return;
-    }
-    
-    const rows = activeTableBody.querySelectorAll('tr');
-    console.log(`📊 updateGlobalLineStatus: Analyse de ${rows.length} lignes depuis le tableau actif`);
-    
-    if (rows.length === 0) {
-      globalContainer.innerHTML = '<p class="text-gray-500 col-span-3 text-center">Aucune donnée de production disponible</p>';
-      return;
-    }
-    
-    // Analyser toutes les lignes de production
-    let totalProduced = 0;
-    let totalCompliant = 0;
-    let totalDowntime = 0;
-    let criticalIssues = 0;
-    let warningIssues = 0;
-    let optimalHours = 0;
-    let activeHours = 0;
-    let currentIssues = [];
-    
-    rows.forEach(row => {
-      const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value || 0);
-      const compliant = parseInt(row.querySelector('[data-field="quantity_compliant"]')?.value || 0);
-      const comment = (row.querySelector('[data-field="operator_comment"]')?.value || '').toLowerCase();
-      const hour = row.dataset.hour;
-      const downtime = this.calculateDowntime(produced);
-      
-      if (produced > 0 || comment.trim()) {
-        activeHours++;
-        totalProduced += produced;
-        totalCompliant += compliant;
-        totalDowntime += downtime;
-        
-        // Vérifier si l'arrêt est justifié
-        const team = parseInt(row.dataset.team);
-        const isJustified = this.isDowntimeJustified(hour, team);
-        
-        // Analyser les problèmes
-        if (downtime > 30 || comment.includes('panne') || comment.includes('arrêt') || comment.includes('critique')) {
-          criticalIssues++;
-          if (!isJustified && downtime >= 5) {
-            currentIssues.push({
-              type: 'critical',
-              hour: hour,
-              team: team,
-              downtime: Math.round(downtime),
-              message: `🚨 Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
-              needsJustification: true
-            });
-          } else {
-            currentIssues.push({
-              type: 'critical', 
-              message: `🚨 ${hour}: Arrêt critique (${Math.round(downtime)}min)`,
-              needsJustification: false
-            });
-          }
-        } else if (downtime > 15 || comment.includes('problème') || comment.includes('lent')) {
-          warningIssues++;
-          if (!isJustified && downtime >= 5) {
-            currentIssues.push({
-              type: 'warning',
-              hour: hour,
-              team: team, 
-              downtime: Math.round(downtime),
-              message: `⚠️ Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
-              needsJustification: true
-            });
-          } else {
-            currentIssues.push({
-              type: 'warning',
-              message: `⚠️ ${hour}: Attention requise (${Math.round(downtime)}min)`,
-              needsJustification: false
-            });
-          }
-        } else if (downtime < 5 && (compliant / Math.max(produced, 1)) > 0.95) {
-          optimalHours++;
-        }
-      }
-    });
-    
-    // Calculs globaux
-    const globalEfficiency = activeHours > 0 ? (totalProduced / (activeHours * 2400)) * 100 : 0;
-    const globalQuality = totalProduced > 0 ? (totalCompliant / totalProduced) * 100 : 100;
-    const avgDowntime = activeHours > 0 ? totalDowntime / activeHours : 0;
-    
-    // Déterminer l'état global
-    let globalStatus = 'OPTIMAL';
-    let statusColor = 'text-green-600';
-    let statusBg = 'bg-green-50';
-    let statusIcon = 'fa-check-circle';
-    
-    if (criticalIssues > 0 || globalEfficiency < 40) {
-      globalStatus = 'CRITIQUE';
-      statusColor = 'text-red-600';
-      statusBg = 'bg-red-50';
-      statusIcon = 'fa-times-circle';
-    } else if (warningIssues > 1 || globalEfficiency < 60) {
-      globalStatus = 'DÉGRADÉ';
-      statusColor = 'text-orange-600';
-      statusBg = 'bg-orange-50';
-      statusIcon = 'fa-exclamation-circle';
-    } else if (warningIssues > 0 || globalEfficiency < 80) {
-      globalStatus = 'ATTENTION';
-      statusColor = 'text-yellow-600';
-      statusBg = 'bg-yellow-50';
-      statusIcon = 'fa-exclamation-triangle';
-    } else if (globalEfficiency > 85 && globalQuality > 95) {
-      globalStatus = 'EXCELLENT';
-      statusColor = 'text-green-600';
-      statusBg = 'bg-green-50';
-      statusIcon = 'fa-star';
-    }
-    
-    globalContainer.innerHTML = `
-      <!-- État Global -->
-      <div class="${statusBg} border border-gray-200 rounded-lg p-4">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-semibold ${statusColor} flex items-center gap-2">
-            <i class="fas ${statusIcon}"></i>
-            État Global: ${globalStatus}
-          </h3>
-          <div class="text-xs text-gray-500">
-            ${new Date().toLocaleTimeString('fr-FR')}
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-          <div class="flex justify-between">
-            <span class="text-gray-600">Efficacité:</span>
-            <span class="${globalEfficiency >= 70 ? 'text-green-600' : globalEfficiency >= 50 ? 'text-yellow-600' : 'text-red-600'} font-medium">
-              ${Math.round(globalEfficiency)}%
-            </span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-gray-600">Qualité:</span>
-            <span class="${globalQuality >= 95 ? 'text-green-600' : globalQuality >= 80 ? 'text-yellow-600' : 'text-red-600'} font-medium">
-              ${Math.round(globalQuality)}%
-            </span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-gray-600">Heures actives:</span>
-            <span class="font-medium">${activeHours}/16</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-gray-600">Arrêt moyen:</span>
-            <span class="${avgDowntime <= 10 ? 'text-green-600' : avgDowntime <= 20 ? 'text-yellow-600' : 'text-red-600'} font-medium">
-              ${Math.round(avgDowntime)}min
-            </span>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Alertes Prioritaires -->
-      <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
-        <h3 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
-          <i class="fas fa-bell text-orange-500"></i>
-          Alertes Prioritaires
-        </h3>
-        <div class="space-y-1 max-h-20 overflow-y-auto">
-          ${currentIssues.length > 0 ? currentIssues.slice(0, 3).map(issue => `
-            <div class="text-xs p-1 bg-white rounded border ${issue.needsJustification ? 'cursor-pointer hover:bg-blue-50 border-orange-300' : ''}" 
-                 ${issue.needsJustification ? `onclick="dashboard.openDowntimeJustificationFromAlert('${issue.hour}', ${issue.team}, ${issue.downtime})"` : ''}>
-              ${issue.message}
-              ${issue.needsJustification ? '<i class="fas fa-hand-pointer ml-1 text-blue-500" title="Cliquer pour justifier"></i>' : ''}
-            </div>
-          `).join('') : `
-            <div class="text-xs text-green-600 p-1 bg-white rounded border">
-              ✅ Aucune alerte critique
-            </div>
-          `}
-        </div>
-        ${currentIssues.length > 3 ? `
-          <div class="text-xs text-gray-500 mt-1">
-            +${currentIssues.length - 3} autres alertes...
-          </div>
-        ` : ''}
-      </div>
-
-    `;
-  }
   
 
 

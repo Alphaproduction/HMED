@@ -589,31 +589,7 @@ app.get('/', (c) => {
             </div>
           </div>
 
-          {/* ÉTAT GLOBAL DE LA LIGNE - DESIGN MODERNE */}
-          <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
-            <div class="bg-gradient-to-r from-slate-800 to-gray-900 p-6 text-white">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-4">
-                  <div class="bg-red-500/20 p-3 rounded-xl">
-                    <i class="fas fa-heartbeat text-red-400 text-xl animate-pulse"></i>
-                  </div>
-                  <div>
-                    <h2 class="text-xl font-bold">État en Temps Réel de la Ligne de Production</h2>
-                    <p class="text-gray-300 text-sm mt-1">Supervision continue des équipements</p>
-                  </div>
-                </div>
-                <div class="flex items-center space-x-2">
-                  <div class="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
-                  <span class="text-sm font-medium">Actif</span>
-                </div>
-              </div>
-            </div>
-            <div class="p-6">
-              <div id="globalLineStatus" class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Sera rempli via JavaScript */}
-              </div>
-            </div>
-          </div>
+
 
 
 
