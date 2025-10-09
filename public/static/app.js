@@ -2207,10 +2207,56 @@ class ProductionDashboard {
       return;
     }
     
+    console.log('📊 updateChart: Données reçues:', data.length, 'éléments');
+    console.log('📊 Premier élément de données:', data[0]);
+    
+    // 🔍 DÉBOGAGE: Mettre à jour l'indicateur visuel
+    const debugInfo = document.getElementById('chartDebugInfo');
+    const debugDataCount = document.getElementById('debugDataCount');
+    const debugLastUpdate = document.getElementById('debugLastUpdate');
+    
+    if (debugInfo && debugDataCount && debugLastUpdate) {
+      debugInfo.classList.remove('hidden');
+      debugDataCount.textContent = data.length;
+      debugLastUpdate.textContent = new Date().toLocaleTimeString('fr-FR');
+    }
+    
     const labels = data.map(d => d.hour);
     const rawProducedData = data.map(d => d.quantity_produced || 0);
     const rawCompliantData = data.map(d => d.quantity_compliant || 0);
     const theoreticalData = data.map(() => 2400); // 40 produits/min * 60 min
+    
+    // 🆕 NOUVELLES DONNÉES: Temps d'arrêt, TRS et TRG
+    const downtimeData = data.map(d => d.downtime_minutes || 0);
+    console.log('🟠 Données temps d\'arrêt:', downtimeData);
+    
+    // Calculer TRS et TRG pour chaque heure
+    const trsData = data.map(d => {
+      const produced = d.quantity_produced || 0;
+      const compliant = d.quantity_compliant || 0;
+      const downtime = d.downtime_minutes || 0;
+      
+      const availability = Math.max(0, (60 - downtime) / 60 * 100);
+      const performance = produced > 0 ? (produced / 2400) * 100 : 0;
+      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
+      const trs = (availability * performance * quality) / 10000;
+      
+      return Math.max(0, Math.min(100, trs));
+    });
+    
+    const trgData = data.map(d => {
+      const produced = d.quantity_produced || 0;
+      const compliant = d.quantity_compliant || 0;
+      
+      const globalPerformance = produced > 0 ? (produced / 2400) * 100 : 0;
+      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
+      const trg = (globalPerformance * quality) / 100;
+      
+      return Math.max(0, Math.min(100, trg));
+    });
+    
+    console.log('🟣 Données TRS:', trsData);
+    console.log('🔴 Données TRG:', trgData);
     
     // 🎯 ANTI-OSCILLATION: Appliquer le lissage des données
     const producedData = this.smoothData(rawProducedData, 0.6);
@@ -2226,12 +2272,20 @@ class ProductionDashboard {
     if (this.chart && this.chart.data) {
       // Mise à jour des données existantes (plus fluide)
       this.chart.data.labels = labels;
-      this.chart.data.datasets[0].data = producedData;
-      this.chart.data.datasets[1].data = compliantData;
-      this.chart.data.datasets[2].data = theoreticalData;
+      this.chart.data.datasets[0].data = producedData;      // Production Réelle
+      this.chart.data.datasets[1].data = compliantData;     // Production Conforme  
+      this.chart.data.datasets[2].data = theoreticalData;   // Objectif Théorique
+      this.chart.data.datasets[3].data = downtimeData;      // 🟠 Temps d'Arrêt
+      this.chart.data.datasets[4].data = trsData;           // TRS
+      this.chart.data.datasets[5].data = trgData;           // TRG
+      
+      console.log('📊 Mise à jour graphique avec 6 courbes');
       
       // Animation fluide
       this.chart.update('none'); // Pas d'animation pour éviter les oscillations
+      
+      // 🔄 SYNCHRONISATION: Mettre à jour les jauges TRS/TRG avec les données du graphique
+      this.syncTRSGaugesWithChart(trsData, trgData, labels);
     } else {
       // Création initiale du graphique
       if (this.chart) {
@@ -2275,7 +2329,7 @@ class ProductionDashboard {
             },
             {
               label: '🟠 Temps d\'Arrêt (min)',
-              data: data.map(d => d.downtime_minutes || 0),
+              data: downtimeData,
               borderColor: 'rgb(249, 115, 22)',
               backgroundColor: 'rgba(249, 115, 22, 0.2)',
               tension: 0.4,
@@ -2289,7 +2343,7 @@ class ProductionDashboard {
             },
             {
               label: 'TRS (%)',
-              data: this.calculateTRSData(data),
+              data: trsData,
               borderColor: 'rgb(168, 85, 247)',
               backgroundColor: 'rgba(168, 85, 247, 0.1)',
               tension: 0.3,
@@ -2300,7 +2354,7 @@ class ProductionDashboard {
             },
             {
               label: 'TRG (%)',
-              data: this.calculateTRGData(data),
+              data: trgData,
               borderColor: 'rgb(236, 72, 153)',
               backgroundColor: 'rgba(236, 72, 153, 0.1)',
               tension: 0.3,
@@ -2470,6 +2524,11 @@ class ProductionDashboard {
           }
         }
       });
+      
+      console.log('📊 Graphique créé avec 6 courbes');
+      
+      // 🔄 SYNCHRONISATION: Mettre à jour les jauges TRS/TRG avec les données du graphique
+      this.syncTRSGaugesWithChart(trsData, trgData, labels);
     }
     
     // Marquer la mise à jour comme terminée
@@ -10524,6 +10583,12 @@ class ChartVisibilityManager {
     if (trsOnlyBtn) {
       trsOnlyBtn.addEventListener('click', () => this.showTRSOnly());
     }
+    
+    // Bouton de debug pour forcer le rechargement
+    const debugBtn = document.getElementById('debugRefresh');
+    if (debugBtn) {
+      debugBtn.addEventListener('click', () => this.debugRefreshChart());
+    }
   }
   
   toggleDataset(datasetIndex, visible) {
@@ -10599,6 +10664,30 @@ class ChartVisibilityManager {
         checkbox.checked = !dataset.hidden;
       }
     });
+  }
+  
+  // 🔍 DÉBOGAGE: Forcer le rechargement du graphique
+  debugRefreshChart() {
+    console.log('🔍 DEBUG: Rechargement forcé du graphique');
+    
+    if (this.dashboard) {
+      // Forcer une mise à jour du dashboard
+      this.dashboard.loadData();
+      
+      // Test avec données statiques
+      const testData = [
+        {hour: '08:00', quantity_produced: 2200, quantity_compliant: 2150, downtime_minutes: 5},
+        {hour: '09:00', quantity_produced: 1800, quantity_compliant: 1750, downtime_minutes: 15},
+        {hour: '10:00', quantity_produced: 2100, quantity_compliant: 2050, downtime_minutes: 8},
+        {hour: '14:00', quantity_produced: 1500, quantity_compliant: 1400, downtime_minutes: 25},
+        {hour: '15:00', quantity_produced: 2300, quantity_compliant: 2280, downtime_minutes: 2}
+      ];
+      
+      console.log('🔍 DEBUG: Test avec données statiques', testData);
+      this.dashboard.updateChart(testData);
+    } else {
+      console.error('🔍 DEBUG: Dashboard non disponible');
+    }
   }
 }
 

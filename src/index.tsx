@@ -675,6 +675,10 @@ app.get('/', (c) => {
                     <i class="fas fa-tachometer-alt mr-1"></i>
                     TRS/TRG Seuls
                   </button>
+                  <button id="debugRefresh" class="bg-red-500/20 hover:bg-red-500/40 px-3 py-1.5 rounded transition-colors text-red-200">
+                    <i class="fas fa-sync-alt mr-1"></i>
+                    🔍 DEBUG
+                  </button>
                 </div>
                 
               </div>
@@ -683,6 +687,12 @@ app.get('/', (c) => {
             <div class="p-8">
               <div class="relative h-96 overflow-hidden">
                 <canvas id="productionChart" class="absolute inset-0 w-full h-full"></canvas>
+                
+                {/* INDICATEUR DE DÉBOGAGE */}
+                <div id="chartDebugInfo" class="absolute top-2 right-2 bg-black/80 text-white text-xs p-2 rounded hidden">
+                  <div>Données: <span id="debugDataCount">0</span> points</div>
+                  <div>Dernière MAJ: <span id="debugLastUpdate">-</span></div>
+                </div>
               </div>
             </div>
           </div>
