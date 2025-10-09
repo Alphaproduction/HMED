@@ -270,9 +270,11 @@ class StableToolsConnector {
     }
 
     // Composants TRS individuels
-    this.updateElementValue('availabilityValue', `${availability.toFixed(1)}%`);
-    this.updateElementValue('performanceValue', `${performance}%`);
-    this.updateElementValue('qualityValue', `${quality}%`);
+    // ✅ FIX: Ne plus mettre à jour ces valeurs ici car kpi-fixes.js le fait déjà correctement
+    // Laissé en commentaire pour éviter conflits avec kpi-fixes.js
+    // this.updateElementValue('availabilityValue', `${availability.toFixed(1)}%`);
+    // this.updateElementValue('performanceValue', `${performance}%`);
+    // this.updateElementValue('qualityValue', `${quality}%`);
 
     // Mise à jour des jauges avec throttling
     this.throttledGaugeUpdate(trs, trg);

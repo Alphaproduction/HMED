@@ -947,9 +947,10 @@ app.get('/', (c) => {
         <script src="/static/kpi-fixes.js"></script>
         <script src="/static/aic-report-fixes.js"></script>
         <script src="/static/production-fixes-critical.js"></script>
-        <script src="/static/stable-tools-connector.js"></script>
+        {/* ❌ DÉSACTIVÉ: stable-tools-connector.js (conflit avec kpi-fixes.js) */}
+        {/* <script src="/static/stable-tools-connector.js"></script> */}
         
-        {/* 🔥 v4.1 - AUTO-COPIE + KPI ROBUSTE (sans bus conflictuel) */}
+        {/* 🔥 v4.2 - AUTO-COPIE + KPI ROBUSTE (sans conflits) */}
         <script src="/static/force-auto-copie.js"></script>
       </body>
     </html>
