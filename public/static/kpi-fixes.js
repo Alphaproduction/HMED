@@ -63,7 +63,12 @@ if (typeof ProductionDashboard !== 'undefined') {
       const theoreticalRate = 40; // produits par minute
       const productionMinutes = isBreak ? 30 : 60;
       const expectedProduction = productionMinutes * theoreticalRate;
-      const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
+      
+      // ✅ FIX CRITIQUE: Ne calculer les arrêts QUE si production > 0
+      // Les lignes vides (produced = 0) ne sont PAS des arrêts
+      const downtime = produced > 0 
+        ? Math.max(0, (expectedProduction - produced) / theoreticalRate)
+        : 0;
       
       data.push({
         hour: hour,
@@ -98,7 +103,11 @@ if (typeof ProductionDashboard !== 'undefined') {
       totals.totalCompliant += row.quantity_compliant;
       totals.totalRejected += row.quantity_rejected;
       totals.totalDowntime += row.downtime_minutes;
-      totals.theoreticalTotal += row.theoretical_target;
+      
+      // ✅ FIX CRITIQUE: Compter théorique SEULEMENT pour lignes actives (production > 0)
+      if (row.quantity_produced > 0) {
+        totals.theoreticalTotal += row.theoretical_target;
+      }
     });
     
     // Calculer les pourcentages
@@ -137,15 +146,37 @@ if (typeof ProductionDashboard !== 'undefined') {
   
   // 🔥 CORRECTIF: Mise à jour des afficheurs TRS/TRG
   ProductionDashboard.prototype.updateTRSDisplays = function(totals, data) {
-    const workingHours = data.length;
+    // ✅ FIX CRITIQUE: Compter SEULEMENT les heures avec production > 0
+    const activeHours = data.filter(row => row.quantity_produced > 0).length;
+    const workingHours = activeHours > 0 ? activeHours : data.length; // Fallback si aucune production
+    
+    console.log('📊 === DÉBUT CALCUL TRS/TRG ===');
+    console.log('   Lignes totales:', data.length);
+    console.log('   Heures actives:', activeHours);
+    console.log('   Heures travaillées (pour calcul):', workingHours);
+    console.log('   Total arrêts (min):', totals.totalDowntime);
+    console.log('   Total produit:', totals.totalProduced);
+    console.log('   Total conforme:', totals.totalCompliant);
+    console.log('   Total théorique:', totals.theoreticalTotal);
     
     // Calculer les métriques TRS
-    const availability = workingHours > 0 ? ((workingHours * 60 - totals.totalDowntime) / (workingHours * 60) * 100) : 0;
+    // ✅ FIX: Disponibilité basée sur heures ACTIVES uniquement
+    const availability = activeHours > 0 
+      ? ((activeHours * 60 - totals.totalDowntime) / (activeHours * 60) * 100) 
+      : 0;
     const performance = totals.efficiency;
     const quality = totals.conformityRate;
     
+    console.log('   Disponibilité calculée:', availability.toFixed(2) + '%');
+    console.log('   Performance calculée:', performance.toFixed(2) + '%');
+    console.log('   Qualité calculée:', quality.toFixed(2) + '%');
+    
     const trs = Math.max(0, Math.min(100, (availability * performance * quality) / 10000));
     const trg = trs; // Simplification
+    
+    console.log('   TRS final:', trs.toFixed(1) + '%');
+    console.log('   TRG final:', trg.toFixed(1) + '%');
+    console.log('📊 === FIN CALCUL TRS/TRG ===');
     
     // Mettre à jour les valeurs
     this.updateElementWithAnimation('trsValue', trs.toFixed(1) + '%');
