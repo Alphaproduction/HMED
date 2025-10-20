@@ -196,13 +196,104 @@
    * Synchronisation périodique automatique
    */
   function startAutoSync() {
+    // Sauvegarder toutes les 30 secondes
     setInterval(async () => {
       const dateInput = document.getElementById('productionDate');
       if (dateInput && dateInput.value) {
-        console.log('🔄 Synchronisation automatique...');
+        console.log('🔄 Sauvegarde automatique...');
         await saveToKV();
       }
     }, SYNC_INTERVAL);
+  }
+
+  /**
+   * 🔄 NOUVEAU : Rafraîchir les données depuis le serveur (polling)
+   */
+  function startAutoRefresh() {
+    setInterval(async () => {
+      const dateInput = document.getElementById('productionDate');
+      if (!dateInput || !dateInput.value) return;
+
+      const currentDate = dateInput.value;
+      
+      try {
+        console.log('📥 Rafraîchissement automatique depuis KV...');
+        
+        const response = await fetch(`${KV_API_BASE}/load/${currentDate}`);
+        const result = await response.json();
+
+        if (result.success && result.data && result.data.productionData) {
+          // Vérifier s'il y a des données à mettre à jour
+          if (result.data.productionData.length > 0) {
+            console.log('🔄 Données trouvées, mise à jour du tableau...');
+            
+            // Restaurer les données dans le tableau
+            restoreDataToTable(result.data);
+            
+            showSyncNotification('🔄 Données mises à jour', 'info');
+          }
+        }
+      } catch (error) {
+        console.error('❌ Erreur rafraîchissement:', error);
+      }
+    }, 10000); // Rafraîchir toutes les 10 secondes
+  }
+
+  /**
+   * 🔄 NOUVEAU : Restaurer les données dans le tableau
+   */
+  function restoreDataToTable(data) {
+    if (!data || !data.productionData) return;
+
+    // Restaurer les données de production
+    data.productionData.forEach(row => {
+      // Trouver les inputs correspondants par heure et équipe
+      const tbody = document.getElementById('productionTableBody');
+      if (!tbody) return;
+
+      const rows = tbody.querySelectorAll('tr');
+      rows.forEach(tr => {
+        const hourCell = tr.querySelector('[data-field="hour"]');
+        const teamCell = tr.querySelector('[data-field="team"]');
+        
+        if (hourCell && teamCell) {
+          const rowHour = hourCell.textContent.trim();
+          const rowTeam = parseInt(teamCell.textContent.trim());
+
+          if (rowHour === row.hour && rowTeam === row.team) {
+            // Mettre à jour les inputs de cette ligne
+            const qtyProducedInput = tr.querySelector('[data-field="quantity_produced"]');
+            const qtyCompliantInput = tr.querySelector('[data-field="quantity_compliant"]');
+            const commentInput = tr.querySelector('[data-field="comment"]');
+
+            if (qtyProducedInput && qtyProducedInput.value !== String(row.quantityProduced || 0)) {
+              qtyProducedInput.value = row.quantityProduced || 0;
+            }
+            if (qtyCompliantInput && qtyCompliantInput.value !== String(row.quantityCompliant || 0)) {
+              qtyCompliantInput.value = row.quantityCompliant || 0;
+            }
+            if (commentInput && commentInput.value !== (row.comment || '')) {
+              commentInput.value = row.comment || '';
+            }
+          }
+        }
+      });
+    });
+
+    // Restaurer les rapports de sécurité
+    if (data.securityReports && data.securityReports.length > 0) {
+      window.securityReports = new Map(data.securityReports.map(r => [r.id || Date.now(), r]));
+    }
+
+    // Restaurer les détails de reprise
+    if (data.reworkDetails && data.reworkDetails.length > 0) {
+      window.reworkDetailedData = new Map(data.reworkDetails.map(r => [r.id || Date.now(), r]));
+    }
+
+    // Déclencher la mise à jour du dashboard si disponible
+    if (window.dashboard && typeof window.dashboard.updateKPIs === 'function') {
+      window.dashboard.updateKPIs();
+    }
   }
 
   /**
@@ -242,10 +333,12 @@
       document.addEventListener('DOMContentLoaded', () => {
         interceptProductionChanges();
         startAutoSync();
+        startAutoRefresh(); // ← AJOUT: Démarrer le rafraîchissement automatique
       });
     } else {
       interceptProductionChanges();
       startAutoSync();
+      startAutoRefresh(); // ← AJOUT: Démarrer le rafraîchissement automatique
     }
 
     // Exposer les fonctions globalement
