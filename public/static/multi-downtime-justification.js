@@ -33,19 +33,89 @@
      * Configuration des événements
      */
     setupEventListeners() {
+      console.log('🔧 Configuration des event listeners...');
+      
       // Bouton "Ajouter une cause"
       const addCauseBtn = document.getElementById('addDowntimeCauseBtn');
       if (addCauseBtn) {
-        addCauseBtn.addEventListener('click', () => this.showAddCauseModal());
+        addCauseBtn.addEventListener('click', () => {
+          console.log('🔘 Clic sur Ajouter une cause');
+          this.showAddCauseModal();
+        });
+        console.log('✅ Event listener addDowntimeCauseBtn configuré');
+      } else {
+        console.warn('⚠️ addDowntimeCauseBtn non trouvé');
       }
       
       // Bouton "Valider les justifications"
       const validateBtn = document.getElementById('validateMultiDowntimeBtn');
       if (validateBtn) {
         validateBtn.addEventListener('click', () => this.validateAndSave());
+        console.log('✅ Event listener validateMultiDowntimeBtn configuré');
+      } else {
+        console.warn('⚠️ validateMultiDowntimeBtn non trouvé');
       }
       
-      console.log('✅ Event listeners configurés');
+      // Boutons de fermeture des modales
+      const closeAddCauseBtn = document.getElementById('closeAddCauseModalBtn');
+      if (closeAddCauseBtn) {
+        closeAddCauseBtn.addEventListener('click', () => {
+          document.getElementById('addCauseModal').classList.add('hidden');
+        });
+      }
+      
+      const closeSelectCauseBtn = document.getElementById('closeSelectCauseModalBtn');
+      if (closeSelectCauseBtn) {
+        closeSelectCauseBtn.addEventListener('click', () => {
+          document.getElementById('selectCauseModal').classList.add('hidden');
+        });
+      }
+      
+      const cancelDurationBtn = document.getElementById('cancelDurationBtn');
+      if (cancelDurationBtn) {
+        cancelDurationBtn.addEventListener('click', () => {
+          document.getElementById('durationInputModal').classList.add('hidden');
+        });
+      }
+      
+      const backToEquipmentBtn = document.getElementById('backToEquipmentBtn');
+      if (backToEquipmentBtn) {
+        backToEquipmentBtn.addEventListener('click', () => {
+          document.getElementById('selectCauseModal').classList.add('hidden');
+          this.showAddCauseModal();
+        });
+      }
+      
+      const confirmDurationBtn = document.getElementById('confirmDurationBtn');
+      if (confirmDurationBtn) {
+        confirmDurationBtn.addEventListener('click', () => {
+          const input = document.getElementById('durationInput');
+          const equipment = document.getElementById('durationEquipmentName').textContent;
+          const cause = document.getElementById('durationCauseName').textContent;
+          const duration = parseInt(input.value) || 0;
+          
+          if (duration > 0) {
+            this.addJustification(equipment, cause, duration);
+            document.getElementById('durationInputModal').classList.add('hidden');
+          } else {
+            alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
+          }
+        });
+      }
+      
+      // Bouton fermer modale principale
+      const closeMainBtn = document.getElementById('closeMultiDowntimeBtn');
+      if (closeMainBtn) {
+        closeMainBtn.addEventListener('click', () => {
+          document.getElementById('multiDowntimeJustificationModal').classList.add('hidden');
+          // Réinitialiser les données
+          this.justifications = [];
+          this.currentDowntimeData = null;
+        });
+        console.log('✅ Event listener closeMultiDowntimeBtn configuré');
+      }
+      
+      console.log('✅ Tous les event listeners configurés');
     },
     
     /**
@@ -89,10 +159,17 @@
      * Afficher le modal d'ajout de cause
      */
     showAddCauseModal() {
-      const modal = document.getElementById('addCauseModal');
-      const categoriesContainer = document.getElementById('addCauseCategories');
+      console.log('🔧 Affichage modal ajout cause');
       
-      if (!categoriesContainer) return;
+      const modal = document.getElementById('addCauseModal');
+      const categoriesContainer = document.getElementById('equipmentCategoriesGrid');
+      
+      if (!categoriesContainer) {
+        console.error('❌ equipmentCategoriesGrid non trouvé');
+        return;
+      }
+      
+      console.log('✅ equipmentCategoriesGrid trouvé');
       
       // Récupérer les catégories depuis le dashboard
       const causes = window.dashboard?.getDowntimeCauses() || {};
@@ -136,11 +213,16 @@
      * Afficher le modal des causes spécifiques
      */
     showCausesModal(categoryKey, category) {
-      const modal = document.getElementById('selectCauseModal');
-      const titleEl = document.getElementById('selectCauseModalTitle');
-      const causesContainer = document.getElementById('selectCauseList');
+      console.log('🔧 Affichage modal causes pour', category.name);
       
-      if (!causesContainer) return;
+      const modal = document.getElementById('selectCauseModal');
+      const titleEl = document.getElementById('selectCauseEquipmentName');
+      const causesContainer = document.getElementById('causesList');
+      
+      if (!causesContainer) {
+        console.error('❌ causesList non trouvé');
+        return;
+      }
       
       // Mettre à jour le titre
       if (titleEl) {
@@ -173,6 +255,8 @@
      * Afficher l'input pour la durée
      */
     showDurationInput(equipment, cause) {
+      console.log('🔧 Affichage input durée pour', equipment, cause);
+      
       // Fermer le modal des causes
       const causeModal = document.getElementById('selectCauseModal');
       if (causeModal) {
@@ -181,12 +265,13 @@
       
       // Ouvrir le modal de durée
       const modal = document.getElementById('durationInputModal');
-      const titleEl = document.getElementById('durationModalTitle');
-      const causeTextEl = document.getElementById('durationModalCause');
+      const equipmentEl = document.getElementById('durationEquipmentName');
+      const causeTextEl = document.getElementById('durationCauseName');
       const input = document.getElementById('durationInput');
+      const remainingEl = document.getElementById('remainingToJustify');
       
-      if (titleEl) {
-        titleEl.textContent = equipment;
+      if (equipmentEl) {
+        equipmentEl.textContent = equipment;
       }
       
       if (causeTextEl) {
@@ -198,18 +283,11 @@
         input.focus();
       }
       
-      // Configurer le bouton de validation
-      const validateBtn = document.getElementById('validateDurationBtn');
-      if (validateBtn) {
-        validateBtn.onclick = () => {
-          const duration = parseInt(input.value) || 0;
-          if (duration > 0) {
-            this.addJustification(equipment, cause, duration);
-            modal.classList.add('hidden');
-          } else {
-            alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
-          }
-        };
+      // Afficher le temps restant à justifier
+      if (remainingEl && this.currentDowntimeData) {
+        const totalJustified = this.justifications.reduce((sum, j) => sum + j.duration, 0);
+        const remaining = this.currentDowntimeData.downtime - totalJustified;
+        remainingEl.textContent = `${remaining} min`;
       }
       
       // Afficher le modal
