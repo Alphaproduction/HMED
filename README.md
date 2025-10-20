@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.1.1-blue)
+![Version](https://img.shields.io/badge/version-1.2.0-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-KV_Sync-purple)
@@ -284,6 +284,27 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.2.0 (20 Octobre 2025) - 🔢 Justifications Multiples d'Arrêts
+- ✅ **Système de justifications multiples avec durées**
+  - Permet d'ajouter plusieurs causes pour un seul arrêt
+  - Chaque cause a sa propre durée en minutes
+  - Validation automatique : somme des durées = durée totale d'arrêt
+  - Interface intuitive : ajout/suppression dynamique de causes
+  - Module `multi-downtime-justification.js` (15KB)
+  - 4 modales pour workflow complet :
+    - Modal principale avec résumé des totaux
+    - Modal sélection équipement (21 catégories)
+    - Modal sélection cause (210+ causes)
+    - Modal saisie durée avec validation
+- ✅ **Indicateurs visuels temps réel**
+  - Total à justifier / Justifié / Restant
+  - Codes couleur : vert=complet, rouge=dépassement, orange=insuffisant
+  - Liste des justifications avec boutons de suppression
+- ✅ **Intégration transparente**
+  - Fallback automatique vers ancien système si besoin
+  - Compatible avec synchronisation Cloudflare KV
+  - Sauvegarde dans `window.downtimeJustifications` Map
 
 ### Version 1.1.1 (20 Octobre 2025) - ⚡ Affichage Temps Réel
 - ✅ **Rafraîchissement automatique toutes les 10 secondes**
