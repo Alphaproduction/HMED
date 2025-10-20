@@ -97,6 +97,9 @@ class EmptyFieldsFixer {
         <td>
           ${window.dashboard.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
         </td>
+        <td class="text-center">
+          <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? '1200' : '2400'}</span>
+        </td>
         <td>
           <input type="text" 
                  value="${data.operator_comment || ''}" 
@@ -106,9 +109,14 @@ class EmptyFieldsFixer {
                  placeholder="Commentaire..."
                  ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
         </td>
-        <td class="line-status-cell">
-          <div class="line-status-container" data-hour="${data.hour}" data-team="${data.team_number}">
-            ${window.dashboard.getLineStatusContent(data, downtime)}
+        <td class="text-center">
+          <div class="flex items-center justify-center gap-2">
+            <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
+                    class="save-btn" title="Sauvegarder">
+              <i class="fas fa-save"></i>
+            </button>
+            <span class="ai-brain-container" data-hour="${data.hour}" data-team="${data.team_number}"></span>
+            <span class="save-status text-xs text-gray-500"></span>
           </div>
         </td>
       `;
