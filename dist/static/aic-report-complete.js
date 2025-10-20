@@ -307,7 +307,52 @@
     
     window.reworkDetailedData.set(fieldId, reworkData);
     console.log(`✅ Reprise dynamique sauvegardée: ${fieldId}`, reworkData);
+    
+    // 🔄 MISE À JOUR EN TEMPS RÉEL des statistiques
+    updateReworkStatistics();
   };
+
+  /**
+   * 🔄 NOUVEAU: Mettre à jour les statistiques de reprise en temps réel
+   */
+  function updateReworkStatistics() {
+    // Calculer les totaux depuis window.reworkDetailedData
+    let totalQuantity = 0;
+    let totalReconditioned = 0;
+    let totalNonCompliant = 0;
+    
+    window.reworkDetailedData.forEach(rework => {
+      totalQuantity += rework.quantity || 0;
+      totalReconditioned += rework.reconditioned || 0;
+      totalNonCompliant += rework.nonCompliant || 0;
+    });
+    
+    // Calculer TRQ Final (avec données du tableau principal)
+    const productionData = window.dashboard?.getProductionDataForReport() || [];
+    let totalCompliant = 0;
+    let totalProduced = 0;
+    
+    productionData.forEach(row => {
+      totalCompliant += row.quantityCompliant || 0;
+      totalProduced += row.quantityProduced || 0;
+    });
+    
+    const totalFinalGood = totalCompliant + totalReconditioned - totalNonCompliant;
+    const trqWithRework = totalProduced > 0 ? ((totalFinalGood / totalProduced) * 100).toFixed(1) : 0;
+    
+    // Mettre à jour les éléments HTML
+    const quantityEl = document.getElementById('rework-stat-quantity');
+    const reconditionedEl = document.getElementById('rework-stat-reconditioned');
+    const nonCompliantEl = document.getElementById('rework-stat-noncompliant');
+    const trqFinalEl = document.getElementById('rework-stat-trq');
+    
+    if (quantityEl) quantityEl.textContent = totalQuantity.toLocaleString();
+    if (reconditionedEl) reconditionedEl.textContent = totalReconditioned.toLocaleString();
+    if (nonCompliantEl) nonCompliantEl.textContent = totalNonCompliant.toLocaleString();
+    if (trqFinalEl) trqFinalEl.textContent = trqWithRework + '%';
+    
+    console.log(`📊 Statistiques reprise mises à jour: Qté=${totalQuantity}, Recondit=${totalReconditioned}, NonConf=${totalNonCompliant}, TRQ=${trqWithRework}%`);
+  }
 
   /**
    * Attacher event listeners aux inputs reprise
@@ -321,12 +366,13 @@
       const newInput = input.cloneNode(true);
       input.parentNode.replaceChild(newInput, input);
       
-      newInput.addEventListener('change', function() {
+      // 🔄 Utiliser 'input' pour mise à jour EN TEMPS RÉEL (pendant la frappe)
+      newInput.addEventListener('input', function() {
         const fieldId = this.dataset.fieldId;
         const field = this.dataset.field;
         const value = this.value;
         
-        console.log(`💾 Sauvegarde reprise: ${fieldId} ${field} = ${value}`);
+        console.log(`💾 Sauvegarde reprise temps réel: ${fieldId} ${field} = ${value}`);
         window.saveReworkDetailDynamic(fieldId, field, value);
       });
     });
@@ -686,23 +732,23 @@
             <i class="fas fa-recycle"></i> Détail Reprise & Reconditionnement (Opérateur)
           </h2>
           
-          <!-- Statistiques Reprise -->
+          <!-- Statistiques Reprise (Mise à jour en temps réel) -->
           <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;">
             <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #f59e0b;">
               <div style="font-size: 12px; color: #92400e; margin-bottom: 4px;">🔄 Qté à Reprendre</div>
-              <div style="font-size: 24px; font-weight: bold; color: #d97706;">${kpis.totalReworkQuantity.toLocaleString()}</div>
+              <div id="rework-stat-quantity" style="font-size: 24px; font-weight: bold; color: #d97706;">${kpis.totalReworkQuantity.toLocaleString()}</div>
             </div>
             <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #10b981;">
               <div style="font-size: 12px; color: #065f46; margin-bottom: 4px;">✅ Reconditionné</div>
-              <div style="font-size: 24px; font-weight: bold; color: #10b981;">${kpis.totalReworkReconditioned.toLocaleString()}</div>
+              <div id="rework-stat-reconditioned" style="font-size: 24px; font-weight: bold; color: #10b981;">${kpis.totalReworkReconditioned.toLocaleString()}</div>
             </div>
             <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #dc2626;">
               <div style="font-size: 12px; color: #991b1b; margin-bottom: 4px;">❌ Non Conforme</div>
-              <div style="font-size: 24px; font-weight: bold; color: #dc2626;">${kpis.totalReworkNonCompliant.toLocaleString()}</div>
+              <div id="rework-stat-noncompliant" style="font-size: 24px; font-weight: bold; color: #dc2626;">${kpis.totalReworkNonCompliant.toLocaleString()}</div>
             </div>
             <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #4f46e5;">
               <div style="font-size: 12px; color: #3730a3; margin-bottom: 4px;">💯 TRQ Final</div>
-              <div style="font-size: 24px; font-weight: bold; color: #4f46e5;">${kpis.trqWithRework}%</div>
+              <div id="rework-stat-trq" style="font-size: 24px; font-weight: bold; color: #4f46e5;">${kpis.trqWithRework}%</div>
             </div>
           </div>
 
