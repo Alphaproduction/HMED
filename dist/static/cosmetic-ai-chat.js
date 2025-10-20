@@ -296,6 +296,41 @@ class CosmeticAIChat {
       problemType = 'capteur';
       equipmentName = 'capteur';
     }
+    // NOUVELLES CATÉGORIES MES
+    else if (lowerMessage.includes('début') || lowerMessage.includes('démarrage') || lowerMessage.includes('prise de poste')) {
+      problemType = 'debut_poste';
+      equipmentName = 'début de poste';
+    } else if (lowerMessage.includes('fin de') || lowerMessage.includes('arrêt programmé') || lowerMessage.includes('fin poste')) {
+      problemType = 'fin_poste';
+      equipmentName = 'fin de poste';
+    } else if (lowerMessage.includes('pause') || lowerMessage.includes('déjeuner') || lowerMessage.includes('casse-croûte')) {
+      problemType = 'pause';
+      equipmentName = 'pause';
+    } else if (lowerMessage.includes('changement') || lowerMessage.includes('série') || lowerMessage.includes('format')) {
+      problemType = 'changement';
+      equipmentName = 'changement série/format';
+    } else if (lowerMessage.includes('maintenance') || lowerMessage.includes('préventive') || lowerMessage.includes('entretien')) {
+      problemType = 'maintenance';
+      equipmentName = 'maintenance';
+    } else if (lowerMessage.includes('qualité') || lowerMessage.includes('contrôle') || lowerMessage.includes('prélèvement')) {
+      problemType = 'qualite';
+      equipmentName = 'contrôle qualité';
+    } else if (lowerMessage.includes('matière') || lowerMessage.includes('stock') || lowerMessage.includes('rupture')) {
+      problemType = 'matiere';
+      equipmentName = 'matières/approvisionnement';
+    } else if (lowerMessage.includes('cellofaneuse') || lowerMessage.includes('film')) {
+      problemType = 'cellofaneuse';
+      equipmentName = 'cellofaneuse';
+    } else if (lowerMessage.includes('scotcheuse') || lowerMessage.includes('scotch') || lowerMessage.includes('adhésif')) {
+      problemType = 'scotcheuse';
+      equipmentName = 'scotcheuse';
+    } else if (lowerMessage.includes('chargeur') || lowerMessage.includes('tubes vides') || lowerMessage.includes('alimentation tube')) {
+      problemType = 'chargeur';
+      equipmentName = 'chargeur tubes';
+    } else if (lowerMessage.includes('trieuse') || lowerMessage.includes('balance') || lowerMessage.includes('pesage')) {
+      problemType = 'trieuse';
+      equipmentName = 'trieuse pondérale';
+    }
     
     // Analyse du contexte actuel
     if (context.hasDowntime) {
@@ -448,6 +483,160 @@ class CosmeticAIChat {
           solutions.push("• La LED doit changer d'état (ON/OFF)");
           solutions.push("• Vérifier le signal sur l'automate (entrée TOR)");
           solutions.push("• Si pas de réaction: Capteur défaillant → Remplacement");
+          break;
+
+        // NOUVELLES CATÉGORIES MES
+        case 'debut_poste':
+          solutions.push("**PROCÉDURE DÉBUT DE POSTE:**");
+          solutions.push("✓ Briefing sécurité (5-10min)");
+          solutions.push("✓ Lecture consignes production du jour");
+          solutions.push("✓ Vérification Check-list démarrage");
+          solutions.push("✓ Contrôle visuel état ligne");
+          solutions.push("✓ Test fonctionnement machines\n");
+          
+          solutions.push("**DURÉE NORMALE:** 15-20 minutes");
+          solutions.push("⚠️ Si > 30min: Signaler au superviseur");
+          break;
+
+        case 'fin_poste':
+          solutions.push("**PROCÉDURE FIN DE POSTE:**");
+          solutions.push("✓ Arrêt programmé machines");
+          solutions.push("✓ Nettoyage poste de travail (10-15min)");
+          solutions.push("✓ Rangement outils et consommables");
+          solutions.push("✓ Remplissage rapport production");
+          solutions.push("✓ Transmission consignes équipe suivante\n");
+          
+          solutions.push("**DURÉE NORMALE:** 20-30 minutes");
+          solutions.push("📝 Bien documenter état ligne pour équipe suivante");
+          break;
+
+        case 'pause':
+          solutions.push("**PAUSES RÉGLEMENTAIRES:**");
+          solutions.push("• Pause déjeuner: 30-60min (selon horaire)");
+          solutions.push("• Pause matin/après-midi: 10-15min");
+          solutions.push("• Rotation opérateurs multi-postes\n");
+          
+          solutions.push("⚠️ **AVANT PAUSE:**");
+          solutions.push("✓ Arrêter machines en sécurité");
+          solutions.push("✓ Couvrir produits en-cours");
+          solutions.push("✓ Fermer flux matières");
+          break;
+
+        case 'changement':
+          solutions.push("**CHANGEMENT SÉRIE/FORMAT:**");
+          solutions.push("**1. PRÉPARATION (5-10min):**");
+          solutions.push("• Préparer nouveau matériel (tubes, étuis, étiquettes)");
+          solutions.push("• Vérifier OF et spécifications");
+          solutions.push("• Sortir outillages spécifiques\n");
+          
+          solutions.push("**2. CHANGEMENT (15-30min):**");
+          solutions.push("• Vidange ligne si changement produit");
+          solutions.push("• Réglage hauteur/format machines");
+          solutions.push("• Chargement nouveaux consommables");
+          solutions.push("• Ajustement paramètres (poids, cadence)\n");
+          
+          solutions.push("**3. VALIDATION (10-15min):**");
+          solutions.push("• Test 1ère pièce bonne");
+          solutions.push("• Contrôle qualité démarrage");
+          solutions.push("• Validation superviseur si requis");
+          break;
+
+        case 'maintenance':
+          solutions.push("**MAINTENANCE PRÉVENTIVE:**");
+          solutions.push("✓ Maintenance programmée hebdomadaire");
+          solutions.push("✓ Graissage/lubrification machines");
+          solutions.push("✓ Contrôle sécurité périodique");
+          solutions.push("✓ Remplacement pièces d'usure");
+          solutions.push("✓ Calibrage balances\n");
+          
+          solutions.push("**DURÉE:** Selon planning (30-120min)");
+          solutions.push("📋 Toujours planifié à l'avance");
+          break;
+
+        case 'qualite':
+          solutions.push("**CONTRÔLE QUALITÉ:**");
+          solutions.push("**TYPES DE CONTRÔLES:**");
+          solutions.push("• Prélèvement échantillons labo (5-10min)");
+          solutions.push("• Contrôle poids (balance trieuse)");
+          solutions.push("• Contrôle visuel aspect produit");
+          solutions.push("• Vérification étiquetage/codage");
+          solutions.push("• Test étanchéité bouchons\n");
+          
+          solutions.push("**FRÉQUENCE:** Toutes les heures minimum");
+          solutions.push("📝 Enregistrer tous les résultats (BPF)");
+          break;
+
+        case 'matiere':
+          solutions.push("**MATIÈRES ET APPROVISIONNEMENTS:**");
+          solutions.push("**SI RUPTURE STOCK:**");
+          solutions.push("• Vérifier stock réel vs informatique");
+          solutions.push("• Contacter magasinier urgence: Poste 1234");
+          solutions.push("• Prévoir approvisionnement avant rupture");
+          solutions.push("• Utiliser stock tampon si disponible\n");
+          
+          solutions.push("**PROBLÈME MATIÈRE 1ÈRE:**");
+          solutions.push("• Viscosité anormale → Contrôler T°C produit");
+          solutions.push("• Crème figée → Réchauffer cuve (bain-marie)");
+          solutions.push("• Contamination → Isoler lot + Qualité");
+          break;
+
+        case 'cellofaneuse':
+          solutions.push("**CELLOFANEUSE - DÉPANNAGE:**");
+          solutions.push("**1. FILM CASSÉ:**");
+          solutions.push("✓ Retirer film endommagé");
+          solutions.push("✓ Nettoyer rouleaux");
+          solutions.push("✓ Enfiler nouveau film selon schéma");
+          solutions.push("✓ Régler tension film (molette)\n");
+          
+          solutions.push("**2. SOUDURE DÉFAILLANTE:**");
+          solutions.push("→ Vérifier T°C soudage (afficheur)");
+          solutions.push("→ Nettoyer lame soudure");
+          solutions.push("→ Ajuster pression soudage");
+          solutions.push("→ Tester sur 5 échantillons");
+          break;
+
+        case 'scotcheuse':
+          solutions.push("**SCOTCHEUSE - DÉPANNAGE:**");
+          solutions.push("**CHANGEMENT BOBINE:**");
+          solutions.push("1. Retirer bobine vide");
+          solutions.push("2. Installer nouvelle bobine");
+          solutions.push("3. Enfiler selon guide");
+          solutions.push("4. Régler tension (molette)");
+          solutions.push("5. Tester adhésion sur carton\n");
+          
+          solutions.push("**PROBLÈMES COURANTS:**");
+          solutions.push("• Scotch pas collé → Augmenter pression");
+          solutions.push("• Coupe irrégulière → Changer lame");
+          solutions.push("• Bourrage → Nettoyer rouleaux");
+          break;
+
+        case 'chargeur':
+          solutions.push("**CHARGEUR TUBES - DÉPANNAGE:**");
+          solutions.push("**1. BOURRAGE:**");
+          solutions.push("✓ Arrêter bol vibrant");
+          solutions.push("✓ Retirer tubes coincés");
+          solutions.push("✓ Vérifier orientation tubes");
+          solutions.push("✓ Contrôler rail guidage\n");
+          
+          solutions.push("**2. TUBES MAL ORIENTÉS:**");
+          solutions.push("→ Vérifier système de tri");
+          solutions.push("→ Ajuster guide d'orientation");
+          solutions.push("→ Contrôler qualité tubes (déformés?)");
+          break;
+
+        case 'trieuse':
+          solutions.push("**TRIEUSE PONDÉRALE - DÉPANNAGE:**");
+          solutions.push("**1. BALANCE DÉRÉGLÉE:**");
+          solutions.push("✓ Calibrer balance (poids étalon)");
+          solutions.push("✓ Nettoyer plateau de pesage");
+          solutions.push("✓ Vérifier stabilité (vibrations)");
+          solutions.push("✓ Ajuster seuils tolérance\n");
+          
+          solutions.push("**2. POIDS HORS TOLÉRANCE:**");
+          solutions.push("→ Vérifier remplissage (buses)");
+          solutions.push("→ Contrôler viscosité produit");
+          solutions.push("→ Ajuster débit pompe");
+          solutions.push("→ Refaire test 10 tubes");
           break;
       }
       

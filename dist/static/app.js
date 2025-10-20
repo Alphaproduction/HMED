@@ -4859,6 +4859,125 @@ class ProductionDashboard {
   // 🏭 BASE DE DONNÉES DES CAUSES D'ARRÊTS COSMÉTIQUES
   getDowntimeCauses() {
     return {
+      // 🕐 ARRÊTS PLANIFIÉS - ORGANISATION POSTE
+      "debut_poste": {
+        name: "Début de Poste",
+        icon: "fas fa-clock",
+        causes: [
+          "Prise de poste équipe (15min standard)",
+          "Briefing sécurité quotidien",
+          "Lecture consignes de production",
+          "Vérification check-list démarrage",
+          "Contrôle état ligne production",
+          "Test fonctionnement équipements",
+          "Mise en chauffe machines",
+          "Attente instructions superviseur",
+          "Retard arrivée opérateur",
+          "Formation nouvel opérateur"
+        ]
+      },
+      "fin_poste": {
+        name: "Fin de Poste",
+        icon: "fas fa-power-off",
+        causes: [
+          "Arrêt programmé fin de poste",
+          "Nettoyage ligne production",
+          "Rangement poste de travail",
+          "Remplissage rapport production",
+          "Transmission consignes équipe suivante",
+          "Comptage stocks en-cours",
+          "Évacuation déchets production",
+          "Mise en sécurité équipements",
+          "Contrôle qualité fin de lot",
+          "Débriefing équipe"
+        ]
+      },
+      "pause_reglementaire": {
+        name: "Pauses Réglementaires",
+        icon: "fas fa-coffee",
+        causes: [
+          "Pause déjeuner (30-60min)",
+          "Pause matin équipe (10-15min)",
+          "Pause après-midi équipe (10-15min)",
+          "Pause casse-croûte nuit",
+          "Rotation opérateurs multi-postes",
+          "Relève opérateur individuelle",
+          "Pause technique obligatoire",
+          "Réunion flash équipe",
+          "Point qualité hebdomadaire",
+          "Brief sécurité mensuel"
+        ]
+      },
+      
+      // 🔄 CHANGEMENTS ET RÉGLAGES
+      "changement_serie": {
+        name: "Changement de Série/Format",
+        icon: "fas fa-exchange-alt",
+        causes: [
+          "Changement format tubes (30ml → 50ml → 100ml)",
+          "Changement type de crème/formule",
+          "Changement couleur tube",
+          "Changement design étiquette",
+          "Changement OF (ordre fabrication)",
+          "Changement lot de production",
+          "Réglage hauteur remplissage",
+          "Ajustement paramètres machines",
+          "Changement outillage spécifique",
+          "Validation 1ère pièce bonne"
+        ]
+      },
+      "changement_materiel": {
+        name: "Changement Matériel/Consommables",
+        icon: "fas fa-boxes",
+        causes: [
+          "Changement bobine étuis carton",
+          "Changement bobine film cellophane",
+          "Changement bobine scotch cartons",
+          "Chargement nouveau stock tubes vides",
+          "Changement bouchons/capsules",
+          "Réapprovisionnement étiquettes",
+          "Changement cartouches jet d'encre",
+          "Remplacement film étirable palettes",
+          "Changement papier imprimante",
+          "Approvisionnement cartons groupage"
+        ]
+      },
+      
+      // 🔧 MAINTENANCE ET RÉGLAGES
+      "maintenance_preventive": {
+        name: "Maintenance Préventive",
+        icon: "fas fa-wrench",
+        causes: [
+          "Maintenance programmée hebdomadaire",
+          "Graissage machines planifié",
+          "Contrôle sécurité périodique",
+          "Remplacement pièces d'usure",
+          "Nettoyage approfondi ligne",
+          "Calibrage balances trieuses",
+          "Vérification alignements",
+          "Test capteurs et détecteurs",
+          "Contrôle pneumatique général",
+          "Maintenance système informatique"
+        ]
+      },
+      "reglage_ligne": {
+        name: "Réglages Ligne",
+        icon: "fas fa-sliders-h",
+        causes: [
+          "Réglage cadence production",
+          "Réglage pression remplissage",
+          "Réglage température soudure",
+          "Réglage guides convoyeurs",
+          "Réglage hauteur buses",
+          "Centrage bandes transporteuses",
+          "Réglage tension films",
+          "Synchronisation machines",
+          "Réglage capteurs détection",
+          "Optimisation vitesse ligne"
+        ]
+      },
+      
+      // 🏭 MACHINES SPÉCIFIQUES TUBES CRÈME
       "presse_fut": {
         name: "Presse Fût/Disque/Pompe",
         icon: "fas fa-compress-arrows-alt",
@@ -4987,20 +5106,123 @@ class ProductionDashboard {
           "Pression application insuffisante"
         ]
       },
+      // 🎯 QUALITÉ ET CONTRÔLES
+      "controle_qualite": {
+        name: "Contrôle Qualité",
+        icon: "fas fa-check-circle",
+        causes: [
+          "Prélèvement échantillons laboratoire",
+          "Contrôle poids tubes remplis",
+          "Contrôle visuel aspect produit",
+          "Contrôle étanchéité bouchons",
+          "Contrôle impression dates/lots",
+          "Contrôle conformité étiquetage",
+          "Contrôle qualité emballages",
+          "Inspection dimensionnelle tubes",
+          "Test résistance mécanique",
+          "Validation conformité BPF"
+        ]
+      },
+      "non_conformite": {
+        name: "Non-Conformité Produit",
+        icon: "fas fa-times-circle",
+        causes: [
+          "Tubes sous-dosés détectés",
+          "Tubes sur-dosés détectés",
+          "Aspect visuel non conforme",
+          "Bulles d'air dans produit",
+          "Couleur produit hors spécification",
+          "Viscosité anormale crème",
+          "Bouchons mal sertis",
+          "Étiquettes mal positionnées",
+          "Impression illisible/bavée",
+          "Lot refusé par qualité"
+        ]
+      },
+      
+      // 📦 MATIÈRES ET APPROVISIONNEMENTS
+      "matiere_premiere": {
+        name: "Matières Premières",
+        icon: "fas fa-flask",
+        causes: [
+          "Rupture stock crème/formule",
+          "Attente livraison matière première",
+          "Changement cuve de crème",
+          "Problème viscosité produit",
+          "Température crème inadéquate",
+          "Crème figée/cristallisée",
+          "Séparation phase produit",
+          "Contamination détectée lot",
+          "Erreur formulation produit",
+          "Attente validation lot MP"
+        ]
+      },
+      "conditionnement": {
+        name: "Consommables Conditionnement",
+        icon: "fas fa-box",
+        causes: [
+          "Rupture stock tubes vides",
+          "Rupture stock bouchons",
+          "Rupture stock étuis carton",
+          "Rupture stock film cellophane",
+          "Rupture stock étiquettes",
+          "Défaut tubes vides fournisseur",
+          "Étuis carton mal formés",
+          "Film défectueux/déchiré",
+          "Adhésif étiquettes défaillant",
+          "Cartons groupage indisponibles"
+        ]
+      },
+      
+      // ⚡ INCIDENTS ET URGENCES
+      "incident_technique": {
+        name: "Incident Technique",
+        icon: "fas fa-exclamation-triangle",
+        causes: [
+          "Coupure électrique générale",
+          "Coupure air comprimé",
+          "Arrêt d'urgence activé",
+          "Court-circuit électrique",
+          "Fuite importante eau/produit",
+          "Surchauffe moteur critique",
+          "Rupture courroie/chaîne",
+          "Défaillance automate/PLC",
+          "Panne système informatique",
+          "Alarme sécurité déclenchée"
+        ]
+      },
+      "securite_hygiene": {
+        name: "Sécurité/Hygiène",
+        icon: "fas fa-shield-alt",
+        causes: [
+          "Accident personnel - arrêt ligne",
+          "Intervention secours/pompiers",
+          "Évacuation sécurité bâtiment",
+          "Nettoyage déversement produit",
+          "Désinfection zone contamination",
+          "Alerte hygiène BPF critique",
+          "Contrôle inspection travail",
+          "Audit sécurité en cours",
+          "Formation sécurité obligatoire",
+          "Exercice évacuation incendie"
+        ]
+      },
+      
+      // 🔧 AUTRES ARRÊTS
       "general": {
-        name: "Général/Autres",
+        name: "Général/Divers",
         icon: "fas fa-tools",
         causes: [
-          "Coupure électrique/tension",
-          "Arrêt d'urgence activé",
-          "Intervention maintenance préventive",
-          "Changement de série/format",
-          "Nettoyage ligne obligatoire",
-          "Contrôle qualité/prélèvement",
-          "Formation opérateur nouvelle équipe",
-          "Attente matière première",
-          "Problème environnement (T°, hygrométrie)",
-          "Intervention sécurité/audit"
+          "Réunion production urgente",
+          "Visite client/audit externe",
+          "Problème environnement (T°/humidité)",
+          "Attente validation technique",
+          "Test nouveau process/machine",
+          "Formation opérateur spécifique",
+          "Mise à jour logiciel/programme",
+          "Intervention fournisseur équipement",
+          "Arrêt commercial (commande)",
+          "Autre (à préciser commentaire)"
         ]
       }
     };
