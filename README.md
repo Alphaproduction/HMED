@@ -24,12 +24,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
+**Déploiement Direct :** https://8498f4e9.ch09.pages.dev  
 **Sandbox Dev :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
 
-### Backup (Version 1.0.2 - 20 Octobre 2025)
-**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-v1.0.2-20oct2025.tar.gz  
-**Taille :** 8.26 MB  
-**Inclut :** Corrections temps d'arrêt + mise à jour temps réel statistiques reprise
+### 💾 Backup (Version 1.1.0 - 20 Octobre 2025)
+**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-v1.1.0-multipc-20oct2025.tar.gz  
+**Taille :** 8.33 MB  
+**Inclut :** Synchronisation Cloudflare KV pour données multi-PC + corrections v1.0.2
+
+### 📦 Backups Précédents
+- **v1.0.2** (20 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.0.2-20oct2025.tar.gz (8.26 MB)
 
 ---
 
@@ -39,7 +43,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - Saisie données par heure et équipe
 - Colonnes : Heure, Équipe, Qté Produite, Qté Conforme, Rebuts, Arrêts, Objectif, Commentaires, Actions
 - Cases horaires dynamiques avec statut visuel
-- Auto-sauvegarde toutes les 200ms
+- **🔄 Auto-sync Cloudflare KV** (sauvegarde 2s après modification, sync 30s)
+- **☁️ Données accessibles depuis n'importe quel PC**
 - Filtres équipe et date
 
 ### 📈 KPIs Dynamiques
@@ -279,6 +284,22 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.1.0 (20 Octobre 2025) - 🔄 Synchronisation Multi-PC
+- ✅ **Cloudflare KV Storage pour données synchronisées**
+  - Données accessibles depuis n'importe quel PC
+  - Auto-sauvegarde 2 secondes après modification
+  - Synchronisation automatique toutes les 30 secondes
+  - Plus besoin de localStorage - données dans le cloud
+  - API REST : `/api/kv/save-all`, `/api/kv/load/:date`
+  - Module `kv-sync.js` pour gestion automatique
+- ✅ **Notification visuelle de synchronisation**
+  - Badge "✅ Données sauvegardées" en temps réel
+  - Feedback instantané pour l'opérateur
+- ✅ **Persistance garantie entre sessions**
+  - Les données ne se perdent jamais
+  - Accessibles depuis n'importe quel appareil
+  - Historique conservé 90 jours dans Cloudflare KV
 
 ### Version 1.0 (Janvier 2025)
 - ✅ 21 catégories MES complètes
