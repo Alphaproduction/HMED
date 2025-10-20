@@ -1279,10 +1279,6 @@ class ProductionDashboard {
     // Appliquer classe de performance à la ligne
     row.className = performanceClass;
     
-    // Récupérer quantité reprise si existe
-    const reworkKey = `${data.hour}_${data.team_number}`;
-    const reworkQuantity = window.reworkData?.get(reworkKey) || data.rework_quantity || 0;
-    
     row.innerHTML = `
       <td class="modern-hour-cell">${dynamicHourCell}</td>
       <td>
@@ -1313,17 +1309,6 @@ class ProductionDashboard {
       </td>
       <td>
         <span class="modern-rejects">${rejects}</span>
-      </td>
-      <td class="rework-column" style="display: ${window.showReworkColumn ? 'table-cell' : 'none'};">
-        <input type="number" 
-               value="${reworkQuantity}" 
-               min="0" 
-               class="rework-input"
-               data-hour="${data.hour}"
-               data-team="${data.team_number}"
-               placeholder="0"
-               onchange="saveReworkQuantity('${data.hour}', ${data.team_number}, this.value)"
-               style="background-color: #fef3c7; border: 2px solid #f59e0b; border-radius: 6px; padding: 6px; width: 100%; text-align: center; font-weight: 600;">
       </td>
       <td>
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}

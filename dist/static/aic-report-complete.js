@@ -1,6 +1,6 @@
 // ====================================================================
-// SYSTÈME RAPPORT AIC COMPLET + COLONNE REPRISE INTELLIGENTE
-// Date: 2025-10-20
+// SYSTÈME RAPPORT AIC COMPLET + COLONNE REPRISE DANS RAPPORT
+// Date: 2025-10-20 - Version Corrigée
 // ====================================================================
 
 // Extension du ProductionDashboard pour gérer AIC et Reprise
@@ -8,28 +8,46 @@
   'use strict';
 
   // ====================================================================
-  // PARTIE 1: COLONNE REPRISE OPTIONNELLE
+  // PARTIE 1: DONNÉES REPRISE (DANS RAPPORT AIC UNIQUEMENT)
   // ====================================================================
   
-  // Variable globale pour l'état de la colonne reprise
-  window.showReworkColumn = localStorage.getItem('showReworkColumn') === 'true' || false;
+  // Variable globale pour l'état de la colonne reprise DANS LE RAPPORT
+  window.showReworkInReport = localStorage.getItem('showReworkInReport') === 'true' || false;
   
   // Données reprise stockées en mémoire
   window.reworkData = new Map(); // Map(hour_team -> quantité)
 
   /**
-   * Toggle affichage colonne Reprise
+   * Toggle affichage colonne Reprise DANS LE RAPPORT AIC
    */
-  window.toggleReworkColumn = function() {
-    window.showReworkColumn = !window.showReworkColumn;
-    localStorage.setItem('showReworkColumn', window.showReworkColumn);
+  window.toggleReworkInReport = function() {
+    window.showReworkInReport = !window.showReworkInReport;
+    localStorage.setItem('showReworkInReport', window.showReworkInReport);
     
-    // Mettre à jour l'icône du bouton
-    const toggleBtn = document.getElementById('toggleReworkBtn');
+    // Régénérer le rapport avec/sans colonne reprise
+    if (window.dashboard) {
+      const reportContent = window.dashboard.generateReportContent();
+      document.getElementById('reportContent').innerHTML = reportContent;
+      
+      // Réattacher les event listeners après régénération
+      attachReworkInputListeners();
+    }
+    
+    // Mettre à jour le bouton toggle dans le modal
+    updateToggleButton();
+    
+    console.log('🔄 Colonne Reprise dans rapport:', window.showReworkInReport ? 'VISIBLE' : 'MASQUÉE');
+  };
+
+  /**
+   * Mettre à jour l'apparence du bouton toggle
+   */
+  function updateToggleButton() {
+    const toggleBtn = document.getElementById('toggleReworkInReportBtn');
     if (toggleBtn) {
       const icon = toggleBtn.querySelector('i');
       const text = toggleBtn.querySelector('.btn-text');
-      if (window.showReworkColumn) {
+      if (window.showReworkInReport) {
         icon.className = 'fas fa-toggle-on';
         text.textContent = 'Masquer Reprise';
         toggleBtn.classList.remove('bg-gray-500', 'hover:bg-gray-600');
@@ -41,48 +59,22 @@
         toggleBtn.classList.add('bg-gray-500', 'hover:bg-gray-600');
       }
     }
-    
-    // Afficher/masquer header colonne
-    const headerCol = document.getElementById('reworkColumnHeader');
-    if (headerCol) {
-      headerCol.style.display = window.showReworkColumn ? 'table-cell' : 'none';
-    }
-    
-    // Afficher/masquer toutes les cellules reprise
-    const reworkCells = document.querySelectorAll('.rework-column');
-    reworkCells.forEach(cell => {
-      cell.style.display = window.showReworkColumn ? 'table-cell' : 'none';
-    });
-    
-    console.log('🔄 Colonne Reprise:', window.showReworkColumn ? 'VISIBLE' : 'MASQUÉE');
-  };
-  
+  }
+
   /**
-   * Initialiser état colonne reprise au chargement
+   * Attacher event listeners aux inputs reprise du rapport
    */
-  window.addEventListener('DOMContentLoaded', function() {
-    // Restaurer l'état depuis localStorage
-    window.showReworkColumn = localStorage.getItem('showReworkColumn') === 'true';
-    
-    // Mettre à jour le bouton
-    const toggleBtn = document.getElementById('toggleReworkBtn');
-    if (toggleBtn && window.showReworkColumn) {
-      const icon = toggleBtn.querySelector('i');
-      const text = toggleBtn.querySelector('.btn-text');
-      icon.className = 'fas fa-toggle-on';
-      text.textContent = 'Masquer Reprise';
-      toggleBtn.classList.remove('bg-gray-500', 'hover:bg-gray-600');
-      toggleBtn.classList.add('bg-green-500', 'hover:bg-green-600');
-    }
-    
-    // Appliquer visibilité initiale
-    const headerCol = document.getElementById('reworkColumnHeader');
-    if (headerCol) {
-      headerCol.style.display = window.showReworkColumn ? 'table-cell' : 'none';
-    }
-    
-    console.log('✅ État initial colonne Reprise:', window.showReworkColumn ? 'VISIBLE' : 'MASQUÉE');
-  });
+  function attachReworkInputListeners() {
+    const reworkInputs = document.querySelectorAll('.report-rework-input');
+    reworkInputs.forEach(input => {
+      input.addEventListener('change', function() {
+        const hour = this.dataset.hour;
+        const team = this.dataset.team;
+        const quantity = parseInt(this.value) || 0;
+        saveReworkQuantity(hour, team, quantity);
+      });
+    });
+  }
 
   /**
    * Sauvegarder quantité reprise
@@ -108,14 +100,16 @@
       
       if (response.ok) {
         console.log('✅ Reprise sauvegardée en DB');
+        
+        // Régénérer le rapport pour mettre à jour les KPIs
+        if (window.dashboard) {
+          const reportContent = window.dashboard.generateReportContent();
+          document.getElementById('reportContent').innerHTML = reportContent;
+          attachReworkInputListeners();
+        }
       }
     } catch (error) {
       console.error('❌ Erreur sauvegarde reprise:', error);
-    }
-    
-    // Recalculer KPIs
-    if (window.dashboard) {
-      window.dashboard.updateGlobalStatus();
     }
   };
 
@@ -134,8 +128,11 @@
     
     const rows = table.querySelectorAll('tr');
     rows.forEach(row => {
-      const hour = row.querySelector('[data-field="quantity_produced"]')?.dataset.id?.split('_')[0];
-      const team = parseInt(row.dataset.team);
+      const hourInput = row.querySelector('[data-field="quantity_produced"]');
+      if (!hourInput) return;
+      
+      const hour = hourInput.dataset.id?.split('_')[0] || row.dataset.hour;
+      const team = parseInt(row.dataset.team) || 1;
       
       const quantityProduced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
       const quantityCompliant = parseInt(row.querySelector('[data-field="quantity_compliant"]')?.value) || 0;
@@ -146,12 +143,12 @@
       const downtimeSpan = row.querySelector('.modern-downtime');
       const downtime = downtimeSpan ? parseInt(downtimeSpan.textContent.replace(' min', '')) || 0 : 0;
       
-      // Récupérer reprise si colonne visible
+      // Récupérer reprise si existe
       const reworkKey = `${hour}_${team}`;
       const reworkQuantity = window.reworkData.get(reworkKey) || 0;
       
       // Récupérer justification arrêt
-      const justification = window.dashboard?.justifiedDowntimes?.get(reworkKey);
+      const justification = this.justifiedDowntimes?.get(reworkKey);
       
       data.push({
         hour,
@@ -251,6 +248,14 @@
     const html = `
       <div class="report-container" style="font-family: Arial, sans-serif; color: #1f2937;">
         
+        <!-- BOUTON TOGGLE REPRISE EN HAUT DU RAPPORT -->
+        <div style="margin-bottom: 20px; text-align: right;">
+          <button id="toggleReworkInReportBtn" onclick="toggleReworkInReport()" style="background: ${window.showReworkInReport ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)'}; color: white; padding: 12px 24px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: all 0.3s;">
+            <i class="fas ${window.showReworkInReport ? 'fa-toggle-on' : 'fa-toggle-off'}" style="margin-right: 8px;"></i>
+            <span class="btn-text">${window.showReworkInReport ? 'Masquer Reprise' : 'Afficher Reprise'}</span>
+          </button>
+        </div>
+
         <!-- EN-TÊTE RAPPORT -->
         <div class="report-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 24px; border-radius: 12px; margin-bottom: 24px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -308,7 +313,7 @@
             <div class="kpi-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
               <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">✅ TRQ - Rendement Qualité</div>
               <div style="font-size: 36px; font-weight: bold;">${kpis.trq}%</div>
-              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">${window.showReworkColumn ? `Avec reprise: ${kpis.trqWithRework}%` : 'Conformité production'}</div>
+              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">${window.showReworkInReport && kpis.totalRework > 0 ? `Avec reprise: ${kpis.trqWithRework}%` : 'Conformité production'}</div>
             </div>
           </div>
         </div>
@@ -319,7 +324,7 @@
             <i class="fas fa-calculator"></i>
             Statistiques de Production
           </h2>
-          <div style="display: grid; grid-template-columns: repeat(${window.showReworkColumn ? '3' : '2'}, 1fr); gap: 16px;">
+          <div style="display: grid; grid-template-columns: repeat(${window.showReworkInReport ? '3' : '2'}, 1fr); gap: 16px;">
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
               <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🎯 Objectif Total</div>
               <div style="font-size: 28px; font-weight: bold; color: #1f2937;">${kpis.totalObjective.toLocaleString()}</div>
@@ -335,7 +340,7 @@
               <div style="font-size: 28px; font-weight: bold; color: #10b981;">${kpis.totalCompliant.toLocaleString()}</div>
               <div style="font-size: 12px; color: #9ca3af; margin-top: 4px;">${kpis.trq}% de conformité</div>
             </div>
-            ${window.showReworkColumn ? `
+            ${window.showReworkInReport ? `
             <div style="text-align: center; padding: 16px; background: #fef3c7; border-radius: 8px;">
               <div style="font-size: 14px; color: #92400e; margin-bottom: 8px;">🔄 Quantité en Reprise</div>
               <div style="font-size: 28px; font-weight: bold; color: #d97706;">${kpis.totalRework.toLocaleString()}</div>
@@ -345,7 +350,7 @@
             <div style="text-align: center; padding: 16px; background: #fee2e2; border-radius: 8px;">
               <div style="font-size: 14px; color: #991b1b; margin-bottom: 8px;">❌ Rebuts</div>
               <div style="font-size: 28px; font-weight: bold; color: #dc2626;">${kpis.totalRejects.toLocaleString()}</div>
-              <div style="font-size: 12px; color: #991b1b; margin-top: 4px;">${((kpis.totalRejects / kpis.totalProduced) * 100).toFixed(1)}% de perte</div>
+              <div style="font-size: 12px; color: #991b1b; margin-top: 4px;">${kpis.totalProduced > 0 ? ((kpis.totalRejects / kpis.totalProduced) * 100).toFixed(1) : 0}% de perte</div>
             </div>
             <div style="text-align: center; padding: 16px; background: #fef3c7; border-radius: 8px;">
               <div style="font-size: 14px; color: #92400e; margin-bottom: 8px;">⏸️ Temps d'Arrêt Total</div>
@@ -369,7 +374,7 @@
                 <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Produite</th>
                 <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Conforme</th>
                 <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Rebuts</th>
-                ${window.showReworkColumn ? '<th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Reprise</th>' : ''}
+                ${window.showReworkInReport ? '<th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Reprise</th>' : ''}
                 <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Arrêts (min)</th>
                 <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Commentaire</th>
               </tr>
@@ -386,7 +391,17 @@
                   <td style="padding: 12px; text-align: right; font-weight: 600;">${row.quantityProduced.toLocaleString()}</td>
                   <td style="padding: 12px; text-align: right; color: #10b981; font-weight: 600;">${row.quantityCompliant.toLocaleString()}</td>
                   <td style="padding: 12px; text-align: right; color: #dc2626; font-weight: 600;">${row.rejects.toLocaleString()}</td>
-                  ${window.showReworkColumn ? `<td style="padding: 12px; text-align: right; color: #d97706; font-weight: 600;">${row.reworkQuantity.toLocaleString()}</td>` : ''}
+                  ${window.showReworkInReport ? `
+                  <td style="padding: 8px; text-align: right;">
+                    <input type="number" 
+                           class="report-rework-input" 
+                           data-hour="${row.hour}" 
+                           data-team="${row.team}"
+                           value="${row.reworkQuantity}" 
+                           min="0"
+                           style="width: 80px; padding: 6px; border: 2px solid #f59e0b; border-radius: 6px; background: #fef3c7; text-align: center; font-weight: 600; color: #92400e;" />
+                  </td>
+                  ` : ''}
                   <td style="padding: 12px; text-align: right; ${row.downtime > 0 ? 'color: #dc2626; font-weight: 600;' : ''}">${row.downtime > 0 ? row.downtime : '-'}</td>
                   <td style="padding: 12px; font-size: 12px; color: #6b7280;">${row.comment || '-'}</td>
                 </tr>
@@ -441,7 +456,7 @@
             ${kpis.trs < 85 ? '<li><strong>TRS en dessous de l\'objectif (85%):</strong> Analyser les causes d\'arrêts et optimiser les changements de série</li>' : ''}
             ${kpis.trq < 98 ? '<li><strong>Taux de qualité perfectible:</strong> Revoir les paramètres machines et former les opérateurs aux bonnes pratiques</li>' : ''}
             ${kpis.totalDowntime > 120 ? '<li><strong>Temps d\'arrêt élevé:</strong> Planifier maintenance préventive et améliorer l\'approvisionnement matières</li>' : ''}
-            ${kpis.totalRework > 0 ? '<li><strong>Reprise détectée:</strong> Identifier les causes racines et mettre en place actions correctives</li>' : ''}
+            ${kpis.totalRework > 0 && window.showReworkInReport ? '<li><strong>Reprise détectée:</strong> Identifier les causes racines et mettre en place actions correctives</li>' : ''}
             ${justifiedDowntimes.length === 0 ? '<li><strong>Arrêts non justifiés:</strong> Utiliser le système IA pour documenter tous les arrêts</li>' : ''}
             <li><strong>Suivi continu:</strong> Consulter régulièrement les solutions IA pour chaque arrêt enregistré</li>
           </ul>
@@ -467,7 +482,6 @@
     console.log('📥 Génération PDF...');
     
     // Afficher indicateur de chargement
-    const modal = document.getElementById('reportModal');
     const originalContent = document.getElementById('reportContent').innerHTML;
     
     document.getElementById('reportContent').innerHTML = `
@@ -524,6 +538,7 @@
       .then(() => {
         console.log('✅ PDF téléchargé avec succès');
         document.getElementById('reportContent').innerHTML = originalContent;
+        attachReworkInputListeners();
         
         // Notification succès
         const notification = document.createElement('div');
@@ -546,6 +561,7 @@
         console.error('❌ Erreur génération PDF:', error);
         alert('Erreur lors de la génération du PDF. Veuillez réessayer.');
         document.getElementById('reportContent').innerHTML = originalContent;
+        attachReworkInputListeners();
       });
   };
 
@@ -575,7 +591,7 @@ INDICATEURS DE PERFORMANCE
 📊 TRS (Rendement Synthétique): ${kpis.trs}%
 ⏱️ TRG (Rendement Global): ${kpis.trg}%
 ✅ TRQ (Rendement Qualité): ${kpis.trq}%
-
+${window.showReworkInReport && kpis.totalRework > 0 ? `🔄 TRQ avec reprise: ${kpis.trqWithRework}%\n` : ''}
 ═══════════════════════════════════════════════
 STATISTIQUES PRODUCTION
 ═══════════════════════════════════════════════
@@ -584,7 +600,7 @@ STATISTIQUES PRODUCTION
 🏭 Quantité Produite: ${kpis.totalProduced.toLocaleString()} tubes (${kpis.performance}%)
 ✅ Quantité Conforme: ${kpis.totalCompliant.toLocaleString()} tubes
 ❌ Rebuts: ${kpis.totalRejects.toLocaleString()} tubes
-${window.showReworkColumn ? `🔄 Reprise: ${kpis.totalRework.toLocaleString()} tubes\n` : ''}⏸️ Temps d'Arrêt: ${kpis.totalDowntime} minutes
+${window.showReworkInReport ? `🔄 Reprise: ${kpis.totalRework.toLocaleString()} tubes\n` : ''}⏸️ Temps d'Arrêt: ${kpis.totalDowntime} minutes
 
 ═══════════════════════════════════════════════
 
@@ -705,12 +721,15 @@ Système MES - Production Cosmétique
     // Injecter dans le modal
     document.getElementById('reportContent').innerHTML = reportContent;
     
+    // Attacher listeners aux inputs reprise
+    attachReworkInputListeners();
+    
     // Afficher le modal
     document.getElementById('reportModal').classList.remove('hidden');
     
     console.log('✅ Rapport AIC affiché');
   };
 
-  console.log('✅ Module AIC Report Complete chargé');
+  console.log('✅ Module AIC Report Complete (Version Corrigée) chargé');
 
 })();

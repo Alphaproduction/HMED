@@ -197,7 +197,7 @@ app.get('/', (c) => {
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
                   <span>Actualiser Données</span>
@@ -211,11 +211,6 @@ app.get('/', (c) => {
                 <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-file-chart-line group-hover:scale-110 transition-transform"></i>
                   <span>Rapport AIC</span>
-                </button>
-                
-                <button id="toggleReworkBtn" onclick="toggleReworkColumn()" class="group bg-gray-500 hover:bg-gray-600 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-toggle-off group-hover:scale-110 transition-transform"></i>
-                  <span class="btn-text">Afficher Reprise</span>
                 </button>
               </div>
             </div>
@@ -321,12 +316,6 @@ app.get('/', (c) => {
                               <div class="flex items-center gap-1">
                                 <i class="fas fa-times-circle text-xs"></i>
                                 <span>Rebuts</span>
-                              </div>
-                            </th>
-                            <th id="reworkColumnHeader" class="px-4 py-3 text-left font-medium bg-amber-100 text-amber-800 border-r border-gray-300 min-w-[100px]" style="display: none;">
-                              <div class="flex items-center gap-1">
-                                <i class="fas fa-redo text-xs"></i>
-                                <span>Reprise (Qté)</span>
                               </div>
                             </th>
                             <th class="px-4 py-3 text-left font-medium bg-orange-100 text-orange-800 border-r border-gray-300 min-w-[100px]">
