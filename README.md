@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.1-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-KV_Sync-purple)
@@ -24,7 +24,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://8498f4e9.ch09.pages.dev  
+**Déploiement Direct :** https://5e35818f.ch09.pages.dev ⚡ **TEMPS RÉEL ACTIVÉ**  
 **Sandbox Dev :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
 
 ### 💾 Backup (Version 1.1.0 - 20 Octobre 2025)
@@ -284,6 +284,17 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.1.1 (20 Octobre 2025) - ⚡ Affichage Temps Réel
+- ✅ **Rafraîchissement automatique toutes les 10 secondes**
+  - Les saisies apparaissent automatiquement sur tous les PC
+  - Plus besoin de rafraîchir manuellement (F5)
+  - Badge bleu "🔄 Données mises à jour" lors du rafraîchissement
+  - Délai maximum 12 secondes (2s sauvegarde + 10s polling)
+- ✅ **Fonction `restoreDataToTable()` pour mise à jour intelligente**
+  - Met à jour uniquement les champs modifiés
+  - Pas de rechargement complet de la page
+  - Préserve l'état des inputs non modifiés
 
 ### Version 1.1.0 (20 Octobre 2025) - 🔄 Synchronisation Multi-PC
 - ✅ **Cloudflare KV Storage pour données synchronisées**
