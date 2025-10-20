@@ -993,7 +993,6 @@ app.get('/', (c) => {
         <script src="/static/cosmetic-ai-chat.js"></script>
         <script src="/static/empty-fields-fix.js"></script>
         <script src="/static/kpi-fixes.js"></script>
-        <script src="/static/aic-report-fixes.js"></script>
         <script src="/static/force-auto-copie.js"></script>
         <script src="/static/aic-report-complete.js"></script>
       </body>
