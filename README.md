@@ -292,6 +292,11 @@ Ce projet est conçu pour la production cosmétique réelle avec :
   - Interface simplifiée et intuitive pour l'opérateur
   - Ajout/suppression de champs à la demande
   - Données sauvegardées en temps réel
+- ✅ **Correction calcul temps d'arrêt dans rapport AIC** (20 Octobre 2025)
+  - Lecture correcte depuis `.downtime-display` au lieu de `.modern-downtime`
+  - Gestion des cas spéciaux (OK, Pause)
+  - Extraction correcte des minutes avec regex
+  - Total des arrêts maintenant affiché correctement
 
 ---
 
