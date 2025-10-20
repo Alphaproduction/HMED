@@ -1380,41 +1380,63 @@ class ProductionDashboard {
     // Appliquer classe de performance à la ligne
     row.className = performanceClass;
     
-    // Version compacte avec moins de colonnes
+    // Version COMPLÈTE avec toutes les colonnes (identique à createTableRow)
+    const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
+    
     row.innerHTML = `
-      <td class="modern-hour-cell text-center">${dynamicHourCell}</td>
-      <td class="text-center">
+      <td class="modern-hour-cell">${dynamicHourCell}</td>
+      <td>
+        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
+          Éq. ${data.team_number}
+        </span>
+      </td>
+      <td>
         <input type="number" 
                value="${data.quantity_produced || 0}" 
                min="0" 
-               class="production-input w-20 text-center"
+               class="production-input"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                placeholder="0"
                ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
         ${performanceBadge}
       </td>
-      <td class="text-center">
+      <td>
         <input type="number" 
                value="${data.quantity_compliant || 0}" 
                min="0" 
-               class="compliant-input w-20 text-center"
+               class="compliant-input"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                placeholder="0"
                ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
       </td>
-      <td class="text-center">
+      <td>
+        <span class="modern-rejects">${rejects}</span>
+      </td>
+      <td>
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
       </td>
-
-      <td class="text-center">
+      <td>
+        <span class="modern-objective">${isBreakTime ? '1200' : '2400'}</span>
+      </td>
+      <td>
+        <input type="text" 
+               value="${data.operator_comment || ''}" 
+               class="comment-input"
+               data-field="operator_comment"
+               data-id="${data.id || ''}"
+               placeholder="Commentaire..."
+               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+      </td>
+      <td>
         <div class="flex items-center justify-center gap-2">
           <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
-                  class="save-btn text-sm" title="Sauvegarder">
+                  class="save-btn" title="Sauvegarder">
             <i class="fas fa-save"></i>
           </button>
           <span class="ai-brain-container" data-hour="${data.hour}" data-team="${data.team_number}"></span>
+          <span class="save-status text-xs text-gray-500"></span>
         </div>
       </td>
     `;
