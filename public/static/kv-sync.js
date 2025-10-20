@@ -1,0 +1,264 @@
+/**
+ * 🔄 SYNCHRONISATION CLOUDFLARE KV - MULTI-PC
+ * 
+ * Ce module permet de synchroniser les données entre tous les PC
+ * en utilisant Cloudflare KV au lieu de localStorage
+ */
+
+(function() {
+  'use strict';
+
+  // Configuration
+  const KV_API_BASE = '/api/kv';
+  const SYNC_INTERVAL = 30000; // Synchroniser toutes les 30 secondes
+  const AUTO_SAVE_DELAY = 2000; // Sauvegarder 2 secondes après modification
+
+  let autoSaveTimer = null;
+  let lastSyncDate = null;
+  let isSyncing = false;
+
+  console.log('🔄 Module KV Sync chargé - Synchronisation multi-PC activée');
+
+  /**
+   * Sauvegarder toutes les données actuelles dans KV
+   */
+  async function saveToKV() {
+    if (isSyncing) {
+      console.log('⏳ Synchronisation déjà en cours, skip...');
+      return;
+    }
+
+    try {
+      isSyncing = true;
+      
+      // Récupérer la date actuelle
+      const dateInput = document.getElementById('productionDate');
+      if (!dateInput || !dateInput.value) {
+        console.warn('⚠️ Aucune date sélectionnée, impossible de sauvegarder');
+        isSyncing = false;
+        return;
+      }
+
+      const currentDate = dateInput.value;
+      
+      // Collecter toutes les données depuis window.dashboard
+      const productionData = window.dashboard?.getProductionDataForReport() || [];
+      const securityReports = Array.from(window.securityReports?.values() || []);
+      const reworkDetails = Array.from(window.reworkDetailedData?.values() || []);
+
+      console.log(`💾 Sauvegarde KV pour ${currentDate}:`, {
+        productionLines: productionData.length,
+        securityReports: securityReports.length,
+        reworkDetails: reworkDetails.length
+      });
+
+      // Envoyer au serveur
+      const response = await fetch(`${KV_API_BASE}/save-all`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          date: currentDate,
+          productionData: productionData,
+          securityReports: securityReports,
+          reworkDetails: reworkDetails
+        })
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        console.log('✅ Données sauvegardées dans KV:', result.timestamp);
+        lastSyncDate = currentDate;
+        
+        // Afficher notification succès
+        showSyncNotification('✅ Données sauvegardées', 'success');
+      } else {
+        console.error('❌ Erreur sauvegarde KV:', result.error);
+        showSyncNotification('❌ Erreur sauvegarde', 'error');
+      }
+
+    } catch (error) {
+      console.error('❌ Erreur lors de la sauvegarde KV:', error);
+      showSyncNotification('❌ Erreur réseau', 'error');
+    } finally {
+      isSyncing = false;
+    }
+  }
+
+  /**
+   * Charger les données depuis KV
+   */
+  async function loadFromKV(date) {
+    if (!date) {
+      console.warn('⚠️ Aucune date fournie pour charger');
+      return null;
+    }
+
+    try {
+      console.log(`📥 Chargement données KV pour ${date}...`);
+
+      const response = await fetch(`${KV_API_BASE}/load/${date}`);
+      const result = await response.json();
+
+      if (result.success && result.data) {
+        console.log('✅ Données chargées depuis KV:', {
+          fromCache: result.fromCache,
+          productionLines: result.data.productionData?.length || 0,
+          securityReports: result.data.securityReports?.length || 0,
+          reworkDetails: result.data.reworkDetails?.length || 0,
+          lastUpdate: result.data.lastUpdate
+        });
+
+        // Restaurer les données dans window
+        if (result.data.productionData && result.data.productionData.length > 0) {
+          // Les données seront injectées par le dashboard
+          return result.data;
+        } else {
+          console.log('ℹ️ Aucune donnée sauvegardée pour cette date');
+          return null;
+        }
+      } else {
+        console.warn('⚠️ Échec chargement KV:', result.error);
+        return null;
+      }
+
+    } catch (error) {
+      console.error('❌ Erreur lors du chargement KV:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Déclencher une sauvegarde automatique après un délai
+   */
+  function triggerAutoSave() {
+    // Annuler le timer précédent
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+    }
+
+    // Programmer la sauvegarde
+    autoSaveTimer = setTimeout(() => {
+      console.log('⏰ Sauvegarde automatique déclenchée');
+      saveToKV();
+    }, AUTO_SAVE_DELAY);
+  }
+
+  /**
+   * Afficher une notification de synchronisation
+   */
+  function showSyncNotification(message, type = 'info') {
+    // Vérifier si une div de notification existe déjà
+    let notification = document.getElementById('kv-sync-notification');
+    
+    if (!notification) {
+      notification = document.createElement('div');
+      notification.id = 'kv-sync-notification';
+      notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 12px 20px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 10000;
+        transition: opacity 0.3s ease;
+      `;
+      document.body.appendChild(notification);
+    }
+
+    // Définir le style selon le type
+    if (type === 'success') {
+      notification.style.backgroundColor = '#10b981';
+      notification.style.color = 'white';
+    } else if (type === 'error') {
+      notification.style.backgroundColor = '#ef4444';
+      notification.style.color = 'white';
+    } else {
+      notification.style.backgroundColor = '#3b82f6';
+      notification.style.color = 'white';
+    }
+
+    notification.textContent = message;
+    notification.style.opacity = '1';
+
+    // Masquer après 3 secondes
+    setTimeout(() => {
+      notification.style.opacity = '0';
+    }, 3000);
+  }
+
+  /**
+   * Synchronisation périodique automatique
+   */
+  function startAutoSync() {
+    setInterval(async () => {
+      const dateInput = document.getElementById('productionDate');
+      if (dateInput && dateInput.value) {
+        console.log('🔄 Synchronisation automatique...');
+        await saveToKV();
+      }
+    }, SYNC_INTERVAL);
+  }
+
+  /**
+   * Intercepter les événements de modification du tableau
+   */
+  function interceptProductionChanges() {
+    // Observer changement de date
+    const dateInput = document.getElementById('productionDate');
+    if (dateInput) {
+      dateInput.addEventListener('change', async () => {
+        console.log('📅 Changement de date détecté, chargement...');
+        const data = await loadFromKV(dateInput.value);
+        
+        if (data && data.productionData && window.dashboard) {
+          console.log('✅ Données prêtes à être restaurées');
+        }
+      });
+    }
+
+    // Observer les changements d'input directement
+    document.addEventListener('input', (e) => {
+      if (e.target.matches('#mainProductionTable input, #mainProductionTable textarea')) {
+        console.log('📝 Modification détectée, sauvegarde programmée');
+        triggerAutoSave();
+      }
+    });
+  }
+
+  /**
+   * Initialisation du module
+   */
+  function init() {
+    console.log('🚀 Initialisation KV Sync...');
+
+    // Attendre que le DOM soit prêt
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        interceptProductionChanges();
+        startAutoSync();
+      });
+    } else {
+      interceptProductionChanges();
+      startAutoSync();
+    }
+
+    // Exposer les fonctions globalement
+    window.kvSync = {
+      saveToKV: saveToKV,
+      loadFromKV: loadFromKV,
+      triggerAutoSave: triggerAutoSave
+    };
+
+    console.log('✅ KV Sync initialisé - window.kvSync disponible');
+  }
+
+  // Démarrer
+  init();
+
+})();

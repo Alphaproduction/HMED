@@ -5,6 +5,7 @@ import { renderer } from './renderer'
 
 type Bindings = {
   DB: D1Database
+  DATA: KVNamespace
 }
 
 const app = new Hono<{ Bindings: Bindings }>()
@@ -995,6 +996,8 @@ app.get('/', (c) => {
         <script src="/static/kpi-fixes.js"></script>
         <script src="/static/force-auto-copie.js"></script>
         <script src="/static/aic-report-complete.js"></script>
+        <script src="/static/kv-sync.js"></script>
+        <script src="/static/kv-sync.js"></script>
       </body>
     </html>
   )
@@ -1395,5 +1398,149 @@ app.post('/api/config/breaks', async (c) => {
 })
 
 
+
+// ==========================================
+// 🔄 API ROUTES CLOUDFLARE KV - SYNCHRONISATION MULTI-PC
+// ==========================================
+
+// Sauvegarder toutes les données de production (appelé lors de la sauvegarde)
+app.post('/api/kv/save-all', async (c) => {
+  try {
+    const { DATA } = c.env
+    if (!DATA) {
+      return c.json({ success: false, error: 'KV not available' }, 500)
+    }
+    
+    const { date, productionData, securityReports, reworkDetails } = await c.req.json()
+    
+    // Créer la clé avec la date
+    const key = `production:${date}`
+    
+    // Sauvegarder dans KV avec expiration de 90 jours
+    await DATA.put(key, JSON.stringify({
+      productionData: productionData || [],
+      securityReports: securityReports || [],
+      reworkDetails: reworkDetails || [],
+      lastUpdate: new Date().toISOString()
+    }), {
+      expirationTtl: 7776000 // 90 jours en secondes
+    })
+    
+    console.log(`✅ Données sauvées dans KV pour ${date}`)
+    
+    return c.json({ 
+      success: true,
+      message: `Données sauvées pour ${date}`,
+      timestamp: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('KV save error:', error)
+    return c.json({ 
+      success: false, 
+      error: error.message 
+    }, 500)
+  }
+})
+
+// Charger toutes les données de production pour une date
+app.get('/api/kv/load/:date', async (c) => {
+  try {
+    const { DATA } = c.env
+    if (!DATA) {
+      return c.json({ success: false, error: 'KV not available' }, 500)
+    }
+    
+    const date = c.req.param('date')
+    const key = `production:${date}`
+    
+    const value = await DATA.get(key, 'text')
+    
+    if (!value) {
+      // Retourner données vides si rien n'existe pour cette date
+      return c.json({
+        success: true,
+        data: {
+          productionData: [],
+          securityReports: [],
+          reworkDetails: [],
+          lastUpdate: null
+        },
+        fromCache: false
+      })
+    }
+    
+    const data = JSON.parse(value)
+    console.log(`✅ Données chargées depuis KV pour ${date}`)
+    
+    return c.json({
+      success: true,
+      data: data,
+      fromCache: true
+    })
+  } catch (error) {
+    console.error('KV load error:', error)
+    return c.json({ 
+      success: false, 
+      error: error.message 
+    }, 500)
+  }
+})
+
+// Supprimer les données d'une date
+app.delete('/api/kv/delete/:date', async (c) => {
+  try {
+    const { DATA } = c.env
+    if (!DATA) {
+      return c.json({ success: false, error: 'KV not available' }, 500)
+    }
+    
+    const date = c.req.param('date')
+    const key = `production:${date}`
+    
+    await DATA.delete(key)
+    
+    console.log(`✅ Données supprimées de KV pour ${date}`)
+    
+    return c.json({ 
+      success: true,
+      message: `Données supprimées pour ${date}`
+    })
+  } catch (error) {
+    console.error('KV delete error:', error)
+    return c.json({ 
+      success: false, 
+      error: error.message 
+    }, 500)
+  }
+})
+
+// Lister toutes les dates disponibles (pour historique)
+app.get('/api/kv/list-dates', async (c) => {
+  try {
+    const { DATA } = c.env
+    if (!DATA) {
+      return c.json({ success: false, error: 'KV not available' }, 500)
+    }
+    
+    // Liste toutes les clés commençant par "production:"
+    const list = await DATA.list({ prefix: 'production:' })
+    
+    const dates = list.keys.map(key => ({
+      date: key.name.replace('production:', ''),
+      lastModified: key.metadata?.lastUpdate || null
+    }))
+    
+    return c.json({
+      success: true,
+      dates: dates
+    })
+  } catch (error) {
+    console.error('KV list error:', error)
+    return c.json({ 
+      success: false, 
+      error: error.message 
+    }, 500)
+  }
+})
 
 export default app
