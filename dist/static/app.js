@@ -10056,9 +10056,10 @@ function toggleTableMinimize() {
     return;
   }
   
-  // Vérifier l'état actuel
-  const isMinimized = tableContent.style.display === 'none' || 
-                     tableContent.classList.contains('minimized');
+  // Vérifier l'état actuel - Utiliser offsetHeight pour détecter si visible
+  // Si offsetHeight > 0, le tableau est visible
+  const isCurrentlyVisible = tableContent.offsetHeight > 0;
+  const isMinimized = !isCurrentlyVisible || tableContent.classList.contains('minimized');
   
   if (isMinimized) {
     // 📈 AGRANDIR
