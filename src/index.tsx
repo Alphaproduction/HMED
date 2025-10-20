@@ -256,7 +256,7 @@ app.get('/', (c) => {
                 </div>
 
                 {/* CONTENU DU TABLEAU */}
-                <div id="tableContent" class="hidden transition-all duration-300 ease-out">
+                <div id="tableContent" class="transition-all duration-300 ease-out">
                   {/* Barre d'informations */}
                   <div class="bg-gradient-to-r from-green-50 to-green-100 px-6 py-2 border-b border-green-200">
                     <div class="flex items-center justify-between text-sm">
