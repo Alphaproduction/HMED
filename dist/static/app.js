@@ -2197,7 +2197,18 @@ class ProductionDashboard {
     }
     
     console.log('📊 updateChart: Données reçues:', data.length, 'éléments');
-    console.log('📊 Premier élément de données:', data[0]);
+    console.log('📊 Premier élément:', data[0]);
+    console.log('📊 Dernier élément:', data[data.length - 1]);
+    
+    // 🔍 DÉBOGAGE DÉTAILLÉ: Vérifier toutes les données
+    const debugSummary = {
+      totalProduced: data.reduce((sum, d) => sum + (d.quantity_produced || 0), 0),
+      totalCompliant: data.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0),
+      totalDowntime: data.reduce((sum, d) => sum + (d.downtime_minutes || 0), 0),
+      avgProduction: data.length > 0 ? data.reduce((sum, d) => sum + (d.quantity_produced || 0), 0) / data.length : 0,
+      hoursWithData: data.filter(d => d.quantity_produced > 0).length
+    };
+    console.log('📊 Résumé données graphique:', debugSummary);
     
     // 🔍 DÉBOGAGE: Mettre à jour l'indicateur visuel
     const debugInfo = document.getElementById('chartDebugInfo');
@@ -2218,9 +2229,10 @@ class ProductionDashboard {
     // 🆕 NOUVELLES DONNÉES: Temps d'arrêt, TRS et TRG
     const downtimeData = data.map(d => d.downtime_minutes || 0);
     console.log('🟠 Données temps d\'arrêt:', downtimeData);
+    console.log('🟠 Downtime min:', Math.min(...downtimeData).toFixed(1), 'max:', Math.max(...downtimeData).toFixed(1));
     
     // Calculer TRS et TRG pour chaque heure
-    const trsData = data.map(d => {
+    const trsData = data.map((d, index) => {
       const produced = d.quantity_produced || 0;
       const compliant = d.quantity_compliant || 0;
       const downtime = d.downtime_minutes || 0;
@@ -2230,10 +2242,14 @@ class ProductionDashboard {
       const quality = produced > 0 ? (compliant / produced) * 100 : 100;
       const trs = (availability * performance * quality) / 10000;
       
+      if (index === 0) {
+        console.log(`🟣 TRS[${d.hour}]: Disp=${availability.toFixed(1)}%, Perf=${performance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRS=${trs.toFixed(1)}%`);
+      }
+      
       return Math.max(0, Math.min(100, trs));
     });
     
-    const trgData = data.map(d => {
+    const trgData = data.map((d, index) => {
       const produced = d.quantity_produced || 0;
       const compliant = d.quantity_compliant || 0;
       
@@ -2241,11 +2257,15 @@ class ProductionDashboard {
       const quality = produced > 0 ? (compliant / produced) * 100 : 100;
       const trg = (globalPerformance * quality) / 100;
       
+      if (index === 0) {
+        console.log(`🔴 TRG[${d.hour}]: Perf=${globalPerformance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRG=${trg.toFixed(1)}%`);
+      }
+      
       return Math.max(0, Math.min(100, trg));
     });
     
-    console.log('🟣 Données TRS:', trsData);
-    console.log('🔴 Données TRG:', trgData);
+    console.log('🟣 Données TRS (moyenne):', (trsData.reduce((s, v) => s + v, 0) / trsData.length).toFixed(1) + '%');
+    console.log('🔴 Données TRG (moyenne):', (trgData.reduce((s, v) => s + v, 0) / trgData.length).toFixed(1) + '%');
     
     // 🎯 ANTI-OSCILLATION: Appliquer le lissage uniquement aux données de production
     const producedData = this.smoothData(rawProducedData, 0.6);
@@ -2700,16 +2720,18 @@ class ProductionDashboard {
         const produced = parseInt(producedInput.value) || 0;
         const compliant = parseInt(compliantInput.value) || 0;
         
-        // Extraire aussi le temps d'arrêt depuis le champ downtime_minutes
-        const downtimeInput = row.querySelector('[data-field="downtime_minutes"]');
-        const downtime = parseFloat(downtimeInput ? downtimeInput.value : 0) || 0;
+        // 🔧 CORRECTION: Calculer le temps d'arrêt au lieu de le chercher
+        // Le downtime n'est PAS un champ input, il doit être calculé
+        const downtime = this.calculateDowntime(produced, hour);
+        
+        console.log(`📊 [${hour}] Produit=${produced}, Conforme=${compliant}, Arrêt=${downtime.toFixed(1)}min`);
         
         data.push({
           hour,
-          team,
+          team_number: team,
           quantity_produced: produced,
           quantity_compliant: compliant,
-          quantity_rejected: produced - compliant,
+          quantity_rejected: Math.max(0, produced - compliant),
           downtime_minutes: downtime
         });
       }
@@ -2720,7 +2742,7 @@ class ProductionDashboard {
       if (a.hour !== b.hour) {
         return a.hour.localeCompare(b.hour);
       }
-      return a.team - b.team;
+      return a.team_number - b.team_number;
     });
   }
   
@@ -2801,19 +2823,42 @@ class ProductionDashboard {
   // 🔄 NOUVELLE FONCTION: Synchronisation des jauges TRS/TRG avec le graphique
   syncTRSGaugesWithChart(trsData, trgData, labels) {
     try {
-      // Calculer les moyennes pondérées pour les jauges
-      const avgTRS = trsData.length > 0 ? trsData.reduce((sum, val) => sum + val, 0) / trsData.length : 0;
-      const avgTRG = trgData.length > 0 ? trgData.reduce((sum, val) => sum + val, 0) / trgData.length : 0;
-      
-      // Synchroniser avec le gestionnaire TRS/TRG existant
+      // 🎯 Utiliser le gestionnaire TRS pour calculer depuis le tableau
+      // C'est plus précis que de faire la moyenne des données du graphique
       if (window.trsManager) {
-        // Forcer une mise à jour avec nos données calculées
-        window.trsManager.trsValue = avgTRS;
-        window.trsManager.trgValue = avgTRG;
-        window.trsManager.updateGauges();
+        // Recalculer depuis le tableau pour cohérence totale
+        const metrics = window.trsManager.calculateMetricsFromTable();
+        
+        if (metrics) {
+          window.trsManager.trsValue = metrics.trs;
+          window.trsManager.trgValue = metrics.trg;
+          window.trsManager.availability = metrics.availability;
+          window.trsManager.performance = metrics.performance;
+          window.trsManager.quality = metrics.quality;
+          window.trsManager.updateGauges();
+          
+          console.log(`🔄 Jauges TRS/TRG synchronisées depuis tableau:
+            - TRS: ${metrics.trs.toFixed(1)}%
+            - TRG: ${metrics.trg.toFixed(1)}%
+            - Disponibilité: ${metrics.availability.toFixed(1)}%
+            - Performance: ${metrics.performance.toFixed(1)}%
+            - Qualité: ${metrics.quality.toFixed(1)}%`);
+        } else {
+          console.warn('⚠️ Impossible de calculer les métriques TRS/TRG depuis le tableau');
+          
+          // Fallback: utiliser les moyennes du graphique
+          const avgTRS = trsData.length > 0 ? trsData.reduce((sum, val) => sum + val, 0) / trsData.length : 0;
+          const avgTRG = trgData.length > 0 ? trgData.reduce((sum, val) => sum + val, 0) / trgData.length : 0;
+          
+          window.trsManager.trsValue = avgTRS;
+          window.trsManager.trgValue = avgTRG;
+          window.trsManager.updateGauges();
+          
+          console.log(`🔄 Jauges TRS/TRG synchronisées (fallback): TRS=${avgTRS.toFixed(1)}%, TRG=${avgTRG.toFixed(1)}%`);
+        }
+      } else {
+        console.warn('⚠️ window.trsManager non disponible');
       }
-      
-      console.log(`🔄 Jauges TRS/TRG synchronisées: TRS=${avgTRS.toFixed(1)}%, TRG=${avgTRG.toFixed(1)}%`);
       
     } catch (error) {
       console.error('❌ Erreur synchronisation TRS/TRG:', error);
@@ -2861,11 +2906,18 @@ class ProductionDashboard {
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       
       if (hour && (this.currentTeam === 'all' || this.currentTeam == team)) {
+        const produced = parseInt(producedInput?.value || 0);
+        const compliant = parseInt(compliantInput?.value || 0);
+        
+        // 🔧 CORRECTION: Calculer le downtime pour chaque ligne
+        const downtime = this.calculateDowntime(produced, hour);
+        
         data.push({
           hour: hour,
           team_number: team,
-          quantity_produced: parseInt(producedInput?.value || 0),
-          quantity_compliant: parseInt(compliantInput?.value || 0)
+          quantity_produced: produced,
+          quantity_compliant: compliant,
+          downtime_minutes: downtime
         });
       }
     });
@@ -2873,6 +2925,7 @@ class ProductionDashboard {
     // Trier par heure
     data.sort((a, b) => a.hour.localeCompare(b.hour));
     
+    console.log(`📊 updateChartFromTableDirect: ${data.length} lignes extraites du tableau`);
     this.updateChart(data);
   }
   
