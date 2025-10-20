@@ -22,10 +22,13 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ## 🌐 URLs
 
 ### Production
-**Application en ligne :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
+**Cloudflare Pages :** https://ch09.pages.dev  
+**Sandbox Dev :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
 
-### Backup
-**Téléchargement complet :** https://page.gensparksite.com/project_backups/webapp_production_v1_enriched.tar.gz
+### Backup (Version 1.0.2 - 20 Octobre 2025)
+**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-v1.0.2-20oct2025.tar.gz  
+**Taille :** 8.26 MB  
+**Inclut :** Corrections temps d'arrêt + mise à jour temps réel statistiques reprise
 
 ---
 
