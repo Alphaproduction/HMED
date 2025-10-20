@@ -342,9 +342,44 @@
         modal.style.display = 'flex';
         modal.style.visibility = 'visible';
         modal.style.opacity = '1';
+        
+        // Forcer aussi le conteneur causesList
+        causesContainer.style.display = 'block';
+        causesContainer.style.visibility = 'visible';
+        causesContainer.style.minHeight = '200px';
+        causesContainer.style.maxHeight = '400px';
+        causesContainer.style.overflow = 'auto';
+        
         console.log('✅ Modal selectCauseModal affiché avec styles inline');
         console.log('📊 Modal display:', modal.style.display);
         console.log('📊 Modal classList:', Array.from(modal.classList));
+        console.log('📊 causesList styles:', {
+          display: causesContainer.style.display,
+          visibility: causesContainer.style.visibility,
+          minHeight: causesContainer.style.minHeight,
+          offsetHeight: causesContainer.offsetHeight,
+          scrollHeight: causesContainer.scrollHeight
+        });
+        
+        // Attendre 100ms puis revérifier les hauteurs
+        setTimeout(() => {
+          console.log('🔄 Revérification après 100ms:');
+          console.log('  causesList offsetHeight:', causesContainer.offsetHeight);
+          console.log('  Premier enfant offsetHeight:', causesContainer.children[0]?.offsetHeight);
+          
+          // Si toujours 0, forcer avec !important via un style tag
+          if (causesContainer.offsetHeight === 0 || causesContainer.children[0]?.offsetHeight === 0) {
+            console.warn('⚠️ Hauteur toujours à 0, injection CSS !important');
+            const style = document.createElement('style');
+            style.textContent = `
+              #causesList { display: block !important; min-height: 200px !important; }
+              #causesList .cause-item { display: block !important; min-height: 48px !important; padding: 12px !important; margin-bottom: 8px !important; }
+            `;
+            document.head.appendChild(style);
+            
+            console.log('✅ CSS !important injecté');
+          }
+        }, 100);
       } else {
         console.error('❌ Modal selectCauseModal non trouvé dans le DOM');
       }
