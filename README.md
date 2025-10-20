@@ -297,6 +297,11 @@ Ce projet est conçu pour la production cosmétique réelle avec :
   - Gestion des cas spéciaux (OK, Pause)
   - Extraction correcte des minutes avec regex
   - Total des arrêts maintenant affiché correctement
+- ✅ **Mise à jour en temps réel des statistiques de reprise** (20 Octobre 2025)
+  - Statistiques actualisées instantanément pendant la saisie
+  - Calcul automatique du TRQ Final avec reprises
+  - Feedback visuel immédiat pour l'opérateur
+  - Event listener 'input' pour mise à jour en direct
 
 ---
 
