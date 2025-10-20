@@ -106,6 +106,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - Conformité < 95%
 - Actions prioritaires automatiques
 
+### 📋 Rapport AIC (Amélioration Continue Industrielle)
+- **Section Sécurité** (priorité absolue) - dynamique avec bouton "Ajouter"
+- **Section Reprise & Reconditionnement** - optionnelle avec toggle
+- **KPIs temps réel** - TRS, TRG, TRQ avec reprise
+- **Arrêts justifiés** - connectés en temps réel
+- **Recommandations intelligentes** - basées sur données collectées
+- **Export PDF** - avec mise en forme professionnelle
+- **Email** - envoi structuré du rapport
+- **Impression** - optimisée pour documentation
+
 ---
 
 ## 🛠️ Stack Technique
@@ -276,6 +286,12 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 - ✅ Cerveau IA fonctionnel
 - ✅ Erreurs 404 corrigées
 - ✅ Protocoles BPF intégrés
+- ✅ **Sections Sécurité et Reprise dynamiques** (20 Octobre 2025)
+  - Section Sécurité avec une case initiale + bouton "Ajouter"
+  - Section Reprise avec une case initiale + bouton "Ajouter"
+  - Interface simplifiée et intuitive pour l'opérateur
+  - Ajout/suppression de champs à la demande
+  - Données sauvegardées en temps réel
 
 ---
 
