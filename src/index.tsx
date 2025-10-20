@@ -685,7 +685,7 @@ app.get('/', (c) => {
             </div>
             
             <div class="p-8">
-              <div class="relative h-96 overflow-hidden">
+              <div id="chartContainer" class="relative h-96 overflow-hidden">
                 <canvas id="productionChart" class="absolute inset-0 w-full h-full"></canvas>
                 
                 {/* INDICATEUR DE DÉBOGAGE */}
@@ -988,6 +988,7 @@ app.get('/', (c) => {
 
         <script src="/static/data-protection-shield.js"></script>
         <script src="/static/app.js"></script>
+        <script src="/static/production-chart.js"></script>
         <script src="/static/empty-fields-fix.js"></script>
         <script src="/static/table-fix.js"></script>
         <script src="/static/table-resize-addon.js"></script>

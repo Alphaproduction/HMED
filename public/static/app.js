@@ -2167,6 +2167,9 @@ class ProductionDashboard {
 
   // 📈 OPTIMISÉ: Mise à jour intelligente du graphique sans oscillations
   updateChart(data) {
+    // ⚠️ DÉSACTIVÉ: Géré par production-chart.js
+    return;
+    
     // Debouncing pour éviter les mises à jour trop fréquentes
     if (this.chartUpdateInProgress) {
       clearTimeout(this.chartUpdateTimeout);
