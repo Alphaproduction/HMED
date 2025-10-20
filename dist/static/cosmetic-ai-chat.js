@@ -1031,14 +1031,37 @@ class CosmeticAIChat {
     const cause = justification.cause || 'problème technique';
     const downtime = justification.downtime || 0;
     
-    const autoMessage = `${category.toLowerCase()} - ${cause.toLowerCase()}`;
+    // Message enrichi pour forcer la détection de production_problem
+    const autoMessage = `problème machine ${category.toLowerCase()} arrêt ${cause.toLowerCase()} ne fonctionne pas`;
     
     // Simuler que l'utilisateur a posé la question
-    this.addUserMessage(`Problème: ${autoMessage} (${downtime} minutes d'arrêt)`);
+    this.addUserMessage(`${category}: ${cause} (${downtime} min d'arrêt)`);
     
     // Traiter immédiatement avec le contexte enrichi
     this.currentContext = justification;
-    this.processMessage(autoMessage);
+    
+    // Forcer l'analyse avec intent production_problem
+    this.processMessageWithForceIntent(autoMessage, 'production_problem');
+  }
+  
+  // Méthode pour forcer un intent spécifique
+  async processMessageWithForceIntent(message, forceIntent) {
+    this.showTypingIndicator();
+    
+    const context = this.getProductionContext();
+    if (this.currentContext) {
+      // Enrichir avec le contexte de justification
+      context.justification = this.currentContext;
+      context.hasDowntime = true;
+      context.downtimeMinutes = this.currentContext.downtime || 0;
+    }
+    
+    await new Promise(resolve => setTimeout(resolve, 800));
+    
+    const response = this.generateResponse(message, forceIntent, context);
+    
+    this.removeTypingIndicator();
+    this.addAIMessage(response);
   }
 }
 

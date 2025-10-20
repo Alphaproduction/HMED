@@ -9406,23 +9406,49 @@ class ProductionDashboard {
     const hour = justification.hour;
     const team = justification.team;
     
+    console.log('🧠 showAIBrainIcon appelé pour', hour, 'Équipe', team);
+    
     // Trouver le conteneur du cerveau dans la ligne correspondante
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
-    if (!row) return;
+    if (!row) {
+      console.error('❌ Ligne non trouvée pour', hour, 'Équipe', team);
+      return;
+    }
     
     const brainContainer = row.querySelector('.ai-brain-container');
-    if (!brainContainer) return;
+    if (!brainContainer) {
+      console.error('❌ Conteneur cerveau non trouvé');
+      return;
+    }
+    
+    // Stocker la justification dans un attribut data
+    const justKey = `${hour}_${team}`;
+    brainContainer.dataset.justificationKey = justKey;
     
     // Créer le bouton cerveau pulsant
     brainContainer.innerHTML = `
       <button class="ai-brain-btn" 
-              onclick="dashboard.openAIWithCauseContext(dashboard.justifiedDowntimes.get('${hour}_${team}'))"
+              data-hour="${hour}"
+              data-team="${team}"
               title="Cliquez pour obtenir l'aide IA sur cet arrêt">
         <i class="fas fa-brain"></i>
       </button>
     `;
     
-    console.log('🧠 Cerveau IA affiché pour', hour, 'Équipe', team);
+    // Attacher l'événement click
+    const btn = brainContainer.querySelector('.ai-brain-btn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const justKey = `${hour}_${team}`;
+        const storedJustification = this.justifiedDowntimes.get(justKey);
+        console.log('🧠 Clic cerveau, justification:', storedJustification);
+        if (storedJustification) {
+          this.openAIWithCauseContext(storedJustification);
+        }
+      });
+    }
+    
+    console.log('✅ Cerveau IA affiché pour', hour, 'Équipe', team);
   }
 
   // 🤖 AFFICHAGE MODAL IA AVEC SOLUTIONS PRÉ-GÉNÉRÉES
