@@ -848,20 +848,20 @@ app.get('/', (c) => {
                 <div class="flex items-center justify-between">
                   <h3 class="text-lg font-semibold flex items-center gap-2">
                     <i class="fas fa-robot"></i>
-                    <span id="diagnosticTitle">Diagnostic IA</span> - <span id="diagnosticHour">--:--</span>
+                    <span id="diagnosticTitle">Assistant IA Expert Cosmétique</span>
                   </h3>
                   <button id="closeDiagnosticModal" class="text-white hover:text-gray-200 p-1">
                     <i class="fas fa-times"></i>
                   </button>
                 </div>
-                <p class="text-sm mt-1 opacity-90" id="diagnosticSubtitle">Analyse intelligente du problème</p>
+                <p class="text-sm mt-1 opacity-90" id="diagnosticSubtitle">Production • BPF • Qualité • Formation</p>
               </div>
               
               {/* Zone principale adaptative */}
               <div class="flex-1 overflow-hidden">
                 
                 {/* MODE 1: Diagnostic Rapide */}
-                <div id="quickMode" class="p-6 h-full">
+                <div id="quickMode" class="hidden p-6 h-full">
                   <div id="quickDiagnosticContent">
                     {/* Solutions instantanées */}
                   </div>
@@ -882,7 +882,7 @@ app.get('/', (c) => {
                 </div>
 
                 {/* MODE 2: Dialogue Intelligent */}
-                <div id="chatMode" class="hidden h-full flex flex-col">
+                <div id="chatMode" class="h-full flex flex-col">
                   {/* Zone de conversation */}
                   <div class="flex-1 p-4 overflow-y-auto bg-gray-50" id="chatMessages">
                     <div class="space-y-3" id="chatMessagesList">
@@ -989,6 +989,7 @@ app.get('/', (c) => {
         <script src="/static/data-protection-shield.js"></script>
         <script src="/static/app.js"></script>
         <script src="/static/production-chart.js"></script>
+        <script src="/static/cosmetic-ai-chat.js"></script>
         <script src="/static/empty-fields-fix.js"></script>
         <script src="/static/table-fix.js"></script>
         <script src="/static/table-resize-addon.js"></script>

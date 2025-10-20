@@ -1,0 +1,875 @@
+// ================================================================
+// CHAT IA EXPERT - PRODUCTION COSMÉTIQUE & BPF
+// ================================================================
+// Système de chat intelligent spécialisé dans la production cosmétique
+// et les Bonnes Pratiques de Fabrication (BPF/GMP)
+
+class CosmeticAIChat {
+  constructor() {
+    this.conversationHistory = [];
+    this.currentContext = null;
+    this.isProcessing = false;
+    
+    // Base de connaissances cosmétique et BPF
+    this.knowledgeBase = this.initializeKnowledgeBase();
+    
+    console.log('🤖 Chat IA Expert Cosmétique initialisé');
+    this.init();
+  }
+
+  init() {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => this.setup());
+    } else {
+      this.setup();
+    }
+  }
+
+  setup() {
+    // Attacher les événements
+    this.attachEventListeners();
+    
+    // Message de bienvenue
+    this.addAIMessage({
+      type: 'welcome',
+      message: "👋 Bonjour ! Je suis votre assistant IA expert en production cosmétique et BPF.\n\nJe peux vous aider avec :\n• Questions techniques de production\n• Résolution de problèmes qualité\n• Conformité BPF/GMP\n• Optimisation des processus\n• Formation et bonnes pratiques\n\nComment puis-je vous aider aujourd'hui ?"
+    });
+    
+    console.log('✅ Chat IA configuré');
+  }
+
+  attachEventListeners() {
+    // Bouton d'envoi
+    const sendBtn = document.getElementById('sendChatMessage');
+    if (sendBtn) {
+      sendBtn.addEventListener('click', () => this.handleSendMessage());
+    }
+
+    // Entrée clavier
+    const chatInput = document.getElementById('chatInput');
+    if (chatInput) {
+      chatInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          this.handleSendMessage();
+        }
+      });
+
+      // Compteur de caractères
+      chatInput.addEventListener('input', (e) => {
+        const count = e.target.value.length;
+        const counter = document.getElementById('chatCharCount');
+        if (counter) {
+          counter.textContent = count;
+        }
+      });
+    }
+
+    // Bouton retour
+    const backBtn = document.getElementById('backToQuickMode');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => this.switchToQuickMode());
+    }
+  }
+
+  async handleSendMessage() {
+    const input = document.getElementById('chatInput');
+    if (!input || this.isProcessing) return;
+
+    const message = input.value.trim();
+    if (!message) return;
+
+    // Ajouter le message utilisateur
+    this.addUserMessage(message);
+    input.value = '';
+    
+    // Mettre à jour le compteur
+    const counter = document.getElementById('chatCharCount');
+    if (counter) counter.textContent = '0';
+
+    // Traiter la réponse
+    this.isProcessing = true;
+    await this.processMessage(message);
+    this.isProcessing = false;
+  }
+
+  addUserMessage(message) {
+    const chatList = document.getElementById('chatMessagesList');
+    if (!chatList) return;
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'flex justify-end';
+    messageDiv.innerHTML = `
+      <div class="bg-blue-500 text-white px-4 py-2 rounded-lg max-w-[80%]">
+        <div class="text-sm">${this.escapeHtml(message)}</div>
+        <div class="text-xs opacity-75 mt-1">${new Date().toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}</div>
+      </div>
+    `;
+    
+    chatList.appendChild(messageDiv);
+    this.scrollToBottom();
+    
+    // Sauvegarder dans l'historique
+    this.conversationHistory.push({
+      role: 'user',
+      message: message,
+      timestamp: new Date()
+    });
+  }
+
+  addAIMessage(response) {
+    const chatList = document.getElementById('chatMessagesList');
+    if (!chatList) return;
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'flex justify-start';
+    
+    let iconClass = 'fa-robot';
+    let bgColor = 'bg-gray-100';
+    let textColor = 'text-gray-800';
+    
+    if (response.type === 'warning') {
+      iconClass = 'fa-exclamation-triangle';
+      bgColor = 'bg-orange-50';
+      textColor = 'text-orange-800';
+    } else if (response.type === 'error') {
+      iconClass = 'fa-times-circle';
+      bgColor = 'bg-red-50';
+      textColor = 'text-red-800';
+    } else if (response.type === 'success') {
+      iconClass = 'fa-check-circle';
+      bgColor = 'bg-green-50';
+      textColor = 'text-green-800';
+    }
+    
+    messageDiv.innerHTML = `
+      <div class="${bgColor} ${textColor} px-4 py-3 rounded-lg max-w-[85%]">
+        <div class="flex items-start gap-2">
+          <i class="fas ${iconClass} mt-1"></i>
+          <div class="flex-1">
+            <div class="text-sm whitespace-pre-line">${this.formatMessage(response.message)}</div>
+            ${response.actions ? this.renderActions(response.actions) : ''}
+            ${response.references ? this.renderReferences(response.references) : ''}
+          </div>
+        </div>
+        <div class="text-xs opacity-75 mt-2">${new Date().toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}</div>
+      </div>
+    `;
+    
+    chatList.appendChild(messageDiv);
+    this.scrollToBottom();
+    
+    // Sauvegarder dans l'historique
+    this.conversationHistory.push({
+      role: 'assistant',
+      message: response.message,
+      type: response.type,
+      timestamp: new Date()
+    });
+  }
+
+  async processMessage(message) {
+    // Afficher l'indicateur de traitement
+    this.showTypingIndicator();
+
+    // Analyser le message et récupérer le contexte production
+    const context = this.getProductionContext();
+    const intent = this.analyzeIntent(message);
+    
+    // Attendre un peu pour simuler le traitement (effet naturel)
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    // Générer la réponse
+    const response = this.generateResponse(message, intent, context);
+    
+    // Retirer l'indicateur
+    this.removeTypingIndicator();
+    
+    // Afficher la réponse
+    this.addAIMessage(response);
+  }
+
+  analyzeIntent(message) {
+    const lowerMessage = message.toLowerCase();
+    
+    // Détection d'intentions
+    const intents = {
+      // Production
+      production_problem: ['problème production', 'arrêt machine', 'panne', 'dysfonctionnement', 'ne fonctionne pas'],
+      quality_issue: ['défaut', 'non conforme', 'rebut', 'qualité', 'hors spec', 'contamination'],
+      
+      // BPF/GMP
+      bpf_question: ['bpf', 'gmp', 'bonnes pratiques', 'réglementation', 'norme', 'iso', 'conformité'],
+      hygiene: ['hygiène', 'nettoyage', 'désinfection', 'contamination', 'stérilisation'],
+      documentation: ['documenter', 'enregistrer', 'tracer', 'dossier de lot', 'registre'],
+      
+      // Processus
+      optimization: ['optimiser', 'améliorer', 'réduire', 'augmenter', 'efficacité', 'rendement'],
+      procedure: ['procédure', 'comment faire', 'mode opératoire', 'étapes'],
+      
+      // Formation
+      training: ['formation', 'apprendre', 'expliquer', 'comprendre', 'pourquoi'],
+      
+      // Urgence
+      emergency: ['urgent', 'urgence', 'grave', 'immédiat', 'danger', 'critique']
+    };
+    
+    for (const [intent, keywords] of Object.entries(intents)) {
+      if (keywords.some(keyword => lowerMessage.includes(keyword))) {
+        return intent;
+      }
+    }
+    
+    return 'general';
+  }
+
+  generateResponse(message, intent, context) {
+    const kb = this.knowledgeBase;
+    
+    // Réponses selon l'intention détectée
+    switch (intent) {
+      case 'production_problem':
+        return this.handleProductionProblem(message, context);
+      
+      case 'quality_issue':
+        return this.handleQualityIssue(message, context);
+      
+      case 'bpf_question':
+        return this.handleBPFQuestion(message, context);
+      
+      case 'hygiene':
+        return this.handleHygieneQuestion(message, context);
+      
+      case 'documentation':
+        return this.handleDocumentationQuestion(message, context);
+      
+      case 'optimization':
+        return this.handleOptimizationRequest(message, context);
+      
+      case 'procedure':
+        return this.handleProcedureRequest(message, context);
+      
+      case 'training':
+        return this.handleTrainingRequest(message, context);
+      
+      case 'emergency':
+        return this.handleEmergency(message, context);
+      
+      default:
+        return this.handleGeneralQuestion(message, context);
+    }
+  }
+
+  handleProductionProblem(message, context) {
+    const solutions = [];
+    
+    // Analyse du contexte actuel
+    if (context.hasDowntime) {
+      solutions.push("📊 **Analyse de l'arrêt détecté:**");
+      solutions.push(`• Durée: ${context.downtimeMinutes} minutes`);
+      solutions.push(`• Impact: ${this.calculateImpact(context)} unités perdues\n`);
+    }
+    
+    // Solutions standard
+    solutions.push("🔧 **Actions de dépannage standard:**");
+    solutions.push("1. **Vérification sécurité** - Arrêt d'urgence actif ?");
+    solutions.push("2. **Contrôle alimentation** - Électricité, air comprimé OK ?");
+    solutions.push("3. **Inspection visuelle** - Blocage, fuite, pièce cassée ?");
+    solutions.push("4. **Reset machine** - Redémarrage système\n");
+    
+    solutions.push("⚠️ **Si le problème persiste:**");
+    solutions.push("• Appeler la maintenance (Poste 2345)");
+    solutions.push("• Noter le code d'erreur si affiché");
+    solutions.push("• Prendre une photo du problème");
+    solutions.push("• Remplir la fiche d'intervention\n");
+    
+    solutions.push("📋 **BPF - Traçabilité obligatoire:**");
+    solutions.push("• Enregistrer l'heure de l'arrêt");
+    solutions.push("• Documenter la cause identifiée");
+    solutions.push("• Noter les actions correctives");
+    
+    return {
+      type: 'success',
+      message: solutions.join('\n'),
+      actions: [
+        { label: '📞 Contacter Maintenance', action: 'call_maintenance' },
+        { label: '📝 Créer Fiche Intervention', action: 'create_ticket' }
+      ]
+    };
+  }
+
+  handleQualityIssue(message, context) {
+    const response = [];
+    
+    response.push("🔬 **Protocole de gestion des non-conformités:**\n");
+    
+    response.push("**1. ISOLEMENT IMMÉDIAT (BPF Critical)**");
+    response.push("• Stopper la production");
+    response.push("• Isoler les produits suspects");
+    response.push("• Apposer une étiquette rouge 'QUARANTAINE'\n");
+    
+    response.push("**2. ANALYSE DU DÉFAUT**");
+    response.push("• Type de défaut: Visuel / Fonctionnel / Microbiologique ?");
+    response.push("• Quantité affectée: Lot complet ou partiel ?");
+    response.push("• Moment d'apparition: Début, milieu, fin de production ?\n");
+    
+    response.push("**3. RECHERCHE DE CAUSE**");
+    response.push("• Matière première: Changement récent ?");
+    response.push("• Équipement: Dérèglement, usure ?");
+    response.push("• Méthode: Procédure respectée ?");
+    response.push("• Main d'œuvre: Formation adéquate ?");
+    response.push("• Environnement: T°C, humidité, propreté OK ?\n");
+    
+    response.push("**4. ACTIONS CORRECTIVES**");
+    response.push("• Ajuster les paramètres machines");
+    response.push("• Refaire un test de conformité");
+    response.push("• Former l'opérateur si nécessaire\n");
+    
+    response.push("**5. DOCUMENTATION BPF**");
+    response.push("• Remplir le rapport de déviation");
+    response.push("• Informer le responsable qualité");
+    response.push("• Enregistrer dans le dossier de lot");
+    
+    if (context.conformityRate < 95) {
+      response.push("\n⚠️ **ALERTE: Taux de conformité critique!**");
+      response.push(`Actuel: ${context.conformityRate.toFixed(1)}% (Objectif: ≥98%)`);
+      response.push("→ Inspection qualité immédiate requise");
+    }
+    
+    return {
+      type: 'warning',
+      message: response.join('\n'),
+      actions: [
+        { label: '🚨 Alerter Qualité', action: 'alert_quality' },
+        { label: '📋 Rapport Déviation', action: 'deviation_report' }
+      ],
+      references: [
+        'ISO 22716 - BPF Cosmétiques',
+        'Procédure QUA-005: Gestion des non-conformités'
+      ]
+    };
+  }
+
+  handleBPFQuestion(message, context) {
+    const response = [];
+    
+    response.push("📚 **Bonnes Pratiques de Fabrication (BPF) - Cosmétique**\n");
+    
+    response.push("**🏛️ Principes fondamentaux:**");
+    response.push("1. **Personnel** - Formation, hygiène, santé");
+    response.push("2. **Locaux** - Propres, adaptés, entretenus");
+    response.push("3. **Équipements** - Qualifiés, calibrés, propres");
+    response.push("4. **Matières** - Contrôlées, stockées correctement");
+    response.push("5. **Production** - Procédures écrites et respectées");
+    response.push("6. **Contrôles** - Matières et produits finis");
+    response.push("7. **Documentation** - Traçabilité complète\n");
+    
+    response.push("**✅ Points de contrôle essentiels:**");
+    response.push("• Hygiène des mains (lavage, désinfection)");
+    response.push("• Tenue propre et complète");
+    response.push("• Pas de bijoux, montre, vernis à ongles");
+    response.push("• Équipements nettoyés avant/après usage");
+    response.push("• Traçabilité: N° Lot, Date, Opérateur, Contrôles");
+    response.push("• Documentation: Tout enregistrer en temps réel\n");
+    
+    response.push("**🔍 Critères ISO 22716:**");
+    response.push("• Analyse des risques produit");
+    response.push("• Validation des procédés");
+    response.push("• Gestion des réclamations");
+    response.push("• Système de rappel produit");
+    response.push("• Audits internes réguliers");
+    
+    return {
+      type: 'success',
+      message: response.join('\n'),
+      references: [
+        'ISO 22716:2007 - Cosmétiques BPF',
+        'Règlement (CE) n°1223/2009',
+        'Guide BPF Afssaps/ANSM'
+      ]
+    };
+  }
+
+  handleHygieneQuestion(message, context) {
+    const response = [];
+    
+    response.push("🧼 **Protocole d'hygiène en production cosmétique**\n");
+    
+    response.push("**👐 HYGIÈNE DES MAINS (Critical):**");
+    response.push("1. Mouiller les mains à l'eau tiède");
+    response.push("2. Savonner 30 secondes (paumes, dos, entre doigts, ongles)");
+    response.push("3. Rincer abondamment");
+    response.push("4. Sécher avec essuie-mains à usage unique");
+    response.push("5. Désinfecter avec solution hydroalcoolique");
+    response.push("→ **Fréquence:** Entrée zone, après pause, après toilettes\n");
+    
+    response.push("**👔 TENUE DE TRAVAIL:**");
+    response.push("✅ Obligatoire:");
+    response.push("• Blouse propre (changée quotidiennement)");
+    response.push("• Charlotte couvrant tous les cheveux");
+    response.push("• Sur-chaussures ou chaussures dédiées");
+    response.push("• Gants à usage unique si contact produit\n");
+    
+    response.push("❌ Interdit:");
+    response.push("• Bijoux, montres, bracelets");
+    response.push("• Maquillage excessif, parfum");
+    response.push("• Vernis à ongles, faux ongles");
+    response.push("• Téléphone personnel en zone de production\n");
+    
+    response.push("**🧹 NETTOYAGE ÉQUIPEMENTS:**");
+    response.push("• Avant production: Inspection visuelle propre");
+    response.push("• Après production: Nettoyage complet + désinfection");
+    response.push("• Rinçage à l'eau purifiée");
+    response.push("• Séchage à l'air ou lingette stérile");
+    response.push("• Étiquetage: 'PROPRE - Nettoyé le XX/XX à XXhXX'\n");
+    
+    response.push("**🦠 CONTRÔLE MICROBIOLOGIQUE:**");
+    response.push("• Prélèvements de surface hebdomadaires");
+    response.push("• Test de stérilité eau et air");
+    response.push("• Limite acceptable: <10 UFC/cm²");
+    
+    return {
+      type: 'success',
+      message: response.join('\n'),
+      actions: [
+        { label: '✅ Checklist Hygiène', action: 'hygiene_checklist' }
+      ],
+      references: [
+        'Procédure HYG-001: Hygiène du personnel',
+        'Procédure HYG-002: Nettoyage équipements'
+      ]
+    };
+  }
+
+  handleDocumentationQuestion(message, context) {
+    const response = [];
+    
+    response.push("📝 **Traçabilité et Documentation BPF**\n");
+    
+    response.push("**📋 DOSSIER DE LOT - Obligatoire:**");
+    response.push("1. **Identification:**");
+    response.push("   • N° de lot unique");
+    response.push("   • Date et heure de fabrication");
+    response.push("   • Référence produit et formule");
+    response.push("   • Quantité théorique/réelle\n");
+    
+    response.push("2. **Matières premières:**");
+    response.push("   • Liste complète avec N° lot fournisseur");
+    response.push("   • Certificats d'analyse");
+    response.push("   • Bulletins de réception\n");
+    
+    response.push("3. **Production:**");
+    response.push("   • Ordre de fabrication signé");
+    response.push("   • Feuille de pesée (matières)");
+    response.push("   • Paramètres process (T°C, durée, vitesse)");
+    response.push("   • Nom et signature des opérateurs\n");
+    
+    response.push("4. **Contrôles qualité:**");
+    response.push("   • Contrôles en cours (IPC)");
+    response.push("   • Contrôle produit fini");
+    response.push("   • Résultats micro et physico-chimie");
+    response.push("   • Certificat de libération lot\n");
+    
+    response.push("5. **Conditionnement:**");
+    response.push("   • N° lot de conditionnement");
+    response.push("   • Date limite d'utilisation (DLU)");
+    response.push("   • Quantités conditionnées/détruites\n");
+    
+    response.push("**✍️ RÈGLES D'ENREGISTREMENT:**");
+    response.push("• Écrire lisiblement (pas de surcharge illisible)");
+    response.push("• Encre indélébile (pas de crayon)");
+    response.push("• Dater et signer chaque page");
+    response.push("• Barrer erreurs d'un trait simple (pas d'effaceur)");
+    response.push("• Corriger à côté avec paraphe\n");
+    
+    response.push("**⏱️ CONSERVATION:**");
+    response.push("• Durée: Minimum 3 ans après DLU");
+    response.push("• Lieu: Archive sécurisée");
+    response.push("• Accès: Contrôlé et traçable");
+    
+    return {
+      type: 'success',
+      message: response.join('\n'),
+      references: [
+        'ISO 22716 Section 7: Documentation',
+        'Procédure DOC-001: Gestion documentaire'
+      ]
+    };
+  }
+
+  handleOptimizationRequest(message, context) {
+    const response = [];
+    
+    response.push("⚡ **Optimisation de la production cosmétique**\n");
+    
+    // Analyse du contexte actuel
+    if (context.trs < 85) {
+      response.push("🎯 **PRIORITÉ: Améliorer le TRS**");
+      response.push(`• TRS actuel: ${context.trs.toFixed(1)}%`);
+      response.push(`• Objectif: ≥85%\n`);
+    }
+    
+    response.push("**📊 Les 3 piliers du TRS:**\n");
+    
+    response.push("**1. DISPONIBILITÉ** (réduire arrêts)");
+    response.push("• Maintenance préventive systématique");
+    response.push("• Pièces de rechange en stock");
+    response.push("• Formation polyvalence opérateurs");
+    response.push("• Réduction des changements de série\n");
+    
+    response.push("**2. PERFORMANCE** (augmenter cadence)");
+    response.push("• Réglages optimaux machines");
+    response.push("• Approvisionnement matières fluide");
+    response.push("• Ergonomie poste de travail");
+    response.push("• Élimination micro-arrêts\n");
+    
+    response.push("**3. QUALITÉ** (réduire rebuts)");
+    response.push("• Contrôles préventifs renforcés");
+    response.push("• Formation qualité continue");
+    response.push("• Matières premières contrôlées");
+    response.push("• Procédures claires et respectées\n");
+    
+    response.push("**🚀 QUICK WINS (résultats rapides):**");
+    response.push("• 5S: Ranger, nettoyer, standardiser");
+    response.push("• Checklist démarrage/fin de poste");
+    response.push("• Visualisation objectifs (tableaux)");
+    response.push("• Réunions flash quotidiennes 5min");
+    response.push("• Enregistrement temps réel (ce tableau!)");
+    
+    // Suggestions personnalisées
+    if (context.downtimePercent > 15) {
+      response.push("\n⚠️ **Alerte Arrêts:**");
+      response.push(`• Temps d'arrêt: ${context.downtimePercent.toFixed(1)}%`);
+      response.push("→ Analyse Pareto des causes recommandée");
+    }
+    
+    if (context.conformityRate < 98) {
+      response.push("\n⚠️ **Alerte Qualité:**");
+      response.push(`• Conformité: ${context.conformityRate.toFixed(1)}%`);
+      response.push("→ Audit des points critiques requis");
+    }
+    
+    return {
+      type: 'success',
+      message: response.join('\n'),
+      actions: [
+        { label: '📈 Analyse TRS Détaillée', action: 'trs_analysis' },
+        { label: '📋 Plan d\'Action 5S', action: '5s_plan' }
+      ]
+    };
+  }
+
+  handleProcedureRequest(message, context) {
+    return {
+      type: 'success',
+      message: "📖 **Procédures Disponibles:**\n\n" +
+               "**Production:**\n" +
+               "• PRO-001: Démarrage ligne de production\n" +
+               "• PRO-002: Arrêt et nettoyage ligne\n" +
+               "• PRO-003: Changement de série\n\n" +
+               "**Qualité:**\n" +
+               "• QUA-001: Contrôles en cours de production\n" +
+               "• QUA-002: Contrôle produit fini\n" +
+               "• QUA-005: Gestion non-conformités\n\n" +
+               "**Maintenance:**\n" +
+               "• MAI-001: Maintenance préventive\n" +
+               "• MAI-002: Gestion des pannes\n\n" +
+               "**Hygiène:**\n" +
+               "• HYG-001: Hygiène du personnel\n" +
+               "• HYG-002: Nettoyage des équipements\n\n" +
+               "💡 **Pour accéder à une procédure:**\n" +
+               "Demandez-moi par son code (ex: 'Voir PRO-001')",
+      references: [
+        'Système documentaire QMS-2024',
+        'Accessible sur serveur: \\\\docs\\procedures'
+      ]
+    };
+  }
+
+  handleTrainingRequest(message, context) {
+    return {
+      type: 'success',
+      message: "🎓 **Formation Production Cosmétique**\n\n" +
+               "**Modules disponibles:**\n\n" +
+               "**Niveau 1 - Opérateur:**\n" +
+               "• Introduction aux BPF cosmétique (2h)\n" +
+               "• Hygiène et sécurité (1h)\n" +
+               "• Utilisation des équipements (4h)\n" +
+               "• Contrôles qualité de base (2h)\n\n" +
+               "**Niveau 2 - Opérateur confirmé:**\n" +
+               "• Gestion des non-conformités (2h)\n" +
+               "• Maintenance de 1er niveau (2h)\n" +
+               "• Documentation et traçabilité (2h)\n" +
+               "• Optimisation production (3h)\n\n" +
+               "**Niveau 3 - Chef d'équipe:**\n" +
+               "• Management d'équipe (4h)\n" +
+               "• Analyse TRS et KPI (3h)\n" +
+               "• Audit interne BPF (4h)\n" +
+               "• Amélioration continue (3h)\n\n" +
+               "📅 **Prochaine session:** Contactez RH (Poste 3456)\n" +
+               "📚 **E-learning:** Disponible sur intranet",
+      actions: [
+        { label: '📝 S\'inscrire Formation', action: 'register_training' }
+      ]
+    };
+  }
+
+  handleEmergency(message, context) {
+    return {
+      type: 'error',
+      message: "🚨 **SITUATION D'URGENCE**\n\n" +
+               "**1. SÉCURITÉ D'ABORD:**\n" +
+               "• Appuyez sur arrêt d'urgence si danger\n" +
+               "• Évacuez la zone si nécessaire\n" +
+               "• Ne prenez aucun risque personnel\n\n" +
+               "**2. CONTACTS D'URGENCE:**\n" +
+               "• 🚨 Urgence générale: Poste 9999\n" +
+               "• 🔥 Incendie: 18 (ou poste 9999)\n" +
+               "• 🏥 Secours: 15 (SAMU)\n" +
+               "• 👨‍🔧 Maintenance: Poste 2345\n" +
+               "• 👔 Chef de production: Poste 1234\n\n" +
+               "**3. SI BLESSURE:**\n" +
+               "• Appeler secouriste immédiatement\n" +
+               "• Ne pas déplacer la personne\n" +
+               "• Appliquer gestes de premier secours\n\n" +
+               "**4. SI DÉVERSEMENT CHIMIQUE:**\n" +
+               "• Isoler la zone\n" +
+               "• Ventiler si possible\n" +
+               "• Utiliser kit absorbant\n" +
+               "• Consulter FDS (Fiche Données Sécurité)\n\n" +
+               "⚠️ **En cas de doute, toujours appeler le poste 9999**",
+      actions: [
+        { label: '🚨 Appeler Urgence 9999', action: 'emergency_call' }
+      ]
+    };
+  }
+
+  handleGeneralQuestion(message, context) {
+    // Essayer de trouver des mots-clés
+    const lowerMessage = message.toLowerCase();
+    
+    if (lowerMessage.includes('trs') || lowerMessage.includes('trg')) {
+      return {
+        type: 'success',
+        message: "📊 **TRS et TRG - Indicateurs de performance**\n\n" +
+                 "**TRS (Taux de Rendement Synthétique):**\n" +
+                 "TRS = Disponibilité × Performance × Qualité\n\n" +
+                 "• **Disponibilité:** (Temps prod / Temps ouverture) × 100\n" +
+                 "  → Mesure les arrêts\n\n" +
+                 "• **Performance:** (Prod réelle / Prod théorique) × 100\n" +
+                 "  → Mesure la cadence\n\n" +
+                 "• **Qualité:** (Prod conforme / Prod totale) × 100\n" +
+                 "  → Mesure les rebuts\n\n" +
+                 `📈 **Votre TRS actuel: ${context.trs.toFixed(1)}%**\n` +
+                 "🎯 **Objectif classe mondiale: ≥85%**\n\n" +
+                 "💡 Pour améliorer le TRS, je peux vous aider à analyser chaque composante."
+      };
+    }
+    
+    // Réponse générale
+    return {
+      type: 'success',
+      message: "💡 Je peux vous aider avec:\n\n" +
+               "**Production:**\n" +
+               "• Résolution de problèmes techniques\n" +
+               "• Optimisation des process\n" +
+               "• Interprétation des indicateurs (TRS, TRG)\n\n" +
+               "**Qualité & BPF:**\n" +
+               "• Gestion des non-conformités\n" +
+               "• Procédures d'hygiène\n" +
+               "• Documentation et traçabilité\n\n" +
+               "**Formation:**\n" +
+               "• Explications techniques\n" +
+               "• Bonnes pratiques\n" +
+               "• Réglementation cosmétique\n\n" +
+               "❓ Posez-moi une question spécifique ou choisissez un sujet ci-dessus."
+    };
+  }
+
+  getProductionContext() {
+    // Récupérer le contexte depuis le dashboard
+    const context = {
+      trs: 0,
+      trg: 0,
+      conformityRate: 0,
+      totalProduced: 0,
+      totalCompliant: 0,
+      totalRejected: 0,
+      totalDowntime: 0,
+      hasDowntime: false,
+      downtimeMinutes: 0,
+      downtimePercent: 0
+    };
+
+    // Essayer de récupérer les données du TRS Manager
+    if (window.trsManager) {
+      context.trs = window.trsManager.trsValue || 0;
+      context.trg = window.trsManager.trgValue || 0;
+      context.conformityRate = window.trsManager.qualityValue || 0;
+    }
+
+    // Essayer de récupérer les KPI
+    const totalProdElement = document.getElementById('totalProduction');
+    if (totalProdElement) {
+      context.totalProduced = parseInt(totalProdElement.textContent) || 0;
+    }
+
+    const conformityElement = document.getElementById('conformityRate');
+    if (conformityElement) {
+      const value = parseFloat(conformityElement.textContent);
+      if (!isNaN(value)) context.conformityRate = value;
+    }
+
+    const downtimeElement = document.getElementById('totalDowntime');
+    if (downtimeElement) {
+      const text = downtimeElement.textContent;
+      const match = text.match(/(\d+)/);
+      if (match) {
+        context.totalDowntime = parseInt(match[1]);
+        context.downtimeMinutes = context.totalDowntime;
+        context.hasDowntime = context.totalDowntime > 0;
+        
+        // Calculer le pourcentage (basé sur temps ouverture)
+        const heuresOuverture = 16; // 6h-21h
+        const tempsOuvertureMin = heuresOuverture * 60;
+        context.downtimePercent = (context.totalDowntime / tempsOuvertureMin) * 100;
+      }
+    }
+
+    return context;
+  }
+
+  calculateImpact(context) {
+    // Calcul approximatif de l'impact
+    const objectifHoraire = 2400; // unités/heure
+    const unitesPerduesParMinute = objectifHoraire / 60;
+    return Math.round(context.downtimeMinutes * unitesPerduesParMinute);
+  }
+
+  switchToQuickMode() {
+    const quickMode = document.getElementById('quickMode');
+    const chatMode = document.getElementById('chatMode');
+    
+    if (quickMode) quickMode.classList.remove('hidden');
+    if (chatMode) chatMode.classList.add('hidden');
+  }
+
+  showTypingIndicator() {
+    const chatList = document.getElementById('chatMessagesList');
+    if (!chatList) return;
+
+    const indicator = document.createElement('div');
+    indicator.id = 'typingIndicator';
+    indicator.className = 'flex justify-start';
+    indicator.innerHTML = `
+      <div class="bg-gray-100 text-gray-800 px-4 py-3 rounded-lg">
+        <div class="flex items-center gap-2">
+          <i class="fas fa-robot"></i>
+          <div class="flex gap-1">
+            <span class="animate-bounce" style="animation-delay: 0s">•</span>
+            <span class="animate-bounce" style="animation-delay: 0.2s">•</span>
+            <span class="animate-bounce" style="animation-delay: 0.4s">•</span>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    chatList.appendChild(indicator);
+    this.scrollToBottom();
+  }
+
+  removeTypingIndicator() {
+    const indicator = document.getElementById('typingIndicator');
+    if (indicator) indicator.remove();
+  }
+
+  scrollToBottom() {
+    const chatMessages = document.getElementById('chatMessages');
+    if (chatMessages) {
+      setTimeout(() => {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }, 100);
+    }
+  }
+
+  renderActions(actions) {
+    if (!actions || actions.length === 0) return '';
+    
+    const buttons = actions.map(action => 
+      `<button class="text-xs bg-white border border-gray-300 px-3 py-1 rounded hover:bg-gray-50 mt-1 mr-1">
+        ${this.escapeHtml(action.label)}
+      </button>`
+    ).join('');
+    
+    return `<div class="mt-2">${buttons}</div>`;
+  }
+
+  renderReferences(references) {
+    if (!references || references.length === 0) return '';
+    
+    const refs = references.map(ref => 
+      `<li class="text-xs">📎 ${this.escapeHtml(ref)}</li>`
+    ).join('');
+    
+    return `<div class="mt-2 border-t pt-2"><ul class="space-y-1">${refs}</ul></div>`;
+  }
+
+  formatMessage(message) {
+    // Convertir le markdown simple en HTML
+    return this.escapeHtml(message)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/•/g, '•');
+  }
+
+  escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  initializeKnowledgeBase() {
+    // Base de connaissances cosmétique et BPF
+    return {
+      bpf: {
+        hygiene: {
+          handWashing: 'Durée minimale 30 secondes avec savon bactéricide',
+          frequency: 'Avant entrée zone, après pause, après toilettes',
+          dress: 'Blouse, charlotte, sur-chaussures obligatoires'
+        },
+        documentation: {
+          retention: '3 ans minimum après DLU',
+          rules: 'Encre indélébile, pas d\'effaceur, dater et signer'
+        },
+        equipment: {
+          cleaning: 'Avant et après chaque production',
+          calibration: 'Annuelle ou selon fréquence définie'
+        }
+      },
+      cosmetic: {
+        quality: {
+          microbiological: 'UFC/g selon type produit',
+          physicochemical: 'pH, densité, viscosité selon spec',
+          sensory: 'Aspect, odeur, couleur conformes'
+        },
+        regulations: {
+          iso22716: 'BPF cosmétiques',
+          ce1223_2009: 'Règlement cosmétiques européen',
+          fda: 'FDA Cosmetics USA (si export)'
+        }
+      },
+      production: {
+        trs: {
+          target: 85,
+          worldClass: 90,
+          formula: 'Disponibilité × Performance × Qualité / 10000'
+        }
+      }
+    };
+  }
+}
+
+// Auto-initialisation
+if (typeof window !== 'undefined') {
+  window.cosmeticAIChat = new CosmeticAIChat();
+}
