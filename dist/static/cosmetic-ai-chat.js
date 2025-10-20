@@ -192,11 +192,17 @@ class CosmeticAIChat {
   analyzeIntent(message) {
     const lowerMessage = message.toLowerCase();
     
-    // Détection d'intentions
+    // Détection d'intentions améliorée
     const intents = {
-      // Production
-      production_problem: ['problème production', 'arrêt machine', 'panne', 'dysfonctionnement', 'ne fonctionne pas'],
-      quality_issue: ['défaut', 'non conforme', 'rebut', 'qualité', 'hors spec', 'contamination'],
+      // Production - Détection étendue
+      production_problem: [
+        'problème', 'panne', 'arrêt', 'bloqué', 'coincé',
+        'ne fonctionne', 'ne marche', 'ne tourne', 'ne démarre',
+        'dysfonctionnement', 'défaillance', 'en panne',
+        'machine', 'convoyeur', 'ligne', 'équipement',
+        'erreur', 'bug', 'cassé', 'défectueux'
+      ],
+      quality_issue: ['défaut', 'non conforme', 'rebut', 'qualité', 'hors spec', 'contamination', 'mauvais'],
       
       // BPF/GMP
       bpf_question: ['bpf', 'gmp', 'bonnes pratiques', 'réglementation', 'norme', 'iso', 'conformité'],
@@ -262,37 +268,182 @@ class CosmeticAIChat {
 
   handleProductionProblem(message, context) {
     const solutions = [];
+    const lowerMessage = message.toLowerCase();
+    
+    // Détection du type de problème spécifique
+    let problemType = 'general';
+    let equipmentName = '';
+    
+    if (lowerMessage.includes('convoyeur') || lowerMessage.includes('tapis')) {
+      problemType = 'convoyeur';
+      equipmentName = 'convoyeur';
+    } else if (lowerMessage.includes('pompe')) {
+      problemType = 'pompe';
+      equipmentName = 'pompe';
+    } else if (lowerMessage.includes('remplisseuse') || lowerMessage.includes('doseuse')) {
+      problemType = 'remplisseuse';
+      equipmentName = 'remplisseuse';
+    } else if (lowerMessage.includes('boucheuse') || lowerMessage.includes('capsuleuse')) {
+      problemType = 'boucheuse';
+      equipmentName = 'boucheuse';
+    } else if (lowerMessage.includes('étiqueteuse')) {
+      problemType = 'etiqueteuse';
+      equipmentName = 'étiqueteuse';
+    } else if (lowerMessage.includes('moteur')) {
+      problemType = 'moteur';
+      equipmentName = 'moteur';
+    }
     
     // Analyse du contexte actuel
     if (context.hasDowntime) {
       solutions.push("📊 **Analyse de l'arrêt détecté:**");
-      solutions.push(`• Durée: ${context.downtimeMinutes} minutes`);
-      solutions.push(`• Impact: ${this.calculateImpact(context)} unités perdues\n`);
+      solutions.push(`• Durée actuelle: ${context.downtimeMinutes} minutes`);
+      solutions.push(`• Impact estimé: ${this.calculateImpact(context)} unités perdues\n`);
     }
     
-    // Solutions standard
-    solutions.push("🔧 **Actions de dépannage standard:**");
-    solutions.push("1. **Vérification sécurité** - Arrêt d'urgence actif ?");
-    solutions.push("2. **Contrôle alimentation** - Électricité, air comprimé OK ?");
-    solutions.push("3. **Inspection visuelle** - Blocage, fuite, pièce cassée ?");
-    solutions.push("4. **Reset machine** - Redémarrage système\n");
+    // En-tête personnalisé selon le problème
+    if (problemType !== 'general') {
+      solutions.push(`🔧 **Dépannage ${equipmentName.toUpperCase()} - Solutions rapides:**\n`);
+      
+      // Solutions spécifiques par équipement
+      switch (problemType) {
+        case 'convoyeur':
+          solutions.push("**1. VÉRIFICATIONS IMMÉDIATES:**");
+          solutions.push("✓ Bouton d'arrêt d'urgence enfoncé ?");
+          solutions.push("✓ Moteur du convoyeur alimenté ? (voyant vert allumé)");
+          solutions.push("✓ Disjoncteur déclenché ? (vérifier armoire électrique)");
+          solutions.push("✓ Courroie/chaîne cassée ou détendue ?");
+          solutions.push("✓ Produit coincé bloquant le tapis ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si bouton urgence: Tourner pour débloquer + Reset");
+          solutions.push("→ Si pas d'alimentation: Réarmer le disjoncteur");
+          solutions.push("→ Si courroie détendue: Retendre via vis de réglage");
+          solutions.push("→ Si produit coincé: Retirer l'obstruction + Nettoyer");
+          solutions.push("→ Si courroie cassée: Appeler maintenance (remplacement)\n");
+          
+          solutions.push("**3. REDÉMARRAGE:**");
+          solutions.push("• Vérifier que le convoyeur est libre");
+          solutions.push("• Appuyer sur bouton RESET (si disponible)");
+          solutions.push("• Appuyer sur bouton MARCHE");
+          solutions.push("• Surveiller 2-3 minutes pour confirmer bon fonctionnement");
+          break;
+          
+        case 'pompe':
+          solutions.push("**1. VÉRIFICATIONS IMMÉDIATES:**");
+          solutions.push("✓ Réservoir vide ?");
+          solutions.push("✓ Vanne d'aspiration ouverte ?");
+          solutions.push("✓ Filtre d'aspiration bouché ?");
+          solutions.push("✓ Air dans le circuit ? (désamorçage)");
+          solutions.push("✓ Moteur tourne mais pas de débit ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si réservoir vide: Remplir + Purger l'air");
+          solutions.push("→ Si vanne fermée: Ouvrir complètement");
+          solutions.push("→ Si filtre bouché: Nettoyer ou remplacer");
+          solutions.push("→ Si air dans circuit: Purger via vis de purge");
+          solutions.push("→ Si moteur ne tourne pas: Vérifier alimentation");
+          break;
+          
+        case 'remplisseuse':
+          solutions.push("**1. VÉRIFICATIONS IMMÉDIATES:**");
+          solutions.push("✓ Buses obstruées ?");
+          solutions.push("✓ Pression d'air insuffisante ? (min 6 bars)");
+          solutions.push("✓ Niveau de produit dans cuve ?");
+          solutions.push("✓ Présence flacons sous les buses ?");
+          solutions.push("✓ Capteur photocellule sale ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si buses bouchées: Nettoyer avec solvant adapté");
+          solutions.push("→ Si pression faible: Vérifier compresseur");
+          solutions.push("→ Si cuve vide: Remplir avec nouveau batch");
+          solutions.push("→ Si capteur sale: Nettoyer avec chiffon");
+          break;
+          
+        case 'boucheuse':
+          solutions.push("**1. VÉRIFICATIONS IMMÉDIATES:**");
+          solutions.push("✓ Stock de bouchons suffisant ?");
+          solutions.push("✓ Bouchon coincé dans le bol vibrant ?");
+          solutions.push("✓ Pression de vissage correcte ?");
+          solutions.push("✓ Tête de vissage alignée ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si manque bouchons: Recharger le bol vibrant");
+          solutions.push("→ Si bouchon coincé: Retirer + Relancer vibration");
+          solutions.push("→ Si pression incorrecte: Ajuster régulateur (5-6 bars)");
+          solutions.push("→ Si désalignement: Ajuster position tête");
+          break;
+          
+        case 'etiqueteuse':
+          solutions.push("**1. VÉRIFICATIONS IMMÉDIATES:**");
+          solutions.push("✓ Rouleau d'étiquettes vide ?");
+          solutions.push("✓ Étiquette décollée mal engagée ?");
+          solutions.push("✓ Cellule de détection sale ?");
+          solutions.push("✓ Température tête thermique OK ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si rouleau vide: Remplacer + Réengager");
+          solutions.push("→ Si étiquette coincée: Retirer + Refaire le passage");
+          solutions.push("→ Si cellule sale: Nettoyer avec air comprimé");
+          solutions.push("→ Si pas de température: Vérifier résistance chauffante");
+          break;
+          
+        case 'moteur':
+          solutions.push("**1. VÉRIFICATIONS IMMÉDIATES:**");
+          solutions.push("✓ Disjoncteur moteur déclenché ?");
+          solutions.push("✓ Relais thermique en défaut ?");
+          solutions.push("✓ Fusibles grillés ?");
+          solutions.push("✓ Odeur de brûlé ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si disjoncteur déclenché: Identifier cause + Réarmer");
+          solutions.push("→ Si thermique en défaut: Reset après refroidissement");
+          solutions.push("→ Si fusible grillé: Remplacer (même calibre)");
+          solutions.push("→ Si odeur brûlé: NE PAS redémarrer - Appeler maintenance");
+          break;
+      }
+      
+      solutions.push("\n⚠️ **IMPORTANT SÉCURITÉ:**");
+      solutions.push("• Consigner la machine avant intervention (LOTO)");
+      solutions.push("• Porter les EPI appropriés");
+      solutions.push("• Ne jamais forcer un mécanisme bloqué");
+    } else {
+      // Solutions générales si équipement non identifié
+      solutions.push("🔧 **Actions de dépannage générales:**\n");
+      solutions.push("**1. VÉRIFICATIONS DE BASE:**");
+      solutions.push("✓ Bouton d'arrêt d'urgence relâché ?");
+      solutions.push("✓ Alimentation électrique OK ?");
+      solutions.push("✓ Alimentation pneumatique OK ? (pression air)");
+      solutions.push("✓ Code d'erreur affiché sur l'écran ?");
+      solutions.push("✓ Blocage mécanique visible ?\n");
+      
+      solutions.push("**2. ACTIONS STANDARD:**");
+      solutions.push("1. Libérer l'arrêt d'urgence si enfoncé");
+      solutions.push("2. Vérifier les disjoncteurs");
+      solutions.push("3. Inspecter visuellement (fuites, blocages)");
+      solutions.push("4. Noter le code d'erreur si présent");
+      solutions.push("5. Tenter un RESET système");
+    }
     
-    solutions.push("⚠️ **Si le problème persiste:**");
-    solutions.push("• Appeler la maintenance (Poste 2345)");
-    solutions.push("• Noter le code d'erreur si affiché");
-    solutions.push("• Prendre une photo du problème");
-    solutions.push("• Remplir la fiche d'intervention\n");
+    // Section commune pour tous les cas
+    solutions.push("\n⚠️ **Si le problème persiste après 10 minutes:**");
+    solutions.push("📞 Appeler MAINTENANCE immédiatement: **Poste 2345**");
+    solutions.push("• Préciser l'équipement exact");
+    solutions.push("• Décrire le symptôme observé");
+    solutions.push("• Indiquer les actions déjà tentées");
+    solutions.push("• Prendre une photo du problème si possible\n");
     
     solutions.push("📋 **BPF - Traçabilité obligatoire:**");
-    solutions.push("• Enregistrer l'heure de l'arrêt");
-    solutions.push("• Documenter la cause identifiée");
-    solutions.push("• Noter les actions correctives");
+    solutions.push("✓ Enregistrer l'heure de l'arrêt");
+    solutions.push("✓ Noter la cause identifiée");
+    solutions.push("✓ Documenter les actions correctives");
+    solutions.push("✓ Signer la fiche d'intervention");
     
     return {
-      type: 'success',
+      type: 'warning',
       message: solutions.join('\n'),
       actions: [
-        { label: '📞 Contacter Maintenance', action: 'call_maintenance' },
+        { label: '📞 Contacter Maintenance 2345', action: 'call_maintenance' },
         { label: '📝 Créer Fiche Intervention', action: 'create_ticket' }
       ]
     };
