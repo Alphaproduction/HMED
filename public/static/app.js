@@ -488,24 +488,15 @@ class ProductionDashboard {
       this.loadProductionData();
     }
     
-    // 🔍 DIAGNOSTIC: Vérifier si le bouton existe
-    console.log('🔍 Recherche bouton toggleTableBtn...');
-    console.log('detachBtn trouvé:', detachBtn);
-    console.log('Bouton existe:', !!detachBtn);
-    
+    // Vérifier si le bouton toggleTableBtn existe (optionnel)
     if (detachBtn) {
-      console.log('✅ Bouton toggleTableBtn trouvé, attachement événement...');
       // Supprimer les anciens événements
       const newBtn = detachBtn.cloneNode(true);
       detachBtn.parentNode.replaceChild(newBtn, detachBtn);
       
       newBtn.addEventListener('click', () => {
-        console.log('🎯 CLIC SUR ACTUALISER DONNÉES DÉTECTÉ !');
-        alert('Bouton cliqué !'); // Test immédiat
-        
         // Forcer l'affichage du tableau
         if (tableWrapper) {
-          console.log('👁️ Forçage affichage tableau...');
           tableWrapper.style.display = 'block';
           tableWrapper.style.visibility = 'visible';
           tableWrapper.style.opacity = '1';
@@ -514,17 +505,8 @@ class ProductionDashboard {
         // Actualiser les données
         dashboard.refreshAllData();
       });
-      
-      console.log('✅ Événement attaché au bouton toggleTableBtn');
-    } else {
-      console.error('❌ Bouton toggleTableBtn NON TROUVÉ !');
-      // Essayer de trouver tous les boutons pour diagnostic
-      const allButtons = document.querySelectorAll('button');
-      console.log('🔍 Tous les boutons trouvés:', allButtons.length);
-      allButtons.forEach((btn, index) => {
-        console.log(`Bouton ${index}:`, btn.id, btn.textContent);
-      });
     }
+    // Bouton optionnel - pas d'erreur si absent
   }
   
   // 🆕 AMÉLIORATION: Arrêt propre des intervalles
