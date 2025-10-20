@@ -1462,6 +1462,16 @@ class ProductionDashboard {
   openDowntimeJustification(downtime, severity, hour, team) {
     this.currentDowntimeData = { downtime, severity, hour, team };
     
+    // 🆕 NOUVEAU SYSTÈME: Utiliser les justifications multiples
+    if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
+      console.log('✅ Ouverture système justifications multiples');
+      window.multiDowntimeJustifications.open(downtime, severity, hour, team);
+      return;
+    }
+    
+    // 🔙 FALLBACK: Ancien système si nouveau pas disponible
+    console.warn('⚠️ Système justifications multiples non disponible, fallback ancien système');
+    
     // Remplir le modal avec les catégories d'équipements
     const modal = document.getElementById('downtimeJustificationModal');
     const categoriesContainer = document.getElementById('equipmentCategories');

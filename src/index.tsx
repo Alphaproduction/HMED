@@ -841,6 +841,179 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* MODALES JUSTIFICATION ARRÊTS MULTIPLES */}
+        
+        {/* Modal Principale - Liste des Justifications Multiples */}
+        <div id="multiDowntimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-3xl max-h-[90vh] flex flex-col">
+              <div class="p-6 border-b bg-gradient-to-r from-orange-500 to-red-500 text-white">
+                <h3 id="multiDowntimeModalTitle" class="text-xl font-semibold">
+                  <i class="fas fa-tools mr-2"></i>
+                  Justifications Multiples d'Arrêt
+                </h3>
+                <p class="text-sm mt-1 opacity-90">Ajoutez plusieurs causes avec durée pour chaque problème</p>
+              </div>
+              
+              {/* Section Résumé des Totaux */}
+              <div class="p-6 bg-gradient-to-r from-gray-50 to-gray-100 border-b grid grid-cols-3 gap-4">
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200 text-center">
+                  <div class="text-sm text-gray-600 mb-1">Total à justifier</div>
+                  <div id="multiDowntimeTotalDuration" class="text-3xl font-bold text-gray-800">0 min</div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200 text-center">
+                  <div class="text-sm text-gray-600 mb-1">Justifié</div>
+                  <div id="multiDowntimeJustifiedDuration" class="text-3xl font-bold text-blue-600">0 min</div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200 text-center">
+                  <div class="text-sm text-gray-600 mb-1">Restant</div>
+                  <div id="multiDowntimeRemainingDuration" class="text-3xl font-bold text-orange-600">0 min</div>
+                </div>
+              </div>
+              
+              {/* Liste des Justifications */}
+              <div class="flex-1 overflow-y-auto p-6">
+                <div id="justificationsList" class="space-y-3">
+                  <div class="text-center text-gray-500 py-8">
+                    <i class="fas fa-clipboard-list text-4xl mb-2"></i>
+                    <p>Aucune justification ajoutée</p>
+                    <p class="text-sm">Cliquez sur "Ajouter une cause" pour commencer</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Actions */}
+              <div class="p-6 border-t bg-gray-50 flex gap-3">
+                <button id="addDowntimeCauseBtn" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-4 py-3 rounded-lg font-medium flex items-center justify-center gap-2 transition-all">
+                  <i class="fas fa-plus"></i>
+                  Ajouter une cause
+                </button>
+                <button id="validateMultiDowntimeBtn" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-medium flex items-center justify-center gap-2 transition-all">
+                  <i class="fas fa-check"></i>
+                  Valider les justifications
+                </button>
+                <button id="closeMultiDowntimeBtn" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-3 rounded-lg font-medium transition-all">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Ajout Cause - Sélection Catégorie Équipement */}
+        <div id="addCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60]">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-4xl max-h-[85vh] overflow-y-auto">
+              <div class="p-4 border-b bg-gradient-to-r from-blue-500 to-indigo-500 text-white flex items-center justify-between sticky top-0 z-10">
+                <div>
+                  <h3 class="text-lg font-semibold">
+                    <i class="fas fa-industry mr-2"></i>
+                    Sélectionnez l'équipement concerné
+                  </h3>
+                  <p class="text-sm opacity-90 mt-1">Choisissez la catégorie d'équipement à l'origine de l'arrêt</p>
+                </div>
+                <button id="closeAddCauseModalBtn" class="text-white hover:text-gray-200 text-xl">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+              
+              <div id="equipmentCategoriesGrid" class="p-6 grid grid-cols-2 md:grid-cols-3 gap-4">
+                {/* Sera rempli dynamiquement via JavaScript */}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Sélection Cause Spécifique */}
+        <div id="selectCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[70]">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-2xl max-h-[85vh] flex flex-col">
+              <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-semibold">
+                    <i class="fas fa-exclamation-circle mr-2"></i>
+                    Causes d'arrêt
+                  </h3>
+                  <p class="text-sm opacity-90 mt-1">
+                    Équipement : <span id="selectCauseEquipmentName" class="font-semibold"></span>
+                  </p>
+                </div>
+                <button id="closeSelectCauseModalBtn" class="text-white hover:text-gray-200 text-xl">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+              
+              <div class="flex-1 overflow-y-auto p-4">
+                <div id="causesList" class="space-y-2">
+                  {/* Sera rempli dynamiquement via JavaScript */}
+                </div>
+              </div>
+              
+              <div class="p-4 border-t bg-gray-50">
+                <button id="backToEquipmentBtn" 
+                        class="w-full bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded-lg flex items-center justify-center gap-2 font-medium transition-all">
+                  <i class="fas fa-arrow-left"></i>
+                  Retour à la sélection d'équipement
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Saisie Durée */}
+        <div id="durationInputModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[80]">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-md">
+              <div class="p-6 border-b bg-gradient-to-r from-green-500 to-emerald-500 text-white">
+                <h3 class="text-lg font-semibold">
+                  <i class="fas fa-clock mr-2"></i>
+                  Durée de l'arrêt
+                </h3>
+                <p class="text-sm opacity-90 mt-1">Indiquez la durée en minutes pour cette cause</p>
+              </div>
+              
+              <div class="p-6">
+                <div class="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div class="text-sm text-gray-600 mb-1">Équipement</div>
+                  <div id="durationEquipmentName" class="font-semibold text-gray-800"></div>
+                  <div class="text-sm text-gray-600 mt-2 mb-1">Cause</div>
+                  <div id="durationCauseName" class="font-semibold text-gray-800"></div>
+                </div>
+                
+                <div class="mb-6">
+                  <label class="block text-sm font-medium text-gray-700 mb-2">
+                    Durée (minutes) <span class="text-red-500">*</span>
+                  </label>
+                  <input type="number" 
+                         id="durationInput" 
+                         class="w-full border border-gray-300 rounded-lg px-4 py-3 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-green-500" 
+                         min="1" 
+                         max="60" 
+                         step="1"
+                         placeholder="Ex: 15" />
+                  <p class="text-xs text-gray-500 mt-1">
+                    <i class="fas fa-info-circle mr-1"></i>
+                    Durée restante à justifier : <span id="remainingToJustify" class="font-semibold text-orange-600">0 min</span>
+                  </p>
+                </div>
+                
+                <div class="flex gap-3">
+                  <button id="cancelDurationBtn" 
+                          class="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-4 py-3 rounded-lg font-medium transition-all">
+                    <i class="fas fa-times mr-2"></i>
+                    Annuler
+                  </button>
+                  <button id="confirmDurationBtn" 
+                          class="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-medium transition-all">
+                    <i class="fas fa-check mr-2"></i>
+                    Confirmer
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* DIAGNOSTIC IA HYBRIDE - RAPIDE + DIALOGUE INTELLIGENT */}
         <div id="smartDiagnosticModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
           <div class="flex items-center justify-center min-h-screen p-4">
@@ -997,7 +1170,7 @@ app.get('/', (c) => {
         <script src="/static/force-auto-copie.js"></script>
         <script src="/static/aic-report-complete.js"></script>
         <script src="/static/kv-sync.js"></script>
-        <script src="/static/kv-sync.js"></script>
+        <script src="/static/multi-downtime-justification.js"></script>
       </body>
     </html>
   )
