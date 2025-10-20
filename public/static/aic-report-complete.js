@@ -345,7 +345,7 @@
     
     // Régénérer le rapport avec/sans section reprise
     if (window.dashboard) {
-      window.dashboard.openAICReport();
+      window.dashboard.generateAICReport();
     }
     
     console.log('🔄 Section Reprise dans rapport:', window.showReworkInReport ? 'VISIBLE' : 'MASQUÉE');
@@ -945,8 +945,8 @@ Ce rapport a été généré automatiquement.
   // PARTIE 10: OUVRIR RAPPORT
   // ====================================================================
 
-  ProductionDashboard.prototype.openAICReport = function() {
-    console.log('📊 Ouverture rapport AIC dynamique...');
+  ProductionDashboard.prototype.generateAICReport = function() {
+    console.log('📊 Génération rapport AIC dynamique...');
     
     const reportContent = this.generateReportContent();
     document.getElementById('reportContent').innerHTML = reportContent;
