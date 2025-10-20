@@ -174,20 +174,32 @@
       // Récupérer les catégories depuis le dashboard
       const causes = window.dashboard?.getDowntimeCauses() || {};
       
+      console.log('📊 Causes disponibles:', Object.keys(causes).length, 'catégories');
+      
       // Remplir les catégories
       categoriesContainer.innerHTML = '';
       
+      // Référence stable à this
+      const self = this;
+      
       Object.keys(causes).forEach(key => {
         const category = causes[key];
+        console.log('  📁 Catégorie:', key, category.name, 'causes:', category.causes?.length);
+        
         const btn = document.createElement('button');
         btn.className = 'category-btn bg-white hover:bg-blue-50 p-4 rounded-lg border-2 border-blue-200 hover:border-blue-400 transition-all flex flex-col items-center gap-2';
         btn.innerHTML = `
           <i class="${category.icon} text-2xl text-blue-600"></i>
           <span class="font-medium text-gray-800">${category.name}</span>
         `;
-        btn.onclick = () => this.selectCategory(key, category);
+        btn.onclick = () => {
+          console.log('🔸 Clic sur catégorie:', key, category.name);
+          self.selectCategory(key, category);
+        };
         categoriesContainer.appendChild(btn);
       });
+      
+      console.log('✅ Modal addCauseModal prêt avec', Object.keys(causes).length, 'catégories');
       
       // Afficher le modal
       if (modal) {
@@ -213,34 +225,62 @@
      * Afficher le modal des causes spécifiques
      */
     showCausesModal(categoryKey, category) {
-      console.log('🔧 Affichage modal causes pour', category.name);
+      console.log('🔧 Affichage modal causes pour', category?.name || 'UNDEFINED');
       console.log('📊 Category data:', category);
-      console.log('📋 Nombre de causes:', category.causes?.length || 0);
+      console.log('📋 Nombre de causes:', category?.causes?.length || 0);
       
       const modal = document.getElementById('selectCauseModal');
       const titleEl = document.getElementById('selectCauseEquipmentName');
       const causesContainer = document.getElementById('causesList');
       
       if (!causesContainer) {
-        console.error('❌ causesList non trouvé');
+        console.error('❌ causesList non trouvé dans le DOM');
         return;
       }
       
       console.log('✅ causesList trouvé');
       
+      // Vérifier que category existe
+      if (!category) {
+        console.error('❌ category est undefined ou null');
+        causesContainer.innerHTML = `
+          <div class="p-4 text-center text-red-600">
+            <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+            <p>Erreur: Catégorie non trouvée</p>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        return;
+      }
+      
       // Mettre à jour le titre
       if (titleEl) {
-        titleEl.textContent = category.name;
+        titleEl.textContent = category.name || 'Catégorie inconnue';
         console.log('✅ Titre mis à jour:', category.name);
+      } else {
+        console.warn('⚠️ selectCauseEquipmentName non trouvé');
       }
       
       // Vérifier que causes existe et est un tableau
       if (!category.causes || !Array.isArray(category.causes)) {
-        console.error('❌ category.causes invalide:', category.causes);
+        console.error('❌ category.causes invalide:', typeof category.causes, category.causes);
         causesContainer.innerHTML = `
           <div class="p-4 text-center text-red-600">
             <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
             <p>Aucune cause disponible pour cette catégorie</p>
+            <p class="text-sm mt-2">Type: ${typeof category.causes}</p>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        return;
+      }
+      
+      if (category.causes.length === 0) {
+        console.warn('⚠️ category.causes est vide');
+        causesContainer.innerHTML = `
+          <div class="p-4 text-center text-orange-600">
+            <i class="fas fa-info-circle text-2xl mb-2"></i>
+            <p>Aucune cause enregistrée pour cette catégorie</p>
           </div>
         `;
         modal.classList.remove('hidden');
@@ -249,7 +289,10 @@
       
       // Remplir les causes
       causesContainer.innerHTML = '';
-      console.log('🔄 Création des éléments de cause...');
+      console.log('🔄 Création de', category.causes.length, 'éléments...');
+      
+      // Référence stable à this
+      const self = this;
       
       category.causes.forEach((cause, index) => {
         console.log(`  ➕ Cause ${index + 1}:`, cause);
@@ -264,19 +307,20 @@
         `;
         causeDiv.onclick = () => {
           console.log('🔸 Clic sur cause:', cause);
-          this.showDurationInput(category.name, cause);
+          self.showDurationInput(category.name, cause);
         };
         causesContainer.appendChild(causeDiv);
       });
       
       console.log(`✅ ${category.causes.length} causes ajoutées au DOM`);
+      console.log('📊 causesList.children.length:', causesContainer.children.length);
       
       // Afficher le modal
       if (modal) {
         modal.classList.remove('hidden');
         console.log('✅ Modal selectCauseModal affiché');
       } else {
-        console.error('❌ Modal selectCauseModal non trouvé');
+        console.error('❌ Modal selectCauseModal non trouvé dans le DOM');
       }
     },
     
