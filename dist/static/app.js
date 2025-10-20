@@ -1409,10 +1409,13 @@ class ProductionDashboard {
       </td>
 
       <td class="text-center">
-        <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
-                class="save-btn text-sm" title="Sauvegarder">
-          <i class="fas fa-save"></i>
-        </button>
+        <div class="flex items-center justify-center gap-2">
+          <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
+                  class="save-btn text-sm" title="Sauvegarder">
+            <i class="fas fa-save"></i>
+          </button>
+          <span class="ai-brain-container" data-hour="${data.hour}" data-team="${data.team_number}"></span>
+        </div>
       </td>
     `;
     

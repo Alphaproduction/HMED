@@ -277,18 +277,24 @@ class CosmeticAIChat {
     } else if (lowerMessage.includes('pompe')) {
       problemType = 'pompe';
       equipmentName = 'pompe';
-    } else if (lowerMessage.includes('remplisseuse') || lowerMessage.includes('doseuse')) {
+    } else if (lowerMessage.includes('remplisseuse') || lowerMessage.includes('doseuse') || lowerMessage.includes('trémie')) {
       problemType = 'remplisseuse';
       equipmentName = 'remplisseuse';
-    } else if (lowerMessage.includes('boucheuse') || lowerMessage.includes('capsuleuse')) {
+    } else if (lowerMessage.includes('boucheuse') || lowerMessage.includes('capsuleuse') || lowerMessage.includes('sertisseuse')) {
       problemType = 'boucheuse';
       equipmentName = 'boucheuse';
-    } else if (lowerMessage.includes('étiqueteuse')) {
+    } else if (lowerMessage.includes('étiqueteuse') || lowerMessage.includes('codeuse')) {
       problemType = 'etiqueteuse';
       equipmentName = 'étiqueteuse';
+    } else if (lowerMessage.includes('étuyeuse') || lowerMessage.includes('etuyeuse')) {
+      problemType = 'etuyeuse';
+      equipmentName = 'étuyeuse';
     } else if (lowerMessage.includes('moteur')) {
       problemType = 'moteur';
       equipmentName = 'moteur';
+    } else if (lowerMessage.includes('capteur') || lowerMessage.includes('détection') || lowerMessage.includes('cellule')) {
+      problemType = 'capteur';
+      equipmentName = 'capteur';
     }
     
     // Analyse du contexte actuel
@@ -397,6 +403,51 @@ class CosmeticAIChat {
           solutions.push("→ Si thermique en défaut: Reset après refroidissement");
           solutions.push("→ Si fusible grillé: Remplacer (même calibre)");
           solutions.push("→ Si odeur brûlé: NE PAS redémarrer - Appeler maintenance");
+          break;
+          
+        case 'etuyeuse':
+          solutions.push("**1. VÉRIFICATIONS IMMÉDIATES:**");
+          solutions.push("✓ Stock d'étuis suffisant dans le magasin ?");
+          solutions.push("✓ Étui coincé dans le système de prise ?");
+          solutions.push("✓ Capteur de présence étui propre ?");
+          solutions.push("✓ Système d'aspiration ventouses OK ?");
+          solutions.push("✓ Alignement du produit avec l'étui ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si manque étuis: Recharger le magasin");
+          solutions.push("→ Si étui coincé: Retirer délicatement + Vérifier format");
+          solutions.push("→ Si capteur sale: Nettoyer avec air comprimé");
+          solutions.push("→ Si ventouses défaillantes: Vérifier pression air (6 bars mini)");
+          solutions.push("→ Si désalignement: Ajuster guide d'entrée produit\n");
+          
+          solutions.push("**3. CAPTEUR DE PRÉSENCE ÉTUI:**");
+          solutions.push("• Type: Photocellule ou capteur inductif");
+          solutions.push("• Nettoyer la lentille avec chiffon doux");
+          solutions.push("• Vérifier LED témoin du capteur (doit être allumée)");
+          solutions.push("• Distance de détection correcte (réglage 5-10mm)");
+          solutions.push("• Si défaillant: Remplacer le capteur (ref: voir manuel)");
+          break;
+          
+        case 'capteur':
+          solutions.push("**1. DIAGNOSTIC CAPTEUR:**");
+          solutions.push("✓ LED témoin du capteur allumée ?");
+          solutions.push("✓ Câblage correctement connecté ?");
+          solutions.push("✓ Lentille/surface de détection propre ?");
+          solutions.push("✓ Distance de détection respectée ?");
+          solutions.push("✓ Tension d'alimentation correcte ?\n");
+          
+          solutions.push("**2. ACTIONS CORRECTIVES:**");
+          solutions.push("→ Si LED éteinte: Vérifier alimentation électrique");
+          solutions.push("→ Si câble débranché: Reconnecter fermement");
+          solutions.push("→ Si lentille sale: Nettoyer avec air comprimé ou chiffon");
+          solutions.push("→ Si distance incorrecte: Ajuster position du capteur");
+          solutions.push("→ Si capteur HS: Remplacer par capteur identique\n");
+          
+          solutions.push("**3. TEST RAPIDE:**");
+          solutions.push("• Passer un objet devant le capteur");
+          solutions.push("• La LED doit changer d'état (ON/OFF)");
+          solutions.push("• Vérifier le signal sur l'automate (entrée TOR)");
+          solutions.push("• Si pas de réaction: Capteur défaillant → Remplacement");
           break;
       }
       
