@@ -1313,6 +1313,9 @@ class ProductionDashboard {
       <td>
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
       </td>
+      <td class="text-center">
+        <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? '1200' : '2400'}</span>
+      </td>
       <td>
         <input type="text" 
                value="${data.operator_comment || ''}" 
@@ -1322,8 +1325,7 @@ class ProductionDashboard {
                placeholder="Commentaire..."
                ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
       </td>
-
-      <td>
+      <td class="text-center">
         <div class="flex items-center justify-center gap-2">
           <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
                   class="save-btn" title="Sauvegarder">
@@ -9432,19 +9434,33 @@ class ProductionDashboard {
     const team = justification.team;
     
     console.log('🧠 showAIBrainIcon appelé pour', hour, 'Équipe', team);
+    console.log('🧠 Justification complète:', justification);
+    
+    // DEBUG: Lister toutes les lignes
+    const allRows = document.querySelectorAll('tr[data-hour][data-team]');
+    console.log('🧠 Nombre de lignes trouvées:', allRows.length);
+    allRows.forEach(r => {
+      console.log('  Ligne:', r.dataset.hour, 'Équipe:', r.dataset.team);
+    });
     
     // Trouver le conteneur du cerveau dans la ligne correspondante
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     if (!row) {
       console.error('❌ Ligne non trouvée pour', hour, 'Équipe', team);
+      console.error('❌ Sélecteur utilisé:', `tr[data-hour="${hour}"][data-team="${team}"]`);
       return;
     }
     
+    console.log('✅ Ligne trouvée:', row);
+    
     const brainContainer = row.querySelector('.ai-brain-container');
     if (!brainContainer) {
-      console.error('❌ Conteneur cerveau non trouvé');
+      console.error('❌ Conteneur cerveau non trouvé dans la ligne');
+      console.error('❌ Contenu de la ligne:', row.innerHTML);
       return;
     }
+    
+    console.log('✅ Conteneur cerveau trouvé:', brainContainer);
     
     // Stocker la justification dans un attribut data
     const justKey = `${hour}_${team}`;
