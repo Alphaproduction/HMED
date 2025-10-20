@@ -5042,3 +5042,73 @@
 #tableauSection:not(.hidden) {
   animation: sectionSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
+
+/* ================================================================= */
+/* CERVEAU IA PULSANT - COLONNE ACTIONS */
+/* ================================================================= */
+
+.ai-brain-container {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-brain-btn {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  border: 2px solid #1d4ed8;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(37, 99, 235, 0.3);
+  animation: brainPulse 2s ease-in-out infinite;
+}
+
+.ai-brain-btn:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  transform: scale(1.1);
+  box-shadow: 0 6px 12px rgba(37, 99, 235, 0.5);
+}
+
+.ai-brain-btn i {
+  color: white;
+  font-size: 18px;
+  animation: brainBeat 1.5s ease-in-out infinite;
+}
+
+/* Animation pulsation comme un cœur */
+@keyframes brainPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 4px 6px rgba(37, 99, 235, 0.3);
+  }
+  25% {
+    transform: scale(1.05);
+    box-shadow: 0 6px 10px rgba(37, 99, 235, 0.4);
+  }
+  50% {
+    transform: scale(1.1);
+    box-shadow: 0 8px 14px rgba(37, 99, 235, 0.5);
+  }
+  75% {
+    transform: scale(1.05);
+    box-shadow: 0 6px 10px rgba(37, 99, 235, 0.4);
+  }
+}
+
+/* Animation battement du cerveau */
+@keyframes brainBeat {
+  0%, 100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.15);
+  }
+  60% {
+    transform: scale(1);
+  }
+}

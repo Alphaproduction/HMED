@@ -1329,10 +1329,7 @@ class ProductionDashboard {
                   class="save-btn" title="Sauvegarder">
             <i class="fas fa-save"></i>
           </button>
-          <button onclick="dashboard.openChat('${data.id || ''}', '${data.hour}', ${data.team_number})" 
-                  class="chat-btn" title="Chat Diagnostic">
-            <i class="fas fa-comments"></i>
-          </button>
+          <span class="ai-brain-container" data-hour="${data.hour}" data-team="${data.team_number}"></span>
           <span class="save-status text-xs text-gray-500"></span>
         </div>
       </td>
@@ -1809,9 +1806,9 @@ class ProductionDashboard {
     // 🤖 ENRICHIR LES NOTIFICATIONS IA AVEC LE CONTEXTE DE JUSTIFICATION
     this.enrichAINotificationsWithContext(justification);
     
-    // 🤖 DÉCLENCHEMENT AUTOMATIQUE IA AVEC SOLUTIONS CONTEXTUELLES
+    // 🤖 AFFICHER LE CERVEAU IA PULSANT dans la colonne Actions
     setTimeout(() => {
-      this.openAIWithCauseContext(justification);
+      this.showAIBrainIcon(justification);
     }, 500);
     
     // Afficher confirmation rapide
@@ -9404,28 +9401,45 @@ class ProductionDashboard {
     ];
   }
 
+  // 🧠 AFFICHER CERVEAU IA PULSANT dans la colonne Actions
+  showAIBrainIcon(justification) {
+    const hour = justification.hour;
+    const team = justification.team;
+    
+    // Trouver le conteneur du cerveau dans la ligne correspondante
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    if (!row) return;
+    
+    const brainContainer = row.querySelector('.ai-brain-container');
+    if (!brainContainer) return;
+    
+    // Créer le bouton cerveau pulsant
+    brainContainer.innerHTML = `
+      <button class="ai-brain-btn" 
+              onclick="dashboard.openAIWithCauseContext(dashboard.justifiedDowntimes.get('${hour}_${team}'))"
+              title="Cliquez pour obtenir l'aide IA sur cet arrêt">
+        <i class="fas fa-brain"></i>
+      </button>
+    `;
+    
+    console.log('🧠 Cerveau IA affiché pour', hour, 'Équipe', team);
+  }
+
   // 🤖 AFFICHAGE MODAL IA AVEC SOLUTIONS PRÉ-GÉNÉRÉES
   showAIModalWithSolutions(justification, solutions) {
-    console.log('🤖 DÉBUT showAIModalWithSolutions');
+    console.log('🤖 Redirection vers Chat IA Expert');
     console.log('🤖 justification:', justification);
-    console.log('🤖 solutions:', solutions);
     
-    // Nettoyer d'abord tous les modals existants
-    this.cleanupAIModals();
-    
-    // Utiliser le modal de diagnostic existant
-    const modal = document.getElementById('smartDiagnosticModal');
-    const content = document.getElementById('quickDiagnosticContent');
-    
-    console.log('🤖 modal trouvé:', !!modal);
-    console.log('🤖 content trouvé:', !!content);
-    
-    if (!modal || !content) {
-      console.error('❌ Modal ou content non trouvé!');
-      return;
+    // Appeler le Chat IA Expert avec le contexte
+    if (window.cosmeticAIChat) {
+      window.cosmeticAIChat.openWithDowntimeContext(justification);
     }
     
-    console.log('🤖 Affichage modal IA avec solutions:', solutions);
+    // Ouvrir le modal du chat
+    const modal = document.getElementById('smartDiagnosticModal');
+    if (modal) {
+      modal.classList.remove('hidden');
+    }
 
     // Créer le contenu spécialisé avec timer et solutions
     content.innerHTML = `

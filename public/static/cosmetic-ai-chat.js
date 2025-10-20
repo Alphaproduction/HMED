@@ -29,11 +29,8 @@ class CosmeticAIChat {
     // Attacher les événements
     this.attachEventListeners();
     
-    // Message de bienvenue
-    this.addAIMessage({
-      type: 'welcome',
-      message: "👋 Bonjour ! Je suis votre assistant IA expert en production cosmétique et BPF.\n\nJe peux vous aider avec :\n• Questions techniques de production\n• Résolution de problèmes qualité\n• Conformité BPF/GMP\n• Optimisation des processus\n• Formation et bonnes pratiques\n\nComment puis-je vous aider aujourd'hui ?"
-    });
+    // PAS de message de bienvenue automatique
+    // Le message sera généré automatiquement quand l'utilisateur ouvre le chat via le cerveau IA
     
     console.log('✅ Chat IA configuré');
   }
@@ -1017,6 +1014,31 @@ class CosmeticAIChat {
         }
       }
     };
+  }
+
+  // Méthode publique pour ouvrir le chat avec contexte d'arrêt
+  openWithDowntimeContext(justification) {
+    console.log('🧠 Ouverture chat IA avec contexte arrêt:', justification);
+    
+    // Vider l'historique précédent
+    const chatList = document.getElementById('chatMessagesList');
+    if (chatList) {
+      chatList.innerHTML = '';
+    }
+    
+    // Construire le message automatique basé sur la justification
+    const category = justification.category || 'équipement';
+    const cause = justification.cause || 'problème technique';
+    const downtime = justification.downtime || 0;
+    
+    const autoMessage = `${category.toLowerCase()} - ${cause.toLowerCase()}`;
+    
+    // Simuler que l'utilisateur a posé la question
+    this.addUserMessage(`Problème: ${autoMessage} (${downtime} minutes d'arrêt)`);
+    
+    // Traiter immédiatement avec le contexte enrichi
+    this.currentContext = justification;
+    this.processMessage(autoMessage);
   }
 }
 
