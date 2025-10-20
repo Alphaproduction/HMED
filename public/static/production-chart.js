@@ -321,13 +321,13 @@ class ProductionChart {
     // Trouver le tbody du tableau
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
-      console.warn('⚠️ Tableau de production non trouvé');
+      // Silencieux - tableau pas encore chargé au démarrage
       return;
     }
 
     const rows = tbody.querySelectorAll('tr[data-hour]');
     if (rows.length === 0) {
-      console.warn('⚠️ Aucune ligne de données trouvée');
+      // Silencieux au chargement initial - normal si le tableau est vide
       return;
     }
 
