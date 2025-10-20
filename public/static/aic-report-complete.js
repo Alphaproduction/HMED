@@ -1,6 +1,6 @@
 // ====================================================================
-// SYSTÈME RAPPORT AIC COMPLET + COLONNE REPRISE DANS RAPPORT
-// Date: 2025-10-20 - Version Corrigée
+// SYSTÈME RAPPORT AIC COMPLET - VERSION DYNAMIQUE
+// Date: 2025-10-20 - Sections Sécurité et Reprise dynamiques
 // ====================================================================
 
 // Extension du ProductionDashboard pour gérer AIC et Reprise
@@ -8,14 +8,333 @@
   'use strict';
 
   // ====================================================================
-  // PARTIE 1: DONNÉES REPRISE (DANS RAPPORT AIC UNIQUEMENT)
+  // PARTIE 1: DONNÉES GLOBALES
   // ====================================================================
   
   // Variable globale pour l'état de la colonne reprise DANS LE RAPPORT
   window.showReworkInReport = localStorage.getItem('showReworkInReport') === 'true' || false;
   
-  // Données reprise stockées en mémoire
+  // Données stockées en mémoire
   window.reworkData = new Map(); // Map(hour_team -> quantité)
+  window.securityReports = new Map(); // Map(fieldId -> {hour, team, issue, action, resolved})
+  window.reworkDetailedData = new Map(); // Map(fieldId -> {hour, team, quantity, reconditioned, nonCompliant, defect})
+  
+  // Compteurs pour IDs uniques
+  window.securityFieldCounter = 0;
+  window.reworkFieldCounter = 0;
+
+  // ====================================================================
+  // PARTIE 2: GESTION SÉCURITÉ DYNAMIQUE
+  // ====================================================================
+
+  /**
+   * Ajouter un champ sécurité dynamiquement
+   */
+  window.addSecurityField = function() {
+    window.securityFieldCounter++;
+    const fieldId = `security_${window.securityFieldCounter}_${Date.now()}`;
+    
+    const container = document.getElementById('securityFieldsContainer');
+    if (!container) {
+      console.error('❌ Container sécurité non trouvé');
+      return;
+    }
+    
+    const fieldHTML = `
+      <div id="${fieldId}" style="background: #fef2f2; padding: 16px; border-radius: 8px; border: 2px solid #fca5a5; margin-bottom: 12px; position: relative;">
+        <button onclick="removeSecurityField('${fieldId}')" 
+                style="position: absolute; top: 8px; right: 8px; background: #dc2626; color: white; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; font-size: 16px; font-weight: bold; line-height: 1; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.2s;"
+                onmouseover="this.style.background='#991b1b'"
+                onmouseout="this.style.background='#dc2626'"
+                title="Supprimer ce point sécurité">
+          ×
+        </button>
+        
+        <div style="display: grid; grid-template-columns: 140px 90px 1fr 1fr 110px; gap: 10px; align-items: center;">
+          <div>
+            <label style="font-size: 11px; color: #991b1b; font-weight: 600; display: block; margin-bottom: 4px;">Heure</label>
+            <input type="text" 
+                   class="security-input" 
+                   data-field-id="${fieldId}"
+                   data-field="hour"
+                   placeholder="Ex: 08h-09h"
+                   style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; font-size: 13px; color: #374151;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #991b1b; font-weight: 600; display: block; margin-bottom: 4px;">Équipe</label>
+            <select class="security-input" 
+                    data-field-id="${fieldId}"
+                    data-field="team"
+                    style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; font-size: 13px; color: #374151; cursor: pointer;">
+              <option value="1">Éq. 1</option>
+              <option value="2">Éq. 2</option>
+            </select>
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #991b1b; font-weight: 600; display: block; margin-bottom: 4px;">Problème Sécurité</label>
+            <input type="text" 
+                   class="security-input" 
+                   data-field-id="${fieldId}"
+                   data-field="issue"
+                   placeholder="Décrire le problème..."
+                   style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; font-size: 13px; color: #374151;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #991b1b; font-weight: 600; display: block; margin-bottom: 4px;">Action Prise</label>
+            <input type="text" 
+                   class="security-input" 
+                   data-field-id="${fieldId}"
+                   data-field="action"
+                   placeholder="Action corrective..."
+                   style="width: 100%; padding: 8px; border: 2px solid #10b981; border-radius: 6px; background: white; font-size: 13px; color: #374151;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #991b1b; font-weight: 600; display: block; margin-bottom: 4px;">Résolu ?</label>
+            <select class="security-input" 
+                    data-field-id="${fieldId}"
+                    data-field="resolved"
+                    style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: #fee2e2; font-weight: 600; color: #991b1b; cursor: pointer;">
+              <option value="false">⚠️ Non</option>
+              <option value="true">✅ Oui</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    container.insertAdjacentHTML('beforeend', fieldHTML);
+    attachSecurityInputListeners();
+    console.log(`✅ Champ sécurité ajouté: ${fieldId}`);
+  };
+
+  /**
+   * Supprimer un champ sécurité
+   */
+  window.removeSecurityField = function(fieldId) {
+    const field = document.getElementById(fieldId);
+    if (field) {
+      // Supprimer les données associées
+      window.securityReports.delete(fieldId);
+      field.remove();
+      console.log(`🗑️ Champ sécurité supprimé: ${fieldId}`);
+    }
+  };
+
+  /**
+   * Sauvegarder rapport sécurité dynamique
+   */
+  window.saveSecurityReportDynamic = function(fieldId, field, value) {
+    let securityData = window.securityReports.get(fieldId) || {
+      hour: '',
+      team: 1,
+      issue: '',
+      action: '',
+      resolved: false
+    };
+    
+    if (field === 'resolved') {
+      securityData.resolved = value === 'true';
+    } else if (field === 'team') {
+      securityData.team = parseInt(value);
+    } else {
+      securityData[field] = value;
+    }
+    
+    window.securityReports.set(fieldId, securityData);
+    console.log(`✅ Sécurité dynamique sauvegardée: ${fieldId}`, securityData);
+  };
+
+  /**
+   * Attacher event listeners aux inputs sécurité
+   */
+  function attachSecurityInputListeners() {
+    const securityInputs = document.querySelectorAll('.security-input');
+    console.log(`🔒 Attachement listeners à ${securityInputs.length} inputs sécurité`);
+    
+    securityInputs.forEach(input => {
+      // Supprimer ancien listener si existe
+      const newInput = input.cloneNode(true);
+      input.parentNode.replaceChild(newInput, input);
+      
+      newInput.addEventListener('change', function() {
+        const fieldId = this.dataset.fieldId;
+        const field = this.dataset.field;
+        const value = this.value;
+        
+        console.log(`🔒 Sauvegarde sécurité: ${fieldId} ${field} = ${value}`);
+        window.saveSecurityReportDynamic(fieldId, field, value);
+      });
+    });
+  }
+
+  // ====================================================================
+  // PARTIE 3: GESTION REPRISE DYNAMIQUE
+  // ====================================================================
+
+  /**
+   * Ajouter un champ reprise dynamiquement
+   */
+  window.addReworkField = function() {
+    window.reworkFieldCounter++;
+    const fieldId = `rework_${window.reworkFieldCounter}_${Date.now()}`;
+    
+    const container = document.getElementById('reworkFieldsContainer');
+    if (!container) {
+      console.error('❌ Container reprise non trouvé');
+      return;
+    }
+    
+    const fieldHTML = `
+      <div id="${fieldId}" style="background: #fffbeb; padding: 16px; border-radius: 8px; border: 2px solid #fcd34d; margin-bottom: 12px; position: relative;">
+        <button onclick="removeReworkField('${fieldId}')" 
+                style="position: absolute; top: 8px; right: 8px; background: #d97706; color: white; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; font-size: 16px; font-weight: bold; line-height: 1; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.2s;"
+                onmouseover="this.style.background='#92400e'"
+                onmouseout="this.style.background='#d97706'"
+                title="Supprimer cette reprise">
+          ×
+        </button>
+        
+        <div style="display: grid; grid-template-columns: 140px 90px repeat(3, 90px) 1fr; gap: 10px; align-items: center;">
+          <div>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Heure</label>
+            <input type="text" 
+                   class="rework-detail-input" 
+                   data-field-id="${fieldId}"
+                   data-field="hour"
+                   placeholder="Ex: 08h-09h"
+                   style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; font-size: 13px; color: #374151;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Équipe</label>
+            <select class="rework-detail-input" 
+                    data-field-id="${fieldId}"
+                    data-field="team"
+                    style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; font-size: 13px; color: #374151; cursor: pointer;">
+              <option value="1">Éq. 1</option>
+              <option value="2">Éq. 2</option>
+            </select>
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Qté à Reprendre</label>
+            <input type="number" 
+                   class="rework-detail-input" 
+                   data-field-id="${fieldId}"
+                   data-field="quantity"
+                   placeholder="0"
+                   min="0"
+                   style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #d97706;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Reconditionné</label>
+            <input type="number" 
+                   class="rework-detail-input" 
+                   data-field-id="${fieldId}"
+                   data-field="reconditioned"
+                   placeholder="0"
+                   min="0"
+                   style="width: 100%; padding: 8px; border: 2px solid #10b981; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #059669;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Non Conforme</label>
+            <input type="number" 
+                   class="rework-detail-input" 
+                   data-field-id="${fieldId}"
+                   data-field="nonCompliant"
+                   placeholder="0"
+                   min="0"
+                   style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #b91c1c;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Défaut</label>
+            <input type="text" 
+                   class="rework-detail-input" 
+                   data-field-id="${fieldId}"
+                   data-field="defect"
+                   placeholder="Ex: Étiquette mal collée..."
+                   style="width: 100%; padding: 8px; border: 2px solid #6b7280; border-radius: 6px; background: white; font-size: 12px; color: #374151;" />
+          </div>
+        </div>
+      </div>
+    `;
+    
+    container.insertAdjacentHTML('beforeend', fieldHTML);
+    attachReworkInputListeners();
+    console.log(`✅ Champ reprise ajouté: ${fieldId}`);
+  };
+
+  /**
+   * Supprimer un champ reprise
+   */
+  window.removeReworkField = function(fieldId) {
+    const field = document.getElementById(fieldId);
+    if (field) {
+      // Supprimer les données associées
+      window.reworkDetailedData.delete(fieldId);
+      field.remove();
+      console.log(`🗑️ Champ reprise supprimé: ${fieldId}`);
+    }
+  };
+
+  /**
+   * Sauvegarder détail reprise dynamique
+   */
+  window.saveReworkDetailDynamic = function(fieldId, field, value) {
+    let reworkData = window.reworkDetailedData.get(fieldId) || {
+      hour: '',
+      team: 1,
+      quantity: 0,
+      reconditioned: 0,
+      nonCompliant: 0,
+      defect: ''
+    };
+    
+    if (field === 'defect' || field === 'hour') {
+      reworkData[field] = value;
+    } else if (field === 'team') {
+      reworkData.team = parseInt(value);
+    } else {
+      reworkData[field] = parseInt(value) || 0;
+    }
+    
+    window.reworkDetailedData.set(fieldId, reworkData);
+    console.log(`✅ Reprise dynamique sauvegardée: ${fieldId}`, reworkData);
+  };
+
+  /**
+   * Attacher event listeners aux inputs reprise
+   */
+  function attachReworkInputListeners() {
+    const reworkInputs = document.querySelectorAll('.rework-detail-input');
+    console.log(`📝 Attachement listeners à ${reworkInputs.length} inputs reprise`);
+    
+    reworkInputs.forEach(input => {
+      // Supprimer ancien listener si existe
+      const newInput = input.cloneNode(true);
+      input.parentNode.replaceChild(newInput, input);
+      
+      newInput.addEventListener('change', function() {
+        const fieldId = this.dataset.fieldId;
+        const field = this.dataset.field;
+        const value = this.value;
+        
+        console.log(`💾 Sauvegarde reprise: ${fieldId} ${field} = ${value}`);
+        window.saveReworkDetailDynamic(fieldId, field, value);
+      });
+    });
+  }
+
+  // ====================================================================
+  // PARTIE 4: TOGGLE REPRISE
+  // ====================================================================
 
   /**
    * Toggle affichage colonne Reprise DANS LE RAPPORT AIC
@@ -24,97 +343,16 @@
     window.showReworkInReport = !window.showReworkInReport;
     localStorage.setItem('showReworkInReport', window.showReworkInReport);
     
-    // Régénérer le rapport avec/sans colonne reprise
+    // Régénérer le rapport avec/sans section reprise
     if (window.dashboard) {
-      const reportContent = window.dashboard.generateReportContent();
-      document.getElementById('reportContent').innerHTML = reportContent;
-      
-      // Réattacher les event listeners après régénération
-      attachReworkInputListeners();
+      window.dashboard.openAICReport();
     }
     
-    // Mettre à jour le bouton toggle dans le modal
-    updateToggleButton();
-    
-    console.log('🔄 Colonne Reprise dans rapport:', window.showReworkInReport ? 'VISIBLE' : 'MASQUÉE');
-  };
-
-  /**
-   * Mettre à jour l'apparence du bouton toggle
-   */
-  function updateToggleButton() {
-    const toggleBtn = document.getElementById('toggleReworkInReportBtn');
-    if (toggleBtn) {
-      const icon = toggleBtn.querySelector('i');
-      const text = toggleBtn.querySelector('.btn-text');
-      if (window.showReworkInReport) {
-        icon.className = 'fas fa-toggle-on';
-        text.textContent = 'Masquer Reprise';
-        toggleBtn.classList.remove('bg-gray-500', 'hover:bg-gray-600');
-        toggleBtn.classList.add('bg-green-500', 'hover:bg-green-600');
-      } else {
-        icon.className = 'fas fa-toggle-off';
-        text.textContent = 'Afficher Reprise';
-        toggleBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
-        toggleBtn.classList.add('bg-gray-500', 'hover:bg-gray-600');
-      }
-    }
-  }
-
-  /**
-   * Attacher event listeners aux inputs reprise du rapport
-   */
-  function attachReworkInputListeners() {
-    const reworkInputs = document.querySelectorAll('.report-rework-input');
-    reworkInputs.forEach(input => {
-      input.addEventListener('change', function() {
-        const hour = this.dataset.hour;
-        const team = this.dataset.team;
-        const quantity = parseInt(this.value) || 0;
-        saveReworkQuantity(hour, team, quantity);
-      });
-    });
-  }
-
-  /**
-   * Sauvegarder quantité reprise
-   */
-  window.saveReworkQuantity = async function(hour, team, quantity) {
-    const key = `${hour}_${team}`;
-    window.reworkData.set(key, parseInt(quantity) || 0);
-    
-    console.log(`✅ Reprise sauvegardée: ${key} = ${quantity}`);
-    
-    // Sauvegarder en DB si possible
-    try {
-      const response = await fetch('/api/production/save-rework', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          date: window.dashboard.currentDate,
-          hour: hour,
-          team_number: team,
-          rework_quantity: parseInt(quantity) || 0
-        })
-      });
-      
-      if (response.ok) {
-        console.log('✅ Reprise sauvegardée en DB');
-        
-        // Régénérer le rapport pour mettre à jour les KPIs
-        if (window.dashboard) {
-          const reportContent = window.dashboard.generateReportContent();
-          document.getElementById('reportContent').innerHTML = reportContent;
-          attachReworkInputListeners();
-        }
-      }
-    } catch (error) {
-      console.error('❌ Erreur sauvegarde reprise:', error);
-    }
+    console.log('🔄 Section Reprise dans rapport:', window.showReworkInReport ? 'VISIBLE' : 'MASQUÉE');
   };
 
   // ====================================================================
-  // PARTIE 2: GÉNÉRATION CONTENU RAPPORT AIC
+  // PARTIE 5: RÉCUPÉRATION DONNÉES PRODUCTION
   // ====================================================================
 
   /**
@@ -139,16 +377,21 @@
       const rejects = quantityProduced - quantityCompliant;
       const comment = row.querySelector('[data-field="operator_comment"]')?.value || '';
       
-      // Récupérer arrêt
+      // Récupérer arrêt TEMPS RÉEL
+      let downtime = 0;
+      const downtimeInput = row.querySelector('[data-field="downtime_minutes"]');
       const downtimeSpan = row.querySelector('.modern-downtime');
-      const downtime = downtimeSpan ? parseInt(downtimeSpan.textContent.replace(' min', '')) || 0 : 0;
       
-      // Récupérer reprise si existe
-      const reworkKey = `${hour}_${team}`;
-      const reworkQuantity = window.reworkData.get(reworkKey) || 0;
+      if (downtimeInput) {
+        downtime = parseFloat(downtimeInput.value) || 0;
+      } else if (downtimeSpan) {
+        const downtimeText = downtimeSpan.textContent.trim();
+        downtime = parseFloat(downtimeText.replace(/[^\d.]/g, '')) || 0;
+      }
       
       // Récupérer justification arrêt
-      const justification = this.justifiedDowntimes?.get(reworkKey);
+      const key = `${hour}_${team}`;
+      const justification = this.justifiedDowntimes?.get(key);
       
       data.push({
         hour,
@@ -157,7 +400,6 @@
         quantityCompliant,
         rejects,
         downtime,
-        reworkQuantity,
         comment,
         justification
       });
@@ -174,15 +416,24 @@
     let totalCompliant = 0;
     let totalRejects = 0;
     let totalDowntime = 0;
-    let totalRework = 0;
     let totalObjective = 0;
+    
+    // Calcul depuis les données dynamiques
+    let totalReworkQuantity = 0;
+    let totalReworkReconditioned = 0;
+    let totalReworkNonCompliant = 0;
+    
+    window.reworkDetailedData.forEach(rework => {
+      totalReworkQuantity += rework.quantity || 0;
+      totalReworkReconditioned += rework.reconditioned || 0;
+      totalReworkNonCompliant += rework.nonCompliant || 0;
+    });
     
     productionData.forEach(row => {
       totalProduced += row.quantityProduced;
       totalCompliant += row.quantityCompliant;
       totalRejects += row.rejects;
       totalDowntime += row.downtime;
-      totalRework += row.reworkQuantity;
       
       // Objectif: 2400/h sauf pauses (1200/h)
       const isBreakTime = (row.hour === '12h-13h' || row.hour === '00h-01h');
@@ -193,23 +444,25 @@
     const trs = totalObjective > 0 ? ((totalCompliant / totalObjective) * 100).toFixed(1) : 0;
     
     // Calcul TRG (Taux Rendement Global) - temps disponible
-    const totalMinutes = productionData.length * 60; // 1h par ligne
+    const totalMinutes = productionData.length * 60;
     const availableMinutes = totalMinutes - totalDowntime;
     const trg = totalMinutes > 0 ? ((availableMinutes / totalMinutes) * 100).toFixed(1) : 0;
     
     // Calcul TRQ (Taux Rendement Qualité)
     const trq = totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) : 0;
     
-    // Calcul TRQ avec reprise
-    const totalGoodUnits = totalCompliant - totalRework;
-    const trqWithRework = totalProduced > 0 ? ((totalGoodUnits / totalProduced) * 100).toFixed(1) : 0;
+    // TRQ avec reprise
+    const totalFinalGood = totalCompliant + totalReworkReconditioned - totalReworkNonCompliant;
+    const trqWithRework = totalProduced > 0 ? ((totalFinalGood / totalProduced) * 100).toFixed(1) : 0;
     
     return {
       totalProduced,
       totalCompliant,
       totalRejects,
       totalDowntime,
-      totalRework,
+      totalReworkQuantity,
+      totalReworkReconditioned,
+      totalReworkNonCompliant,
       totalObjective,
       trs: parseFloat(trs),
       trg: parseFloat(trg),
@@ -218,6 +471,10 @@
       performance: totalObjective > 0 ? ((totalProduced / totalObjective) * 100).toFixed(1) : 0
     };
   };
+
+  // ====================================================================
+  // PARTIE 6: GÉNÉRATION HTML RAPPORT
+  // ====================================================================
 
   /**
    * Générer le contenu HTML du rapport AIC
@@ -241,8 +498,12 @@
         downtime: row.downtime,
         category: row.justification.category,
         cause: row.justification.cause,
-        solution: row.justification.aiSolution ? 'Solution IA fournie' : 'En attente'
+        solution: row.justification.aiSolution || 'En attente'
       }));
+    
+    // Compter problèmes sécurité
+    const securityCount = window.securityReports.size;
+    const unresolvedSecurity = Array.from(window.securityReports.values()).filter(s => !s.resolved).length;
     
     // Générer HTML
     const html = `
@@ -250,14 +511,23 @@
         
         <!-- BOUTON TOGGLE REPRISE EN HAUT DU RAPPORT -->
         <div style="margin-bottom: 20px; text-align: right;">
-          <button id="toggleReworkInReportBtn" onclick="toggleReworkInReport()" style="background: ${window.showReworkInReport ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)'}; color: white; padding: 12px 24px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: all 0.3s;">
+          <button onclick="toggleReworkInReport()" 
+                  style="background: ${window.showReworkInReport ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)'}; 
+                         color: white; 
+                         padding: 12px 24px; 
+                         border-radius: 8px; 
+                         border: none; 
+                         cursor: pointer; 
+                         font-weight: 600; 
+                         box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+                         transition: all 0.3s;">
             <i class="fas ${window.showReworkInReport ? 'fa-toggle-on' : 'fa-toggle-off'}" style="margin-right: 8px;"></i>
-            <span class="btn-text">${window.showReworkInReport ? 'Masquer Reprise' : 'Afficher Reprise'}</span>
+            <span>${window.showReworkInReport ? 'Masquer Reprise' : 'Afficher Reprise'}</span>
           </button>
         </div>
 
         <!-- EN-TÊTE RAPPORT -->
-        <div class="report-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 24px; border-radius: 12px; margin-bottom: 24px;">
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 24px; border-radius: 12px; margin-bottom: 24px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
               <h1 style="font-size: 28px; font-weight: bold; margin: 0 0 8px 0;">
@@ -275,11 +545,57 @@
           </div>
         </div>
 
+        <!-- ⚠️ SECTION SÉCURITÉ EN PREMIER (PRIORITÉ ABSOLUE - DYNAMIQUE) -->
+        <div style="background: linear-gradient(135deg, ${unresolvedSecurity > 0 ? '#fee2e2 0%, #fecaca 100%' : '#d1fae5 0%, #a7f3d0 100%'}); 
+                    padding: 20px; 
+                    border-radius: 12px; 
+                    box-shadow: 0 4px 6px rgba(${unresolvedSecurity > 0 ? '220,38,38' : '16,185,129'},0.3); 
+                    margin-bottom: 24px; 
+                    border: 3px solid ${unresolvedSecurity > 0 ? '#dc2626' : '#10b981'};">
+          <h2 style="font-size: 22px; font-weight: bold; color: ${unresolvedSecurity > 0 ? '#991b1b' : '#065f46'}; margin: 0 0 16px 0;">
+            <i class="fas ${unresolvedSecurity > 0 ? 'fa-exclamation-triangle' : 'fa-shield-alt'}" 
+               style="color: ${unresolvedSecurity > 0 ? '#dc2626' : '#10b981'}; ${unresolvedSecurity > 0 ? 'animation: blink 1s infinite;' : ''}"></i> 
+            POINTS SÉCURITÉ PAR OPÉRATEUR (${securityCount} problème${securityCount > 1 ? 's' : ''} signalé${securityCount > 1 ? 's' : ''})
+          </h2>
+          
+          <!-- Saisie Dynamique Sécurité -->
+          <div style="background: white; padding: 16px; border-radius: 8px;">
+            <h3 style="font-size: 16px; font-weight: bold; color: #991b1b; margin: 0 0 12px 0;">
+              📝 Renseignement Sécurité (Ajouter selon besoin)
+            </h3>
+            
+            <div id="securityFieldsContainer">
+              <!-- Les champs seront ajoutés dynamiquement ici -->
+            </div>
+            
+            <button onclick="addSecurityField()" 
+                    style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); 
+                           color: white; 
+                           padding: 12px 24px; 
+                           border-radius: 8px; 
+                           border: none; 
+                           cursor: pointer; 
+                           font-weight: 600; 
+                           box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
+                           transition: all 0.3s; 
+                           width: 100%; 
+                           margin-top: 12px;"
+                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+              <i class="fas fa-plus-circle" style="margin-right: 8px;"></i>
+              Ajouter un Point Sécurité
+            </button>
+            
+            <p style="margin-top: 12px; font-size: 12px; color: #6b7280; font-style: italic;">
+              💡 Conseil: Ajoutez uniquement les problèmes de sécurité rencontrés pour une traçabilité efficace
+            </p>
+          </div>
+        </div>
+
         <!-- INFORMATIONS PRODUCTION -->
-        <div class="production-info" style="background: #f3f4f6; padding: 20px; border-radius: 12px; margin-bottom: 24px;">
-          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-industry"></i>
-            Informations Production
+        <div style="background: #f3f4f6; padding: 20px; border-radius: 12px; margin-bottom: 24px;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
+            <i class="fas fa-industry"></i> Informations Production
           </h2>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
             <div style="background: white; padding: 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
@@ -293,152 +609,139 @@
           </div>
         </div>
 
-        <!-- INDICATEURS DE PERFORMANCE (KPI) -->
-        <div class="kpi-section" style="margin-bottom: 24px;">
-          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-chart-line"></i>
-            Indicateurs de Performance
+        <!-- KPIs -->
+        <div style="margin-bottom: 24px;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
+            <i class="fas fa-chart-line"></i> Indicateurs de Performance
           </h2>
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px;">
-            <div class="kpi-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
               <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">📊 TRS - Rendement Synthétique</div>
               <div style="font-size: 36px; font-weight: bold;">${kpis.trs}%</div>
               <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">Objectif: ≥ 85%</div>
             </div>
-            <div class="kpi-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
               <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">⏱️ TRG - Rendement Global</div>
               <div style="font-size: 36px; font-weight: bold;">${kpis.trg}%</div>
-              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">Temps disponible utilisé</div>
+              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">Temps disponible</div>
             </div>
-            <div class="kpi-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
               <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">✅ TRQ - Rendement Qualité</div>
               <div style="font-size: 36px; font-weight: bold;">${kpis.trq}%</div>
-              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">${window.showReworkInReport && kpis.totalRework > 0 ? `Avec reprise: ${kpis.trqWithRework}%` : 'Conformité production'}</div>
+              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">
+                ${window.showReworkInReport && kpis.totalReworkQuantity > 0 ? `Avec reprise: ${kpis.trqWithRework}%` : 'Conformité'}
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- STATISTIQUES PRODUCTION -->
-        <div class="production-stats" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
-          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-calculator"></i>
-            Statistiques de Production
+        <!-- RÉSUMÉ PRODUCTION -->
+        <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
+            <i class="fas fa-calculator"></i> Résumé Production
           </h2>
-          <div style="display: grid; grid-template-columns: repeat(${window.showReworkInReport ? '3' : '2'}, 1fr); gap: 16px;">
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
-              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🎯 Objectif Total</div>
+              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🎯 Objectif</div>
               <div style="font-size: 28px; font-weight: bold; color: #1f2937;">${kpis.totalObjective.toLocaleString()}</div>
-              <div style="font-size: 12px; color: #9ca3af; margin-top: 4px;">tubes</div>
             </div>
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
-              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🏭 Quantité Produite</div>
+              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🏭 Produite</div>
               <div style="font-size: 28px; font-weight: bold; color: ${kpis.totalProduced >= kpis.totalObjective ? '#10b981' : '#f59e0b'};">${kpis.totalProduced.toLocaleString()}</div>
-              <div style="font-size: 12px; color: #9ca3af; margin-top: 4px;">${kpis.performance}% de l'objectif</div>
             </div>
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
-              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">✅ Quantité Conforme</div>
+              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">✅ Conforme</div>
               <div style="font-size: 28px; font-weight: bold; color: #10b981;">${kpis.totalCompliant.toLocaleString()}</div>
-              <div style="font-size: 12px; color: #9ca3af; margin-top: 4px;">${kpis.trq}% de conformité</div>
             </div>
-            ${window.showReworkInReport ? `
-            <div style="text-align: center; padding: 16px; background: #fef3c7; border-radius: 8px;">
-              <div style="font-size: 14px; color: #92400e; margin-bottom: 8px;">🔄 Quantité en Reprise</div>
-              <div style="font-size: 28px; font-weight: bold; color: #d97706;">${kpis.totalRework.toLocaleString()}</div>
-              <div style="font-size: 12px; color: #92400e; margin-top: 4px;">À retravailler</div>
-            </div>
-            ` : ''}
             <div style="text-align: center; padding: 16px; background: #fee2e2; border-radius: 8px;">
               <div style="font-size: 14px; color: #991b1b; margin-bottom: 8px;">❌ Rebuts</div>
               <div style="font-size: 28px; font-weight: bold; color: #dc2626;">${kpis.totalRejects.toLocaleString()}</div>
-              <div style="font-size: 12px; color: #991b1b; margin-top: 4px;">${kpis.totalProduced > 0 ? ((kpis.totalRejects / kpis.totalProduced) * 100).toFixed(1) : 0}% de perte</div>
             </div>
             <div style="text-align: center; padding: 16px; background: #fef3c7; border-radius: 8px;">
-              <div style="font-size: 14px; color: #92400e; margin-bottom: 8px;">⏸️ Temps d'Arrêt Total</div>
-              <div style="font-size: 28px; font-weight: bold; color: #d97706;">${kpis.totalDowntime}</div>
-              <div style="font-size: 12px; color: #92400e; margin-top: 4px;">minutes</div>
+              <div style="font-size: 14px; color: #92400e; margin-bottom: 8px;">⏸️ Arrêts</div>
+              <div style="font-size: 28px; font-weight: bold; color: #d97706;">${kpis.totalDowntime} min</div>
+            </div>
+            <div style="text-align: center; padding: 16px; background: #e0e7ff; border-radius: 8px;">
+              <div style="font-size: 14px; color: #3730a3; margin-bottom: 8px;">⚡ Performance</div>
+              <div style="font-size: 28px; font-weight: bold; color: #4f46e5;">${kpis.performance}%</div>
             </div>
           </div>
         </div>
 
-        <!-- TABLEAU DE PRODUCTION DÉTAILLÉ -->
-        <div class="production-table" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; overflow-x: auto;">
-          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-table"></i>
-            Détail Production Horaire
+        ${window.showReworkInReport ? `
+        <!-- SECTION REPRISE DÉTAILLÉE (DYNAMIQUE) -->
+        <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; border: 2px solid #f59e0b;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #92400e; margin: 0 0 16px 0;">
+            <i class="fas fa-recycle"></i> Détail Reprise & Reconditionnement (Opérateur)
           </h2>
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-            <thead>
-              <tr style="background: #f3f4f6; border-bottom: 2px solid #e5e7eb;">
-                <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Heure</th>
-                <th style="padding: 12px; text-align: center; font-weight: 600; color: #374151;">Équipe</th>
-                <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Produite</th>
-                <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Conforme</th>
-                <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Rebuts</th>
-                ${window.showReworkInReport ? '<th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Reprise</th>' : ''}
-                <th style="padding: 12px; text-align: right; font-weight: 600; color: #374151;">Arrêts (min)</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Commentaire</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${productionData.map((row, index) => `
-                <tr style="border-bottom: 1px solid #e5e7eb; ${index % 2 === 0 ? 'background: #f9fafb;' : ''}">
-                  <td style="padding: 12px; font-weight: 500;">${row.hour || 'N/A'}</td>
-                  <td style="padding: 12px; text-align: center;">
-                    <span style="background: ${row.team === 1 ? '#dbeafe' : '#dcfce7'}; color: ${row.team === 1 ? '#1e40af' : '#166534'}; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px;">
-                      Éq. ${row.team}
-                    </span>
-                  </td>
-                  <td style="padding: 12px; text-align: right; font-weight: 600;">${row.quantityProduced.toLocaleString()}</td>
-                  <td style="padding: 12px; text-align: right; color: #10b981; font-weight: 600;">${row.quantityCompliant.toLocaleString()}</td>
-                  <td style="padding: 12px; text-align: right; color: #dc2626; font-weight: 600;">${row.rejects.toLocaleString()}</td>
-                  ${window.showReworkInReport ? `
-                  <td style="padding: 8px; text-align: right;">
-                    <input type="number" 
-                           class="report-rework-input" 
-                           data-hour="${row.hour}" 
-                           data-team="${row.team}"
-                           value="${row.reworkQuantity}" 
-                           min="0"
-                           style="width: 80px; padding: 6px; border: 2px solid #f59e0b; border-radius: 6px; background: #fef3c7; text-align: center; font-weight: 600; color: #92400e;" />
-                  </td>
-                  ` : ''}
-                  <td style="padding: 12px; text-align: right; ${row.downtime > 0 ? 'color: #dc2626; font-weight: 600;' : ''}">${row.downtime > 0 ? row.downtime : '-'}</td>
-                  <td style="padding: 12px; font-size: 12px; color: #6b7280;">${row.comment || '-'}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
+          
+          <!-- Statistiques Reprise -->
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;">
+            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #f59e0b;">
+              <div style="font-size: 12px; color: #92400e; margin-bottom: 4px;">🔄 Qté à Reprendre</div>
+              <div style="font-size: 24px; font-weight: bold; color: #d97706;">${kpis.totalReworkQuantity.toLocaleString()}</div>
+            </div>
+            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #10b981;">
+              <div style="font-size: 12px; color: #065f46; margin-bottom: 4px;">✅ Reconditionné</div>
+              <div style="font-size: 24px; font-weight: bold; color: #10b981;">${kpis.totalReworkReconditioned.toLocaleString()}</div>
+            </div>
+            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #dc2626;">
+              <div style="font-size: 12px; color: #991b1b; margin-bottom: 4px;">❌ Non Conforme</div>
+              <div style="font-size: 24px; font-weight: bold; color: #dc2626;">${kpis.totalReworkNonCompliant.toLocaleString()}</div>
+            </div>
+            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #4f46e5;">
+              <div style="font-size: 12px; color: #3730a3; margin-bottom: 4px;">💯 TRQ Final</div>
+              <div style="font-size: 24px; font-weight: bold; color: #4f46e5;">${kpis.trqWithRework}%</div>
+            </div>
+          </div>
 
-        <!-- ARRÊTS JUSTIFIÉS -->
+          <!-- Saisie Dynamique Reprise -->
+          <div style="background: white; padding: 16px; border-radius: 8px;">
+            <h3 style="font-size: 16px; font-weight: bold; color: #92400e; margin: 0 0 12px 0;">
+              📝 Saisie Opérateur (Ajouter selon besoin)
+            </h3>
+            
+            <div id="reworkFieldsContainer">
+              <!-- Les champs seront ajoutés dynamiquement ici -->
+            </div>
+            
+            <button onclick="addReworkField()" 
+                    style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); 
+                           color: white; 
+                           padding: 12px 24px; 
+                           border-radius: 8px; 
+                           border: none; 
+                           cursor: pointer; 
+                           font-weight: 600; 
+                           box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
+                           transition: all 0.3s; 
+                           width: 100%; 
+                           margin-top: 12px;"
+                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+              <i class="fas fa-plus-circle" style="margin-right: 8px;"></i>
+              Ajouter une Reprise
+            </button>
+          </div>
+        </div>
+        ` : ''}
+
         ${justifiedDowntimes.length > 0 ? `
-        <div class="downtimes-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
-          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-pause-circle"></i>
-            Arrêts Justifiés (${justifiedDowntimes.length})
+        <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
+            <i class="fas fa-pause-circle"></i> Arrêts Justifiés (${justifiedDowntimes.length})
           </h2>
           <div style="display: grid; gap: 12px;">
             ${justifiedDowntimes.map(downtime => `
               <div style="background: #fef3c7; border-left: 4px solid #d97706; padding: 16px; border-radius: 8px;">
-                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
-                  <div>
-                    <span style="font-weight: 600; color: #92400e;">${downtime.hour}</span>
-                    <span style="margin: 0 8px; color: #d97706;">•</span>
-                    <span style="color: #92400e;">${downtime.team}</span>
-                  </div>
-                  <span style="background: #dc2626; color: white; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px;">
-                    ${downtime.downtime} min
-                  </span>
+                <div style="display: flex; justify-content: space-between;">
+                  <div><strong>${downtime.hour}</strong> • ${downtime.team}</div>
+                  <span style="background: #dc2626; color: white; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px;">${downtime.downtime} min</span>
                 </div>
-                <div style="font-size: 14px; color: #92400e; margin-bottom: 4px;">
-                  <strong>Catégorie:</strong> ${downtime.category}
-                </div>
-                <div style="font-size: 14px; color: #92400e; margin-bottom: 4px;">
-                  <strong>Cause:</strong> ${downtime.cause}
-                </div>
-                <div style="font-size: 12px; color: #78716c; margin-top: 8px; padding: 8px; background: white; border-radius: 4px;">
-                  <i class="fas fa-lightbulb" style="color: #d97706; margin-right: 4px;"></i>
-                  ${downtime.solution}
+                <div style="margin-top: 8px; font-size: 14px; color: #92400e;">
+                  <strong>Catégorie:</strong> ${downtime.category}<br>
+                  <strong>Cause:</strong> ${downtime.cause}<br>
+                  ${downtime.solution !== 'En attente' ? `<strong>Solution:</strong> ${downtime.solution}` : ''}
                 </div>
               </div>
             `).join('')}
@@ -447,26 +750,26 @@
         ` : ''}
 
         <!-- RECOMMANDATIONS -->
-        <div class="recommendations" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 24px;">
-          <h2 style="font-size: 20px; font-weight: bold; margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-lightbulb"></i>
-            Recommandations AIC
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px;">
+          <h2 style="font-size: 20px; font-weight: bold; margin: 0 0 16px 0;">
+            <i class="fas fa-lightbulb"></i> Recommandations AIC
           </h2>
           <ul style="margin: 0; padding-left: 20px; line-height: 1.8;">
-            ${kpis.trs < 85 ? '<li><strong>TRS en dessous de l\'objectif (85%):</strong> Analyser les causes d\'arrêts et optimiser les changements de série</li>' : ''}
-            ${kpis.trq < 98 ? '<li><strong>Taux de qualité perfectible:</strong> Revoir les paramètres machines et former les opérateurs aux bonnes pratiques</li>' : ''}
-            ${kpis.totalDowntime > 120 ? '<li><strong>Temps d\'arrêt élevé:</strong> Planifier maintenance préventive et améliorer l\'approvisionnement matières</li>' : ''}
-            ${kpis.totalRework > 0 && window.showReworkInReport ? '<li><strong>Reprise détectée:</strong> Identifier les causes racines et mettre en place actions correctives</li>' : ''}
-            ${justifiedDowntimes.length === 0 ? '<li><strong>Arrêts non justifiés:</strong> Utiliser le système IA pour documenter tous les arrêts</li>' : ''}
-            <li><strong>Suivi continu:</strong> Consulter régulièrement les solutions IA pour chaque arrêt enregistré</li>
+            ${kpis.trs < 85 ? '<li><strong>TRS < 85%:</strong> Analyser les causes d\'arrêts et optimiser</li>' : ''}
+            ${kpis.trq < 98 ? '<li><strong>TRQ < 98%:</strong> Revoir paramètres machines</li>' : ''}
+            ${kpis.totalDowntime > 120 ? '<li><strong>Arrêts élevés:</strong> Planifier maintenance préventive</li>' : ''}
+            ${kpis.totalReworkQuantity > 0 && window.showReworkInReport ? '<li><strong>Reprise détectée:</strong> Identifier causes racines</li>' : ''}
+            ${unresolvedSecurity > 0 ? '<li><strong>⚠️ PROBLÈMES SÉCURITÉ NON RÉSOLUS - PRIORITÉ ABSOLUE</strong></li>' : ''}
+            <li><strong>Suivi continu:</strong> Consulter régulièrement les solutions IA</li>
           </ul>
         </div>
 
-        <!-- FOOTER -->
-        <div class="report-footer" style="text-align: center; color: #9ca3af; font-size: 12px; padding: 16px; border-top: 1px solid #e5e7eb;">
-          <p style="margin: 0;">Rapport généré automatiquement le ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
-          <p style="margin: 4px 0 0 0;">Système MES - Production Cosmétique | © 2025</p>
-        </div>
+        <style>
+          @keyframes blink {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.5; }
+          }
+        </style>
 
       </div>
     `;
@@ -475,218 +778,151 @@
   };
 
   // ====================================================================
-  // PARTIE 3: TÉLÉCHARGER PDF AVEC html2pdf.js
+  // PARTIE 7: TÉLÉCHARGER PDF
   // ====================================================================
 
   ProductionDashboard.prototype.downloadReportPDF = function() {
     console.log('📥 Génération PDF...');
     
-    // Afficher indicateur de chargement
-    const originalContent = document.getElementById('reportContent').innerHTML;
-    
-    document.getElementById('reportContent').innerHTML = `
-      <div style="text-align: center; padding: 40px;">
-        <div style="display: inline-block; width: 50px; height: 50px; border: 4px solid #e5e7eb; border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-        <p style="margin-top: 16px; color: #6b7280; font-weight: 600;">Génération du PDF en cours...</p>
-      </div>
-      <style>
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      </style>
-    `;
-    
-    // Générer le contenu
     const reportContent = this.generateReportContent();
-    
-    // Créer élément temporaire pour le PDF
     const element = document.createElement('div');
     element.innerHTML = reportContent;
     element.style.padding = '20px';
     element.style.backgroundColor = 'white';
     
-    // Vérifier si html2pdf est chargé
     if (typeof html2pdf === 'undefined') {
-      console.error('❌ html2pdf.js non chargé');
-      alert('Erreur: Bibliothèque PDF non disponible. Veuillez rafraîchir la page.');
-      document.getElementById('reportContent').innerHTML = originalContent;
+      console.error('❌ html2pdf non chargé');
+      alert('Erreur: html2pdf non disponible');
       return;
     }
     
-    // Options PDF
     const opt = {
       margin: [10, 10, 10, 10],
       filename: `Rapport_AIC_${this.currentDate.replace(/-/g, '')}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { 
-        scale: 2,
-        useCORS: true,
-        logging: false
-      },
-      jsPDF: { 
-        unit: 'mm', 
-        format: 'a4', 
-        orientation: 'portrait' 
-      }
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
     
-    // Générer et télécharger PDF
-    html2pdf()
-      .set(opt)
-      .from(element)
-      .save()
-      .then(() => {
-        console.log('✅ PDF téléchargé avec succès');
-        document.getElementById('reportContent').innerHTML = originalContent;
-        attachReworkInputListeners();
-        
-        // Notification succès
-        const notification = document.createElement('div');
-        notification.innerHTML = `
-          <div style="position: fixed; top: 20px; right: 20px; background: #10b981; color: white; padding: 16px 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10000; animation: slideIn 0.3s ease-out;">
-            <i class="fas fa-check-circle" style="margin-right: 8px;"></i>
-            PDF téléchargé avec succès !
-          </div>
-          <style>
-            @keyframes slideIn {
-              from { transform: translateX(400px); opacity: 0; }
-              to { transform: translateX(0); opacity: 1; }
-            }
-          </style>
-        `;
-        document.body.appendChild(notification);
-        setTimeout(() => notification.remove(), 3000);
-      })
-      .catch(error => {
-        console.error('❌ Erreur génération PDF:', error);
-        alert('Erreur lors de la génération du PDF. Veuillez réessayer.');
-        document.getElementById('reportContent').innerHTML = originalContent;
-        attachReworkInputListeners();
-      });
+    html2pdf().set(opt).from(element).save().then(() => {
+      console.log('✅ PDF téléchargé');
+      alert('✅ PDF téléchargé avec succès !');
+    }).catch(error => {
+      console.error('❌ Erreur PDF:', error);
+      alert('❌ Erreur génération PDF');
+    });
   };
 
   // ====================================================================
-  // PARTIE 4: ENVOYER PAR EMAIL
+  // PARTIE 8: EMAIL
   // ====================================================================
 
   ProductionDashboard.prototype.emailReport = function() {
-    console.log('📧 Préparation email...');
+    console.log('📧 Envoi email...');
     
-    const reportContent = this.generateReportContent();
-    const productName = document.getElementById('productName')?.value || 'Production';
-    
-    // Créer version texte simplifiée pour email
     const productionData = this.getProductionDataForReport();
     const kpis = this.calculateReportKPIs(productionData);
+    const productName = document.getElementById('productName')?.value || 'Production';
     
-    const textContent = `
-RAPPORT AIC - AMÉLIORATION CONTINUE INDUSTRIELLE
-Date: ${this.currentDate}
+    // Extraire problèmes sécurité
+    const securityIssues = Array.from(window.securityReports.values()).filter(s => s.issue && s.issue.trim() !== '');
+    const unresolvedCount = securityIssues.filter(s => !s.resolved).length;
+    
+    let textContent = `
+═══════════════════════════════════════════
+📊 RAPPORT AIC - ${this.currentDate}
+═══════════════════════════════════════════
 Produit: ${productName}
+OF: ${this.currentFabricationOrder || 'N/A'}
+Lot: ${this.currentBatchNumber || 'N/A'}
 
-═══════════════════════════════════════════════
+`;
+
+    // Section Sécurité EN PREMIER
+    if (securityIssues.length > 0) {
+      textContent += `
+═══════════════════════════════════════════
+⚠️ POINTS SÉCURITÉ (PRIORITÉ ABSOLUE)
+═══════════════════════════════════════════
+${securityIssues.map(sec => `
+${sec.hour || 'N/A'} • Équipe ${sec.team}
+Problème: ${sec.issue}
+Action: ${sec.action || 'En attente'}
+Statut: ${sec.resolved ? '✅ RÉSOLU' : '⚠️ EN COURS'}
+`).join('\n')}
+`;
+    } else {
+      textContent += `
+═══════════════════════════════════════════
+✅ SÉCURITÉ
+═══════════════════════════════════════════
+Aucun problème de sécurité signalé.
+`;
+    }
+
+    textContent += `
+═══════════════════════════════════════════
 INDICATEURS DE PERFORMANCE
-═══════════════════════════════════════════════
+═══════════════════════════════════════════
+TRS: ${kpis.trs}% (Objectif: ≥ 85%)
+TRG: ${kpis.trg}%
+TRQ: ${kpis.trq}%
+${window.showReworkInReport && kpis.totalReworkQuantity > 0 ? `TRQ Final (avec reprise): ${kpis.trqWithRework}%\n` : ''}
+═══════════════════════════════════════════
+RÉSUMÉ PRODUCTION
+═══════════════════════════════════════════
+Objectif: ${kpis.totalObjective} unités
+Produite: ${kpis.totalProduced} unités (${kpis.performance}%)
+Conforme: ${kpis.totalCompliant} unités
+Rebuts: ${kpis.totalRejects} unités
+Arrêts: ${kpis.totalDowntime} min
+`;
 
-📊 TRS (Rendement Synthétique): ${kpis.trs}%
-⏱️ TRG (Rendement Global): ${kpis.trg}%
-✅ TRQ (Rendement Qualité): ${kpis.trq}%
-${window.showReworkInReport && kpis.totalRework > 0 ? `🔄 TRQ avec reprise: ${kpis.trqWithRework}%\n` : ''}
-═══════════════════════════════════════════════
-STATISTIQUES PRODUCTION
-═══════════════════════════════════════════════
+    if (window.showReworkInReport && kpis.totalReworkQuantity > 0) {
+      textContent += `
+═══════════════════════════════════════════
+DÉTAIL REPRISE & RECONDITIONNEMENT
+═══════════════════════════════════════════
+Quantité à reprendre: ${kpis.totalReworkQuantity} unités
+Reconditionné: ${kpis.totalReworkReconditioned} unités
+Non conforme: ${kpis.totalReworkNonCompliant} unités
+`;
+    }
 
-🎯 Objectif Total: ${kpis.totalObjective.toLocaleString()} tubes
-🏭 Quantité Produite: ${kpis.totalProduced.toLocaleString()} tubes (${kpis.performance}%)
-✅ Quantité Conforme: ${kpis.totalCompliant.toLocaleString()} tubes
-❌ Rebuts: ${kpis.totalRejects.toLocaleString()} tubes
-${window.showReworkInReport ? `🔄 Reprise: ${kpis.totalRework.toLocaleString()} tubes\n` : ''}⏸️ Temps d'Arrêt: ${kpis.totalDowntime} minutes
-
-═══════════════════════════════════════════════
-
-Pour consulter le rapport détaillé avec graphiques et tableaux,
-veuillez ouvrir l'application MES et générer le PDF.
-
-Cordialement,
-Système MES - Production Cosmétique
-    `.trim();
+    textContent += `
+Ce rapport a été généré automatiquement.
+`;
     
-    const subject = `Rapport AIC - ${productName} - ${this.currentDate}`;
-    const body = encodeURIComponent(textContent);
+    const subject = `[AIC] Rapport Production - ${productName} - ${this.currentDate}${unresolvedCount > 0 ? ' ⚠️ SÉCURITÉ' : ''}`;
+    const mailtoLink = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textContent)}`;
     
-    // Ouvrir client email
-    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${body}`;
-    
-    // Notification
-    const notification = document.createElement('div');
-    notification.innerHTML = `
-      <div style="position: fixed; top: 20px; right: 20px; background: #3b82f6; color: white; padding: 16px 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10000; animation: slideIn 0.3s ease-out;">
-        <i class="fas fa-envelope" style="margin-right: 8px;"></i>
-        Client email ouvert avec le rapport
-      </div>
-      <style>
-        @keyframes slideIn {
-          from { transform: translateX(400px); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-      </style>
-    `;
-    document.body.appendChild(notification);
-    setTimeout(() => notification.remove(), 3000);
-    
-    console.log('✅ Email préparé');
+    window.location.href = mailtoLink;
+    console.log('✅ Client email ouvert');
   };
 
   // ====================================================================
-  // PARTIE 5: IMPRIMER RAPPORT
+  // PARTIE 9: IMPRESSION
   // ====================================================================
 
   ProductionDashboard.prototype.printReport = function() {
-    console.log('🖨️ Impression rapport...');
+    console.log('🖨️ Impression...');
     
     const reportContent = this.generateReportContent();
-    
     const printWindow = window.open('', '_blank');
+    
     printWindow.document.write(`
       <!DOCTYPE html>
       <html lang="fr">
       <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Rapport AIC - ${this.currentDate}</title>
         <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
         <style>
-          * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-          }
-          
-          body {
-            font-family: Arial, sans-serif;
-            padding: 20px;
-            background: white;
-          }
-          
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { font-family: Arial, sans-serif; padding: 20px; }
           @media print {
-            body {
-              padding: 0;
-            }
-            
-            .report-container {
-              page-break-inside: avoid;
-            }
-            
-            .kpi-section,
-            .production-stats,
-            .production-table,
-            .downtimes-section {
-              page-break-inside: avoid;
-            }
-            
-            @page {
-              margin: 2cm;
-            }
+            body { padding: 0; }
+            @page { margin: 2cm; }
           }
         </style>
       </head>
@@ -694,9 +930,7 @@ Système MES - Production Cosmétique
         ${reportContent}
         <script>
           window.onload = function() {
-            setTimeout(() => {
-              window.print();
-            }, 500);
+            setTimeout(() => window.print(), 500);
           };
         </script>
       </body>
@@ -704,32 +938,32 @@ Système MES - Production Cosmétique
     `);
     
     printWindow.document.close();
-    
-    console.log('✅ Fenêtre d\'impression ouverte');
+    console.log('✅ Fenêtre impression ouverte');
   };
 
   // ====================================================================
-  // PARTIE 6: OUVRIR MODAL RAPPORT AVEC CONTENU
+  // PARTIE 10: OUVRIR RAPPORT
   // ====================================================================
 
   ProductionDashboard.prototype.openAICReport = function() {
-    console.log('📊 Ouverture rapport AIC...');
+    console.log('📊 Ouverture rapport AIC dynamique...');
     
-    // Générer le contenu
     const reportContent = this.generateReportContent();
-    
-    // Injecter dans le modal
     document.getElementById('reportContent').innerHTML = reportContent;
     
-    // Attacher listeners aux inputs reprise
+    // Attacher listeners
+    attachSecurityInputListeners();
     attachReworkInputListeners();
     
-    // Afficher le modal
-    document.getElementById('reportModal').classList.remove('hidden');
+    // Configurer event listeners boutons
+    if (typeof this.setupReportModalListeners === 'function') {
+      this.setupReportModalListeners();
+    }
     
-    console.log('✅ Rapport AIC affiché');
+    document.getElementById('reportModal').classList.remove('hidden');
+    console.log('✅ Rapport dynamique affiché');
   };
 
-  console.log('✅ Module AIC Report Complete (Version Corrigée) chargé');
+  console.log('✅ Module AIC Report Dynamique chargé');
 
 })();
