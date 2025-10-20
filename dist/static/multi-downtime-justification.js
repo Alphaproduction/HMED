@@ -288,7 +288,10 @@
       }
       
       // Remplir les causes
+      console.log('🧹 Vidage de causesList avant ajout...');
+      console.log('   Contenu actuel innerHTML:', causesContainer.innerHTML.substring(0, 100));
       causesContainer.innerHTML = '';
+      console.log('✅ causesList vidé, innerHTML maintenant:', causesContainer.innerHTML);
       console.log('🔄 Création de', category.causes.length, 'éléments...');
       
       // Référence stable à this
