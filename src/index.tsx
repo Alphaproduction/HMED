@@ -219,7 +219,7 @@ app.get('/', (c) => {
               <div class="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
                 
                 {/* BARRE DE TITRE RÉDUISIBLE */}
-                <div id="tableHeader" class="bg-gradient-to-r from-gray-700 to-gray-800 text-white px-6 py-4 cursor-pointer select-none hover:from-gray-600 hover:to-gray-700 transition-all" onclick="toggleTableContent()">
+                <div id="tableHeader" class="bg-gradient-to-r from-gray-700 to-gray-800 text-white px-6 py-4 cursor-pointer select-none hover:from-gray-600 hover:to-gray-700 transition-all" onclick="toggleTableMinimize()">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center gap-4">
                       <div class="bg-white/10 p-2 rounded-lg backdrop-blur-sm">
@@ -986,31 +986,14 @@ app.get('/', (c) => {
           </div>
         </div>
 
-        <script src="/static/data-protection-shield.js"></script>
+        {/* Scripts JavaScript - Seulement les fichiers existants */}
         <script src="/static/app.js"></script>
         <script src="/static/production-chart.js"></script>
         <script src="/static/cosmetic-ai-chat.js"></script>
         <script src="/static/empty-fields-fix.js"></script>
-        <script src="/static/table-fix.js"></script>
-        <script src="/static/table-resize-addon.js"></script>
-        <script src="/static/advanced-dashboard.js"></script>
         <script src="/static/kpi-fixes.js"></script>
         <script src="/static/aic-report-fixes.js"></script>
-        <script src="/static/production-fixes-critical.js"></script>
-        {/* ❌ DÉSACTIVÉ: stable-tools-connector.js (conflit avec kpi-fixes.js) */}
-        {/* <script src="/static/stable-tools-connector.js"></script> */}
-        
-        {/* 🔥 v4.2 - AUTO-COPIE + KPI ROBUSTE (sans conflits) */}
         <script src="/static/force-auto-copie.js"></script>
-        
-        {/* 📊 SYSTÈME RAPPORT HEBDOMADAIRE */}
-        <script src="/static/weekly-report-system.js"></script>
-        <script src="/static/weekly-report-ui.js"></script>
-        
-        {/* 🧪 TESTS DU SYSTÈME (TEMPORAIRE) */}
-        <script src="/static/test-weekly-report.js"></script>
-        <script src="/static/test-of-aggregation.js"></script>
-        <script src="/static/test-system-validation.js"></script>
       </body>
     </html>
   )
@@ -1188,6 +1171,60 @@ app.put('/api/production/:id', async (c) => {
       fallback: true,
       message: 'Données sauvées localement - mode hors-ligne'
     });
+  }
+})
+
+// Route emergency-save (sauvegarde synchrone d'urgence)
+app.post('/api/production/emergency-save', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      // Mode hors-ligne : accepter la requête mais signaler fallback
+      return c.json({ 
+        success: true, 
+        fallback: true,
+        message: 'Mode hors-ligne - données sauvées localement'
+      })
+    }
+    
+    const data = await c.req.json()
+    const { id, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number } = data
+    
+    // Calculer le temps d'arrêt
+    const theoreticalRate = 40
+    const expectedProduction = 60 * theoreticalRate
+    const actualProduction = quantity_produced || 0
+    const downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+    
+    await DB.prepare(`
+      UPDATE production_data 
+      SET 
+        quantity_produced = ?,
+        quantity_compliant = ?,
+        downtime_minutes = ?,
+        operator_comment = ?,
+        fabrication_order = ?,
+        batch_number = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(
+      quantity_produced, 
+      quantity_compliant, 
+      downtime, 
+      operator_comment || '',
+      fabrication_order || '',
+      batch_number || '', 
+      id
+    ).run()
+    
+    return c.json({ success: true })
+  } catch (error) {
+    console.error('Emergency save error:', error)
+    return c.json({ 
+      success: true, 
+      fallback: true,
+      message: 'Sauvegarde locale - mode hors-ligne'
+    })
   }
 })
 
