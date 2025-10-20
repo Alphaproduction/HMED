@@ -299,6 +299,11 @@
         
         const causeDiv = document.createElement('div');
         causeDiv.className = 'cause-item bg-white hover:bg-green-50 p-3 rounded-lg border border-gray-200 hover:border-green-400 cursor-pointer transition-all';
+        // Forcer la visibilité avec styles inline
+        causeDiv.style.display = 'block';
+        causeDiv.style.visibility = 'visible';
+        causeDiv.style.opacity = '1';
+        causeDiv.style.minHeight = '48px';
         causeDiv.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="text-gray-800">${cause}</span>
@@ -310,15 +315,33 @@
           self.showDurationInput(category.name, cause);
         };
         causesContainer.appendChild(causeDiv);
+        console.log(`    ✅ Cause ${index + 1} ajoutée, visible:`, causeDiv.style.visibility);
       });
       
       console.log(`✅ ${category.causes.length} causes ajoutées au DOM`);
       console.log('📊 causesList.children.length:', causesContainer.children.length);
       
-      // Afficher le modal
+      // Vérifier que les éléments sont bien visibles
+      console.log('🔍 Vérification visibilité des éléments:');
+      Array.from(causesContainer.children).forEach((child, idx) => {
+        console.log(`  - Élément ${idx}:`, {
+          display: child.style.display,
+          visibility: child.style.visibility,
+          opacity: child.style.opacity,
+          offsetHeight: child.offsetHeight,
+          textContent: child.textContent?.substring(0, 30)
+        });
+      });
+      
+      // Forcer le modal visible avec styles inline aussi
       if (modal) {
         modal.classList.remove('hidden');
-        console.log('✅ Modal selectCauseModal affiché');
+        modal.style.display = 'flex';
+        modal.style.visibility = 'visible';
+        modal.style.opacity = '1';
+        console.log('✅ Modal selectCauseModal affiché avec styles inline');
+        console.log('📊 Modal display:', modal.style.display);
+        console.log('📊 Modal classList:', Array.from(modal.classList));
       } else {
         console.error('❌ Modal selectCauseModal non trouvé dans le DOM');
       }
