@@ -1126,8 +1126,8 @@ class ProductionDashboard {
     // Créer des entrées vides pour toutes les heures de production si elles n'existent pas
     const hours = [];
     
-    // Équipe 1: 05:00 - 12:00 (8 heures)
-    for (let h = 5; h <= 12; h++) {
+    // Équipe 1: 06:00 - 12:00 (7 heures)
+    for (let h = 6; h <= 12; h++) {
       hours.push({
         hour: String(h).padStart(2, '0') + ':00',
         team: 1
@@ -1234,8 +1234,8 @@ class ProductionDashboard {
     const hours = [];
     
     if (this.currentTeam === 'all' || this.currentTeam === '1') {
-      // Équipe 1: 05:00 - 13:00 (inclut la période 12h-13h)
-      for (let h = 5; h <= 13; h++) {
+      // Équipe 1: 06:00 - 13:00 (inclut la période 12h-13h)
+      for (let h = 6; h <= 13; h++) {
         hours.push({
           hour: String(h).padStart(2, '0') + ':00',
           team: 1
@@ -1321,12 +1321,6 @@ class ProductionDashboard {
                data-id="${data.id || ''}"
                placeholder="Commentaire..."
                ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
-      </td>
-
-      <td class="line-status-cell">
-        <div class="line-status-container" data-hour="${data.hour}" data-team="${data.team_number}">
-          ${this.getLineStatusContent(data, downtime)}
-        </div>
       </td>
 
       <td>
@@ -1415,11 +1409,6 @@ class ProductionDashboard {
       </td>
       <td class="text-center">
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
-      </td>
-      <td class="line-status-cell text-center">
-        <div class="line-status-container" data-hour="${data.hour}" data-team="${data.team_number}">
-          ${this.getLineStatusContent(data, downtime)}
-        </div>
       </td>
 
       <td class="text-center">
@@ -2258,9 +2247,12 @@ class ProductionDashboard {
     console.log('🟣 Données TRS:', trsData);
     console.log('🔴 Données TRG:', trgData);
     
-    // 🎯 ANTI-OSCILLATION: Appliquer le lissage des données
+    // 🎯 ANTI-OSCILLATION: Appliquer le lissage uniquement aux données de production
     const producedData = this.smoothData(rawProducedData, 0.6);
     const compliantData = this.smoothData(rawCompliantData, 0.6);
+    
+    // 🚫 IMPORTANT: NE PAS lisser les temps d'arrêt (événements discrets)
+    console.log('🟠 Temps d\'arrêt BRUTS (sans lissage):', downtimeData);
     
     // S'assurer que le canvas existe
     const container = ctx.parentElement;

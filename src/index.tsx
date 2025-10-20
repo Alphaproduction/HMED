@@ -113,7 +113,7 @@ app.get('/', (c) => {
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe Active</label>
                     <select id="teamFilter" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
                       <option value="all">Toutes les équipes</option>
-                      <option value="1">Équipe 1 (05h-13h)</option>
+                      <option value="1">Équipe 1 (06h-13h)</option>
                       <option value="2">Équipe 2 (14h-21h)</option>
                     </select>
                   </div>
@@ -1000,6 +1000,15 @@ app.get('/', (c) => {
         
         {/* 🔥 v4.2 - AUTO-COPIE + KPI ROBUSTE (sans conflits) */}
         <script src="/static/force-auto-copie.js"></script>
+        
+        {/* 📊 SYSTÈME RAPPORT HEBDOMADAIRE */}
+        <script src="/static/weekly-report-system.js"></script>
+        <script src="/static/weekly-report-ui.js"></script>
+        
+        {/* 🧪 TESTS DU SYSTÈME (TEMPORAIRE) */}
+        <script src="/static/test-weekly-report.js"></script>
+        <script src="/static/test-of-aggregation.js"></script>
+        <script src="/static/test-system-validation.js"></script>
       </body>
     </html>
   )
@@ -1094,11 +1103,11 @@ app.get('/api/production/:date', async (c) => {
     
     // Générer données par défaut pour permettre l'utilisation des champs OF/Lot
     const defaultData = [];
-    const hours = ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', 
+    const hours = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', 
                    '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
     
     hours.forEach((hour, index) => {
-      const team = index < 8 ? 1 : 2;
+      const team = index < 7 ? 1 : 2;
       defaultData.push({
         id: index + 1,
         production_date: date,

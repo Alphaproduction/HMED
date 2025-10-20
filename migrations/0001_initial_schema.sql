@@ -46,7 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_production_team ON production_data(team_number);
 
 -- Données initiales
 INSERT OR IGNORE INTO team_config (team_number, start_time, end_time) VALUES 
-  (1, '05:00', '13:00'),
+  (1, '06:00', '13:00'),
   (2, '13:00', '21:00');
 
 INSERT OR IGNORE INTO break_config (break_time, duration_minutes) VALUES 
