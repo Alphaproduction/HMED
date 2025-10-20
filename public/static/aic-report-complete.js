@@ -377,16 +377,27 @@
       const rejects = quantityProduced - quantityCompliant;
       const comment = row.querySelector('[data-field="operator_comment"]')?.value || '';
       
-      // Récupérer arrêt TEMPS RÉEL
+      // Récupérer arrêt TEMPS RÉEL depuis le div .downtime-display
       let downtime = 0;
-      const downtimeInput = row.querySelector('[data-field="downtime_minutes"]');
-      const downtimeSpan = row.querySelector('.modern-downtime');
+      const downtimeDiv = row.querySelector('.downtime-display');
       
-      if (downtimeInput) {
-        downtime = parseFloat(downtimeInput.value) || 0;
-      } else if (downtimeSpan) {
-        const downtimeText = downtimeSpan.textContent.trim();
-        downtime = parseFloat(downtimeText.replace(/[^\d.]/g, '')) || 0;
+      if (downtimeDiv) {
+        // Extraire le texte contenant les minutes (ex: "15m", "30m", "OK")
+        const downtimeText = downtimeDiv.textContent.trim();
+        
+        // Si c'est "OK" ou "Pause", downtime = 0 ou spécial
+        if (downtimeText.includes('OK')) {
+          downtime = 0;
+        } else if (downtimeText.includes('Pause')) {
+          // Pause = 60 min mais on peut ignorer pour le calcul
+          downtime = 60;
+        } else {
+          // Extraire le nombre (ex: "15m" → 15)
+          const match = downtimeText.match(/(\d+)m/);
+          if (match) {
+            downtime = parseFloat(match[1]) || 0;
+          }
+        }
       }
       
       // Récupérer justification arrêt
