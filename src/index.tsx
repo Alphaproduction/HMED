@@ -943,9 +943,13 @@ app.get('/', (c) => {
                 </button>
               </div>
               
-              <div class="flex-1 overflow-y-auto p-4">
+              <div class="flex-1 overflow-y-auto p-4 bg-gray-50 min-h-[300px]">
                 <div id="causesList" class="space-y-2">
                   {/* Sera rempli dynamiquement via JavaScript */}
+                  <div class="text-center text-gray-400 py-8">
+                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                    <p>Chargement des causes...</p>
+                  </div>
                 </div>
               </div>
               
