@@ -291,9 +291,11 @@
     }
 
     // Déclencher la mise à jour du dashboard si disponible
-    if (window.dashboard && typeof window.dashboard.updateKPIs === 'function') {
-      window.dashboard.updateKPIs();
-    }
+    // DÉSACTIVÉ: Cause des erreurs avec updateKPIs qui nécessite des données spécifiques
+    // La mise à jour visuelle des inputs est suffisante pour le temps réel
+    // if (window.dashboard && typeof window.dashboard.updateKPIs === 'function') {
+    //   window.dashboard.updateKPIs();
+    // }
   }
 
   /**
