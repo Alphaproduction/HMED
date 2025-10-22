@@ -285,6 +285,25 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 
 ## 📝 Changelog
 
+### Version 1.2.1 (22 Octobre 2025) - 🚀 Chargement Immédiat des Justifications
+- ✅ **Chargement instantané au démarrage**
+  - Les justifications sont maintenant chargées **immédiatement** (500ms après DOM ready)
+  - Plus besoin d'attendre 10 secondes pour voir les justifications restaurées depuis KV
+  - Nouvelle fonction `loadInitialData()` pour chargement synchrone au démarrage
+  - Chargement automatique lors du changement de date
+- ✅ **Résolution problème perception "justification automatique"**
+  - Les cellules rouges clignotantes deviennent vertes dès le démarrage au lieu d'attendre
+  - Pas de transition visuelle rouge→vert après un délai = meilleure expérience utilisateur
+  - Utilisateur voit immédiatement l'état final des justifications
+- ✅ **Optimisation flux de données**
+  - Chargement initial synchrone + polling 10s pour mises à jour
+  - Moins de scans inutiles grâce au throttling (2 secondes)
+  - Détection de changements avant mise à jour pour éviter re-render inutiles
+- ✅ **Architecture améliorée**
+  - `kv-sync.js` : ajout `loadInitialData()` exposée globalement
+  - `interceptProductionChanges()` : chargement immédiat lors changement de date
+  - Compatible avec système de synchronisation KV existant
+
 ### Version 1.2.0 (22 Octobre 2025) - 🔢 Justifications Multiples d'Arrêts
 - ✅ **Système de justifications multiples avec durées**
   - Permet d'ajouter plusieurs causes pour un seul arrêt
