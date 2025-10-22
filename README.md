@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.2.0-blue)
+![Version](https://img.shields.io/badge/version-1.2.3-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-KV_Sync-purple)
@@ -284,6 +284,33 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.2.3 (22 Octobre 2025) - 🔗 **CONNEXION TEMPS RÉEL JUSTIFICATIONS**
+- ✅ **Invalidation automatique des justifications lors de modification de quantité**
+  - **Problème résolu** : Quand la quantité produite change, la justification d'arrêt est **automatiquement supprimée** si le temps d'arrêt change de plus de 0.5min
+  - Intégration dans `force-auto-copie.js` : appel automatique de `validateJustificationOnDowntimeChange()`
+  - Validation déclenchée **immédiatement** après chaque modification de quantité
+  - HTML de la cellule d'arrêt rafraîchi en temps réel avec correct état (bouton vs checkmark)
+  - Reset du throttling (`_lastScanTime = 0`) pour scan immédiat après invalidation
+  - Logs debug détaillés pour traçabilité complète
+- ✅ **Interface réactive instantanée**
+  - Cellule d'arrêt passe de "✓ Justifié" (vert) → "⚠️ XX min" (rouge clignotant) automatiquement
+  - Bouton "Justifier" réapparaît si justification devient invalide
+  - Lock icon disparaît si temps d'arrêt change significativement
+  - Feedback visuel immédiat avec message "⚠️ Justification invalidée"
+- ✅ **Architecture technique**
+  - `force-auto-copie.js` : ajout appel validation ligne 96
+  - `app.js` : fonction `validateJustificationOnDowntimeChange()` avec tolérance 0.5min
+  - `app.js` : fonction `updateDowntimeCell()` pour régénération HTML correcte
+  - Sauvegarde automatique dans Cloudflare KV après invalidation
+  - Compatible synchronisation multi-PC
+
+### Version 1.2.2 (22 Octobre 2025) - 📝 Logs Debug Validation
+- ✅ **Logs détaillés pour débogage**
+  - Ajout `console.log` dans `updateDowntimeCell()` pour tracer exécution
+  - Logs dans `validateJustificationOnDowntimeChange()` pour voir calculs
+  - Identification précise des paramètres et résultats à chaque étape
+  - Document de test `TEST_DEBUG_LOGS_v1.2.3.md` créé
 
 ### Version 1.2.1 (22 Octobre 2025) - 🚀 Chargement Immédiat des Justifications
 - ✅ **Chargement instantané au démarrage**

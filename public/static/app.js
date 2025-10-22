@@ -1603,16 +1603,22 @@ class ProductionDashboard {
   
   // 🆕 NOUVEAU: Mettre à jour visuellement une cellule d'arrêt spécifique
   updateDowntimeCell(hour, team) {
+    console.log(`🔧 [updateDowntimeCell] DÉBUT - hour=${hour}, team=${team}`);
+    
     // 🔢 CRITICAL: Convertir team en nombre pour éviter problème de type
     const teamNumber = parseInt(team);
+    console.log(`🔧 [updateDowntimeCell] teamNumber converti: ${teamNumber}`);
     
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
+      console.warn(`❌ [updateDowntimeCell] ÉCHEC: activeTableBody introuvable`);
       return;
     }
+    console.log(`✅ [updateDowntimeCell] activeTableBody trouvé`);
     
     const rows = activeTableBody.querySelectorAll('tr');
+    console.log(`🔧 [updateDowntimeCell] Nombre de lignes: ${rows.length}`);
     
     for (const row of rows) {
       // Utiliser row.dataset au lieu de data-field
@@ -1624,19 +1630,25 @@ class ProductionDashboard {
       }
       
       if (rowHour === hour && rowTeam === teamNumber) {
+        console.log(`✅ [updateDowntimeCell] Ligne trouvée: ${rowHour} T${rowTeam}`);
+        
         // Récupérer les données actuelles de la ligne
         const cells = row.querySelectorAll('td');
         const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
         
         if (!downtimeCell) {
+          console.warn(`❌ [updateDowntimeCell] ÉCHEC: downtimeCell introuvable (cells[5])`);
           return;
         }
+        console.log(`✅ [updateDowntimeCell] downtimeCell trouvée`);
         
         // Récupérer le downtime depuis l'input de la ligne ou calculer
         const quantityProducedInput = row.querySelector('[data-field="quantity_produced"]');
         const quantityProduced = parseFloat(quantityProducedInput?.value) || 0;
         const theoreticalProduction = 2400; // 40 prod/min * 60 min
         const downtime = quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / 40) : 60;
+        
+        console.log(`🔧 [updateDowntimeCell] Calcul: qtyProd=${quantityProduced}, downtime=${downtime.toFixed(2)}min`);
         
         // Récupérer le commentaire
         const commentInput = row.querySelector('[data-field="operator_comment"]');
@@ -1645,32 +1657,47 @@ class ProductionDashboard {
         // Déterminer si c'est une pause
         const isBreakTime = hour === '10:00' || hour === '18:00';
         
+        // Vérifier si justifié
+        const downtimeKey = `${hour}_${teamNumber}`;
+        const isJustified = this.justifiedDowntimes.has(downtimeKey);
+        console.log(`🔧 [updateDowntimeCell] isBreakTime=${isBreakTime}, isJustified=${isJustified}`);
+        
         // Re-render la cellule avec getSmartDowntimeDisplay
         const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+        console.log(`🔧 [updateDowntimeCell] HTML généré (length=${newHTML.length}):`, newHTML.substring(0, 100) + '...');
+        
         downtimeCell.innerHTML = newHTML;
+        console.log(`✅ [updateDowntimeCell] HTML injecté dans cellule`);
         
         // Arrêter le clignotement si justifié
-        const downtimeKey = `${hour}_${teamNumber}`;
-        if (this.justifiedDowntimes.has(downtimeKey)) {
+        if (isJustified) {
           const elementId = `downtime_${hour}_${teamNumber}`;
+          console.log(`🛑 [updateDowntimeCell] Arrêt clignotement pour: ${elementId}`);
           this.stopBlinking(elementId);
         }
         
+        console.log(`✅ [updateDowntimeCell] FIN avec succès`);
         return;
       }
     }
+    
+    console.warn(`❌ [updateDowntimeCell] ÉCHEC: Aucune ligne correspondante trouvée pour ${hour} T${teamNumber}`);
   }
   
   // 🔄 NOUVEAU: Valider si la justification est encore valide après changement de downtime
   validateJustificationOnDowntimeChange(hour, team, quantityInput) {
+    console.log(`\n🔄 [validateJustification] DÉBUT - hour=${hour}, team=${team}`);
+    
     const downtimeKey = `${hour}_${team}`;
     
     // Calculer le nouveau downtime basé sur la nouvelle quantité
     const newQuantity = parseFloat(quantityInput.value) || 0;
     const newDowntime = this.calculateDowntime(newQuantity, hour);
+    console.log(`🔄 [validateJustification] newQuantity=${newQuantity}, newDowntime=${newDowntime.toFixed(2)}min`);
     
     // Vérifier si cet arrêt a une justification existante
     const hasJustification = this.justifiedDowntimes.has(downtimeKey);
+    console.log(`🔄 [validateJustification] hasJustification=${hasJustification}`);
     
     if (hasJustification) {
       // Récupérer le downtime justifié
@@ -1695,9 +1722,6 @@ class ProductionDashboard {
         // Supprimer la justification
         this.justifiedDowntimes.delete(downtimeKey);
         
-        // Mettre à jour la cellule pour refléter le changement
-        this.updateDowntimeCell(hour, team);
-        
         // Déclencher la sauvegarde KV
         if (window.kvSync) {
           window.kvSync.triggerAutoSave();
@@ -1707,6 +1731,12 @@ class ProductionDashboard {
         this.showQuickWarning(`⚠️ Justification ${hour} T${team} invalidée : temps d'arrêt modifié`);
       }
     }
+    
+    // 🆕 TOUJOURS mettre à jour la cellule d'arrêt après modification de quantité
+    // Cela recalcule le HTML avec le nouveau downtime et affiche/cache le bouton de justification
+    console.log(`🔄 [validateJustification] Appel updateDowntimeCell(${hour}, ${team})...`);
+    this.updateDowntimeCell(hour, team);
+    console.log(`✅ [validateJustification] updateDowntimeCell terminé`);
     
     // 🆕 TOUJOURS scanner après changement de quantité pour détecter nouveaux arrêts
     // ou arrêts qui n'ont plus besoin de justification

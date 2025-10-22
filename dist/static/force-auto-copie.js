@@ -90,6 +90,12 @@
         rejectedInput.value = rejects;
         console.log(`   ✅ Auto-calcul → Rebuts: ${rejects}`);
         
+        // 🆕 CRITIQUE: Valider si justification doit être invalidée
+        if (window.dashboard && typeof window.dashboard.validateJustificationOnDowntimeChange === 'function') {
+          window.dashboard.validateJustificationOnDowntimeChange(hour, parseInt(team), quantityInput);
+          console.log(`   🔄 Validation justification déclenchée pour ${hour} T${team}`);
+        }
+        
         // MISE À JOUR CELLULE HEURE
         updateHourCell(row, hour);
         
