@@ -430,6 +430,58 @@
     },
     
     /**
+     * Modifier une justification existante
+     */
+    editJustification(id) {
+      const justification = this.justifications.find(j => j.id === id);
+      if (!justification) {
+        console.error('❌ Justification non trouvée:', id);
+        return;
+      }
+      
+      console.log('✏️ Modification justification:', justification);
+      
+      // Ouvrir le modal de durée avec les valeurs actuelles
+      const modal = document.getElementById('durationInputModal');
+      const equipmentEl = document.getElementById('durationEquipmentName');
+      const causeEl = document.getElementById('durationCauseName');
+      const input = document.getElementById('durationInput');
+      
+      if (equipmentEl) equipmentEl.textContent = justification.equipment;
+      if (causeEl) causeEl.textContent = justification.cause;
+      if (input) input.value = justification.duration;
+      
+      // Remplacer l'événement du bouton confirmer pour modifier au lieu d'ajouter
+      const confirmBtn = document.getElementById('confirmDurationBtn');
+      if (confirmBtn) {
+        // Créer un nouveau bouton pour éviter les événements multiples
+        const newBtn = confirmBtn.cloneNode(true);
+        confirmBtn.parentNode.replaceChild(newBtn, confirmBtn);
+        
+        newBtn.addEventListener('click', () => {
+          const newDuration = parseInt(input.value) || 0;
+          
+          if (newDuration > 0) {
+            // Mettre à jour la justification existante
+            justification.duration = newDuration;
+            console.log('✅ Justification modifiée:', justification);
+            
+            // Fermer le modal et mettre à jour
+            modal.classList.add('hidden');
+            this.updateJustificationsList();
+          } else {
+            alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
+          }
+        });
+      }
+      
+      // Afficher le modal
+      if (modal) {
+        modal.classList.remove('hidden');
+      }
+    },
+    
+    /**
      * Mettre à jour l'affichage de la liste des justifications
      */
     updateJustificationsList() {
@@ -493,10 +545,16 @@
                 <span class="text-lg font-bold text-orange-600">${justification.duration} min</span>
               </div>
             </div>
-            <button onclick="window.multiDowntimeJustifications.removeJustification(${justification.id})" 
-                    class="bg-red-100 hover:bg-red-200 text-red-600 px-3 py-1 rounded-lg transition-colors">
-              <i class="fas fa-trash"></i>
-            </button>
+            <div class="flex flex-col gap-2">
+              <button onclick="window.multiDowntimeJustifications.editJustification(${justification.id})" 
+                      class="bg-blue-100 hover:bg-blue-200 text-blue-600 px-3 py-1 rounded-lg transition-colors text-sm">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button onclick="window.multiDowntimeJustifications.removeJustification(${justification.id})" 
+                      class="bg-red-100 hover:bg-red-200 text-red-600 px-3 py-1 rounded-lg transition-colors text-sm">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
           </div>
         `;
         container.appendChild(div);
@@ -510,15 +568,29 @@
       const totalJustified = this.justifications.reduce((sum, j) => sum + j.duration, 0);
       const totalRequired = this.currentDowntimeData.downtime;
       
-      // Vérifier que le total correspond
-      if (totalJustified !== totalRequired) {
-        alert(`⚠️ Le total des justifications (${totalJustified} min) ne correspond pas au temps d'arrêt (${totalRequired} min)\n\nVeuillez ajuster les durées.`);
-        return;
-      }
-      
       // Vérifier qu'il y a au moins une justification
       if (this.justifications.length === 0) {
         alert('⚠️ Veuillez ajouter au moins une justification');
+        return;
+      }
+      
+      // Vérifier que le total correspond
+      if (totalJustified !== totalRequired) {
+        const diff = totalRequired - totalJustified;
+        const action = diff > 0 ? 'ajouter' : 'retirer';
+        const absDiff = Math.abs(diff);
+        
+        alert(
+          `⚠️ Erreur de total !\n\n` +
+          `• Total arrêt : ${totalRequired} min\n` +
+          `• Total justifié : ${totalJustified} min\n` +
+          `• Différence : ${absDiff} min\n\n` +
+          `Il faut ${action} ${absDiff} minute(s).\n\n` +
+          `💡 Actions possibles :\n` +
+          `  - Supprimer une justification (🗑️)\n` +
+          `  - Ajouter une nouvelle cause\n` +
+          `  - Modifier les durées`
+        );
         return;
       }
       
