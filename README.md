@@ -27,12 +27,13 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
 **Sandbox Dev :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
 
-### 💾 Backup (Version 1.2.3 - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
-**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-v1.2.3-connexion-temps-reel-22oct2025.tar.gz  
-**Taille :** 10.54 MB  
-**Inclut :** Connexion temps réel justifications ↔ quantité + logs debug + invalidation automatique
+### 💾 Backup (Carte Temps d'Arrêt - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
+**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-carte-temps-arret-corrigee.tar.gz  
+**Taille :** 12.31 MB  
+**Inclut :** Carte Temps d'Arrêt avec calcul dynamique depuis tableau + synchronisation temps réel + animations
 
 ### 📦 Backups Précédents
+- **v1.2.3** (22 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.2.3-connexion-temps-reel-22oct2025.tar.gz (10.54 MB)
 - **v1.1.0** (20 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.1.0-multipc-20oct2025.tar.gz (8.33 MB)
 - **v1.0.2** (20 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.0.2-20oct2025.tar.gz (8.26 MB)
 
