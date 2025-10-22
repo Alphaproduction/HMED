@@ -1665,53 +1665,58 @@ class ProductionDashboard {
   validateJustificationOnDowntimeChange(hour, team, quantityInput) {
     const downtimeKey = `${hour}_${team}`;
     
-    // Vérifier si cet arrêt a une justification existante
-    if (!this.justifiedDowntimes.has(downtimeKey)) {
-      return; // Pas de justification → rien à invalider
-    }
-    
     // Calculer le nouveau downtime basé sur la nouvelle quantité
     const newQuantity = parseFloat(quantityInput.value) || 0;
     const newDowntime = this.calculateDowntime(newQuantity, hour);
     
-    // Récupérer le downtime justifié
-    const justification = this.justifiedDowntimes.get(downtimeKey);
-    const justifiedDowntime = justification.downtime || 0;
+    // Vérifier si cet arrêt a une justification existante
+    const hasJustification = this.justifiedDowntimes.has(downtimeKey);
     
-    // 🔍 Comparer avec tolérance de 0.5 min (pour éviter problèmes d'arrondi)
-    const tolerance = 0.5;
-    const downtimeDiff = Math.abs(newDowntime - justifiedDowntime);
-    
-    console.log(`🔍 Validation justification ${hour} T${team}:`, {
-      newDowntime: newDowntime.toFixed(2),
-      justifiedDowntime: justifiedDowntime.toFixed(2),
-      diff: downtimeDiff.toFixed(2),
-      needsRevalidation: downtimeDiff > tolerance
-    });
-    
-    // Si le downtime a changé significativement → INVALIDER
-    if (downtimeDiff > tolerance) {
-      console.warn(`⚠️ INVALIDATION justification ${hour} T${team}: downtime changé de ${justifiedDowntime.toFixed(1)} à ${newDowntime.toFixed(1)} min`);
+    if (hasJustification) {
+      // Récupérer le downtime justifié
+      const justification = this.justifiedDowntimes.get(downtimeKey);
+      const justifiedDowntime = justification.downtime || 0;
       
-      // Supprimer la justification
-      this.justifiedDowntimes.delete(downtimeKey);
+      // 🔍 Comparer avec tolérance de 0.5 min (pour éviter problèmes d'arrondi)
+      const tolerance = 0.5;
+      const downtimeDiff = Math.abs(newDowntime - justifiedDowntime);
       
-      // Mettre à jour la cellule pour refléter le changement
-      this.updateDowntimeCell(hour, team);
+      console.log(`🔍 Validation justification ${hour} T${team}:`, {
+        newDowntime: newDowntime.toFixed(2),
+        justifiedDowntime: justifiedDowntime.toFixed(2),
+        diff: downtimeDiff.toFixed(2),
+        needsRevalidation: downtimeDiff > tolerance
+      });
       
-      // Déclencher un scan pour faire clignoter si nécessaire
-      setTimeout(() => {
-        this.scanAndBlinkDowntimes();
-      }, 100);
-      
-      // Déclencher la sauvegarde KV
-      if (window.kvSync) {
-        window.kvSync.triggerAutoSave();
+      // Si le downtime a changé significativement → INVALIDER
+      if (downtimeDiff > tolerance) {
+        console.warn(`⚠️ INVALIDATION justification ${hour} T${team}: downtime changé de ${justifiedDowntime.toFixed(1)} à ${newDowntime.toFixed(1)} min`);
+        
+        // Supprimer la justification
+        this.justifiedDowntimes.delete(downtimeKey);
+        
+        // Mettre à jour la cellule pour refléter le changement
+        this.updateDowntimeCell(hour, team);
+        
+        // Déclencher la sauvegarde KV
+        if (window.kvSync) {
+          window.kvSync.triggerAutoSave();
+        }
+        
+        // Notification à l'utilisateur
+        this.showQuickWarning(`⚠️ Justification ${hour} T${team} invalidée : temps d'arrêt modifié`);
       }
-      
-      // Notification à l'utilisateur
-      this.showQuickWarning(`⚠️ Justification ${hour} T${team} invalidée : temps d'arrêt modifié`);
     }
+    
+    // 🆕 TOUJOURS scanner après changement de quantité pour détecter nouveaux arrêts
+    // ou arrêts qui n'ont plus besoin de justification
+    // FORCER LE SCAN en réinitialisant le timestamp
+    this._lastScanTime = 0; // Reset throttling pour forcer le scan
+    
+    setTimeout(() => {
+      console.log(`🔄 Scan forcé après modification quantité ${hour} T${team}`);
+      this.scanAndBlinkDowntimes();
+    }, 200);
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
