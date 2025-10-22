@@ -206,9 +206,7 @@
       this.updateJustificationsList();
       
       // Afficher le modal
-      if (modal) {
-        modal.classList.remove('hidden');
-      }
+      this.showModal('multiDowntimeJustificationModal');
     },
     
     /**
@@ -258,9 +256,7 @@
       console.log('✅ Modal addCauseModal prêt avec', Object.keys(causes).length, 'catégories');
       
       // Afficher le modal
-      if (modal) {
-        modal.classList.remove('hidden');
-      }
+      this.showModal('addCauseModal');
     },
     
     /**
@@ -305,7 +301,7 @@
             <p>Erreur: Catégorie non trouvée</p>
           </div>
         `;
-        modal.classList.remove('hidden');
+        this.showModal('selectCauseModal');
         return;
       }
       
@@ -327,7 +323,7 @@
             <p class="text-sm mt-2">Type: ${typeof category.causes}</p>
           </div>
         `;
-        modal.classList.remove('hidden');
+        this.showModal('selectCauseModal');
         return;
       }
       
@@ -339,7 +335,7 @@
             <p>Aucune cause enregistrée pour cette catégorie</p>
           </div>
         `;
-        modal.classList.remove('hidden');
+        this.showModal('selectCauseModal');
         return;
       }
       
@@ -377,12 +373,8 @@
       console.log(`✅ ${category.causes.length} causes ajoutées au DOM`);
       
       // Afficher le modal
-      if (modal) {
-        modal.classList.remove('hidden');
-        console.log('✅ Modal selectCauseModal affiché avec', category.causes.length, 'causes');
-      } else {
-        console.error('❌ Modal selectCauseModal non trouvé dans le DOM');
-      }
+      this.showModal('selectCauseModal');
+      console.log('✅ Modal selectCauseModal affiché avec', category.causes.length, 'causes');
     },
     
     /**
@@ -425,9 +417,7 @@
       }
       
       // Afficher le modal
-      if (modal) {
-        modal.classList.remove('hidden');
-      }
+      this.showModal('durationInputModal');
     },
     
     /**
@@ -505,9 +495,7 @@
       }
       
       // Afficher le modal
-      if (modal) {
-        modal.classList.remove('hidden');
-      }
+      this.showModal('durationInputModal');
     },
     
     /**
