@@ -688,15 +688,32 @@
         
         // Arrêter le clignotement immédiatement
         const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+        console.log('🔧 Tentative stopBlinking pour:', elementId);
+        console.log('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
+        console.log('   - Element existe?', !!document.getElementById(elementId));
+        
         if (typeof window.dashboard.stopBlinking === 'function') {
-          window.dashboard.stopBlinking(elementId);
-          console.log('✅ Clignotement arrêté pour:', elementId);
+          try {
+            window.dashboard.stopBlinking(elementId);
+            console.log('✅ Clignotement arrêté pour:', elementId);
+          } catch (err) {
+            console.error('❌ Erreur stopBlinking:', err);
+          }
         }
         
         // Mettre à jour l'affichage du tableau
+        console.log('🔧 Tentative renderTable...');
+        console.log('   - renderTable existe?', typeof window.dashboard.renderTable);
+        
         if (typeof window.dashboard.renderTable === 'function') {
-          window.dashboard.renderTable();
-          console.log('✅ Tableau mis à jour');
+          try {
+            window.dashboard.renderTable();
+            console.log('✅ Tableau mis à jour');
+          } catch (err) {
+            console.error('❌ Erreur renderTable:', err);
+          }
+        } else {
+          console.warn('⚠️ renderTable n\'existe pas ou n\'est pas une fonction');
         }
       }
       
