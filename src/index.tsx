@@ -234,13 +234,8 @@ app.get('/', (c) => {
                     </div>
                     
                     <div class="flex items-center gap-3">
-                      {/* Filtres */}
+                      {/* Filtre Date uniquement */}
                       <div class="flex items-center gap-2">
-                        <select id="tableTeamFilter" class="bg-white/10 border border-white/20 text-white px-3 py-1 rounded text-sm backdrop-blur-sm">
-                          <option value="all" style="color: black;">Toutes équipes</option>
-                          <option value="1" style="color: black;">Équipe 1</option>
-                          <option value="2" style="color: black;">Équipe 2</option>
-                        </select>
                         <input type="date" id="tableDateFilter" class="bg-white/10 border border-white/20 text-white px-3 py-1 rounded text-sm backdrop-blur-sm" />
                       </div>
                       

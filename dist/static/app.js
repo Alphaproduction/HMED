@@ -10581,14 +10581,8 @@ document.addEventListener('DOMContentLoaded', () => {
       console.log('✅ Événement tableHeader attaché');
     }
     
-    // Filtres du tableau
-    const teamFilter = document.getElementById('tableTeamFilter');
+    // Filtre date du tableau uniquement
     const dateFilter = document.getElementById('tableDateFilter');
-    
-    if (teamFilter) {
-      teamFilter.addEventListener('change', loadMainTableData);
-      console.log('✅ Filtre équipe tableau attaché');
-    }
     
     if (dateFilter) {
       dateFilter.addEventListener('change', loadMainTableData);
