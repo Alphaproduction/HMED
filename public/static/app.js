@@ -1819,8 +1819,8 @@ class ProductionDashboard {
         const commentInput = row.querySelector('[data-field="operator_comment"]');
         const comment = commentInput?.value || '';
         
-        // Déterminer si c'est une pause
-        const isBreakTime = hour === '10:00' || hour === '18:00';
+        // Déterminer si c'est une pause (utiliser la méthode centralisée)
+        const isBreakTime = this.isBreakTime(hour);
         
         // Vérifier si justifié
         const downtimeKey = `${hour}_${teamNumber}`;
