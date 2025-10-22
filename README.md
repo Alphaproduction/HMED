@@ -27,10 +27,10 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
 **Sandbox Dev :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
 
-### 💾 Backup (Carte Temps d'Arrêt - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
-**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-carte-temps-arret-corrigee.tar.gz  
-**Taille :** 12.31 MB  
-**Inclut :** Carte Temps d'Arrêt avec calcul dynamique depuis tableau + synchronisation temps réel + animations
+### 💾 Backup (Stats Temps d'Arrêt Complet - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
+**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-stats-temps-arret-complet.tar.gz  
+**Taille :** 12.45 MB  
+**Inclut :** Carte Temps d'Arrêt + Stats tableau en bas - Calcul dynamique synchronisé sur les 3 zones d'affichage
 
 ### 📦 Backups Précédents
 - **v1.2.3** (22 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.2.3-connexion-temps-reel-22oct2025.tar.gz (10.54 MB)
