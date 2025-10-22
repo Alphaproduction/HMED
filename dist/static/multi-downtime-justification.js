@@ -702,18 +702,19 @@
         }
         
         // Mettre à jour l'affichage du tableau
-        console.log('🔧 Tentative renderTable...');
-        console.log('   - renderTable existe?', typeof window.dashboard.renderTable);
+        // CORRECTION: Utiliser scanAndBlinkDowntimes() au lieu de renderTable() qui n'existe pas
+        console.log('🔧 Tentative scanAndBlinkDowntimes...');
+        console.log('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);
         
-        if (typeof window.dashboard.renderTable === 'function') {
+        if (typeof window.dashboard.scanAndBlinkDowntimes === 'function') {
           try {
-            window.dashboard.renderTable();
-            console.log('✅ Tableau mis à jour');
+            window.dashboard.scanAndBlinkDowntimes();
+            console.log('✅ Tableau re-scanné et clignotements mis à jour');
           } catch (err) {
-            console.error('❌ Erreur renderTable:', err);
+            console.error('❌ Erreur scanAndBlinkDowntimes:', err);
           }
         } else {
-          console.warn('⚠️ renderTable n\'existe pas ou n\'est pas une fonction');
+          console.warn('⚠️ scanAndBlinkDowntimes n\'existe pas ou n\'est pas une fonction');
         }
       }
       
