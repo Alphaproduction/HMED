@@ -1726,33 +1726,17 @@ class ProductionDashboard {
       return;
     }
     
-    console.log(`🔍 DEBUG scanAndBlinkDowntimes - activeTableBody:`, activeTableBody);
-    
     const rows = activeTableBody.querySelectorAll('tr');
     let blinkCount = 0;
     let totalDowntimes = 0;
     
     console.log(`📊 scanAndBlinkDowntimes: ${rows.length} lignes trouvées dans le tableau actif`);
     
-    // 📋 LISTER TOUTES LES LIGNES DISPONIBLES POUR DEBUG
-    const availableRowsInScan = [];
-    rows.forEach((row) => {
-      const h = row.dataset.hour;
-      const t = row.dataset.team;
-      if (h && t) {
-        availableRowsInScan.push(`${h} T${t}`);
-      }
-    });
-    console.log(`🔍 DEBUG scanAndBlinkDowntimes - Lignes disponibles:`, availableRowsInScan);
-    
     rows.forEach((row, index) => {
       const hour = row.dataset.hour;
       const team = row.dataset.team;
       
-      console.log(`🔍 DEBUG scanAndBlinkDowntimes - Ligne ${index}: hour="${hour}" (${typeof hour}), team="${team}" (${typeof team})`);
-      
       if (!hour || !team) {
-        console.log(`⚠️ Ligne ${index}: pas de hour/team`);
         return;
       }
       
