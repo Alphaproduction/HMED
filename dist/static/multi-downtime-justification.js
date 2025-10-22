@@ -72,6 +72,16 @@
       // Bouton "Valider les justifications"
       const validateBtn = document.getElementById('validateMultiDowntimeBtn');
       if (validateBtn) {
+        // Log des styles CSS pour diagnostic
+        console.log('🔧 Diagnostic validateMultiDowntimeBtn:', {
+          id: validateBtn.id,
+          pointerEvents: window.getComputedStyle(validateBtn).pointerEvents,
+          parentPointerEvents: window.getComputedStyle(validateBtn.parentElement).pointerEvents,
+          zIndex: window.getComputedStyle(validateBtn).zIndex,
+          display: window.getComputedStyle(validateBtn).display,
+          visibility: window.getComputedStyle(validateBtn).visibility
+        });
+        
         validateBtn.addEventListener('click', (e) => {
           console.log('🔘 Clic sur Valider les justifications');
           e.preventDefault();
