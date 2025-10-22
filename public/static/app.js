@@ -1028,10 +1028,16 @@ class ProductionDashboard {
       
       // Restaurer depuis localStorage
       const savedTarget = localStorage.getItem('hourlyTarget');
+      console.log(`🔍 [INIT] localStorage 'hourlyTarget':`, savedTarget);
+      console.log(`🔍 [INIT] Input actuel:`, hourlyTargetInput.value);
+      console.log(`🔍 [INIT] theoreticalHourlyTarget avant restauration:`, this.theoreticalHourlyTarget);
+      
       if (savedTarget) {
         hourlyTargetInput.value = savedTarget;
         this.theoreticalHourlyTarget = parseFloat(savedTarget);
-        console.log(`📦 Objectif restauré depuis localStorage: ${savedTarget}`);
+        console.log(`📦 Objectif restauré depuis localStorage: ${savedTarget} → theoreticalHourlyTarget=${this.theoreticalHourlyTarget}`);
+      } else {
+        console.log(`📦 Aucun objectif sauvé, utilisation de la valeur par défaut: ${this.theoreticalHourlyTarget}`);
       }
       
       // Mise à jour automatique quand l'objectif change
