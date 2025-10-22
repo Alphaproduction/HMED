@@ -675,7 +675,8 @@
       
       // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
-        window.dashboard.justifiedDowntimes.add(downtimeKey);
+        // justifiedDowntimes est un Map(), utiliser .set() pas .add()
+        window.dashboard.justifiedDowntimes.set(downtimeKey, downtimeData);
         console.log('✅ Arrêt marqué comme justifié:', downtimeKey);
         
         // Arrêter le clignotement immédiatement
