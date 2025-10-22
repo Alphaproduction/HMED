@@ -1585,7 +1585,7 @@ app.post('/api/kv/save-all', async (c) => {
       return c.json({ success: false, error: 'KV not available' }, 500)
     }
     
-    const { date, productionData, securityReports, reworkDetails } = await c.req.json()
+    const { date, productionData, securityReports, reworkDetails, justifiedDowntimes } = await c.req.json()
     
     // Créer la clé avec la date
     const key = `production:${date}`
@@ -1595,6 +1595,7 @@ app.post('/api/kv/save-all', async (c) => {
       productionData: productionData || [],
       securityReports: securityReports || [],
       reworkDetails: reworkDetails || [],
+      justifiedDowntimes: justifiedDowntimes || [],
       lastUpdate: new Date().toISOString()
     }), {
       expirationTtl: 7776000 // 90 jours en secondes
@@ -1637,6 +1638,7 @@ app.get('/api/kv/load/:date', async (c) => {
           productionData: [],
           securityReports: [],
           reworkDetails: [],
+          justifiedDowntimes: [],
           lastUpdate: null
         },
         fromCache: false

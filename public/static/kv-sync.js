@@ -45,11 +45,20 @@
       const productionData = window.dashboard?.getProductionDataForReport() || [];
       const securityReports = Array.from(window.securityReports?.values() || []);
       const reworkDetails = Array.from(window.reworkDetailedData?.values() || []);
+      
+      // 🆕 Collecter les justifications d'arrêts (Map -> Array)
+      const justifiedDowntimes = window.dashboard?.justifiedDowntimes 
+        ? Array.from(window.dashboard.justifiedDowntimes.entries()).map(([key, value]) => ({
+            key: key,
+            data: value
+          }))
+        : [];
 
       console.log(`💾 Sauvegarde KV pour ${currentDate}:`, {
         productionLines: productionData.length,
         securityReports: securityReports.length,
-        reworkDetails: reworkDetails.length
+        reworkDetails: reworkDetails.length,
+        justifiedDowntimes: justifiedDowntimes.length
       });
 
       // Envoyer au serveur
@@ -62,7 +71,8 @@
           date: currentDate,
           productionData: productionData,
           securityReports: securityReports,
-          reworkDetails: reworkDetails
+          reworkDetails: reworkDetails,
+          justifiedDowntimes: justifiedDowntimes
         })
       });
 
@@ -108,6 +118,7 @@
           productionLines: result.data.productionData?.length || 0,
           securityReports: result.data.securityReports?.length || 0,
           reworkDetails: result.data.reworkDetails?.length || 0,
+          justifiedDowntimes: result.data.justifiedDowntimes?.length || 0,
           lastUpdate: result.data.lastUpdate
         });
 
@@ -222,15 +233,23 @@
         const response = await fetch(`${KV_API_BASE}/load/${currentDate}`);
         const result = await response.json();
 
-        if (result.success && result.data && result.data.productionData) {
+        if (result.success && result.data) {
           // Vérifier s'il y a des données à mettre à jour
-          if (result.data.productionData.length > 0) {
+          if (result.data.productionData && result.data.productionData.length > 0) {
             console.log('🔄 Données trouvées, mise à jour du tableau...');
             
             // Restaurer les données dans le tableau
             restoreDataToTable(result.data);
             
             showSyncNotification('🔄 Données mises à jour', 'info');
+          }
+          
+          // 🆕 Restaurer les justifications d'arrêts même si pas de production
+          if (result.data.justifiedDowntimes) {
+            console.log('🔄 Restauration justifications depuis KV:', result.data.justifiedDowntimes.length);
+            if (window.dashboard && typeof window.dashboard.updateJustifiedDowntimes === 'function') {
+              window.dashboard.updateJustifiedDowntimes(result.data.justifiedDowntimes);
+            }
           }
         }
       } catch (error) {
@@ -288,6 +307,14 @@
     // Restaurer les détails de reprise
     if (data.reworkDetails && data.reworkDetails.length > 0) {
       window.reworkDetailedData = new Map(data.reworkDetails.map(r => [r.id || Date.now(), r]));
+    }
+    
+    // 🆕 Restaurer les justifications d'arrêts
+    if (data.justifiedDowntimes && data.justifiedDowntimes.length > 0) {
+      console.log('✅ Restauration justifications:', data.justifiedDowntimes.length);
+      if (window.dashboard && typeof window.dashboard.updateJustifiedDowntimes === 'function') {
+        window.dashboard.updateJustifiedDowntimes(data.justifiedDowntimes);
+      }
     }
 
     // Déclencher la mise à jour du dashboard si disponible

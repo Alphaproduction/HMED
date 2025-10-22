@@ -1641,6 +1641,38 @@ class ProductionDashboard {
     console.log(`✅ Clignotement démarré pour ${elementId}`);
   }
   
+  // 🆕 NOUVEAU: Mettre à jour les justifications depuis KV
+  updateJustifiedDowntimes(justifiedDowntimesArray) {
+    console.log('🔄 updateJustifiedDowntimes appelé avec:', justifiedDowntimesArray);
+    
+    if (!justifiedDowntimesArray || !Array.isArray(justifiedDowntimesArray)) {
+      console.warn('⚠️ justifiedDowntimesArray invalide');
+      return;
+    }
+    
+    // Convertir l'array [{key, data}] en Map
+    this.justifiedDowntimes.clear();
+    justifiedDowntimesArray.forEach(item => {
+      if (item.key && item.data) {
+        this.justifiedDowntimes.set(item.key, item.data);
+      }
+    });
+    
+    console.log('✅ justifiedDowntimes Map mise à jour:', {
+      size: this.justifiedDowntimes.size,
+      keys: Array.from(this.justifiedDowntimes.keys())
+    });
+    
+    // Re-scanner et mettre à jour le clignotement
+    try {
+      if (typeof this.scanAndBlinkDowntimes === 'function') {
+        this.scanAndBlinkDowntimes();
+      }
+    } catch (error) {
+      console.error('❌ Erreur lors du scan après updateJustifiedDowntimes:', error);
+    }
+  }
+  
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
   stopBlinking(elementId) {
     if (this.blinkingElements.has(elementId)) {
