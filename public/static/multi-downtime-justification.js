@@ -190,7 +190,7 @@
         downtime: parseInt(downtime), 
         severity, 
         hour, 
-        team 
+        team: parseInt(team)  // 🔢 CRITICAL: Convertir team en nombre!
       };
       
       // Réinitialiser les justifications

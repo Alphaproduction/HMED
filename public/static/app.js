@@ -1590,7 +1590,9 @@ class ProductionDashboard {
   
   // 🆕 NOUVEAU: Mettre à jour visuellement une cellule d'arrêt spécifique
   updateDowntimeCell(hour, team) {
-    console.log(`🔄 updateDowntimeCell appelé pour ${hour} T${team}`);
+    // 🔢 CRITICAL: Convertir team en nombre pour éviter problème de type
+    const teamNumber = parseInt(team);
+    console.log(`🔄 updateDowntimeCell appelé pour ${hour} T${teamNumber} (type: ${typeof teamNumber})`);
     
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
@@ -1599,16 +1601,36 @@ class ProductionDashboard {
       return;
     }
     
+    console.log(`🔍 DEBUG activeTableBody:`, activeTableBody);
+    
     const rows = activeTableBody.querySelectorAll('tr');
+    console.log(`🔍 DEBUG: ${rows.length} lignes trouvées dans le tableau actif`);
+    
+    // 📋 LISTER TOUTES LES LIGNES DISPONIBLES POUR DEBUG
+    const availableRows = [];
+    for (const row of rows) {
+      const rowHour = row.dataset.hour;
+      const rowTeam = parseInt(row.dataset.team);
+      if (rowHour && rowTeam) {
+        availableRows.push(`${rowHour} T${rowTeam}`);
+      }
+    }
+    console.log(`🔍 DEBUG: Lignes disponibles dans le tableau:`, availableRows);
+    console.log(`🔍 DEBUG: Recherche de "${hour}" T${team}`);
     
     for (const row of rows) {
       // Utiliser row.dataset au lieu de data-field
       const rowHour = row.dataset.hour;
       const rowTeam = parseInt(row.dataset.team);
       
-      if (!rowHour || !rowTeam) continue;
+      console.log(`🔍 DEBUG: Comparaison - rowHour="${rowHour}" vs hour="${hour}", rowTeam=${rowTeam} (${typeof rowTeam}) vs teamNumber=${teamNumber} (${typeof teamNumber})`);
       
-      if (rowHour === hour && rowTeam === team) {
+      if (!rowHour || !rowTeam) {
+        console.log(`🔍 DEBUG: Ligne ignorée (données manquantes) - hour=${rowHour}, team=${rowTeam}`);
+        continue;
+      }
+      
+      if (rowHour === hour && rowTeam === teamNumber) {
         console.log(`✅ Ligne trouvée pour ${hour} T${team}, mise à jour de la cellule d'arrêt...`);
         
         // Récupérer les données actuelles de la ligne
@@ -1648,9 +1670,9 @@ class ProductionDashboard {
         console.log(`✅ Cellule d'arrêt mise à jour visuellement pour ${hour} T${team}`);
         
         // Arrêter le clignotement si justifié
-        const downtimeKey = `${hour}_${team}`;
+        const downtimeKey = `${hour}_${teamNumber}`;
         if (this.justifiedDowntimes.has(downtimeKey)) {
-          const elementId = `downtime_${hour}_${team}`;
+          const elementId = `downtime_${hour}_${teamNumber}`;
           this.stopBlinking(elementId);
           console.log(`✅ Clignotement arrêté pour ${elementId}`);
         }
@@ -1659,7 +1681,7 @@ class ProductionDashboard {
       }
     }
     
-    console.warn(`⚠️ Aucune ligne trouvée pour ${hour} T${team}`);
+    console.warn(`⚠️ Aucune ligne trouvée pour ${hour} T${teamNumber}`);
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
@@ -1704,15 +1726,30 @@ class ProductionDashboard {
       return;
     }
     
+    console.log(`🔍 DEBUG scanAndBlinkDowntimes - activeTableBody:`, activeTableBody);
+    
     const rows = activeTableBody.querySelectorAll('tr');
     let blinkCount = 0;
     let totalDowntimes = 0;
     
     console.log(`📊 scanAndBlinkDowntimes: ${rows.length} lignes trouvées dans le tableau actif`);
     
+    // 📋 LISTER TOUTES LES LIGNES DISPONIBLES POUR DEBUG
+    const availableRowsInScan = [];
+    rows.forEach((row) => {
+      const h = row.dataset.hour;
+      const t = row.dataset.team;
+      if (h && t) {
+        availableRowsInScan.push(`${h} T${t}`);
+      }
+    });
+    console.log(`🔍 DEBUG scanAndBlinkDowntimes - Lignes disponibles:`, availableRowsInScan);
+    
     rows.forEach((row, index) => {
       const hour = row.dataset.hour;
       const team = row.dataset.team;
+      
+      console.log(`🔍 DEBUG scanAndBlinkDowntimes - Ligne ${index}: hour="${hour}" (${typeof hour}), team="${team}" (${typeof team})`);
       
       if (!hour || !team) {
         console.log(`⚠️ Ligne ${index}: pas de hour/team`);
