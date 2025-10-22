@@ -1529,6 +1529,11 @@ class ProductionDashboard {
   }
   
   calculateDowntime(quantityProduced, hour = null) {
+    // ✅ CORRECTION: Si quantité produite = 0, pas d'arrêt à calculer
+    if (!quantityProduced || quantityProduced === 0) {
+      return 0;
+    }
+    
     // 🆕 Utiliser l'objectif horaire dynamique au lieu du taux fixe de 40/min
     const theoreticalRate = this.theoreticalHourlyTarget / 60; // convertir objectif horaire en taux par minute
     
@@ -5960,6 +5965,15 @@ class ProductionDashboard {
     const commentLower = (comment || '').toLowerCase();
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
+    
+    // ✅ CORRECTION: Si downtime = 0, afficher tiret (ligne vide)
+    if (roundedDowntime === 0) {
+      return `
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db;">
+          <span class="font-medium">-</span>
+        </div>
+      `;
+    }
     
     // DEBUG: Log de la vérification
     if (roundedDowntime >= 5) {
