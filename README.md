@@ -27,12 +27,13 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
 **Sandbox Dev :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
 
-### 💾 Backup (Version 1.1.0 - 20 Octobre 2025)
-**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-v1.1.0-multipc-20oct2025.tar.gz  
-**Taille :** 8.33 MB  
-**Inclut :** Synchronisation Cloudflare KV pour données multi-PC + corrections v1.0.2
+### 💾 Backup (Version 1.2.3 - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
+**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-v1.2.3-connexion-temps-reel-22oct2025.tar.gz  
+**Taille :** 10.54 MB  
+**Inclut :** Connexion temps réel justifications ↔ quantité + logs debug + invalidation automatique
 
 ### 📦 Backups Précédents
+- **v1.1.0** (20 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.1.0-multipc-20oct2025.tar.gz (8.33 MB)
 - **v1.0.2** (20 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.0.2-20oct2025.tar.gz (8.26 MB)
 
 ---
