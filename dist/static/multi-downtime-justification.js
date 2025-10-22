@@ -66,13 +66,30 @@
       
       const closeSelectCauseBtn = document.getElementById('closeSelectCauseModalBtn');
       if (closeSelectCauseBtn) {
-        closeSelectCauseBtn.addEventListener('click', () => {
+        closeSelectCauseBtn.addEventListener('click', (e) => {
           console.log('🔘 Clic sur fermer selectCauseModal');
-          document.getElementById('selectCauseModal').classList.add('hidden');
+          e.preventDefault();
+          e.stopPropagation();
+          const modal = document.getElementById('selectCauseModal');
+          if (modal) {
+            modal.classList.add('hidden');
+          }
         });
         console.log('✅ Event listener closeSelectCauseModalBtn configuré');
       } else {
         console.warn('⚠️ closeSelectCauseModalBtn non trouvé');
+      }
+      
+      // Fermer le modal en cliquant sur le fond noir
+      const selectCauseModal = document.getElementById('selectCauseModal');
+      if (selectCauseModal) {
+        selectCauseModal.addEventListener('click', (e) => {
+          // Fermer seulement si on clique sur le fond noir (pas sur le contenu)
+          if (e.target === selectCauseModal) {
+            console.log('🔘 Clic sur fond noir - fermeture modal');
+            selectCauseModal.classList.add('hidden');
+          }
+        });
       }
       
       const cancelDurationBtn = document.getElementById('cancelDurationBtn');
@@ -84,10 +101,16 @@
       
       const backToEquipmentBtn = document.getElementById('backToEquipmentBtn');
       if (backToEquipmentBtn) {
-        backToEquipmentBtn.addEventListener('click', () => {
+        backToEquipmentBtn.addEventListener('click', (e) => {
+          console.log('🔘 Clic sur retour à sélection équipement');
+          e.preventDefault();
+          e.stopPropagation();
           document.getElementById('selectCauseModal').classList.add('hidden');
           this.showAddCauseModal();
         });
+        console.log('✅ Event listener backToEquipmentBtn configuré');
+      } else {
+        console.warn('⚠️ backToEquipmentBtn non trouvé');
       }
       
       const confirmDurationBtn = document.getElementById('confirmDurationBtn');
@@ -306,114 +329,28 @@
         
         const causeDiv = document.createElement('div');
         causeDiv.className = 'cause-item bg-white hover:bg-green-50 p-3 rounded-lg border border-gray-200 hover:border-green-400 cursor-pointer transition-all';
-        // Forcer la visibilité avec styles inline
-        causeDiv.style.display = 'block';
-        causeDiv.style.visibility = 'visible';
-        causeDiv.style.opacity = '1';
-        causeDiv.style.minHeight = '48px';
         causeDiv.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="text-gray-800">${cause}</span>
             <i class="fas fa-arrow-right text-green-600"></i>
           </div>
         `;
-        causeDiv.onclick = () => {
+        causeDiv.onclick = (e) => {
           console.log('🔸 Clic sur cause:', cause);
+          e.preventDefault();
+          e.stopPropagation();
           self.showDurationInput(category.name, cause);
         };
         causesContainer.appendChild(causeDiv);
-        console.log(`    ✅ Cause ${index + 1} ajoutée, visible:`, causeDiv.style.visibility);
+        console.log(`    ✅ Cause ${index + 1} ajoutée`);
       });
       
       console.log(`✅ ${category.causes.length} causes ajoutées au DOM`);
-      console.log('📊 causesList.children.length:', causesContainer.children.length);
       
-      // Vérifier que les éléments sont bien visibles
-      console.log('🔍 Vérification visibilité des éléments:');
-      Array.from(causesContainer.children).forEach((child, idx) => {
-        console.log(`  - Élément ${idx}:`, {
-          display: child.style.display,
-          visibility: child.style.visibility,
-          opacity: child.style.opacity,
-          offsetHeight: child.offsetHeight,
-          textContent: child.textContent?.substring(0, 30)
-        });
-      });
-      
-      // Forcer le modal visible avec styles inline aussi
+      // Afficher le modal
       if (modal) {
         modal.classList.remove('hidden');
-        modal.style.display = 'flex';
-        modal.style.visibility = 'visible';
-        modal.style.opacity = '1';
-        
-        // Forcer aussi le conteneur causesList
-        causesContainer.style.display = 'block';
-        causesContainer.style.visibility = 'visible';
-        causesContainer.style.minHeight = '200px';
-        causesContainer.style.maxHeight = '400px';
-        causesContainer.style.overflow = 'auto';
-        
-        console.log('✅ Modal selectCauseModal affiché avec styles inline');
-        console.log('📊 Modal display:', modal.style.display);
-        console.log('📊 Modal classList:', Array.from(modal.classList));
-        console.log('📊 causesList styles:', {
-          display: causesContainer.style.display,
-          visibility: causesContainer.style.visibility,
-          minHeight: causesContainer.style.minHeight,
-          offsetHeight: causesContainer.offsetHeight,
-          scrollHeight: causesContainer.scrollHeight
-        });
-        
-        // Attendre 100ms puis revérifier les hauteurs
-        setTimeout(() => {
-          console.log('🔄 Revérification après 100ms:');
-          console.log('  causesList offsetHeight:', causesContainer.offsetHeight);
-          console.log('  Premier enfant offsetHeight:', causesContainer.children[0]?.offsetHeight);
-          
-          // Si toujours 0, forcer avec !important via un style tag
-          if (causesContainer.offsetHeight === 0 || causesContainer.children[0]?.offsetHeight === 0) {
-            console.warn('⚠️ Hauteur toujours à 0, injection CSS !important');
-            const style = document.createElement('style');
-            style.textContent = `
-              #causesList { display: block !important; min-height: 200px !important; }
-              #causesList .cause-item { display: block !important; min-height: 48px !important; padding: 12px !important; margin-bottom: 8px !important; }
-            `;
-            document.head.appendChild(style);
-            
-            console.log('✅ CSS !important injecté');
-            
-            // Vérifier toute la chaîne de parents
-            console.log('🔍 Inspection chaîne de parents:');
-            let current = causesContainer;
-            let level = 0;
-            while (current && level < 10) {
-              console.log(`  Niveau ${level}:`, {
-                tagName: current.tagName,
-                id: current.id,
-                classList: Array.from(current.classList || []),
-                display: window.getComputedStyle(current).display,
-                visibility: window.getComputedStyle(current).visibility,
-                opacity: window.getComputedStyle(current).opacity,
-                offsetHeight: current.offsetHeight,
-                offsetWidth: current.offsetWidth
-              });
-              current = current.parentElement;
-              level++;
-            }
-            
-            // Forcer TOUS les parents à être visibles
-            console.log('🔧 Forçage visibilité de tous les parents...');
-            current = causesContainer.parentElement;
-            while (current && current !== document.body) {
-              current.style.display = current.style.display || 'block';
-              current.style.visibility = 'visible';
-              current.style.opacity = '1';
-              current = current.parentElement;
-            }
-            console.log('✅ Parents forcés visibles');
-          }
-        }, 100);
+        console.log('✅ Modal selectCauseModal affiché avec', category.causes.length, 'causes');
       } else {
         console.error('❌ Modal selectCauseModal non trouvé dans le DOM');
       }

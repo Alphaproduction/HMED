@@ -925,41 +925,38 @@ app.get('/', (c) => {
         </div>
 
         {/* Modal Sélection Cause Spécifique */}
-        <div id="selectCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[70]">
-          <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg w-full max-w-2xl max-h-[80vh] flex flex-col">
-              <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-between sticky top-0 z-10">
-                <div>
-                  <h3 class="text-lg font-semibold">
-                    <i class="fas fa-exclamation-circle mr-2"></i>
-                    Causes d'arrêt
-                  </h3>
-                  <p class="text-sm opacity-90 mt-1">
-                    Équipement : <span id="selectCauseEquipmentName" class="font-semibold"></span>
-                  </p>
-                </div>
-                <button id="closeSelectCauseModalBtn" class="text-white hover:text-gray-200 text-xl focus:outline-none">
-                  <i class="fas fa-times"></i>
-                </button>
+        <div id="selectCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[70] flex items-center justify-center p-4">
+          <div class="bg-white rounded-lg w-full max-w-2xl max-h-[85vh] flex flex-col relative">
+            {/* Header */}
+            <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-between rounded-t-lg shrink-0">
+              <div>
+                <h3 class="text-lg font-semibold">
+                  <i class="fas fa-exclamation-circle mr-2"></i>
+                  Causes d'arrêt
+                </h3>
+                <p class="text-sm opacity-90 mt-1">
+                  Équipement : <span id="selectCauseEquipmentName" class="font-semibold"></span>
+                </p>
               </div>
-              
-              <div class="flex-1 overflow-y-auto p-4 bg-gray-50">
-                <div id="causesList" class="space-y-2">
-                  {/* Sera rempli dynamiquement via JavaScript */}
-                  <div class="text-center text-gray-400 py-8">
-                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
-                    <p>Chargement des causes...</p>
-                  </div>
-                </div>
+              <button id="closeSelectCauseModalBtn" class="text-white hover:text-gray-200 text-2xl focus:outline-none z-50 -mt-1">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+            
+            {/* Liste des causes - zone scrollable */}
+            <div class="flex-1 overflow-y-auto p-4 bg-gray-50">
+              <div id="causesList" class="space-y-2">
+                {/* Sera rempli dynamiquement via JavaScript */}
               </div>
-              
-              <div class="p-4 border-t bg-gray-50 sticky bottom-0">
-                <button id="backToEquipmentBtn" 
-                        class="w-full bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded-lg flex items-center justify-center gap-2 font-medium transition-all">
-                  <i class="fas fa-arrow-left"></i>
-                  Retour à la sélection d'équipement
-                </button>
-              </div>
+            </div>
+            
+            {/* Footer avec bouton retour */}
+            <div class="p-3 border-t bg-white rounded-b-lg shrink-0">
+              <button id="backToEquipmentBtn" 
+                      class="w-full bg-gray-500 hover:bg-gray-600 text-white py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 font-medium transition-all text-sm">
+                <i class="fas fa-arrow-left"></i>
+                Retour à la sélection d'équipement
+              </button>
             </div>
           </div>
         </div>
