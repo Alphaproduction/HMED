@@ -1257,7 +1257,12 @@ class ProductionDashboard {
         
         // Actualiser l'état global après chargement des données
         setTimeout(() => {
-
+          // 🆕 CRITIQUE: Mettre à jour les KPIs après chargement des données
+          if (typeof this.updateAllDisplays === 'function') {
+            this.updateAllDisplays();
+            console.log('✅ KPIs mis à jour après chargement initial');
+          }
+          
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
           this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
