@@ -25,6 +25,18 @@ if (typeof ProductionDashboard !== 'undefined') {
       this.updateMainDashboardCards(tableData);
       this.updateTRSGauges(tableData);
       
+      // 🆕 CRITIQUE: Mettre à jour les statistiques du tableau (les 4 cases en bas)
+      if (typeof updateMainTableStats === 'function') {
+        // Convertir tableData au format attendu par updateMainTableStats
+        const dataForStats = tableData.map(row => ({
+          quantity_produced: row.quantityProduced,
+          quantity_compliant: row.quantityCompliant,
+          downtime_minutes: row.downtime
+        }));
+        updateMainTableStats(dataForStats);
+        console.log('✅ [kpi-fixes] Statistiques du tableau mises à jour');
+      }
+      
       console.log('✅ [kpi-fixes] Tous les afficheurs mis à jour via méthodes natives');
       
     } catch (error) {
