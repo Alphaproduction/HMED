@@ -170,8 +170,8 @@ class ProductionDashboard {
       // 2. Mettre à jour tous les KPIs
       this.updateKPIsFromTableData(tableData);
       
-      // 3. Mettre à jour les cartes principales
-      this.updateMainDashboardCards(tableData);
+      // 3. Mettre à jour les cartes principales (pas de paramètre - lit directement le DOM)
+      this.updateMainDashboardCards();
       
       // 4. Mettre à jour les compteurs TRS/TRG
       this.updateTRSGauges(tableData);
@@ -209,13 +209,17 @@ class ProductionDashboard {
     Array.from(tableBody.children).forEach(row => {
       const cells = row.children;
       if (cells.length >= 7) {
+        // Extraire l'heure depuis le data-hour de la ligne ou depuis la cellule
+        const hour = row.dataset.hour || cells[0]?.textContent?.trim().split('\n')[0]?.trim() || '';
+        const quantityProduced = parseInt(cells[2]?.querySelector('input')?.value || cells[2]?.textContent?.trim()) || 0;
+        
         const rowData = {
-          hour: cells[0]?.textContent?.trim() || '',
+          hour: hour,
           team: parseInt(cells[1]?.textContent?.trim()) || 1,
-          quantityProduced: parseInt(cells[2]?.querySelector('input')?.value || cells[2]?.textContent?.trim()) || 0,
+          quantityProduced: quantityProduced,
           quantityCompliant: parseInt(cells[3]?.querySelector('input')?.value || cells[3]?.textContent?.trim()) || 0,
           rejectedQuantity: 0, // Calculé automatiquement
-          downtime: parseFloat(cells[5]?.textContent?.replace('min', '')?.trim()) || 0,
+          downtime: this.calculateDowntime(quantityProduced, hour), // ✅ CORRECTION: Calculer dynamiquement
           comment: cells[6]?.querySelector('input,textarea')?.value || cells[6]?.textContent?.trim() || '',
           fabricationOrder: this.currentFabricationOrder || '',
           batchNumber: this.currentBatchNumber || ''
@@ -254,39 +258,12 @@ class ProductionDashboard {
     console.log(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min`);
     this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
-    this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0) + ' min');
+    this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0));
     this.updateElement('efficiency', efficiency.toFixed(1) + '%');
     
     console.log('✅ KPIs mis à jour:', { totals, conformityRate, efficiency });
   }
-  
-  // 🆕 NOUVELLE FONCTION: Mettre à jour les cartes principales
-  updateMainDashboardCards(tableData) {
-    // Calculer les statistiques avancées
-    const stats = this.calculateAdvancedStats(tableData);
-    
-    // Animation des cartes lors de la mise à jour
-    const cards = [
-      { id: 'totalProduction', value: stats.totalProduced.toLocaleString() },
-      { id: 'conformityRate', value: stats.conformityRate + '%' },
-      { id: 'totalDowntime', value: stats.totalDowntime + ' min' },
-      { id: 'efficiency', value: stats.efficiency + '%' }
-    ];
-    
-    cards.forEach(card => {
-      const element = document.getElementById(card.id);
-      if (element && element.textContent !== card.value) {
-        // Animation de mise à jour
-        element.style.transform = 'scale(1.1)';
-        element.style.transition = 'transform 0.2s ease';
-        
-        setTimeout(() => {
-          element.textContent = card.value;
-          element.style.transform = 'scale(1)';
-        }, 100);
-      }
-    });
-  }
+
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les compteurs TRS/TRG
   updateTRSGauges(tableData) {
@@ -3711,6 +3688,7 @@ class ProductionDashboard {
     rows.forEach(row => {
       const producedInput = row.querySelector('[data-field="quantity_produced"]');
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const hour = row.dataset.hour; // ✅ CORRECTION: Récupérer l'heure de la ligne
       
       if (producedInput && compliantInput) {
         const produced = parseInt(producedInput.value) || 0;
@@ -3718,7 +3696,7 @@ class ProductionDashboard {
         
         totalProduced += produced;
         totalCompliant += compliant;
-        totalDowntime += this.calculateDowntime(produced);
+        totalDowntime += this.calculateDowntime(produced, hour); // ✅ CORRECTION: Passer l'heure
       }
     });
     
@@ -3730,7 +3708,7 @@ class ProductionDashboard {
     const elements = {
       totalProduction: totalProduced.toLocaleString(),
       conformityRate: conformityRate.toFixed(1) + '%',
-      totalDowntime: Math.round(totalDowntime) + ' min',
+      totalDowntime: Math.round(totalDowntime), // ✅ CORRECTION: Pas de " min"
       efficiency: efficiency.toFixed(1) + '%'
     };
     
@@ -3815,7 +3793,10 @@ class ProductionDashboard {
       activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
         const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
         const compliant = parseInt(row.querySelector('[data-field="quantity_compliant"]')?.value) || 0;
-        const downtime = parseFloat(row.querySelector('[data-field="downtime_minutes"]')?.value) || 0;
+        const hour = row.dataset.hour;
+        
+        // ✅ CORRECTION: Calculer le downtime au lieu de le lire
+        const downtime = this.calculateDowntime(produced, hour);
         
         totalProduced += produced;
         totalCompliant += compliant;
@@ -3826,7 +3807,7 @@ class ProductionDashboard {
       // Mettre à jour les cartes avec animation
       this.updateCardWithAnimation('totalProduction', totalProduced.toLocaleString());
       this.updateCardWithAnimation('conformityRate', totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) + '%' : '0.0%');
-      this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime) + ' min');
+      this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime));
       this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * this.theoreticalHourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
       
     } catch (error) {

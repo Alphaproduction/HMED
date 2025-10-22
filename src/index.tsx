@@ -553,18 +553,18 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            <div class="group bg-gradient-to-br from-red-500 to-rose-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
+            <div class="group bg-gradient-to-br from-orange-500 to-red-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105">
               <div class="flex items-center justify-between">
                 <div>
-                  <p class="text-red-100 text-sm font-medium uppercase tracking-wide">Temps d'Arrêt</p>
-                  <p class="text-3xl font-bold mt-2" id="totalDowntime">900 min</p>
-                  <div class="flex items-center mt-2 text-red-200">
-                    <i class="fas fa-exclamation-triangle mr-1 text-xs"></i>
-                    <span class="text-xs">à optimiser</span>
+                  <p class="text-orange-100 text-sm font-medium uppercase tracking-wide">Temps d'Arrêt Total</p>
+                  <p class="text-3xl font-bold mt-2" id="totalDowntime">0</p>
+                  <div class="flex items-center mt-2 text-orange-200">
+                    <i class="fas fa-pause-circle mr-1 text-xs"></i>
+                    <span class="text-xs">minutes d'arrêt</span>
                   </div>
                 </div>
                 <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
-                  <i class="fas fa-pause-circle text-2xl"></i>
+                  <i class="fas fa-clock text-2xl"></i>
                 </div>
               </div>
             </div>
