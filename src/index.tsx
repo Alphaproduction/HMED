@@ -901,7 +901,7 @@ app.get('/', (c) => {
         </div>
 
         {/* Modal Ajout Cause - Sélection Catégorie Équipement */}
-        <div id="addCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60]">
+        <div id="addCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60] pointer-events-none">
           <div class="flex items-center justify-center min-h-screen p-4">
             <div class="bg-white rounded-lg w-full max-w-4xl max-h-[85vh] overflow-y-auto">
               <div class="p-4 border-b bg-gradient-to-r from-blue-500 to-indigo-500 text-white flex items-center justify-between sticky top-0 z-10">
@@ -925,7 +925,7 @@ app.get('/', (c) => {
         </div>
 
         {/* Modal Sélection Cause Spécifique */}
-        <div id="selectCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[70] flex items-center justify-center p-4">
+        <div id="selectCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[70] flex items-center justify-center p-4 pointer-events-none">
           <div class="bg-white rounded-lg w-full max-w-2xl max-h-[85vh] flex flex-col relative">
             {/* Header */}
             <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-between rounded-t-lg shrink-0">
@@ -962,7 +962,7 @@ app.get('/', (c) => {
         </div>
 
         {/* Modal Saisie Durée */}
-        <div id="durationInputModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[80]">
+        <div id="durationInputModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[80] pointer-events-none">
           <div class="flex items-center justify-center min-h-screen p-4">
             <div class="bg-white rounded-lg w-full max-w-md">
               <div class="p-6 border-b bg-gradient-to-r from-green-500 to-emerald-500 text-white">

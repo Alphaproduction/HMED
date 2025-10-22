@@ -14,6 +14,28 @@
     justifications: [],        // [{equipment, cause, duration, id}]
     
     /**
+     * Afficher une modale (enlever hidden et pointer-events-none)
+     */
+    showModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.remove('pointer-events-none');
+      }
+    },
+    
+    /**
+     * Cacher une modale (ajouter hidden et pointer-events-none)
+     */
+    hideModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.add('pointer-events-none');
+      }
+    },
+    
+    /**
      * Initialiser le système
      */
     init() {
@@ -50,7 +72,12 @@
       // Bouton "Valider les justifications"
       const validateBtn = document.getElementById('validateMultiDowntimeBtn');
       if (validateBtn) {
-        validateBtn.addEventListener('click', () => this.validateAndSave());
+        validateBtn.addEventListener('click', (e) => {
+          console.log('🔘 Clic sur Valider les justifications');
+          e.preventDefault();
+          e.stopPropagation();
+          this.validateAndSave();
+        });
         console.log('✅ Event listener validateMultiDowntimeBtn configuré');
       } else {
         console.warn('⚠️ validateMultiDowntimeBtn non trouvé');
@@ -60,7 +87,7 @@
       const closeAddCauseBtn = document.getElementById('closeAddCauseModalBtn');
       if (closeAddCauseBtn) {
         closeAddCauseBtn.addEventListener('click', () => {
-          document.getElementById('addCauseModal').classList.add('hidden');
+          this.hideModal('addCauseModal');
         });
       }
       
@@ -70,10 +97,7 @@
           console.log('🔘 Clic sur fermer selectCauseModal');
           e.preventDefault();
           e.stopPropagation();
-          const modal = document.getElementById('selectCauseModal');
-          if (modal) {
-            modal.classList.add('hidden');
-          }
+          this.hideModal('selectCauseModal');
         });
         console.log('✅ Event listener closeSelectCauseModalBtn configuré');
       } else {
@@ -87,7 +111,7 @@
           // Fermer seulement si on clique sur le fond noir (pas sur le contenu)
           if (e.target === selectCauseModal) {
             console.log('🔘 Clic sur fond noir - fermeture modal');
-            selectCauseModal.classList.add('hidden');
+            this.hideModal('selectCauseModal');
           }
         });
       }
@@ -95,7 +119,7 @@
       const cancelDurationBtn = document.getElementById('cancelDurationBtn');
       if (cancelDurationBtn) {
         cancelDurationBtn.addEventListener('click', () => {
-          document.getElementById('durationInputModal').classList.add('hidden');
+          this.hideModal('durationInputModal');
         });
       }
       
@@ -105,7 +129,7 @@
           console.log('🔘 Clic sur retour à sélection équipement');
           e.preventDefault();
           e.stopPropagation();
-          document.getElementById('selectCauseModal').classList.add('hidden');
+          this.hideModal('selectCauseModal');
           this.showAddCauseModal();
         });
         console.log('✅ Event listener backToEquipmentBtn configuré');
@@ -123,7 +147,7 @@
           
           if (duration > 0) {
             this.addJustification(equipment, cause, duration);
-            document.getElementById('durationInputModal').classList.add('hidden');
+            this.hideModal('durationInputModal');
           } else {
             alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
           }
