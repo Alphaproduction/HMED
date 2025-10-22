@@ -1602,13 +1602,11 @@ class ProductionDashboard {
     const rows = activeTableBody.querySelectorAll('tr');
     
     for (const row of rows) {
-      const hourCell = row.querySelector('[data-field="hour"]');
-      const teamCell = row.querySelector('[data-field="team"]');
+      // Utiliser row.dataset au lieu de data-field
+      const rowHour = row.dataset.hour;
+      const rowTeam = parseInt(row.dataset.team);
       
-      if (!hourCell || !teamCell) continue;
-      
-      const rowHour = hourCell.textContent.trim();
-      const rowTeam = parseInt(teamCell.textContent.trim());
+      if (!rowHour || !rowTeam) continue;
       
       if (rowHour === hour && rowTeam === team) {
         console.log(`✅ Ligne trouvée pour ${hour} T${team}, mise à jour de la cellule d'arrêt...`);
