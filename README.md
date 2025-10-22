@@ -48,12 +48,23 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - **☁️ Données accessibles depuis n'importe quel PC**
 - Filtres équipe et date
 
-### 📈 KPIs Dynamiques
+#### 📈 KPIs Dynamiques
 - **TRS** (Taux Rendement Synthétique)
 - **TRG** (Taux Rendement Global)
 - **TRQ** (Taux Rendement Qualité)
 - Graphiques d'évolution temps réel
 - Alertes automatiques
+
+### 📊 Cartes d'Indicateurs Clés (4)
+1. 🔵 **Production Totale** - Nombre total d'unités produites
+2. 🟢 **Conformité** - Taux de qualité en pourcentage
+3. 🟠 **Temps d'Arrêt Total** - Minutes d'arrêt cumulées ⭐ **CALCUL AUTOMATIQUE**
+4. 🟣 **Efficacité** - Performance globale en pourcentage
+
+**✅ Mise à jour automatique :**
+- Calcul dynamique depuis le tableau de production
+- Synchronisation temps réel avec les saisies
+- Animation visuelle lors des changements
 
 ### 🏭 21 Catégories MES
 
