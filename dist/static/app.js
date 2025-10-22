@@ -349,7 +349,18 @@ class ProductionDashboard {
   
   calculateEfficiency(tableData) {
     const totalProduced = tableData.reduce((sum, row) => sum + row.quantityProduced, 0);
-    const theoreticalMax = tableData.length * 40 * 60; // 40/min * 60min par heure
+    
+    // 🎯 UTILISER L'OBJECTIF DYNAMIQUE au lieu de 40 unités/min hardcodé
+    const theoreticalRate = this.theoreticalHourlyTarget / 60; // Taux par minute depuis l'objectif horaire
+    
+    // Calculer le max théorique en tenant compte des pauses
+    let theoreticalMax = 0;
+    tableData.forEach(row => {
+      const isBreakHour = this.isBreakTime(row.hour);
+      const productionMinutes = isBreakHour ? 30 : 60;
+      theoreticalMax += theoreticalRate * productionMinutes;
+    });
+    
     return theoreticalMax > 0 ? (totalProduced / theoreticalMax * 100) : 0;
   }
   
