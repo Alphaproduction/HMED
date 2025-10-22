@@ -9,30 +9,32 @@ console.log('🔧 Chargement des correctifs KPI...');
 if (typeof ProductionDashboard !== 'undefined') {
   
   // 🔥 CORRECTIF PRINCIPAL: Mise à jour complète des afficheurs
+  // ⚠️ DÉSACTIVÉ - Utilisation des méthodes natives de app.js
   ProductionDashboard.prototype.updateAllDisplays = function() {
-    console.log('🔄 Mise à jour complète de tous les afficheurs...');
+    console.log('🔄 [kpi-fixes] updateAllDisplays appelé - REDIRECTION vers méthodes natives');
     
     try {
-      // 1. Lire les données depuis le tableau actif
-      const tableData = this.getTableDataFromDOM();
+      // 🎯 UTILISER LES MÉTHODES NATIVES qui utilisent this.theoreticalHourlyTarget
+      const tableData = this.getTableData(); // Méthode native
       
-      // 2. Calculer les totaux
-      const totals = this.calculateTotalsFromData(tableData);
+      console.log('📊 [kpi-fixes] Objectif horaire actuel:', this.theoreticalHourlyTarget);
+      console.log('📊 [kpi-fixes] Données tableau:', tableData.length, 'lignes');
       
-      // 3. Mettre à jour TOUS les afficheurs
-      this.updateMainDisplays(totals);
-      this.updateTableStats(totals);
-      this.updateTRSDisplays(totals, tableData);
+      // Appeler les méthodes natives qui utilisent this.theoreticalHourlyTarget
+      this.updateKPIsFromTableData(tableData);
+      this.updateMainDashboardCards(tableData);
+      this.updateTRSGauges(tableData);
       
-      console.log('✅ Tous les afficheurs mis à jour:', totals);
+      console.log('✅ [kpi-fixes] Tous les afficheurs mis à jour via méthodes natives');
       
     } catch (error) {
-      console.error('❌ Erreur mise à jour afficheurs:', error);
+      console.error('❌ [kpi-fixes] Erreur mise à jour afficheurs:', error);
     }
   };
   
   // 🔥 NOUVELLE FONCTION: Lire données directement du DOM
-  ProductionDashboard.prototype.getTableDataFromDOM = function() {
+  // ⚠️ DÉSACTIVÉ - Utiliser getTableData() natif qui utilise this.theoreticalHourlyTarget
+  ProductionDashboard.prototype.getTableDataFromDOM_DISABLED = function() {
     const tableBody = document.getElementById('productionTableBody');
     if (!tableBody) {
       console.warn('⚠️ Tableau non trouvé');
@@ -88,7 +90,8 @@ if (typeof ProductionDashboard !== 'undefined') {
   };
   
   // 🔥 NOUVELLE FONCTION: Calculer totaux depuis les données
-  ProductionDashboard.prototype.calculateTotalsFromData = function(data) {
+  // ⚠️ DÉSACTIVÉ - Les calculs natifs utilisent this.theoreticalHourlyTarget
+  ProductionDashboard.prototype.calculateTotalsFromData_DISABLED = function(data) {
     const totals = {
       totalProduced: 0,
       totalCompliant: 0,
@@ -124,7 +127,8 @@ if (typeof ProductionDashboard !== 'undefined') {
   };
   
   // 🔥 CORRECTIF: Mise à jour des afficheurs principaux (cartes bleues)
-  ProductionDashboard.prototype.updateMainDisplays = function(totals) {
+  // ⚠️ DÉSACTIVÉ - Utiliser updateMainDashboardCards natif
+  ProductionDashboard.prototype.updateMainDisplays_DISABLED = function(totals) {
     // Afficheurs principaux avec animation
     this.updateElementWithAnimation('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElementWithAnimation('conformityRate', totals.conformityRate.toFixed(1) + '%');
@@ -135,7 +139,8 @@ if (typeof ProductionDashboard !== 'undefined') {
   };
   
   // 🔥 CORRECTIF: Mise à jour des stats du tableau (4 cases en bas)
-  ProductionDashboard.prototype.updateTableStats = function(totals) {
+  // ⚠️ DÉSACTIVÉ - Les stats du tableau sont gérées nativement
+  ProductionDashboard.prototype.updateTableStats_DISABLED = function(totals) {
     // Statistiques du tableau (les 4 cases en bas du tableau)
     this.updateElementWithAnimation('tableStatProducts', totals.totalProduced.toLocaleString());
     this.updateElementWithAnimation('tableStatConformes', totals.totalCompliant.toLocaleString());
@@ -146,53 +151,10 @@ if (typeof ProductionDashboard !== 'undefined') {
   };
   
   // 🔥 CORRECTIF: Mise à jour des afficheurs TRS/TRG
-  ProductionDashboard.prototype.updateTRSDisplays = function(totals, data) {
-    // ✅ FIX CRITIQUE: Compter SEULEMENT les heures avec production > 0
-    const activeHours = data.filter(row => row.quantity_produced > 0).length;
-    const workingHours = activeHours > 0 ? activeHours : data.length; // Fallback si aucune production
-    
-    console.log('📊 === DÉBUT CALCUL TRS/TRG ===');
-    console.log('   Lignes totales:', data.length);
-    console.log('   Heures actives:', activeHours);
-    console.log('   Heures travaillées (pour calcul):', workingHours);
-    console.log('   Total arrêts (min):', totals.totalDowntime);
-    console.log('   Total produit:', totals.totalProduced);
-    console.log('   Total conforme:', totals.totalCompliant);
-    console.log('   Total théorique:', totals.theoreticalTotal);
-    
-    // Calculer les métriques TRS
-    // ✅ FIX: Disponibilité basée sur heures ACTIVES uniquement
-    const availability = activeHours > 0 
-      ? ((activeHours * 60 - totals.totalDowntime) / (activeHours * 60) * 100) 
-      : 0;
-    const performance = totals.efficiency;
-    const quality = totals.conformityRate;
-    
-    console.log('   Disponibilité calculée:', availability.toFixed(2) + '%');
-    console.log('   Performance calculée:', performance.toFixed(2) + '%');
-    console.log('   Qualité calculée:', quality.toFixed(2) + '%');
-    
-    const trs = Math.max(0, Math.min(100, (availability * performance * quality) / 10000));
-    const trg = trs; // Simplification
-    
-    console.log('   TRS final:', trs.toFixed(1) + '%');
-    console.log('   TRG final:', trg.toFixed(1) + '%');
-    console.log('📊 === FIN CALCUL TRS/TRG ===');
-    
-    // Mettre à jour les valeurs
-    this.updateElementWithAnimation('trsValue', trs.toFixed(1) + '%');
-    this.updateElementWithAnimation('trgValue', trg.toFixed(1) + '%');
-    this.updateElementWithAnimation('availabilityValue', availability.toFixed(1) + '%');
-    this.updateElementWithAnimation('performanceValue', performance.toFixed(1) + '%');
-    this.updateElementWithAnimation('qualityValue', quality.toFixed(1) + '%');
-    
-    // Animer les jauges
-    if (typeof this.animateGauge === 'function') {
-      this.animateGauge('trs', trs);
-      this.animateGauge('trg', trg);
-    }
-    
-    console.log('✅ TRS/TRG mis à jour:', { trs: trs.toFixed(1), trg: trg.toFixed(1) });
+  // ⚠️ DÉSACTIVÉ - Cette fonction est remplacée par updateTRSGauges natif
+  // qui utilise correctement this.theoreticalHourlyTarget
+  ProductionDashboard.prototype.updateTRSDisplays_DISABLED = function(totals, data) {
+    console.log('⚠️ [kpi-fixes] updateTRSDisplays_DISABLED appelé - ignorer');
   };
   
   // 🔥 FONCTION OPTIMISÉE: Mise à jour SEULEMENT si changement réel

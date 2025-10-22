@@ -353,6 +353,8 @@ class ProductionDashboard {
     // 🎯 UTILISER L'OBJECTIF DYNAMIQUE au lieu de 40 unités/min hardcodé
     const theoreticalRate = this.theoreticalHourlyTarget / 60; // Taux par minute depuis l'objectif horaire
     
+    console.log(`📊 [calculateEfficiency] Objectif horaire: ${this.theoreticalHourlyTarget}, Taux/min: ${theoreticalRate.toFixed(2)}`);
+    
     // Calculer le max théorique en tenant compte des pauses
     let theoreticalMax = 0;
     tableData.forEach(row => {
@@ -361,7 +363,10 @@ class ProductionDashboard {
       theoreticalMax += theoreticalRate * productionMinutes;
     });
     
-    return theoreticalMax > 0 ? (totalProduced / theoreticalMax * 100) : 0;
+    const efficiency = theoreticalMax > 0 ? (totalProduced / theoreticalMax * 100) : 0;
+    console.log(`📊 [calculateEfficiency] Produit: ${totalProduced}, Théorique max: ${theoreticalMax.toFixed(0)}, Performance: ${efficiency.toFixed(1)}%`);
+    
+    return efficiency;
   }
   
   calculateAdvancedStats(tableData) {
@@ -382,18 +387,28 @@ class ProductionDashboard {
   }
   
   calculateTRSMetrics(tableData) {
+    console.log(`\n📊 === CALCUL TRS/TRG (app.js natif) ===`);
+    console.log(`   Objectif horaire utilisé: ${this.theoreticalHourlyTarget} unités/h`);
+    
     // Calculs TRS standard
     const workingHours = tableData.length;
     const totalDowntime = tableData.reduce((sum, row) => sum + row.downtime, 0);
     const totalProduced = tableData.reduce((sum, row) => sum + row.quantityProduced, 0);
     const totalCompliant = tableData.reduce((sum, row) => sum + row.quantityCompliant, 0);
     
+    console.log(`   Lignes: ${workingHours}, Arrêts: ${totalDowntime.toFixed(1)}min, Produit: ${totalProduced}, Conforme: ${totalCompliant}`);
+    
     const availability = workingHours > 0 ? ((workingHours * 60 - totalDowntime) / (workingHours * 60) * 100) : 0;
     const performance = this.calculateEfficiency(tableData);
     const quality = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     
+    console.log(`   Disponibilité: ${availability.toFixed(1)}%, Performance: ${performance.toFixed(1)}%, Qualité: ${quality.toFixed(1)}%`);
+    
     const trs = (availability * performance * quality) / 10000; // Diviser par 100²
     const trg = trs; // Pour simplification, on peut ajuster selon les besoins
+    
+    console.log(`   TRS final: ${trs.toFixed(1)}%, TRG final: ${trg.toFixed(1)}%`);
+    console.log(`📊 === FIN CALCUL TRS/TRG ===\n`);
     
     return {
       trs: Math.max(0, Math.min(100, trs)),
@@ -1030,8 +1045,15 @@ class ProductionDashboard {
         // Recalculer et mettre à jour tout le tableau
         this.recalculateAllDowntimes();
         
-        // Mettre à jour les graphiques et KPIs
-        this.updateAllDashboardTools();
+        // ⚡ MISE À JOUR IMMÉDIATE avec le nouvel objectif
+        // Appeler updateAllDisplays() qui utilise les méthodes natives avec this.theoreticalHourlyTarget
+        if (typeof this.updateAllDisplays === 'function') {
+          console.log('🔄 Appel updateAllDisplays() avec objectif:', this.theoreticalHourlyTarget);
+          this.updateAllDisplays();
+        } else {
+          console.log('🔄 Appel updateAllDashboardTools() (fallback)');
+          this.updateAllDashboardTools();
+        }
         
         console.log(`✅ Objectif horaire mis à jour: ${newTarget} unités/heure`);
       });
