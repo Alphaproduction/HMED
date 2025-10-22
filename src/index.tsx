@@ -844,9 +844,9 @@ app.get('/', (c) => {
         {/* MODALES JUSTIFICATION ARRÊTS MULTIPLES */}
         
         {/* Modal Principale - Liste des Justifications Multiples */}
-        <div id="multiDowntimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-          <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg w-full max-w-3xl max-h-[90vh] flex flex-col">
+        <div id="multiDowntimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 pointer-events-none">
+          <div class="flex items-center justify-center min-h-screen p-4 pointer-events-none">
+            <div class="bg-white rounded-lg w-full max-w-3xl max-h-[90vh] flex flex-col pointer-events-auto">
               <div class="p-6 border-b bg-gradient-to-r from-orange-500 to-red-500 text-white">
                 <h3 id="multiDowntimeModalTitle" class="text-xl font-semibold">
                   <i class="fas fa-tools mr-2"></i>
@@ -902,8 +902,8 @@ app.get('/', (c) => {
 
         {/* Modal Ajout Cause - Sélection Catégorie Équipement */}
         <div id="addCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60] pointer-events-none">
-          <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg w-full max-w-4xl max-h-[85vh] overflow-y-auto">
+          <div class="flex items-center justify-center min-h-screen p-4 pointer-events-none">
+            <div class="bg-white rounded-lg w-full max-w-4xl max-h-[85vh] overflow-y-auto pointer-events-auto">
               <div class="p-4 border-b bg-gradient-to-r from-blue-500 to-indigo-500 text-white flex items-center justify-between sticky top-0 z-10">
                 <div>
                   <h3 class="text-lg font-semibold">
@@ -926,7 +926,7 @@ app.get('/', (c) => {
 
         {/* Modal Sélection Cause Spécifique */}
         <div id="selectCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[70] flex items-center justify-center p-4 pointer-events-none">
-          <div class="bg-white rounded-lg w-full max-w-2xl max-h-[85vh] flex flex-col relative">
+          <div class="bg-white rounded-lg w-full max-w-2xl max-h-[85vh] flex flex-col relative pointer-events-auto">
             {/* Header */}
             <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-between rounded-t-lg shrink-0">
               <div>
@@ -963,8 +963,8 @@ app.get('/', (c) => {
 
         {/* Modal Saisie Durée */}
         <div id="durationInputModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[80] pointer-events-none">
-          <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg w-full max-w-md">
+          <div class="flex items-center justify-center min-h-screen p-4 pointer-events-none">
+            <div class="bg-white rounded-lg w-full max-w-md pointer-events-auto">
               <div class="p-6 border-b bg-gradient-to-r from-green-500 to-emerald-500 text-white">
                 <h3 class="text-lg font-semibold">
                   <i class="fas fa-clock mr-2"></i>

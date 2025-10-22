@@ -158,7 +158,7 @@
       const closeMainBtn = document.getElementById('closeMultiDowntimeBtn');
       if (closeMainBtn) {
         closeMainBtn.addEventListener('click', () => {
-          document.getElementById('multiDowntimeJustificationModal').classList.add('hidden');
+          this.hideModal('multiDowntimeJustificationModal');
           // Réinitialiser les données
           this.justifications = [];
           this.currentDowntimeData = null;
@@ -628,10 +628,7 @@
       this.saveToSystem();
       
       // Fermer le modal
-      const modal = document.getElementById('multiDowntimeJustificationModal');
-      if (modal) {
-        modal.classList.add('hidden');
-      }
+      this.hideModal('multiDowntimeJustificationModal');
       
       // Notification de succès
       this.showNotification(`✅ ${this.justifications.length} justification(s) enregistrée(s) !`, 'success');
@@ -746,10 +743,7 @@
       ];
       
       modals.forEach(modalId => {
-        const modal = document.getElementById(modalId);
-        if (modal) {
-          modal.classList.add('hidden');
-        }
+        this.hideModal(modalId);
       });
     }
   };
