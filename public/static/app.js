@@ -485,7 +485,11 @@ class ProductionDashboard {
   updateElement(id, value) {
     const element = document.getElementById(id);
     if (element) {
+      const oldValue = element.textContent;
       element.textContent = value;
+      console.log(`🔄 [updateElement] ${id}: "${oldValue}" → "${value}"`);
+    } else {
+      console.warn(`⚠️ [updateElement] Élément #${id} introuvable !`);
     }
   }
   
@@ -1985,6 +1989,15 @@ class ProductionDashboard {
       
       const downtimeKey = `${hour}_${team}`;
       const isJustified = this.justifiedDowntimes.has(downtimeKey);
+      
+      // 🔍 VÉRIFIER LA QUANTITÉ PRODUITE: Ne clignoter QUE si production > 0
+      const prodInput = row.querySelector('input[data-field="quantity_produced"]');
+      const quantityProduced = parseInt(prodInput?.value || 0);
+      
+      // 🚫 SKIP: Si pas de production, pas de clignotement (ligne vide normale)
+      if (quantityProduced === 0) {
+        return;
+      }
       
       // 🔍 MÉTHODE ALTERNATIVE: Chercher par ID exact reconstruit
       const elementId = `downtime_${hour}_${team}`;
