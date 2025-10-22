@@ -3119,12 +3119,13 @@ class ProductionDashboard {
         const metrics = window.trsManager.calculateMetricsFromTable();
         
         if (metrics) {
-          window.trsManager.trsValue = metrics.trs;
-          window.trsManager.trgValue = metrics.trg;
-          window.trsManager.availability = metrics.availability;
-          window.trsManager.performance = metrics.performance;
-          window.trsManager.quality = metrics.quality;
-          window.trsManager.updateGauges();
+          // ❌ DÉSACTIVÉ: trsManager causait des NaN%
+          // window.trsManager.trsValue = metrics.trs;
+          // window.trsManager.trgValue = metrics.trg;
+          // window.trsManager.availability = metrics.availability;
+          // window.trsManager.performance = metrics.performance;
+          // window.trsManager.quality = metrics.quality;
+          // window.trsManager.updateGauges();
           
           console.log(`🔄 Jauges TRS/TRG synchronisées depuis tableau:
             - TRS: ${metrics.trs.toFixed(1)}%
@@ -3139,9 +3140,10 @@ class ProductionDashboard {
           const avgTRS = trsData.length > 0 ? trsData.reduce((sum, val) => sum + val, 0) / trsData.length : 0;
           const avgTRG = trgData.length > 0 ? trgData.reduce((sum, val) => sum + val, 0) / trgData.length : 0;
           
-          window.trsManager.trsValue = avgTRS;
-          window.trsManager.trgValue = avgTRG;
-          window.trsManager.updateGauges();
+          // ❌ DÉSACTIVÉ: trsManager causait des NaN%
+          // window.trsManager.trsValue = avgTRS;
+          // window.trsManager.trgValue = avgTRG;
+          // window.trsManager.updateGauges();
           
           console.log(`🔄 Jauges TRS/TRG synchronisées (fallback): TRS=${avgTRS.toFixed(1)}%, TRG=${avgTRG.toFixed(1)}%`);
         }
@@ -3738,10 +3740,12 @@ class ProductionDashboard {
       this.updateProductionStatus(); // 🆕 STATUT PRODUCTION GLOBAL
       
       // 🏍️ PRIORITÉ 7: Compteurs TRS/TRG - TEMPS RÉEL ABSOLU
-      if (window.trsManager) {
-        window.trsManager.updateFromTable();
-        window.trsManager.updateGauges(); // 🆕 JAUGES VISUELLES
-      }
+      // ❌ DÉSACTIVÉ: trsManager causait des NaN% en conflit avec méthodes natives
+      // Les jauges sont gérées par updateAllDisplays() via kpi-fixes.js
+      // if (window.trsManager) {
+      //   window.trsManager.updateFromTable();
+      //   window.trsManager.updateGauges();
+      // }
       
       // ⏰ PRIORITÉ 8: Indicateurs temporels et progression
       this.updateTimeProgressIndicator();
@@ -3908,9 +3912,10 @@ class ProductionDashboard {
     try {
       console.log('🚨 Mode fallback - mise à jour minimale...');
       this.updateKPIsFromTable();
-      if (window.trsManager) {
-        window.trsManager.updateFromTable();
-      }
+      // ❌ DÉSACTIVÉ: trsManager causait des NaN%
+      // if (window.trsManager) {
+      //   window.trsManager.updateFromTable();
+      // }
     } catch (error) {
       console.error('❌ Même le fallback a échoué:', error);
     }
@@ -10899,9 +10904,11 @@ function showQuickMessage(message, type = 'info') {
 
 // ================================================================= 
 // 🏍️ SYSTÈME TRS/TRG - COMPTEURS STYLE MOTO TEMPS RÉEL
+// ❌ CLASSE DÉSACTIVÉE: Causait des NaN% en conflit avec ProductionDashboard
+// Les calculs TRS/TRG sont maintenant gérés uniquement par ProductionDashboard
 // =================================================================
 
-class TRSGaugeManager {
+class TRSGaugeManager_DISABLED {
   constructor() {
     this.trsValue = 0;
     this.trgValue = 0;
@@ -11152,14 +11159,16 @@ class TRSGaugeManager {
 }
 
 // 🏍️ Instance globale du gestionnaire TRS/TRG
-window.trsManager = new TRSGaugeManager();
+// ❌ DÉSACTIVÉ: Causait des NaN% - Les calculs sont maintenant dans ProductionDashboard
+// window.trsManager = new TRSGaugeManager();
 
 // Fonctions de test disponibles dans la console
 window.testTimeProgress = (hour, minute) => dashboard?.debugTimeProgress(hour, minute);
 window.demoTimeProgress = () => dashboard?.demonstrateTimeProgress();
 window.updatePerformances = () => dashboard?.updateHourlyPerformances();
 window.getPerformanceSummary = () => dashboard?.getPerformanceSummary();
-window.updateTRS = () => window.trsManager?.updateFromTable(); // Nouvelle fonction test
+// ❌ DÉSACTIVÉ: trsManager causait des NaN%
+// window.updateTRS = () => window.trsManager?.updateFromTable();
 
 // 🕐 HORLOGE TEMPS RÉEL DANS LE HEADER
 function updateClock() {
