@@ -686,6 +686,24 @@
         console.log('  - Map.size:', window.dashboard.justifiedDowntimes.size);
         console.log('  - Toutes les clés:', Array.from(window.dashboard.justifiedDowntimes.keys()));
         
+        // 🎯 MISE À JOUR VISUELLE IMMÉDIATE DE LA CELLULE D'ARRÊT
+        console.log('🔧 Mise à jour visuelle de la cellule d\'arrêt...');
+        console.log('   - updateDowntimeCell existe?', typeof window.dashboard.updateDowntimeCell);
+        
+        if (typeof window.dashboard.updateDowntimeCell === 'function') {
+          try {
+            window.dashboard.updateDowntimeCell(
+              this.currentDowntimeData.hour,
+              this.currentDowntimeData.team
+            );
+            console.log('✅ Cellule d\'arrêt mise à jour visuellement');
+          } catch (err) {
+            console.error('❌ Erreur updateDowntimeCell:', err);
+          }
+        } else {
+          console.warn('⚠️ updateDowntimeCell n\'existe pas');
+        }
+        
         // Arrêter le clignotement immédiatement
         const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
         console.log('🔧 Tentative stopBlinking pour:', elementId);
@@ -701,8 +719,7 @@
           }
         }
         
-        // Mettre à jour l'affichage du tableau
-        // CORRECTION: Utiliser scanAndBlinkDowntimes() au lieu de renderTable() qui n'existe pas
+        // Scanner pour mettre à jour tous les autres clignotements
         console.log('🔧 Tentative scanAndBlinkDowntimes...');
         console.log('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);
         

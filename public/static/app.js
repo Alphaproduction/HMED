@@ -1663,14 +1663,99 @@ class ProductionDashboard {
       keys: Array.from(this.justifiedDowntimes.keys())
     });
     
-    // Re-scanner et mettre à jour le clignotement
+    // Mettre à jour visuellement chaque cellule d'arrêt justifiée
     try {
+      justifiedDowntimesArray.forEach(item => {
+        if (item.key && item.data) {
+          const [hour, team] = item.key.split('_');
+          console.log(`🔄 Mise à jour visuelle de ${hour} T${team}`);
+          this.updateDowntimeCell(hour, team);
+        }
+      });
+      
+      // Scanner aussi pour mettre à jour le clignotement global
       if (typeof this.scanAndBlinkDowntimes === 'function') {
         this.scanAndBlinkDowntimes();
       }
     } catch (error) {
-      console.error('❌ Erreur lors du scan après updateJustifiedDowntimes:', error);
+      console.error('❌ Erreur lors de la mise à jour après updateJustifiedDowntimes:', error);
     }
+  }
+  
+  // 🆕 NOUVEAU: Mettre à jour visuellement une cellule d'arrêt spécifique
+  updateDowntimeCell(hour, team) {
+    console.log(`🔄 updateDowntimeCell appelé pour ${hour} T${team}`);
+    
+    // Trouver la ligne correspondante dans le tableau actif
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ updateDowntimeCell: Aucun tableau actif trouvé');
+      return;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr');
+    
+    for (const row of rows) {
+      const hourCell = row.querySelector('[data-field="hour"]');
+      const teamCell = row.querySelector('[data-field="team"]');
+      
+      if (!hourCell || !teamCell) continue;
+      
+      const rowHour = hourCell.textContent.trim();
+      const rowTeam = parseInt(teamCell.textContent.trim());
+      
+      if (rowHour === hour && rowTeam === team) {
+        console.log(`✅ Ligne trouvée pour ${hour} T${team}, mise à jour de la cellule d'arrêt...`);
+        
+        // Récupérer les données actuelles de la ligne
+        const cells = row.querySelectorAll('td');
+        const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
+        
+        if (!downtimeCell) {
+          console.warn('⚠️ Cellule d\'arrêt non trouvée');
+          return;
+        }
+        
+        // Récupérer le downtime depuis l'input de la ligne ou calculer
+        const quantityProducedInput = row.querySelector('[data-field="quantity_produced"]');
+        const quantityProduced = parseFloat(quantityProducedInput?.value) || 0;
+        const theoreticalProduction = 2400; // 40 prod/min * 60 min
+        const downtime = quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / 40) : 60;
+        
+        // Récupérer le commentaire
+        const commentInput = row.querySelector('[data-field="operator_comment"]');
+        const comment = commentInput?.value || '';
+        
+        // Déterminer si c'est une pause
+        const isBreakTime = hour === '10:00' || hour === '18:00';
+        
+        console.log(`📊 Données de la ligne:`, {
+          hour,
+          team,
+          downtime,
+          comment,
+          isBreakTime
+        });
+        
+        // Re-render la cellule avec getSmartDowntimeDisplay
+        const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+        downtimeCell.innerHTML = newHTML;
+        
+        console.log(`✅ Cellule d'arrêt mise à jour visuellement pour ${hour} T${team}`);
+        
+        // Arrêter le clignotement si justifié
+        const downtimeKey = `${hour}_${team}`;
+        if (this.justifiedDowntimes.has(downtimeKey)) {
+          const elementId = `downtime_${hour}_${team}`;
+          this.stopBlinking(elementId);
+          console.log(`✅ Clignotement arrêté pour ${elementId}`);
+        }
+        
+        return;
+      }
+    }
+    
+    console.warn(`⚠️ Aucune ligne trouvée pour ${hour} T${team}`);
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
