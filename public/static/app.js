@@ -1329,6 +1329,8 @@ class ProductionDashboard {
     if (quantityInput) {
       quantityInput.addEventListener('input', () => {
         this.updateDynamicHourCell(row, data.hour);
+        // 🔄 INVALIDATION: Vérifier si justification doit être invalidée
+        this.validateJustificationOnDowntimeChange(data.hour, data.team_number, quantityInput);
       });
     }
     
@@ -1435,6 +1437,8 @@ class ProductionDashboard {
     if (quantityInput) {
       quantityInput.addEventListener('input', () => {
         this.updateDynamicHourCell(row, data.hour);
+        // 🔄 INVALIDATION: Vérifier si justification doit être invalidée
+        this.validateJustificationOnDowntimeChange(data.hour, data.team_number, quantityInput);
       });
     }
     
@@ -1682,6 +1686,59 @@ class ProductionDashboard {
     }
     
     console.warn(`⚠️ Aucune ligne trouvée pour ${hour} T${teamNumber}`);
+  }
+  
+  // 🔄 NOUVEAU: Valider si la justification est encore valide après changement de downtime
+  validateJustificationOnDowntimeChange(hour, team, quantityInput) {
+    const downtimeKey = `${hour}_${team}`;
+    
+    // Vérifier si cet arrêt a une justification existante
+    if (!this.justifiedDowntimes.has(downtimeKey)) {
+      return; // Pas de justification → rien à invalider
+    }
+    
+    // Calculer le nouveau downtime basé sur la nouvelle quantité
+    const newQuantity = parseFloat(quantityInput.value) || 0;
+    const newDowntime = this.calculateDowntime(newQuantity, hour);
+    
+    // Récupérer le downtime justifié
+    const justification = this.justifiedDowntimes.get(downtimeKey);
+    const justifiedDowntime = justification.downtime || 0;
+    
+    // 🔍 Comparer avec tolérance de 0.5 min (pour éviter problèmes d'arrondi)
+    const tolerance = 0.5;
+    const downtimeDiff = Math.abs(newDowntime - justifiedDowntime);
+    
+    console.log(`🔍 Validation justification ${hour} T${team}:`, {
+      newDowntime: newDowntime.toFixed(2),
+      justifiedDowntime: justifiedDowntime.toFixed(2),
+      diff: downtimeDiff.toFixed(2),
+      needsRevalidation: downtimeDiff > tolerance
+    });
+    
+    // Si le downtime a changé significativement → INVALIDER
+    if (downtimeDiff > tolerance) {
+      console.warn(`⚠️ INVALIDATION justification ${hour} T${team}: downtime changé de ${justifiedDowntime.toFixed(1)} à ${newDowntime.toFixed(1)} min`);
+      
+      // Supprimer la justification
+      this.justifiedDowntimes.delete(downtimeKey);
+      
+      // Mettre à jour la cellule pour refléter le changement
+      this.updateDowntimeCell(hour, team);
+      
+      // Déclencher un scan pour faire clignoter si nécessaire
+      setTimeout(() => {
+        this.scanAndBlinkDowntimes();
+      }, 100);
+      
+      // Déclencher la sauvegarde KV
+      if (window.kvSync) {
+        window.kvSync.triggerAutoSave();
+      }
+      
+      // Notification à l'utilisateur
+      this.showQuickWarning(`⚠️ Justification ${hour} T${team} invalidée : temps d'arrêt modifié`);
+    }
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
@@ -7230,6 +7287,35 @@ class ProductionDashboard {
         }
       }, 300);
     }, 1000);
+  }
+  
+  // 🆕 NOUVEAU: Notification d'avertissement (orange) pour invalidation de justification
+  showQuickWarning(message) {
+    const notification = document.createElement('div');
+    notification.className = 'fixed top-20 right-4 bg-orange-500 text-white p-3 rounded-lg shadow-lg z-50 transform translate-x-full transition-all duration-300';
+    notification.innerHTML = `
+      <div class="flex items-center gap-2">
+        <i class="fas fa-exclamation-triangle"></i>
+        <span class="text-sm font-semibold">${message}</span>
+      </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Animation d'entrée
+    setTimeout(() => {
+      notification.style.transform = 'translateX(0)';
+    }, 10);
+    
+    // Suppression après 2 secondes (plus long pour avertissement)
+    setTimeout(() => {
+      notification.style.transform = 'translateX(100%)';
+      setTimeout(() => {
+        if (notification.parentNode) {
+          document.body.removeChild(notification);
+        }
+      }, 300);
+    }, 2000);
   }
   
   // 🔔 AFFICHAGE ALERTE IA IMMÉDIATE
