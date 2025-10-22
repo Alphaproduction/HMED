@@ -285,26 +285,43 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 
 ## 📝 Changelog
 
-### Version 1.2.0 (20 Octobre 2025) - 🔢 Justifications Multiples d'Arrêts
+### Version 1.2.0 (22 Octobre 2025) - 🔢 Justifications Multiples d'Arrêts
 - ✅ **Système de justifications multiples avec durées**
   - Permet d'ajouter plusieurs causes pour un seul arrêt
   - Chaque cause a sa propre durée en minutes
   - Validation automatique : somme des durées = durée totale d'arrêt
-  - Interface intuitive : ajout/suppression dynamique de causes
+  - Bouton **Modifier** (✏️) pour ajuster les durées existantes
+  - Bouton **Supprimer** (🗑️) pour retirer une justification
+  - Interface intuitive : ajout/modification/suppression dynamique
   - Module `multi-downtime-justification.js` (15KB)
   - 4 modales pour workflow complet :
-    - Modal principale avec résumé des totaux
+    - Modal principale avec résumé des totaux (vert/orange/rouge)
     - Modal sélection équipement (21 catégories)
-    - Modal sélection cause (210+ causes)
-    - Modal saisie durée avec validation
+    - Modal sélection cause (210+ causes spécifiques)
+    - Modal saisie/modification durée avec validation
+- ✅ **Validation intelligente avec messages détaillés**
+  - Message d'erreur explicite avec différence exacte
+  - Indication si besoin d'ajouter ou retirer des minutes
+  - Suggestions d'actions (modifier/supprimer/ajouter)
+  - Conversion automatique types (string → number) pour comparaisons
+  - Logs debug détaillés en console pour troubleshooting
 - ✅ **Indicateurs visuels temps réel**
   - Total à justifier / Justifié / Restant
-  - Codes couleur : vert=complet, rouge=dépassement, orange=insuffisant
-  - Liste des justifications avec boutons de suppression
+  - Codes couleur : vert=complet (55/55), rouge=dépassement (60/55), orange=insuffisant (50/55)
+  - Liste des justifications avec équipement + cause + durée
+  - Mise à jour instantanée à chaque ajout/modification/suppression
+- ✅ **Arrêt du clignotement après validation**
+  - Case d'arrêt cesse de clignoter immédiatement
+  - Border rouge disparaît automatiquement
+  - État justifié sauvegardé dans `dashboard.justifiedDowntimes`
+  - Appel `stopBlinking()` et `renderTable()` après sauvegarde
+  - Ré-scan ne fait plus clignoter l'arrêt validé
 - ✅ **Intégration transparente**
-  - Fallback automatique vers ancien système si besoin
+  - Fallback automatique vers ancien système si module non disponible
   - Compatible avec synchronisation Cloudflare KV
   - Sauvegarde dans `window.downtimeJustifications` Map
+  - Persistance multi-PC garantie
+  - Chargement automatique des justifications au démarrage
 
 ### Version 1.1.1 (20 Octobre 2025) - ⚡ Affichage Temps Réel
 - ✅ **Rafraîchissement automatique toutes les 10 secondes**
