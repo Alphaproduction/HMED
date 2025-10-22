@@ -1282,7 +1282,11 @@ class ProductionDashboard {
     });
     
     // 🚨 NOUVEAU: Scanner et faire clignoter après création du tableau
-    setTimeout(() => this.scanAndBlinkDowntimes(), 500);
+    setTimeout(() => {
+      this.scanAndBlinkDowntimes();
+      // ✅ CORRECTION: Mettre à jour les statistiques en bas du tableau
+      this.updateTableBottomStats();
+    }, 500);
   }
   
   generateAllHours() {
@@ -3728,6 +3732,7 @@ class ProductionDashboard {
       // 📈 PRIORITÉ 1: KPIs TEMPS RÉEL (cartes page d'accueil) - ULTRA RÉACTIF
       this.updateKPIsFromTable();
       this.updateMainDashboardCards(); // 🆕 NOUVELLES CARTES DYNAMIQUES
+      this.updateTableBottomStats(); // 🆕 STATISTIQUES EN BAS DU TABLEAU
       
       // 📊 PRIORITÉ 2: Graphiques temps réel - STABILISÉ MAIS RÉACTIF
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
@@ -3834,6 +3839,48 @@ class ProductionDashboard {
           element.style.color = '';
         }, 150);
       }, 100);
+    }
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Mise à jour statistiques en bas du tableau
+  updateTableBottomStats() {
+    try {
+      const activeTableBody = this.getActiveTableBody();
+      if (!activeTableBody) return;
+      
+      let totalProducts = 0;
+      let totalConformes = 0;
+      let totalRebuts = 0;
+      let totalDowntime = 0;
+      
+      activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
+        const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+        const compliant = parseInt(row.querySelector('[data-field="quantity_compliant"]')?.value) || 0;
+        const hour = row.dataset.hour;
+        
+        // ✅ CORRECTION: Calculer le downtime dynamiquement
+        const downtime = this.calculateDowntime(produced, hour);
+        
+        totalProducts += produced;
+        totalConformes += compliant;
+        totalDowntime += downtime;
+      });
+      
+      totalRebuts = totalProducts - totalConformes;
+      
+      // Mettre à jour les affichages avec protection contre les éléments manquants
+      const statProducts = document.getElementById('tableStatProducts');
+      const statConformes = document.getElementById('tableStatConformes');
+      const statRebuts = document.getElementById('tableStatRebuts');
+      const statDowntime = document.getElementById('tableStatDowntime');
+      
+      if (statProducts) statProducts.textContent = totalProducts;
+      if (statConformes) statConformes.textContent = totalConformes;
+      if (statRebuts) statRebuts.textContent = totalRebuts;
+      if (statDowntime) statDowntime.textContent = Math.round(totalDowntime);
+      
+    } catch (error) {
+      console.error('❌ Erreur mise à jour stats tableau:', error);
     }
   }
   
@@ -10579,7 +10626,15 @@ function updateMainTableStats(data) {
   data.forEach(row => {
     totalProducts += parseInt(row.quantity_produced) || 0;
     totalConformes += parseInt(row.quantity_compliant) || 0;
-    totalDowntime += parseInt(row.downtime_minutes) || 0;
+    
+    // ✅ CORRECTION: Calculer le downtime au lieu de le lire depuis l'API
+    if (window.dashboard && typeof window.dashboard.calculateDowntime === 'function') {
+      const downtime = window.dashboard.calculateDowntime(
+        parseInt(row.quantity_produced) || 0, 
+        row.hour
+      );
+      totalDowntime += downtime;
+    }
   });
   
   totalRebuts = totalProducts - totalConformes;
@@ -10588,7 +10643,7 @@ function updateMainTableStats(data) {
   document.getElementById('tableStatProducts').textContent = totalProducts;
   document.getElementById('tableStatConformes').textContent = totalConformes;
   document.getElementById('tableStatRebuts').textContent = totalRebuts;
-  document.getElementById('tableStatDowntime').textContent = totalDowntime;
+  document.getElementById('tableStatDowntime').textContent = Math.round(totalDowntime);
   document.getElementById('tableTotalLines').textContent = data.length;
   document.getElementById('tableActiveLines').textContent = data.filter(row => 
     (parseInt(row.quantity_produced) || 0) > 0
