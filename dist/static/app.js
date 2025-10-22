@@ -1459,127 +1459,33 @@ class ProductionDashboard {
   }
   
   // 🏭 NOUVEAU: Ouverture du modal de justification d'arrêt
+  // 🎯 SYSTÈME UNIFIÉ: Ouverture justification d'arrêt (MULTI-CAUSES UNIQUEMENT)
   openDowntimeJustification(downtime, severity, hour, team) {
     this.currentDowntimeData = { downtime, severity, hour, team };
     
-    // 🆕 NOUVEAU SYSTÈME: Utiliser les justifications multiples
-    if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
-      console.log('✅ Ouverture système justifications multiples');
-      window.multiDowntimeJustifications.open(downtime, severity, hour, team);
+    // Vérifier que le système multi-justifications est chargé
+    if (!window.multiDowntimeJustifications || typeof window.multiDowntimeJustifications.open !== 'function') {
+      console.error('❌ ERREUR: Système multi-justifications non chargé !');
+      alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
       return;
     }
     
-    // 🔙 FALLBACK: Ancien système si nouveau pas disponible
-    console.warn('⚠️ Système justifications multiples non disponible, fallback ancien système');
-    
-    // Remplir le modal avec les catégories d'équipements
-    const modal = document.getElementById('downtimeJustificationModal');
-    const categoriesContainer = document.getElementById('equipmentCategories');
-    const causes = this.getDowntimeCauses();
-    
-    categoriesContainer.innerHTML = '';
-    
-    Object.keys(causes).forEach(key => {
-      const category = causes[key];
-      const categoryDiv = document.createElement('div');
-      categoryDiv.className = 'equipment-category';
-      categoryDiv.innerHTML = `
-        <button class="category-btn" onclick="dashboard.selectEquipmentCategory('${key}')">
-          <i class="${category.icon}"></i>
-          <span>${category.name}</span>
-        </button>
-      `;
-      categoriesContainer.appendChild(categoryDiv);
-    });
-    
-    // Afficher le modal
-    modal.classList.remove('hidden');
-    
-    // Mise à jour titre modal
-    document.getElementById('downtimeModalTitle').textContent = 
-      `Justifier arrêt de ${downtime} minutes (${severity})`;
+    console.log('✅ Ouverture système justifications multiples:', { downtime, severity, hour, team });
+    window.multiDowntimeJustifications.open(downtime, severity, hour, team);
   }
 
-  // 🏭 NOUVEAU: Ouverture du modal de justification depuis une alerte
+  // 🏭 Ouverture du modal de justification depuis une alerte
   openDowntimeJustificationFromAlert(hour, team, downtime) {
     // Déterminer la sévérité basée sur la durée
     let severity = 'normal';
     if (downtime > 30) {
-      severity = 'critique';
+      severity = 'critical';
     } else if (downtime > 15) {
-      severity = 'importante';
+      severity = 'warning';
     }
     
-    // Utiliser la fonction existante
+    // Utiliser le système unifié
     this.openDowntimeJustification(downtime, severity, hour, team);
-    
-    // Optionnel: Ajouter une indication visuelle que la justification vient d'une alerte
-    const modalTitle = document.getElementById('downtimeModalTitle');
-    if (modalTitle) {
-      modalTitle.textContent = `🚨 Justifier arrêt depuis alerte - ${hour} Équipe ${team} (${downtime}min)`;
-    }
-  }
-  
-  // 🏭 NOUVEAU: Sélection catégorie équipement - Ouvre modal séparé
-  selectEquipmentCategory(categoryKey) {
-    const causes = this.getDowntimeCauses();
-    const category = causes[categoryKey];
-    
-    // Sauvegarder la sélection actuelle
-    this.selectedEquipmentKey = categoryKey;
-    
-    // Fermer le modal des équipements
-    document.getElementById('downtimeJustificationModal').classList.add('hidden');
-    
-    // Remplir et ouvrir le modal des causes
-    this.openCausesModal(category, categoryKey);
-  }
-  
-  // 🏭 NOUVEAU: Ouverture modal des causes
-  openCausesModal(category, categoryKey) {
-    const modal = document.getElementById('downtimeCausesModal');
-    const equipmentTitle = document.getElementById('causesModalEquipment');
-    const causesContainer = document.getElementById('oldSystemCausesList');
-    
-    // Mettre à jour le titre
-    equipmentTitle.textContent = category.name;
-    
-    // Vider et remplir les causes
-    causesContainer.innerHTML = '';
-    
-    category.causes.forEach((cause, index) => {
-      const causeDiv = document.createElement('div');
-      causeDiv.className = 'cause-item-separate';
-      causeDiv.innerHTML = `
-        <button class="cause-btn-separate" onclick="dashboard.selectDowntimeCause('${categoryKey}', ${index}, '${cause.replace(/'/g, "\\'")}')">
-          <div class="flex items-center gap-3">
-            <i class="fas fa-exclamation-circle text-orange-500 text-lg"></i>
-            <span class="text-sm">${cause}</span>
-            <i class="fas fa-chevron-right ml-auto text-gray-400"></i>
-          </div>
-        </button>
-      `;
-      causesContainer.appendChild(causeDiv);
-    });
-    
-    // Afficher le modal des causes
-    modal.classList.remove('hidden');
-  }
-  
-  // 🏭 NOUVEAU: Fermeture modal des causes
-  closeCausesModal() {
-    const modal = document.getElementById('downtimeCausesModal');
-    modal.classList.add('hidden');
-  }
-  
-  // 🏭 NOUVEAU: Retour à la sélection d'équipements
-  backToEquipmentSelection() {
-    // Fermer modal des causes
-    this.closeCausesModal();
-    
-    // Réouvrir modal des équipements
-    const equipmentModal = document.getElementById('downtimeJustificationModal');
-    equipmentModal.classList.remove('hidden');
   }
   
   // 🚨 NOUVEAU: Démarrer le clignotement d'un élément
