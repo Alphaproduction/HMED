@@ -5627,6 +5627,18 @@ class ProductionDashboard {
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
+    // DEBUG: Log de la vérification
+    if (roundedDowntime >= 5) {
+      console.log(`🔍 Vérif justification ${hour} T${team}:`, {
+        downtimeKey,
+        isJustified,
+        hasInMap: this.justifiedDowntimes.has(downtimeKey),
+        value: this.justifiedDowntimes.get(downtimeKey),
+        mapSize: this.justifiedDowntimes.size,
+        allKeys: Array.from(this.justifiedDowntimes.keys())
+      });
+    }
+    
     // ☕ PAUSE: Affichage spécial si pas de production (downtime = 60min = pause complète)
     // Mais si production partielle (ex: 10h-10h30 pause, 10h30-11h00 prod), permettre justification
     if (isBreakTime && roundedDowntime >= 60) {

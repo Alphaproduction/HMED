@@ -677,7 +677,14 @@
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
         // justifiedDowntimes est un Map(), utiliser .set() pas .add()
         window.dashboard.justifiedDowntimes.set(downtimeKey, downtimeData);
-        console.log('✅ Arrêt marqué comme justifié:', downtimeKey);
+        console.log('✅ Arrêt marqué comme justifié:', downtimeKey, downtimeData);
+        
+        // DIAGNOSTIC: Vérifier immédiatement après l'ajout
+        console.log('🔍 Vérification immédiate:');
+        console.log('  - Map.has():', window.dashboard.justifiedDowntimes.has(downtimeKey));
+        console.log('  - Map.get():', window.dashboard.justifiedDowntimes.get(downtimeKey));
+        console.log('  - Map.size:', window.dashboard.justifiedDowntimes.size);
+        console.log('  - Toutes les clés:', Array.from(window.dashboard.justifiedDowntimes.keys()));
         
         // Arrêter le clignotement immédiatement
         const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
