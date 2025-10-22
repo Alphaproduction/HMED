@@ -333,12 +333,10 @@
     const dateInput = document.getElementById('productionDate');
     if (dateInput) {
       dateInput.addEventListener('change', async () => {
-        console.log('📅 Changement de date détecté, chargement...');
-        const data = await loadFromKV(dateInput.value);
+        console.log('📅 Changement de date détecté, chargement immédiat...');
         
-        if (data && data.productionData && window.dashboard) {
-          console.log('✅ Données prêtes à être restaurées');
-        }
+        // 🆕 Charger immédiatement les données pour la nouvelle date
+        await loadInitialData();
       });
     }
 
@@ -352,6 +350,44 @@
   }
 
   /**
+   * 🆕 CHARGEMENT INITIAL: Charger immédiatement les données au démarrage
+   */
+  async function loadInitialData() {
+    const dateInput = document.getElementById('productionDate');
+    if (!dateInput || !dateInput.value) {
+      console.log('⏳ Attente de la date pour chargement initial...');
+      return;
+    }
+
+    const currentDate = dateInput.value;
+    console.log(`📥 Chargement initial KV pour ${currentDate}...`);
+    
+    try {
+      const response = await fetch(`${KV_API_BASE}/load/${currentDate}`);
+      const result = await response.json();
+
+      if (result.success && result.data) {
+        console.log('✅ Données initiales chargées depuis KV');
+        
+        // Restaurer les données dans le tableau
+        if (result.data.productionData && result.data.productionData.length > 0) {
+          restoreDataToTable(result.data);
+        }
+        
+        // 🆕 Restaurer les justifications d'arrêts IMMÉDIATEMENT
+        if (result.data.justifiedDowntimes) {
+          console.log('✅ Restauration justifications initiales:', result.data.justifiedDowntimes.length);
+          if (window.dashboard && typeof window.dashboard.updateJustifiedDowntimes === 'function') {
+            window.dashboard.updateJustifiedDowntimes(result.data.justifiedDowntimes);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('❌ Erreur chargement initial:', error);
+    }
+  }
+
+  /**
    * Initialisation du module
    */
   function init() {
@@ -362,19 +398,26 @@
       document.addEventListener('DOMContentLoaded', () => {
         interceptProductionChanges();
         startAutoSync();
-        startAutoRefresh(); // ← AJOUT: Démarrer le rafraîchissement automatique
+        startAutoRefresh(); // ← Démarrer le rafraîchissement automatique
+        
+        // 🆕 CHARGEMENT INITIAL: Charger immédiatement après DOM ready
+        setTimeout(loadInitialData, 500); // Court délai pour s'assurer que dashboard est prêt
       });
     } else {
       interceptProductionChanges();
       startAutoSync();
-      startAutoRefresh(); // ← AJOUT: Démarrer le rafraîchissement automatique
+      startAutoRefresh(); // ← Démarrer le rafraîchissement automatique
+      
+      // 🆕 CHARGEMENT INITIAL: Charger immédiatement
+      setTimeout(loadInitialData, 500);
     }
 
     // Exposer les fonctions globalement
     window.kvSync = {
       saveToKV: saveToKV,
       loadFromKV: loadFromKV,
-      triggerAutoSave: triggerAutoSave
+      triggerAutoSave: triggerAutoSave,
+      loadInitialData: loadInitialData  // 🆕 Exposer pour reload manuel
     };
 
     console.log('✅ KV Sync initialisé - window.kvSync disponible');

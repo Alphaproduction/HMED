@@ -1553,12 +1553,28 @@ class ProductionDashboard {
   
   // 🆕 NOUVEAU: Mettre à jour les justifications depuis KV
   updateJustifiedDowntimes(justifiedDowntimesArray) {
-    console.log('🔄 updateJustifiedDowntimes appelé avec:', justifiedDowntimesArray);
-    
     if (!justifiedDowntimesArray || !Array.isArray(justifiedDowntimesArray)) {
       console.warn('⚠️ justifiedDowntimesArray invalide');
       return;
     }
+    
+    // 🔍 OPTIMISATION: Vérifier si les justifications ont réellement changé
+    const newKeys = new Set(justifiedDowntimesArray.map(item => item.key).filter(Boolean));
+    const currentKeys = new Set(this.justifiedDowntimes.keys());
+    
+    // Comparer les clés (même taille ET mêmes valeurs)
+    const hasChanged = newKeys.size !== currentKeys.size || 
+                       ![...newKeys].every(key => currentKeys.has(key));
+    
+    if (!hasChanged) {
+      // Aucun changement détecté → pas besoin de mise à jour
+      return;
+    }
+    
+    console.log('🔄 Justifications changées, mise à jour nécessaire:', {
+      avant: Array.from(currentKeys),
+      après: Array.from(newKeys)
+    });
     
     // Convertir l'array [{key, data}] en Map
     this.justifiedDowntimes.clear();
@@ -1573,22 +1589,15 @@ class ProductionDashboard {
       keys: Array.from(this.justifiedDowntimes.keys())
     });
     
-    // Mettre à jour visuellement chaque cellule d'arrêt justifiée
-    try {
-      justifiedDowntimesArray.forEach(item => {
-        if (item.key && item.data) {
-          const [hour, team] = item.key.split('_');
-          console.log(`🔄 Mise à jour visuelle de ${hour} T${team}`);
-          this.updateDowntimeCell(hour, team);
-        }
-      });
-      
-      // Scanner aussi pour mettre à jour le clignotement global
-      if (typeof this.scanAndBlinkDowntimes === 'function') {
-        this.scanAndBlinkDowntimes();
-      }
-    } catch (error) {
-      console.error('❌ Erreur lors de la mise à jour après updateJustifiedDowntimes:', error);
+    // 🎯 OPTIMISATION: Ne plus appeler updateDowntimeCell individuellement
+    // car cela cause des problèmes de timing et des mises à jour inefficaces.
+    // On laisse scanAndBlinkDowntimes gérer TOUTES les mises à jour visuelles
+    // en une seule passe APRÈS que la Map soit complètement remplie.
+    
+    // Scanner pour mettre à jour le clignotement et l'état visuel global
+    if (typeof this.scanAndBlinkDowntimes === 'function') {
+      console.log('🔄 Lancement scan global après restauration justifications');
+      this.scanAndBlinkDowntimes();
     }
   }
   
@@ -1596,53 +1605,30 @@ class ProductionDashboard {
   updateDowntimeCell(hour, team) {
     // 🔢 CRITICAL: Convertir team en nombre pour éviter problème de type
     const teamNumber = parseInt(team);
-    console.log(`🔄 updateDowntimeCell appelé pour ${hour} T${teamNumber} (type: ${typeof teamNumber})`);
     
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ updateDowntimeCell: Aucun tableau actif trouvé');
       return;
     }
     
-    console.log(`🔍 DEBUG activeTableBody:`, activeTableBody);
-    
     const rows = activeTableBody.querySelectorAll('tr');
-    console.log(`🔍 DEBUG: ${rows.length} lignes trouvées dans le tableau actif`);
-    
-    // 📋 LISTER TOUTES LES LIGNES DISPONIBLES POUR DEBUG
-    const availableRows = [];
-    for (const row of rows) {
-      const rowHour = row.dataset.hour;
-      const rowTeam = parseInt(row.dataset.team);
-      if (rowHour && rowTeam) {
-        availableRows.push(`${rowHour} T${rowTeam}`);
-      }
-    }
-    console.log(`🔍 DEBUG: Lignes disponibles dans le tableau:`, availableRows);
-    console.log(`🔍 DEBUG: Recherche de "${hour}" T${team}`);
     
     for (const row of rows) {
       // Utiliser row.dataset au lieu de data-field
       const rowHour = row.dataset.hour;
       const rowTeam = parseInt(row.dataset.team);
       
-      console.log(`🔍 DEBUG: Comparaison - rowHour="${rowHour}" vs hour="${hour}", rowTeam=${rowTeam} (${typeof rowTeam}) vs teamNumber=${teamNumber} (${typeof teamNumber})`);
-      
       if (!rowHour || !rowTeam) {
-        console.log(`🔍 DEBUG: Ligne ignorée (données manquantes) - hour=${rowHour}, team=${rowTeam}`);
         continue;
       }
       
       if (rowHour === hour && rowTeam === teamNumber) {
-        console.log(`✅ Ligne trouvée pour ${hour} T${team}, mise à jour de la cellule d'arrêt...`);
-        
         // Récupérer les données actuelles de la ligne
         const cells = row.querySelectorAll('td');
         const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
         
         if (!downtimeCell) {
-          console.warn('⚠️ Cellule d\'arrêt non trouvée');
           return;
         }
         
@@ -1659,33 +1645,20 @@ class ProductionDashboard {
         // Déterminer si c'est une pause
         const isBreakTime = hour === '10:00' || hour === '18:00';
         
-        console.log(`📊 Données de la ligne:`, {
-          hour,
-          team,
-          downtime,
-          comment,
-          isBreakTime
-        });
-        
         // Re-render la cellule avec getSmartDowntimeDisplay
         const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
         downtimeCell.innerHTML = newHTML;
-        
-        console.log(`✅ Cellule d'arrêt mise à jour visuellement pour ${hour} T${team}`);
         
         // Arrêter le clignotement si justifié
         const downtimeKey = `${hour}_${teamNumber}`;
         if (this.justifiedDowntimes.has(downtimeKey)) {
           const elementId = `downtime_${hour}_${teamNumber}`;
           this.stopBlinking(elementId);
-          console.log(`✅ Clignotement arrêté pour ${elementId}`);
         }
         
         return;
       }
     }
-    
-    console.warn(`⚠️ Aucune ligne trouvée pour ${hour} T${teamNumber}`);
   }
   
   // 🔄 NOUVEAU: Valider si la justification est encore valide après changement de downtime
@@ -1768,8 +1741,12 @@ class ProductionDashboard {
   
   // 🚨 SCANNER TOUT LE TABLEAU ET FAIRE CLIGNOTER LES ARRÊTS NON JUSTIFIÉS
   scanAndBlinkDowntimes() {
-    console.log('🔍 Scan des arrêts non justifiés...');
-    console.log('📋 État justifications:', Array.from(this.justifiedDowntimes.keys()));
+    // 🔥 THROTTLING: Ignorer si appelé il y a moins de 2 secondes
+    const now = Date.now();
+    if (this._lastScanTime && (now - this._lastScanTime) < 2000) {
+      return; // Ignorer silencieusement
+    }
+    this._lastScanTime = now;
     
     // Arrêter tous les clignotements existants
     this.blinkingElements.forEach((intervalId, elementId) => {
@@ -1779,17 +1756,14 @@ class ProductionDashboard {
     // 🎯 Scanner le tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ scanAndBlinkDowntimes: Aucun tableau actif trouvé');
       return;
     }
     
     const rows = activeTableBody.querySelectorAll('tr');
     let blinkCount = 0;
-    let totalDowntimes = 0;
+    let updateCount = 0;
     
-    console.log(`📊 scanAndBlinkDowntimes: ${rows.length} lignes trouvées dans le tableau actif`);
-    
-    rows.forEach((row, index) => {
+    rows.forEach((row) => {
       const hour = row.dataset.hour;
       const team = row.dataset.team;
       
@@ -1804,25 +1778,22 @@ class ProductionDashboard {
       const elementId = `downtime_${hour}_${team}`;
       const downtimeElement = document.getElementById(elementId);
       
-      console.log(`🔍 Ligne ${index} (${hour} T${team}): élément=${downtimeElement?.id}, justifié=${isJustified}`);
-      
       if (downtimeElement) {
-        totalDowntimes++;
         const hasButton = downtimeElement.querySelector('button');
-        console.log(`   - Contient bouton: ${!!hasButton}`);
         
         // Si l'élément a un bouton de justification ET n'est pas justifié
         if (hasButton && !isJustified) {
-          console.log(`🚨 CLIGNOTEMENT ACTIVÉ pour ${elementId}`);
           this.startBlinking(elementId, 0);
           blinkCount++;
         } else if (isJustified) {
-          console.log(`✅ Arrêt ${elementId} déjà justifié, pas de clignotement`);
+          // 🎨 MISE À JOUR VISUELLE: Appliquer le style vert pour les cellules justifiées
+          this.updateDowntimeCell(hour, team);
+          updateCount++;
         }
       }
     });
     
-    console.log(`✅ Scan terminé: ${blinkCount} arrêt(s) en clignotement sur ${totalDowntimes} arrêts détectés`);
+    console.log(`✅ Scan: ${blinkCount} clignotant(s), ${updateCount} justifié(s) sur ${this.justifiedDowntimes.size} total`);
   }
   
   // 🔍 ANCIEN SYSTÈME SUPPRIMÉ - Utilise maintenant le système IA unifié

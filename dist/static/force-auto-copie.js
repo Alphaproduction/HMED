@@ -161,16 +161,9 @@
   // FONCTION: Scan des arrêts
   // ============================================
   function scanDowntimes() {
-    try {
-      if (window.dashboard && typeof window.dashboard.scanAndBlinkDowntimes === 'function') {
-        setTimeout(() => {
-          window.dashboard.scanAndBlinkDowntimes();
-          console.log(`   🔍 Scan arrêts effectué`);
-        }, 500);
-      }
-    } catch (e) {
-      console.warn('⚠️ Erreur scanAndBlinkDowntimes:', e.message);
-    }
+    // 🔥 DÉSACTIVÉ: Le scan est géré par app.js avec throttling
+    // Ne pas appeler depuis ici pour éviter les appels excessifs
+    return;
   }
   
   // ============================================
