@@ -151,8 +151,13 @@
     open(downtime, severity, hour, team) {
       console.log(`🔧 Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
       
-      // Sauvegarder les données de l'arrêt
-      this.currentDowntimeData = { downtime, severity, hour, team };
+      // Sauvegarder les données de l'arrêt (conversion explicite en nombre)
+      this.currentDowntimeData = { 
+        downtime: parseInt(downtime), 
+        severity, 
+        hour, 
+        team 
+      };
       
       // Réinitialiser les justifications
       this.justifications = [];
@@ -488,9 +493,9 @@
       const container = document.getElementById('justificationsList');
       if (!container) return;
       
-      // Calculer le total
-      const totalJustified = this.justifications.reduce((sum, j) => sum + j.duration, 0);
-      const totalRequired = this.currentDowntimeData?.downtime || 0;
+      // Calculer le total (avec conversion explicite en nombres)
+      const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
+      const totalRequired = parseInt(this.currentDowntimeData?.downtime) || 0;
       const remaining = totalRequired - totalJustified;
       
       // Mettre à jour les totaux
@@ -565,14 +570,25 @@
      * Valider et sauvegarder toutes les justifications
      */
     validateAndSave() {
-      const totalJustified = this.justifications.reduce((sum, j) => sum + j.duration, 0);
-      const totalRequired = this.currentDowntimeData.downtime;
-      
       // Vérifier qu'il y a au moins une justification
       if (this.justifications.length === 0) {
         alert('⚠️ Veuillez ajouter au moins une justification');
         return;
       }
+      
+      // Calculer les totaux avec conversion explicite en nombres
+      const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
+      const totalRequired = parseInt(this.currentDowntimeData.downtime);
+      
+      // Logs de debug
+      console.log('🔍 Validation:', {
+        totalJustified,
+        totalRequired,
+        typeJustified: typeof totalJustified,
+        typeRequired: typeof totalRequired,
+        equal: totalJustified === totalRequired,
+        justifications: this.justifications.map(j => ({ equipment: j.equipment, duration: j.duration, type: typeof j.duration }))
+      });
       
       // Vérifier que le total correspond
       if (totalJustified !== totalRequired) {
@@ -594,7 +610,7 @@
         return;
       }
       
-      console.log('✅ Sauvegarde des justifications multiples:', this.justifications);
+      console.log('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
       
       // Sauvegarder dans le système
       this.saveToSystem();
