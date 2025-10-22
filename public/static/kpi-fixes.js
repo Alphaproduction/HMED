@@ -60,7 +60,8 @@ if (typeof ProductionDashboard !== 'undefined') {
       // Calculer les rebuts et le temps d'arrêt
       const rejects = Math.max(0, produced - compliant);
       const isBreak = this.isBreakTime(hour);
-      const theoreticalRate = 40; // produits par minute
+      // ✅ FIX: Utiliser l'objectif horaire dynamique au lieu de 40 codé en dur
+      const theoreticalRate = this.theoreticalHourlyTarget / 60; // produits par minute DYNAMIQUE
       const productionMinutes = isBreak ? 30 : 60;
       const expectedProduction = productionMinutes * theoreticalRate;
       
