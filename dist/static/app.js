@@ -5662,16 +5662,20 @@ class ProductionDashboard {
     if (roundedDowntime > 30) {
       const blinkClass = isJustified ? '' : 'downtime-blink-critical';
       const elementId = `downtime_${hour}_${team}`;
+      // AMÉLIORATION: Background vert clair si justifié
+      const bgColor = isJustified ? '#dcfce7' : '#fee2e2';
+      const textColor = isJustified ? '#166534' : '#dc2626';
+      const iconColor = isJustified ? '#22c55e' : '#dc2626';
       
       return `
-        <div id="${elementId}" class="downtime-display critical ${blinkClass}" style="flex-wrap: wrap;">
+        <div id="${elementId}" class="downtime-display critical ${blinkClass}" style="flex-wrap: wrap; background: ${bgColor} !important; border-color: ${iconColor} !important;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
-            <i class="fas fa-exclamation-triangle" style="color: #dc2626;"></i>
-            <span style="font-weight: bold; color: #dc2626;">${roundedDowntime}m</span>
+            <i class="fas ${isJustified ? 'fa-check-circle' : 'fa-exclamation-triangle'}" style="color: ${iconColor};"></i>
+            <span style="font-weight: bold; color: ${textColor};">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
             ${isJustified ? 
-              `<i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;" title="Arrêt justifié"></i>` :
+              `<span style="color: ${textColor}; font-size: 10px; font-weight: 600;">✓ Justifié</span>` :
               `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'critical', '${hour}', '${team}')" 
                       style="background: #dc2626; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
                       title="URGENT: Justifier cet arrêt critique">
@@ -5686,16 +5690,19 @@ class ProductionDashboard {
     if (roundedDowntime > 15) {
       const blinkClass = isJustified ? '' : 'downtime-blink-warning';
       const elementId = `downtime_${hour}_${team}`;
+      const bgColor = isJustified ? '#dcfce7' : '#fef3c7';
+      const textColor = isJustified ? '#166534' : '#92400e';
+      const iconColor = isJustified ? '#22c55e' : '#f59e0b';
       
       return `
-        <div id="${elementId}" class="downtime-display warning ${blinkClass}" style="flex-wrap: wrap;">
+        <div id="${elementId}" class="downtime-display warning ${blinkClass}" style="flex-wrap: wrap; background: ${bgColor} !important; border-color: ${iconColor} !important;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
-            <i class="fas fa-clock" style="color: #f59e0b;"></i>
-            <span style="font-weight: 600; color: #f59e0b;">${roundedDowntime}m</span>
+            <i class="fas ${isJustified ? 'fa-check-circle' : 'fa-clock'}" style="color: ${iconColor};"></i>
+            <span style="font-weight: 600; color: ${textColor};">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
             ${isJustified ? 
-              `<i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;" title="Arrêt justifié"></i>` :
+              `<span style="color: ${textColor}; font-size: 10px; font-weight: 600;">✓ Justifié</span>` :
               `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'warning', '${hour}', '${team}')" 
                       style="background: #f59e0b; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
                       title="Justifier cet arrêt important">
@@ -5710,16 +5717,19 @@ class ProductionDashboard {
     if (roundedDowntime > 5) {
       const blinkClass = isJustified ? '' : 'downtime-blink-standard';
       const elementId = `downtime_${hour}_${team}`;
+      const bgColor = isJustified ? '#dcfce7' : '#dbeafe';
+      const textColor = isJustified ? '#166534' : '#1d4ed8';
+      const iconColor = isJustified ? '#22c55e' : '#3b82f6';
       
       return `
-        <div id="${elementId}" class="downtime-display ${blinkClass}" style="background: #dbeafe; color: #1d4ed8; border-color: #3b82f6; flex-wrap: wrap;">
+        <div id="${elementId}" class="downtime-display ${blinkClass}" style="background: ${bgColor}; color: ${textColor}; border-color: ${iconColor}; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
-            <i class="fas fa-clock"></i>
+            <i class="fas ${isJustified ? 'fa-check-circle' : 'fa-clock'}" style="color: ${iconColor};"></i>
             <span style="font-weight: 500;">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
             ${isJustified ? 
-              `<i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;" title="Arrêt justifié"></i>` :
+              `<span style="color: ${textColor}; font-size: 10px; font-weight: 600;">✓ Justifié</span>` :
               `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'standard', '${hour}', '${team}')" 
                       style="background: #3b82f6; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
                       title="Justifier cet arrêt">
