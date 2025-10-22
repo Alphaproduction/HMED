@@ -1539,7 +1539,7 @@ class ProductionDashboard {
   openCausesModal(category, categoryKey) {
     const modal = document.getElementById('downtimeCausesModal');
     const equipmentTitle = document.getElementById('causesModalEquipment');
-    const causesContainer = document.getElementById('causesList');
+    const causesContainer = document.getElementById('oldSystemCausesList');
     
     // Mettre à jour le titre
     equipmentTitle.textContent = category.name;

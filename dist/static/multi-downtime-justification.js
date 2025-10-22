@@ -67,8 +67,12 @@
       const closeSelectCauseBtn = document.getElementById('closeSelectCauseModalBtn');
       if (closeSelectCauseBtn) {
         closeSelectCauseBtn.addEventListener('click', () => {
+          console.log('🔘 Clic sur fermer selectCauseModal');
           document.getElementById('selectCauseModal').classList.add('hidden');
         });
+        console.log('✅ Event listener closeSelectCauseModalBtn configuré');
+      } else {
+        console.warn('⚠️ closeSelectCauseModalBtn non trouvé');
       }
       
       const cancelDurationBtn = document.getElementById('cancelDurationBtn');
@@ -378,6 +382,36 @@
             document.head.appendChild(style);
             
             console.log('✅ CSS !important injecté');
+            
+            // Vérifier toute la chaîne de parents
+            console.log('🔍 Inspection chaîne de parents:');
+            let current = causesContainer;
+            let level = 0;
+            while (current && level < 10) {
+              console.log(`  Niveau ${level}:`, {
+                tagName: current.tagName,
+                id: current.id,
+                classList: Array.from(current.classList || []),
+                display: window.getComputedStyle(current).display,
+                visibility: window.getComputedStyle(current).visibility,
+                opacity: window.getComputedStyle(current).opacity,
+                offsetHeight: current.offsetHeight,
+                offsetWidth: current.offsetWidth
+              });
+              current = current.parentElement;
+              level++;
+            }
+            
+            // Forcer TOUS les parents à être visibles
+            console.log('🔧 Forçage visibilité de tous les parents...');
+            current = causesContainer.parentElement;
+            while (current && current !== document.body) {
+              current.style.display = current.style.display || 'block';
+              current.style.visibility = 'visible';
+              current.style.opacity = '1';
+              current = current.parentElement;
+            }
+            console.log('✅ Parents forcés visibles');
           }
         }, 100);
       } else {

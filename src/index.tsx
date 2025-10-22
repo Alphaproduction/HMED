@@ -825,8 +825,8 @@ app.get('/', (c) => {
               </div>
               
               <div class="flex-1 overflow-y-auto p-4">
-                <div id="causesList" class="space-y-2">
-                  {/* Sera rempli dynamiquement via JavaScript */}
+                <div id="oldSystemCausesList" class="space-y-2">
+                  {/* Sera rempli dynamiquement via JavaScript - ANCIEN SYSTÈME */}
                 </div>
               </div>
               
@@ -927,8 +927,8 @@ app.get('/', (c) => {
         {/* Modal Sélection Cause Spécifique */}
         <div id="selectCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[70]">
           <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg w-full max-w-2xl max-h-[85vh] flex flex-col">
-              <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-between">
+            <div class="bg-white rounded-lg w-full max-w-2xl max-h-[80vh] flex flex-col">
+              <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-pink-500 text-white flex items-center justify-between sticky top-0 z-10">
                 <div>
                   <h3 class="text-lg font-semibold">
                     <i class="fas fa-exclamation-circle mr-2"></i>
@@ -938,12 +938,12 @@ app.get('/', (c) => {
                     Équipement : <span id="selectCauseEquipmentName" class="font-semibold"></span>
                   </p>
                 </div>
-                <button id="closeSelectCauseModalBtn" class="text-white hover:text-gray-200 text-xl">
+                <button id="closeSelectCauseModalBtn" class="text-white hover:text-gray-200 text-xl focus:outline-none">
                   <i class="fas fa-times"></i>
                 </button>
               </div>
               
-              <div class="flex-1 overflow-y-auto p-4 bg-gray-50 min-h-[300px]">
+              <div class="flex-1 overflow-y-auto p-4 bg-gray-50">
                 <div id="causesList" class="space-y-2">
                   {/* Sera rempli dynamiquement via JavaScript */}
                   <div class="text-center text-gray-400 py-8">
@@ -953,7 +953,7 @@ app.get('/', (c) => {
                 </div>
               </div>
               
-              <div class="p-4 border-t bg-gray-50">
+              <div class="p-4 border-t bg-gray-50 sticky bottom-0">
                 <button id="backToEquipmentBtn" 
                         class="w-full bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded-lg flex items-center justify-center gap-2 font-medium transition-all">
                   <i class="fas fa-arrow-left"></i>
