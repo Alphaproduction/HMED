@@ -233,6 +233,8 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les KPIs à partir des données du tableau
   updateKPIsFromTableData(tableData) {
+    console.log(`\n🔄 [updateKPIsFromTableData] Début - ${tableData.length} lignes`);
+    
     // Calculer les totaux
     const totals = tableData.reduce((acc, row) => {
       acc.totalProduced += row.quantityProduced;
@@ -242,11 +244,14 @@ class ProductionDashboard {
       return acc;
     }, { totalProduced: 0, totalCompliant: 0, totalRejected: 0, totalDowntime: 0 });
     
+    console.log(`📊 [updateKPIsFromTableData] Totaux calculés:`, totals);
+    
     // Calculer les taux
     const conformityRate = totals.totalProduced > 0 ? (totals.totalCompliant / totals.totalProduced * 100) : 0;
     const efficiency = this.calculateEfficiency(tableData);
     
     // Mettre à jour les éléments dans le DOM
+    console.log(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min`);
     this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
     this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0) + ' min');
@@ -262,7 +267,7 @@ class ProductionDashboard {
     
     // Animation des cartes lors de la mise à jour
     const cards = [
-      { id: 'totalProduction', value: stats.totalProduced },
+      { id: 'totalProduction', value: stats.totalProduced.toLocaleString() },
       { id: 'conformityRate', value: stats.conformityRate + '%' },
       { id: 'totalDowntime', value: stats.totalDowntime + ' min' },
       { id: 'efficiency', value: stats.efficiency + '%' }
@@ -380,6 +385,7 @@ class ProductionDashboard {
     
     return {
       totalProduced: totals.totalProduced,
+      totalRejected: totals.totalRejected,
       conformityRate: totals.totalProduced > 0 ? (totals.totalCompliant / totals.totalProduced * 100).toFixed(1) : '0.0',
       totalDowntime: totals.totalDowntime.toFixed(0),
       efficiency: this.calculateEfficiency(tableData).toFixed(1)
