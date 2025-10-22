@@ -993,6 +993,47 @@ class ProductionDashboard {
       });
     }
 
+    // 🎯 NOUVEAU: Gestion de l'objectif horaire dynamique
+    const hourlyTargetInput = document.getElementById('hourlyTarget');
+    console.log('🔍 [setupEventListeners] hourlyTargetInput:', hourlyTargetInput);
+    
+    if (hourlyTargetInput) {
+      console.log('✅ [setupEventListeners] Élément #hourlyTarget trouvé, ajout du listener...');
+      
+      // Restaurer depuis localStorage
+      const savedTarget = localStorage.getItem('hourlyTarget');
+      if (savedTarget) {
+        hourlyTargetInput.value = savedTarget;
+        this.theoreticalHourlyTarget = parseFloat(savedTarget);
+        console.log(`📦 Objectif restauré depuis localStorage: ${savedTarget}`);
+      }
+      
+      // Mise à jour automatique quand l'objectif change
+      hourlyTargetInput.addEventListener('input', (e) => {
+        const newTarget = parseFloat(e.target.value) || 2400;
+        console.log(`🎯 Objectif horaire modifié: ${this.theoreticalHourlyTarget} → ${newTarget}`);
+        
+        this.theoreticalHourlyTarget = newTarget;
+        localStorage.setItem('hourlyTarget', newTarget);
+        
+        // Recalculer et mettre à jour tout le tableau
+        this.recalculateAllDowntimes();
+        
+        // Mettre à jour les graphiques et KPIs
+        this.updateAllDashboardTools();
+        
+        console.log(`✅ Objectif horaire mis à jour: ${newTarget} unités/heure`);
+      });
+      
+      // Test immédiat
+      hourlyTargetInput.addEventListener('change', (e) => {
+        console.log('🔔 Événement CHANGE détecté sur #hourlyTarget:', e.target.value);
+      });
+      
+      console.log('✅ [setupEventListeners] Listeners ajoutés avec succès');
+    } else {
+      console.error('❌ [setupEventListeners] Élément #hourlyTarget INTROUVABLE !');
+    }
     
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
@@ -1296,7 +1337,7 @@ class ProductionDashboard {
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
       </td>
       <td class="text-center">
-        <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? '1200' : '2400'}</span>
+        <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
       </td>
       <td>
         <input type="text" 
@@ -1404,7 +1445,7 @@ class ProductionDashboard {
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
       </td>
       <td>
-        <span class="modern-objective">${isBreakTime ? '1200' : '2400'}</span>
+        <span class="modern-objective">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
       </td>
       <td>
         <input type="text" 
@@ -1452,14 +1493,97 @@ class ProductionDashboard {
   }
   
   calculateDowntime(quantityProduced, hour = null) {
-    const theoreticalRate = 40; // produits par minute
+    // 🆕 Utiliser l'objectif horaire dynamique au lieu du taux fixe de 40/min
+    const theoreticalRate = this.theoreticalHourlyTarget / 60; // convertir objectif horaire en taux par minute
     
     // 🆕 GESTION PAUSES: 30 min de production effective seulement
     const isBreakHour = hour && this.isBreakTime(hour);
     const productionMinutes = isBreakHour ? 30 : 60; // 30 min si pause, 60 min sinon
     
     const expectedProduction = productionMinutes * theoreticalRate;
-    return Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
+    const downtime = Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
+    
+    // DEBUG: Log détaillé du calcul
+    if (hour === '06:00' || hour === '08:00') {
+      console.log(`🧮 [calculateDowntime] ${hour}:`, {
+        theoreticalHourlyTarget: this.theoreticalHourlyTarget,
+        theoreticalRate: theoreticalRate.toFixed(2),
+        productionMinutes,
+        quantityProduced,
+        expectedProduction: expectedProduction.toFixed(2),
+        downtime: downtime.toFixed(2)
+      });
+    }
+    
+    return downtime;
+  }
+  
+  // 🎯 NOUVEAU: Recalculer tous les temps d'arrêt après changement d'objectif
+  recalculateAllDowntimes() {
+    console.log(`\n🔄 [recalculateAllDowntimes] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
+    
+    // Utiliser le même sélecteur que le reste du code
+    const tbody = document.getElementById('productionTableBody');
+    if (!tbody) {
+      console.error('❌ Tableau de production introuvable (ID: productionTableBody)');
+      console.log('🔍 Éléments disponibles:', document.querySelectorAll('[id*="Table"]'));
+      return;
+    }
+    
+    console.log(`✅ Tableau trouvé - ${tbody.querySelectorAll('tr').length} lignes détectées`);
+    
+    const rows = tbody.querySelectorAll('tr');
+    let updatedCount = 0;
+    
+    rows.forEach((row) => {
+      try {
+        // Récupérer les données de la ligne
+        const hourCell = row.querySelector('td:first-child');
+        const teamCell = row.querySelector('td:nth-child(2)');
+        const quantityInput = row.querySelector('[data-field="quantity_produced"]');
+        const downtimeCell = row.querySelector('td:nth-child(6)'); // Colonne temps d'arrêt
+        
+        if (!hourCell || !teamCell || !quantityInput || !downtimeCell) {
+          return; // Ligne invalide, continuer
+        }
+        
+        const hour = hourCell.textContent.trim();
+        const team = teamCell.textContent.trim().replace('Équipe ', '');
+        const quantityProduced = parseFloat(quantityInput.value) || 0;
+        
+        // Recalculer le temps d'arrêt avec le nouvel objectif
+        const newDowntime = this.calculateDowntime(quantityProduced, hour);
+        
+        // Récupérer le commentaire
+        const commentInput = row.querySelector('[data-field="operator_comment"]');
+        const comment = commentInput?.value || '';
+        
+        // Vérifier si c'est une pause
+        const isBreakTime = this.isBreakTime(hour);
+        
+        // Régénérer l'affichage du temps d'arrêt
+        const newHTML = this.getSmartDowntimeDisplay(newDowntime, comment, isBreakTime, hour, team);
+        downtimeCell.innerHTML = newHTML;
+        
+        // 🎯 MISE À JOUR de la colonne OBJECTIF
+        const objectiveSpan = row.querySelector('.modern-objective'); // Sélectionner le span avec la classe
+        if (objectiveSpan) {
+          const targetForHour = this.getTheoreticalTargetForHour(hour);
+          objectiveSpan.textContent = targetForHour;
+          console.log(`🎯 Objectif mis à jour pour ${hour}: ${targetForHour}`);
+        } else {
+          console.warn(`⚠️ Span objectif introuvable pour ${hour}`);
+        }
+        
+        updatedCount++;
+        
+        console.log(`✅ Ligne ${hour} T${team}: ${quantityProduced} unités → ${newDowntime.toFixed(1)} min d'arrêt`);
+      } catch (error) {
+        console.error('❌ Erreur lors du recalcul d\'une ligne:', error);
+      }
+    });
+    
+    console.log(`✅ [recalculateAllDowntimes] FIN - ${updatedCount} lignes mises à jour`);
   }
   
   // 🏭 NOUVEAU: Ouverture du modal de justification d'arrêt
@@ -1645,8 +1769,9 @@ class ProductionDashboard {
         // Récupérer le downtime depuis l'input de la ligne ou calculer
         const quantityProducedInput = row.querySelector('[data-field="quantity_produced"]');
         const quantityProduced = parseFloat(quantityProducedInput?.value) || 0;
-        const theoreticalProduction = 2400; // 40 prod/min * 60 min
-        const downtime = quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / 40) : 60;
+        const theoreticalProduction = this.theoreticalHourlyTarget;
+        const theoreticalRate = this.theoreticalHourlyTarget / 60; // taux par minute
+        const downtime = quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / theoreticalRate) : 60;
         
         console.log(`🔧 [updateDowntimeCell] Calcul: qtyProd=${quantityProduced}, downtime=${downtime.toFixed(2)}min`);
         
@@ -2006,7 +2131,7 @@ class ProductionDashboard {
 
   // 🚦 NOUVEAU: Calcul du statut temporel avec conformité intégrée
   calculateTimeStatus(quantityProduced, quantityCompliant = 0) {
-    const theoreticalProduction = 60 * 40; // 2400 produits/heure théorique
+    const theoreticalProduction = this.theoreticalHourlyTarget; // Objectif horaire dynamique
     const timeDifference = quantityProduced - theoreticalProduction;
     
     // Calcul du taux de conformité
@@ -2145,7 +2270,7 @@ class ProductionDashboard {
   
   // NOUVEAU: Calcul de performance automatique
   calculatePerformance(quantityProduced) {
-    const theoreticalProduction = 60 * 40; // 2400 produits/heure théorique
+    const theoreticalProduction = this.theoreticalHourlyTarget; // Objectif horaire dynamique
     if (quantityProduced === 0 || theoreticalProduction === 0) return 0;
     return Math.round((quantityProduced / theoreticalProduction) * 100);
   }
@@ -2348,7 +2473,7 @@ class ProductionDashboard {
     const labels = data.map(d => d.hour);
     const rawProducedData = data.map(d => d.quantity_produced || 0);
     const rawCompliantData = data.map(d => d.quantity_compliant || 0);
-    const theoreticalData = data.map(() => 2400); // 40 produits/min * 60 min
+    const theoreticalData = data.map(() => this.theoreticalHourlyTarget); // Objectif horaire dynamique
     
     // 🆕 NOUVELLES DONNÉES: Temps d'arrêt, TRS et TRG
     const downtimeData = data.map(d => d.downtime_minutes || 0);
@@ -2362,7 +2487,7 @@ class ProductionDashboard {
       const downtime = d.downtime_minutes || 0;
       
       const availability = Math.max(0, (60 - downtime) / 60 * 100);
-      const performance = produced > 0 ? (produced / 2400) * 100 : 0;
+      const performance = produced > 0 ? (produced / this.theoreticalHourlyTarget) * 100 : 0;
       const quality = produced > 0 ? (compliant / produced) * 100 : 100;
       const trs = (availability * performance * quality) / 10000;
       
@@ -2377,7 +2502,7 @@ class ProductionDashboard {
       const produced = d.quantity_produced || 0;
       const compliant = d.quantity_compliant || 0;
       
-      const globalPerformance = produced > 0 ? (produced / 2400) * 100 : 0;
+      const globalPerformance = produced > 0 ? (produced / this.theoreticalHourlyTarget) * 100 : 0;
       const quality = produced > 0 ? (compliant / produced) * 100 : 100;
       const trg = (globalPerformance * quality) / 100;
       
@@ -2899,14 +3024,14 @@ class ProductionDashboard {
       const labels = Object.keys(hourlyData).sort();
       const producedData = labels.map(hour => hourlyData[hour].produced);
       const compliantData = labels.map(hour => hourlyData[hour].compliant);
-      const theoreticalData = labels.map(() => 2400); // 40/min * 60min = 2400/h
+      const theoreticalData = labels.map(() => this.theoreticalHourlyTarget); // Objectif horaire dynamique
       const downtimeData = labels.map(hour => hourlyData[hour].downtime);
       
       // Calculer TRS et TRG pour chaque heure
       const trsData = labels.map(hour => {
         const hData = hourlyData[hour];
         const availability = Math.max(0, (60 - hData.downtime) / 60 * 100);
-        const performance = hData.produced > 0 ? (hData.produced / 2400) * 100 : 0;
+        const performance = hData.produced > 0 ? (hData.produced / this.theoreticalHourlyTarget) * 100 : 0;
         const quality = hData.produced > 0 ? (hData.compliant / hData.produced) * 100 : 100;
         const trs = (availability * performance * quality) / 10000;
         return Math.max(0, Math.min(100, trs));
@@ -2914,7 +3039,7 @@ class ProductionDashboard {
       
       const trgData = labels.map(hour => {
         const hData = hourlyData[hour];
-        const globalPerformance = hData.produced > 0 ? (hData.produced / 2400) * 100 : 0;
+        const globalPerformance = hData.produced > 0 ? (hData.produced / this.theoreticalHourlyTarget) * 100 : 0;
         const quality = hData.produced > 0 ? (hData.compliant / hData.produced) * 100 : 100;
         const trg = (globalPerformance * quality) / 100;
         return Math.max(0, Math.min(100, trg));
@@ -3083,7 +3208,7 @@ class ProductionDashboard {
           const comment = commentInput ? commentInput.value.trim() : '';
           
           // Calcul temps d'arrêt basé sur la production théorique
-          const theoreticalTarget = this.isBreakTime(hour) ? 1200 : 2400; // 30min ou 60min de production
+          const theoreticalTarget = this.isBreakTime(hour) ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget; // 30min ou 60min de production
           let downtimeMinutes = 0;
           
           if (produced < theoreticalTarget) {
@@ -3627,7 +3752,7 @@ class ProductionDashboard {
       this.updateCardWithAnimation('totalProduction', totalProduced.toLocaleString());
       this.updateCardWithAnimation('conformityRate', totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) + '%' : '0.0%');
       this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime) + ' min');
-      this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * 2400)) * 100).toFixed(1) + '%' : '0.0%');
+      this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * this.theoreticalHourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
       
     } catch (error) {
       console.error('❌ Erreur mise à jour cartes principales:', error);
@@ -3902,7 +4027,7 @@ class ProductionDashboard {
       const isBreakTime = hourNum === 12 || hourNum === 10 || hourNum === 15;
       
       // Calculs directs sans appel de fonction
-      const theoreticalTarget = 40 * 60; // 2400 produits/heure théorique
+      const theoreticalTarget = this.theoreticalHourlyTarget; // Objectif horaire dynamique
       const efficiency = produced > 0 ? (produced / theoreticalTarget * 100) : 0;
       let performance = 'poor';
       if (efficiency >= 90) performance = 'excellent';
@@ -4016,7 +4141,7 @@ class ProductionDashboard {
     const averageDowntime = productionData.length > 0 ? (totalDowntime / productionData.length) : 0;
     
     // Efficacité théorique (40 produits/min * 60 min/heure)
-    const theoreticalHourlyTarget = 40 * 60; // 2400 produits/heure
+    const theoreticalHourlyTarget = this.theoreticalHourlyTarget; // Objectif horaire dynamique
     const theoreticalTotal = productionData.filter(d => !d.isBreakTime).length * theoreticalHourlyTarget;
     const globalEfficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
     
@@ -4685,7 +4810,7 @@ class ProductionDashboard {
     // 💰 ANALYSE ÉCONOMIQUE ET ROI
     const productionValue = data.kpis.totalProduced * 2.5; // Estimation 2.5€ par produit cosmétique
     const lossFromRejects = data.kpis.totalRejected * 2.5;
-    const lossFromDowntime = (totalDowntime / 60) * 2400 * 2.5; // Perte théorique
+    const lossFromDowntime = (totalDowntime / 60) * this.theoreticalHourlyTarget * 2.5; // Perte théorique
     
     suggestions.push(`
       <div class="bg-white p-4 rounded-lg shadow border-l-4 border-purple-500">
@@ -5914,7 +6039,7 @@ class ProductionDashboard {
     const produced = data.quantity_produced || 0;
     const compliant = data.quantity_compliant || 0;
     const comment = (data.operator_comment || '').toLowerCase();
-    const theoretical = 2400; // 40 produits/min * 60 min
+    const theoretical = this.theoreticalHourlyTarget; // Objectif horaire dynamique
     const efficiency = theoretical > 0 ? (produced / theoretical) * 100 : 0;
     const qualityRate = produced > 0 ? (compliant / produced) * 100 : 100;
     const rejects = produced - compliant;
@@ -10766,10 +10891,10 @@ class TRSGaugeManager {
       let totalTheoreticalTime = 0;
       let validHours = 0;
 
-      // Constantes pour calculs
-      const THEORETICAL_RATE = 40; // produits par minute
+      // Constantes pour calculs - basées sur l'objectif horaire dynamique
+      const THEORETICAL_PER_HOUR = this.theoreticalHourlyTarget; // Objectif horaire dynamique
       const MINUTES_PER_HOUR = 60;
-      const THEORETICAL_PER_HOUR = THEORETICAL_RATE * MINUTES_PER_HOUR; // 2400
+      const THEORETICAL_RATE = THEORETICAL_PER_HOUR / MINUTES_PER_HOUR; // taux par minute dynamique
 
       rows.forEach(row => {
         const hour = row.dataset.hour;
