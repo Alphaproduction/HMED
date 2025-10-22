@@ -1518,6 +1518,13 @@ class ProductionDashboard {
     return downtime;
   }
   
+  // 🎯 NOUVEAU: Obtenir l'objectif théorique pour une heure donnée (avec gestion des pauses)
+  getTheoreticalTargetForHour(hour) {
+    const isBreakHour = this.isBreakTime(hour);
+    // Si c'est une pause, diviser l'objectif par 2 (30 min de production au lieu de 60)
+    return isBreakHour ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget;
+  }
+  
   // 🎯 NOUVEAU: Recalculer tous les temps d'arrêt après changement d'objectif
   recalculateAllDowntimes() {
     console.log(`\n🔄 [recalculateAllDowntimes] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
