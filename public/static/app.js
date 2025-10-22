@@ -1243,7 +1243,8 @@ class ProductionDashboard {
       if (result.success) {
         console.log('✅ Données reçues:', result.data.length, 'lignes');
         this.displayProductionData(result.data);
-        this.updateKPIs(result.data);
+        // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
+        // this.updateKPIs(result.data);
         this.updateChart(result.data);
         this.loadTopDowntimes();
         
