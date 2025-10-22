@@ -1,168 +1,189 @@
-# 🎯 Système d'Objectif Horaire Dynamique
+# 🎯 Objectif Horaire Dynamique - Documentation
 
-## 📋 Vue d'ensemble
+## ✅ Fonctionnalité Implémentée
 
-Le système permet maintenant de modifier l'objectif horaire de production depuis la page d'accueil, et tous les calculs (temps d'arrêt, performances, graphiques) sont automatiquement recalculés en temps réel.
-
-## ✨ Fonctionnalités implémentées
-
-### 1. **Objectif Horaire Modifiable**
-- Input dans la section "Objectifs de Production" de la page d'accueil
-- Valeur par défaut: 2400 unités/heure (40 unités/minute)
-- Sauvegardé automatiquement dans `localStorage`
-- Restauré au rechargement de la page
-
-### 2. **Recalcul Automatique des Temps d'Arrêt**
-- Quand l'objectif horaire est modifié, tous les temps d'arrêt du tableau sont recalculés
-- Formule : `Temps d'arrêt = (Objectif - Production) / Taux par minute`
-- Taux par minute = `Objectif horaire / 60`
-
-### 3. **Mise à jour Complète du Tableau**
-- Colonne "Objectif" affiche le nouvel objectif (ou moitié pour les pauses)
-- Colonne "Temps d'arrêt" recalculée avec le nouvel objectif
-- Badges de performance (vert/jaune/rouge) mis à jour
-- Cases horaires style "Street Fighter" actualisées
-
-### 4. **Graphiques et KPIs Synchronisés**
-- Ligne "Objectif Théorique" dans les graphiques mise à jour
-- Pourcentage de performance recalculé
-- Cartes de statistiques actualisées (TRS, TRG, Efficacité)
-
-## 🔧 Modifications techniques
-
-### Fichiers modifiés
-- `/home/user/webapp/public/static/app.js`
-
-### Changements clés
-
-#### 1. Variable d'instance dynamique
-```javascript
-this.theoreticalHourlyTarget = 40 * 60; // 2400 par défaut
-```
-
-#### 2. Listener sur l'input objectif
-```javascript
-hourlyTargetInput.addEventListener('input', (e) => {
-  const newTarget = parseFloat(e.target.value) || 2400;
-  this.theoreticalHourlyTarget = newTarget;
-  localStorage.setItem('hourlyTarget', newTarget);
-  
-  // Recalculer tout
-  this.recalculateAllDowntimes();
-  this.updateAllDashboardTools();
-});
-```
-
-#### 3. Fonction calculateDowntime mise à jour
-```javascript
-calculateDowntime(quantityProduced, hour = null) {
-  // Utiliser l'objectif dynamique au lieu du taux fixe
-  const theoreticalRate = this.theoreticalHourlyTarget / 60;
-  const isBreakHour = hour && this.isBreakTime(hour);
-  const productionMinutes = isBreakHour ? 30 : 60;
-  
-  const expectedProduction = productionMinutes * theoreticalRate;
-  return Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
-}
-```
-
-#### 4. Nouvelle fonction recalculateAllDowntimes()
-- Parcourt toutes les lignes du tableau
-- Recalcule le temps d'arrêt pour chaque ligne
-- Met à jour l'affichage visuel (couleurs, icônes, badges)
-
-#### 5. Toutes les références "2400" remplacées
-- `theoreticalProduction`: maintenant `this.theoreticalHourlyTarget`
-- Graphiques: lignes d'objectif dynamiques
-- Calculs de performance: basés sur l'objectif dynamique
-- Affichage colonnes: `isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget`
-
-## 📊 Exemples d'utilisation
-
-### Scénario 1: Augmenter l'objectif
-1. Modifier "Objectif Horaire" de 2400 à 2800
-2. **Résultat**: Les temps d'arrêt augmentent automatiquement car l'écart entre objectif et production s'agrandit
-
-### Scénario 2: Réduire l'objectif  
-1. Modifier "Objectif Horaire" de 2400 à 2000
-2. **Résultat**: Les temps d'arrêt diminuent car la production se rapproche de l'objectif
-
-### Scénario 3: Objectif personnalisé (35 coups/minute)
-1. Modifier "Objectif Horaire" à 2100 (35 × 60)
-2. **Résultat**: Tous les calculs utilisent maintenant 35 coups/minute comme référence
-
-## ⚙️ Configuration
-
-### Modifier la valeur par défaut
-Dans le fichier `src/index.tsx`, ligne 163:
-```html
-<input type="number" id="hourlyTarget" value="2400" min="0" max="10000" />
-```
-
-### Modifier les limites
-- `min="0"`: Objectif minimum
-- `max="10000"`: Objectif maximum
-- Ajustez selon vos besoins
-
-## 🧪 Tests recommandés
-
-1. ✅ Modifier l'objectif à 2800 → Vérifier que les temps d'arrêt augmentent
-2. ✅ Modifier l'objectif à 2000 → Vérifier que les temps d'arrêt diminuent
-3. ✅ Recharger la page → Vérifier que l'objectif est restauré depuis localStorage
-4. ✅ Entrer des données de production → Vérifier les calculs corrects
-5. ✅ Générer un rapport AIC → Vérifier que l'objectif est pris en compte
-
-## 📝 Notes importantes
-
-### Pauses (10:00 et 17:00)
-- L'objectif pour les pauses est automatiquement **la moitié** de l'objectif horaire
-- Exemple: Si objectif = 2400, alors pause = 1200
-
-### Calcul du taux par minute
-- Formule: `Taux = Objectif horaire / 60`
-- Exemple: 2400 / 60 = 40 coups/minute
-
-### Temps d'arrêt
-- Formule: `(Objectif - Production) / Taux par minute`
-- Exemple: Si production = 2000 et objectif = 2400 :
-  - Manquant = 400 unités
-  - Taux = 40 unités/min
-  - Temps d'arrêt = 400 / 40 = 10 minutes
-
-## 🔗 Intégration avec autres modules
-
-### KV Sync
-- L'objectif horaire est sauvegardé dans `localStorage` uniquement
-- Les justifications d'arrêts restent valides même après changement d'objectif
-
-### Rapport AIC
-- Le rapport utilise automatiquement l'objectif dynamique
-- Les recommandations sont adaptées selon l'objectif
-
-### Graphiques TRS/TRG
-- Les indicateurs de performance utilisent l'objectif dynamique
-- Les seuils (85%, 90%) restent fixes en pourcentage
-
-## 🚀 Déploiement
-
-### Application déployée
-URL: https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
-
-### Tests à effectuer après déploiement
-1. Modifier l'objectif horaire dans l'interface
-2. Vérifier que les temps d'arrêt se recalculent
-3. Saisir quelques données de production
-4. Vérifier les graphiques
-5. Générer un rapport AIC
-
-## ✅ Statut
-- ✅ Implémentation complète
-- ✅ Compilation réussie
-- ✅ Serveur démarré
-- ✅ Tests unitaires à effectuer
+Cette fonctionnalité permet de **modifier l'objectif horaire** depuis la page d'accueil et de **recalculer automatiquement** :
+- ✅ Les temps d'arrêt dans le tableau
+- ✅ La colonne "Objectif" dans le tableau
+- ✅ Les graphiques TRS/TRG
+- ✅ Les KPIs de performance
 
 ---
 
-**Date de mise en œuvre**: 2025-10-22  
-**Version**: 1.0  
-**Développé par**: Assistant IA
+## 🚀 Utilisation
+
+### Étape 1 : Modifier l'Objectif Horaire
+1. Ouvrez l'interface web
+2. Dans le panneau "Objectifs de Production"
+3. Modifiez la valeur "Objectif Horaire" (par exemple : 2400 → 2000)
+4. **Le système recalcule automatiquement !**
+
+### Étape 2 : Vérification
+**Dans la console (F12), vous verrez :**
+```
+🎯 Objectif horaire modifié: 2400 → 2000
+🔄 [recalculateAllDowntimes] DÉBUT - Objectif: 2000 unités/heure
+✅ Tableau trouvé - 16 lignes détectées
+🧮 [calculateDowntime] 06:00: { theoreticalHourlyTarget: 2000, ... }
+✅ Ligne 06:00 TÉq. 1: 100 unités → 57.0 min d'arrêt
+🎯 Objectif mis à jour pour 06:00: 2000
+✅ [recalculateAllDowntimes] FIN - 16 lignes mises à jour
+```
+
+**Visuellement, vous verrez :**
+- ✅ Colonne "Arrêts (min)" : Valeurs recalculées
+- ✅ Colonne "Objectif" : Nouvelle valeur (2000 au lieu de 2400)
+- ✅ Couleurs des cellules ajustées (vert/orange/rouge)
+
+---
+
+## 🧮 Calcul des Temps d'Arrêt
+
+### Formule
+```
+Taux théorique = Objectif horaire / 60 minutes
+Temps de production = 60 min (ou 30 min pour les pauses)
+Production attendue = Temps de production × Taux théorique
+Temps d'arrêt = (Production attendue - Production réelle) / Taux théorique
+```
+
+### Exemples
+
+**Objectif 2400 unités/heure (40 unités/min) :**
+- Production : 2300 unités
+- Attendu : 2400 unités
+- Manque : 100 unités
+- Temps d'arrêt : 100 ÷ 40 = **2.5 minutes**
+
+**Objectif 2000 unités/heure (33.33 unités/min) :**
+- Production : 2300 unités
+- Attendu : 2000 unités
+- Manque : -300 unités (dépassement !)
+- Temps d'arrêt : **0 minute** (performance excellente)
+
+**Heures de pause (10h-11h, 17h-18h) :**
+- Objectif divisé par 2 (ex : 2400 → 1200)
+- Temps de production : **30 minutes** au lieu de 60
+
+---
+
+## 🔧 Détails Techniques
+
+### Fichiers Modifiés
+
+**`public/static/app.js`** :
+1. **Ligne ~1000-1040** : Event listener sur `#hourlyTarget`
+   - Détecte les changements de valeur (événements `input` et `change`)
+   - Met à jour `this.theoreticalHourlyTarget`
+   - Appelle `recalculateAllDowntimes()` et `updateAllDashboardTools()`
+
+2. **Ligne ~1481-1516** : Fonction `calculateDowntime()`
+   - Calcule le taux théorique depuis `this.theoreticalHourlyTarget`
+   - Gère les heures de pause (30 min au lieu de 60 min)
+   - Retourne le temps d'arrêt en minutes
+
+3. **Ligne ~1523-1580** : Fonction `recalculateAllDowntimes()`
+   - Parcourt toutes les lignes du tableau
+   - Recalcule les temps d'arrêt avec `calculateDowntime()`
+   - Met à jour les cellules "Arrêts (min)" avec `getSmartDowntimeDisplay()`
+   - **NOUVEAU** : Met à jour la colonne "Objectif" via `.modern-objective`
+
+### Variables Clés
+
+- **`this.theoreticalHourlyTarget`** : Objectif horaire dynamique (défaut: 2400)
+- **`this.getTheoreticalTargetForHour(hour)`** : Retourne l'objectif pour une heure donnée (divisé par 2 si pause)
+- **`localStorage.getItem('hourlyTarget')`** : Sauvegarde persistante de l'objectif
+
+---
+
+## 🐛 Débogage
+
+### Logs de Diagnostic
+
+**Si ça ne fonctionne pas, vérifiez dans la console :**
+
+1. **Au chargement de la page** :
+   ```
+   🔍 [setupEventListeners] hourlyTargetInput: <input...>
+   ✅ [setupEventListeners] Élément #hourlyTarget trouvé
+   ```
+
+2. **Lors du changement d'objectif** :
+   ```
+   🔔 Événement CHANGE détecté sur #hourlyTarget: 2000
+   🎯 Objectif horaire modifié: 2400 → 2000
+   ```
+
+3. **Pendant le recalcul** :
+   ```
+   🧮 [calculateDowntime] 06:00: { theoreticalHourlyTarget: 2000, ... }
+   🎯 Objectif mis à jour pour 06:00: 2000
+   ```
+
+### Problèmes Courants
+
+❌ **"Élément #hourlyTarget INTROUVABLE"**
+- L'input n'existe pas dans le DOM
+- Vérifier que `src/index.tsx` contient `<input id="hourlyTarget">`
+
+❌ **"Span objectif introuvable"**
+- Le sélecteur `.modern-objective` ne trouve pas le span
+- Vérifier que les lignes du tableau contiennent `<span class="modern-objective">`
+
+❌ **Les valeurs ne changent pas**
+- Vérifier que `this.theoreticalHourlyTarget` est bien mis à jour
+- Vérifier les logs `🧮 [calculateDowntime]` pour voir les valeurs
+
+---
+
+## 📦 Installation
+
+### Télécharger le Projet
+```bash
+wget https://page.gensparksite.com/project_backups/webapp_objectif_dynamique_2025-10-22.tar.gz
+tar -xzf webapp_objectif_dynamique_2025-10-22.tar.gz
+cd /home/user/webapp
+```
+
+### Installation et Démarrage
+```bash
+# Installer les dépendances
+npm install
+
+# Build du projet
+npm run build
+
+# Démarrer avec PM2
+pm2 start ecosystem.config.cjs
+
+# Vérifier que le service fonctionne
+curl http://localhost:3000
+```
+
+---
+
+## 🎉 Résumé des Améliorations
+
+✅ **Objectif horaire dynamique** : Modifiable depuis l'interface  
+✅ **Recalcul automatique** : Temps d'arrêt recalculés en temps réel  
+✅ **Colonne Objectif mise à jour** : Affiche le nouvel objectif dans le tableau  
+✅ **Gestion des pauses** : Objectif divisé par 2 pour 10h-11h et 17h-18h  
+✅ **Logs de débogage** : Traçabilité complète dans la console  
+✅ **Sauvegarde localStorage** : Objectif persistant entre les sessions  
+
+---
+
+## 📞 Support
+
+En cas de problème, vérifiez les logs dans la console (F12) et cherchez les messages commençant par :
+- 🎯 (modifications d'objectif)
+- 🔄 (recalculs)
+- 🧮 (calculs détaillés)
+- ✅ (succès)
+- ❌ (erreurs)
+
+---
+
+**Date de création** : 2025-10-22  
+**Version** : 1.0.0  
+**Auteur** : Assistant AI
