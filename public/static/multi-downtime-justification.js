@@ -630,6 +630,7 @@
      */
     saveToSystem() {
       const key = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+      const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       
       // Créer une structure de données compatible
       const downtimeData = {
@@ -652,6 +653,25 @@
       window.downtimeJustifications.set(key, downtimeData);
       
       console.log('💾 Données sauvegardées:', downtimeData);
+      
+      // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
+      if (window.dashboard && window.dashboard.justifiedDowntimes) {
+        window.dashboard.justifiedDowntimes.add(downtimeKey);
+        console.log('✅ Arrêt marqué comme justifié:', downtimeKey);
+        
+        // Arrêter le clignotement immédiatement
+        const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+        if (typeof window.dashboard.stopBlinking === 'function') {
+          window.dashboard.stopBlinking(elementId);
+          console.log('✅ Clignotement arrêté pour:', elementId);
+        }
+        
+        // Mettre à jour l'affichage du tableau
+        if (typeof window.dashboard.renderTable === 'function') {
+          window.dashboard.renderTable();
+          console.log('✅ Tableau mis à jour');
+        }
+      }
       
       // Déclencher sauvegarde KV
       if (window.kvSync && typeof window.kvSync.triggerAutoSave === 'function') {
