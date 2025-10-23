@@ -298,6 +298,41 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 
 ## 📝 Changelog
 
+### Version 1.2.5 (23 Octobre 2025) - 🧠 **CERVEAU IA OPÉRATIONNEL**
+- ✅ **Bouton cerveau IA apparaît maintenant après justification**
+  - **Problème résolu** : L'icône cerveau bleu n'apparaissait jamais dans la colonne Actions
+  - **Cause identifiée** : La fonction `showAIBrainIcon()` existait mais n'était jamais appelée après sauvegarde de justification
+  - **Solution appliquée** :
+    - Appel ajouté dans `multi-downtime-justification.js` (ligne 762) après sauvegarde de justification
+    - Restauration des cerveaux dans `app.js` (ligne 2261) après chargement depuis localStorage
+    - Délais optimisés (500ms pour nouvelle justification, 800ms pour restauration)
+  - **Résultat** : Cerveau IA pulsant visible immédiatement après justification ✅
+- ✅ **Restauration des cerveaux IA au rechargement de page**
+  - Les cerveaux sont maintenant affichés pour toutes les justifications restaurées depuis Cloudflare KV
+  - Boucle automatique sur `justifiedDowntimes` Map pour affichage de tous les cerveaux
+  - Synchronisation parfaite entre localStorage, KV et affichage visuel
+- ✅ **Workflow complet fonctionnel**
+  - 1️⃣ Justifier un arrêt → cerveau apparaît dans colonne Actions
+  - 2️⃣ Cliquer sur cerveau → Chat IA s'ouvre avec contexte complet
+  - 3️⃣ Rafraîchir page (F5) → cerveaux restaurés automatiquement
+  - 4️⃣ Synchronisation multi-PC → cerveaux visibles sur tous les postes
+- ✅ **Contexte IA enrichi transmis**
+  - Catégorie d'équipement (ex: Remplisseuse, Étuyeuse)
+  - Cause spécifique (ex: Bourrage tubes, Défaut tête)
+  - Durée de l'arrêt en minutes
+  - Commentaires opérateur
+  - Équipe et heure concernées
+  - Niveau d'urgence automatique (critical/high/medium)
+- ✅ **Logs debug améliorés**
+  - `🧠 Affichage cerveau IA pour [heure] Équipe [X]` lors de l'affichage
+  - `🧠 Appel showAIBrainIcon pour [heure] Équipe [X]` lors de la création
+  - `✅ Cerveaux IA restaurés` après chargement localStorage
+  - Tracabilité complète du cycle de vie du cerveau
+- ✅ **Fichiers modifiés**
+  - `public/static/multi-downtime-justification.js` : ajout appel cerveau après sauvegarde (9 lignes)
+  - `public/static/app.js` : restauration cerveaux après localStorage (9 lignes)
+  - Commit : `2c4f62f` "🧠 FIX: AI brain button now appears after downtime justification"
+
 ### Version 1.2.4 (22 Octobre 2025) - 🔧 **CORRECTION RADICALE COLONNE ARRÊT**
 - ✅ **Validation stricte à 3 niveaux pour colonne temps d'arrêt**
   - **Niveau 1 (Calcul)** : `calculateDowntime()` avec conversion stricte `Number()` + vérification `isNaN()` + gestion `null`/`undefined`
