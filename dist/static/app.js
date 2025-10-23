@@ -235,6 +235,11 @@ class ProductionDashboard {
     return tableData;
   }
   
+  // 🆕 ALIAS: Pour compatibilité avec kv-sync.js
+  getProductionDataForReport() {
+    return this.getTableData();
+  }
+  
   // 🆕 NOUVELLE FONCTION: Mettre à jour les KPIs à partir des données du tableau
   updateKPIsFromTableData(tableData) {
     console.log(`\n🔄 [updateKPIsFromTableData] Début - ${tableData.length} lignes`);
@@ -1110,7 +1115,16 @@ class ProductionDashboard {
     }
     
     if (teamFilter) {
-      teamFilter.addEventListener('change', (e) => {
+      teamFilter.addEventListener('change', async (e) => {
+        console.log('🔄 [teamFilter] Filtre équipe modifié, forçage de la sauvegarde avant rechargement...');
+        
+        // 💾 CRITIQUE: Forcer la sauvegarde avec fusion AVANT de changer de vue
+        if (window.kvSync && typeof window.kvSync.saveToKV === 'function') {
+          await window.kvSync.saveToKV(true); // true = forçage (log spécial)
+          console.log('✅ [teamFilter] Sauvegarde avec fusion terminée');
+        }
+        
+        // Maintenant changer l'équipe et recharger les données
         this.currentTeam = e.target.value;
         this.loadProductionData();
         

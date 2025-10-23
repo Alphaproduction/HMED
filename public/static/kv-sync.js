@@ -20,19 +20,47 @@
   console.log('🔄 Module KV Sync chargé - Synchronisation multi-PC activée');
 
   /**
-   * Sauvegarder toutes les données actuelles dans KV
+   * 🔄 NOUVELLE FONCTION: Lire les données de production directement depuis le tableau HTML
    */
-  async function saveToKV() {
+  function getProductionDataFromTable() {
+    const tbody = document.getElementById('productionTableBody');
+    if (!tbody) return [];
+
+    const rows = tbody.querySelectorAll('tr[data-hour]');
+    const data = [];
+
+    rows.forEach(row => {
+      const hour = row.dataset.hour;
+      const team = parseInt(row.dataset.team);
+      
+      const qtyProducedInput = row.querySelector('[data-field="quantity_produced"]');
+      const qtyCompliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="comment"]');
+      const fabricationOrderInput = row.querySelector('[data-field="fabrication_order"]');
+      const batchNumberInput = row.querySelector('[data-field="batch_number"]');
+
+      data.push({
+        hour: hour,
+        team: team,
+        quantityProduced: parseInt(qtyProducedInput?.value) || 0,
+        quantityCompliant: parseInt(qtyCompliantInput?.value) || 0,
+        comment: commentInput?.value || '',
+        fabricationOrder: fabricationOrderInput?.value || '',
+        batchNumber: batchNumberInput?.value || ''
+      });
+    });
+
+    return data;
+  }
+
+  /**
+   * 🔄 SAUVEGARDE AVEC FUSION (Fetch-Merge-Save)
+   * Cette fonction charge les données complètes de KV, fusionne les modifications locales, puis sauvegarde
+   */
+  async function saveToKV(forceSave = false) {
     if (isSyncing) {
       console.log('⏳ Synchronisation déjà en cours, skip...');
       return;
-    }
-
-    // 🚨 SÉCURITÉ CRITIQUE: Ne jamais sauvegarder si un filtre d'équipe est actif
-    const teamFilterValue = document.getElementById('teamFilter')?.value;
-    if (teamFilterValue && teamFilterValue !== 'all') {
-      console.warn(`⚠️ Sauvegarde KV bloquée : un filtre d'équipe ('${teamFilterValue}') est actif. La sauvegarde ne se fera que sur "Toutes les équipes".`);
-      return; // Ne rien sauvegarder
     }
 
     try {
@@ -48,27 +76,58 @@
 
       const currentDate = dateInput.value;
       
-      // Collecter toutes les données depuis window.dashboard
-      const productionData = window.dashboard?.getProductionDataForReport() || [];
-      const securityReports = Array.from(window.securityReports?.values() || []);
-      const reworkDetails = Array.from(window.reworkDetailedData?.values() || []);
+      // 🔄 ÉTAPE 1: CHARGER les données complètes existantes depuis KV
+      console.log(`📥 [Fusion] Chargement données KV existantes pour ${currentDate}...`);
+      const loadResponse = await fetch(`${KV_API_BASE}/load/${currentDate}`);
+      const kvResult = await loadResponse.json();
       
-      // 🆕 Collecter les justifications d'arrêts (Map -> Array)
-      const justifiedDowntimes = window.dashboard?.justifiedDowntimes 
-        ? Array.from(window.dashboard.justifiedDowntimes.entries()).map(([key, value]) => ({
-            key: key,
-            data: value
-          }))
-        : [];
+      let fullData = kvResult.data || {};
+      let existingProductionData = fullData.productionData || [];
+      
+      // 🔄 ÉTAPE 2: LIRE les lignes actuellement visibles dans le tableau HTML
+      const currentTableLines = getProductionDataFromTable();
+      console.log(`📋 [Fusion] ${currentTableLines.length} lignes lues depuis le tableau HTML`);
+      
+      // 🔄 ÉTAPE 3: FUSIONNER les données (Map pour fusion efficace)
+      const dataMap = new Map(
+        existingProductionData.map(item => [
+          `${item.hour}_${item.team}`,
+          item
+        ])
+      );
+      
+      // Mettre à jour la Map avec les données actuelles du tableau
+      currentTableLines.forEach(line => {
+        const lineKey = `${line.hour}_${line.team}`;
+        dataMap.set(lineKey, line);
+      });
+      
+      // Reconvertir la Map en tableau
+      const mergedProductionData = Array.from(dataMap.values());
+      console.log(`🔀 [Fusion] ${mergedProductionData.length} lignes après fusion`);
+      
+      // 🔄 ÉTAPE 4: Collecter les autres données (justifications, rapports, etc.)
+      const securityReports = fullData.securityReports || Array.from(window.securityReports?.values() || []);
+      const reworkDetails = fullData.reworkDetails || Array.from(window.reworkDetailedData?.values() || []);
+      
+      // Collecter les justifications d'arrêts
+      let justifiedDowntimes = fullData.justifiedDowntimes || [];
+      if (window.dashboard?.justifiedDowntimes) {
+        justifiedDowntimes = Array.from(window.dashboard.justifiedDowntimes.entries()).map(([key, value]) => ({
+          key: key,
+          data: value
+        }));
+      }
 
-      console.log(`💾 Sauvegarde KV pour ${currentDate}:`, {
-        productionLines: productionData.length,
+      console.log(`💾 [Fusion] Sauvegarde KV pour ${currentDate}:`, {
+        productionLines: mergedProductionData.length,
         securityReports: securityReports.length,
         reworkDetails: reworkDetails.length,
-        justifiedDowntimes: justifiedDowntimes.length
+        justifiedDowntimes: justifiedDowntimes.length,
+        mode: forceSave ? 'Forçage (changement filtre)' : 'Auto'
       });
 
-      // Envoyer au serveur
+      // 🔄 ÉTAPE 5: SAUVEGARDER l'ensemble complet et fusionné
       const response = await fetch(`${KV_API_BASE}/save-all`, {
         method: 'POST',
         headers: {
@@ -76,7 +135,7 @@
         },
         body: JSON.stringify({
           date: currentDate,
-          productionData: productionData,
+          productionData: mergedProductionData,
           securityReports: securityReports,
           reworkDetails: reworkDetails,
           justifiedDowntimes: justifiedDowntimes
@@ -86,7 +145,7 @@
       const result = await response.json();
 
       if (result.success) {
-        console.log('✅ Données sauvegardées dans KV:', result.timestamp);
+        console.log(`✅ Données fusionnées et sauvegardées (via ${forceSave ? 'Filtre' : 'Auto'}):`, result.timestamp);
         lastSyncDate = currentDate;
         
         // Afficher notification succès
@@ -97,7 +156,7 @@
       }
 
     } catch (error) {
-      console.error('❌ Erreur lors de la sauvegarde KV:', error);
+      console.error('❌ Erreur lors de la sauvegarde avec fusion KV:', error);
       showSyncNotification('❌ Erreur réseau', 'error');
     } finally {
       isSyncing = false;
