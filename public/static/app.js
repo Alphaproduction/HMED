@@ -1185,7 +1185,10 @@ class ProductionDashboard {
         this.theoreticalHourlyTarget = newTarget;
         localStorage.setItem('hourlyTarget', newTarget);
         
-        // Recalculer et mettre à jour tout le tableau
+        // 🆕 PRIORITÉ 1: Mise à jour immédiate de la colonne "Objectif"
+        this.updateTableObjectivesColumn();
+        
+        // Recalculer et mettre à jour tout le tableau (arrêts, etc.)
         this.recalculateAllDowntimes();
         
         // ⚡ MISE À JOUR IMMÉDIATE avec le nouvel objectif
@@ -1398,6 +1401,9 @@ class ProductionDashboard {
           
           // S'assurer que tous les outils dashboard sont à jour
           this.updateAllDashboardTools();
+          
+          // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" après chargement
+          this.updateTableObjectivesColumn();
         }, 500);
       }
     } catch (error) {
@@ -1436,6 +1442,9 @@ class ProductionDashboard {
       this.scanAndBlinkDowntimes();
       // ✅ CORRECTION: Mettre à jour les statistiques en bas du tableau
       this.updateTableBottomStats();
+      
+      // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" au chargement
+      this.updateTableObjectivesColumn();
     }, 500);
   }
   
@@ -1719,6 +1728,71 @@ class ProductionDashboard {
     const isBreakHour = this.isBreakTime(hour);
     // Si c'est une pause, diviser l'objectif par 2 (30 min de production au lieu de 60)
     return isBreakHour ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget;
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Mise à jour de la colonne "Objectif" uniquement
+  updateTableObjectivesColumn() {
+    console.log(`\n🎯 [updateTableObjectivesColumn] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
+    
+    // a. Lire la valeur actuelle de l'input principal
+    const hourlyTargetInput = document.getElementById('hourlyTarget');
+    if (!hourlyTargetInput) {
+      console.warn('⚠️ [updateTableObjectivesColumn] Input #hourlyTarget introuvable');
+      return;
+    }
+    
+    const newTarget = parseFloat(hourlyTargetInput.value) || 2400;
+    console.log(`📊 [updateTableObjectivesColumn] Valeur lue: ${newTarget}`);
+    
+    // Mettre à jour la variable interne si différente
+    if (this.theoreticalHourlyTarget !== newTarget) {
+      console.log(`🔄 [updateTableObjectivesColumn] Mise à jour theoreticalHourlyTarget: ${this.theoreticalHourlyTarget} → ${newTarget}`);
+      this.theoreticalHourlyTarget = newTarget;
+    }
+    
+    // b. Sélectionner toutes les lignes du tableau
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    console.log(`📋 [updateTableObjectivesColumn] ${rows.length} lignes détectées`);
+    
+    if (rows.length === 0) {
+      console.warn('⚠️ [updateTableObjectivesColumn] Aucune ligne dans le tableau');
+      return;
+    }
+    
+    let updatedCount = 0;
+    
+    // c. Boucler sur chaque ligne
+    rows.forEach((row) => {
+      try {
+        // Récupérer l'heure de la ligne pour savoir si c'est une pause
+        const hour = row.dataset.hour;
+        if (!hour) {
+          console.warn('⚠️ [updateTableObjectivesColumn] Ligne sans attribut data-hour');
+          return;
+        }
+        
+        // d. Trouver la cellule "Objectif" et mettre à jour son textContent
+        const objectiveSpan = row.querySelector('.modern-objective');
+        if (objectiveSpan) {
+          // Calculer l'objectif pour cette heure (tenir compte des pauses)
+          const targetForHour = this.getTheoreticalTargetForHour(hour);
+          
+          // Mettre à jour uniquement si la valeur a changé
+          const currentValue = parseInt(objectiveSpan.textContent);
+          if (currentValue !== targetForHour) {
+            objectiveSpan.textContent = targetForHour;
+            console.log(`✅ [updateTableObjectivesColumn] ${hour}: ${currentValue} → ${targetForHour}`);
+            updatedCount++;
+          }
+        } else {
+          console.warn(`⚠️ [updateTableObjectivesColumn] Span .modern-objective introuvable pour ${hour}`);
+        }
+      } catch (error) {
+        console.error('❌ [updateTableObjectivesColumn] Erreur lors de la mise à jour d\'une ligne:', error);
+      }
+    });
+    
+    console.log(`✅ [updateTableObjectivesColumn] FIN - ${updatedCount} cellules mises à jour`);
   }
   
   // 🎯 NOUVEAU: Recalculer tous les temps d'arrêt après changement d'objectif
