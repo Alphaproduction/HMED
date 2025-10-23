@@ -83,28 +83,47 @@
       
       let fullData = kvResult.data || {};
       let existingProductionData = fullData.productionData || [];
+      console.log(`💾 [Fusion] ${existingProductionData.length} lignes existantes dans KV`);
       
       // 🔄 ÉTAPE 2: LIRE les lignes actuellement visibles dans le tableau HTML
       const currentTableLines = getProductionDataFromTable();
       console.log(`📋 [Fusion] ${currentTableLines.length} lignes lues depuis le tableau HTML`);
       
-      // 🔄 ÉTAPE 3: FUSIONNER les données (Map pour fusion efficace)
-      const dataMap = new Map(
-        existingProductionData.map(item => [
-          `${item.hour}_${item.team}`,
-          item
-        ])
-      );
+      // 🔄 ÉTAPE 3: 🆕 FUSION "FILTRER & CONCATÉNER" (Sécurisée contre doublons)
+      // 3a. Créer une liste des clés pour les lignes visibles
+      const visibleKeys = new Set(currentTableLines.map(line => {
+        // Normaliser: utiliser 'team' et 'team_number' pour compatibilité
+        const team = line.team_number || line.team;
+        return `${line.hour}_${team}`;
+      }));
+      console.log(`🔑 [Fusion] ${visibleKeys.size} clés visibles:`, Array.from(visibleKeys).join(', '));
       
-      // Mettre à jour la Map avec les données actuelles du tableau
-      currentTableLines.forEach(line => {
-        const lineKey = `${line.hour}_${line.team}`;
-        dataMap.set(lineKey, line);
+      // 3b. Filtrer les données KV pour EXCLURE les lignes que nous allons mettre à jour
+      const filteredKVData = existingProductionData.filter(item => {
+        const team = item.team_number || item.team;
+        const itemKey = `${item.hour}_${team}`;
+        const shouldKeep = !visibleKeys.has(itemKey);
+        if (!shouldKeep) {
+          console.log(`❌ [Fusion] Exclusion de ${itemKey} (sera remplacée)`);
+        }
+        return shouldKeep;
       });
+      console.log(`📦 [Fusion] ${filteredKVData.length} lignes KV préservées (non-visibles)`);
       
-      // Reconvertir la Map en tableau
-      const mergedProductionData = Array.from(dataMap.values());
-      console.log(`🔀 [Fusion] ${mergedProductionData.length} lignes après fusion`);
+      // 3c. Fusionner: données KV filtrées + nouvelles données visibles
+      const mergedProductionData = [...filteredKVData, ...currentTableLines];
+      console.log(`🔀 [Fusion] ${mergedProductionData.length} lignes après fusion (${filteredKVData.length} KV + ${currentTableLines.length} visibles)`);
+      
+      // Vérification anti-doublon
+      const uniqueKeys = new Set(mergedProductionData.map(item => {
+        const team = item.team_number || item.team;
+        return `${item.hour}_${team}`;
+      }));
+      if (uniqueKeys.size !== mergedProductionData.length) {
+        console.error(`⚠️ [Fusion] DOUBLON DÉTECTÉ! ${mergedProductionData.length} lignes mais ${uniqueKeys.size} clés uniques`);
+      } else {
+        console.log(`✅ [Fusion] Vérification OK: Aucun doublon (${uniqueKeys.size} clés uniques)`);
+      }
       
       // 🔄 ÉTAPE 4: Collecter les autres données (justifications, rapports, etc.)
       const securityReports = fullData.securityReports || Array.from(window.securityReports?.values() || []);

@@ -57,6 +57,22 @@ class ProductionDashboard {
     this.init();
   }
   
+  /**
+   * 🎯 POINT DE VÉRITÉ UNIQUE pour l'objectif horaire
+   * Lit TOUJOURS la valeur actuelle de l'input #hourlyTarget
+   * Cette fonction garantit que tous les calculs utilisent la même valeur à jour
+   */
+  getCurrentHourlyTarget() {
+    const input = document.getElementById('hourlyTarget');
+    if (!input) {
+      console.error('❌ [getCurrentHourlyTarget] Impossible de trouver #hourlyTarget!');
+      return 2400; // Valeur de secours
+    }
+    const value = parseFloat(input.value) || 2400;
+    console.log(`🎯 [getCurrentHourlyTarget] Objectif lu depuis input: ${value}`);
+    return value;
+  }
+
   init() {
     this.setupEventListeners();
     this.setupViewControls();
@@ -337,10 +353,11 @@ class ProductionDashboard {
   calculateEfficiency(tableData) {
     const totalProduced = tableData.reduce((sum, row) => sum + row.quantityProduced, 0);
     
-    // 🎯 UTILISER L'OBJECTIF DYNAMIQUE au lieu de 40 unités/min hardcodé
-    const theoreticalRate = this.theoreticalHourlyTarget / 60; // Taux par minute depuis l'objectif horaire
+    // 🎯 CORRECTION BUG #1: Utiliser la fonction source de vérité pour l'objectif
+    const theoreticalHourlyTarget = this.getCurrentHourlyTarget();
+    const theoreticalRate = theoreticalHourlyTarget / 60; // Taux par minute depuis l'objectif horaire
     
-    console.log(`📊 [calculateEfficiency] Objectif horaire: ${this.theoreticalHourlyTarget}, Taux/min: ${theoreticalRate.toFixed(2)}`);
+    console.log(`📊 [calculateEfficiency] Objectif horaire: ${theoreticalHourlyTarget}, Taux/min: ${theoreticalRate.toFixed(2)}`);
     
     // Calculer le max théorique en tenant compte des pauses
     let theoreticalMax = 0;
@@ -375,8 +392,11 @@ class ProductionDashboard {
   }
   
   calculateTRSMetrics(tableData) {
+    // 🎯 CORRECTION BUG #1: Utiliser la fonction source de vérité pour l'objectif
+    const hourlyTarget = this.getCurrentHourlyTarget();
+    
     console.log(`\n📊 === CALCUL TRS/TRG (app.js natif) ===`);
-    console.log(`   Objectif horaire utilisé: ${this.theoreticalHourlyTarget} unités/h`);
+    console.log(`   Objectif horaire utilisé: ${hourlyTarget} unités/h`);
     
     // Calculs TRS standard
     const workingHours = tableData.length;
@@ -1736,8 +1756,9 @@ class ProductionDashboard {
       return 0; // ✅ PAS D'ARRÊT pour lignes vides
     }
     
-    // 🆕 Utiliser l'objectif horaire dynamique au lieu du taux fixe de 40/min
-    const theoreticalRate = this.theoreticalHourlyTarget / 60; // convertir objectif horaire en taux par minute
+    // 🎯 CORRECTION BUG #1: Utiliser la fonction source de vérité pour l'objectif
+    const theoreticalHourlyTarget = this.getCurrentHourlyTarget();
+    const theoreticalRate = theoreticalHourlyTarget / 60; // convertir objectif horaire en taux par minute
     
     // 🆕 GESTION PAUSES: 30 min de production effective seulement
     const isBreakHour = hour && this.isBreakTime(hour);
@@ -1750,7 +1771,7 @@ class ProductionDashboard {
     if (downtime > 0 && (hour === '06:00' || hour === '08:00')) {
       console.log(`🧮 [calculateDowntime] ${hour}:`, {
         quantityProduced: qty,
-        theoreticalHourlyTarget: this.theoreticalHourlyTarget,
+        theoreticalHourlyTarget: theoreticalHourlyTarget,
         theoreticalRate: theoreticalRate.toFixed(2),
         productionMinutes,
         expectedProduction: expectedProduction.toFixed(2),
