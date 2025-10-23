@@ -4880,6 +4880,14 @@ class ProductionDashboard {
   
   // 🎨 Générer le HTML du rapport
   generateReportHTML(data) {
+    // 🔍 DEBUG - Vérifier les valeurs KPIs avant génération HTML
+    console.log('🎨 [generateReportHTML] Valeurs KPIs reçues:', {
+      theoreticalTotal: data.kpis.theoreticalTotal,
+      hourlyTargetUsed: data.kpis.hourlyTargetUsed,
+      totalProduced: data.kpis.totalProduced,
+      globalEfficiency: data.kpis.globalEfficiency
+    });
+    
     const dateFormatted = new Date(data.date).toLocaleDateString('fr-FR', {
       weekday: 'long',
       year: 'numeric',
