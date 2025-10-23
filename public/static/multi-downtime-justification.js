@@ -760,6 +760,17 @@
         console.error("Erreur lors de la mise à jour du bouton d'alerte:", error);
       }
       
+      // 🧠 AFFICHER LE CERVEAU IA PULSANT dans la colonne Actions
+      console.log('🧠 Tentative affichage cerveau IA...');
+      if (window.dashboard && typeof window.dashboard.showAIBrainIcon === 'function') {
+        setTimeout(() => {
+          console.log('🧠 Appel showAIBrainIcon pour:', this.currentDowntimeData.hour, 'Équipe', this.currentDowntimeData.team);
+          window.dashboard.showAIBrainIcon(downtimeData);
+        }, 500);
+      } else {
+        console.warn('⚠️ window.dashboard.showAIBrainIcon n\'existe pas');
+      }
+      
       // Déclencher sauvegarde KV
       if (window.kvSync && typeof window.kvSync.triggerAutoSave === 'function') {
         window.kvSync.triggerAutoSave();

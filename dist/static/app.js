@@ -2259,6 +2259,18 @@ class ProductionDashboard {
       console.log('🔄 Lancement scan global après restauration justifications');
       this.scanAndBlinkDowntimes();
     }
+    
+    // 🧠 AFFICHER LES CERVEAUX IA POUR TOUTES LES JUSTIFICATIONS RESTAURÉES
+    console.log('🧠 Affichage cerveaux IA pour justifications restaurées...');
+    setTimeout(() => {
+      this.justifiedDowntimes.forEach((justification, key) => {
+        console.log(`🧠 Affichage cerveau pour: ${key}`, justification);
+        if (typeof this.showAIBrainIcon === 'function') {
+          this.showAIBrainIcon(justification);
+        }
+      });
+      console.log('✅ Cerveaux IA restaurés');
+    }, 800);
   }
   
   // 🆕 NOUVEAU: Mettre à jour visuellement une cellule d'arrêt spécifique
