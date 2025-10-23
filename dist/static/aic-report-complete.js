@@ -486,15 +486,22 @@
       totalReworkNonCompliant += rework.nonCompliant || 0;
     });
     
+    // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser objectif horaire actuel depuis input
+    const currentHourlyTarget = this.getCurrentHourlyTarget();
+    console.log(`📊 [calculateReportKPIs] Utilisation de l'objectif actuel: ${currentHourlyTarget}`);
+    // ⬆️ FIN CORRECTION
+    
     productionData.forEach(row => {
       totalProduced += row.quantityProduced;
       totalCompliant += row.quantityCompliant;
       totalRejects += row.rejects;
       totalDowntime += row.downtime;
       
-      // Objectif: 2400/h sauf pauses (1200/h)
+      // ⬇️ CORRECTION BUG - Utiliser objectif dynamique au lieu de 2400 hardcodé
+      // Objectif: currentHourlyTarget/h sauf pauses (currentHourlyTarget/2)
       const isBreakTime = (row.hour === '12h-13h' || row.hour === '00h-01h');
-      totalObjective += isBreakTime ? 1200 : 2400;
+      totalObjective += isBreakTime ? Math.round(currentHourlyTarget / 2) : currentHourlyTarget;
+      // ⬆️ FIN CORRECTION
     });
     
     // Calcul TRS (Taux Rendement Synthétique)
