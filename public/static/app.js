@@ -1370,7 +1370,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0)}
       </td>
       <td class="text-center">
         <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
@@ -1478,7 +1478,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0)}
       </td>
       <td>
         <span class="modern-objective">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
@@ -1529,9 +1529,14 @@ class ProductionDashboard {
   }
   
   calculateDowntime(quantityProduced, hour = null) {
-    // ✅ CORRECTION: Si quantité produite = 0, pas d'arrêt à calculer
-    if (!quantityProduced || quantityProduced === 0) {
-      return 0;
+    // ✅✅✅ CORRECTION RADICALE: Si quantité produite = 0 ou null ou undefined, TOUJOURS retourner 0
+    // Conversion stricte en nombre et vérification
+    const qty = Number(quantityProduced);
+    
+    if (isNaN(qty) || qty === 0 || qty === null || qty === undefined) {
+      // Log de debug pour traçabilité
+      console.log(`🚫 [calculateDowntime] ${hour || 'N/A'}: Qté=${quantityProduced} → DOWNTIME=0 (ligne vide)`);
+      return 0; // ✅ PAS D'ARRÊT pour lignes vides
     }
     
     // 🆕 Utiliser l'objectif horaire dynamique au lieu du taux fixe de 40/min
@@ -1542,15 +1547,15 @@ class ProductionDashboard {
     const productionMinutes = isBreakHour ? 30 : 60; // 30 min si pause, 60 min sinon
     
     const expectedProduction = productionMinutes * theoreticalRate;
-    const downtime = Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
+    const downtime = Math.max(0, (expectedProduction - qty) / theoreticalRate);
     
-    // DEBUG: Log détaillé du calcul
-    if (hour === '06:00' || hour === '08:00') {
+    // DEBUG: Log détaillé du calcul uniquement si downtime > 0
+    if (downtime > 0 && (hour === '06:00' || hour === '08:00')) {
       console.log(`🧮 [calculateDowntime] ${hour}:`, {
+        quantityProduced: qty,
         theoreticalHourlyTarget: this.theoreticalHourlyTarget,
         theoreticalRate: theoreticalRate.toFixed(2),
         productionMinutes,
-        quantityProduced,
         expectedProduction: expectedProduction.toFixed(2),
         downtime: downtime.toFixed(2)
       });
@@ -1610,7 +1615,7 @@ class ProductionDashboard {
         const isBreakTime = this.isBreakTime(hour);
         
         // Régénérer l'affichage du temps d'arrêt
-        const newHTML = this.getSmartDowntimeDisplay(newDowntime, comment, isBreakTime, hour, team);
+        const newHTML = this.getSmartDowntimeDisplay(newDowntime, comment, isBreakTime, hour, team, quantityProduced);
         downtimeCell.innerHTML = newHTML;
         
         // 🎯 MISE À JOUR de la colonne OBJECTIF
@@ -1836,7 +1841,8 @@ class ProductionDashboard {
         console.log(`🔧 [updateDowntimeCell] isBreakTime=${isBreakTime}, isJustified=${isJustified}`);
         
         // Re-render la cellule avec getSmartDowntimeDisplay
-        const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+        // 🆕 Passer quantityProduced pour éviter le clignotement si production = 0
+        const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced);
         console.log(`🔧 [updateDowntimeCell] HTML généré (length=${newHTML.length}):`, newHTML.substring(0, 100) + '...');
         
         downtimeCell.innerHTML = newHTML;
@@ -2382,13 +2388,16 @@ class ProductionDashboard {
       existingBadge.outerHTML = performanceBadge;
     }
     
-    // Mise à jour temps d'arrêt
+    // ✅✅✅ CORRECTION RADICALE: Mise à jour temps d'arrêt via updateRowCalculations
+    // NE PAS mettre à jour directement ici - déléguer à la fonction principale
+    // Cette fonction est obsolète et utilise un mauvais sélecteur CSS
+    // La bonne fonction est updateRowCalculations() ligne 3447
     const hour = row.dataset.hour;
     const downtime = this.calculateDowntime(quantityProduced, hour);
-    const downtimeDisplay = row.querySelector('.font-medium.text-orange-600');
-    if (downtimeDisplay) {
-      downtimeDisplay.innerHTML = `${Math.round(downtime)} min`;
-    }
+    
+    // SUPPRESSION de la mise à jour directe qui causait des problèmes
+    // L'affichage sera géré par updateRowCalculations() avec getSmartDowntimeDisplay()
+    console.log(`⚠️ [updateRowPerformance] ${hour}: Downtime=${Math.round(downtime)}m - Mise à jour déléguée à updateRowCalculations()`);
   }
   
   isBreakTime(hour) {
@@ -3359,6 +3368,21 @@ class ProductionDashboard {
   addRowEventListeners(row) {
     const inputs = row.querySelectorAll('input');
     
+    // 🆕 AUTO-COPIE: Qté Produite → Qté Conforme (PRIORITÉ ABSOLUE)
+    const producedInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    
+    if (producedInput && compliantInput) {
+      producedInput.addEventListener('input', (e) => {
+        // ✅ COPIE INSTANTANÉE de la valeur
+        compliantInput.value = e.target.value;
+        console.log(`📋 [AUTO-COPIE] Qté Produite (${e.target.value}) → Qté Conforme (${compliantInput.value})`);
+        
+        // ⚡ DÉCLENCHER l'événement input sur compliantInput pour activer les calculs
+        compliantInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    
     inputs.forEach(input => {
       // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS
       input.addEventListener('input', (e) => {
@@ -3445,14 +3469,21 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
-    const produced = parseInt(producedInput.value) || 0;
-    const compliant = parseInt(compliantInput.value) || 0;
+    // ✅✅✅ VALIDATION RADICALE: Convertir en nombre et gérer valeurs invalides
+    const producedValue = producedInput ? producedInput.value : '0';
+    const compliantValue = compliantInput ? compliantInput.value : '0';
+    
+    const produced = parseInt(producedValue) || 0;
+    const compliant = parseInt(compliantValue) || 0;
     const comment = commentInput ? commentInput.value : '';
     const hour = row.dataset.hour;
     
     // Extraire l'équipe depuis le badge d'équipe
     const teamBadge = row.querySelector('.modern-team-badge');
     const team = teamBadge ? (teamBadge.textContent.includes('1') ? '1' : '2') : '1';
+    
+    // Log de debug pour traçabilité
+    console.log(`🔄 [updateRowCalculations] ${hour} T${team}: Qté=${produced}, Conforme=${compliant}`);
     
     // Calcul des rebuts
     const rejects = Math.max(0, produced - compliant);
@@ -3461,17 +3492,25 @@ class ProductionDashboard {
       rejectsDisplay.textContent = rejects;
     }
     
-    // 🚦 NOUVEAU: Calcul et mise à jour du temps d'arrêt intelligent
+    // ✅✅✅ CALCUL TEMPS D'ARRÊT avec validation stricte
     const isBreakTime = this.isBreakTime(hour);
     const downtime = this.calculateDowntime(produced, hour);
+    
+    // Log critique pour debug
+    console.log(`🕒 [updateRowCalculations] ${hour} T${team}: Downtime calculé=${downtime}`);
     
     // Trouver la cellule de temps d'arrêt (5ème td)
     const cells = row.querySelectorAll('td');
     const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
     
     if (downtimeCell) {
-      // Régénérer l'affichage intelligent du temps d'arrêt (SANS les boutons IA)
-      downtimeCell.innerHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+      // ✅✅✅ RÉGÉNÉRATION COMPLÈTE de l'affichage avec validation
+      const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, produced);
+      console.log(`🎨 [updateRowCalculations] ${hour} T${team}: HTML généré (longueur=${newHTML.length})`);
+      downtimeCell.innerHTML = newHTML;
+      console.log(`✅ [updateRowCalculations] ${hour} T${team}: Cellule mise à jour avec succès`);
+    } else {
+      console.error(`❌ [updateRowCalculations] ${hour} T${team}: Cellule downtime NON TROUVÉE (cells.length=${cells.length})`);
     }
     
 
@@ -5960,20 +5999,47 @@ class ProductionDashboard {
   }
 
   // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt avec clignotement
-  getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team) {
-    const roundedDowntime = Math.round(downtime);
+  getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced = null) {
+    // ✅✅✅ VALIDATION RADICALE: Vérifier downtime AVANT arrondi
+    const downtimeNum = Number(downtime);
+    
+    // 🚫 NOUVELLE LOGIQUE: Si quantité produite = 0, c'est un arrêt planifié → Afficher "-" sans justification
+    if (quantityProduced !== null && quantityProduced === 0) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-" (arrêt planifié)`);
+      return `
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+          <span class="font-medium" style="font-size: 18px;">-</span>
+        </div>
+      `;
+    }
+    
+    // Si downtime invalide, NaN, null, undefined, ou <= 0, TOUJOURS afficher "-"
+    if (isNaN(downtimeNum) || downtimeNum === null || downtimeNum === undefined || downtimeNum <= 0) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${downtime} → Affichage "-" (ligne vide ou OK)`);
+      return `
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+          <span class="font-medium" style="font-size: 18px;">-</span>
+        </div>
+      `;
+    }
+    
+    const roundedDowntime = Math.round(downtimeNum);
     const commentLower = (comment || '').toLowerCase();
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
-    // ✅ CORRECTION: Si downtime = 0, afficher tiret (ligne vide)
-    if (roundedDowntime === 0) {
+    // ✅ DOUBLE VÉRIFICATION: Après arrondi, si toujours 0, afficher "-"
+    if (roundedDowntime <= 0) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Arrondi=${roundedDowntime} → Affichage "-" (après arrondi)`);
       return `
-        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db;">
-          <span class="font-medium">-</span>
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+          <span class="font-medium" style="font-size: 18px;">-</span>
         </div>
       `;
     }
+    
+    // Log pour traçabilité (downtime > 0)
+    console.log(`🔴 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${roundedDowntime}m (ARRÊT DÉTECTÉ)`);
     
     // DEBUG: Log de la vérification
     if (roundedDowntime >= 5) {
