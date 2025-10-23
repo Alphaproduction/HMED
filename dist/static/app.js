@@ -1205,28 +1205,41 @@ class ProductionDashboard {
       // Mise à jour automatique quand l'objectif change
       hourlyTargetInput.addEventListener('input', (e) => {
         const newTarget = parseFloat(e.target.value) || 2400;
-        console.log(`🎯 Objectif horaire modifié: ${this.theoreticalHourlyTarget} → ${newTarget}`);
+        console.log(`\n🎯🎯🎯 NOUVEL OBJECTIF GLOBAL DÉTECTÉ: ${this.theoreticalHourlyTarget} → ${newTarget}`);
         
+        // 📌 ÉTAPE 1: Mettre à jour la variable interne ET localStorage
         this.theoreticalHourlyTarget = newTarget;
         localStorage.setItem('hourlyTarget', newTarget);
+        console.log(`✅ [1/5] Variable interne mise à jour: theoreticalHourlyTarget = ${newTarget}`);
         
-        // 🆕 PRIORITÉ 1: Mise à jour immédiate de la colonne "Objectif"
+        // 📌 ÉTAPE 2: Mettre à jour la COLONNE "Objectif" du tableau HTML
         this.updateTableObjectivesColumn();
+        console.log(`✅ [2/5] Colonne "Objectif" du tableau mise à jour`);
         
-        // Recalculer et mettre à jour tout le tableau (arrêts, etc.)
+        // 📌 ÉTAPE 3: Recalculer TOUS les temps d'arrêt avec le nouvel objectif
         this.recalculateAllDowntimes();
+        console.log(`✅ [3/5] Temps d'arrêt recalculés`);
         
-        // ⚡ MISE À JOUR IMMÉDIATE avec le nouvel objectif
-        // Appeler updateAllDisplays() qui utilise les méthodes natives avec this.theoreticalHourlyTarget
+        // 📌 ÉTAPE 4: FORCER le recalcul des KPIs (TRS/TRG/Efficacité) avec les données du tableau
+        console.log(`🔄 [4/5] Force le recalcul des KPIs (TRS/TRG/Efficacité)...`);
+        const tableData = this.getTableData(); // Lire les données actuelles du tableau
+        if (tableData && tableData.length > 0) {
+          this.updateKPIsFromTableData(tableData);
+          console.log(`✅ [4/5] KPIs recalculés avec ${tableData.length} lignes`);
+        } else {
+          console.warn(`⚠️ [4/5] Aucune donnée tableau disponible pour recalculer les KPIs`);
+        }
+        
+        // 📌 ÉTAPE 5: Mettre à jour tous les outils du dashboard (graphiques, alertes, etc.)
         if (typeof this.updateAllDisplays === 'function') {
-          console.log('🔄 Appel updateAllDisplays() avec objectif:', this.theoreticalHourlyTarget);
+          console.log('🔄 [5/5] Appel updateAllDisplays() avec objectif:', this.theoreticalHourlyTarget);
           this.updateAllDisplays();
         } else {
-          console.log('🔄 Appel updateAllDashboardTools() (fallback)');
+          console.log('🔄 [5/5] Appel updateAllDashboardTools() (fallback)');
           this.updateAllDashboardTools();
         }
         
-        console.log(`✅ Objectif horaire mis à jour: ${newTarget} unités/heure`);
+        console.log(`✅✅✅ Objectif horaire complètement mis à jour: ${newTarget} unités/heure\n`);
       });
       
       // Test immédiat
