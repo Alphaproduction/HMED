@@ -5040,11 +5040,16 @@ class ProductionDashboard {
           
           <!-- Total journalier -->
           <div class="bg-white p-4 rounded-lg shadow">
-            <h3 class="font-bold text-gray-800 mb-3">🎯 TOTAL JOURNALIER</h3>
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 text-center">
+            <h3 class="font-bold text-gray-800 mb-3">🎯 RÉSUMÉ PRODUCTION / INDICATEURS DE PERFORMANCE</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
               <div class="bg-blue-50 p-3 rounded-lg border border-blue-200">
                 <div class="text-2xl font-bold text-blue-600">${data.kpis.totalProduced.toLocaleString('fr-FR')}</div>
                 <div class="text-sm text-gray-600 font-medium">Produits Total</div>
+              </div>
+              <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-200">
+                <div class="text-2xl font-bold text-indigo-600">${data.kpis.theoreticalTotal.toLocaleString('fr-FR')}</div>
+                <div class="text-sm text-gray-600 font-medium">🎯 Objectif Total</div>
+                <div class="text-xs text-gray-500 mt-1">(${data.kpis.hourlyTargetUsed}/h)</div>
               </div>
               <div class="bg-green-50 p-3 rounded-lg border border-green-200">
                 <div class="text-2xl font-bold text-green-600">${data.kpis.totalCompliant.toLocaleString('fr-FR')}</div>
@@ -5060,7 +5065,7 @@ class ProductionDashboard {
               </div>
               <div class="bg-purple-50 p-3 rounded-lg border border-purple-200">
                 <div class="text-2xl font-bold text-purple-600">${data.kpis.globalEfficiency.toFixed(1)}%</div>
-                <div class="text-sm text-gray-600 font-medium">Efficacité</div>
+                <div class="text-sm text-gray-600 font-medium">⚡ Performance (Efficacité)</div>
               </div>
             </div>
           </div>

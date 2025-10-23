@@ -4667,7 +4667,10 @@ class ProductionDashboard {
       const isBreakTime = hourNum === 12 || hourNum === 10 || hourNum === 15;
       
       // Calculs directs sans appel de fonction
-      const theoreticalTarget = this.theoreticalHourlyTarget; // Objectif horaire dynamique
+      // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
+      const theoreticalTarget = this.getCurrentHourlyTarget(); // Objectif horaire ACTUEL depuis input
+      console.log(`📊 [Rapport AIC] Utilisation de l'objectif actuel : ${theoreticalTarget}`);
+      // ⬆️ FIN CORRECTION
       const efficiency = produced > 0 ? (produced / theoreticalTarget * 100) : 0;
       let performance = 'poor';
       if (efficiency >= 90) performance = 'excellent';
@@ -4781,9 +4784,21 @@ class ProductionDashboard {
     const averageDowntime = productionData.length > 0 ? (totalDowntime / productionData.length) : 0;
     
     // Efficacité théorique (40 produits/min * 60 min/heure)
-    const theoreticalHourlyTarget = this.theoreticalHourlyTarget; // Objectif horaire dynamique
+    // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
+    const theoreticalHourlyTarget = this.getCurrentHourlyTarget(); // Objectif horaire ACTUEL depuis input
+    console.log(`📊 [Rapport AIC - KPIs] Utilisation de l'objectif actuel : ${theoreticalHourlyTarget}`);
+    // ⬆️ FIN CORRECTION
     const theoreticalTotal = productionData.filter(d => !d.isBreakTime).length * theoreticalHourlyTarget;
     const globalEfficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
+    
+    // 🔍 DEBUG - Afficher les valeurs calculées
+    console.log(`📊 [Rapport AIC - KPIs Calculés]:`, {
+      hourlyTarget: theoreticalHourlyTarget,
+      heuresProduction: productionData.filter(d => !d.isBreakTime).length,
+      theoreticalTotal: theoreticalTotal,
+      totalProduced: totalProduced,
+      globalEfficiency: globalEfficiency.toFixed(1) + '%'
+    });
     
     // Analyse par équipe détaillée
     const teams = {};
@@ -4838,6 +4853,11 @@ class ProductionDashboard {
       rejectionRate,
       globalEfficiency,
       averageDowntime,
+      
+      // ⬇️ AJOUT DEBUG - Objectifs théoriques pour affichage dans rapport
+      theoreticalTotal,              // Objectif production total journalier
+      hourlyTargetUsed: theoreticalHourlyTarget, // Objectif horaire utilisé pour calculs
+      // ⬆️ FIN AJOUT DEBUG
       
       // Par équipe
       teams,
@@ -5020,11 +5040,16 @@ class ProductionDashboard {
           
           <!-- Total journalier -->
           <div class="bg-white p-4 rounded-lg shadow">
-            <h3 class="font-bold text-gray-800 mb-3">🎯 TOTAL JOURNALIER</h3>
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 text-center">
+            <h3 class="font-bold text-gray-800 mb-3">🎯 RÉSUMÉ PRODUCTION / INDICATEURS DE PERFORMANCE</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
               <div class="bg-blue-50 p-3 rounded-lg border border-blue-200">
                 <div class="text-2xl font-bold text-blue-600">${data.kpis.totalProduced.toLocaleString('fr-FR')}</div>
                 <div class="text-sm text-gray-600 font-medium">Produits Total</div>
+              </div>
+              <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-200">
+                <div class="text-2xl font-bold text-indigo-600">${data.kpis.theoreticalTotal.toLocaleString('fr-FR')}</div>
+                <div class="text-sm text-gray-600 font-medium">🎯 Objectif Total</div>
+                <div class="text-xs text-gray-500 mt-1">(${data.kpis.hourlyTargetUsed}/h)</div>
               </div>
               <div class="bg-green-50 p-3 rounded-lg border border-green-200">
                 <div class="text-2xl font-bold text-green-600">${data.kpis.totalCompliant.toLocaleString('fr-FR')}</div>
@@ -5040,7 +5065,7 @@ class ProductionDashboard {
               </div>
               <div class="bg-purple-50 p-3 rounded-lg border border-purple-200">
                 <div class="text-2xl font-bold text-purple-600">${data.kpis.globalEfficiency.toFixed(1)}%</div>
-                <div class="text-sm text-gray-600 font-medium">Efficacité</div>
+                <div class="text-sm text-gray-600 font-medium">⚡ Performance (Efficacité)</div>
               </div>
             </div>
           </div>
@@ -5450,7 +5475,10 @@ class ProductionDashboard {
     // 💰 ANALYSE ÉCONOMIQUE ET ROI
     const productionValue = data.kpis.totalProduced * 2.5; // Estimation 2.5€ par produit cosmétique
     const lossFromRejects = data.kpis.totalRejected * 2.5;
-    const lossFromDowntime = (totalDowntime / 60) * this.theoreticalHourlyTarget * 2.5; // Perte théorique
+    // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
+    const lossFromDowntime = (totalDowntime / 60) * this.getCurrentHourlyTarget() * 2.5; // Perte théorique
+    console.log(`📊 [Rapport AIC - Économique] Utilisation de l'objectif actuel : ${this.getCurrentHourlyTarget()}`);
+    // ⬆️ FIN CORRECTION
     
     suggestions.push(`
       <div class="bg-white p-4 rounded-lg shadow border-l-4 border-purple-500">
