@@ -1511,6 +1511,18 @@ class ProductionDashboard {
       
       // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" au chargement
       this.updateTableObjectivesColumn();
+      
+      // 📈 CORRECTION: Forcer la mise à jour du graphique avec les données initiales du tableau
+      console.log("✅ Tableau initial rempli. Forçage de la mise à jour du graphique...");
+      if (window.productionChart && typeof window.productionChart.loadDataFromTable === 'function') {
+        // Délai supplémentaire pour s'assurer que Chart.js est complètement initialisé
+        setTimeout(() => {
+          window.productionChart.loadDataFromTable();
+          console.log("✅ Appel initial de productionChart.loadDataFromTable() effectué.");
+        }, 100);
+      } else {
+        console.warn("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
+      }
     }, 500);
   }
   
