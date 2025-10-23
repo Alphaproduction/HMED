@@ -1359,6 +1359,31 @@ class ProductionDashboard {
         }
       });
     }
+
+    // 👁️ NOUVEAU: Event delegation pour les clics sur les lignes d'alertes justifiées
+    const priorityAlertsContainer = document.getElementById('priorityAlertsContainer');
+    if (priorityAlertsContainer) {
+      priorityAlertsContainer.addEventListener('click', (e) => {
+        // Trouver l'élément parent avec la classe view-justification-details-row
+        const clickedRow = e.target.closest('.view-justification-details-row');
+        
+        if (clickedRow) {
+          // Récupérer hour et team depuis les data attributes
+          const hour = clickedRow.dataset.hour;
+          const team = clickedRow.dataset.team;
+          
+          if (hour && team) {
+            console.log(`👁️ Clic sur ligne justifiée détectée: ${hour} - Équipe ${team}`);
+            this.displayJustificationDetails(hour, team);
+          } else {
+            console.warn('⚠️ Données hour/team manquantes sur la ligne cliquée');
+          }
+        }
+      });
+      console.log('✅ Event listener pour lignes justifiées ajouté');
+    } else {
+      console.warn('⚠️ priorityAlertsContainer non trouvé pour event listener');
+    }
   }
   
   updateDateDisplay() {
@@ -1973,6 +1998,158 @@ class ProductionDashboard {
     
     // Utiliser le système unifié
     this.openDowntimeJustification(downtime, severity, hour, team);
+  }
+
+  // 👁️ NOUVEAU: Afficher les détails d'une justification existante
+  displayJustificationDetails(hour, team) {
+    const downtimeKey = `${hour}_${team}`;
+    console.log(`👁️ Affichage détails justification pour ${downtimeKey}`);
+    
+    // Récupérer les données de justification
+    const justificationData = this.justifiedDowntimes.get(downtimeKey);
+    
+    if (!justificationData) {
+      console.warn(`⚠️ Aucune justification trouvée pour ${downtimeKey}`);
+      alert('Aucune justification trouvée pour cet arrêt.');
+      return;
+    }
+    
+    console.log('📊 Données de justification:', justificationData);
+    
+    // Créer le contenu HTML des détails
+    let justificationsHTML = '';
+    if (justificationData.justifications && justificationData.justifications.length > 0) {
+      justificationsHTML = justificationData.justifications.map((j, index) => `
+        <div class="bg-gray-50 p-3 rounded-lg border border-gray-200">
+          <div class="flex items-start gap-2">
+            <div class="bg-blue-100 text-blue-800 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold flex-shrink-0">
+              ${index + 1}
+            </div>
+            <div class="flex-1">
+              <div class="font-medium text-gray-800">${j.cause || 'Cause non spécifiée'}</div>
+              <div class="text-sm text-gray-600 mt-1">
+                <i class="fas fa-cog text-blue-500"></i> 
+                <span class="font-medium">Équipement:</span> ${j.equipment || 'Non spécifié'}
+              </div>
+              <div class="text-sm text-gray-600 mt-1">
+                <i class="fas fa-clock text-green-500"></i> 
+                <span class="font-medium">Durée:</span> ${j.duration || 0} minutes
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    } else {
+      justificationsHTML = '<p class="text-gray-500 italic">Aucun détail de justification disponible.</p>';
+    }
+    
+    // Créer la modale dynamique
+    const modalHTML = `
+      <div id="justificationDetailsModal" class="fixed inset-0 bg-black bg-opacity-50 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+          <!-- Header -->
+          <div class="bg-gradient-to-r from-green-500 to-emerald-600 p-6 text-white">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-3 rounded-lg">
+                  <i class="fas fa-check-circle text-2xl"></i>
+                </div>
+                <div>
+                  <h3 class="text-2xl font-bold">Détails de la Justification</h3>
+                  <p class="text-green-100 text-sm mt-1">
+                    ${hour} - Équipe ${team} - ${Math.round(justificationData.downtime || 0)} minutes d'arrêt
+                  </p>
+                </div>
+              </div>
+              <button 
+                onclick="dashboard.closeJustificationDetailsModal()" 
+                class="text-white hover:bg-white/20 rounded-lg p-2 transition-colors"
+                title="Fermer">
+                <i class="fas fa-times text-xl"></i>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Content -->
+          <div class="p-6 overflow-y-auto" style="max-height: calc(90vh - 180px);">
+            <!-- Informations générales -->
+            <div class="mb-6">
+              <h4 class="font-semibold text-lg text-gray-800 mb-3 flex items-center gap-2">
+                <i class="fas fa-info-circle text-blue-500"></i>
+                Informations Générales
+              </h4>
+              <div class="grid grid-cols-2 gap-4 bg-blue-50 p-4 rounded-lg border border-blue-200">
+                <div>
+                  <span class="text-sm text-gray-600 block">Heure:</span>
+                  <span class="font-semibold text-gray-800">${hour}</span>
+                </div>
+                <div>
+                  <span class="text-sm text-gray-600 block">Équipe:</span>
+                  <span class="font-semibold text-gray-800">${team}</span>
+                </div>
+                <div>
+                  <span class="text-sm text-gray-600 block">Temps d'arrêt:</span>
+                  <span class="font-semibold text-gray-800">${Math.round(justificationData.downtime || 0)} minutes</span>
+                </div>
+                <div>
+                  <span class="text-sm text-gray-600 block">Sévérité:</span>
+                  <span class="font-semibold text-gray-800 capitalize">${justificationData.severity || 'Normal'}</span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Liste des justifications -->
+            <div>
+              <h4 class="font-semibold text-lg text-gray-800 mb-3 flex items-center gap-2">
+                <i class="fas fa-list-ul text-green-500"></i>
+                Causes d'Arrêt (${justificationData.justifications?.length || 0})
+              </h4>
+              <div class="space-y-3">
+                ${justificationsHTML}
+              </div>
+            </div>
+            
+            <!-- Timestamp -->
+            ${justificationData.timestamp ? `
+              <div class="mt-6 pt-4 border-t border-gray-200">
+                <p class="text-xs text-gray-500 flex items-center gap-2">
+                  <i class="fas fa-calendar-alt"></i>
+                  Justifié le ${new Date(justificationData.timestamp).toLocaleString('fr-FR')}
+                </p>
+              </div>
+            ` : ''}
+          </div>
+          
+          <!-- Footer -->
+          <div class="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-end">
+            <button 
+              onclick="dashboard.closeJustificationDetailsModal()" 
+              class="px-6 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg font-medium transition-colors duration-200 flex items-center gap-2">
+              <i class="fas fa-times"></i>
+              Fermer
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    // Insérer la modale dans le DOM
+    const existingModal = document.getElementById('justificationDetailsModal');
+    if (existingModal) {
+      existingModal.remove();
+    }
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+    
+    console.log('✅ Modale de détails affichée');
+  }
+
+  // 🔒 NOUVEAU: Fermer la modale des détails de justification
+  closeJustificationDetailsModal() {
+    const modal = document.getElementById('justificationDetailsModal');
+    if (modal) {
+      modal.remove();
+      console.log('✅ Modale de détails fermée');
+    }
   }
   
   // 🚨 NOUVEAU: Démarrer le clignotement d'un élément
@@ -6066,22 +6243,27 @@ class ProductionDashboard {
       // 🎯 Créer une clé unique pour identifier l'alerte
       const alertKey = alert.hour && alert.team ? `${alert.hour}_${alert.team}` : '';
       
-      // Créer le bouton de justification si nécessaire
+      // 🔑 NOUVELLE LOGIQUE: Rendre toute la ligne cliquable si justifié
+      let rowClasses = `flex items-center space-x-3 p-3 ${colorClass} rounded-lg border-l-4`;
+      let rowAttributes = `data-key="${alertKey}"`;
       let justificationButton = '';
+      
       if (alert.needsJustification) {
         if (alert.isJustified) {
-          // 🆕 Bouton pour arrêt déjà justifié (disabled, vert)
+          // ✨ Arrêt justifié → Ligne entière cliquable pour voir les détails
+          rowClasses += ' view-justification-details-row cursor-pointer hover:bg-gray-50 transition-colors duration-200';
+          rowAttributes += ` data-hour="${alert.hour}" data-team="${alert.team}"`;
+          
+          // Afficher un texte/icône au lieu d'un bouton
           justificationButton = `
-            <button 
-              disabled
-              class="justify-alert-button ml-auto px-3 py-1 bg-green-500 opacity-75 cursor-not-allowed text-white text-xs rounded-md font-medium flex items-center gap-1"
-              title="Arrêt déjà justifié">
+            <div class="ml-auto px-3 py-1 bg-green-500 text-white text-xs rounded-md font-medium flex items-center gap-1">
               <i class="fas fa-check-circle"></i>
-              Justifié
-            </button>
+              <span>Justifié (Voir détails)</span>
+              <i class="fas fa-chevron-right ml-1 text-xs"></i>
+            </div>
           `;
         } else {
-          // Bouton normal pour arrêt non justifié (bleu, cliquable)
+          // ❌ Arrêt non justifié → Bouton normal, ligne non cliquable
           justificationButton = `
             <button 
               onclick="dashboard.openDowntimeJustificationFromAlert('${alert.hour}', ${alert.team}, ${alert.downtime})"
@@ -6095,7 +6277,7 @@ class ProductionDashboard {
       }
       
       return `
-        <div class="flex items-center space-x-3 p-3 ${colorClass} rounded-lg border-l-4" data-key="${alertKey}">
+        <div class="${rowClasses}" ${rowAttributes}>
           <i class="${alert.icon}"></i>
           <span class="font-medium flex-1">${alert.message}</span>
           ${justificationButton}
