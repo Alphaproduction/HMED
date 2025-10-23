@@ -10266,11 +10266,40 @@ class ProductionDashboard {
     this.currentDiagnosticTeam = justification.team;
     this.currentJustification = justification; // Stocker la justification
     
+    // 🔧 ADAPTER FORMAT JUSTIFICATIONS MULTIPLES
+    // Le système multi-downtime envoie: {justifications: [{equipment, cause, duration}]}
+    // L'IA attend: {category, cause}
+    let aiContext = justification;
+    
+    if (justification.justifications && Array.isArray(justification.justifications) && justification.justifications.length > 0) {
+      // Utiliser la PREMIÈRE justification (ou celle avec la plus longue durée)
+      const mainJustification = justification.justifications.reduce((prev, current) => 
+        (current.duration > prev.duration) ? current : prev
+      );
+      
+      console.log('🔄 Adaptation format justifications multiples:', {
+        original: justification.justifications,
+        mainJustification: mainJustification
+      });
+      
+      // Créer contexte IA avec format attendu
+      aiContext = {
+        ...justification,
+        category: mainJustification.equipment,  // equipment → category
+        cause: mainJustification.cause,         // cause reste cause
+        downtime: justification.downtime || mainJustification.duration
+      };
+      
+      console.log('✅ Contexte IA adapté:', aiContext);
+    } else {
+      console.warn('⚠️ Format justification ancien ou invalide, utilisation directe');
+    }
+    
     // Générer des solutions spécialisées selon la cause
-    const solutions = this.generateSolutionsByCategory(justification);
+    const solutions = this.generateSolutionsByCategory(aiContext);
     
     // Ouvrir le modal IA avec les solutions pré-générées
-    this.showAIModalWithSolutions(justification, solutions);
+    this.showAIModalWithSolutions(aiContext, solutions);
   }
 
   // 🤖 GÉNÉRATION DE SOLUTIONS SPÉCIALISÉES PAR CATÉGORIE D'ÉQUIPEMENT

@@ -1291,10 +1291,33 @@ class CosmeticAIChat {
       chatList.innerHTML = '';
     }
     
-    // Construire le message automatique basé sur la justification
-    const category = justification.category || 'équipement';
-    const cause = justification.cause || 'problème technique';
-    const downtime = justification.downtime || 0;
+    // 🔧 ADAPTER FORMAT JUSTIFICATIONS MULTIPLES
+    // Le système multi-downtime envoie: {justifications: [{equipment, cause, duration}]}
+    // L'IA chat attend: {category, cause, downtime}
+    let category = justification.category || 'équipement';
+    let cause = justification.cause || 'problème technique';
+    let downtime = justification.downtime || 0;
+    
+    if (justification.justifications && Array.isArray(justification.justifications) && justification.justifications.length > 0) {
+      // Utiliser la PREMIÈRE justification (ou celle avec la plus longue durée)
+      const mainJustification = justification.justifications.reduce((prev, current) => 
+        (current.duration > prev.duration) ? current : prev
+      );
+      
+      console.log('🔄 Adaptation format justifications multiples pour chat IA:', {
+        original: justification.justifications,
+        mainJustification: mainJustification
+      });
+      
+      // Adapter au format attendu
+      category = mainJustification.equipment || 'équipement';  // equipment → category
+      cause = mainJustification.cause || 'problème technique';
+      downtime = justification.downtime || mainJustification.duration || 0;
+      
+      console.log('✅ Contexte chat IA adapté:', { category, cause, downtime });
+    } else {
+      console.warn('⚠️ Format justification ancien ou invalide, utilisation directe');
+    }
     
     // 🆕 PRIORITÉ: Chercher solution enrichie dans la base de données
     let enrichedSolution = null;
