@@ -115,12 +115,35 @@ class CosmeticAIChat {
   }
 
   addAIMessage(response) {
+    console.log('🔍 DEBUG addAIMessage: Type de réponse reçue:', typeof response);
+    console.log('🔍 DEBUG addAIMessage: Est une string?', typeof response === 'string');
+    console.log('🔍 DEBUG addAIMessage: Preview:', typeof response === 'string' ? response.substring(0, 100) : JSON.stringify(response).substring(0, 100));
+    
     const chatList = document.getElementById('chatMessagesList');
-    if (!chatList) return;
+    if (!chatList) {
+      console.error('❌ DEBUG addAIMessage: chatMessagesList non trouvé !');
+      return;
+    }
 
     const messageDiv = document.createElement('div');
     messageDiv.className = 'flex justify-start';
     
+    // 🆕 Si c'est du HTML brut (string), l'utiliser directement
+    if (typeof response === 'string') {
+      console.log('✅ DEBUG addAIMessage: HTML brut détecté - injection directe');
+      messageDiv.innerHTML = `
+        <div class="bg-gray-50 px-4 py-3 rounded-lg max-w-[85%] w-full">
+          ${response}
+          <div class="text-xs opacity-75 mt-2 text-right">${new Date().toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}</div>
+        </div>
+      `;
+      chatList.appendChild(messageDiv);
+      this.scrollToBottom();
+      console.log('✅ DEBUG addAIMessage: Message HTML ajouté au DOM');
+      return;
+    }
+    
+    // Sinon, utiliser l'ancien format objet
     let iconClass = 'fa-robot';
     let bgColor = 'bg-gray-100';
     let textColor = 'text-gray-800';
@@ -1319,9 +1342,14 @@ class CosmeticAIChat {
     
     // 🚨 TOUJOURS FOURNIR UNE SOLUTION - Jamais de message vide
     console.log('⚠️ Solution enrichie non trouvée - utilisation solution générique structurée');
+    console.log('🔍 DEBUG: window.formatAISolution exists?', typeof window.formatAISolution);
+    console.log('🔍 DEBUG: window.aiSolutionsDatabase exists?', typeof window.aiSolutionsDatabase);
+    
     this.showTypingIndicator();
     setTimeout(() => {
       this.removeTypingIndicator();
+      
+      console.log('🔍 DEBUG: Début construction réponse générique');
       
       // Générer réponse avec solution générique MAIS STRUCTURÉE
       let response = `<div class="enriched-ai-response">`;
@@ -1337,10 +1365,17 @@ class CosmeticAIChat {
       response += `<p class="mt-2 text-orange-600"><em>💡 Cette cause n'est pas encore documentée dans la base enrichie. Solution générique appliquée.</em></p>`;
       response += `</div></div>`;
       
+      console.log('🔍 DEBUG: En-tête créé, longueur actuelle:', response.length);
+      
       // 🚨 TOUJOURS appeler formatAISolution avec null pour obtenir solution générique
       if (typeof window.formatAISolution === 'function') {
-        response += window.formatAISolution(null, cause);
+        console.log('🔍 DEBUG: Appel formatAISolution avec null');
+        const generatedHTML = window.formatAISolution(null, cause);
+        console.log('🔍 DEBUG: HTML généré, longueur:', generatedHTML ? generatedHTML.length : 0);
+        console.log('🔍 DEBUG: Preview (200 premiers chars):', generatedHTML ? generatedHTML.substring(0, 200) : 'NULL');
+        response += generatedHTML;
       } else {
+        console.error('❌ DEBUG: window.formatAISolution NON TROUVÉ - Utilisation fallback ultime');
         // Fallback ultime si fonction non chargée
         response += `
           <div class="bg-red-50 border border-red-300 p-4 rounded-lg">
@@ -1358,7 +1393,12 @@ class CosmeticAIChat {
       
       response += `</div>`;
       
+      console.log('🔍 DEBUG: Réponse finale construite, longueur totale:', response.length);
+      console.log('🔍 DEBUG: Appel addAIMessage avec réponse');
+      
       this.addAIMessage(response);
+      
+      console.log('✅ DEBUG: addAIMessage appelé avec succès');
     }, 800);
   }
   

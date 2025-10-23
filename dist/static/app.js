@@ -10763,6 +10763,8 @@ class ProductionDashboard {
     // Appeler le Chat IA Expert avec le contexte
     if (window.cosmeticAIChat) {
       window.cosmeticAIChat.openWithDowntimeContext(justification);
+    } else {
+      console.error('❌ Chat IA non disponible');
     }
     
     // Ouvrir le modal du chat
@@ -10771,6 +10773,10 @@ class ProductionDashboard {
       modal.classList.remove('hidden');
     }
 
+    // ✅ RETURN ICI - Le nouveau système gère tout
+    return;
+
+    // ⚠️ CODE MORT CI-DESSOUS (ancien système, conservé pour référence)
     // Créer le contenu spécialisé avec timer et solutions
     content.innerHTML = `
       <div class="ai-solutions-header">
