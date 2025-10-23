@@ -600,6 +600,156 @@ class ProductionDashboard {
         }
       }
     });
+    
+    // 🆕 DÉLÉGATION D'ÉVÉNEMENTS: AUTO-COPIE ET CALCULS TEMPS RÉEL
+    document.addEventListener('input', (e) => {
+      const target = e.target;
+      
+      // Vérifier que c'est un input dans le tableau de production
+      if (!target.matches('input[data-field]')) return;
+      
+      const row = target.closest('tr');
+      if (!row) return;
+      
+      const field = target.dataset.field;
+      
+      console.log(`⚡ [DÉLÉGATION] Input détecté: ${field} = ${target.value}`);
+      
+      // 📋 SCÉNARIO 1: L'utilisateur modifie "Qté Produite"
+      if (field === 'quantity_produced') {
+        console.log(`📋 [AUTO-COPIE] Début: Qté Produite = ${target.value}`);
+        
+        // Trouver l'input "Qté Conforme" dans la même ligne
+        const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+        
+        if (compliantInput) {
+          // ✅ COPIE INSTANTANÉE
+          compliantInput.value = target.value;
+          console.log(`✅ [AUTO-COPIE] Qté Produite (${target.value}) → Qté Conforme (${compliantInput.value})`);
+        } else {
+          console.error(`❌ [AUTO-COPIE] Input "quantity_compliant" introuvable dans la ligne`);
+        }
+        
+        // ⚡ CALCULS IMMÉDIATS
+        console.log(`🔄 [AUTO-COPIE] Appel updateRowCalculations...`);
+        this.handleProduiteChange(row, target, compliantInput);
+      }
+      
+      // 📋 SCÉNARIO 2: L'utilisateur modifie "Qté Conforme"
+      if (field === 'quantity_compliant') {
+        console.log(`📋 [CONFORME] Modification: Qté Conforme = ${target.value}`);
+        
+        const producedInput = row.querySelector('[data-field="quantity_produced"]');
+        
+        // ⚡ CALCULS IMMÉDIATS
+        console.log(`🔄 [CONFORME] Appel handleConformeChange...`);
+        this.handleConformeChange(row, producedInput, target);
+      }
+      
+      // 📊 MISE À JOUR GLOBALE DES TOTAUX
+      console.log(`📊 [DÉLÉGATION] Appel updateGlobalTableStatistics...`);
+      this.updateGlobalTableStatistics();
+    });
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Produite"
+  handleProduiteChange(row, producedInput, compliantInput) {
+    if (!row || !producedInput) return;
+    
+    const produced = parseInt(producedInput.value) || 0;
+    const compliant = compliantInput ? parseInt(compliantInput.value) || 0 : 0;
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
+    
+    console.log(`🔄 [handleProduiteChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
+    
+    // ⚡ Mise à jour complète de la ligne (calcule rebuts + arrêts + affichage)
+    this.updateRowCalculations(row);
+    
+    // ⚡ Mise à jour des indicateurs visuels
+    this.showSaveIndicator(row, 'modified');
+    this.updateRowPerformance(row);
+    this.updateDynamicHourCell(row, hour);
+    
+    // ⚡ Mise à jour des outils dashboard
+    this.updateAllDashboardTools();
+    this.scheduleChartUpdate('input_event', 'high');
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Conforme"
+  handleConformeChange(row, producedInput, compliantInput) {
+    if (!row || !compliantInput) return;
+    
+    const produced = producedInput ? parseInt(producedInput.value) || 0 : 0;
+    const compliant = parseInt(compliantInput.value) || 0;
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
+    
+    console.log(`🔄 [handleConformeChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
+    
+    // ⚡ Mise à jour complète de la ligne (recalcule rebuts, garde les arrêts)
+    this.updateRowCalculations(row);
+    
+    // ⚡ Mise à jour des indicateurs visuels
+    this.showSaveIndicator(row, 'modified');
+    this.updateRowPerformance(row);
+    this.updateDynamicHourCell(row, hour);
+    
+    // ⚡ Mise à jour des outils dashboard
+    this.updateAllDashboardTools();
+    this.scheduleChartUpdate('input_event', 'high');
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Mise à jour des totaux globaux
+  updateGlobalTableStatistics() {
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ [updateGlobalTableStatistics] Aucun tableau actif trouvé');
+      return;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr[data-hour]');
+    
+    let totalProduced = 0;
+    let totalCompliant = 0;
+    let totalRejects = 0;
+    let totalDowntime = 0;
+    
+    console.log(`📊 [updateGlobalTableStatistics] Calcul depuis ${rows.length} lignes...`);
+    
+    rows.forEach(row => {
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const hour = row.dataset.hour;
+      
+      if (producedInput && compliantInput) {
+        const produced = parseInt(producedInput.value) || 0;
+        const compliant = parseInt(compliantInput.value) || 0;
+        
+        totalProduced += produced;
+        totalCompliant += compliant;
+        totalDowntime += this.calculateDowntime(produced, hour);
+        
+        console.log(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}`);
+      }
+    });
+    
+    totalRejects = totalProduced - totalCompliant;
+    
+    console.log(`📊 [updateGlobalTableStatistics] TOTAUX: Produite=${totalProduced}, Conforme=${totalCompliant}, Rebuts=${totalRejects}, Arrêts=${totalDowntime}`);
+    
+    // Mise à jour des éléments HTML
+    const statProducts = document.getElementById('tableStatProducts');
+    const statConformes = document.getElementById('tableStatConformes');
+    const statRebuts = document.getElementById('tableStatRebuts');
+    const statDowntime = document.getElementById('tableStatDowntime');
+    
+    if (statProducts) statProducts.textContent = totalProduced;
+    if (statConformes) statConformes.textContent = totalCompliant;
+    if (statRebuts) statRebuts.textContent = totalRejects;
+    if (statDowntime) statDowntime.textContent = Math.round(totalDowntime);
+    
+    console.log(`✅ [updateGlobalTableStatistics] Affichage mis à jour`);
   }
   
   // 💾 NOUVEAU: Sauvegarde automatique ULTRA-ROBUSTE avant fermeture/actualisation
@@ -3368,42 +3518,27 @@ class ProductionDashboard {
   addRowEventListeners(row) {
     const inputs = row.querySelectorAll('input');
     
-    // 🆕 AUTO-COPIE: Qté Produite → Qté Conforme (PRIORITÉ ABSOLUE)
-    const producedInput = row.querySelector('[data-field="quantity_produced"]');
-    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-    
-    if (producedInput && compliantInput) {
-      producedInput.addEventListener('input', (e) => {
-        // ✅ COPIE INSTANTANÉE de la valeur
-        compliantInput.value = e.target.value;
-        console.log(`📋 [AUTO-COPIE] Qté Produite (${e.target.value}) → Qté Conforme (${compliantInput.value})`);
-        
-        // ⚡ DÉCLENCHER l'événement input sur compliantInput pour activer les calculs
-        compliantInput.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-    }
+    // ℹ️ NOTE: L'auto-copie Qté Produite → Qté Conforme + calculs sont gérés par setupEventDelegation()
+    // via délégation d'événements au niveau du document (ligne ~570)
     
     inputs.forEach(input => {
-      // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS
+      // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS (pour les autres champs comme commentaires)
       input.addEventListener('input', (e) => {
-        // 1️⃣ Calculs de ligne (immédiat)
-        this.updateRowCalculations(row);
-        this.updateKPIsFromTable();
-        this.showSaveIndicator(row, 'modified');
+        // Skip si quantity_produced ou quantity_compliant (déjà géré par délégation)
+        if (input.dataset.field === 'quantity_produced' || input.dataset.field === 'quantity_compliant') {
+          return; // La délégation s'en occupe
+        }
         
-        // 2️⃣ Performance visuelle (immédiat)
+        // Pour les autres champs (commentaires, etc.)
+        this.showSaveIndicator(row, 'modified');
         this.updateRowPerformance(row);
         
-        // 3️⃣ Case horaire dynamique (immédiat)
         const hour = row.dataset.hour;
         if (hour) {
           this.updateDynamicHourCell(row, hour);
         }
         
-        // 4️⃣ NOUVEAU: Mise à jour INSTANTANÉE de tous les outils
         this.updateAllDashboardTools();
-        
-        // 5️⃣ ÉVOLUTION DE PRODUCTION: Mise à jour STABILISÉE (anti-oscillation)
         this.scheduleChartUpdate('input_event', 'high');
       });
       
