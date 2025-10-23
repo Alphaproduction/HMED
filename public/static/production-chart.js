@@ -515,4 +515,56 @@ if (document.readyState === 'loading') {
 // Exporter pour accès global
 window.ProductionChart = ProductionChart;
 
-console.log('✅ Module production-chart.js chargé');
+// ================================================================
+// 🆕 FONCTION GLOBALE: MISE À JOUR OBJECTIF DU GRAPHIQUE
+// ================================================================
+
+/**
+ * Met à jour UNIQUEMENT le dataset 'Objectif' (index 2) du graphique.
+ * @param {number|string} newObjectiveValue La nouvelle valeur de l'objectif horaire.
+ */
+function updateChartObjectiveDataset(newObjectiveValue) {
+  console.log(`📈 [Chart] Tentative MAJ Objectif Graphique -> ${newObjectiveValue}`);
+
+  // Vérifier si l'instance globale du graphique est prête
+  if (!window.productionChart) {
+    console.warn("📈 [Chart] Instance ProductionChart (window.productionChart) non prête.");
+    return; 
+  }
+
+  // Accéder à l'instance Chart.js via window.productionChart.chart
+  const chartInstance = window.productionChart.chart;
+  
+  if (!chartInstance) {
+    console.warn("📈 [Chart] Instance Chart.js (window.productionChart.chart) non prête.");
+    return;
+  }
+
+  const objectiveDatasetIndex = 2; // L'index du dataset 'Objectif Théorique'
+
+  if (chartInstance.data && chartInstance.data.datasets && chartInstance.data.datasets[objectiveDatasetIndex]) {
+    try {
+      const numericValue = parseFloat(newObjectiveValue) || 2400;
+
+      // Créer le nouveau tableau de données (ligne droite)
+      const newObjectiveData = Array(chartInstance.data.labels.length).fill(numericValue);
+
+      // Mettre à jour les données
+      chartInstance.data.datasets[objectiveDatasetIndex].data = newObjectiveData;
+
+      // Redessiner sans animation
+      chartInstance.update('none'); 
+
+      console.log(`✅ [Chart] Dataset Objectif mis à jour : ${numericValue}`);
+    } catch (error) {
+      console.error('📈 [Chart] Erreur MAJ dataset Objectif :', error);
+    }
+  } else {
+    console.warn(`📈 [Chart] Dataset Objectif (index ${objectiveDatasetIndex}) non trouvé.`);
+  }
+}
+
+// Rendre la fonction accessible globalement
+window.updateChartObjectiveDataset = updateChartObjectiveDataset;
+
+console.log('✅ Module production-chart.js chargé (avec updateChartObjectiveDataset).');
