@@ -972,9 +972,41 @@ window.getAISolution = function(cause) {
  * @param {object} solution - Solution trouvée
  * @returns {string} HTML formaté
  */
-window.formatAISolution = function(solution) {
+window.formatAISolution = function(solution, cause = "problème technique") {
+  // 🚨 JAMAIS DE MESSAGE GÉNÉRIQUE - TOUJOURS FOURNIR UNE SOLUTION
   if (!solution) {
-    return `<p class="text-gray-600">⚠️ Aucune solution spécifique disponible pour cette cause. Contactez la Maintenance (Poste 2345).</p>`;
+    // Créer une solution générique professionnelle structurée
+    solution = {
+      category: "general",
+      operatorActions: [
+        "✅ Appuyer sur ARRÊT D'URGENCE si danger immédiat",
+        "✅ Vérifier bouton d'arrêt d'urgence relâché (tourner pour débloquer)",
+        "✅ Contrôler alimentation électrique (disjoncteurs, voyants)",
+        "✅ Vérifier pression air comprimé (manomètre > 6 bars)",
+        "✅ Inspecter visuellement : fuites, blocages, pièces cassées",
+        "✅ Noter code d'erreur affiché (si présent sur écran)",
+        "✅ Prendre photo du problème avec téléphone"
+      ],
+      maintenanceLevel1: [
+        "🔧 Tenter RESET système (bouton RESET sur pupitre)",
+        "🔧 Réarmer protections électriques (disjoncteurs)",
+        "🔧 Vérifier absence de bourrage mécanique",
+        "🔧 Contrôler capteurs de sécurité (nettoyage)",
+        "🔧 Tester en mode MANUEL lent",
+        "🔧 Consulter historique alarmes (si disponible)"
+      ],
+      warnings: [
+        "⚠️ Ne JAMAIS forcer un mécanisme bloqué",
+        "⚠️ Ne JAMAIS réarmer protection > 2 fois (risque incendie)",
+        "⚠️ Si odeur de brûlé : STOPPER + Appel urgence",
+        "⚠️ Respecter procédure BPF pour toute intervention"
+      ],
+      escalation: "📞 Si problème persiste après 10 minutes: MAINTENANCE (Poste 2345) - Préciser équipement, symptôme, actions tentées",
+      estimatedTime: "10-15 minutes",
+      priority: "medium"
+    };
+    
+    console.warn(`⚠️ Solution générique utilisée pour cause non documentée: "${cause}"`);
   }
   
   let html = `<div class="ai-solution-complete">`;
@@ -1040,7 +1072,7 @@ window.formatAISolution = function(solution) {
   
   // Temps estimé + Priorité
   html += `
-    <div class="flex gap-4 text-sm">
+    <div class="flex gap-4 text-sm mb-6">
       <div class="flex items-center gap-2 text-gray-600">
         <i class="fas fa-clock"></i>
         <span><strong>Temps estimé:</strong> ${solution.estimatedTime}</span>
@@ -1056,6 +1088,38 @@ window.formatAISolution = function(solution) {
           }">${solution.priority.toUpperCase()}</span>
         </span>
       </div>
+    </div>
+  `;
+  
+  // 📋 SECTION BPF - TRAÇABILITÉ OBLIGATOIRE (TOUJOURS AFFICHÉE)
+  html += `
+    <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-6">
+      <h4 class="text-md font-bold text-blue-800 mb-3 flex items-center gap-2">
+        <i class="fas fa-clipboard-check"></i>
+        📋 BPF - Traçabilité Obligatoire
+      </h4>
+      <ul class="space-y-2 text-blue-900 text-sm">
+        <li class="flex items-start gap-2">
+          <span class="text-blue-600 font-bold">✓</span>
+          <span><strong>Enregistrer l'heure de l'arrêt</strong> (début et fin d'intervention)</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-blue-600 font-bold">✓</span>
+          <span><strong>Noter la cause identifiée</strong> dans le cahier de production</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-blue-600 font-bold">✓</span>
+          <span><strong>Documenter les actions correctives</strong> effectuées</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-blue-600 font-bold">✓</span>
+          <span><strong>Signer la fiche d'intervention</strong> (nom + date + heure)</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-blue-600 font-bold">✓</span>
+          <span><strong>Informer le responsable</strong> si intervention > 15 minutes</span>
+        </li>
+      </ul>
     </div>
   `;
   

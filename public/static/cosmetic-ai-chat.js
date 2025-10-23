@@ -1304,9 +1304,9 @@ class CosmeticAIChat {
         response += `<p><strong>Impact estimé:</strong> ~${Math.round(downtime * 40)} unités perdues</p>`;
         response += `</div></div>`;
         
-        // Utiliser la fonction de formatage enrichie
+        // Utiliser la fonction de formatage enrichie (passer cause pour logs)
         if (typeof window.formatAISolution === 'function') {
-          response += window.formatAISolution(enrichedSolution);
+          response += window.formatAISolution(enrichedSolution, cause);
         }
         
         response += `</div>`;
@@ -1317,15 +1317,49 @@ class CosmeticAIChat {
       return; // Ne pas utiliser l'ancien système
     }
     
-    // FALLBACK: Si pas de solution enrichie, utiliser l'ancien système
-    console.log('⚠️ Solution enrichie non trouvée - utilisation système par défaut');
-    const autoMessage = `problème machine ${category.toLowerCase()} arrêt ${cause.toLowerCase()} ne fonctionne pas`;
-    
-    // Traiter immédiatement avec le contexte enrichi
-    this.currentContext = justification;
-    
-    // Forcer l'analyse avec intent production_problem
-    this.processMessageWithForceIntent(autoMessage, 'production_problem');
+    // 🚨 TOUJOURS FOURNIR UNE SOLUTION - Jamais de message vide
+    console.log('⚠️ Solution enrichie non trouvée - utilisation solution générique structurée');
+    this.showTypingIndicator();
+    setTimeout(() => {
+      this.removeTypingIndicator();
+      
+      // Générer réponse avec solution générique MAIS STRUCTURÉE
+      let response = `<div class="enriched-ai-response">`;
+      response += `<div class="bg-orange-50 border-l-4 border-orange-500 p-4 mb-4">`;
+      response += `<h3 class="text-lg font-bold text-orange-800 mb-2 flex items-center gap-2">`;
+      response += `<i class="fas fa-tools"></i> Solution de Dépannage Générale`;
+      response += `</h3>`;
+      response += `<div class="text-sm text-orange-700">`;
+      response += `<p><strong>Équipement:</strong> ${category}</p>`;
+      response += `<p><strong>Cause:</strong> ${cause}</p>`;
+      response += `<p><strong>Durée arrêt:</strong> ${downtime} minutes</p>`;
+      response += `<p><strong>Impact estimé:</strong> ~${Math.round(downtime * 40)} unités perdues</p>`;
+      response += `<p class="mt-2 text-orange-600"><em>💡 Cette cause n'est pas encore documentée dans la base enrichie. Solution générique appliquée.</em></p>`;
+      response += `</div></div>`;
+      
+      // 🚨 TOUJOURS appeler formatAISolution avec null pour obtenir solution générique
+      if (typeof window.formatAISolution === 'function') {
+        response += window.formatAISolution(null, cause);
+      } else {
+        // Fallback ultime si fonction non chargée
+        response += `
+          <div class="bg-red-50 border border-red-300 p-4 rounded-lg">
+            <p class="text-red-800 font-semibold">⚠️ Module solutions IA non chargé.</p>
+            <p class="text-red-700 mt-2">Actions immédiates recommandées:</p>
+            <ol class="list-decimal ml-6 mt-2 text-red-700">
+              <li>Appuyer sur ARRÊT D'URGENCE si danger</li>
+              <li>Vérifier alimentation électrique/pneumatique</li>
+              <li>Inspecter visuellement</li>
+              <li>Appeler MAINTENANCE: Poste 2345</li>
+            </ol>
+          </div>
+        `;
+      }
+      
+      response += `</div>`;
+      
+      this.addAIMessage(response);
+    }, 800);
   }
   
   // Méthode pour forcer un intent spécifique
