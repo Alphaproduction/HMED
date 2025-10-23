@@ -4667,7 +4667,10 @@ class ProductionDashboard {
       const isBreakTime = hourNum === 12 || hourNum === 10 || hourNum === 15;
       
       // Calculs directs sans appel de fonction
-      const theoreticalTarget = this.theoreticalHourlyTarget; // Objectif horaire dynamique
+      // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
+      const theoreticalTarget = this.getCurrentHourlyTarget(); // Objectif horaire ACTUEL depuis input
+      console.log(`📊 [Rapport AIC] Utilisation de l'objectif actuel : ${theoreticalTarget}`);
+      // ⬆️ FIN CORRECTION
       const efficiency = produced > 0 ? (produced / theoreticalTarget * 100) : 0;
       let performance = 'poor';
       if (efficiency >= 90) performance = 'excellent';
@@ -4781,7 +4784,10 @@ class ProductionDashboard {
     const averageDowntime = productionData.length > 0 ? (totalDowntime / productionData.length) : 0;
     
     // Efficacité théorique (40 produits/min * 60 min/heure)
-    const theoreticalHourlyTarget = this.theoreticalHourlyTarget; // Objectif horaire dynamique
+    // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
+    const theoreticalHourlyTarget = this.getCurrentHourlyTarget(); // Objectif horaire ACTUEL depuis input
+    console.log(`📊 [Rapport AIC - KPIs] Utilisation de l'objectif actuel : ${theoreticalHourlyTarget}`);
+    // ⬆️ FIN CORRECTION
     const theoreticalTotal = productionData.filter(d => !d.isBreakTime).length * theoreticalHourlyTarget;
     const globalEfficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
     
@@ -5450,7 +5456,10 @@ class ProductionDashboard {
     // 💰 ANALYSE ÉCONOMIQUE ET ROI
     const productionValue = data.kpis.totalProduced * 2.5; // Estimation 2.5€ par produit cosmétique
     const lossFromRejects = data.kpis.totalRejected * 2.5;
-    const lossFromDowntime = (totalDowntime / 60) * this.theoreticalHourlyTarget * 2.5; // Perte théorique
+    // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
+    const lossFromDowntime = (totalDowntime / 60) * this.getCurrentHourlyTarget() * 2.5; // Perte théorique
+    console.log(`📊 [Rapport AIC - Économique] Utilisation de l'objectif actuel : ${this.getCurrentHourlyTarget()}`);
+    // ⬆️ FIN CORRECTION
     
     suggestions.push(`
       <div class="bg-white p-4 rounded-lg shadow border-l-4 border-purple-500">
