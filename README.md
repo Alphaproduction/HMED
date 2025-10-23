@@ -298,6 +298,29 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 
 ## 📝 Changelog
 
+### Version 1.3.3 (23 Octobre 2025) - 🔧 **IA REÇOIT CAUSES DÉTAILLÉES - SOLUTIONS PRÉCISES**
+- ✅ **CRITIQUE: IA reçoit maintenant causes spécifiques au lieu de "équipement: problème technique"**
+  - **Problème résolu** : IA affichait solution générique car recevait cause vague
+  - **Cause racine** : Système multi-downtime envoie `{justifications: [{equipment, cause, duration}]}` mais IA attend `{category, cause}`
+  - **Solution** : Adaptation automatique du format dans les 2 systèmes (ancien + nouveau)
+  - **Résultat** : IA reçoit "Remplissage: Buses remplissage bouchées" au lieu de "équipement: problème technique"
+- ✅ **Logique d'adaptation intelligente**
+  - Extraction justification principale (durée la plus longue)
+  - Mapping `equipment` → `category`, préservation `cause`
+  - Fallback sur premier élément si durées égales
+  - Logs détaillés pour traçabilité
+- ✅ **Impact direct sur précision**
+  - Solutions enrichies (50+) matchent correctement les causes documentées
+  - Solution générique uniquement pour causes vraiment non documentées
+  - Opérateurs reçoivent actions spécifiques à leur problème exact
+- ✅ **Compatibilité double système**
+  - Ancien système (app.js `openAIWithCauseContext`) adapté
+  - Nouveau système (cosmetic-ai-chat.js `openWithDowntimeContext`) adapté
+  - Rétrocompatibilité avec ancien format maintenue
+- ✅ **Fichiers modifiés**
+  - `public/static/app.js` (lignes 10260-10287)
+  - `public/static/cosmetic-ai-chat.js` (lignes 1284-1314)
+
 ### Version 1.3.2 (23 Octobre 2025) - 🐛 **CORRECTION BUG BRAIN BUTTON - AFFICHAGE SOLUTION GARANTI**
 - ✅ **CRITIQUE: Correction erreur JavaScript "content is not defined"**
   - **Problème résolu** : Bouton cerveau 🧠 ouvrait modale vide avec erreur JS (ligne app.js:10775)
