@@ -98,7 +98,7 @@ class EmptyFieldsFixer {
           ${window.dashboard.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
         </td>
         <td class="text-center">
-          <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? '1200' : '2400'}</span>
+          <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round((window.dashboard?.getCurrentHourlyTarget() || 2400) / 2) : (window.dashboard?.getCurrentHourlyTarget() || 2400)}</span>
         </td>
         <td>
           <input type="text" 

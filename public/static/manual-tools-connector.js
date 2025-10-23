@@ -107,7 +107,10 @@ class ManualToolsConnector {
         // Calculs dérivés
         if (data.totalProduction > 0) {
           data.conformityRate = Math.round((data.totalConformes / data.totalProduction * 100) * 10) / 10;
-          data.efficiency = Math.round(Math.min(100, (data.totalProduction / 2400 * 100)) * 10) / 10;
+          // ⬇️ CORRECTION BUG - Utiliser objectif horaire actuel
+          const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
+          data.efficiency = Math.round(Math.min(100, (data.totalProduction / currentTarget * 100)) * 10) / 10;
+          // ⬆️ FIN CORRECTION
         }
       }
       
@@ -264,7 +267,7 @@ class ManualToolsConnector {
   // 💾 SAUVEGARDE DES OBJECTIFS
   saveTargets() {
     const targets = {
-      hourlyTarget: document.getElementById('hourlyTarget')?.value || 2400,
+      hourlyTarget: window.dashboard?.getCurrentHourlyTarget() || 2400,
       conformityTarget: document.getElementById('conformityTarget')?.value || 98,
       maxDowntime: document.getElementById('maxDowntime')?.value || 10,
       savedAt: new Date().toISOString()

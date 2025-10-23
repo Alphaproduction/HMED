@@ -345,14 +345,18 @@ class ProductionChart {
         const compliant = parseInt(compliantInput.value) || 0;
         const downtime = this.calculateDowntime(produced, hour);
         
+        // ⬇️ CORRECTION BUG - Utiliser objectif horaire actuel
+        const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
+        // ⬆️ FIN CORRECTION
+        
         // Calcul TRS
         const availability = Math.max(0, (60 - downtime) / 60 * 100);
-        const performance = produced > 0 ? (produced / 2400) * 100 : 0;
+        const performance = produced > 0 ? (produced / currentTarget) * 100 : 0;
         const quality = produced > 0 ? (compliant / produced) * 100 : 100;
         const trs = (availability * performance * quality) / 10000;
         
         // Calcul TRG
-        const globalPerformance = produced > 0 ? (produced / 2400) * 100 : 0;
+        const globalPerformance = produced > 0 ? (produced / currentTarget) * 100 : 0;
         const trg = (globalPerformance * quality) / 100;
         
         data.push({
@@ -394,7 +398,10 @@ class ProductionChart {
     const labels = data.map(d => d.hour);
     const producedData = data.map(d => d.produced);
     const compliantData = data.map(d => d.compliant);
-    const objectiveData = data.map(() => 2400);
+    // ⬇️ CORRECTION BUG - Utiliser objectif horaire actuel
+    const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
+    const objectiveData = data.map(() => currentTarget);
+    // ⬆️ FIN CORRECTION
     const downtimeData = data.map(d => d.downtime);
     const trsData = data.map(d => d.trs);
     const trgData = data.map(d => d.trg);

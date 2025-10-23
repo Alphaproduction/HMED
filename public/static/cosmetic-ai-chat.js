@@ -1129,7 +1129,9 @@ class CosmeticAIChat {
 
   calculateImpact(context) {
     // Calcul approximatif de l'impact
-    const objectifHoraire = 2400; // unités/heure
+    // ⬇️ CORRECTION BUG - Utiliser objectif horaire actuel
+    const objectifHoraire = window.dashboard?.getCurrentHourlyTarget() || 2400; // unités/heure
+    // ⬆️ FIN CORRECTION
     const unitesPerduesParMinute = objectifHoraire / 60;
     return Math.round(context.downtimeMinutes * unitesPerduesParMinute);
   }
