@@ -732,6 +732,20 @@
           </div>
         </div>
 
+        <!-- GRAPHIQUE ÉVOLUTION PRODUCTION + TRS/TRG -->
+        <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
+            <i class="fas fa-chart-line"></i> Évolution Production + TRS/TRG
+          </h2>
+          <div style="position: relative; height: 400px;">
+            <canvas id="reportProductionChart"></canvas>
+          </div>
+          <div style="margin-top: 16px; padding: 12px; background: #f3f4f6; border-radius: 8px; font-size: 13px; color: #6b7280;">
+            <i class="fas fa-info-circle" style="color: #3b82f6;"></i>
+            <strong>Légende:</strong> Production (quantité produite), Conformes (unités conformes), Objectif (objectif horaire), Arrêts (minutes d'arrêt), TRS (Taux Rendement Synthétique), TRG (Taux Rendement Global)
+          </div>
+        </div>
+
         ${window.showReworkInReport ? `
         <!-- SECTION REPRISE DÉTAILLÉE (DYNAMIQUE) -->
         <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; border: 2px solid #f59e0b;">
@@ -1009,6 +1023,210 @@ Ce rapport a été généré automatiquement.
   // PARTIE 10: OUVRIR RAPPORT
   // ====================================================================
 
+  /**
+   * 📊 Générer le graphique d'évolution dans le rapport AIC
+   */
+  ProductionDashboard.prototype.generateReportChart = function() {
+    console.log('📊 Génération graphique rapport AIC...');
+    
+    const canvas = document.getElementById('reportProductionChart');
+    if (!canvas) {
+      console.warn('⚠️ Canvas reportProductionChart non trouvé');
+      return;
+    }
+    
+    // Détruire graphique existant si présent
+    if (window.reportChart) {
+      window.reportChart.destroy();
+    }
+    
+    // Récupérer données du tableau
+    const productionData = this.getProductionDataForReport();
+    if (!productionData || productionData.length === 0) {
+      console.warn('⚠️ Aucune donnée pour le graphique');
+      return;
+    }
+    
+    // Préparer les données
+    const labels = productionData.map(d => d.hour);
+    const produced = productionData.map(d => d.quantityProduced);
+    const compliant = productionData.map(d => d.quantityCompliant);
+    const downtimes = productionData.map(d => d.downtime);
+    
+    // Calculer objectif horaire dynamique
+    const currentTarget = this.getCurrentHourlyTarget();
+    const objectives = productionData.map(d => {
+      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h';
+      return isBreak ? Math.round(currentTarget / 2) : currentTarget;
+    });
+    
+    // Calculer TRS et TRG pour chaque heure
+    const trsData = productionData.map(d => {
+      const availability = Math.max(0, (60 - d.downtime) / 60 * 100);
+      const target = d.hour === '12h-13h' || d.hour === '00h-01h' ? Math.round(currentTarget / 2) : currentTarget;
+      const performance = d.quantityProduced > 0 ? (d.quantityProduced / target) * 100 : 0;
+      const quality = d.quantityProduced > 0 ? (d.quantityCompliant / d.quantityProduced) * 100 : 100;
+      return Math.max(0, Math.min(100, (availability * performance * quality) / 10000));
+    });
+    
+    const trgData = productionData.map(d => {
+      const target = d.hour === '12h-13h' || d.hour === '00h-01h' ? Math.round(currentTarget / 2) : currentTarget;
+      const globalPerformance = d.quantityProduced > 0 ? (d.quantityProduced / target) * 100 : 0;
+      const quality = d.quantityProduced > 0 ? (d.quantityCompliant / d.quantityProduced) * 100 : 100;
+      return Math.max(0, Math.min(100, (globalPerformance * quality) / 100));
+    });
+    
+    // Créer graphique
+    const ctx = canvas.getContext('2d');
+    window.reportChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Production',
+            data: produced,
+            borderColor: 'rgb(59, 130, 246)',
+            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4,
+            yAxisID: 'y'
+          },
+          {
+            label: 'Conformes',
+            data: compliant,
+            borderColor: 'rgb(34, 197, 94)',
+            backgroundColor: 'rgba(34, 197, 94, 0.1)',
+            borderWidth: 2,
+            fill: false,
+            tension: 0.4,
+            yAxisID: 'y'
+          },
+          {
+            label: 'Objectif',
+            data: objectives,
+            borderColor: 'rgb(234, 88, 12)',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            fill: false,
+            pointRadius: 0,
+            yAxisID: 'y'
+          },
+          {
+            label: 'Arrêts (min)',
+            data: downtimes,
+            borderColor: 'rgb(249, 115, 22)',
+            backgroundColor: 'rgba(249, 115, 22, 0.2)',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4,
+            yAxisID: 'y1'
+          },
+          {
+            label: 'TRS (%)',
+            data: trsData,
+            borderColor: 'rgb(168, 85, 247)',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            fill: false,
+            tension: 0.4,
+            yAxisID: 'y2',
+            hidden: false
+          },
+          {
+            label: 'TRG (%)',
+            data: trgData,
+            borderColor: 'rgb(236, 72, 153)',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            borderDash: [3, 3],
+            fill: false,
+            tension: 0.4,
+            yAxisID: 'y2',
+            hidden: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        scales: {
+          y: {
+            type: 'linear',
+            display: true,
+            position: 'left',
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: 'Production (unités)',
+              font: { size: 14, weight: 'bold' }
+            }
+          },
+          y1: {
+            type: 'linear',
+            display: true,
+            position: 'right',
+            beginAtZero: true,
+            max: 60,
+            grid: { drawOnChartArea: false },
+            title: {
+              display: true,
+              text: 'Arrêts (min)',
+              font: { size: 12, weight: 'bold' },
+              color: 'rgb(249, 115, 22)'
+            }
+          },
+          y2: {
+            type: 'linear',
+            display: true,
+            position: 'right',
+            beginAtZero: true,
+            max: 100,
+            grid: { drawOnChartArea: false },
+            title: {
+              display: true,
+              text: 'TRS/TRG (%)',
+              font: { size: 12, weight: 'bold' },
+              color: 'rgb(168, 85, 247)'
+            }
+          },
+          x: {
+            title: {
+              display: true,
+              text: 'Heure de Production',
+              font: { size: 14, weight: 'bold' }
+            }
+          }
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: {
+              padding: 15,
+              font: { size: 12, weight: '500' },
+              usePointStyle: true
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(17, 24, 39, 0.95)',
+            titleFont: { size: 13, weight: 'bold' },
+            bodyFont: { size: 12 },
+            padding: 10,
+            cornerRadius: 6
+          }
+        }
+      }
+    });
+    
+    console.log('✅ Graphique rapport AIC généré avec 6 courbes');
+  };
+
   ProductionDashboard.prototype.generateAICReport = function() {
     console.log('📊 Génération rapport AIC dynamique...');
     
@@ -1025,6 +1243,12 @@ Ce rapport a été généré automatiquement.
     }
     
     document.getElementById('reportModal').classList.remove('hidden');
+    
+    // Générer graphique après affichage (attendre que le canvas soit dans le DOM)
+    setTimeout(() => {
+      this.generateReportChart();
+    }, 100);
+    
     console.log('✅ Rapport dynamique affiché');
   };
 
