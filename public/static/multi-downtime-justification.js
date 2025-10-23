@@ -735,6 +735,31 @@
         }
       }
       
+      // 🎯 MISE À JOUR DU BOUTON "JUSTIFIER" DANS LES ALERTES PRIORITAIRES
+      console.log(`✅ Justification pour ${this.currentDowntimeData.hour}_${this.currentDowntimeData.team} validée. Mise à jour de l'alerte...`);
+      try {
+        const alertKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+        const alertElement = document.querySelector(`#priorityAlertsContainer [data-key="${alertKey}"]`);
+        
+        if (alertElement) {
+          const justifyButton = alertElement.querySelector('button[title="Justifier cet arrêt"]');
+          if (justifyButton) {
+            // Changer l'apparence du bouton
+            justifyButton.innerHTML = '<i class="fas fa-check-circle"></i> Justifié';
+            justifyButton.disabled = true;
+            justifyButton.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+            justifyButton.classList.add('bg-green-500', 'opacity-75', 'cursor-not-allowed');
+            console.log(`✅ Bouton Justifier pour ${alertKey} mis à jour.`);
+          } else {
+            console.warn(`Bouton Justifier non trouvé dans l'alerte ${alertKey}`);
+          }
+        } else {
+          console.log(`Aucune alerte prioritaire affichée pour ${alertKey}`);
+        }
+      } catch (error) {
+        console.error("Erreur lors de la mise à jour du bouton d'alerte:", error);
+      }
+      
       // Déclencher sauvegarde KV
       if (window.kvSync && typeof window.kvSync.triggerAutoSave === 'function') {
         window.kvSync.triggerAutoSave();

@@ -5975,6 +5975,19 @@ class ProductionDashboard {
             icon: 'fas fa-exclamation-triangle',
             message: `Arrêt non justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
+            isJustified: false,  // 🆕 Indicateur pour le bouton
+            hour: hour,
+            team: parseInt(team),
+            downtime: Math.round(downtime)
+          });
+        } else {
+          // 🆕 Afficher l'alerte même si justifiée, mais avec indication visuelle
+          alerts.push({
+            type: 'success',
+            icon: 'fas fa-check-circle',
+            message: `Arrêt justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
+            needsJustification: true,  // Pour afficher le bouton
+            isJustified: true,  // 🆕 Indicateur pour le bouton
             hour: hour,
             team: parseInt(team),
             downtime: Math.round(downtime)
@@ -6061,19 +6074,39 @@ class ProductionDashboard {
                         alert.type === 'warning' ? 'bg-yellow-50 border-yellow-400 text-yellow-800' :
                         'bg-red-50 border-red-400 text-red-800';
       
+      // 🎯 Créer une clé unique pour identifier l'alerte
+      const alertKey = alert.hour && alert.team ? `${alert.hour}_${alert.team}` : '';
+      
       // Créer le bouton de justification si nécessaire
-      const justificationButton = alert.needsJustification ? `
-        <button 
-          onclick="dashboard.openDowntimeJustificationFromAlert('${alert.hour}', ${alert.team}, ${alert.downtime})"
-          class="ml-auto px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs rounded-md font-medium transition-colors duration-200 flex items-center gap-1"
-          title="Justifier cet arrêt">
-          <i class="fas fa-edit"></i>
-          Justifier
-        </button>
-      ` : '';
+      let justificationButton = '';
+      if (alert.needsJustification) {
+        if (alert.isJustified) {
+          // 🆕 Bouton pour arrêt déjà justifié (disabled, vert)
+          justificationButton = `
+            <button 
+              disabled
+              class="ml-auto px-3 py-1 bg-green-500 opacity-75 cursor-not-allowed text-white text-xs rounded-md font-medium flex items-center gap-1"
+              title="Arrêt déjà justifié">
+              <i class="fas fa-check-circle"></i>
+              Justifié
+            </button>
+          `;
+        } else {
+          // Bouton normal pour arrêt non justifié (bleu, cliquable)
+          justificationButton = `
+            <button 
+              onclick="dashboard.openDowntimeJustificationFromAlert('${alert.hour}', ${alert.team}, ${alert.downtime})"
+              class="ml-auto px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs rounded-md font-medium transition-colors duration-200 flex items-center gap-1"
+              title="Justifier cet arrêt">
+              <i class="fas fa-edit"></i>
+              Justifier
+            </button>
+          `;
+        }
+      }
       
       return `
-        <div class="flex items-center space-x-3 p-3 ${colorClass} rounded-lg border-l-4">
+        <div class="flex items-center space-x-3 p-3 ${colorClass} rounded-lg border-l-4" data-key="${alertKey}">
           <i class="${alert.icon}"></i>
           <span class="font-medium flex-1">${alert.message}</span>
           ${justificationButton}
