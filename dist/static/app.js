@@ -1818,6 +1818,38 @@ class ProductionDashboard {
     });
     
     console.log(`✅ [updateTableObjectivesColumn] FIN - ${updatedCount} cellules mises à jour`);
+    
+    // 📈 MISE À JOUR DU GRAPHIQUE: Synchroniser la ligne "Objectif" du graphique Chart.js
+    console.log(`📈 [updateTableObjectivesColumn] Tentative de mise à jour du graphique avec l'objectif : ${newTarget}`);
+    
+    // L'instance Chart.js est stockée dans this.chart
+    const chartInstance = this.chart;
+    
+    // L'index 2 correspond au dataset "Objectif Théorique"
+    const objectiveDatasetIndex = 2;
+    
+    if (chartInstance && chartInstance.data && chartInstance.data.datasets[objectiveDatasetIndex]) {
+      try {
+        // 1. Lire la nouvelle valeur (newTarget est déjà défini au début de la fonction)
+        const newObjectiveValue = parseFloat(newTarget);
+        
+        // 2. Créer un nouveau tableau de données (une ligne droite)
+        // de la même longueur que les labels du graphique
+        const newObjectiveData = Array(chartInstance.data.labels.length).fill(newObjectiveValue);
+        
+        // 3. Mettre à jour les données du dataset "Objectif Théorique"
+        chartInstance.data.datasets[objectiveDatasetIndex].data = newObjectiveData;
+        
+        // 4. Redessiner le graphique (sans animation pour la fluidité)
+        chartInstance.update('none');
+        
+        console.log(`✅ [updateTableObjectivesColumn] Graphique mis à jour avec le nouvel objectif : ${newObjectiveValue}`);
+      } catch (error) {
+        console.error('❌ [updateTableObjectivesColumn] Erreur lors de la mise à jour du graphique :', error);
+      }
+    } else {
+      console.warn('⚠️ [updateTableObjectivesColumn] Impossible de mettre à jour le graphique : instance non trouvée ou dataset 2 manquant.');
+    }
   }
   
   // 🎯 NOUVEAU: Recalculer tous les temps d'arrêt après changement d'objectif
