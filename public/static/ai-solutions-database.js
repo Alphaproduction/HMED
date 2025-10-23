@@ -35,7 +35,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Signaler immédiatement tout manque d'EPI au responsable",
       "⚠️ Le temps de prise de poste ne doit pas dépasser 20 minutes"
     ],
-    escalation: "📞 Si problème EPI ou accès: Appeler Magasin (Poste 1234)",
+    escalation: "📞 Si problème EPI ou accès: Appeler le Magasin",
     estimatedTime: "15 minutes",
     priority: "low"
   },
@@ -130,7 +130,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Si fuite importante détectée: NE PAS démarrer, appeler Maintenance",
       "⚠️ Si bruit métallique anormal: STOPPER immédiatement"
     ],
-    escalation: "📞 Toute anomalie: Maintenance (Poste 2345)",
+    escalation: "📞 Toute anomalie: Maintenance",
     estimatedTime: "10-15 minutes",
     priority: "high"
   },
@@ -155,7 +155,7 @@ window.aiSolutionsDatabase = {
       "⚠️ TOUT défaut de sécurité INTERDIT le démarrage",
       "⚠️ Un AU qui ne fonctionne pas = DANGER MORTEL"
     ],
-    escalation: "📞 Défaut sécurité: Maintenance IMMÉDIATE (Poste 2345)",
+    escalation: "📞 Défaut sécurité: Maintenance IMMÉDIATE ",
     estimatedTime: "15 minutes",
     priority: "critical"
   },
@@ -179,7 +179,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Ne JAMAIS forcer le démarrage avant température atteinte",
       "⚠️ RISQUE DE BRÛLURE - Porter gants thermiques si intervention"
     ],
-    escalation: "📞 Si température n'atteint pas consigne après 30min: Maintenance (2345)",
+    escalation: "📞 Si température n'atteint pas consigne après 30min: Maintenance",
     estimatedTime: "20-30 minutes",
     priority: "medium"
   },
@@ -260,7 +260,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Faire OBLIGATOIREMENT 10 tubes test avant série",
       "⚠️ Noter changement dans cahier de production"
     ],
-    escalation: "📞 Si doute sur réglages: Maintenance (2345) ou Régleur",
+    escalation: "📞 Si doute sur réglages: Maintenance ou Régleur",
     estimatedTime: "30-45 minutes",
     priority: "high"
   },
@@ -315,7 +315,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Ne JAMAIS dépasser 4 bars (risque explosion)",
       "⚠️ Si odeur de crème dans l'air: FUITE produit - STOPPER"
     ],
-    escalation: "📞 Si pas d'amélioration après 10min: Maintenance (2345)",
+    escalation: "📞 Si pas d'amélioration après 10min: Maintenance",
     estimatedTime: "10-20 minutes",
     priority: "high"
   },
@@ -342,7 +342,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Porter lunettes de protection (projection air comprimé)",
       "⚠️ Ne JAMAIS mettre les doigts près d'une fuite sous pression"
     ],
-    escalation: "📞 Si fuite non réparable niveau 1: Maintenance spécialisée (2345)",
+    escalation: "📞 Si fuite non réparable niveau 1: Maintenance spécialisée ",
     estimatedTime: "15-30 minutes",
     priority: "medium"
   },
@@ -352,7 +352,7 @@ window.aiSolutionsDatabase = {
     operatorActions: [
       "✅ ARRÊTER remplissage immédiatement",
       "✅ Vérifier niveau trémie visuellement (hublot)",
-      "✅ Appeler Magasin pour approvisionnement (Poste 1234)",
+      "✅ Appeler Magasin pour approvisionnement ",
       "✅ Vérifier numéro de lot demandé = OF en cours",
       "✅ Préparer zone de réception bidon/cuve"
     ],
@@ -368,7 +368,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Respecter procédure transfert BPF",
       "⚠️ Porter EPI complets pour manipulation produit"
     ],
-    escalation: "📞 Magasin (1234) pour approvisionnement urgent",
+    escalation: "📞 Magasin pour approvisionnement urgent",
     estimatedTime: "20-40 minutes (selon disponibilité stock)",
     priority: "high"
   },
@@ -396,7 +396,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Ne JAMAIS souffler avec bouche (contamination)",
       "⚠️ Utiliser UNIQUEMENT outils propres et désinfectés (BPF)"
     ],
-    escalation: "📞 Si buses très encrassées ou usées: Maintenance spécialisée (2345)",
+    escalation: "📞 Si buses très encrassées ou usées: Maintenance spécialisée ",
     estimatedTime: "20-30 minutes par buse",
     priority: "high"
   },
@@ -426,7 +426,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Si bourrages répétitifs (>3/heure): STOPPER et analyser",
       "⚠️ Tubes déformés = rebut automatique (ne pas réutiliser)"
     ],
-    escalation: "📞 Si bourrages fréquents non résolus: Maintenance (2345)",
+    escalation: "📞 Si bourrages fréquents non résolus: Maintenance",
     estimatedTime: "5-10 minutes par incident",
     priority: "medium"
   },
@@ -451,7 +451,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Tubes à l'envers = risque contamination (ne pas remplir)",
       "⚠️ Si problème persiste: tubes défectueux ou guides usés"
     ],
-    escalation: "📞 Si >10% tubes mal orientés: Maintenance (2345)",
+    escalation: "📞 Si >10% tubes mal orientés: Maintenance",
     estimatedTime: "10-15 minutes",
     priority: "medium"
   },
@@ -539,7 +539,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Si bourrages répétés: problème synchronisation",
       "⚠️ Tubes écrasés = contamination possible (rebut)"
     ],
-    escalation: "📞 Si >5 bourrages/heure: Maintenance (2345)",
+    escalation: "📞 Si >5 bourrages/heure: Maintenance",
     estimatedTime: "10-15 minutes",
     priority: "medium"
   },
@@ -565,7 +565,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Ne pas forcer l'insertion dans un étui fermé",
       "⚠️ Vérifier qualité étuis à chaque changement bobine"
     ],
-    escalation: "📞 Si problème bobine: Magasin (1234) + Fournisseur",
+    escalation: "📞 Si problème bobine: Magasin + Fournisseur",
     estimatedTime: "15-25 minutes",
     priority: "medium"
   },
@@ -594,7 +594,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Si moteur très chaud: laisser refroidir 30min",
       "⚠️ Odeur de brûlé = DANGER - appel Maintenance urgente"
     ],
-    escalation: "📞 Si non démarrage après 2 tentatives: Maintenance électrique (2345)",
+    escalation: "📞 Si non démarrage après 2 tentatives: Maintenance électrique ",
     estimatedTime: "10-20 minutes",
     priority: "high"
   },
@@ -707,7 +707,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Vérifier référence scotch (largeur, adhérence)",
       "⚠️ Ne pas mélanger scotch de qualités différentes"
     ],
-    escalation: "📞 Si rupture stock: Magasin (1234)",
+    escalation: "📞 Si rupture stock: Magasin",
     estimatedTime: "5-10 minutes",
     priority: "low"
   },
@@ -773,7 +773,7 @@ window.aiSolutionsDatabase = {
     category: "conditionnement",
     operatorActions: [
       "✅ Vérifier stock physique dans zone stockage",
-      "✅ Appeler Magasin (Poste 1234) pour approvisionnement",
+      "✅ Appeler Magasin pour approvisionnement",
       "✅ Vérifier référence tubes (même format que OF)",
       "✅ Estimer temps d'attente",
       "✅ Profiter pour nettoyage préventif"
@@ -789,7 +789,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Ne JAMAIS mélanger tubes de lots différents",
       "⚠️ Vérifier compatibilité tubes/crème"
     ],
-    escalation: "📞 Magasin (1234) + Achats si fournisseur externe",
+    escalation: "📞 Magasin + Achats si fournisseur externe",
     estimatedTime: "30-120 minutes (selon stock)",
     priority: "high"
   },
@@ -817,7 +817,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Attendre 5min avant redémarrage (stabilisation)",
       "⚠️ Vérifier que crème n'a pas figé/chauffé"
     ],
-    escalation: "📞 Maintenance urgente (2345) + EDF si nécessaire",
+    escalation: "📞 Maintenance urgente  + EDF si nécessaire",
     estimatedTime: "Variable (10min à plusieurs heures)",
     priority: "critical"
   },
@@ -843,7 +843,7 @@ window.aiSolutionsDatabase = {
       "⚠️ Attendre pression > 6 bars avant redémarrage",
       "⚠️ Purger condensats avant reprise"
     ],
-    escalation: "📞 Maintenance compresseur urgente (2345)",
+    escalation: "📞 Maintenance compresseur urgente ",
     estimatedTime: "15-60 minutes",
     priority: "critical"
   },
@@ -935,7 +935,7 @@ window.aiSolutionsDatabase = {
     category: "general",
     operatorActions: [
       "✅ Noter précisément la situation dans commentaire",
-      "✅ Prendre photo si pertinent (téléphone pro)",
+      "✅ Documenter la situation avec précision",
       "✅ Informer chef d'équipe immédiatement",
       "✅ Ne pas improviser de solution non standard"
     ],
@@ -949,7 +949,7 @@ window.aiSolutionsDatabase = {
       "⚠️ En cas de doute: STOPPER et demander avis",
       "⚠️ Toujours privilégier la sécurité"
     ],
-    escalation: "📞 Selon situation: Maintenance (2345) ou Superviseur",
+    escalation: "📞 Selon situation: Maintenance ou Superviseur",
     estimatedTime: "Variable",
     priority: "medium"
   }
@@ -985,7 +985,7 @@ window.formatAISolution = function(solution, cause = "problème technique") {
         "✅ Vérifier pression air comprimé (manomètre > 6 bars)",
         "✅ Inspecter visuellement : fuites, blocages, pièces cassées",
         "✅ Noter code d'erreur affiché (si présent sur écran)",
-        "✅ Prendre photo du problème avec téléphone"
+        "✅ Documenter le problème dans le cahier de production"
       ],
       maintenanceLevel1: [
         "🔧 Tenter RESET système (bouton RESET sur pupitre)",
@@ -1001,7 +1001,7 @@ window.formatAISolution = function(solution, cause = "problème technique") {
         "⚠️ Si odeur de brûlé : STOPPER + Appel urgence",
         "⚠️ Respecter procédure BPF pour toute intervention"
       ],
-      escalation: "📞 Si problème persiste après 10 minutes: MAINTENANCE (Poste 2345) - Préciser équipement, symptôme, actions tentées",
+      escalation: "📞 Si problème persiste après 10 minutes: Appeler MAINTENANCE - Préciser équipement, symptôme, actions tentées",
       estimatedTime: "10-15 minutes",
       priority: "medium"
     };

@@ -1108,7 +1108,7 @@ app.get('/', (c) => {
         <script src="/static/kpi-fixes.js"></script>
         <script src="/static/force-auto-copie.js"></script>
         <script src="/static/aic-report-complete.js"></script>
-        <script src="/static/kv-sync.js"></script>
+        <script src="/static/realtime-sync-v2.js"></script>
         <script src="/static/multi-downtime-justification.js"></script>
       </body>
     </html>

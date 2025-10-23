@@ -8,10 +8,11 @@
 (function() {
   'use strict';
 
-  // Configuration
+  // Configuration - OPTIMISÉ POUR TEMPS RÉEL
   const KV_API_BASE = '/api/kv';
-  const SYNC_INTERVAL = 30000; // Synchroniser toutes les 30 secondes
-  const AUTO_SAVE_DELAY = 2000; // Sauvegarder 2 secondes après modification
+  const SYNC_INTERVAL = 5000; // ⚡ Synchroniser toutes les 5 secondes (temps réel)
+  const AUTO_SAVE_DELAY = 1000; // ⚡ Sauvegarder 1 seconde après modification (temps réel)
+  const REFRESH_INTERVAL = 3000; // ⚡ Rafraîchir toutes les 3 secondes (temps réel)
 
   let autoSaveTimer = null;
   let lastSyncDate = null;
@@ -146,6 +147,9 @@
         mode: forceSave ? 'Forçage (changement filtre)' : 'Auto'
       });
 
+      // 🔄 Indiquer synchronisation en cours
+      updateSyncIndicator('syncing');
+
       // 🔄 ÉTAPE 5: SAUVEGARDER l'ensemble complet et fusionné
       const response = await fetch(`${KV_API_BASE}/save-all`, {
         method: 'POST',
@@ -167,10 +171,14 @@
         console.log(`✅ Données fusionnées et sauvegardées (via ${forceSave ? 'Filtre' : 'Auto'}):`, result.timestamp);
         lastSyncDate = currentDate;
         
-        // Afficher notification succès
-        showSyncNotification('✅ Données sauvegardées', 'success');
+        // Indiquer synchronisation réussie
+        updateSyncIndicator('synced');
+        
+        // Afficher notification succès discrète
+        showSyncNotification('✅ Sauvegardé', 'success');
       } else {
         console.error('❌ Erreur sauvegarde KV:', result.error);
+        updateSyncIndicator('error');
         showSyncNotification('❌ Erreur sauvegarde', 'error');
       }
 
@@ -243,7 +251,60 @@
   }
 
   /**
-   * Afficher une notification de synchronisation
+   * ⚡ NOUVEAU : Indicateur visuel de synchronisation en temps réel
+   */
+  function updateSyncIndicator(status = 'synced') {
+    let indicator = document.getElementById('realtime-sync-indicator');
+    
+    if (!indicator) {
+      // Créer l'indicateur dans le header
+      indicator = document.createElement('div');
+      indicator.id = 'realtime-sync-indicator';
+      indicator.style.cssText = `
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        transition: all 0.3s ease;
+      `;
+      
+      // Insérer dans le header à côté de l'horloge
+      const header = document.querySelector('header .flex.items-center.space-x-4');
+      if (header) {
+        header.insertBefore(indicator, header.firstChild);
+      }
+    }
+    
+    // Mettre à jour le style selon le statut
+    if (status === 'syncing') {
+      indicator.style.backgroundColor = 'rgba(59, 130, 246, 0.2)';
+      indicator.style.color = '#3b82f6';
+      indicator.innerHTML = `
+        <i class="fas fa-sync fa-spin"></i>
+        <span>Synchronisation...</span>
+      `;
+    } else if (status === 'synced') {
+      indicator.style.backgroundColor = 'rgba(16, 185, 129, 0.2)';
+      indicator.style.color = '#10b981';
+      indicator.innerHTML = `
+        <i class="fas fa-check-circle"></i>
+        <span>Temps Réel</span>
+      `;
+    } else if (status === 'error') {
+      indicator.style.backgroundColor = 'rgba(239, 68, 68, 0.2)';
+      indicator.style.color = '#ef4444';
+      indicator.innerHTML = `
+        <i class="fas fa-exclamation-triangle"></i>
+        <span>Erreur Sync</span>
+      `;
+    }
+  }
+
+  /**
+   * Afficher une notification de synchronisation - VERSION DISCRÈTE
    */
   function showSyncNotification(message, type = 'info') {
     // Vérifier si une div de notification existe déjà
@@ -254,15 +315,16 @@
       notification.id = 'kv-sync-notification';
       notification.style.cssText = `
         position: fixed;
-        top: 20px;
+        bottom: 20px;
         right: 20px;
-        padding: 12px 20px;
-        border-radius: 8px;
-        font-size: 14px;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 12px;
         font-weight: 500;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         z-index: 10000;
         transition: opacity 0.3s ease;
+        opacity: 0;
       `;
       document.body.appendChild(notification);
     }
@@ -275,35 +337,37 @@
       notification.style.backgroundColor = '#ef4444';
       notification.style.color = 'white';
     } else {
-      notification.style.backgroundColor = '#3b82f6';
-      notification.style.color = 'white';
+      // Notification info plus discrète pour synchronisation temps réel
+      notification.style.backgroundColor = '#e0f2fe';
+      notification.style.color = '#0369a1';
+      notification.style.border = '1px solid #7dd3fc';
     }
 
     notification.textContent = message;
-    notification.style.opacity = '1';
+    notification.style.opacity = '0.9';
 
-    // Masquer après 3 secondes
+    // Masquer après 2 secondes (plus rapide pour temps réel)
     setTimeout(() => {
       notification.style.opacity = '0';
-    }, 3000);
+    }, 2000);
   }
 
   /**
-   * Synchronisation périodique automatique
+   * Synchronisation périodique automatique - TEMPS RÉEL
    */
   function startAutoSync() {
-    // Sauvegarder toutes les 30 secondes
+    // ⚡ Sauvegarder toutes les 5 secondes pour synchronisation temps réel multi-PC
     setInterval(async () => {
       const dateInput = document.getElementById('productionDate');
       if (dateInput && dateInput.value) {
-        console.log('🔄 Sauvegarde automatique...');
+        console.log('🔄 [Temps Réel] Sauvegarde automatique...');
         await saveToKV();
       }
     }, SYNC_INTERVAL);
   }
 
   /**
-   * 🔄 NOUVEAU : Rafraîchir les données depuis le serveur (polling)
+   * 🔄 TEMPS RÉEL : Rafraîchir les données depuis le serveur (polling rapide)
    */
   function startAutoRefresh() {
     setInterval(async () => {
@@ -338,15 +402,22 @@
             hasUpdates = true;
           }
           
-          // 🆕 Afficher notification uniquement si des mises à jour ont été faites
+          // 🆕 Mettre à jour l'indicateur de synchronisation
+          updateSyncIndicator('synced');
+          
+          // 🆕 Afficher notification discrète uniquement si des mises à jour ont été faites
           if (hasUpdates) {
-            showSyncNotification('🔄 Données mises à jour', 'info');
+            showSyncNotification('🔄 Synchronisé', 'info');
           }
         }
       } catch (error) {
         console.error('❌ Erreur rafraîchissement:', error);
+        updateSyncIndicator('error');
       }
-    }, 10000); // Rafraîchir toutes les 10 secondes
+      } catch (error) {
+        console.error('❌ Erreur rafraîchissement:', error);
+      }
+    }, REFRESH_INTERVAL); // ⚡ Rafraîchir toutes les 3 secondes pour temps réel
   }
 
   /**
@@ -492,11 +563,14 @@
    * Initialisation du module
    */
   function init() {
-    console.log('🚀 Initialisation KV Sync...');
+    console.log('🚀 Initialisation KV Sync TEMPS RÉEL...');
 
     // Attendre que le DOM soit prêt
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
+        // ⚡ Initialiser l'indicateur visuel
+        updateSyncIndicator('synced');
+        
         interceptProductionChanges();
         startAutoSync();
         startAutoRefresh(); // ← Démarrer le rafraîchissement automatique
@@ -505,6 +579,9 @@
         setTimeout(loadInitialData, 500); // Court délai pour s'assurer que dashboard est prêt
       });
     } else {
+      // ⚡ Initialiser l'indicateur visuel
+      updateSyncIndicator('synced');
+      
       interceptProductionChanges();
       startAutoSync();
       startAutoRefresh(); // ← Démarrer le rafraîchissement automatique
@@ -518,10 +595,11 @@
       saveToKV: saveToKV,
       loadFromKV: loadFromKV,
       triggerAutoSave: triggerAutoSave,
-      loadInitialData: loadInitialData  // 🆕 Exposer pour reload manuel
+      loadInitialData: loadInitialData,  // 🆕 Exposer pour reload manuel
+      updateSyncIndicator: updateSyncIndicator  // ⚡ Exposer l'indicateur
     };
 
-    console.log('✅ KV Sync initialisé - window.kvSync disponible');
+    console.log('✅ KV Sync TEMPS RÉEL initialisé - Synchronisation toutes les 3-5s');
   }
 
   // Démarrer
