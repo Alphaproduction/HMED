@@ -21,7 +21,7 @@
     SAVE_INTERVAL: 2000,      // Sauvegarde toutes les 2 secondes
     POLL_INTERVAL: 2000,      // Vérification toutes les 2 secondes
     FORCE_SAVE_DELAY: 500,    // Sauvegarde immédiate après 500ms de modification
-    DEBUG: true               // Logs détaillés
+    DEBUG: false              // ⚡ Logs réduits en production
   };
 
   let saveTimer = null;
@@ -145,9 +145,7 @@
 
               const updateResult = await updateResponse.json();
               if (updateResult.success) {
-                if (CONFIG.DEBUG) {
-                  console.log(`✅ [SYNC-V2] D1 updated: ${row.hour} équipe ${row.team}`);
-                }
+                // ✅ Log silencieux en production
                 return true;
               }
             }
@@ -163,14 +161,19 @@
       const results = await Promise.all(savePromises);
       const successCount = results.filter(r => r).length;
       
-      console.log(`✅ [SYNC-V2] D1 sauvegardé: ${successCount}/${tableData.length} lignes`);
+      // ✅ Log résumé uniquement
+      if (CONFIG.DEBUG || successCount < tableData.length) {
+        console.log(`✅ [SYNC-V2] D1 sauvegardé: ${successCount}/${tableData.length} lignes`);
+      }
 
       // Mettre à jour l'indicateur
       lastSaveTimestamp = Date.now();
       updateSyncIndicator('success', `${successCount}/${tableData.length} lignes`);
 
       const duration = Date.now() - startTime;
-      console.log(`🔥 [SYNC-V2] Sauvegarde terminée en ${duration}ms`);
+      if (CONFIG.DEBUG) {
+        console.log(`🔥 [SYNC-V2] Sauvegarde terminée en ${duration}ms`);
+      }
 
     } catch (error) {
       console.error('❌ [SYNC-V2] Erreur sauvegarde:', error);
@@ -200,7 +203,9 @@
       const result = await response.json();
 
       if (result.success && result.data && result.data.length > 0) {
-        console.log(`✅ [SYNC-V2] Chargé ${result.data.length} lignes depuis D1`);
+        if (CONFIG.DEBUG) {
+          console.log(`✅ [SYNC-V2] Chargé ${result.data.length} lignes depuis D1`);
+        }
         
         // Injecter les données dans le tableau
         injectDataIntoTable(result.data);
