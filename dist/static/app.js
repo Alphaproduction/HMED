@@ -674,6 +674,13 @@ class ProductionDashboard {
       // 📊 MISE À JOUR GLOBALE DES TOTAUX
       console.log(`📊 [DÉLÉGATION] Appel updateGlobalTableStatistics...`);
       this.updateGlobalTableStatistics();
+      
+      // 🆕 MISE À JOUR TEMPS RÉEL: Top 3 Arrêts et Alertes Prioritaires
+      console.log(`📊 [DÉLÉGATION] Appel loadTopDowntimesFromTable...`);
+      this.loadTopDowntimesFromTable();
+      
+      console.log(`🚨 [DÉLÉGATION] Appel updateCriticalAlerts...`);
+      this.updateCriticalAlerts();
     });
   }
   
@@ -1511,6 +1518,13 @@ class ProductionDashboard {
       
       // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" au chargement
       this.updateTableObjectivesColumn();
+      
+      // 🆕 MISE À JOUR INITIALE: Top 3 Arrêts et Alertes Prioritaires
+      console.log("📊 [INIT] Appel loadTopDowntimesFromTable...");
+      this.loadTopDowntimesFromTable();
+      
+      console.log("🚨 [INIT] Appel updateCriticalAlerts...");
+      this.updateCriticalAlerts();
       
       // 📈 CORRECTION: Forcer la mise à jour du graphique avec les données initiales du tableau
       console.log("✅ Tableau initial rempli. Forçage de la mise à jour du graphique...");
@@ -3578,6 +3592,12 @@ class ProductionDashboard {
           const produced = parseInt(producedInput.value || 0);
           const comment = commentInput ? commentInput.value.trim() : '';
           
+          // 🚫 FILTRE CRITIQUE: Ignorer les lignes sans production
+          if (produced <= 0) {
+            console.log(`🚫 [Top3] Ligne ${hour} T${team} ignorée (Qté=${produced})`);
+            return; // Passer à la ligne suivante
+          }
+          
           // Calcul temps d'arrêt basé sur la production théorique
           const theoreticalTarget = this.isBreakTime(hour) ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget; // 30min ou 60min de production
           let downtimeMinutes = 0;
@@ -4220,16 +4240,34 @@ class ProductionDashboard {
   updateCriticalAlerts() {
     try {
       const activeTableBody = this.getActiveTableBody();
+      if (!activeTableBody) {
+        console.warn('⚠️ [updateCriticalAlerts] Aucun tableau actif trouvé');
+        return;
+      }
+      
       let criticalDowntimes = 0;
       let productionGaps = 0;
       
       activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
-        const downtime = parseFloat(row.querySelector('[data-field="downtime_minutes"]')?.value) || 0;
         const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
         
-        if (downtime > 30) criticalDowntimes++; // Arrêts > 30 min
-        if (produced === 0) productionGaps++; // Heures sans production
+        // 🚫 FILTRE CRITIQUE: Ne compter que les lignes avec production
+        if (produced > 0) {
+          // Calculer le downtime pour cette ligne
+          const hour = row.dataset.hour;
+          const downtime = this.calculateDowntime(produced, hour);
+          
+          if (downtime > 30) {
+            criticalDowntimes++; // Arrêts > 30 min
+            console.log(`🚨 [Alertes] ${hour}: Arrêt critique détecté (${downtime.toFixed(1)} min)`);
+          }
+        } else {
+          // Compter les heures sans production uniquement
+          productionGaps++;
+        }
       });
+      
+      console.log(`📊 [Alertes] Arrêts critiques: ${criticalDowntimes}, Heures vides: ${productionGaps}`);
       
       // Afficher alertes critiques si nécessaire
       if (criticalDowntimes > 0 || productionGaps > 2) {
