@@ -196,10 +196,6 @@ class ProductionDashboard {
       this.updateChartFromTableData(tableData);
       
       // 6. Mettre à jour l'état de la ligne
-
-      
-      // 7. Mettre à jour le top des arrêts
-      this.updateTopDowntimes(tableData);
       
       console.log('✅ Tous les outils du dashboard mis à jour');
     } catch (error) {
@@ -675,10 +671,7 @@ class ProductionDashboard {
       console.log(`📊 [DÉLÉGATION] Appel updateGlobalTableStatistics...`);
       this.updateGlobalTableStatistics();
       
-      // 🆕 MISE À JOUR TEMPS RÉEL: Top 3 Arrêts et Alertes Prioritaires
-      console.log(`📊 [DÉLÉGATION] Appel loadTopDowntimesFromTable...`);
-      this.loadTopDowntimesFromTable();
-      
+      // 🆕 MISE À JOUR TEMPS RÉEL: Alertes Prioritaires
       console.log(`🚨 [DÉLÉGATION] Appel updateCriticalAlerts...`);
       this.updateCriticalAlerts();
     });
@@ -1449,7 +1442,6 @@ class ProductionDashboard {
         // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
         // this.updateKPIs(result.data);
         this.updateChart(result.data);
-        this.loadTopDowntimes();
         
         // Rendre le tableau visible après chargement
         const tableWrapper = document.querySelector('.modern-table-wrapper');
@@ -1520,9 +1512,6 @@ class ProductionDashboard {
       this.updateTableObjectivesColumn();
       
       // 🆕 MISE À JOUR INITIALE: Top 3 Arrêts et Alertes Prioritaires
-      console.log("📊 [INIT] Appel loadTopDowntimesFromTable...");
-      this.loadTopDowntimesFromTable();
-      
       console.log("🚨 [INIT] Appel updateCriticalAlerts...");
       this.updateCriticalAlerts();
       

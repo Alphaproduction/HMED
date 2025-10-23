@@ -695,27 +695,7 @@ app.get('/', (c) => {
           </div>
 
           {/* SECTION ANALYSES SECONDAIRES */}
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* ANALYSE DES ARRÊTS */}
-            <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
-              <div class="bg-gradient-to-r from-amber-500 to-orange-600 p-4 text-white">
-                <div class="flex items-center space-x-3">
-                  <div class="bg-white/20 p-2 rounded-lg">
-                    <i class="fas fa-exclamation-triangle text-lg"></i>
-                  </div>
-                  <div>
-                    <h3 class="text-lg font-bold">Top 3 Arrêts les Plus Critiques</h3>
-                    <p class="text-orange-100 text-sm">Incidents nécessitant une attention immédiate</p>
-                  </div>
-                </div>
-              </div>
-              <div class="p-6">
-                <div id="topDowntimes">
-                  {/* Sera rempli via JavaScript */}
-                </div>
-              </div>
-            </div>
-
+          <div class="grid grid-cols-1 gap-8">
             {/* ALERTES ET ACTIONS */}
             <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
               <div class="bg-gradient-to-r from-blue-500 to-indigo-600 p-4 text-white">
