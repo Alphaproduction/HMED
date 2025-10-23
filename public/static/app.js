@@ -4791,6 +4791,15 @@ class ProductionDashboard {
     const theoreticalTotal = productionData.filter(d => !d.isBreakTime).length * theoreticalHourlyTarget;
     const globalEfficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
     
+    // 🔍 DEBUG - Afficher les valeurs calculées
+    console.log(`📊 [Rapport AIC - KPIs Calculés]:`, {
+      hourlyTarget: theoreticalHourlyTarget,
+      heuresProduction: productionData.filter(d => !d.isBreakTime).length,
+      theoreticalTotal: theoreticalTotal,
+      totalProduced: totalProduced,
+      globalEfficiency: globalEfficiency.toFixed(1) + '%'
+    });
+    
     // Analyse par équipe détaillée
     const teams = {};
     Object.keys(teamBreakdown).forEach(teamId => {
@@ -4844,6 +4853,11 @@ class ProductionDashboard {
       rejectionRate,
       globalEfficiency,
       averageDowntime,
+      
+      // ⬇️ AJOUT DEBUG - Objectifs théoriques pour affichage dans rapport
+      theoreticalTotal,              // Objectif production total journalier
+      hourlyTargetUsed: theoreticalHourlyTarget, // Objectif horaire utilisé pour calculs
+      // ⬆️ FIN AJOUT DEBUG
       
       // Par équipe
       teams,
