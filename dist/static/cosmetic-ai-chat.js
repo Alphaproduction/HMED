@@ -1273,11 +1273,53 @@ class CosmeticAIChat {
     const cause = justification.cause || 'problème technique';
     const downtime = justification.downtime || 0;
     
-    // Message enrichi pour forcer la détection de production_problem
-    const autoMessage = `problème machine ${category.toLowerCase()} arrêt ${cause.toLowerCase()} ne fonctionne pas`;
+    // 🆕 PRIORITÉ: Chercher solution enrichie dans la base de données
+    let enrichedSolution = null;
+    if (typeof window.getAISolution === 'function') {
+      enrichedSolution = window.getAISolution(cause);
+      console.log('🔍 Recherche solution enrichie pour:', cause);
+      console.log('📚 Résultat:', enrichedSolution ? 'TROUVÉ' : 'Non trouvé - fallback solution par défaut');
+    }
     
     // Simuler que l'utilisateur a posé la question
     this.addUserMessage(`${category}: ${cause} (${downtime} min d'arrêt)`);
+    
+    // Si solution enrichie trouvée, l'afficher immédiatement
+    if (enrichedSolution) {
+      console.log('✅ Utilisation solution enrichie de la base de données');
+      this.showTypingIndicator();
+      setTimeout(() => {
+        this.removeTypingIndicator();
+        
+        // Générer réponse enrichie avec contexte complet
+        let response = `<div class="enriched-ai-response">`;
+        response += `<div class="bg-purple-50 border-l-4 border-purple-500 p-4 mb-4">`;
+        response += `<h3 class="text-lg font-bold text-purple-800 mb-2 flex items-center gap-2">`;
+        response += `<i class="fas fa-brain"></i> Diagnostic IA Expert - Solution Complète`;
+        response += `</h3>`;
+        response += `<div class="text-sm text-purple-700">`;
+        response += `<p><strong>Équipement:</strong> ${category}</p>`;
+        response += `<p><strong>Cause:</strong> ${cause}</p>`;
+        response += `<p><strong>Durée arrêt:</strong> ${downtime} minutes</p>`;
+        response += `<p><strong>Impact estimé:</strong> ~${Math.round(downtime * 40)} unités perdues</p>`;
+        response += `</div></div>`;
+        
+        // Utiliser la fonction de formatage enrichie
+        if (typeof window.formatAISolution === 'function') {
+          response += window.formatAISolution(enrichedSolution);
+        }
+        
+        response += `</div>`;
+        
+        this.addAIMessage(response);
+      }, 800);
+      
+      return; // Ne pas utiliser l'ancien système
+    }
+    
+    // FALLBACK: Si pas de solution enrichie, utiliser l'ancien système
+    console.log('⚠️ Solution enrichie non trouvée - utilisation système par défaut');
+    const autoMessage = `problème machine ${category.toLowerCase()} arrêt ${cause.toLowerCase()} ne fonctionne pas`;
     
     // Traiter immédiatement avec le contexte enrichi
     this.currentContext = justification;

@@ -1100,6 +1100,7 @@ app.get('/', (c) => {
         </div>
 
         {/* Scripts JavaScript - Seulement les fichiers existants */}
+        <script src="/static/ai-solutions-database.js"></script>
         <script src="/static/app.js"></script>
         <script src="/static/production-chart.js"></script>
         <script src="/static/cosmetic-ai-chat.js"></script>
