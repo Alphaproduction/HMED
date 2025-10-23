@@ -48,15 +48,21 @@ app.get('/', (c) => {
         <header class="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-xl">
           <div class="container mx-auto px-6 py-4">
             <div class="flex items-center justify-between">
+              {/* --- MODIFICATION ICI --- */}
               <div class="flex items-center space-x-4">
-                <div class="bg-white/10 p-3 rounded-lg backdrop-blur-sm">
-                  <i class="fas fa-industry text-2xl"></i>
-                </div>
+                {/* Ajout du logo */}
+                <img 
+                  src="/static/hmed-logo.png" 
+                  alt="Logo H-MED" 
+                  class="h-12 w-auto"
+                />
+                {/* Conteneur pour le texte */}
                 <div>
                   <h1 class="text-2xl font-bold">Tableau de Production Cosmétique</h1>
                   <p class="text-blue-100 text-sm">Supervision en temps réel</p>
                 </div>
               </div>
+              {/* --- FIN DE LA MODIFICATION --- */}
               <div class="flex items-center space-x-4">
                 <div class="bg-white/10 px-4 py-2 rounded-lg backdrop-blur-sm">
                   <i class="fas fa-clock mr-2"></i>
