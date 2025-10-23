@@ -742,7 +742,7 @@
         const alertElement = document.querySelector(`#priorityAlertsContainer [data-key="${alertKey}"]`);
         
         if (alertElement) {
-          const justifyButton = alertElement.querySelector('button[title="Justifier cet arrêt"]');
+          const justifyButton = alertElement.querySelector('.justify-alert-button');
           if (justifyButton) {
             // Changer l'apparence du bouton
             justifyButton.innerHTML = '<i class="fas fa-check-circle"></i> Justifié';
@@ -751,7 +751,7 @@
             justifyButton.classList.add('bg-green-500', 'opacity-75', 'cursor-not-allowed');
             console.log(`✅ Bouton Justifier pour ${alertKey} mis à jour.`);
           } else {
-            console.warn(`Bouton Justifier non trouvé dans l'alerte ${alertKey}`);
+            console.warn(`Bouton Justifier (.justify-alert-button) non trouvé dans l'alerte ${alertKey}`);
           }
         } else {
           console.log(`Aucune alerte prioritaire affichée pour ${alertKey}`);

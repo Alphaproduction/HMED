@@ -6085,7 +6085,7 @@ class ProductionDashboard {
           justificationButton = `
             <button 
               disabled
-              class="ml-auto px-3 py-1 bg-green-500 opacity-75 cursor-not-allowed text-white text-xs rounded-md font-medium flex items-center gap-1"
+              class="justify-alert-button ml-auto px-3 py-1 bg-green-500 opacity-75 cursor-not-allowed text-white text-xs rounded-md font-medium flex items-center gap-1"
               title="Arrêt déjà justifié">
               <i class="fas fa-check-circle"></i>
               Justifié
@@ -6096,7 +6096,7 @@ class ProductionDashboard {
           justificationButton = `
             <button 
               onclick="dashboard.openDowntimeJustificationFromAlert('${alert.hour}', ${alert.team}, ${alert.downtime})"
-              class="ml-auto px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs rounded-md font-medium transition-colors duration-200 flex items-center gap-1"
+              class="justify-alert-button ml-auto px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs rounded-md font-medium transition-colors duration-200 flex items-center gap-1"
               title="Justifier cet arrêt">
               <i class="fas fa-edit"></i>
               Justifier
