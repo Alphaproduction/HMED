@@ -31,6 +31,19 @@ app.get('/', (c) => {
         <link href="/static/style.css" rel="stylesheet" />
       </head>
       <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
+        {/* --- VIDÉO D'INTRODUCTION --- */}
+        <div id="video-intro-container" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: black; z-index: 9999; display: flex; justify-content: center; align-items: center;">
+          <video id="intro-video" src="/static/intro.mp4" muted playsInline style="width: 100%; height: 100%; object-fit: cover;">
+            Votre navigateur ne supporte pas la lecture de vidéos.
+          </video>
+          {/* Bouton de secours si l'autoplay échoue */}
+          <button id="play-intro-button" style="position: absolute; z-index: 10000; padding: 15px 30px; font-size: 1.2em; cursor: pointer; display: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 12px; font-weight: bold; box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3); transition: transform 0.2s;">
+            <i class="fas fa-play mr-2"></i>
+            Lancer l'introduction
+          </button>
+        </div>
+        {/* --- FIN VIDÉO D'INTRODUCTION --- */}
+
         {/* HEADER MODERNE */}
         <header class="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-xl">
           <div class="container mx-auto px-6 py-4">

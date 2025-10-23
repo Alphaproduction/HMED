@@ -12050,3 +12050,120 @@ window.showAllCurves = () => window.chartVisibilityManager?.showAllDatasets();
 window.hideAllCurves = () => window.chartVisibilityManager?.hideAllDatasets();
 window.showProductionOnly = () => window.chartVisibilityManager?.showProductionOnly();
 window.showTRSOnly = () => window.chartVisibilityManager?.showTRSOnly();
+
+// 🎬 GESTION DE LA VIDÉO D'INTRODUCTION
+document.addEventListener('DOMContentLoaded', () => {
+  const videoContainer = document.getElementById('video-intro-container');
+  const video = document.getElementById('intro-video');
+  const playButton = document.getElementById('play-intro-button');
+
+  if (videoContainer && video) {
+    console.log('🎬 Initialisation de la vidéo d\'introduction');
+
+    // Fonction pour tenter le plein écran
+    const requestFullScreen = (element) => {
+      if (element.requestFullscreen) {
+        element.requestFullscreen();
+      } else if (element.mozRequestFullScreen) { /* Firefox */
+        element.mozRequestFullScreen();
+      } else if (element.webkitRequestFullscreen) { /* Chrome, Safari & Opera */
+        element.webkitRequestFullscreen();
+      } else if (element.msRequestFullscreen) { /* IE/Edge */
+        element.msRequestFullscreen();
+      }
+    };
+
+    // Fonction pour cacher l'intro
+    const hideIntro = () => {
+      console.log('🎬 Masquage de la vidéo d\'introduction');
+      videoContainer.style.transition = 'opacity 0.5s ease-out';
+      videoContainer.style.opacity = '0';
+      
+      // Sortir du plein écran si actif
+      if (document.fullscreenElement) {
+        try {
+          document.exitFullscreen();
+        } catch (err) {
+          console.warn('Erreur lors de la sortie du plein écran:', err);
+        }
+      }
+      
+      setTimeout(() => {
+        videoContainer.remove(); // Supprime complètement l'élément après la transition
+        console.log('✅ Vidéo d\'introduction terminée et masquée');
+      }, 500); // Attend la fin de la transition d'opacité
+    };
+
+    // Écouteur pour la fin de la vidéo
+    video.addEventListener('ended', () => {
+      console.log('🎬 Fin de la vidéo détectée');
+      hideIntro();
+    });
+
+    // Tentative de lecture automatique
+    video.play().then(() => {
+      console.log('✅ Lecture automatique de l\'intro démarrée');
+      
+      // Tentative de mise en plein écran (peut échouer sans interaction utilisateur)
+      try {
+        // Essayer sur le conteneur plutôt que la vidéo directement
+        requestFullScreen(videoContainer);
+        console.log('📺 Tentative de plein écran lancée');
+      } catch (err) {
+        console.warn('⚠️ Échec de la mise en plein écran automatique:', err);
+        // Le navigateur a probablement bloqué sans interaction utilisateur
+        // La vidéo jouera mais pas en plein écran initialement
+      }
+    }).catch(error => {
+      // L'autoplay a échoué (souvent à cause du son ou des permissions)
+      console.warn('⚠️ Échec de la lecture automatique:', error);
+      
+      // Affiche un bouton pour lancer manuellement
+      if (playButton) {
+        console.log('🎮 Affichage du bouton de lecture manuel');
+        playButton.style.display = 'block';
+        
+        // Effet hover sur le bouton
+        playButton.addEventListener('mouseenter', () => {
+          playButton.style.transform = 'scale(1.05)';
+        });
+        playButton.addEventListener('mouseleave', () => {
+          playButton.style.transform = 'scale(1)';
+        });
+        
+        playButton.onclick = () => {
+          console.log('🎮 Clic sur le bouton de lecture');
+          video.play();
+          requestFullScreen(videoContainer); // Tente le plein écran au clic
+          playButton.style.display = 'none'; // Cache le bouton une fois cliqué
+        };
+      } else {
+        // Si pas de bouton, masquer direct pour ne pas bloquer l'app
+        console.warn('⚠️ Autoplay échoué et bouton play non trouvé. Masquage de l\'intro.');
+        hideIntro();
+      }
+    });
+
+    // Écouteur pour un clic n'importe où sur la vidéo pour mettre en pause/lecture
+    video.addEventListener('click', (e) => {
+      if (video.paused) {
+        video.play();
+        console.log('▶️ Vidéo relancée');
+      } else {
+        video.pause();
+        console.log('⏸️ Vidéo mise en pause');
+      }
+    });
+
+    // Écouteur pour la touche Echap pour quitter
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && videoContainer.style.opacity !== '0') {
+        console.log('⏹️ Échap pressé, arrêt de la vidéo');
+        hideIntro();
+      }
+    });
+
+  } else {
+    console.error('❌ Éléments vidéo d\'introduction non trouvés');
+  }
+});
