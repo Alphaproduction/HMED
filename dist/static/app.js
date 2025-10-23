@@ -5951,6 +5951,12 @@ class ProductionDashboard {
       const produced = parseInt(producedInput?.value) || 0;
       const compliant = parseInt(compliantInput?.value) || 0;
       
+      // 🚫 FILTRE CRITIQUE: Ignorer les lignes sans production
+      if (produced <= 0) {
+        console.log(`🚫 [Alertes Prioritaires] Ligne ${hour} T${team} ignorée (Qté=${produced})`);
+        return; // Passer à la ligne suivante
+      }
+      
       // Calculer temps d'arrêt
       const theoreticalRate = 40; // 40 produits/min
       const expectedProduction = 60 * theoreticalRate;
