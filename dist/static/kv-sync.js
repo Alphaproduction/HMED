@@ -28,6 +28,13 @@
       return;
     }
 
+    // 🚨 SÉCURITÉ CRITIQUE: Ne jamais sauvegarder si un filtre d'équipe est actif
+    const teamFilterValue = document.getElementById('teamFilter')?.value;
+    if (teamFilterValue && teamFilterValue !== 'all') {
+      console.warn(`⚠️ Sauvegarde KV bloquée : un filtre d'équipe ('${teamFilterValue}') est actif. La sauvegarde ne se fera que sur "Toutes les équipes".`);
+      return; // Ne rien sauvegarder
+    }
+
     try {
       isSyncing = true;
       
@@ -228,28 +235,34 @@
       const currentDate = dateInput.value;
       
       try {
-        console.log('📥 Rafraîchissement automatique depuis KV...');
+        // 🆕 Log silencieux (seulement en mode debug)
+        // console.log('📥 Rafraîchissement automatique depuis KV...');
         
         const response = await fetch(`${KV_API_BASE}/load/${currentDate}`);
         const result = await response.json();
 
         if (result.success && result.data) {
+          let hasUpdates = false;
+          
           // Vérifier s'il y a des données à mettre à jour
           if (result.data.productionData && result.data.productionData.length > 0) {
-            console.log('🔄 Données trouvées, mise à jour du tableau...');
-            
-            // Restaurer les données dans le tableau
+            // 🆕 Ne log que si des données ont changé (géré dans restoreDataToTable)
             restoreDataToTable(result.data);
-            
-            showSyncNotification('🔄 Données mises à jour', 'info');
+            hasUpdates = true;
           }
           
           // 🆕 Restaurer les justifications d'arrêts même si pas de production
-          if (result.data.justifiedDowntimes) {
+          if (result.data.justifiedDowntimes && result.data.justifiedDowntimes.length > 0) {
             console.log('🔄 Restauration justifications depuis KV:', result.data.justifiedDowntimes.length);
             if (window.dashboard && typeof window.dashboard.updateJustifiedDowntimes === 'function') {
               window.dashboard.updateJustifiedDowntimes(result.data.justifiedDowntimes);
             }
+            hasUpdates = true;
+          }
+          
+          // 🆕 Afficher notification uniquement si des mises à jour ont été faites
+          if (hasUpdates) {
+            showSyncNotification('🔄 Données mises à jour', 'info');
           }
         }
       } catch (error) {
@@ -263,6 +276,8 @@
    */
   function restoreDataToTable(data) {
     if (!data || !data.productionData) return;
+
+    let updatedCount = 0; // Compteur de modifications
 
     // Restaurer les données de production
     data.productionData.forEach(row => {
@@ -280,24 +295,32 @@
           const rowTeam = parseInt(teamCell.textContent.trim());
 
           if (rowHour === row.hour && rowTeam === row.team) {
-            // Mettre à jour les inputs de cette ligne
+            // Mettre à jour les inputs de cette ligne UNIQUEMENT si différents
             const qtyProducedInput = tr.querySelector('[data-field="quantity_produced"]');
             const qtyCompliantInput = tr.querySelector('[data-field="quantity_compliant"]');
             const commentInput = tr.querySelector('[data-field="comment"]');
 
             if (qtyProducedInput && qtyProducedInput.value !== String(row.quantityProduced || 0)) {
               qtyProducedInput.value = row.quantityProduced || 0;
+              updatedCount++;
             }
             if (qtyCompliantInput && qtyCompliantInput.value !== String(row.quantityCompliant || 0)) {
               qtyCompliantInput.value = row.quantityCompliant || 0;
+              updatedCount++;
             }
             if (commentInput && commentInput.value !== (row.comment || '')) {
               commentInput.value = row.comment || '';
+              updatedCount++;
             }
           }
         }
       });
     });
+    
+    // 🆕 Log uniquement si des données ont été réellement modifiées
+    if (updatedCount > 0) {
+      console.log(`✅ [restoreDataToTable] ${updatedCount} champs mis à jour`);
+    }
 
     // Restaurer les rapports de sécurité
     if (data.securityReports && data.securityReports.length > 0) {

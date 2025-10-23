@@ -28,6 +28,13 @@
       return;
     }
 
+    // 🚨 SÉCURITÉ CRITIQUE: Ne jamais sauvegarder si un filtre d'équipe est actif
+    const teamFilterValue = document.getElementById('teamFilter')?.value;
+    if (teamFilterValue && teamFilterValue !== 'all') {
+      console.warn(`⚠️ Sauvegarde KV bloquée : un filtre d'équipe ('${teamFilterValue}') est actif. La sauvegarde ne se fera que sur "Toutes les équipes".`);
+      return; // Ne rien sauvegarder
+    }
+
     try {
       isSyncing = true;
       

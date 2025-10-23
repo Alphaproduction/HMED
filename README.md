@@ -27,10 +27,10 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
 **Sandbox Dev :** https://3000-iyuq3wd44hxdb70iku59j-02b9cc79.sandbox.novita.ai
 
-### 💾 Backup (Arrêt Ligne Vide Final - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
-**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-arret-ligne-vide-final.tar.gz  
-**Taille :** 12.58 MB  
-**Inclut :** Correction complète temps d'arrêt - Ligne vide (Qté=0) affiche tiret au lieu de 60min + 3 zones synchronisées
+### 💾 Backup (Correction Radicale Colonne Arrêt - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
+**Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-correction-radicale-arret.tar.gz  
+**Taille :** ~12.6 MB  
+**Inclut :** Correction RADICALE colonne temps d'arrêt - Validation stricte à 3 niveaux + gestion NaN/null/undefined + logs traçabilité
 
 ### 📦 Backups Précédents
 - **v1.2.3** (22 Oct 2025) : https://page.gensparksite.com/project_backups/tableau-production-v1.2.3-connexion-temps-reel-22oct2025.tar.gz (10.54 MB)
@@ -297,6 +297,35 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.2.4 (22 Octobre 2025) - 🔧 **CORRECTION RADICALE COLONNE ARRÊT**
+- ✅ **Validation stricte à 3 niveaux pour colonne temps d'arrêt**
+  - **Niveau 1 (Calcul)** : `calculateDowntime()` avec conversion stricte `Number()` + vérification `isNaN()` + gestion `null`/`undefined`
+  - **Niveau 2 (Affichage)** : `getSmartDowntimeDisplay()` avec double validation AVANT et APRÈS arrondi
+  - **Niveau 3 (Mise à jour)** : `updateRowCalculations()` avec extraction sécurisée des valeurs d'input
+  - **Problème résolu** : Quantité remise à 0 affiche IMMÉDIATEMENT "-" (tiret gris) au lieu de conserver l'ancien temps d'arrêt
+- ✅ **Gestion complète des cas edge**
+  - Valeurs `null` → downtime = 0
+  - Valeurs `undefined` → downtime = 0
+  - Valeurs `NaN` (ex: "abc") → downtime = 0
+  - Valeurs `0` → downtime = 0
+  - Valeurs `""` (string vide) → downtime = 0
+  - Double vérification après `Math.round()` pour capturer les 0.4 → 0
+- ✅ **Logs traçabilité complète**
+  - `🚫 [calculateDowntime]` : Quand quantité = 0, log avec raison
+  - `🟢 [getSmartDowntimeDisplay]` : Quand affichage = "-", log avec heure/équipe
+  - `🔴 [getSmartDowntimeDisplay]` : Quand arrêt détecté, log avec durée
+  - `🔄 [updateRowCalculations]` : Log de chaque étape de mise à jour
+  - Console navigateur (F12) affiche tous les calculs en temps réel
+- ✅ **Nettoyage fonction obsolète**
+  - `updateRowPerformance()` : Suppression mise à jour directe qui causait conflits
+  - Délégation complète à `updateRowCalculations()` pour cohérence
+  - Plus de risque de double mise à jour avec valeurs différentes
+- ✅ **Architecture technique**
+  - Build: 22:31:19 (Vite 6.3.6, 727ms)
+  - Fichier modifié: `app.js` (4 fonctions critiques)
+  - Taille: 100.54 kB (dist/_worker.js)
+  - Documentation: `/home/user/CORRECTION_RADICALE_COLONNE_ARRET.md` (16.7 KB)
 
 ### Version 1.2.3 (22 Octobre 2025) - 🔗 **CONNEXION TEMPS RÉEL JUSTIFICATIONS**
 - ✅ **Invalidation automatique des justifications lors de modification de quantité**

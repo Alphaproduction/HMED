@@ -1113,6 +1113,17 @@ class ProductionDashboard {
       teamFilter.addEventListener('change', (e) => {
         this.currentTeam = e.target.value;
         this.loadProductionData();
+        
+        // 🎯 CORRECTION CRITIQUE: Forcer la mise à jour des KPIs TRS/TRG après le filtrage
+        // Utiliser un court délai pour s'assurer que loadProductionData() a terminé
+        setTimeout(() => {
+          console.log('🔄 [teamFilter] Mise à jour KPIs TRS/TRG après filtrage...');
+          if (typeof this.updateKPIsFromTableData === 'function') {
+            const tableData = this.getProductionDataForReport();
+            this.updateKPIsFromTableData(tableData);
+            console.log('✅ [teamFilter] KPIs mis à jour avec', tableData.length, 'lignes');
+          }
+        }, 600); // Délai légèrement supérieur au timeout de loadProductionData (500ms)
       });
     }
 

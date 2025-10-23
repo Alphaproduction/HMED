@@ -600,6 +600,156 @@ class ProductionDashboard {
         }
       }
     });
+    
+    // 🆕 DÉLÉGATION D'ÉVÉNEMENTS: AUTO-COPIE ET CALCULS TEMPS RÉEL
+    document.addEventListener('input', (e) => {
+      const target = e.target;
+      
+      // Vérifier que c'est un input dans le tableau de production
+      if (!target.matches('input[data-field]')) return;
+      
+      const row = target.closest('tr');
+      if (!row) return;
+      
+      const field = target.dataset.field;
+      
+      console.log(`⚡ [DÉLÉGATION] Input détecté: ${field} = ${target.value}`);
+      
+      // 📋 SCÉNARIO 1: L'utilisateur modifie "Qté Produite"
+      if (field === 'quantity_produced') {
+        console.log(`📋 [AUTO-COPIE] Début: Qté Produite = ${target.value}`);
+        
+        // Trouver l'input "Qté Conforme" dans la même ligne
+        const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+        
+        if (compliantInput) {
+          // ✅ COPIE INSTANTANÉE
+          compliantInput.value = target.value;
+          console.log(`✅ [AUTO-COPIE] Qté Produite (${target.value}) → Qté Conforme (${compliantInput.value})`);
+        } else {
+          console.error(`❌ [AUTO-COPIE] Input "quantity_compliant" introuvable dans la ligne`);
+        }
+        
+        // ⚡ CALCULS IMMÉDIATS
+        console.log(`🔄 [AUTO-COPIE] Appel updateRowCalculations...`);
+        this.handleProduiteChange(row, target, compliantInput);
+      }
+      
+      // 📋 SCÉNARIO 2: L'utilisateur modifie "Qté Conforme"
+      if (field === 'quantity_compliant') {
+        console.log(`📋 [CONFORME] Modification: Qté Conforme = ${target.value}`);
+        
+        const producedInput = row.querySelector('[data-field="quantity_produced"]');
+        
+        // ⚡ CALCULS IMMÉDIATS
+        console.log(`🔄 [CONFORME] Appel handleConformeChange...`);
+        this.handleConformeChange(row, producedInput, target);
+      }
+      
+      // 📊 MISE À JOUR GLOBALE DES TOTAUX
+      console.log(`📊 [DÉLÉGATION] Appel updateGlobalTableStatistics...`);
+      this.updateGlobalTableStatistics();
+    });
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Produite"
+  handleProduiteChange(row, producedInput, compliantInput) {
+    if (!row || !producedInput) return;
+    
+    const produced = parseInt(producedInput.value) || 0;
+    const compliant = compliantInput ? parseInt(compliantInput.value) || 0 : 0;
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
+    
+    console.log(`🔄 [handleProduiteChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
+    
+    // ⚡ Mise à jour complète de la ligne (calcule rebuts + arrêts + affichage)
+    this.updateRowCalculations(row);
+    
+    // ⚡ Mise à jour des indicateurs visuels
+    this.showSaveIndicator(row, 'modified');
+    this.updateRowPerformance(row);
+    this.updateDynamicHourCell(row, hour);
+    
+    // ⚡ Mise à jour des outils dashboard
+    this.updateAllDashboardTools();
+    this.scheduleChartUpdate('input_event', 'high');
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Conforme"
+  handleConformeChange(row, producedInput, compliantInput) {
+    if (!row || !compliantInput) return;
+    
+    const produced = producedInput ? parseInt(producedInput.value) || 0 : 0;
+    const compliant = parseInt(compliantInput.value) || 0;
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
+    
+    console.log(`🔄 [handleConformeChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
+    
+    // ⚡ Mise à jour complète de la ligne (recalcule rebuts, garde les arrêts)
+    this.updateRowCalculations(row);
+    
+    // ⚡ Mise à jour des indicateurs visuels
+    this.showSaveIndicator(row, 'modified');
+    this.updateRowPerformance(row);
+    this.updateDynamicHourCell(row, hour);
+    
+    // ⚡ Mise à jour des outils dashboard
+    this.updateAllDashboardTools();
+    this.scheduleChartUpdate('input_event', 'high');
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Mise à jour des totaux globaux
+  updateGlobalTableStatistics() {
+    const activeTableBody = this.getActiveTableBody();
+    if (!activeTableBody) {
+      console.warn('⚠️ [updateGlobalTableStatistics] Aucun tableau actif trouvé');
+      return;
+    }
+    
+    const rows = activeTableBody.querySelectorAll('tr[data-hour]');
+    
+    let totalProduced = 0;
+    let totalCompliant = 0;
+    let totalRejects = 0;
+    let totalDowntime = 0;
+    
+    console.log(`📊 [updateGlobalTableStatistics] Calcul depuis ${rows.length} lignes...`);
+    
+    rows.forEach(row => {
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const hour = row.dataset.hour;
+      
+      if (producedInput && compliantInput) {
+        const produced = parseInt(producedInput.value) || 0;
+        const compliant = parseInt(compliantInput.value) || 0;
+        
+        totalProduced += produced;
+        totalCompliant += compliant;
+        totalDowntime += this.calculateDowntime(produced, hour);
+        
+        console.log(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}`);
+      }
+    });
+    
+    totalRejects = totalProduced - totalCompliant;
+    
+    console.log(`📊 [updateGlobalTableStatistics] TOTAUX: Produite=${totalProduced}, Conforme=${totalCompliant}, Rebuts=${totalRejects}, Arrêts=${totalDowntime}`);
+    
+    // Mise à jour des éléments HTML
+    const statProducts = document.getElementById('tableStatProducts');
+    const statConformes = document.getElementById('tableStatConformes');
+    const statRebuts = document.getElementById('tableStatRebuts');
+    const statDowntime = document.getElementById('tableStatDowntime');
+    
+    if (statProducts) statProducts.textContent = totalProduced;
+    if (statConformes) statConformes.textContent = totalCompliant;
+    if (statRebuts) statRebuts.textContent = totalRejects;
+    if (statDowntime) statDowntime.textContent = Math.round(totalDowntime);
+    
+    console.log(`✅ [updateGlobalTableStatistics] Affichage mis à jour`);
   }
   
   // 💾 NOUVEAU: Sauvegarde automatique ULTRA-ROBUSTE avant fermeture/actualisation
@@ -963,6 +1113,17 @@ class ProductionDashboard {
       teamFilter.addEventListener('change', (e) => {
         this.currentTeam = e.target.value;
         this.loadProductionData();
+        
+        // 🎯 CORRECTION CRITIQUE: Forcer la mise à jour des KPIs TRS/TRG après le filtrage
+        // Utiliser un court délai pour s'assurer que loadProductionData() a terminé
+        setTimeout(() => {
+          console.log('🔄 [teamFilter] Mise à jour KPIs TRS/TRG après filtrage...');
+          if (typeof this.updateKPIsFromTableData === 'function') {
+            const tableData = this.getProductionDataForReport();
+            this.updateKPIsFromTableData(tableData);
+            console.log('✅ [teamFilter] KPIs mis à jour avec', tableData.length, 'lignes');
+          }
+        }, 600); // Délai légèrement supérieur au timeout de loadProductionData (500ms)
       });
     }
 
@@ -1035,7 +1196,10 @@ class ProductionDashboard {
         this.theoreticalHourlyTarget = newTarget;
         localStorage.setItem('hourlyTarget', newTarget);
         
-        // Recalculer et mettre à jour tout le tableau
+        // 🆕 PRIORITÉ 1: Mise à jour immédiate de la colonne "Objectif"
+        this.updateTableObjectivesColumn();
+        
+        // Recalculer et mettre à jour tout le tableau (arrêts, etc.)
         this.recalculateAllDowntimes();
         
         // ⚡ MISE À JOUR IMMÉDIATE avec le nouvel objectif
@@ -1248,6 +1412,9 @@ class ProductionDashboard {
           
           // S'assurer que tous les outils dashboard sont à jour
           this.updateAllDashboardTools();
+          
+          // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" après chargement
+          this.updateTableObjectivesColumn();
         }, 500);
       }
     } catch (error) {
@@ -1286,6 +1453,9 @@ class ProductionDashboard {
       this.scanAndBlinkDowntimes();
       // ✅ CORRECTION: Mettre à jour les statistiques en bas du tableau
       this.updateTableBottomStats();
+      
+      // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" au chargement
+      this.updateTableObjectivesColumn();
     }, 500);
   }
   
@@ -1370,7 +1540,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0)}
       </td>
       <td class="text-center">
         <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
@@ -1478,7 +1648,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0)}
       </td>
       <td>
         <span class="modern-objective">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
@@ -1529,9 +1699,14 @@ class ProductionDashboard {
   }
   
   calculateDowntime(quantityProduced, hour = null) {
-    // ✅ CORRECTION: Si quantité produite = 0, pas d'arrêt à calculer
-    if (!quantityProduced || quantityProduced === 0) {
-      return 0;
+    // ✅✅✅ CORRECTION RADICALE: Si quantité produite = 0 ou null ou undefined, TOUJOURS retourner 0
+    // Conversion stricte en nombre et vérification
+    const qty = Number(quantityProduced);
+    
+    if (isNaN(qty) || qty === 0 || qty === null || qty === undefined) {
+      // Log de debug pour traçabilité
+      console.log(`🚫 [calculateDowntime] ${hour || 'N/A'}: Qté=${quantityProduced} → DOWNTIME=0 (ligne vide)`);
+      return 0; // ✅ PAS D'ARRÊT pour lignes vides
     }
     
     // 🆕 Utiliser l'objectif horaire dynamique au lieu du taux fixe de 40/min
@@ -1542,15 +1717,15 @@ class ProductionDashboard {
     const productionMinutes = isBreakHour ? 30 : 60; // 30 min si pause, 60 min sinon
     
     const expectedProduction = productionMinutes * theoreticalRate;
-    const downtime = Math.max(0, (expectedProduction - quantityProduced) / theoreticalRate);
+    const downtime = Math.max(0, (expectedProduction - qty) / theoreticalRate);
     
-    // DEBUG: Log détaillé du calcul
-    if (hour === '06:00' || hour === '08:00') {
+    // DEBUG: Log détaillé du calcul uniquement si downtime > 0
+    if (downtime > 0 && (hour === '06:00' || hour === '08:00')) {
       console.log(`🧮 [calculateDowntime] ${hour}:`, {
+        quantityProduced: qty,
         theoreticalHourlyTarget: this.theoreticalHourlyTarget,
         theoreticalRate: theoreticalRate.toFixed(2),
         productionMinutes,
-        quantityProduced,
         expectedProduction: expectedProduction.toFixed(2),
         downtime: downtime.toFixed(2)
       });
@@ -1564,6 +1739,71 @@ class ProductionDashboard {
     const isBreakHour = this.isBreakTime(hour);
     // Si c'est une pause, diviser l'objectif par 2 (30 min de production au lieu de 60)
     return isBreakHour ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget;
+  }
+  
+  // 🆕 NOUVELLE FONCTION: Mise à jour de la colonne "Objectif" uniquement
+  updateTableObjectivesColumn() {
+    console.log(`\n🎯 [updateTableObjectivesColumn] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
+    
+    // a. Lire la valeur actuelle de l'input principal
+    const hourlyTargetInput = document.getElementById('hourlyTarget');
+    if (!hourlyTargetInput) {
+      console.warn('⚠️ [updateTableObjectivesColumn] Input #hourlyTarget introuvable');
+      return;
+    }
+    
+    const newTarget = parseFloat(hourlyTargetInput.value) || 2400;
+    console.log(`📊 [updateTableObjectivesColumn] Valeur lue: ${newTarget}`);
+    
+    // Mettre à jour la variable interne si différente
+    if (this.theoreticalHourlyTarget !== newTarget) {
+      console.log(`🔄 [updateTableObjectivesColumn] Mise à jour theoreticalHourlyTarget: ${this.theoreticalHourlyTarget} → ${newTarget}`);
+      this.theoreticalHourlyTarget = newTarget;
+    }
+    
+    // b. Sélectionner toutes les lignes du tableau
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    console.log(`📋 [updateTableObjectivesColumn] ${rows.length} lignes détectées`);
+    
+    if (rows.length === 0) {
+      console.warn('⚠️ [updateTableObjectivesColumn] Aucune ligne dans le tableau');
+      return;
+    }
+    
+    let updatedCount = 0;
+    
+    // c. Boucler sur chaque ligne
+    rows.forEach((row) => {
+      try {
+        // Récupérer l'heure de la ligne pour savoir si c'est une pause
+        const hour = row.dataset.hour;
+        if (!hour) {
+          console.warn('⚠️ [updateTableObjectivesColumn] Ligne sans attribut data-hour');
+          return;
+        }
+        
+        // d. Trouver la cellule "Objectif" et mettre à jour son textContent
+        const objectiveSpan = row.querySelector('.modern-objective');
+        if (objectiveSpan) {
+          // Calculer l'objectif pour cette heure (tenir compte des pauses)
+          const targetForHour = this.getTheoreticalTargetForHour(hour);
+          
+          // Mettre à jour uniquement si la valeur a changé
+          const currentValue = parseInt(objectiveSpan.textContent);
+          if (currentValue !== targetForHour) {
+            objectiveSpan.textContent = targetForHour;
+            console.log(`✅ [updateTableObjectivesColumn] ${hour}: ${currentValue} → ${targetForHour}`);
+            updatedCount++;
+          }
+        } else {
+          console.warn(`⚠️ [updateTableObjectivesColumn] Span .modern-objective introuvable pour ${hour}`);
+        }
+      } catch (error) {
+        console.error('❌ [updateTableObjectivesColumn] Erreur lors de la mise à jour d\'une ligne:', error);
+      }
+    });
+    
+    console.log(`✅ [updateTableObjectivesColumn] FIN - ${updatedCount} cellules mises à jour`);
   }
   
   // 🎯 NOUVEAU: Recalculer tous les temps d'arrêt après changement d'objectif
@@ -1610,7 +1850,7 @@ class ProductionDashboard {
         const isBreakTime = this.isBreakTime(hour);
         
         // Régénérer l'affichage du temps d'arrêt
-        const newHTML = this.getSmartDowntimeDisplay(newDowntime, comment, isBreakTime, hour, team);
+        const newHTML = this.getSmartDowntimeDisplay(newDowntime, comment, isBreakTime, hour, team, quantityProduced);
         downtimeCell.innerHTML = newHTML;
         
         // 🎯 MISE À JOUR de la colonne OBJECTIF
@@ -1836,7 +2076,8 @@ class ProductionDashboard {
         console.log(`🔧 [updateDowntimeCell] isBreakTime=${isBreakTime}, isJustified=${isJustified}`);
         
         // Re-render la cellule avec getSmartDowntimeDisplay
-        const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+        // 🆕 Passer quantityProduced pour éviter le clignotement si production = 0
+        const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced);
         console.log(`🔧 [updateDowntimeCell] HTML généré (length=${newHTML.length}):`, newHTML.substring(0, 100) + '...');
         
         downtimeCell.innerHTML = newHTML;
@@ -2382,13 +2623,16 @@ class ProductionDashboard {
       existingBadge.outerHTML = performanceBadge;
     }
     
-    // Mise à jour temps d'arrêt
+    // ✅✅✅ CORRECTION RADICALE: Mise à jour temps d'arrêt via updateRowCalculations
+    // NE PAS mettre à jour directement ici - déléguer à la fonction principale
+    // Cette fonction est obsolète et utilise un mauvais sélecteur CSS
+    // La bonne fonction est updateRowCalculations() ligne 3447
     const hour = row.dataset.hour;
     const downtime = this.calculateDowntime(quantityProduced, hour);
-    const downtimeDisplay = row.querySelector('.font-medium.text-orange-600');
-    if (downtimeDisplay) {
-      downtimeDisplay.innerHTML = `${Math.round(downtime)} min`;
-    }
+    
+    // SUPPRESSION de la mise à jour directe qui causait des problèmes
+    // L'affichage sera géré par updateRowCalculations() avec getSmartDowntimeDisplay()
+    console.log(`⚠️ [updateRowPerformance] ${hour}: Downtime=${Math.round(downtime)}m - Mise à jour déléguée à updateRowCalculations()`);
   }
   
   isBreakTime(hour) {
@@ -3359,27 +3603,27 @@ class ProductionDashboard {
   addRowEventListeners(row) {
     const inputs = row.querySelectorAll('input');
     
+    // ℹ️ NOTE: L'auto-copie Qté Produite → Qté Conforme + calculs sont gérés par setupEventDelegation()
+    // via délégation d'événements au niveau du document (ligne ~570)
+    
     inputs.forEach(input => {
-      // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS
+      // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS (pour les autres champs comme commentaires)
       input.addEventListener('input', (e) => {
-        // 1️⃣ Calculs de ligne (immédiat)
-        this.updateRowCalculations(row);
-        this.updateKPIsFromTable();
-        this.showSaveIndicator(row, 'modified');
+        // Skip si quantity_produced ou quantity_compliant (déjà géré par délégation)
+        if (input.dataset.field === 'quantity_produced' || input.dataset.field === 'quantity_compliant') {
+          return; // La délégation s'en occupe
+        }
         
-        // 2️⃣ Performance visuelle (immédiat)
+        // Pour les autres champs (commentaires, etc.)
+        this.showSaveIndicator(row, 'modified');
         this.updateRowPerformance(row);
         
-        // 3️⃣ Case horaire dynamique (immédiat)
         const hour = row.dataset.hour;
         if (hour) {
           this.updateDynamicHourCell(row, hour);
         }
         
-        // 4️⃣ NOUVEAU: Mise à jour INSTANTANÉE de tous les outils
         this.updateAllDashboardTools();
-        
-        // 5️⃣ ÉVOLUTION DE PRODUCTION: Mise à jour STABILISÉE (anti-oscillation)
         this.scheduleChartUpdate('input_event', 'high');
       });
       
@@ -3445,14 +3689,21 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
-    const produced = parseInt(producedInput.value) || 0;
-    const compliant = parseInt(compliantInput.value) || 0;
+    // ✅✅✅ VALIDATION RADICALE: Convertir en nombre et gérer valeurs invalides
+    const producedValue = producedInput ? producedInput.value : '0';
+    const compliantValue = compliantInput ? compliantInput.value : '0';
+    
+    const produced = parseInt(producedValue) || 0;
+    const compliant = parseInt(compliantValue) || 0;
     const comment = commentInput ? commentInput.value : '';
     const hour = row.dataset.hour;
     
     // Extraire l'équipe depuis le badge d'équipe
     const teamBadge = row.querySelector('.modern-team-badge');
     const team = teamBadge ? (teamBadge.textContent.includes('1') ? '1' : '2') : '1';
+    
+    // Log de debug pour traçabilité
+    console.log(`🔄 [updateRowCalculations] ${hour} T${team}: Qté=${produced}, Conforme=${compliant}`);
     
     // Calcul des rebuts
     const rejects = Math.max(0, produced - compliant);
@@ -3461,17 +3712,25 @@ class ProductionDashboard {
       rejectsDisplay.textContent = rejects;
     }
     
-    // 🚦 NOUVEAU: Calcul et mise à jour du temps d'arrêt intelligent
+    // ✅✅✅ CALCUL TEMPS D'ARRÊT avec validation stricte
     const isBreakTime = this.isBreakTime(hour);
     const downtime = this.calculateDowntime(produced, hour);
+    
+    // Log critique pour debug
+    console.log(`🕒 [updateRowCalculations] ${hour} T${team}: Downtime calculé=${downtime}`);
     
     // Trouver la cellule de temps d'arrêt (5ème td)
     const cells = row.querySelectorAll('td');
     const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
     
     if (downtimeCell) {
-      // Régénérer l'affichage intelligent du temps d'arrêt (SANS les boutons IA)
-      downtimeCell.innerHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team);
+      // ✅✅✅ RÉGÉNÉRATION COMPLÈTE de l'affichage avec validation
+      const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, produced);
+      console.log(`🎨 [updateRowCalculations] ${hour} T${team}: HTML généré (longueur=${newHTML.length})`);
+      downtimeCell.innerHTML = newHTML;
+      console.log(`✅ [updateRowCalculations] ${hour} T${team}: Cellule mise à jour avec succès`);
+    } else {
+      console.error(`❌ [updateRowCalculations] ${hour} T${team}: Cellule downtime NON TROUVÉE (cells.length=${cells.length})`);
     }
     
 
@@ -5960,20 +6219,47 @@ class ProductionDashboard {
   }
 
   // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt avec clignotement
-  getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team) {
-    const roundedDowntime = Math.round(downtime);
+  getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced = null) {
+    // ✅✅✅ VALIDATION RADICALE: Vérifier downtime AVANT arrondi
+    const downtimeNum = Number(downtime);
+    
+    // 🚫 NOUVELLE LOGIQUE: Si quantité produite = 0, c'est un arrêt planifié → Afficher "-" sans justification
+    if (quantityProduced !== null && quantityProduced === 0) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-" (arrêt planifié)`);
+      return `
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+          <span class="font-medium" style="font-size: 18px;">-</span>
+        </div>
+      `;
+    }
+    
+    // Si downtime invalide, NaN, null, undefined, ou <= 0, TOUJOURS afficher "-"
+    if (isNaN(downtimeNum) || downtimeNum === null || downtimeNum === undefined || downtimeNum <= 0) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${downtime} → Affichage "-" (ligne vide ou OK)`);
+      return `
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+          <span class="font-medium" style="font-size: 18px;">-</span>
+        </div>
+      `;
+    }
+    
+    const roundedDowntime = Math.round(downtimeNum);
     const commentLower = (comment || '').toLowerCase();
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
-    // ✅ CORRECTION: Si downtime = 0, afficher tiret (ligne vide)
-    if (roundedDowntime === 0) {
+    // ✅ DOUBLE VÉRIFICATION: Après arrondi, si toujours 0, afficher "-"
+    if (roundedDowntime <= 0) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Arrondi=${roundedDowntime} → Affichage "-" (après arrondi)`);
       return `
-        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db;">
-          <span class="font-medium">-</span>
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+          <span class="font-medium" style="font-size: 18px;">-</span>
         </div>
       `;
     }
+    
+    // Log pour traçabilité (downtime > 0)
+    console.log(`🔴 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${roundedDowntime}m (ARRÊT DÉTECTÉ)`);
     
     // DEBUG: Log de la vérification
     if (roundedDowntime >= 5) {
