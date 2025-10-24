@@ -268,7 +268,7 @@
         const rowTeam = row.team_number || row.team;
 
         if (hour === rowHour && team === rowTeam) {
-          // Mettre à jour les inputs
+          // Mettre à jour les inputs UNIQUEMENT s'ils ne sont pas en focus (pas en cours d'édition)
           const qtyProducedInput = tr.querySelector('[data-field="quantity_produced"]');
           const qtyCompliantInput = tr.querySelector('[data-field="quantity_compliant"]');
           const commentInput = tr.querySelector('[data-field="comment"]');
@@ -281,23 +281,24 @@
           const fabricationOrder = row.fabrication_order || row.fabricationOrder || '';
           const batchNumber = row.batch_number || row.batchNumber || '';
 
-          if (qtyProducedInput && qtyProducedInput.value !== String(qtyProduced)) {
+          // ⚠️ NE PAS MODIFIER si l'input est en focus (utilisateur en train de saisir)
+          if (qtyProducedInput && document.activeElement !== qtyProducedInput && qtyProducedInput.value !== String(qtyProduced)) {
             qtyProducedInput.value = qtyProduced;
             updatedCount++;
           }
-          if (qtyCompliantInput && qtyCompliantInput.value !== String(qtyCompliant)) {
+          if (qtyCompliantInput && document.activeElement !== qtyCompliantInput && qtyCompliantInput.value !== String(qtyCompliant)) {
             qtyCompliantInput.value = qtyCompliant;
             updatedCount++;
           }
-          if (commentInput && commentInput.value !== comment) {
+          if (commentInput && document.activeElement !== commentInput && commentInput.value !== comment) {
             commentInput.value = comment;
             updatedCount++;
           }
-          if (fabricationOrderInput && fabricationOrderInput.value !== fabricationOrder) {
+          if (fabricationOrderInput && document.activeElement !== fabricationOrderInput && fabricationOrderInput.value !== fabricationOrder) {
             fabricationOrderInput.value = fabricationOrder;
             updatedCount++;
           }
-          if (batchNumberInput && batchNumberInput.value !== batchNumber) {
+          if (batchNumberInput && document.activeElement !== batchNumberInput && batchNumberInput.value !== batchNumber) {
             batchNumberInput.value = batchNumber;
             updatedCount++;
           }
@@ -305,67 +306,21 @@
       });
     });
 
-    if (updatedCount > 0) {
+    if (updatedCount > 0 && CONFIG.DEBUG) {
       console.log(`✅ [SYNC-V2] Injecté ${updatedCount} valeurs dans le tableau`);
     }
   }
 
   // ========================================
-  // FONCTION 5: INDICATEUR VISUEL
+  // FONCTION 5: INDICATEUR VISUEL (DÉSACTIVÉ)
   // ========================================
   function updateSyncIndicator(status, message = '') {
-    let indicator = document.getElementById('sync-v2-indicator');
-    
-    if (!indicator) {
-      indicator = document.createElement('div');
-      indicator.id = 'sync-v2-indicator';
-      indicator.style.cssText = `
-        position: fixed;
-        top: 80px;
-        right: 20px;
-        padding: 10px 16px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 600;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        z-index: 10001;
-        transition: all 0.3s ease;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      `;
-      document.body.appendChild(indicator);
+    // ⚠️ FONCTION DÉSACTIVÉE - L'indicateur causait des bugs de saisie
+    // Logs console uniquement pour debug
+    if (CONFIG.DEBUG) {
+      console.log(`[SYNC-INDICATOR] ${status}: ${message}`);
     }
-
-    if (status === 'success') {
-      indicator.style.backgroundColor = '#10b981';
-      indicator.style.color = 'white';
-      indicator.innerHTML = `
-        <i class="fas fa-check-circle"></i>
-        <span>Synchronisé${message ? ': ' + message : ''}</span>
-      `;
-    } else if (status === 'saving') {
-      indicator.style.backgroundColor = '#3b82f6';
-      indicator.style.color = 'white';
-      indicator.innerHTML = `
-        <i class="fas fa-sync fa-spin"></i>
-        <span>Sauvegarde...</span>
-      `;
-    } else if (status === 'warning') {
-      indicator.style.backgroundColor = '#f59e0b';
-      indicator.style.color = 'white';
-      indicator.innerHTML = `
-        <i class="fas fa-exclamation-triangle"></i>
-        <span>${message || 'Attention'}</span>
-      `;
-    } else if (status === 'error') {
-      indicator.style.backgroundColor = '#ef4444';
-      indicator.style.color = 'white';
-      indicator.innerHTML = `
-        <i class="fas fa-times-circle"></i>
-        <span>Erreur${message ? ': ' + message : ''}</span>
-      `;
-    }
+    return; // Ne rien afficher
   }
 
   // ========================================
@@ -382,13 +337,10 @@
   }
 
   function startAutoLoad() {
-    // Chargement automatique toutes les 2 secondes
-    setInterval(async () => {
-      const dateInput = document.getElementById('productionDate');
-      if (dateInput && dateInput.value) {
-        await loadData();
-      }
-    }, CONFIG.POLL_INTERVAL);
+    // ⚠️ CHARGEMENT AUTO DÉSACTIVÉ - Causait réinitialisation des saisies
+    // La synchronisation se fait uniquement via startAutoSave()
+    console.log('🔥 [SYNC-V2] Auto-load désactivé pour éviter les conflits de saisie');
+    return;
   }
 
   // ========================================
