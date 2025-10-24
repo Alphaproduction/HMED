@@ -12,6 +12,7 @@ import { applyEmptyFieldsPatch, emptyFieldsAPI } from './modules/empty-fields-pa
 import { utils } from './modules/utils.js';
 import { initRealtimeSync, realtimeSyncAPI } from './modules/realtime-sync.js';
 import { initAutoCopy, autoCopyAPI } from './modules/auto-copy.js';
+import { initProductionChart, productionChartAPI } from './modules/production-chart.js';
 
 console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
 
@@ -57,11 +58,19 @@ async function initializeModules() {
   // Initialiser le système d'auto-copie
   initAutoCopy();
   
+  // Initialiser le graphique de production (async)
+  initProductionChart().then(() => {
+    console.log('✅ [Main Module] Production Chart initialisé');
+  }).catch(error => {
+    console.error('❌ [Main Module] Erreur init Production Chart:', error);
+  });
+  
   console.log('📦 [Main Module] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
     realtimeSync: true,
-    autoCopy: true
+    autoCopy: true,
+    productionChart: 'loading...'
   });
   
   // ==================================================================
@@ -72,8 +81,9 @@ async function initializeModules() {
     emptyFields: emptyFieldsAPI,
     realtimeSync: realtimeSyncAPI,
     autoCopy: autoCopyAPI,
+    productionChart: productionChartAPI,
     utils: utils,
-    version: '1.2.0'
+    version: '1.3.0'
   };
   
   console.log('✅ [Main Module] API modulaire exposée: window.modules');
@@ -141,6 +151,8 @@ window.appModules = {
     console.log('- Sync V2 Global:', window.syncV2 ? '✅' : '❌');
     console.log('- Auto-Copy:', window.modules?.autoCopy ? '✅' : '❌');
     console.log('- Auto-Copy Global:', window.forceAutoCopieSolution ? '✅' : '❌');
+    console.log('- Production Chart:', window.modules?.productionChart ? '✅' : '❌');
+    console.log('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
   }
 };
 
