@@ -11652,6 +11652,17 @@ document.addEventListener('DOMContentLoaded', () => {
       window.trsManager.init();
     }
   }, 1000); // 1 seconde pour s'assurer que le tableau est chargé
+  
+  // 🚀 CHARGEMENT INITIAL DES DONNÉES DE PRODUCTION
+  setTimeout(() => {
+    console.log('🚀 Lancement du chargement initial des données...');
+    if (dashboard && typeof dashboard.loadProductionData === 'function') {
+      dashboard.loadProductionData();
+      console.log('✅ loadProductionData() appelé au démarrage');
+    } else {
+      console.error('❌ dashboard.loadProductionData non disponible');
+    }
+  }, 1500); // 1.5 secondes après l'initialisation
 });
 
 // Fonction globale pour les événements onclick
