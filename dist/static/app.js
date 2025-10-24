@@ -12296,16 +12296,19 @@ document.addEventListener('DOMContentLoaded', () => {
     video.play().then(() => {
       console.log('✅ Lecture automatique de l\'intro démarrée');
       
-      // Tentative de mise en plein écran (peut échouer sans interaction utilisateur)
-      try {
-        // Essayer sur le conteneur plutôt que la vidéo directement
-        requestFullScreen(videoContainer);
-        console.log('📺 Tentative de plein écran lancée');
-      } catch (err) {
-        console.warn('⚠️ Échec de la mise en plein écran automatique:', err);
-        // Le navigateur a probablement bloqué sans interaction utilisateur
-        // La vidéo jouera mais pas en plein écran initialement
-      }
+      // ❌ DÉSACTIVÉ: Tentative de mise en plein écran (bloque l'exécution JavaScript)
+      // Le plein écran automatique ne peut pas être appelé sans interaction utilisateur
+      // Cette ligne causait: Uncaught (in promise) TypeError: Permissions check failed
+      // try {
+      //   // Essayer sur le conteneur plutôt que la vidéo directement
+      //   requestFullScreen(videoContainer);
+      //   console.log('📺 Tentative de plein écran lancée');
+      // } catch (err) {
+      //   console.warn('⚠️ Échec de la mise en plein écran automatique:', err);
+      //   // Le navigateur a probablement bloqué sans interaction utilisateur
+      //   // La vidéo jouera mais pas en plein écran initialement
+      // }
+      console.log('ℹ️ Plein écran automatique désactivé (nécessite interaction utilisateur)');
     }).catch(error => {
       // L'autoplay a échoué (souvent à cause du son ou des permissions)
       console.warn('⚠️ Échec de la lecture automatique:', error);
