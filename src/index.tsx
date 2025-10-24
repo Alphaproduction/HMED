@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { serveStatic } from 'hono/cloudflare-workers'
 import { renderer } from './renderer'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
 
 type Bindings = {
   DB: D1Database
@@ -1207,8 +1209,18 @@ app.get('/api/production/:date', async (c) => {
   }
 })
 
+// Schéma de validation pour les routes de production
+const productionUpdateSchema = z.object({
+  quantity_produced: z.number().min(0).optional(),
+  quantity_compliant: z.number().min(0).optional(),
+  operator_comment: z.string().optional(),
+  fabrication_order: z.string().optional(),
+  batch_number: z.string().optional(),
+  hourlyTarget: z.number().min(0).optional()
+})
+
 // Mettre à jour une ligne de production
-app.put('/api/production/:id', async (c) => {
+app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async (c) => {
   try {
     const { DB } = c.env
     if (!DB) {
@@ -1219,13 +1231,15 @@ app.put('/api/production/:id', async (c) => {
       quantity_produced, 
       quantity_compliant, 
       operator_comment,
-      fabrication_order,  // 📋 NOUVEAU: N° OF
-      batch_number        // 🏷️ NOUVEAU: N° Lot
-    } = await c.req.json()
+      fabrication_order,
+      batch_number,
+      hourlyTarget
+    } = c.req.valid('json')
   
-  // Calculer le temps d'arrêt basé sur la cadence théorique
-  const theoreticalRate = 40 // produits par minute
-  const expectedProduction = 60 * theoreticalRate // production attendue par heure
+  // Calculer le temps d'arrêt basé sur l'objectif horaire dynamique
+  const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
+  const theoreticalRate = safeHourlyTarget / 60 // produits par minute
+  const expectedProduction = safeHourlyTarget // production attendue par heure
   const actualProduction = quantity_produced || 0
   const downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
   
@@ -1261,20 +1275,35 @@ app.put('/api/production/:id', async (c) => {
   }
 })
 
+// Schéma de validation pour emergency-save
+const emergencySaveSchema = z.object({
+  id: z.number(),
+  quantity_produced: z.number().min(0).optional(),
+  quantity_compliant: z.number().min(0).optional(),
+  operator_comment: z.string().optional(),
+  fabrication_order: z.string().optional(),
+  batch_number: z.string().optional(),
+  hourlyTarget: z.number().min(0).optional(),
+  field: z.string().optional(),
+  value: z.any().optional(),
+  timestamp: z.number().optional(),
+  emergency: z.boolean().optional()
+})
+
 // Route emergency-save (sauvegarde synchrone d'urgence)
-app.post('/api/production/emergency-save', async (c) => {
+app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchema), async (c) => {
   try {
     const { DB } = c.env
     if (!DB) {
       throw new Error('D1 non disponible');
     }
     
-    const data = await c.req.json()
-    const { id, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number } = data
+    const { id, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number, hourlyTarget } = c.req.valid('json')
     
-    // Calculer le temps d'arrêt
-    const theoreticalRate = 40
-    const expectedProduction = 60 * theoreticalRate
+    // Calculer le temps d'arrêt basé sur l'objectif horaire dynamique
+    const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
+    const theoreticalRate = safeHourlyTarget / 60 // produits par minute
+    const expectedProduction = safeHourlyTarget // production attendue par heure
     const actualProduction = quantity_produced || 0
     const downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
     

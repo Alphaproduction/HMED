@@ -996,17 +996,43 @@ class ProductionDashboard {
   // 🚨 Sauvegarde via navigator.sendBeacon (fonctionne même si page se ferme)
   sendBeaconSave(rowId, field, value) {
     try {
-      const data = JSON.stringify({
+      // Récupérer l'objectif horaire dynamique
+      const hourlyTargetInput = document.getElementById('hourlyTarget');
+      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
+      
+      // Trouver la ligne pour récupérer toutes les données
+      const row = document.querySelector(`tr[data-id="${rowId}"]`) || 
+                  document.querySelector(`tr[data-hour][data-team]`);
+      
+      let payload = {
         id: rowId,
         field: field,
         value: value,
         timestamp: Date.now(),
-        emergency: true
-      });
+        emergency: true,
+        hourlyTarget: hourlyTarget
+      };
+      
+      // Si on trouve la ligne, ajouter toutes les données
+      if (row) {
+        const qtyProduced = row.querySelector('[data-field="quantity_produced"]')?.value;
+        const qtyCompliant = row.querySelector('[data-field="quantity_compliant"]')?.value;
+        const comment = row.querySelector('[data-field="comment"]')?.value;
+        const fabricationOrder = row.querySelector('[data-field="fabrication_order"]')?.value;
+        const batchNumber = row.querySelector('[data-field="batch_number"]')?.value;
+        
+        payload.quantity_produced = qtyProduced ? parseInt(qtyProduced) : 0;
+        payload.quantity_compliant = qtyCompliant ? parseInt(qtyCompliant) : 0;
+        payload.operator_comment = comment || '';
+        payload.fabrication_order = fabricationOrder || '';
+        payload.batch_number = batchNumber || '';
+      }
+      
+      const data = JSON.stringify(payload);
       
       if (navigator.sendBeacon) {
         navigator.sendBeacon('/api/production/emergency-save', data);
-        console.log(`🚨 Beacon envoyé: ${field} = ${value}`);
+        console.log(`🚨 Beacon envoyé: ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
       }
     } catch (error) {
       console.warn('⚠️ Erreur sendBeacon:', error);
@@ -4256,6 +4282,10 @@ class ProductionDashboard {
     try {
       this.showSaveIndicator(row, 'saving');
       
+      // Récupérer l'objectif horaire dynamique
+      const hourlyTargetInput = document.getElementById('hourlyTarget');
+      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
+      
       const response = await fetch(`/api/production/${id}`, {
         method: 'PUT',
         headers: {
@@ -4266,7 +4296,8 @@ class ProductionDashboard {
           quantity_compliant: compliant,
           operator_comment: comment,
           fabrication_order: this.currentFabricationOrder || '',   // 📋 NOUVEAU: N° OF
-          batch_number: this.currentBatchNumber || ''              // 🏷️ NOUVEAU: N° Lot
+          batch_number: this.currentBatchNumber || '',             // 🏷️ NOUVEAU: N° Lot
+          hourlyTarget: hourlyTarget                               // 🎯 NOUVEAU: Objectif horaire dynamique
         })
       });
       
