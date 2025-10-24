@@ -1555,6 +1555,9 @@ class ProductionDashboard {
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
     
+    // ✅ SÉCURISATION: Garantir que data est toujours un tableau
+    const safeData = data || [];
+    
     // ⚠️ NE PAS VIDER LE TABLEAU ICI - Déplacé après validation des données
     
     // Créer toutes les heures de production même si pas de données
@@ -1565,7 +1568,7 @@ class ProductionDashboard {
     tbody.innerHTML = '';
     
     allHours.forEach(hourInfo => {
-      const existing = data.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
+      const existing = safeData.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
       const row = this.createTableRow(existing || {
         id: null,
         hour: hourInfo.hour,
