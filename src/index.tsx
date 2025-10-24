@@ -1198,40 +1198,12 @@ app.get('/api/production/:date', async (c) => {
       data: dataWithDowntime
     })
   } catch (error) {
-    // 🔄 FALLBACK: Retourner structure par défaut si D1 indisponible
     console.error('D1 Error:', error);
-    const date = c.req.param('date')
-    
-    // Générer données par défaut pour permettre l'utilisation des champs OF/Lot
-    const defaultData = [];
-    const hours = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', 
-                   '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
-    
-    hours.forEach((hour, index) => {
-      const team = index < 7 ? 1 : 2;
-      defaultData.push({
-        id: index + 1,
-        production_date: date,
-        hour: hour,
-        team_number: team,
-        quantity_produced: 0,
-        quantity_compliant: 0,
-        quantity_rejected: 0,
-        downtime_minutes: 60,
-        operator_comment: '',
-        fabrication_order: '',
-        batch_number: '',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      });
-    });
-    
     return c.json({
-      success: true,
-      data: defaultData,
-      fallback: true,
-      message: 'Mode hors-ligne activé - données sauvées localement'
-    });
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503);
   }
 })
 
@@ -1280,13 +1252,12 @@ app.put('/api/production/:id', async (c) => {
   
     return c.json({ success: true })
   } catch (error) {
-    // 🔄 FALLBACK: Mode hors-ligne, les données sont sauvées en localStorage côté client
     console.error('D1 Error:', error);
-    return c.json({ 
-      success: true, 
-      fallback: true,
-      message: 'Données sauvées localement - mode hors-ligne'
-    });
+    return c.json({
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503);
   }
 })
 
@@ -1295,12 +1266,7 @@ app.post('/api/production/emergency-save', async (c) => {
   try {
     const { DB } = c.env
     if (!DB) {
-      // Mode hors-ligne : accepter la requête mais signaler fallback
-      return c.json({ 
-        success: true, 
-        fallback: true,
-        message: 'Mode hors-ligne - données sauvées localement'
-      })
+      throw new Error('D1 non disponible');
     }
     
     const data = await c.req.json()
@@ -1336,11 +1302,11 @@ app.post('/api/production/emergency-save', async (c) => {
     return c.json({ success: true })
   } catch (error) {
     console.error('Emergency save error:', error)
-    return c.json({ 
-      success: true, 
-      fallback: true,
-      message: 'Sauvegarde locale - mode hors-ligne'
-    })
+    return c.json({
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503)
   }
 })
 
