@@ -48,6 +48,41 @@ class ProductionDashboard {
     this.lastUpdateTime = null;
     
     // Variables performance heures positives/négatives
+    
+    // ========================================
+    // GESTION ERREURS API 503
+    // ========================================
+    this.apiErrorDisplayed = false; // Éviter spam d'alertes
+  }
+  
+  /**
+   * Vérifie si la réponse API est valide (pas d'erreur 503)
+   * @param {Response} response - Réponse fetch
+   * @param {string} context - Contexte de l'appel pour logs
+   * @returns {boolean} - true si OK, false si erreur
+   */
+  handleApiError(response, context = '') {
+    if (!response.ok) {
+      console.error(`🚨 Erreur API ${response.status} - ${context}`);
+      
+      if (response.status === 503) {
+        console.error('❌ Base de données D1 inaccessible');
+        
+        // Afficher une seule fois pour éviter spam
+        if (!this.apiErrorDisplayed) {
+          this.showError('⚠️ Service de base de données temporairement indisponible. Vos données locales sont préservées.');
+          this.apiErrorDisplayed = true;
+          
+          // Réinitialiser après 10 secondes
+          setTimeout(() => {
+            this.apiErrorDisplayed = false;
+          }, 10000);
+        }
+      }
+      
+      return false;
+    }
+    return true;
     this.hourlyPerformances = new Map();
     this.theoreticalHourlyTarget = 40 * 60; // 40 produits/min * 60 min = 2400 produits/heure
     
@@ -1438,7 +1473,7 @@ class ProductionDashboard {
     // Créer les entrées vides pour la date courante
     for (const hourData of hours) {
       try {
-        await fetch('/api/production/ensure', {
+        const response = await fetch('/api/production/ensure', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
@@ -1449,6 +1484,12 @@ class ProductionDashboard {
             team_number: hourData.team
           })
         });
+        
+        // ⚠️ Vérifier erreur 503 - mais continuer pour les autres heures
+        if (!response.ok && response.status === 503) {
+          console.warn('⚠️ Service D1 inaccessible, création d\'entrées impossible');
+          break; // Sortir de la boucle si D1 down
+        }
       } catch (error) {
         console.log('Entrée déjà existante ou erreur:', error);
       }
@@ -1459,6 +1500,13 @@ class ProductionDashboard {
     try {
       console.log('🔄 Chargement des données de production...');
       const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      
+      // ⚠️ Vérifier erreur 503 avant de continuer
+      if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
+        console.warn('⚠️ Impossible de charger depuis D1, données existantes préservées');
+        return; // Arrêter sans effacer les données affichées
+      }
+      
       const result = await response.json();
       
       if (result.success) {
@@ -3369,6 +3417,16 @@ class ProductionDashboard {
       }
       
       const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      
+      // ⚠️ Vérifier erreur 503 avant de continuer
+      if (!this.handleApiError(response, `GET production refresh chart`)) {
+        // Restaurer l'opacité et arrêter
+        if (chartContainer) {
+          chartContainer.style.opacity = '1';
+        }
+        return;
+      }
+      
       const result = await response.json();
       
       if (result.success) {
@@ -4123,7 +4181,7 @@ class ProductionDashboard {
       this.showSaveIndicator(row, 'saving');
       
       // Créer l'entrée dans la base de données
-      await fetch('/api/production/ensure', {
+      const response = await fetch('/api/production/ensure', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -4134,6 +4192,12 @@ class ProductionDashboard {
           team_number: parseInt(team)
         })
       });
+      
+      // ⚠️ Vérifier erreur 503 avant de continuer
+      if (!this.handleApiError(response, `POST production ensure`)) {
+        this.showSaveIndicator(row, 'error');
+        return;
+      }
       
       // Recharger les données pour récupérer l'ID
       await this.loadProductionData();
@@ -4180,6 +4244,12 @@ class ProductionDashboard {
           batch_number: this.currentBatchNumber || ''              // 🏷️ NOUVEAU: N° Lot
         })
       });
+      
+      // ⚠️ Vérifier erreur 503 avant de continuer
+      if (!this.handleApiError(response, `PUT production ${id}`)) {
+        this.showSaveIndicator(row, 'error');
+        return; // Arrêter sans effacer les données
+      }
       
       if (response.ok) {
         this.showSaveIndicator(row, 'saved');
@@ -4589,6 +4659,11 @@ class ProductionDashboard {
         'Content-Type': 'application/json'
       }
     });
+    
+    // ⚠️ Vérifier erreur 503 avant de continuer
+    if (!this.handleApiError(response, `POST production reset`)) {
+      throw new Error('Service de base de données inaccessible');
+    }
     
     if (!response.ok) {
       throw new Error('Erreur lors de la réinitialisation en base de données');
@@ -11287,7 +11362,16 @@ function loadMainTableData() {
   
   // Utiliser les données existantes du dashboard
   fetch('/api/production/data')
-    .then(response => response.json())
+    .then(response => {
+      // ⚠️ Vérifier erreur 503 avant de continuer
+      if (!response.ok) {
+        if (response.status === 503) {
+          console.error('❌ Service D1 inaccessible - Données existantes préservées');
+        }
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return response.json();
+    })
     .then(data => {
       if (data.success) {
         console.log('✅ Données reçues pour tableau principal:', data.data.length, 'lignes');

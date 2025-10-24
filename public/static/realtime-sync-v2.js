@@ -30,6 +30,21 @@
   let isSaving = false;
 
   // ========================================
+  // FONCTION UTILITAIRE: GESTION ERREURS API
+  // ========================================
+  function handleApiError(response, context = '') {
+    if (!response.ok) {
+      console.error(`🚨 [SYNC-V2] Erreur API ${response.status} - ${context}`);
+      if (response.status === 503) {
+        console.error('❌ Base de données D1 inaccessible - Les données ne seront pas synchronisées');
+        // TODO: Afficher un toast/notification visuelle si système disponible
+      }
+      return false;
+    }
+    return true;
+  }
+
+  // ========================================
   // FONCTION 1: EXTRACTION DONNÉES TABLEAU
   // ========================================
   function extractTableData() {
@@ -123,6 +138,12 @@
         try {
           // Trouver l'ID de la ligne dans D1
           const findResponse = await fetch(`/api/production/${currentDate}?team=${row.team}`);
+          
+          // ⚠️ Vérifier erreur 503 avant de continuer
+          if (!handleApiError(findResponse, `GET production ${currentDate}`)) {
+            return false;
+          }
+          
           const findResult = await findResponse.json();
           
           if (findResult.success && findResult.data && findResult.data.length > 0) {
@@ -142,6 +163,11 @@
                   batch_number: row.batchNumber
                 })
               });
+
+              // ⚠️ Vérifier erreur 503 avant de continuer
+              if (!handleApiError(updateResponse, `PUT production ${dbRow.id}`)) {
+                return false;
+              }
 
               const updateResult = await updateResponse.json();
               if (updateResult.success) {
@@ -200,6 +226,25 @@
       // PRIORITÉ 1: Charger depuis D1 (source de vérité)
       // ========================================
       const response = await fetch(`/api/production/${currentDate}`);
+      
+      // ⚠️ Vérifier erreur 503 avant de continuer
+      if (!handleApiError(response, `GET production ${currentDate}`)) {
+        console.warn('⚠️ [SYNC-V2] Impossible de charger depuis D1, tentative localStorage');
+        // Continuer vers fallback localStorage ci-dessous
+        const localKey = `production_v2_${currentDate}`;
+        const localData = localStorage.getItem(localKey);
+        
+        if (localData) {
+          const parsed = JSON.parse(localData);
+          console.log(`✅ [SYNC-V2] Chargé depuis localStorage (fallback)`);
+          injectDataIntoTable(parsed.productionData);
+          return true;
+        }
+        
+        console.warn('⚠️ [SYNC-V2] Aucune donnée disponible (ni D1 ni cache)');
+        return false;
+      }
+      
       const result = await response.json();
 
       if (result.success && result.data && result.data.length > 0) {
