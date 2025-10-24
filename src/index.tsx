@@ -1185,23 +1185,12 @@ app.get('/api/production/:date', async (c) => {
   
   const result = await DB.prepare(query).bind(...params).all()
   
-  // Calculer le temps d'arrêt pour chaque ligne
-  const dataWithDowntime = result.results.map(row => {
-    const theoreticalRate = 40 // produits par minute
-    const expectedProduction = 60 * theoreticalRate // production attendue par heure
-    const actualProduction = row.quantity_produced || 0
-    const calculatedDowntime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
-    
-    return {
-      ...row,
-      downtime_minutes: calculatedDowntime
-    }
+  // ✅ CORRECTION: Retourner downtime_minutes tel qu'il est stocké en base
+  // La valeur est déjà calculée et sauvegardée correctement par la route PUT
+  return c.json({
+    success: true,
+    data: result.results
   })
-  
-    return c.json({
-      success: true,
-      data: dataWithDowntime
-    })
   } catch (error) {
     console.error('D1 Error:', error);
     return c.json({
