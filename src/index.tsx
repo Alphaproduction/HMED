@@ -1099,22 +1099,22 @@ app.get('/', (c) => {
         </div>
 
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
-        {/* Cache buster: v=20251024-6 (realtime-sync converti en module ES6) */}
+        {/* Cache buster: v=20251024-7 (force-auto-copie converti en module ES6) */}
         
         {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
-        <script src="/static/ai-solutions-database.js?v=20251024-6"></script>
-        <script src="/static/app.js?v=20251024-6"></script>
-        <script src="/static/production-chart.js?v=20251024-6"></script>
-        <script src="/static/cosmetic-ai-chat.js?v=20251024-6"></script>
-        <script src="/static/empty-fields-fix.js?v=20251024-6"></script>
-        <script src="/static/kpi-fixes.js?v=20251024-6"></script>
-        <script src="/static/force-auto-copie.js?v=20251024-6"></script>
-        <script src="/static/aic-report-complete.js?v=20251024-6"></script>
+        <script src="/static/ai-solutions-database.js?v=20251024-7"></script>
+        <script src="/static/app.js?v=20251024-7"></script>
+        <script src="/static/production-chart.js?v=20251024-7"></script>
+        <script src="/static/cosmetic-ai-chat.js?v=20251024-7"></script>
+        <script src="/static/empty-fields-fix.js?v=20251024-7"></script>
+        <script src="/static/kpi-fixes.js?v=20251024-7"></script>
+        {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
+        <script src="/static/aic-report-complete.js?v=20251024-7"></script>
         {/* ✅ realtime-sync-v2.js converti en module ES6 - Plus chargé ici */}
-        <script src="/static/multi-downtime-justification.js?v=20251024-6"></script>
+        <script src="/static/multi-downtime-justification.js?v=20251024-7"></script>
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
-        <script type="module" src="/static/main.js?v=20251024-6"></script>
+        <script type="module" src="/static/main.js?v=20251024-7"></script>
       </body>
     </html>
   )
