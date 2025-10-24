@@ -542,6 +542,10 @@ export const state = {
    * Générer le contenu HTML du rapport AIC
    */
   ProductionDashboard.prototype.generateReportContent = function() {
+    // 🔍 Utiliser collectReportData() pour obtenir downtimes avec justifications
+    const reportData = this.collectReportData();
+    console.log('📊 [generateReportContent] Données rapport collectées:', reportData.downtimes.length, 'arrêts');
+    
     const productionData = this.getProductionDataForReport();
     const kpis = this.calculateReportKPIs(productionData);
     
@@ -551,7 +555,16 @@ export const state = {
     const fabricationOrder = this.currentFabricationOrder || 'N/A';
     const batchNumber = this.currentBatchNumber || 'N/A';
     
-    // Filtrer les arrêts justifiés
+    // 🎯 Top 3 arrêts les plus impactants (depuis collectReportData qui inclut justifications)
+    const top3Downtimes = reportData.downtimes.slice(0, 3);
+    console.log('🔝 [generateReportContent] Top 3 arrêts:', top3Downtimes.map(d => ({
+      hour: d.hour,
+      team: d.team_number,
+      minutes: d.downtime_minutes,
+      justifications: d.justifications?.length || 0
+    })));
+    
+    // Filtrer les arrêts justifiés (pour la section actuelle)
     const justifiedDowntimes = productionData
       .filter(row => row.justification && row.downtime > 0)
       .map(row => ({
@@ -729,6 +742,125 @@ export const state = {
             </div>
           </div>
         </div>
+
+        ${top3Downtimes.length > 0 ? `
+        <!-- 🔴 TOP 3 ARRÊTS LES PLUS IMPACTANTS -->
+        <div style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(220,38,38,0.3); margin-bottom: 24px; border: 3px solid #dc2626;">
+          <h2 style="font-size: 22px; font-weight: bold; color: #991b1b; margin: 0 0 20px 0;">
+            <i class="fas fa-exclamation-circle" style="color: #dc2626; animation: pulse 2s infinite;"></i> 
+            Top 3 Arrêts les Plus Impactants
+          </h2>
+          
+          <div style="display: grid; gap: 16px;">
+            ${top3Downtimes.map((downtime, index) => {
+              const rankColors = ['#dc2626', '#ea580c', '#f59e0b'];
+              const rankIcons = ['🥇', '🥈', '🥉'];
+              const rankLabels = ['1ER', '2ÈME', '3ÈME'];
+              
+              return `
+              <div style="background: white; border-left: 6px solid ${rankColors[index]}; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                  <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="font-size: 32px;">${rankIcons[index]}</span>
+                    <div>
+                      <div style="font-size: 14px; color: #6b7280; font-weight: 600;">${rankLabels[index]} ARRÊT</div>
+                      <div style="font-size: 18px; font-weight: bold; color: #1f2937;">
+                        ${downtime.hour} • Équipe ${downtime.team_number}
+                      </div>
+                    </div>
+                  </div>
+                  <div style="background: ${rankColors[index]}; color: white; padding: 12px 20px; border-radius: 12px; font-weight: bold; font-size: 20px;">
+                    ${downtime.downtime_minutes} min
+                  </div>
+                </div>
+                
+                ${downtime.justifications && downtime.justifications.length > 0 ? `
+                  <div style="background: #f9fafb; border-radius: 8px; padding: 16px; border: 2px solid #e5e7eb;">
+                    <h4 style="font-size: 14px; font-weight: bold; color: #374151; margin: 0 0 12px 0;">
+                      <i class="fas fa-clipboard-list" style="color: #3b82f6;"></i> Justifications Opérateur
+                    </h4>
+                    ${downtime.justifications.map(just => `
+                      <div style="background: white; padding: 12px; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid ${
+                        just.category === 'Panne Machine' ? '#dc2626' : 
+                        just.category === 'Manque Matière' ? '#f59e0b' : 
+                        just.category === 'Problème Qualité' ? '#ea580c' : 
+                        just.category === 'Changement Série' ? '#3b82f6' : 
+                        '#6b7280'
+                      };">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                          <span style="background: ${
+                            just.category === 'Panne Machine' ? '#fee2e2' : 
+                            just.category === 'Manque Matière' ? '#fef3c7' : 
+                            just.category === 'Problème Qualité' ? '#ffedd5' : 
+                            just.category === 'Changement Série' ? '#dbeafe' : 
+                            '#f3f4f6'
+                          }; color: ${
+                            just.category === 'Panne Machine' ? '#991b1b' : 
+                            just.category === 'Manque Matière' ? '#92400e' : 
+                            just.category === 'Problème Qualité' ? '#9a3412' : 
+                            just.category === 'Changement Série' ? '#1e40af' : 
+                            '#374151'
+                          }; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px;">
+                            ${just.category}
+                          </span>
+                          <span style="font-size: 11px; color: #6b7280;">
+                            ${just.duration} min
+                          </span>
+                        </div>
+                        
+                        <div style="margin-bottom: 8px;">
+                          <div style="font-size: 12px; color: #6b7280; font-weight: 600; margin-bottom: 4px;">
+                            <i class="fas fa-wrench" style="color: #d97706;"></i> Cause:
+                          </div>
+                          <div style="font-size: 13px; color: #374151;">
+                            ${just.cause}
+                          </div>
+                        </div>
+                        
+                        ${just.equipment ? `
+                          <div style="margin-bottom: 8px;">
+                            <div style="font-size: 12px; color: #6b7280; font-weight: 600; margin-bottom: 4px;">
+                              <i class="fas fa-cogs" style="color: #6b7280;"></i> Équipement:
+                            </div>
+                            <div style="font-size: 13px; color: #374151;">
+                              ${just.equipment}
+                            </div>
+                          </div>
+                        ` : ''}
+                        
+                        ${just.aiSolution ? `
+                          <div style="background: #f0fdf4; padding: 10px; border-radius: 6px; border-left: 3px solid #10b981; margin-top: 8px;">
+                            <div style="font-size: 12px; color: #065f46; font-weight: 600; margin-bottom: 4px;">
+                              <i class="fas fa-lightbulb" style="color: #10b981;"></i> Solution IA:
+                            </div>
+                            <div style="font-size: 12px; color: #065f46; line-height: 1.5;">
+                              ${just.aiSolution}
+                            </div>
+                          </div>
+                        ` : ''}
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `
+                  <div style="background: #fef3c7; border-radius: 8px; padding: 12px; border: 2px solid #fcd34d; text-align: center;">
+                    <span style="color: #92400e; font-size: 14px;">
+                      <i class="fas fa-info-circle"></i> Aucune justification renseignée
+                    </span>
+                  </div>
+                `}
+              </div>
+              `;
+            }).join('')}
+          </div>
+          
+          <style>
+            @keyframes pulse {
+              0%, 100% { opacity: 1; }
+              50% { opacity: 0.6; }
+            }
+          </style>
+        </div>
+        ` : ''}
 
         <!-- GRAPHIQUE ÉVOLUTION PRODUCTION + TRS/TRG -->
         <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">

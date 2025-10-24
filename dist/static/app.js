@@ -4729,8 +4729,10 @@ class ProductionDashboard {
   // 📄 FONCTION CORRIGÉE: Génération du rapport AIC
   async generateAICReport() {
     try {
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       console.log('📄 ✅ VERSION TOP3-JUSTIFICATIONS - Génération du rapport AIC...');
       console.log('🔥 Si vous voyez ce message, la nouvelle version avec TOP 3 est chargée !');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       
       // Collecter toutes les données nécessaires (synchrone maintenant)
       const reportData = this.collectReportData();
