@@ -68,13 +68,27 @@ class ProductionChart {
     // Écouter les événements du tableau
     this.setupTableListeners();
     
-    // Charger les données initiales
-    setTimeout(() => this.loadDataFromTable(), CONFIG.INITIAL_LOAD_DELAY);
+// Charger les données initiales (sauf en mode fullscreen/détaché)
+    if (this.canvasId === 'productionChart') {
+      setTimeout(() => this.loadDataFromTable(), CONFIG.INITIAL_LOAD_DELAY);
+    } else {
+      console.log('📊 Mode fullscreen/détaché : pas de chargement initial depuis tableau');
+    }
     
     console.log('✅ ProductionChart: Prêt !');
   }
 
-  findContainer() {
+findContainer() {
+    // Pour les modes fullscreen/détaché, le canvas existe déjà
+    if (this.canvasId !== 'productionChart') {
+      const canvas = document.getElementById(this.canvasId);
+      if (canvas) {
+        this.container = canvas.parentElement;
+        console.log(`📦 Conteneur trouvé pour ${this.canvasId}`);
+        return;
+      }
+    }
+    
     // Chercher le conteneur du graphique dans plusieurs emplacements possibles
     const selectors = [
       '#chartContainer',
@@ -106,27 +120,32 @@ class ProductionChart {
     }
   }
 
-  createCanvas() {
+createCanvas() {
     if (!this.container) return;
 
+    // Chercher d'abord si le canvas existe déjà (cas détaché/fullscreen)
+    this.canvas = document.getElementById(this.canvasId);
+    
+    if (this.canvas) {
+      console.log('✅ Canvas existant trouvé:', this.canvasId);
+      return; // Canvas déjà présent, ne rien faire
+    }
+
+    // Mode normal : créer un nouveau canvas
     // Supprimer l'ancien canvas s'il existe
     const oldCanvas = this.container.querySelector('canvas');
     if (oldCanvas) {
       oldCanvas.remove();
     }
 
-    // Créer un nouveau canvas
-    // Chercher d'abord si le canvas existe déjà (cas détaché/fullscreen)
-    this.canvas = document.getElementById(this.canvasId);
-    
-    if (!this.canvas) {
-      // Créer le canvas s'il n'existe pas (mode normal)
-      this.canvas = document.createElement('canvas');
-      this.canvas.id = this.canvasId;
-      this.canvas.className = 'w-full h-full';
-      this.canvas.style.minHeight = CONFIG.MIN_CANVAS_HEIGHT + 'px';
-      this.container.appendChild(this.canvas);
-    }
+    // Créer le canvas
+    this.canvas = document.createElement('canvas');
+    this.canvas.id = this.canvasId;
+    this.canvas.className = 'w-full h-full';
+    this.canvas.style.minHeight = CONFIG.MIN_CANVAS_HEIGHT + 'px';
+    this.container.appendChild(this.canvas);
+    console.log('✅ Canvas créé:', this.canvasId);
+  }
     
     // Assurer que le conteneur est visible et a une hauteur
     this.container.style.minHeight = CONFIG.MIN_CANVAS_HEIGHT + 'px';
@@ -488,7 +507,13 @@ class ProductionChart {
     }
   }
 
-  setupTableListeners() {
+setupTableListeners() {
+    // En mode fullscreen/détaché, ne pas écouter le tableau (pas de tableau présent)
+    if (this.canvasId !== 'productionChart') {
+      console.log('👂 Mode fullscreen/détaché : pas d\'écoute tableau');
+      return;
+    }
+    
     console.log('👂 Configuration écoute événements tableau...');
     
     // Écouter les changements sur tous les inputs du tableau
@@ -605,23 +630,55 @@ function openFullscreen() {
   // Afficher le modal
   modal.classList.remove('hidden');
   
-  // Créer l'instance du graphique fullscreen
+  // Attendre que le modal soit visible et le DOM mis à jour
   setTimeout(async () => {
-    await waitForChartJS();
-    fullscreenChartInstance = new ProductionChart('productionChartFullscreen');
-    
-    // Synchroniser avec les données actuelles
-    if (window.productionChart && window.productionChart.chart) {
-      const mainData = window.productionChart.chart.data;
-      if (fullscreenChartInstance.chart) {
-        fullscreenChartInstance.chart.data = JSON.parse(JSON.stringify(mainData));
-        fullscreenChartInstance.chart.update();
+    try {
+      await waitForChartJS();
+      
+      const canvas = document.getElementById('productionChartFullscreen');
+      if (!canvas) {
+        console.error('❌ Canvas fullscreen non trouvé');
+        return;
       }
+      
+      console.log('✅ Canvas fullscreen trouvé, création instance...');
+      
+      // Créer l'instance avec le canvasId
+      fullscreenChartInstance = new ProductionChart('productionChartFullscreen');
+      
+      // Attendre que l'instance soit prête
+      setTimeout(() => {
+        // Copier les données du graphique principal
+        if (window.productionChart && window.productionChart.chart && fullscreenChartInstance && fullscreenChartInstance.chart) {
+          console.log('📊 Copie des données du graphique principal...');
+          
+          const mainChart = window.productionChart.chart;
+          const fullscreenChart = fullscreenChartInstance.chart;
+          
+          // Copier les labels (heures)
+          fullscreenChart.data.labels = [...mainChart.data.labels];
+          
+          // Copier chaque dataset
+          mainChart.data.datasets.forEach((dataset, index) => {
+            if (fullscreenChart.data.datasets[index]) {
+              fullscreenChart.data.datasets[index].data = [...dataset.data];
+            }
+          });
+          
+          // Mettre à jour le graphique
+          fullscreenChart.update('none'); // 'none' = pas d'animation
+          
+          console.log('✅ Données copiées:', fullscreenChart.data.labels.length, 'points');
+        }
+        
+        // Event listeners pour les toggles fullscreen
+        setupFullscreenToggles();
+      }, 300);
+      
+    } catch (error) {
+      console.error('❌ Erreur création graphique fullscreen:', error);
     }
-    
-    // Event listeners pour les toggles fullscreen
-    setupFullscreenToggles();
-  }, 100);
+  }, 150);
 }
 
 /**
