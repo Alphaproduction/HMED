@@ -1509,7 +1509,9 @@ class ProductionDashboard {
       
       const result = await response.json();
       
-      if (result.success) {
+      // ✅ VÉRIFICATION DÉFINITIVE: S'assurer que data est un tableau valide
+      if (result.success && Array.isArray(result.data)) {
+        // Cas 1: Succès, et 'data' est un VRAI tableau (peut être vide ou plein)
         console.log('✅ Données reçues:', result.data.length, 'lignes');
         this.displayProductionData(result.data);
         // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
@@ -1543,7 +1545,21 @@ class ProductionDashboard {
           // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" après chargement
           this.updateTableObjectivesColumn();
         }, 500);
+        
+      } else if (result.success && result.fallback) {
+        // Cas 2: Mode Fallback (ancienne logique D1), 'data' est un tableau
+        console.log('⚠️ Mode fallback, données:', result.data?.length || 0, 'lignes');
+        this.displayProductionData(result.data || []);
+        this.updateChart(result.data || []);
+        
+      } else {
+        // Cas 3: Échec, ou 'data' est null, undefined, ou corrompu
+        console.warn('⚠️ Données de production reçues mais invalides. Affichage du tableau vide.');
+        
+        // On appelle avec un tableau vide pour forcer l'affichage des lignes d'heures
+        this.displayProductionData([]);
       }
+      
     } catch (error) {
       console.error('Erreur lors du chargement des données:', error);
       this.showError('Erreur lors du chargement des données de production');
@@ -1555,20 +1571,15 @@ class ProductionDashboard {
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
     
-    // ✅ SÉCURISATION: Garantir que data est toujours un tableau
-    const safeData = data || [];
-    
-    // ⚠️ NE PAS VIDER LE TABLEAU ICI - Déplacé après validation des données
+    // ✅ VIDER LE TABLEAU - Maintenant sécurisé car l'appelant garantit que data est un tableau
+    tbody.innerHTML = '';
     
     // Créer toutes les heures de production même si pas de données
     const allHours = this.generateAllHours();
     
-    // ✅ VIDER LE TABLEAU SEULEMENT MAINTENANT (après validation)
-    // On est sûr d'avoir des données à afficher
-    tbody.innerHTML = '';
-    
     allHours.forEach(hourInfo => {
-      const existing = safeData.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
+      // Utiliser data directement - Si data est [], .find() retourne undefined (comportement correct)
+      const existing = data.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
       const row = this.createTableRow(existing || {
         id: null,
         hour: hourInfo.hour,
