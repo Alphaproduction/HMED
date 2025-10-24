@@ -4729,7 +4729,8 @@ class ProductionDashboard {
   // 📄 FONCTION CORRIGÉE: Génération du rapport AIC
   async generateAICReport() {
     try {
-      console.log('📄 Génération du rapport AIC...');
+      console.log('📄 ✅ VERSION TOP3-JUSTIFICATIONS - Génération du rapport AIC...');
+      console.log('🔥 Si vous voyez ce message, la nouvelle version avec TOP 3 est chargée !');
       
       // Collecter toutes les données nécessaires (synchrone maintenant)
       const reportData = this.collectReportData();
@@ -4913,6 +4914,12 @@ class ProductionDashboard {
     data.kpis = this.calculateDetailedKPIs(data);
     
     console.log(`✅ Données AIC collectées: ${data.productionData.length} heures, ${data.downtimes.length} arrêts, ${data.qualityIssues.length} problèmes qualité`);
+    console.log('🔍 Top 3 arrêts détectés:', data.downtimes.slice(0, 3).map(d => ({
+      hour: d.hour,
+      team: d.team_number,
+      downtime: d.downtime_minutes,
+      justifications: d.justifications?.length || 0
+    })));
     
     return data;
   }
@@ -5416,7 +5423,10 @@ class ProductionDashboard {
               <i class="fas fa-exclamation-triangle text-red-500"></i>
               Top 3 Arrêts les Plus Impactants
             </h3>
-            ${data.downtimes.length > 0 ? 
+            ${(() => {
+              console.log('🎨 Génération section Top 3 - Nombre d\'arrêts:', data.downtimes.length);
+              return data.downtimes.length > 0;
+            })() ? 
               data.downtimes.slice(0, 3).map((downtime, index) => `
                 <div class="mb-4 p-4 rounded-lg border-2 ${downtime.severity === 'critical' ? 'border-red-300 bg-red-50' : downtime.severity === 'high' ? 'border-orange-300 bg-orange-50' : 'border-yellow-300 bg-yellow-50'}">
                   <!-- En-tête de l'arrêt -->
