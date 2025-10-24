@@ -621,15 +621,19 @@ app.get('/', (c) => {
                     <p class="text-green-100 text-sm mt-1">Production, Arrêts, TRS et TRG synchronisés en temps réel</p>
                   </div>
                 </div>
-                <div class="flex items-center gap-3 flex-shrink-0">
+<div class="flex items-center gap-3 flex-shrink-0">
                   <div class="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-lg whitespace-nowrap">
                     <div class="w-3 h-3 bg-green-300 rounded-full animate-pulse flex-shrink-0"></div>
                     <span class="font-medium text-sm">Temps réel</span>
                   </div>
-                  <div class="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-lg whitespace-nowrap">
+                  <button id="expandChartBtn" class="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg whitespace-nowrap cursor-pointer transition-all">
                     <i class="fas fa-expand-arrows-alt text-sm flex-shrink-0"></i>
-                    <span class="text-sm">Vue étendue</span>
-                  </div>
+                    <span class="text-sm">Plein Écran</span>
+                  </button>
+                  <button id="detachChartBtn" class="flex items-center gap-2 bg-blue-500/20 hover:bg-blue-500/30 px-3 py-2 rounded-lg whitespace-nowrap cursor-pointer transition-all">
+                    <i class="fas fa-external-link-alt text-sm flex-shrink-0"></i>
+                    <span class="text-sm">Détacher</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -773,6 +777,81 @@ app.get('/', (c) => {
           </div>
         </div>
 
+{/* ========================================
+            MODAL PLEIN ÉCRAN GRAPHIQUE
+            ======================================== */}
+        
+        <div id="chartFullscreenModal" class="fixed inset-0 bg-gray-900 hidden z-[9999]">
+          <div class="h-full flex flex-col">
+            {/* Header */}
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 flex items-center justify-between">
+              <div class="flex items-center gap-4">
+                <i class="fas fa-chart-line text-2xl"></i>
+                <div>
+                  <h2 class="text-2xl font-bold">Évolution Production + TRS/TRG</h2>
+                  <p class="text-blue-100 text-sm">Vue plein écran - Temps réel</p>
+                </div>
+              </div>
+              <button id="closeFullscreenBtn" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg transition-all">
+                <i class="fas fa-times mr-2"></i>
+                Fermer
+              </button>
+            </div>
+            
+            {/* Contrôles */}
+            <div class="bg-gray-800 px-6 py-3">
+              <div class="flex items-center justify-between gap-4">
+                <div class="grid grid-cols-6 gap-3 text-xs text-white">
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" class="chart-toggle-fullscreen" data-dataset="0" checked />
+                    <div class="w-3 h-0.5 bg-blue-500 rounded"></div>
+                    <span>Production</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" class="chart-toggle-fullscreen" data-dataset="1" checked />
+                    <div class="w-3 h-0.5 bg-green-500 rounded"></div>
+                    <span>Conforme</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" class="chart-toggle-fullscreen" data-dataset="2" checked />
+                    <div class="w-3 h-0.5 bg-gray-400 rounded"></div>
+                    <span>Objectif</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" class="chart-toggle-fullscreen" data-dataset="3" checked />
+                    <div class="w-3 h-0.5 bg-orange-500 rounded"></div>
+                    <span>Arrêts</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" class="chart-toggle-fullscreen" data-dataset="4" checked />
+                    <div class="w-3 h-0.5 bg-purple-500 rounded"></div>
+                    <span>TRS</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                    <input type="checkbox" class="chart-toggle-fullscreen" data-dataset="5" />
+                    <div class="w-3 h-0.5 bg-pink-500 rounded"></div>
+                    <span>TRG</span>
+                  </label>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded">
+                    <div class="w-2 h-2 bg-green-300 rounded-full animate-pulse"></div>
+                    <span class="text-white text-xs">Synchronisé</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            {/* Canvas */}
+            <div class="flex-1 p-6 bg-gray-900">
+              <div class="h-full relative">
+                <canvas id="productionChartFullscreen" class="w-full h-full"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+        
         {/* ========================================
             SYSTÈME DE JUSTIFICATION UNIFIÉ
             ======================================== */}
@@ -1115,6 +1194,91 @@ app.get('/', (c) => {
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
         <script type="module" src="/static/main.js?v=20251024-12"></script>
+      </body>
+    </html>
+  )
+})
+
+// Route graphique détaché (fenêtre popup)
+app.get('/chart-detached', (c) => {
+  return c.html(
+    <html lang="fr">
+      <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Graphique Production - Vue Détachée</title>
+        <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+        <link href="/static/tailwind-output.css" rel="stylesheet" />
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <style>{`
+          body { margin: 0; overflow: hidden; background: #1f2937; }
+          #chartContainer { height: 100vh; display: flex; flex-direction: column; }
+        `}</style>
+      </head>
+      <body>
+        <div id="chartContainer">
+          {/* Header */}
+          <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <i class="fas fa-chart-line text-2xl"></i>
+              <div>
+                <h2 class="text-2xl font-bold">Évolution Production + TRS/TRG</h2>
+                <p class="text-blue-100 text-sm">Vue détachée - Synchronisation temps réel</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded">
+                <div class="w-2 h-2 bg-green-300 rounded-full animate-pulse"></div>
+                <span class="text-white text-xs" id="syncStatus">Connecté</span>
+              </div>
+            </div>
+          </div>
+          
+          {/* Contrôles */}
+          <div class="bg-gray-800 px-6 py-3">
+            <div class="grid grid-cols-6 gap-3 text-xs text-white">
+              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                <input type="checkbox" class="chart-toggle-detached" data-dataset="0" checked />
+                <div class="w-3 h-0.5 bg-blue-500 rounded"></div>
+                <span>Production</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                <input type="checkbox" class="chart-toggle-detached" data-dataset="1" checked />
+                <div class="w-3 h-0.5 bg-green-500 rounded"></div>
+                <span>Conforme</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                <input type="checkbox" class="chart-toggle-detached" data-dataset="2" checked />
+                <div class="w-3 h-0.5 bg-gray-400 rounded"></div>
+                <span>Objectif</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                <input type="checkbox" class="chart-toggle-detached" data-dataset="3" checked />
+                <div class="w-3 h-0.5 bg-orange-500 rounded"></div>
+                <span>Arrêts</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                <input type="checkbox" class="chart-toggle-detached" data-dataset="4" checked />
+                <div class="w-3 h-0.5 bg-purple-500 rounded"></div>
+                <span>TRS</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
+                <input type="checkbox" class="chart-toggle-detached" data-dataset="5" />
+                <div class="w-3 h-0.5 bg-pink-500 rounded"></div>
+                <span>TRG</span>
+              </label>
+            </div>
+          </div>
+          
+          {/* Canvas */}
+          <div class="flex-1 p-6">
+            <canvas id="productionChartDetached"></canvas>
+          </div>
+        </div>
+        
+        {/* Scripts */}
+        <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+        <script type="module" src="/static/chart-detached.js?v=20251024-12"></script>
       </body>
     </html>
   )

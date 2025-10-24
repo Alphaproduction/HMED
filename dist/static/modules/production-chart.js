@@ -24,7 +24,8 @@ const CONFIG = {
 // ================================================================
 
 class ProductionChart {
-  constructor() {
+  constructor(canvasId = 'productionChart') {
+    this.canvasId = canvasId;
     this.chart = null;
     this.container = null;
     this.canvas = null;
@@ -32,7 +33,7 @@ class ProductionChart {
     this.lastUpdateTime = 0;
     this.updateTimeout = null;
     
-    console.log('🎨 ProductionChart: Initialisation...');
+    console.log(`🎨 ProductionChart: Initialisation (canvas: ${canvasId})...`);
     this.init();
   }
 
@@ -115,10 +116,17 @@ class ProductionChart {
     }
 
     // Créer un nouveau canvas
-    this.canvas = document.createElement('canvas');
-    this.canvas.id = 'productionChart';
-    this.canvas.className = 'w-full h-full';
-    this.canvas.style.minHeight = CONFIG.MIN_CANVAS_HEIGHT + 'px';
+    // Chercher d'abord si le canvas existe déjà (cas détaché/fullscreen)
+    this.canvas = document.getElementById(this.canvasId);
+    
+    if (!this.canvas) {
+      // Créer le canvas s'il n'existe pas (mode normal)
+      this.canvas = document.createElement('canvas');
+      this.canvas.id = this.canvasId;
+      this.canvas.className = 'w-full h-full';
+      this.canvas.style.minHeight = CONFIG.MIN_CANVAS_HEIGHT + 'px';
+      this.container.appendChild(this.canvas);
+    }
     
     // Assurer que le conteneur est visible et a une hauteur
     this.container.style.minHeight = CONFIG.MIN_CANVAS_HEIGHT + 'px';
@@ -539,6 +547,30 @@ class ProductionChart {
     }
   }
 
+/**
+   * 🖥️ Sauvegarde les données dans localStorage pour synchronisation
+   */
+  saveDataToStorage() {
+    try {
+      if (this.chart && this.chart.data) {
+        const data = this.chart.data.labels.map((label, index) => ({
+          hour: label,
+          production: this.chart.data.datasets[0].data[index],
+          compliant: this.chart.data.datasets[1].data[index],
+          objective: this.chart.data.datasets[2].data[index],
+          downtime: this.chart.data.datasets[3].data[index],
+          trs: this.chart.data.datasets[4].data[index],
+          trg: this.chart.data.datasets[5].data[index]
+        }));
+        
+        localStorage.setItem('productionChartData', JSON.stringify(data));
+        localStorage.setItem('productionChartLastUpdate', Date.now().toString());
+      }
+    } catch (error) {
+      console.error('❌ Erreur sauvegarde données:', error);
+    }
+  }
+
   destroy() {
     if (this.chart) {
       this.chart.destroy();
@@ -550,6 +582,109 @@ class ProductionChart {
     }
     console.log('🗑️ ProductionChart détruit');
   }
+}
+
+// ================================================================
+// FONCTIONS GLOBALES : PLEIN ÉCRAN ET DÉTACHEMENT
+// ================================================================
+
+let fullscreenChartInstance = null;
+
+/**
+ * 🖥️ Ouvre le graphique en mode plein écran
+ */
+function openFullscreen() {
+  console.log('🖥️ Ouverture mode plein écran...');
+  
+  const modal = document.getElementById('chartFullscreenModal');
+  if (!modal) {
+    console.error('❌ Modal fullscreen non trouvé');
+    return;
+  }
+  
+  // Afficher le modal
+  modal.classList.remove('hidden');
+  
+  // Créer l'instance du graphique fullscreen
+  setTimeout(async () => {
+    await waitForChartJS();
+    fullscreenChartInstance = new ProductionChart('productionChartFullscreen');
+    
+    // Synchroniser avec les données actuelles
+    if (window.productionChart && window.productionChart.chart) {
+      const mainData = window.productionChart.chart.data;
+      if (fullscreenChartInstance.chart) {
+        fullscreenChartInstance.chart.data = JSON.parse(JSON.stringify(mainData));
+        fullscreenChartInstance.chart.update();
+      }
+    }
+    
+    // Event listeners pour les toggles fullscreen
+    setupFullscreenToggles();
+  }, 100);
+}
+
+/**
+ * 🖥️ Ferme le mode plein écran
+ */
+function closeFullscreen() {
+  console.log('🖥️ Fermeture mode plein écran...');
+  
+  const modal = document.getElementById('chartFullscreenModal');
+  if (modal) {
+    modal.classList.add('hidden');
+  }
+  
+  // Détruire l'instance
+  if (fullscreenChartInstance) {
+    fullscreenChartInstance.destroy();
+    fullscreenChartInstance = null;
+  }
+}
+
+/**
+ * 🪟 Ouvre le graphique dans une fenêtre détachée
+ */
+function openDetached() {
+  console.log('🪟 Ouverture fenêtre détachée...');
+  
+  // Sauvegarder les données actuelles dans localStorage
+  if (window.productionChart) {
+    window.productionChart.saveDataToStorage();
+  }
+  
+  // Ouvrir la fenêtre popup
+  const width = 1200;
+  const height = 800;
+  const left = (screen.width - width) / 2;
+  const top = (screen.height - height) / 2;
+  
+  const features = `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=no`;
+  const popup = window.open('/chart-detached', 'ChartDetached', features);
+  
+  if (popup) {
+    console.log('✅ Fenêtre détachée ouverte');
+  } else {
+    console.error('❌ Impossible d\'ouvrir la fenêtre (popup bloqué?)');
+    alert('⚠️ Les popups sont bloqués. Autorisez les fenêtres popup pour cette fonctionnalité.');
+  }
+}
+
+/**
+ * 🎛️ Configure les event listeners pour les toggles fullscreen
+ */
+function setupFullscreenToggles() {
+  document.querySelectorAll('.chart-toggle-fullscreen').forEach((checkbox) => {
+    checkbox.addEventListener('change', (e) => {
+      const datasetIndex = parseInt(e.target.dataset.dataset);
+      const isVisible = e.target.checked;
+      
+      if (fullscreenChartInstance && fullscreenChartInstance.chart) {
+        fullscreenChartInstance.chart.setDatasetVisibility(datasetIndex, isVisible);
+        fullscreenChartInstance.chart.update();
+      }
+    });
+  });
 }
 
 // ================================================================
@@ -586,7 +721,7 @@ export async function initProductionChart() {
   window.productionChart = chartInstance;
   window.ProductionChart = ProductionChart;
   
-  // Fonction globale pour mise à jour objectif (backward compatibility)
+// Fonction globale pour mise à jour objectif (backward compatibility)
   window.updateChartObjectiveDataset = function(newObjectiveValue) {
     console.log(`📈 [Chart] Tentative MAJ Objectif Graphique -> ${newObjectiveValue}`);
     
@@ -596,6 +731,32 @@ export async function initProductionChart() {
       console.warn("📈 [Chart] Instance ProductionChart non prête.");
     }
   };
+  
+  // Event listeners pour les boutons plein écran et détachement
+  const expandBtn = document.getElementById('expandChartBtn');
+  if (expandBtn) {
+    expandBtn.addEventListener('click', openFullscreen);
+    console.log('✅ Bouton plein écran configuré');
+  }
+  
+  const detachBtn = document.getElementById('detachChartBtn');
+  if (detachBtn) {
+    detachBtn.addEventListener('click', openDetached);
+    console.log('✅ Bouton détacher configuré');
+  }
+  
+  const closeFullscreenBtn = document.getElementById('closeFullscreenBtn');
+  if (closeFullscreenBtn) {
+    closeFullscreenBtn.addEventListener('click', closeFullscreen);
+    console.log('✅ Bouton fermer fullscreen configuré');
+  }
+  
+  // Sauvegarder automatiquement les données toutes les 2 secondes
+  setInterval(() => {
+    if (window.productionChart) {
+      window.productionChart.saveDataToStorage();
+    }
+  }, 2000);
   
   console.log('✅ ProductionChart Module initialisé');
   
@@ -609,5 +770,8 @@ export async function initProductionChart() {
 export const productionChartAPI = {
   init: initProductionChart,
   ProductionChart: ProductionChart,
+  openFullscreen: openFullscreen,
+  closeFullscreen: closeFullscreen,
+  openDetached: openDetached,
   config: CONFIG
 };
