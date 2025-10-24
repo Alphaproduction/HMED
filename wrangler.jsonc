@@ -12,12 +12,5 @@
       "database_name": "aic-760-production",
       "database_id": "44be7146-bc40-4e6e-81e9-e06064306641"
     }
-  ],
-  "kv_namespaces": [
-    {
-      "binding": "DATA",
-      "id": "78bb2a139d1447b1a536117b4e3bb2af",
-      "preview_id": "e6f995e8e2a5487481bfc8058f4f73c3"
-    }
   ]
 }
