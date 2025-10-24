@@ -15,6 +15,7 @@ import { initAutoCopy, autoCopyAPI } from './modules/auto-copy.js';
 import { initProductionChart, productionChartAPI } from './modules/production-chart.js';
 import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
 import { initAISolutions, aiSolutionsAPI } from './modules/ai-solutions.js';
+import { initAICReport, aicReportAPI } from './modules/aic-report.js';
 
 console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
 
@@ -73,6 +74,9 @@ async function initializeModules() {
   // Initialiser la base de connaissances IA
   initAISolutions();
   
+  // Initialiser le système de rapports AIC dynamiques
+  initAICReport();
+  
   console.log('📦 [Main Module] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
@@ -80,7 +84,8 @@ async function initializeModules() {
     autoCopy: true,
     productionChart: 'loading...',
     multiDowntime: true,
-    aiSolutions: true
+    aiSolutions: true,
+    aicReport: true
   });
   
   // ==================================================================
@@ -94,8 +99,9 @@ async function initializeModules() {
     productionChart: productionChartAPI,
     multiDowntime: multiDowntimeAPI,
     aiSolutions: aiSolutionsAPI,
+    aicReport: aicReportAPI,
     utils: utils,
-    version: '1.5.0'
+    version: '1.6.0'
   };
   
   console.log('✅ [Main Module] API modulaire exposée: window.modules');
@@ -169,6 +175,8 @@ window.appModules = {
     console.log('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
     console.log('- AI Solutions:', window.modules?.aiSolutions ? '✅' : '❌');
     console.log('- AI Solutions Global:', window.aiSolutionsDatabase ? '✅' : '❌');
+    console.log('- AIC Report:', window.modules?.aicReport ? '✅' : '❌');
+    console.log('- AIC Report Global:', window.generateAICReport ? '✅' : '❌');
   }
 };
 

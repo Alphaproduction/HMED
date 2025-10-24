@@ -1099,22 +1099,21 @@ app.get('/', (c) => {
         </div>
 
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
-        {/* Cache buster: v=20251024-10 (ai-solutions-database converti en module ES6) */}
+        {/* Cache buster: v=20251024-11 (aic-report-complete converti en module ES6) */}
         
         {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
-        <script src="/static/app.js?v=20251024-10"></script>
+        <script src="/static/app.js?v=20251024-11"></script>
         {/* ✅ production-chart.js converti en module ES6 - Plus chargé ici */}
-        <script src="/static/cosmetic-ai-chat.js?v=20251024-10"></script>
-        <script src="/static/empty-fields-fix.js?v=20251024-10"></script>
-        <script src="/static/kpi-fixes.js?v=20251024-10"></script>
+        <script src="/static/cosmetic-ai-chat.js?v=20251024-11"></script>
+        <script src="/static/empty-fields-fix.js?v=20251024-11"></script>
+        <script src="/static/kpi-fixes.js?v=20251024-11"></script>
         {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
-        <script src="/static/aic-report-complete.js?v=20251024-10"></script>
         {/* ✅ realtime-sync-v2.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ multi-downtime-justification.js converti en module ES6 - Plus chargé ici */}
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
-        <script type="module" src="/static/main.js?v=20251024-10"></script>
+        <script type="module" src="/static/main.js?v=20251024-11"></script>
       </body>
     </html>
   )
