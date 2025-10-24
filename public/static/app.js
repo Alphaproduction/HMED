@@ -4843,19 +4843,23 @@ class ProductionDashboard {
       data.productionData.push(hourData);
       data.tableDetails.push(hourData);
       
-      // Collecter les arrêts significatifs (>5 min et pas de pause)
-      if (downtime > 5 && !isBreakTime) {
+      // Collecter les arrêts significatifs (>5 min, pas de pause, ET production > 0)
+      // ⚠️ IMPORTANT: Ne pas comptabiliser les arrêts sur lignes vides (produced = 0)
+      if (downtime > 5 && !isBreakTime && produced > 0) {
         // 🔍 Récupérer les justifications pour cet arrêt
         const downtimeKey = `${hour}_${team}`;
         const justificationData = this.justifiedDowntimes.get(downtimeKey);
         
-        console.log(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (pause=${isBreakTime})`);
+        console.log(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (produced=${produced}, pause=${isBreakTime})`);
         
         data.downtimes.push({
           ...hourData,
           severity: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium',
           justifications: justificationData?.justifications || [] // Ajouter les justifications
         });
+      } else if (downtime > 5 && produced === 0 && !isBreakTime) {
+        // 🚫 Log explicite pour les lignes vides ignorées
+        console.log(`🚫 [Top3] Ligne ${hour} Équipe ${team} ignorée (Qté=0, downtime=${downtime}min calculé)`);
       }
       
       // Collecter les problèmes qualité
