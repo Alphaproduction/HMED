@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.2-blue)
+![Version](https://img.shields.io/badge/version-1.4.3-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -26,7 +26,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.2 - DB fixée + Production-ready**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.3 - Architecture ES6 modulaire**
 
 ### 💾 Backup (Correction Radicale Colonne Arrêt - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
 **Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-correction-radicale-arret.tar.gz  
@@ -298,6 +298,33 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.4.3 (24 Octobre 2025) - 🔧 **ARCHITECTURE MODULAIRE ES6 + VIDÉO DÉSACTIVÉE**
+- ✅ **Vidéo d'introduction désactivée**
+  - **Problème résolu** : Application bloquée sur image figée de la vidéo intro
+  - **Solution** : Vidéo masquée par défaut (`display: none`)
+  - **Résultat** : Application démarre immédiatement, plus de blocage
+- ✅ **Architecture modulaire ES6 progressive**
+  - **Problème résolu** : Code monolithique app.js (491KB) difficile à maintenir
+  - **Solution** : Architecture hybride legacy + modules ES6
+  - **Nouveaux fichiers** :
+    - `main.js` - Point d'entrée modulaire
+    - `modules/kpi-patches.js` - Correctifs KPI modulaires
+    - `modules/empty-fields-patch.js` - Correctif cases vides modulaire
+    - `modules/utils.js` - Fonctions utilitaires partagées
+  - **API exposée** : `window.modules` (kpi, emptyFields, utils)
+  - **Résultat** : Code organisé, tree-shaking automatique, meilleure maintenabilité
+- ✅ **Raccourcis clavier ajoutés**
+  - `Ctrl+Shift+K` - Forcer mise à jour KPIs
+  - `Ctrl+Shift+F` - Corriger cases vides automatiquement
+- ✅ **Console API développeurs**
+  - `window.appModules.status()` - État des modules
+  - `window.appModules.version()` - Version application
+  - `window.appModules.reload()` - Recharger l'application
+- 📚 **Documentation complète**
+  - `ARCHITECTURE_ES6.md` - Guide migration modulaire
+  - `modules/README.md` - Documentation modules
+  - Checklist Phase 2 (migration complète future)
 
 ### Version 1.4.2 (24 Octobre 2025) - 🔧 **CORRECTIONS CRITIQUES PRODUCTION**
 - ✅ **Base de données D1 fonctionnelle**
