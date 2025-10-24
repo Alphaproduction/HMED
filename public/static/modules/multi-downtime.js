@@ -235,6 +235,9 @@ function showDurationInput(equipment, cause) {
   if (causeName) causeName.textContent = cause;
   if (input) input.value = '';
   
+  // 🔧 FIX: Mettre à jour la durée restante dans le modal de saisie
+  updateRemainingInDurationModal();
+  
   // Afficher le modal
   showModal('durationInputModal');
   
@@ -334,6 +337,32 @@ function updateRemainingTime() {
     } else {
       validateBtn.disabled = true;
       validateBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+  }
+}
+
+/**
+ * 🔧 FIX: Met à jour la durée restante dans le modal de saisie de durée
+ * Cette fonction est appelée quand on ouvre le modal de saisie
+ */
+function updateRemainingInDurationModal() {
+  if (!state.currentDowntimeData) return;
+  
+  const totalJustified = state.justifications.reduce((sum, j) => sum + j.duration, 0);
+  const remaining = state.currentDowntimeData.downtime - totalJustified;
+  
+  const remainingEl = document.getElementById('remainingToJustify');
+  if (remainingEl) {
+    remainingEl.textContent = `${remaining} min`;
+    
+    // Changer la couleur selon le reste
+    remainingEl.classList.remove('text-orange-600', 'text-gray-600', 'text-red-600', 'text-green-600');
+    if (remaining < 0) {
+      remainingEl.classList.add('text-red-600');
+    } else if (remaining === 0) {
+      remainingEl.classList.add('text-green-600');
+    } else {
+      remainingEl.classList.add('text-orange-600');
     }
   }
 }
