@@ -16,6 +16,7 @@ import { initProductionChart, productionChartAPI } from './modules/production-ch
 import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
 import { initAISolutions, aiSolutionsAPI } from './modules/ai-solutions.js';
 import { initAICReport, aicReportAPI } from './modules/aic-report.js';
+import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
 
 console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
 
@@ -77,6 +78,9 @@ async function initializeModules() {
   // Initialiser le système de rapports AIC dynamiques
   initAICReport();
   
+  // Initialiser le chat IA cosmétique (Mode 2)
+  initCosmeticChat();
+  
   console.log('📦 [Main Module] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
@@ -85,7 +89,8 @@ async function initializeModules() {
     productionChart: 'loading...',
     multiDowntime: true,
     aiSolutions: true,
-    aicReport: true
+    aicReport: true,
+    cosmeticChat: true
   });
   
   // ==================================================================
@@ -100,8 +105,9 @@ async function initializeModules() {
     multiDowntime: multiDowntimeAPI,
     aiSolutions: aiSolutionsAPI,
     aicReport: aicReportAPI,
+    cosmeticChat: cosmeticChatAPI,
     utils: utils,
-    version: '1.6.0'
+    version: '1.7.0'
   };
   
   console.log('✅ [Main Module] API modulaire exposée: window.modules');
@@ -177,6 +183,8 @@ window.appModules = {
     console.log('- AI Solutions Global:', window.aiSolutionsDatabase ? '✅' : '❌');
     console.log('- AIC Report:', window.modules?.aicReport ? '✅' : '❌');
     console.log('- AIC Report Global:', window.generateAICReport ? '✅' : '❌');
+    console.log('- Cosmetic Chat:', window.modules?.cosmeticChat ? '✅' : '❌');
+    console.log('- Cosmetic Chat Global:', window.cosmeticAIChat ? '✅' : '❌');
   }
 };
 
