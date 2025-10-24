@@ -13,6 +13,7 @@ import { utils } from './modules/utils.js';
 import { initRealtimeSync, realtimeSyncAPI } from './modules/realtime-sync.js';
 import { initAutoCopy, autoCopyAPI } from './modules/auto-copy.js';
 import { initProductionChart, productionChartAPI } from './modules/production-chart.js';
+import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
 
 console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
 
@@ -65,12 +66,16 @@ async function initializeModules() {
     console.error('❌ [Main Module] Erreur init Production Chart:', error);
   });
   
+  // Initialiser le système de justifications multiples
+  initMultiDowntime();
+  
   console.log('📦 [Main Module] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
     realtimeSync: true,
     autoCopy: true,
-    productionChart: 'loading...'
+    productionChart: 'loading...',
+    multiDowntime: true
   });
   
   // ==================================================================
@@ -82,8 +87,9 @@ async function initializeModules() {
     realtimeSync: realtimeSyncAPI,
     autoCopy: autoCopyAPI,
     productionChart: productionChartAPI,
+    multiDowntime: multiDowntimeAPI,
     utils: utils,
-    version: '1.3.0'
+    version: '1.4.0'
   };
   
   console.log('✅ [Main Module] API modulaire exposée: window.modules');
@@ -153,6 +159,8 @@ window.appModules = {
     console.log('- Auto-Copy Global:', window.forceAutoCopieSolution ? '✅' : '❌');
     console.log('- Production Chart:', window.modules?.productionChart ? '✅' : '❌');
     console.log('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
+    console.log('- Multi Downtime:', window.modules?.multiDowntime ? '✅' : '❌');
+    console.log('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
   }
 };
 
