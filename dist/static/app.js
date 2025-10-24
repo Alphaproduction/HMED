@@ -1584,6 +1584,7 @@ class ProductionDashboard {
     allHours.forEach(hourInfo => {
       // Utiliser data directement - Si data est [], .find() retourne undefined (comportement correct)
       const existing = data.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
+      // ✅ OBJET PAR DÉFAUT COMPLET - Contient TOUS les champs attendus par createTableRow
       const row = this.createTableRow(existing || {
         id: null,
         hour: hourInfo.hour,
@@ -1592,7 +1593,9 @@ class ProductionDashboard {
         quantity_compliant: 0,
         quantity_rejected: 0,
         downtime_minutes: 0,
-        operator_comment: ''
+        operator_comment: '',
+        fabrication_order: '',
+        batch_number: ''
       });
       tbody.appendChild(row);
     });
