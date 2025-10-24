@@ -308,11 +308,27 @@ class ProductionChart {
   }
 
   calculateDowntime(produced, hour) {
+    // ✅ CORRECTION BUG: Si aucune saisie (produced = 0), retourner 0 arrêt
+    // Ne pas considérer ça comme un arrêt de 60min
+    if (produced === 0 || produced === null || produced === undefined) {
+      return 0;
+    }
+    
     const theoreticalRate = 40; // produits/minute
     const isPauseHour = (hour === '10:00' || hour === '17:00');
     const productionMinutes = isPauseHour ? 30 : 60;
     const expectedProduction = productionMinutes * theoreticalRate;
-    return Math.max(0, (expectedProduction - produced) / theoreticalRate);
+    
+    // Calculer le temps d'arrêt basé sur la production réelle
+    const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
+    
+    // Si le temps d'arrêt calculé est >= 60min, c'est probablement une heure non saisie
+    // On retourne 0 pour ne pas fausser le graphique
+    if (downtime >= 60) {
+      return 0;
+    }
+    
+    return downtime;
   }
 
   loadDataFromTable() {
@@ -343,6 +359,14 @@ class ProductionChart {
       if (hour && producedInput && compliantInput) {
         const produced = parseInt(producedInput.value) || 0;
         const compliant = parseInt(compliantInput.value) || 0;
+        
+        // ✅ CORRECTION BUG: Ne pas ajouter les lignes sans saisie au graphique
+        // Cela évite d'afficher des arrêts de 60min pour les heures non saisies
+        if (produced === 0 && compliant === 0) {
+          // Ignorer cette ligne - aucune saisie effectuée
+          return;
+        }
+        
         const downtime = this.calculateDowntime(produced, hour);
         
         // ⬇️ CORRECTION BUG - Utiliser objectif horaire actuel
