@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.3-blue)
+![Version](https://img.shields.io/badge/version-1.4.4-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -26,7 +26,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.3 - Architecture ES6 modulaire**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.4 - Fix graphique arrêts**
 
 ### 💾 Backup (Correction Radicale Colonne Arrêt - 22 Octobre 2025) ✅ **DERNIÈRE VERSION STABLE**
 **Téléchargement complet :** https://page.gensparksite.com/project_backups/tableau-production-correction-radicale-arret.tar.gz  
@@ -298,6 +298,22 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.4.4 (24 Octobre 2025) - 🐛 **FIX CRITIQUE GRAPHIQUE ARRÊTS**
+- ✅ **Bug graphique résolu**
+  - **Problème** : Affichage 60min d'arrêts pour toutes heures non saisies
+  - **Impact** : Données TRS/TRG faussées, analyse impossible
+  - **Cause** : `calculateDowntime()` considérait `produced=0` comme arrêt complet
+  - **Solution** : 
+    - Retour `0` si aucune saisie (produced=0)
+    - Filtrage lignes vides dans graphique
+    - Double vérification downtime >= 60min
+  - **Résultat** : Graphique affiche uniquement heures productives réelles
+- 📊 **Correction fichier** : `production-chart.js`
+  - Ligne 310-330 : `calculateDowntime()` corrigée
+  - Ligne 336-372 : Filtrage lignes sans saisie
+- 📚 **Documentation** : `FIX_GRAPHIQUE_ARRETS.md` (guide complet)
+- ✅ **Tests validés** : Tableau vide, saisies partielles, production normale
 
 ### Version 1.4.3 (24 Octobre 2025) - 🔧 **ARCHITECTURE MODULAIRE ES6 + VIDÉO DÉSACTIVÉE**
 - ✅ **Vidéo d'introduction désactivée**
