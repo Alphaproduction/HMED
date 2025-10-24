@@ -1183,7 +1183,7 @@ app.get('/', (c) => {
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
         <script src="/static/app.js?v=20251024-12"></script>
-        {/* ✅ production-chart.js converti en module ES6 - Plus chargé ici */}
+        <script type="module" src="/static/modules/production-chart.js?v=20251024-12"></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         <script src="/static/empty-fields-fix.js?v=20251024-12"></script>
         <script src="/static/kpi-fixes.js?v=20251024-12"></script>
@@ -1200,90 +1200,6 @@ app.get('/', (c) => {
 })
 
 // Route graphique détaché (fenêtre popup)
-app.get('/chart-detached', (c) => {
-  return c.html(
-    <html lang="fr">
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Graphique Production - Vue Détachée</title>
-        <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
-        <link href="/static/tailwind-output.css" rel="stylesheet" />
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <style>{`
-          body { margin: 0; overflow: hidden; background: #1f2937; }
-          #chartContainer { height: 100vh; display: flex; flex-direction: column; }
-        `}</style>
-      </head>
-      <body>
-        <div id="chartContainer">
-          {/* Header */}
-          <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 flex items-center justify-between">
-            <div class="flex items-center gap-4">
-              <i class="fas fa-chart-line text-2xl"></i>
-              <div>
-                <h2 class="text-2xl font-bold">Évolution Production + TRS/TRG</h2>
-                <p class="text-blue-100 text-sm">Vue détachée - Synchronisation temps réel</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded">
-                <div class="w-2 h-2 bg-green-300 rounded-full animate-pulse"></div>
-                <span class="text-white text-xs" id="syncStatus">Connecté</span>
-              </div>
-            </div>
-          </div>
-          
-          {/* Contrôles */}
-          <div class="bg-gray-800 px-6 py-3">
-            <div class="grid grid-cols-6 gap-3 text-xs text-white">
-              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
-                <input type="checkbox" class="chart-toggle-detached" data-dataset="0" checked />
-                <div class="w-3 h-0.5 bg-blue-500 rounded"></div>
-                <span>Production</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
-                <input type="checkbox" class="chart-toggle-detached" data-dataset="1" checked />
-                <div class="w-3 h-0.5 bg-green-500 rounded"></div>
-                <span>Conforme</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
-                <input type="checkbox" class="chart-toggle-detached" data-dataset="2" checked />
-                <div class="w-3 h-0.5 bg-gray-400 rounded"></div>
-                <span>Objectif</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
-                <input type="checkbox" class="chart-toggle-detached" data-dataset="3" checked />
-                <div class="w-3 h-0.5 bg-orange-500 rounded"></div>
-                <span>Arrêts</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
-                <input type="checkbox" class="chart-toggle-detached" data-dataset="4" checked />
-                <div class="w-3 h-0.5 bg-purple-500 rounded"></div>
-                <span>TRS</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer hover:bg-white/10 px-2 py-1 rounded">
-                <input type="checkbox" class="chart-toggle-detached" data-dataset="5" />
-                <div class="w-3 h-0.5 bg-pink-500 rounded"></div>
-                <span>TRG</span>
-              </label>
-            </div>
-          </div>
-          
-          {/* Canvas */}
-          <div class="flex-1 p-6">
-            <canvas id="productionChartDetached"></canvas>
-          </div>
-        </div>
-        
-        {/* Scripts */}
-        <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
-        <script type="module" src="/static/chart-detached.js?v=20251024-12"></script>
-      </body>
-    </html>
-  )
-})
-
 // API Routes
 
 // Créer une entrée de production si elle n'existe pas

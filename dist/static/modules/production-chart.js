@@ -146,15 +146,6 @@ createCanvas() {
     this.container.appendChild(this.canvas);
     console.log('✅ Canvas créé:', this.canvasId);
   }
-    
-    // Assurer que le conteneur est visible et a une hauteur
-    this.container.style.minHeight = CONFIG.MIN_CANVAS_HEIGHT + 'px';
-    this.container.style.position = 'relative';
-    
-    this.container.appendChild(this.canvas);
-    
-    console.log('🎨 Canvas créé:', this.canvas.id);
-  }
 
   createChart() {
     if (!this.canvas) {
@@ -580,16 +571,17 @@ setupTableListeners() {
       if (this.chart && this.chart.data) {
         const data = this.chart.data.labels.map((label, index) => ({
           hour: label,
-          production: this.chart.data.datasets[0].data[index],
-          compliant: this.chart.data.datasets[1].data[index],
-          objective: this.chart.data.datasets[2].data[index],
-          downtime: this.chart.data.datasets[3].data[index],
-          trs: this.chart.data.datasets[4].data[index],
-          trg: this.chart.data.datasets[5].data[index]
+          produced: this.chart.data.datasets[0].data[index] || 0,
+          compliant: this.chart.data.datasets[1].data[index] || 0,
+          objective: this.chart.data.datasets[2].data[index] || 0,
+          downtime: this.chart.data.datasets[3].data[index] || 0,
+          trs: this.chart.data.datasets[4].data[index] || 0,
+          trg: this.chart.data.datasets[5].data[index] || 0
         }));
         
         localStorage.setItem('productionChartData', JSON.stringify(data));
         localStorage.setItem('productionChartLastUpdate', Date.now().toString());
+        console.log('💾 Données sauvegardées dans localStorage:', data.length, 'points');
       }
     } catch (error) {
       console.error('❌ Erreur sauvegarde données:', error);
@@ -601,11 +593,13 @@ setupTableListeners() {
       this.chart.destroy();
       this.chart = null;
     }
-    if (this.canvas) {
+    // Ne pas supprimer le canvas du DOM si c'est le canvas fullscreen
+    // car il est défini dans le HTML et doit persister
+    if (this.canvas && this.canvas.id !== 'productionChartFullscreen') {
       this.canvas.remove();
-      this.canvas = null;
     }
-    console.log('🗑️ ProductionChart détruit');
+    this.canvas = null;
+    console.log('🗑️ ProductionChart détruit (canvas conservé si fullscreen)');
   }
 }
 
@@ -627,6 +621,13 @@ function openFullscreen() {
     return;
   }
   
+  // Détruire toute instance existante avant de créer une nouvelle
+  if (fullscreenChartInstance) {
+    console.log('🧹 Nettoyage de l\'instance fullscreen existante...');
+    fullscreenChartInstance.destroy();
+    fullscreenChartInstance = null;
+  }
+  
   // Afficher le modal
   modal.classList.remove('hidden');
   
@@ -638,6 +639,8 @@ function openFullscreen() {
       const canvas = document.getElementById('productionChartFullscreen');
       if (!canvas) {
         console.error('❌ Canvas fullscreen non trouvé');
+        console.log('🔍 Recherche du modal dans le DOM:', !!document.getElementById('chartFullscreenModal'));
+        console.log('🔍 État du modal:', modal.classList.contains('hidden') ? 'caché' : 'visible');
         return;
       }
       
@@ -649,31 +652,48 @@ function openFullscreen() {
       // Attendre que l'instance soit prête
       setTimeout(() => {
         // Copier les données du graphique principal
+        console.log('🔍 Vérification window.productionChart:', !!window.productionChart);
+        console.log('🔍 Vérification chart principal:', !!(window.productionChart && window.productionChart.chart));
+        console.log('🔍 Vérification fullscreenChartInstance:', !!fullscreenChartInstance);
+        console.log('🔍 Vérification chart fullscreen:', !!(fullscreenChartInstance && fullscreenChartInstance.chart));
+        
         if (window.productionChart && window.productionChart.chart && fullscreenChartInstance && fullscreenChartInstance.chart) {
           console.log('📊 Copie des données du graphique principal...');
           
           const mainChart = window.productionChart.chart;
           const fullscreenChart = fullscreenChartInstance.chart;
           
+          console.log('📊 Données graphique principal - Labels:', mainChart.data.labels.length);
+          console.log('📊 Données graphique principal - Datasets:', mainChart.data.datasets.map((d, i) => `${i}:${d.data.length}`));
+          
           // Copier les labels (heures)
           fullscreenChart.data.labels = [...mainChart.data.labels];
+          console.log('📊 Labels copiés:', fullscreenChart.data.labels);
           
           // Copier chaque dataset
           mainChart.data.datasets.forEach((dataset, index) => {
             if (fullscreenChart.data.datasets[index]) {
               fullscreenChart.data.datasets[index].data = [...dataset.data];
+              console.log(`📊 Dataset ${index} (${dataset.label}) copié:`, dataset.data.length, 'points');
             }
           });
           
-          // Mettre à jour le graphique
-          fullscreenChart.update('none'); // 'none' = pas d'animation
+          // Forcer la mise à jour avec animation pour s'assurer que le rendu est effectué
+          fullscreenChart.update('active');
           
-          console.log('✅ Données copiées:', fullscreenChart.data.labels.length, 'points');
+          console.log('✅ Données copiées et graphique mis à jour:', fullscreenChart.data.labels.length, 'points');
+          console.log('📊 Chart fullscreen datasets:', fullscreenChart.data.datasets.map(d => d.data.length));
+        } else {
+          console.error('❌ Impossible de copier les données - Une des instances est manquante');
+          if (!window.productionChart) console.error('  → window.productionChart manquant');
+          if (window.productionChart && !window.productionChart.chart) console.error('  → window.productionChart.chart manquant');
+          if (!fullscreenChartInstance) console.error('  → fullscreenChartInstance manquant');
+          if (fullscreenChartInstance && !fullscreenChartInstance.chart) console.error('  → fullscreenChartInstance.chart manquant');
         }
         
         // Event listeners pour les toggles fullscreen
         setupFullscreenToggles();
-      }, 300);
+      }, 500);
       
     } catch (error) {
       console.error('❌ Erreur création graphique fullscreen:', error);
@@ -687,44 +707,568 @@ function openFullscreen() {
 function closeFullscreen() {
   console.log('🖥️ Fermeture mode plein écran...');
   
+  // Détruire l'instance AVANT de cacher le modal
+  if (fullscreenChartInstance) {
+    console.log('🧹 Destruction de l\'instance fullscreen...');
+    fullscreenChartInstance.destroy();
+    fullscreenChartInstance = null;
+  }
+  
   const modal = document.getElementById('chartFullscreenModal');
   if (modal) {
     modal.classList.add('hidden');
-  }
-  
-  // Détruire l'instance
-  if (fullscreenChartInstance) {
-    fullscreenChartInstance.destroy();
-    fullscreenChartInstance = null;
+    console.log('✅ Modal fullscreen caché');
   }
 }
 
 /**
- * 🪟 Ouvre le graphique dans une fenêtre détachée
+ * 🪟 NOUVELLE FONCTION: Ouvre le graphique dans une fenêtre détachée
+ * 
+ * Architecture:
+ * 1. Vérifie que les données du graphique principal existent
+ * 2. Clone le graphique principal dans une nouvelle fenêtre popup
+ * 3. Synchronise les données en temps réel via BroadcastChannel
+ * 4. Gère la fermeture propre de la fenêtre
  */
+let detachedWindow = null;
+let detachedChannel = null;
+
 function openDetached() {
-  console.log('🪟 Ouverture fenêtre détachée...');
+  console.log('🪟 [DÉTACHEMENT] Initialisation...');
   
-  // Sauvegarder les données actuelles dans localStorage
-  if (window.productionChart) {
-    window.productionChart.saveDataToStorage();
+  // Vérifier que le graphique principal existe
+  if (!window.productionChart || !window.productionChart.chart) {
+    console.error('❌ [DÉTACHEMENT] Graphique principal non disponible');
+    alert('⚠️ Le graphique principal n\'est pas encore chargé. Veuillez patienter.');
+    return;
   }
   
-  // Ouvrir la fenêtre popup
-  const width = 1200;
-  const height = 800;
-  const left = (screen.width - width) / 2;
-  const top = (screen.height - height) / 2;
-  
-  const features = `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=no`;
-  const popup = window.open('/chart-detached', 'ChartDetached', features);
-  
-  if (popup) {
-    console.log('✅ Fenêtre détachée ouverte');
-  } else {
-    console.error('❌ Impossible d\'ouvrir la fenêtre (popup bloqué?)');
-    alert('⚠️ Les popups sont bloqués. Autorisez les fenêtres popup pour cette fonctionnalité.');
+  // Fermer la fenêtre existante si elle est ouverte
+  if (detachedWindow && !detachedWindow.closed) {
+    console.log('🔄 [DÉTACHEMENT] Fermeture de la fenêtre existante');
+    detachedWindow.close();
   }
+  
+  // Configuration de la fenêtre popup - Maximiser l'espace disponible
+  const width = Math.min(screen.availWidth - 100, 1600);
+  const height = Math.min(screen.availHeight - 100, 1000);
+  const left = Math.max(0, (screen.width - width) / 2);
+  const top = Math.max(0, (screen.height - height) / 2);
+  
+  const features = [
+    `width=${width}`,
+    `height=${height}`,
+    `left=${left}`,
+    `top=${top}`,
+    'resizable=yes',
+    'scrollbars=no',
+    'menubar=no',
+    'toolbar=no',
+    'location=no',
+    'status=yes'
+  ].join(',');
+  
+  console.log('🚀 [DÉTACHEMENT] Ouverture de la fenêtre popup...');
+  
+  // Ouvrir la popup
+  detachedWindow = window.open('', 'GraphiqueDetache', features);
+  
+  if (!detachedWindow) {
+    console.error('❌ [DÉTACHEMENT] Popup bloquée par le navigateur');
+    alert('⚠️ Les popups sont bloquées.\n\nVeuillez autoriser les fenêtres popup pour ce site dans les paramètres de votre navigateur.');
+    return;
+  }
+  
+  // Construire le contenu HTML de la fenêtre détachée
+  buildDetachedWindow(detachedWindow);
+  
+  // Initialiser le canal de communication
+  setupBroadcastChannel();
+  
+  // Envoyer les données initiales
+  sendInitialData();
+  
+  console.log('✅ [DÉTACHEMENT] Fenêtre détachée créée avec succès');
+}
+
+/**
+ * 🏗️ Construit le contenu HTML de la fenêtre détachée
+ * Design identique au mode plein écran
+ */
+function buildDetachedWindow(popup) {
+  const mainChart = window.productionChart.chart;
+  const chartData = {
+    labels: mainChart.data.labels,
+    datasets: mainChart.data.datasets.map(ds => ({
+      label: ds.label,
+      data: ds.data,
+      borderColor: ds.borderColor,
+      backgroundColor: ds.backgroundColor,
+      tension: ds.tension,
+      borderWidth: ds.borderWidth,
+      pointRadius: ds.pointRadius,
+      pointHoverRadius: ds.pointHoverRadius,
+      borderDash: ds.borderDash,
+      yAxisID: ds.yAxisID,
+      hidden: ds.hidden || false
+    }))
+  };
+  
+  popup.document.write(`
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>📊 Graphique Production - Vue Détachée</title>
+      <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+      <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+      <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          background: #1f2937;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          height: 100vh;
+        }
+        
+        /* Header - Style identique au plein écran */
+        .header {
+          background: linear-gradient(to right, #2563eb, #4f46e5);
+          padding: 16px 24px;
+          color: white;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .header-left {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+        }
+        .header-left i {
+          font-size: 32px;
+        }
+        .header-title h1 {
+          font-size: 24px;
+          font-weight: 700;
+        }
+        .header-title p {
+          font-size: 14px;
+          color: #bfdbfe;
+          margin-top: 2px;
+        }
+        .header-right {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+        .sync-status {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          background: rgba(255, 255, 255, 0.1);
+          padding: 6px 12px;
+          border-radius: 6px;
+        }
+        .sync-dot {
+          width: 8px;
+          height: 8px;
+          background: #6ee7b7;
+          border-radius: 50%;
+          animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.6; transform: scale(0.95); }
+        }
+        .close-btn {
+          background: rgba(255, 255, 255, 0.2);
+          border: none;
+          color: white;
+          padding: 8px 16px;
+          border-radius: 8px;
+          cursor: pointer;
+          transition: background 0.2s;
+          font-size: 14px;
+        }
+        .close-btn:hover {
+          background: rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Controls - Style identique au plein écran */
+        .controls {
+          background: #374151;
+          padding: 12px 24px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .controls-left {
+          display: grid;
+          grid-template-columns: repeat(6, 1fr);
+          gap: 12px;
+          font-size: 12px;
+          color: white;
+        }
+        .control-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          cursor: pointer;
+          padding: 6px 8px;
+          border-radius: 6px;
+          transition: background 0.2s;
+        }
+        .control-item:hover {
+          background: rgba(255, 255, 255, 0.1);
+        }
+        .control-item input[type="checkbox"] {
+          cursor: pointer;
+        }
+        .legend-bar {
+          width: 12px;
+          height: 2px;
+          border-radius: 1px;
+        }
+        
+        /* Chart Container - Optimisé pour plein écran */
+        .chart-container {
+          flex: 1;
+          padding: 20px;
+          background: #1f2937;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+        }
+        .chart-wrapper {
+          flex: 1;
+          position: relative;
+          min-height: 0;
+          display: flex;
+          flex-direction: column;
+        }
+        #detachedChart {
+          width: 100% !important;
+          height: 100% !important;
+          max-height: 100%;
+        }
+      </style>
+    </head>
+    <body>
+      <!-- Header -->
+      <div class="header">
+        <div class="header-left">
+          <i class="fas fa-chart-line"></i>
+          <div class="header-title">
+            <h1>Évolution Production + TRS/TRG</h1>
+            <p>Vue détachée - Synchronisation temps réel</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="sync-status">
+            <div class="sync-dot"></div>
+            <span style="font-size: 12px;">Synchronisé</span>
+          </div>
+          <button class="close-btn" onclick="toggleFullscreen()" style="margin-right: 8px;">
+            <i class="fas fa-expand"></i> Plein écran
+          </button>
+          <button class="close-btn" onclick="window.close()">
+            <i class="fas fa-times"></i> Fermer
+          </button>
+        </div>
+      </div>
+      
+      <!-- Controls -->
+      <div class="controls">
+        <div class="controls-left" id="controls"></div>
+      </div>
+      
+      <!-- Chart -->
+      <div class="chart-container">
+        <div class="chart-wrapper">
+          <canvas id="detachedChart"></canvas>
+        </div>
+      </div>
+      
+      <script>
+        let chart = null;
+        let channel = null;
+        
+        // Initialiser le canal de communication
+        function initChannel() {
+          channel = new BroadcastChannel('production_chart_sync');
+          channel.onmessage = (event) => {
+            if (event.data.type === 'UPDATE_CHART' && chart) {
+              updateChartData(event.data.chartData);
+            }
+          };
+          console.log('✅ [DÉTACHÉ] Canal de communication initialisé');
+        }
+        
+        // Créer le graphique avec CONFIGURATION IDENTIQUE au graphique principal
+        function initChart(chartData) {
+          const ctx = document.getElementById('detachedChart').getContext('2d');
+          chart = new Chart(ctx, {
+            type: 'line',
+            data: chartData,
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: {
+                duration: 300,
+                easing: 'easeInOutQuart'
+              },
+              interaction: {
+                intersect: false,
+                mode: 'index'
+              },
+              scales: {
+                y: {
+                  type: 'linear',
+                  display: true,
+                  position: 'left',
+                  beginAtZero: true,
+                  title: {
+                    display: true,
+                    text: 'Production (unités)',
+                    font: { size: 14, weight: 'bold' },
+                    color: '#374151'
+                  },
+                  grid: { color: 'rgba(156, 163, 175, 0.2)' },
+                  ticks: {
+                    font: { size: 12 },
+                    color: '#6B7280'
+                  }
+                },
+                y1: {
+                  type: 'linear',
+                  display: true,
+                  position: 'right',
+                  beginAtZero: true,
+                  max: 60,
+                  title: {
+                    display: true,
+                    text: 'Temps Arrêt (min)',
+                    font: { size: 12, weight: 'bold' },
+                    color: 'rgb(249, 115, 22)'
+                  },
+                  grid: { drawOnChartArea: false },
+                  ticks: {
+                    font: { size: 11 },
+                    color: 'rgb(249, 115, 22)'
+                  }
+                },
+                y2: {
+                  type: 'linear',
+                  display: false,
+                  position: 'right',
+                  beginAtZero: true,
+                  max: 100
+                },
+                x: {
+                  grid: { color: 'rgba(156, 163, 175, 0.2)' },
+                  title: {
+                    display: true,
+                    text: 'Heure de Production',
+                    font: { size: 14, weight: 'bold' },
+                    color: '#374151'
+                  },
+                  ticks: {
+                    font: { size: 12 },
+                    color: '#6B7280'
+                  }
+                }
+              },
+              plugins: {
+                legend: {
+                  position: 'top',
+                  labels: {
+                    padding: 20,
+                    font: { size: 13, weight: '500' },
+                    usePointStyle: true,
+                    pointStyle: 'line'
+                  }
+                },
+                tooltip: {
+                  backgroundColor: 'rgba(17, 24, 39, 0.95)',
+                  titleColor: '#F9FAFB',
+                  bodyColor: '#F9FAFB',
+                  borderColor: 'rgba(156, 163, 175, 0.2)',
+                  borderWidth: 1,
+                  titleFont: { size: 14, weight: 'bold' },
+                  bodyFont: { size: 13 },
+                  padding: 12,
+                  cornerRadius: 8,
+                  displayColors: true
+                }
+              }
+            }
+          });
+          
+          // Créer les contrôles
+          createControls(chartData);
+          
+          console.log('✅ [DÉTACHÉ] Graphique créé avec', chartData.labels.length, 'points');
+        }
+        
+        // Créer les contrôles de visibilité
+        function createControls(chartData) {
+          const controlsContainer = document.getElementById('controls');
+          chartData.datasets.forEach((dataset, index) => {
+            const item = document.createElement('label');
+            item.className = 'control-item';
+            item.innerHTML = \`
+              <input type="checkbox" \${dataset.hidden ? '' : 'checked'} onchange="toggleDataset(\${index}, this.checked)">
+              <div class="legend-bar" style="background: \${dataset.borderColor}"></div>
+              <span>\${dataset.label}</span>
+            \`;
+            controlsContainer.appendChild(item);
+          });
+        }
+        
+        // Basculer la visibilité d'un dataset
+        function toggleDataset(index, visible) {
+          if (chart) {
+            chart.setDatasetVisibility(index, visible);
+            chart.update();
+          }
+        }
+        
+        // Mettre à jour les données du graphique
+        function updateChartData(newData) {
+          if (!chart) return;
+          
+          chart.data.labels = newData.labels;
+          newData.datasets.forEach((dataset, index) => {
+            if (chart.data.datasets[index]) {
+              chart.data.datasets[index].data = dataset.data;
+            }
+          });
+          
+          chart.update('none');
+        }
+        
+        // Basculer le mode plein écran de la fenêtre
+        function toggleFullscreen() {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().then(() => {
+              console.log('✅ Mode plein écran activé');
+              // Redimensionner le graphique après un court délai
+              setTimeout(() => {
+                if (chart) {
+                  chart.resize();
+                }
+              }, 300);
+            }).catch(err => {
+              console.error('❌ Erreur plein écran:', err);
+            });
+          } else {
+            document.exitFullscreen();
+          }
+        }
+        
+        // Écouter les changements de plein écran
+        document.addEventListener('fullscreenchange', () => {
+          if (chart) {
+            setTimeout(() => {
+              chart.resize();
+            }, 300);
+          }
+        });
+        
+        // Redimensionner le graphique lors du resize de la fenêtre
+        window.addEventListener('resize', () => {
+          if (chart) {
+            chart.resize();
+          }
+        });
+        
+        // Attendre que Chart.js soit chargé
+        function waitForChartJS() {
+          if (typeof Chart !== 'undefined') {
+            const chartData = ${JSON.stringify(chartData)};
+            initChannel();
+            initChart(chartData);
+          } else {
+            setTimeout(waitForChartJS, 100);
+          }
+        }
+        
+        // Nettoyer à la fermeture
+        window.onbeforeunload = () => {
+          if (channel) channel.close();
+          if (chart) chart.destroy();
+        };
+        
+        // Démarrer
+        waitForChartJS();
+      </script>
+    </body>
+    </html>
+  `);
+  
+  popup.document.close();
+}
+
+/**
+ * 📡 Initialise le canal de communication BroadcastChannel
+ */
+function setupBroadcastChannel() {
+  if (detachedChannel) {
+    detachedChannel.close();
+  }
+  
+  detachedChannel = new BroadcastChannel('production_chart_sync');
+  console.log('✅ [DÉTACHEMENT] Canal BroadcastChannel initialisé');
+  
+  // Synchroniser automatiquement toutes les 2 secondes
+  setInterval(() => {
+    if (detachedWindow && !detachedWindow.closed) {
+      sendChartUpdate();
+    } else {
+      // Nettoyer si la fenêtre est fermée
+      if (detachedChannel) {
+        detachedChannel.close();
+        detachedChannel = null;
+        console.log('🧹 [DÉTACHEMENT] Canal fermé (fenêtre détachée fermée)');
+      }
+    }
+  }, 2000);
+}
+
+/**
+ * 📤 Envoie les données initiales à la fenêtre détachée
+ */
+function sendInitialData() {
+  setTimeout(() => {
+    sendChartUpdate();
+  }, 500);
+}
+
+/**
+ * 🔄 Envoie une mise à jour du graphique
+ */
+function sendChartUpdate() {
+  if (!window.productionChart || !window.productionChart.chart) return;
+  if (!detachedChannel) return;
+  
+  const mainChart = window.productionChart.chart;
+  const chartData = {
+    labels: mainChart.data.labels,
+    datasets: mainChart.data.datasets.map(ds => ({
+      label: ds.label,
+      data: ds.data
+    }))
+  };
+  
+  detachedChannel.postMessage({
+    type: 'UPDATE_CHART',
+    chartData: chartData,
+    timestamp: Date.now()
+  });
 }
 
 /**
@@ -789,23 +1333,42 @@ export async function initProductionChart() {
     }
   };
   
-  // Event listeners pour les boutons plein écran et détachement
-  const expandBtn = document.getElementById('expandChartBtn');
-  if (expandBtn) {
-    expandBtn.addEventListener('click', openFullscreen);
-    console.log('✅ Bouton plein écran configuré');
-  }
+// Event listeners pour les boutons plein écran et détachement
+  // Attendre que les boutons existent dans le DOM
+  const setupButtons = () => {
+    const expandBtn = document.getElementById('expandChartBtn');
+    const detachBtn = document.getElementById('detachChartBtn');
+    const closeFullscreenBtn = document.getElementById('closeFullscreenBtn');
+    
+    if (expandBtn && detachBtn) {
+      expandBtn.addEventListener('click', openFullscreen);
+      detachBtn.addEventListener('click', openDetached);
+      
+      if (closeFullscreenBtn) {
+        closeFullscreenBtn.addEventListener('click', closeFullscreen);
+      }
+      
+      console.log('✅ Boutons graphique configurés (Plein écran + Détacher)');
+      return true;
+    }
+    return false;
+  };
   
-  const detachBtn = document.getElementById('detachChartBtn');
-  if (detachBtn) {
-    detachBtn.addEventListener('click', openDetached);
-    console.log('✅ Bouton détacher configuré');
-  }
-  
-  const closeFullscreenBtn = document.getElementById('closeFullscreenBtn');
-  if (closeFullscreenBtn) {
-    closeFullscreenBtn.addEventListener('click', closeFullscreen);
-    console.log('✅ Bouton fermer fullscreen configuré');
+  // Essayer d'attacher immédiatement
+  if (!setupButtons()) {
+    // Si les boutons n'existent pas encore, attendre
+    console.log('⏳ Attente des boutons graphique...');
+    const checkInterval = setInterval(() => {
+      if (setupButtons()) {
+        clearInterval(checkInterval);
+      }
+    }, 100);
+    
+    // Timeout de sécurité après 5 secondes
+    setTimeout(() => {
+      clearInterval(checkInterval);
+      console.warn('⚠️ Timeout : Boutons graphique non trouvés après 5s');
+    }, 5000);
   }
   
   // Sauvegarder automatiquement les données toutes les 2 secondes

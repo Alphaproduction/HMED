@@ -4842,9 +4842,14 @@ class ProductionDashboard {
       
       // Collecter les arrêts significatifs (>5 min et pas de pause)
       if (downtime > 5 && !isBreakTime) {
+        // 🔍 Récupérer les justifications pour cet arrêt
+        const downtimeKey = `${hour}_${team}`;
+        const justificationData = this.justifiedDowntimes.get(downtimeKey);
+        
         data.downtimes.push({
           ...hourData,
-          severity: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium'
+          severity: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium',
+          justifications: justificationData?.justifications || [] // Ajouter les justifications
         });
       }
       
@@ -5405,34 +5410,90 @@ class ProductionDashboard {
             </div>
           </div>
           
-          <!-- Top 5 des arrêts détaillés -->
+          <!-- Top 3 des arrêts les plus impactants avec justifications -->
           <div class="bg-white p-4 rounded-lg shadow">
-            <h3 class="font-bold text-gray-800 mb-3">🔍 Top 5 Arrêts Détaillés</h3>
+            <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <i class="fas fa-exclamation-triangle text-red-500"></i>
+              Top 3 Arrêts les Plus Impactants
+            </h3>
             ${data.downtimes.length > 0 ? 
-              data.downtimes.slice(0, 5).map((downtime, index) => `
-                <div class="p-3 ${index < Math.min(data.downtimes.length, 5) - 1 ? 'border-b' : ''} ${downtime.severity === 'critical' ? 'bg-red-50' : downtime.severity === 'high' ? 'bg-orange-50' : 'bg-yellow-50'}">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                      <span class="w-8 h-8 ${downtime.severity === 'critical' ? 'bg-red-500' : downtime.severity === 'high' ? 'bg-orange-500' : 'bg-yellow-500'} text-white rounded-full flex items-center justify-center font-bold text-sm">${index + 1}</span>
-                      <div>
-                        <div class="font-medium flex items-center gap-2">
+              data.downtimes.slice(0, 3).map((downtime, index) => `
+                <div class="mb-4 p-4 rounded-lg border-2 ${downtime.severity === 'critical' ? 'border-red-300 bg-red-50' : downtime.severity === 'high' ? 'border-orange-300 bg-orange-50' : 'border-yellow-300 bg-yellow-50'}">
+                  <!-- En-tête de l'arrêt -->
+                  <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-start gap-3 flex-1">
+                      <span class="w-10 h-10 ${downtime.severity === 'critical' ? 'bg-red-500' : downtime.severity === 'high' ? 'bg-orange-500' : 'bg-yellow-500'} text-white rounded-full flex items-center justify-center font-bold text-lg shadow-lg">${index + 1}</span>
+                      <div class="flex-1">
+                        <div class="font-bold text-lg flex items-center gap-2">
                           ${downtime.hour} - Équipe ${downtime.team_number}
-                          <span class="px-2 py-1 text-xs rounded-full ${downtime.severity === 'critical' ? 'bg-red-100 text-red-800' : downtime.severity === 'high' ? 'bg-orange-100 text-orange-800' : 'bg-yellow-100 text-yellow-800'}">
-                            ${downtime.severity === 'critical' ? 'CRITIQUE' : downtime.severity === 'high' ? 'ÉLEVÉ' : 'MODÉRÉ'}
+                          <span class="px-3 py-1 text-xs rounded-full font-semibold ${downtime.severity === 'critical' ? 'bg-red-200 text-red-900' : downtime.severity === 'high' ? 'bg-orange-200 text-orange-900' : 'bg-yellow-200 text-yellow-900'}">
+                            ${downtime.severity === 'critical' ? '🔴 CRITIQUE' : downtime.severity === 'high' ? '🟠 ÉLEVÉ' : '🟡 MODÉRÉ'}
                           </span>
                         </div>
-                        <div class="text-sm text-gray-600 mt-1">
-                          <strong>Commentaire:</strong> ${downtime.operator_comment || 'Aucun commentaire opérateur'}
-                        </div>
-                        <div class="text-xs text-gray-500 mt-1">
-                          Performance: ${downtime.performance} • Conformité: ${downtime.conformityRate.toFixed(1)}%
+                        <div class="text-sm text-gray-700 mt-2 bg-white p-2 rounded border border-gray-200">
+                          <strong><i class="fas fa-comment text-blue-500"></i> Commentaire opérateur:</strong> 
+                          ${downtime.operator_comment || '<em class="text-gray-400">Aucun commentaire</em>'}
                         </div>
                       </div>
                     </div>
-                    <div class="text-right">
-                      <div class="font-bold ${downtime.severity === 'critical' ? 'text-red-600' : downtime.severity === 'high' ? 'text-orange-600' : 'text-yellow-600'}">${Math.round(downtime.downtime_minutes)} min</div>
-                      <div class="text-sm text-gray-500">${downtime.quantity_produced} produits</div>
-                      <div class="text-xs text-gray-400">${downtime.efficiency.toFixed(1)}% efficacité</div>
+                    <div class="text-right ml-4">
+                      <div class="font-bold text-2xl ${downtime.severity === 'critical' ? 'text-red-600' : downtime.severity === 'high' ? 'text-orange-600' : 'text-yellow-600'}">${Math.round(downtime.downtime_minutes)}</div>
+                      <div class="text-xs text-gray-600 font-semibold">minutes</div>
+                      <div class="text-sm text-gray-600 mt-2">${downtime.quantity_produced} produits</div>
+                      <div class="text-xs text-gray-500">${downtime.efficiency.toFixed(1)}% efficacité</div>
+                    </div>
+                  </div>
+                  
+                  <!-- Justifications de l'arrêt -->
+                  <div class="mt-3 pl-12">
+                    <div class="bg-white rounded-lg border border-gray-300 p-3">
+                      <h4 class="font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                        <i class="fas fa-clipboard-list text-green-600"></i>
+                        Justifications de l'arrêt
+                      </h4>
+                      ${downtime.justifications && downtime.justifications.length > 0 ? `
+                        <div class="space-y-2">
+                          ${downtime.justifications.map((justif, jIndex) => `
+                            <div class="flex items-start gap-2 p-2 bg-gray-50 rounded border-l-4 border-blue-400">
+                              <div class="bg-blue-100 text-blue-800 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
+                                ${jIndex + 1}
+                              </div>
+                              <div class="flex-1 text-sm">
+                                <div class="font-medium text-gray-900">
+                                  <i class="fas fa-tools text-orange-500"></i> 
+                                  <strong>Cause:</strong> ${justif.cause || 'Non spécifiée'}
+                                </div>
+                                <div class="text-gray-700 mt-1">
+                                  <i class="fas fa-cog text-blue-500"></i> 
+                                  <strong>Équipement:</strong> ${justif.equipment || 'Non spécifié'}
+                                </div>
+                                <div class="text-gray-700 mt-1 flex items-center gap-1">
+                                  <i class="fas fa-clock text-green-500"></i> 
+                                  <strong>Durée:</strong> 
+                                  <span class="px-2 py-0.5 bg-green-100 text-green-800 rounded font-semibold">${justif.duration || 0} min</span>
+                                </div>
+                              </div>
+                            </div>
+                          `).join('')}
+                        </div>
+                      ` : `
+                        <div class="text-gray-500 italic text-sm bg-yellow-50 p-3 rounded border border-yellow-200">
+                          <i class="fas fa-exclamation-circle text-yellow-600"></i> 
+                          Aucune justification saisie pour cet arrêt. Veuillez justifier dans le tableau de production.
+                        </div>
+                      `}
+                    </div>
+                  </div>
+                  
+                  <!-- Métriques de performance -->
+                  <div class="mt-3 pl-12 grid grid-cols-2 gap-2 text-xs">
+                    <div class="bg-white p-2 rounded border border-gray-200">
+                      <span class="text-gray-600">Performance:</span>
+                      <span class="font-semibold ml-1 ${downtime.performance === 'excellent' ? 'text-green-600' : downtime.performance === 'good' ? 'text-blue-600' : downtime.performance === 'average' ? 'text-yellow-600' : 'text-red-600'}">${downtime.performance}</span>
+                    </div>
+                    <div class="bg-white p-2 rounded border border-gray-200">
+                      <span class="text-gray-600">Conformité:</span>
+                      <span class="font-semibold ml-1 ${downtime.conformityRate >= 95 ? 'text-green-600' : downtime.conformityRate >= 90 ? 'text-blue-600' : downtime.conformityRate >= 80 ? 'text-yellow-600' : 'text-red-600'}">${downtime.conformityRate.toFixed(1)}%</span>
                     </div>
                   </div>
                 </div>
@@ -6298,7 +6359,7 @@ class ProductionDashboard {
       
       // 🚫 FILTRE CRITIQUE: Ignorer les lignes sans production
       if (produced <= 0) {
-        console.log(`🚫 [Alertes Prioritaires] Ligne ${hour} T${team} ignorée (Qté=${produced})`);
+        // Log masqué pour éviter le bruit dans la console
         return; // Passer à la ligne suivante
       }
       

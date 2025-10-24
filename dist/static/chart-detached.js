@@ -33,16 +33,22 @@ async function initDetachedChart() {
   // Créer l'instance du graphique
   chartInstance = new ProductionChart('productionChartDetached');
   
-  // Charger les données initiales depuis localStorage
-  loadDataFromStorage();
-  
-  // Démarrer la synchronisation
-  startSync();
+  // Attendre que le chart soit complètement initialisé
+  setTimeout(() => {
+    // Charger les données initiales depuis localStorage
+    loadDataFromStorage();
+    
+    // Démarrer la synchronisation
+    startSync();
+    
+    console.log('✅ Graphique détaché initialisé et synchronisé');
+  }, 500);
   
   // Event listeners pour les checkboxes
   setupToggleListeners();
   
-  console.log('✅ Graphique détaché initialisé');
+  // Event listener pour le bouton Rattacher
+  setupReattachButton();
 }
 
 function loadDataFromStorage() {
@@ -51,9 +57,11 @@ function loadDataFromStorage() {
     if (storedData) {
       const data = JSON.parse(storedData);
       if (chartInstance && chartInstance.chart) {
-        chartInstance.updateChart(data);
+        chartInstance.updateChartData(data);
         console.log('✅ Données chargées depuis storage', data.length, 'points');
       }
+    } else {
+      console.log('⚠️ Aucune donnée trouvée dans localStorage');
     }
   } catch (error) {
     console.error('❌ Erreur chargement données:', error);
@@ -101,6 +109,25 @@ function setupToggleListeners() {
       }
     });
   });
+}
+
+function setupReattachButton() {
+  const reattachBtn = document.getElementById('reattachBtn');
+  if (reattachBtn) {
+    reattachBtn.addEventListener('click', () => {
+      // Ramener le focus sur la fenêtre principale au lieu de fermer
+      if (window.opener && !window.opener.closed) {
+        window.opener.focus();
+        console.log('✅ Focus retourné à la fenêtre principale');
+      } else {
+        console.warn('⚠️ Fenêtre principale non accessible');
+        alert('La fenêtre principale n\'est plus disponible');
+      }
+    });
+    console.log('✅ Bouton Rattacher configuré');
+  } else {
+    console.warn('⚠️ Bouton reattachBtn non trouvé');
+  }
 }
 
 // Nettoyage à la fermeture
