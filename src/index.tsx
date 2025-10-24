@@ -32,18 +32,13 @@ app.get('/', (c) => {
         <link href="/static/style.css" rel="stylesheet" />
       </head>
       <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
-        {/* --- VIDÉO D'INTRODUCTION --- */}
-        <div id="video-intro-container" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: black; z-index: 9999; display: flex; justify-content: center; align-items: center;">
+        {/* VIDÉO D'INTRODUCTION DÉSACTIVÉE - Causait un blocage de l'application */}
+        {/* Pour réactiver: retirer display: none et décommenter le script d'initialisation dans app.js */}
+        <div id="video-intro-container" style="display: none;">
           <video id="intro-video" src="/static/intro.mp4" muted playsInline style="width: 100%; height: 100%; object-fit: cover;">
             Votre navigateur ne supporte pas la lecture de vidéos.
           </video>
-          {/* Bouton de secours si l'autoplay échoue */}
-          <button id="play-intro-button" style="position: absolute; z-index: 10000; padding: 15px 30px; font-size: 1.2em; cursor: pointer; display: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 12px; font-weight: bold; box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3); transition: transform 0.2s;">
-            <i class="fas fa-play mr-2"></i>
-            Lancer l'introduction
-          </button>
         </div>
-        {/* --- FIN VIDÉO D'INTRODUCTION --- */}
 
         {/* HEADER MODERNE */}
         <header class="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-xl">
@@ -1100,18 +1095,23 @@ app.get('/', (c) => {
           </div>
         </div>
 
-        {/* Scripts JavaScript - Seulement les fichiers existants */}
-        {/* Cache buster ajouté pour forcer le rechargement après corrections */}
-        <script src="/static/ai-solutions-database.js?v=20251024-4"></script>
-        <script src="/static/app.js?v=20251024-4"></script>
-        <script src="/static/production-chart.js?v=20251024-4"></script>
-        <script src="/static/cosmetic-ai-chat.js?v=20251024-4"></script>
-        <script src="/static/empty-fields-fix.js?v=20251024-4"></script>
-        <script src="/static/kpi-fixes.js?v=20251024-4"></script>
-        <script src="/static/force-auto-copie.js?v=20251024-4"></script>
-        <script src="/static/aic-report-complete.js"></script>
-        <script src="/static/realtime-sync-v2.js"></script>
-        <script src="/static/multi-downtime-justification.js"></script>
+        {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
+        {/* Cache buster: v=20251024-5 (vidéo intro désactivée + modules ES6) */}
+        
+        {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
+        <script src="/static/ai-solutions-database.js?v=20251024-5"></script>
+        <script src="/static/app.js?v=20251024-5"></script>
+        <script src="/static/production-chart.js?v=20251024-5"></script>
+        <script src="/static/cosmetic-ai-chat.js?v=20251024-5"></script>
+        <script src="/static/empty-fields-fix.js?v=20251024-5"></script>
+        <script src="/static/kpi-fixes.js?v=20251024-5"></script>
+        <script src="/static/force-auto-copie.js?v=20251024-5"></script>
+        <script src="/static/aic-report-complete.js?v=20251024-5"></script>
+        <script src="/static/realtime-sync-v2.js?v=20251024-5"></script>
+        <script src="/static/multi-downtime-justification.js?v=20251024-5"></script>
+        
+        {/* MODULAR ENTRY POINT - Architecture ES6 */}
+        <script type="module" src="/static/main.js?v=20251024-5"></script>
       </body>
     </html>
   )

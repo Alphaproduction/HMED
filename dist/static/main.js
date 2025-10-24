@@ -1,0 +1,131 @@
+/**
+ * Main Application Entry Point (ES6 Modules)
+ * Point d'entrée principal avec architecture modulaire
+ * 
+ * ⚠️ MIGRATION PROGRESSIVE:
+ * Ce fichier coexiste avec app.js (legacy) pour une transition en douceur.
+ * Les modules sont chargés en complément du code existant.
+ */
+
+import { applyKpiPatches, kpiAPI } from './modules/kpi-patches.js';
+import { applyEmptyFieldsPatch, emptyFieldsAPI } from './modules/empty-fields-patch.js';
+import { utils } from './modules/utils.js';
+
+console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
+
+// ==================================================================
+// PHASE 1: Attendre que le code legacy soit chargé
+// ==================================================================
+function waitForLegacyApp() {
+  return new Promise((resolve) => {
+    const checkInterval = setInterval(() => {
+      if (window.dashboard && window.ProductionDashboard) {
+        clearInterval(checkInterval);
+        resolve();
+      }
+    }, 100); // Check toutes les 100ms
+    
+    // Timeout de sécurité
+    setTimeout(() => {
+      clearInterval(checkInterval);
+      if (!window.dashboard) {
+        console.warn('⚠️ [Main Module] Dashboard legacy non trouvé, initialisation autonome');
+      }
+      resolve();
+    }, 5000);
+  });
+}
+
+// ==================================================================
+// PHASE 2: Appliquer les patches modulaires
+// ==================================================================
+async function initializeModules() {
+  console.log('⏳ [Main Module] Attente du dashboard legacy...');
+  await waitForLegacyApp();
+  
+  console.log('✅ [Main Module] Dashboard legacy détecté');
+  
+  // Appliquer les correctifs modulaires
+  const kpiPatch = applyKpiPatches(window.dashboard);
+  const emptyFieldsPatch = applyEmptyFieldsPatch(window.dashboard);
+  
+  console.log('📦 [Main Module] Modules chargés:', {
+    kpiPatch,
+    emptyFieldsPatch
+  });
+  
+  // ==================================================================
+  // PHASE 3: Exposer l'API modulaire globalement
+  // ==================================================================
+  window.modules = {
+    kpi: kpiAPI,
+    emptyFields: emptyFieldsAPI,
+    utils: utils,
+    version: '1.0.0'
+  };
+  
+  console.log('✅ [Main Module] API modulaire exposée: window.modules');
+  
+  // ==================================================================
+  // PHASE 4: Event listeners modulaires
+  // ==================================================================
+  setupModularEventListeners();
+  
+  console.log('🎉 [Main Module] Initialisation complète !');
+}
+
+// ==================================================================
+// Event Listeners Modulaires
+// ==================================================================
+function setupModularEventListeners() {
+  // Raccourci clavier pour forcer update KPIs (Ctrl+Shift+K)
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key === 'K') {
+      e.preventDefault();
+      console.log('⌨️ Raccourci: Forcer mise à jour KPIs');
+      kpiAPI.forceUpdate();
+      utils.showToast('KPIs mis à jour', 'success');
+    }
+  });
+  
+  // Raccourci clavier pour corriger cases vides (Ctrl+Shift+F)
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key === 'F') {
+      e.preventDefault();
+      console.log('⌨️ Raccourci: Corriger cases vides');
+      const count = emptyFieldsAPI.fix();
+      utils.showToast(`${count} cases corrigées`, 'success');
+    }
+  });
+  
+  console.log('⌨️ [Main Module] Raccourcis clavier activés:');
+  console.log('   - Ctrl+Shift+K: Forcer update KPIs');
+  console.log('   - Ctrl+Shift+F: Corriger cases vides');
+}
+
+// ==================================================================
+// Démarrage de l'application modulaire
+// ==================================================================
+utils.onDOMReady(() => {
+  console.log('📄 [Main Module] DOM ready, démarrage...');
+  initializeModules().catch(error => {
+    console.error('❌ [Main Module] Erreur initialisation:', error);
+  });
+});
+
+// ==================================================================
+// API Console pour développeurs
+// ==================================================================
+window.appModules = {
+  reload: () => window.location.reload(),
+  version: () => console.log('Version: 1.4.2 - Modules ES6'),
+  status: () => {
+    console.log('📊 État des modules:');
+    console.log('- Dashboard:', window.dashboard ? '✅' : '❌');
+    console.log('- Modules API:', window.modules ? '✅' : '❌');
+    console.log('- KPI Patches:', window.modules?.kpi ? '✅' : '❌');
+    console.log('- Empty Fields:', window.modules?.emptyFields ? '✅' : '❌');
+  }
+};
+
+console.log('💡 Console API disponible: window.appModules.status()');
