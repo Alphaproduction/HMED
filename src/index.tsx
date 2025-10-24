@@ -1101,13 +1101,13 @@ app.get('/', (c) => {
 
         {/* Scripts JavaScript - Seulement les fichiers existants */}
         {/* Cache buster ajouté pour forcer le rechargement après corrections */}
-        <script src="/static/ai-solutions-database.js?v=20251024-3"></script>
-        <script src="/static/app.js?v=20251024-3"></script>
-        <script src="/static/production-chart.js?v=20251024-3"></script>
-        <script src="/static/cosmetic-ai-chat.js?v=20251024-3"></script>
-        <script src="/static/empty-fields-fix.js?v=20251024-3"></script>
-        <script src="/static/kpi-fixes.js?v=20251024-3"></script>
-        <script src="/static/force-auto-copie.js?v=20251024-3"></script>
+        <script src="/static/ai-solutions-database.js?v=20251024-4"></script>
+        <script src="/static/app.js?v=20251024-4"></script>
+        <script src="/static/production-chart.js?v=20251024-4"></script>
+        <script src="/static/cosmetic-ai-chat.js?v=20251024-4"></script>
+        <script src="/static/empty-fields-fix.js?v=20251024-4"></script>
+        <script src="/static/kpi-fixes.js?v=20251024-4"></script>
+        <script src="/static/force-auto-copie.js?v=20251024-4"></script>
         <script src="/static/aic-report-complete.js"></script>
         <script src="/static/realtime-sync-v2.js"></script>
         <script src="/static/multi-downtime-justification.js"></script>

@@ -48,11 +48,18 @@ class ProductionDashboard {
     this.lastUpdateTime = null;
     
     // Variables performance heures positives/négatives
+    this.hourlyPerformances = new Map();
+    this.theoreticalHourlyTarget = 40 * 60; // 40 produits/min * 60 min = 2400 produits/heure
     
     // ========================================
     // GESTION ERREURS API 503
     // ========================================
     this.apiErrorDisplayed = false; // Éviter spam d'alertes
+    
+    // 🎯 Délégation d'événements pour les boutons dynamiques
+    this.setupEventDelegation();
+    
+    this.init();
   }
   
   /**
@@ -83,13 +90,6 @@ class ProductionDashboard {
       return false;
     }
     return true;
-    this.hourlyPerformances = new Map();
-    this.theoreticalHourlyTarget = 40 * 60; // 40 produits/min * 60 min = 2400 produits/heure
-    
-    // 🎯 Délégation d'événements pour les boutons dynamiques
-    this.setupEventDelegation();
-    
-    this.init();
   }
   
   /**
