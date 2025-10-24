@@ -11565,12 +11565,13 @@ document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
   window.dashboard = dashboard; // Rendre disponible globalement
   
-  // 🆕 ATTACHER L'ÉVÉNEMENT DU BOUTON "ACTUALISER DONNÉES"
+  // 🆕 ATTACHER L'ÉVÉNEMENT DU BOUTON "ACTUALISER DONNÉES" (SI EXISTE)
   setTimeout(() => {
     const toggleTableBtn = document.getElementById('toggleTableBtn');
     console.log('🔍 Recherche toggleTableBtn dans DOMContentLoaded:', toggleTableBtn);
     
     if (toggleTableBtn) {
+      // Le bouton existe (legacy code), on attache l'écouteur
       console.log('✅ Bouton toggleTableBtn trouvé, attachement événement global...');
       toggleTableBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -11594,7 +11595,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       console.log('✅ Événement global attaché au bouton toggleTableBtn');
     } else {
-      console.error('❌ Bouton toggleTableBtn NON TROUVÉ dans DOMContentLoaded !');
+      // Le bouton n'existe pas dans le nouveau HTML, on l'ignore sans crasher
+      console.warn('ℹ️ Bouton legacy #toggleTableBtn non trouvé. Ignoré (normal pour nouveau design).');
     }
   }, 1000);
   
