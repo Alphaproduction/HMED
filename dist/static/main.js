@@ -14,6 +14,7 @@ import { initRealtimeSync, realtimeSyncAPI } from './modules/realtime-sync.js';
 import { initAutoCopy, autoCopyAPI } from './modules/auto-copy.js';
 import { initProductionChart, productionChartAPI } from './modules/production-chart.js';
 import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
+import { initAISolutions, aiSolutionsAPI } from './modules/ai-solutions.js';
 
 console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
 
@@ -69,13 +70,17 @@ async function initializeModules() {
   // Initialiser le système de justifications multiples
   initMultiDowntime();
   
+  // Initialiser la base de connaissances IA
+  initAISolutions();
+  
   console.log('📦 [Main Module] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
     realtimeSync: true,
     autoCopy: true,
     productionChart: 'loading...',
-    multiDowntime: true
+    multiDowntime: true,
+    aiSolutions: true
   });
   
   // ==================================================================
@@ -88,8 +93,9 @@ async function initializeModules() {
     autoCopy: autoCopyAPI,
     productionChart: productionChartAPI,
     multiDowntime: multiDowntimeAPI,
+    aiSolutions: aiSolutionsAPI,
     utils: utils,
-    version: '1.4.0'
+    version: '1.5.0'
   };
   
   console.log('✅ [Main Module] API modulaire exposée: window.modules');
@@ -161,6 +167,8 @@ window.appModules = {
     console.log('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
     console.log('- Multi Downtime:', window.modules?.multiDowntime ? '✅' : '❌');
     console.log('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
+    console.log('- AI Solutions:', window.modules?.aiSolutions ? '✅' : '❌');
+    console.log('- AI Solutions Global:', window.aiSolutionsDatabase ? '✅' : '❌');
   }
 };
 
