@@ -16,6 +16,9 @@ app.use('/api/*', cors())
 app.use('/static/*', serveStatic({ root: './public' }))
 app.use(renderer)
 
+// Redirection favicon (pour compatibilité navigateur)
+app.get('/favicon.ico', (c) => c.redirect('/static/favicon.ico'))
+
 // Page principale
 app.get('/', (c) => {
   return c.render(
@@ -24,7 +27,7 @@ app.get('/', (c) => {
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Tableau de Production Cosmétique</title>
-        <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+        <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
         <link href="/static/tailwind-output.css" rel="stylesheet" />
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
