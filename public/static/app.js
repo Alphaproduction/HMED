@@ -4729,8 +4729,10 @@ class ProductionDashboard {
   // 📄 FONCTION CORRIGÉE: Génération du rapport AIC
   async generateAICReport() {
     try {
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       console.log('📄 ✅ VERSION TOP3-JUSTIFICATIONS - Génération du rapport AIC...');
       console.log('🔥 Si vous voyez ce message, la nouvelle version avec TOP 3 est chargée !');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       
       // Collecter toutes les données nécessaires (synchrone maintenant)
       const reportData = this.collectReportData();
@@ -4847,6 +4849,8 @@ class ProductionDashboard {
         const downtimeKey = `${hour}_${team}`;
         const justificationData = this.justifiedDowntimes.get(downtimeKey);
         
+        console.log(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (pause=${isBreakTime})`);
+        
         data.downtimes.push({
           ...hourData,
           severity: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium',
@@ -4909,6 +4913,8 @@ class ProductionDashboard {
     
     // Trier les arrêts par durée décroissante
     data.downtimes.sort((a, b) => b.downtime_minutes - a.downtime_minutes);
+    
+    console.log(`🔍 [AIC] AVANT TRI - Arrêts collectés:`, data.downtimes.map(d => `${d.hour} T${d.team_number}: ${d.downtime_minutes}min`));
     
     // Calculer les KPIs détaillés
     data.kpis = this.calculateDetailedKPIs(data);
@@ -5424,7 +5430,11 @@ class ProductionDashboard {
               Top 3 Arrêts les Plus Impactants
             </h3>
             ${(() => {
-              console.log('🎨 Génération section Top 3 - Nombre d\'arrêts:', data.downtimes.length);
+              console.log('🎨 [HTML] Génération section Top 3 - Nombre d\'arrêts:', data.downtimes.length);
+              console.log('🎨 [HTML] Liste des arrêts:', data.downtimes);
+              if (data.downtimes.length === 0) {
+                console.warn('⚠️ [HTML] AUCUN ARRÊT DANS data.downtimes - La section sera masquée !');
+              }
               return data.downtimes.length > 0;
             })() ? 
               data.downtimes.slice(0, 3).map((downtime, index) => `
