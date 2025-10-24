@@ -5,7 +5,7 @@
 ![Version](https://img.shields.io/badge/version-1.2.3-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
-![Storage](https://img.shields.io/badge/storage-KV_Sync-purple)
+![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
 
 ---
 
@@ -45,8 +45,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - Saisie données par heure et équipe
 - Colonnes : Heure, Équipe, Qté Produite, Qté Conforme, Rebuts, Arrêts, Objectif, Commentaires, Actions
 - Cases horaires dynamiques avec statut visuel
-- **🔄 Auto-sync Cloudflare KV** (sauvegarde 2s après modification, sync 30s)
-- **☁️ Données accessibles depuis n'importe quel PC**
+- **🔄 Auto-sync toutes les 90 secondes** via `window.dashboard.loadProductionData()`
+- **☁️ Données persistées dans Cloudflare D1** (SQLite distribué)
 - Filtres équipe et date
 
 #### 📈 KPIs Dynamiques
@@ -151,7 +151,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Backend
 - **Hono** - Framework web edge-native
 - **Cloudflare Workers** - Runtime edge
-- **Cloudflare D1** - SQLite distribué (optionnel)
+- **Cloudflare D1** - SQLite distribué (seule source de données)
 
 ### Build & Deploy
 - **Vite** - Build tool
@@ -297,6 +297,33 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.4.0 (24 Octobre 2025) - 🗄️ **ARCHITECTURE SIMPLIFIÉE - D1 SEULE SOURCE**
+- ✅ **Suppression complète de Cloudflare KV**
+  - **Problème résolu** : Double source de données (D1 + KV) créait des risques de conflits
+  - **Routes KV supprimées** : `/api/kv/save-all`, `/api/kv/load/:date`, `/api/kv/delete/:date`, `/api/kv/list-dates`
+  - **Configuration nettoyée** : `wrangler.jsonc` ne contient plus de `kv_namespaces`
+  - **Backend simplifié** : Binding `DATA` (KVNamespace) retiré du type `Bindings`
+  - **Résultat** : Architecture pure D1, 0 conflit de données possible
+- ✅ **Synchronisation automatique simplifiée**
+  - **Nouveau système** : Appel de `window.dashboard.loadProductionData()` toutes les 90 secondes
+  - **Logique supprimée** : Plus de fetch direct vers API KV
+  - **Avantage** : Utilise la fonction existante du dashboard pour garantir cohérence
+  - **Module** : `realtime-sync-v2.js` complètement réécrit (de 462 à 159 lignes)
+  - **Détection intelligente** : Vérifie que `window.dashboard` est prêt avant synchro
+- ✅ **Commits de traçabilité**
+  - `846557a` : Simplification backend - suppression routes KV
+  - `798ba9d` : Suppression KV de wrangler.jsonc - Configuration finale D1
+  - Documentation technique complète dans commits
+- ✅ **Impact architecture**
+  - ✅ **Performance** : Moins de requêtes réseau (1 source au lieu de 2)
+  - ✅ **Fiabilité** : Plus de risque de conflit entre D1 et KV
+  - ✅ **Simplicité** : Code backend réduit de 144 lignes
+  - ✅ **Maintenance** : Une seule base à gérer (D1)
+- ✅ **Rétrocompatibilité**
+  - Fonction `window.syncV2` exposée globalement pour debug
+  - `syncV2.start()`, `syncV2.stop()`, `syncV2.syncNow()` disponibles
+  - Logs debug activables via `CONFIG.DEBUG = true`
 
 ### Version 1.3.3 (23 Octobre 2025) - 🔧 **IA REÇOIT CAUSES DÉTAILLÉES - SOLUTIONS PRÉCISES**
 - ✅ **CRITIQUE: IA reçoit maintenant causes spécifiques au lieu de "équipement: problème technique"**
