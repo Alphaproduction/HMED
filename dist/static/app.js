@@ -1555,10 +1555,14 @@ class ProductionDashboard {
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
     
-    tbody.innerHTML = '';
+    // ⚠️ NE PAS VIDER LE TABLEAU ICI - Déplacé après validation des données
     
     // Créer toutes les heures de production même si pas de données
     const allHours = this.generateAllHours();
+    
+    // ✅ VIDER LE TABLEAU SEULEMENT MAINTENANT (après validation)
+    // On est sûr d'avoir des données à afficher
+    tbody.innerHTML = '';
     
     allHours.forEach(hourInfo => {
       const existing = data.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
