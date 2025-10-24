@@ -10,6 +10,7 @@
 import { applyKpiPatches, kpiAPI } from './modules/kpi-patches.js';
 import { applyEmptyFieldsPatch, emptyFieldsAPI } from './modules/empty-fields-patch.js';
 import { utils } from './modules/utils.js';
+import { initRealtimeSync, realtimeSyncAPI } from './modules/realtime-sync.js';
 
 console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
 
@@ -49,9 +50,13 @@ async function initializeModules() {
   const kpiPatch = applyKpiPatches(window.dashboard);
   const emptyFieldsPatch = applyEmptyFieldsPatch(window.dashboard);
   
+  // Initialiser la synchronisation temps réel
+  initRealtimeSync();
+  
   console.log('📦 [Main Module] Modules chargés:', {
     kpiPatch,
-    emptyFieldsPatch
+    emptyFieldsPatch,
+    realtimeSync: true
   });
   
   // ==================================================================
@@ -60,8 +65,9 @@ async function initializeModules() {
   window.modules = {
     kpi: kpiAPI,
     emptyFields: emptyFieldsAPI,
+    realtimeSync: realtimeSyncAPI,
     utils: utils,
-    version: '1.0.0'
+    version: '1.1.0'
   };
   
   console.log('✅ [Main Module] API modulaire exposée: window.modules');
@@ -125,6 +131,8 @@ window.appModules = {
     console.log('- Modules API:', window.modules ? '✅' : '❌');
     console.log('- KPI Patches:', window.modules?.kpi ? '✅' : '❌');
     console.log('- Empty Fields:', window.modules?.emptyFields ? '✅' : '❌');
+    console.log('- Realtime Sync:', window.modules?.realtimeSync ? '✅' : '❌');
+    console.log('- Sync V2 Global:', window.syncV2 ? '✅' : '❌');
   }
 };
 
