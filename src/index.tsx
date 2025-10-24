@@ -1391,11 +1391,7 @@ app.post('/api/production/save-rework', async (c) => {
   try {
     const { DB } = c.env
     if (!DB) {
-      return c.json({ 
-        success: true, 
-        fallback: true,
-        message: 'Mode hors-ligne - reprise sauvée localement'
-      })
+      throw new Error('D1 non disponible')
     }
     
     const { date, hour, team_number, rework_quantity } = await c.req.json()
@@ -1419,12 +1415,12 @@ app.post('/api/production/save-rework', async (c) => {
       message: 'Quantité reprise sauvegardée'
     })
   } catch (error) {
-    console.error('Erreur sauvegarde reprise:', error)
+    console.error('D1 Error:', error)
     return c.json({ 
-      success: true, 
-      fallback: true,
-      message: 'Mode hors-ligne - reprise sauvée localement'
-    })
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503)
   }
 })
 
