@@ -1563,6 +1563,10 @@ class ProductionDashboard {
     } catch (error) {
       console.error('Erreur lors du chargement des données:', error);
       this.showError('Erreur lors du chargement des données de production');
+      
+      // ✅ CORRECTION CHIRURGICALE: Garantit que même en cas d'erreur réseau, le tableau s'affiche
+      console.warn('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
+      this.displayProductionData([]);
     }
   }
   
