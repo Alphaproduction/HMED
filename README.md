@@ -446,7 +446,7 @@ pm2 start ecosystem.config.cjs
 
 ### Horaires Équipes
 - **Équipe 1 :** 05:00 - 13:00 (pause 10:00) - 9 heures de production
-- **Équipe 2 :** 14:00 - 20:00 (pause 17:00) - 7 heures de production
+- **Équipe 2 :** 13:00 - 20:00 (pause 17:00) - 8 heures de production
 
 ---
 

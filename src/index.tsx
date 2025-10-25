@@ -140,7 +140,7 @@ app.get('/', (c) => {
                     <select id="teamFilter" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
                       <option value="all">Toutes les équipes</option>
                       <option value="1">Équipe 1 (05h-13h)</option>
-                      <option value="2">Équipe 2 (14h-20h)</option>
+                      <option value="2">Équipe 2 (13h-20h)</option>
                     </select>
                   </div>
                 </div>
@@ -308,7 +308,7 @@ app.get('/', (c) => {
                       <table id="mainProductionTable" class="modern-production-table min-w-[1200px] w-full">
                         <thead class="bg-gradient-to-r from-gray-600 to-gray-700 text-white">
                           <tr class="text-xs">
-                            <th class="px-4 py-3 text-left font-medium bg-blue-100 text-blue-800 border-r border-gray-300 min-w-[120px] sticky left-0 z-10">
+                            <th class="px-4 py-3 text-left font-medium bg-blue-100 text-blue-800 border-r border-gray-300 min-w-[150px] w-[150px] sticky left-0 z-10">
                               <div class="flex items-center gap-1">
                                 <i class="fas fa-clock text-xs"></i>
                                 <span>Heure</span>

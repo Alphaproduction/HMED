@@ -1699,8 +1699,8 @@ class ProductionDashboard {
     }
     
     if (this.currentTeam === 'all' || this.currentTeam === '2') {
-      // Équipe 2: 14:00 - 20:00 (suppression 21h-22h, 17:00 = pause comme 10:00)
-      for (let h = 14; h <= 20; h++) {
+      // Équipe 2: 13:00 - 20:00 (commence à 13h, suppression 21h-22h, 17:00 = pause comme 10:00)
+      for (let h = 13; h <= 20; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
           hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
