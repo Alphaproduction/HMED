@@ -1431,6 +1431,97 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
   }
 })
 
+// ==========================================
+// 📊 ROUTES JUSTIFICATIONS D'ARRÊTS
+// ==========================================
+
+// Sauvegarder les justifications d'arrêts (multiples causes par heure/équipe)
+app.post('/api/downtime-justifications', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      throw new Error('D1 non disponible');
+    }
+    
+    const { date, hour, team, justifications } = await c.req.json()
+    
+    // Supprimer les anciennes justifications pour cette heure/équipe
+    await DB.prepare(`
+      DELETE FROM downtime_justifications 
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(date, hour, team).run()
+    
+    // Insérer les nouvelles justifications
+    if (justifications && justifications.length > 0) {
+      for (const just of justifications) {
+        await DB.prepare(`
+          INSERT INTO downtime_justifications 
+          (production_date, hour, team_number, category, reason, duration_minutes, priority, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          date,
+          hour,
+          team,
+          just.category || '',
+          just.reason || '',
+          just.duration || 0,
+          just.priority || 'medium',
+          just.status || 'pending'
+        ).run()
+      }
+    }
+    
+    return c.json({ success: true })
+  } catch (error) {
+    console.error('Error saving justifications:', error)
+    return c.json({
+      success: false,
+      error: 'Database Error',
+      message: 'Erreur lors de la sauvegarde des justifications.'
+    }, 500)
+  }
+})
+
+// Charger les justifications d'arrêts pour une date
+app.get('/api/downtime-justifications/:date', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      throw new Error('D1 non disponible');
+    }
+    
+    const date = c.req.param('date')
+    const team = c.req.query('team')
+    
+    let query = `
+      SELECT * FROM downtime_justifications 
+      WHERE production_date = ?
+    `
+    const params = [date]
+    
+    if (team && team !== 'all') {
+      query += ' AND team_number = ?'
+      params.push(team)
+    }
+    
+    query += ' ORDER BY hour ASC, created_at ASC'
+    
+    const result = await DB.prepare(query).bind(...params).all()
+    
+    return c.json({
+      success: true,
+      data: result.results
+    })
+  } catch (error) {
+    console.error('Error loading justifications:', error)
+    return c.json({
+      success: false,
+      error: 'Database Error',
+      message: 'Erreur lors du chargement des justifications.'
+    }, 500)
+  }
+})
+
 // Obtenir les 3 arrêts les plus longs
 app.get('/api/top-downtimes/:date', async (c) => {
   const { DB } = c.env

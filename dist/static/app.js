@@ -1562,8 +1562,14 @@ class ProductionDashboard {
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
           this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
+          // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la DB
+          this.loadJustificationsFromDatabase();
+          
           // 🚨 NOUVEAU: Scanner et faire clignoter les arrêts non justifiés
-          this.scanAndBlinkDowntimes();
+          // Délai supplémentaire pour attendre le chargement des justifications
+          setTimeout(() => {
+            this.scanAndBlinkDowntimes();
+          }, 300);
           
           // S'assurer que tous les outils dashboard sont à jour
           this.updateAllDashboardTools();
@@ -2775,7 +2781,10 @@ class ProductionDashboard {
         }
       }
       
-      // 5️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
+      // 5️⃣ NOUVEAU v1.4.12: Sauvegarder dans la base de données
+      await this.saveJustificationToDatabase(justification);
+      
+      // 6️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
       setTimeout(() => {
         this.updatePriorityAlerts();
         console.log('🔄 Alertes prioritaires mises à jour après justification');
@@ -2783,6 +2792,116 @@ class ProductionDashboard {
       
     } catch (error) {
       console.error('❌ Erreur sauvegarde justification dans tableau:', error);
+    }
+  }
+  
+  // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la base de données
+  async loadJustificationsFromDatabase() {
+    try {
+      console.log('📥 [v1.4.12] Chargement justifications depuis DB...');
+      
+      const response = await fetch(`/api/downtime-justifications/${this.currentDate}?team=${this.currentTeam}`);
+      
+      if (!response.ok) {
+        console.warn('⚠️ Impossible de charger les justifications');
+        return;
+      }
+      
+      const result = await response.json();
+      
+      if (result.success && Array.isArray(result.data)) {
+        console.log(`✅ ${result.data.length} justifications chargées depuis DB`);
+        
+        // Regrouper par hour_team
+        const justificationsByKey = new Map();
+        
+        result.data.forEach(just => {
+          const key = `${just.hour}_${just.team_number}`;
+          
+          if (!justificationsByKey.has(key)) {
+            justificationsByKey.set(key, []);
+          }
+          
+          justificationsByKey.get(key).push({
+            category: just.category,
+            reason: just.reason,
+            duration: just.duration_minutes,
+            priority: just.priority,
+            status: just.status
+          });
+        });
+        
+        // Reconstituer les justifications dans le format attendu
+        justificationsByKey.forEach((justs, key) => {
+          const [hour, team] = key.split('_');
+          
+          // Prendre la première justification (système actuel ne supporte qu'une seule)
+          if (justs.length > 0) {
+            const first = justs[0];
+            
+            this.justifiedDowntimes.set(key, {
+              hour: hour,
+              team: parseInt(team),
+              downtime: first.duration,
+              equipmentKey: first.category,
+              cause: first.reason,
+              urgencyLevel: first.priority
+            });
+            
+            console.log(`✅ Justification restaurée pour ${key}:`, first.reason);
+          }
+        });
+        
+        console.log(`✅ [v1.4.12] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+        
+      } else {
+        console.log('ℹ️ Aucune justification trouvée pour cette date');
+      }
+      
+    } catch (error) {
+      console.error('❌ Erreur chargement justifications DB:', error);
+    }
+  }
+  
+  // ✅ NOUVEAU v1.4.12: Sauvegarder les justifications dans la base de données
+  async saveJustificationToDatabase(justification) {
+    try {
+      console.log('💾 [v1.4.12] Sauvegarde justification en DB...', justification);
+      
+      // Récupérer toutes les justifications pour cette heure/équipe depuis la Map
+      const downtimeKey = `${justification.hour}_${justification.team}`;
+      const storedJustification = this.justifiedDowntimes.get(downtimeKey);
+      
+      // Préparer les données pour l'API (format compatible avec justifications multiples)
+      const justifications = storedJustification ? [{
+        category: storedJustification.equipmentKey || '',
+        reason: storedJustification.cause || '',
+        duration: storedJustification.downtime || 0,
+        priority: storedJustification.urgencyLevel || 'medium',
+        status: 'justified'
+      }] : [];
+      
+      const response = await fetch('/api/downtime-justifications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          date: this.currentDate,
+          hour: justification.hour,
+          team: justification.team,
+          justifications: justifications
+        })
+      });
+      
+      if (response.ok) {
+        console.log('✅ [v1.4.12] Justification sauvegardée en DB');
+      } else {
+        console.error('❌ Erreur sauvegarde justification DB:', await response.text());
+      }
+      
+    } catch (error) {
+      console.error('❌ Erreur sauvegarde justification DB:', error);
     }
   }
 
