@@ -436,6 +436,19 @@ function saveToSystem() {
     window.dashboard.justifiedDowntimes.set(downtimeKey, downtimeData);
     console.log('✅ Arrêt marqué comme justifié:', downtimeKey);
     
+    // ✅ v1.4.19: CRITIQUE - Sauvegarder immédiatement en DB pour persistance
+    if (typeof window.dashboard.saveJustificationToDatabase === 'function') {
+      window.dashboard.saveJustificationToDatabase({
+        date: window.dashboard.currentDate,
+        hour: state.currentDowntimeData.hour,
+        team: state.currentDowntimeData.team
+      }).then(() => {
+        console.log('✅ [v1.4.19] Justification persistée en DB');
+      }).catch(err => {
+        console.error('❌ [v1.4.19] Erreur persistance DB:', err);
+      });
+    }
+    
     if (CONFIG.DEBUG) {
       console.log('🔍 Vérification:');
       console.log('  - Map.has():', window.dashboard.justifiedDowntimes.has(downtimeKey));

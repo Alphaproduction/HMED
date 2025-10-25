@@ -2,14 +2,14 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.18-blue)
+![Version](https://img.shields.io/badge/version-1.4.19-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
 ![CSS](https://img.shields.io/badge/CSS-TailwindCSS_v3-38bdf8)
 ![DB](https://img.shields.io/badge/DB_Status-✅_Operational-brightgreen)
 ![DataSync](https://img.shields.io/badge/Data_Sync-✅_Fixed-success)
-![Persistence](https://img.shields.io/badge/Justifications-✅_Persistent-success)
+![Persistence](https://img.shields.io/badge/Justifications-✅_DB_Persistence-success)
 ![EmergencySave](https://img.shields.io/badge/Emergency_Save-✅_Fixed-success)
 
 ---
@@ -30,9 +30,25 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.18 - FIX Emergency Save ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.19 - FIX Persistance Justifications DB ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX EMERGENCY SAVE - PERTE DONNÉES APRÈS SYNCHRONISATION**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX PERSISTANCE JUSTIFICATIONS DB - APPEL MANQUANT**
+**Problème résolu :** "LES JUSTIF SONT PERDU ENCOR" - Justifications perdues après refresh malgré fix v1.4.17/18 (logs: "1 justifications chargées" au lieu de toutes)  
+**Cause racine :** La fonction `dashboard.saveJustificationToDatabase()` existait mais n'était JAMAIS appelée après création d'une justification  
+  - Ligne 2892 `app.js`: fonction `saveJustificationToDatabase()` correctement implémentée  
+  - Ligne 436 `multi-downtime.js`: `justifiedDowntimes.set()` ajoutait justification en mémoire uniquement  
+  - Ligne 508: `kvSync.triggerAutoSave()` sauvegardait en KV mais PAS en D1  
+  - **Résultat:** Seules les justifications créées AVANT fermeture de l'onglet étaient sauvegardées en KV, mais jamais persistées en D1  
+  - **Après refresh:** `loadJustificationsFromDatabase()` ne trouvait que 0-1 justification (données test), toutes les autres perdues  
+**Solution appliquée :**  
+  - Ajout appel `dashboard.saveJustificationToDatabase()` immédiatement après `justifiedDowntimes.set()` dans `multi-downtime.js`  
+  - Promise avec logs de succès/erreur pour traçabilité  
+  - Sauvegarde DB synchronisée avec sauvegarde KV pour double persistance  
+**Résultat :** ✅ TOUTES les justifications maintenant persistées en D1 | Restauration complète après refresh | Console logs "✅ [v1.4.19] Justification persistée en DB" ✅  
+**Test validation :** Créer 3+ justifications → refresh page → toutes les cellules restent vertes "✓ Justifié" | API `/api/downtime-justifications/:date` retourne toutes les entrées  
+**Fichiers modifiés :** `public/static/modules/multi-downtime.js` (lignes 440-449)
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **FIX EMERGENCY SAVE - PERTE DONNÉES APRÈS SYNCHRONISATION**
 **Problème résolu :** "LE TABLEAU PERD LES DONNES APRES SYNCHRONISATION" - L'API `/api/production/emergency-save` retournait systématiquement une erreur 400 (Bad Request)  
 **Cause racine :** `navigator.sendBeacon()` envoyait les données avec le content-type `text/plain` au lieu de `application/json`, causant l'échec du parsing Zod côté backend  
 **Impact utilisateur :** Toutes les saisies dans le tableau étaient perdues lors de la synchronisation automatique (perte de focus, refresh, fermeture onglet)  
