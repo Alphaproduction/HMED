@@ -534,7 +534,7 @@ export const state = {
       totalProduced,
       totalCompliant,
       totalRejects,
-      totalDowntime,
+      totalDowntime: Math.round(totalDowntime),
       totalReworkQuantity,
       totalReworkReconditioned,
       totalReworkNonCompliant,
@@ -783,7 +783,7 @@ export const state = {
                     </div>
                   </div>
                   <div style="background: ${rankColors[index]}; color: white; padding: 12px 20px; border-radius: 12px; font-weight: bold; font-size: 20px;">
-                    ${downtime.downtime_minutes} min
+                    ${Math.round(downtime.downtime_minutes)} min
                   </div>
                 </div>
                 
@@ -817,7 +817,7 @@ export const state = {
                             ${just.category}
                           </span>
                           <span style="font-size: 11px; color: #6b7280;">
-                            ${just.duration} min
+                            ${Math.round(just.duration)} min
                           </span>
                         </div>
                         
@@ -957,7 +957,7 @@ export const state = {
               <div style="background: #fef3c7; border-left: 4px solid #d97706; padding: 16px; border-radius: 8px;">
                 <div style="display: flex; justify-content: space-between;">
                   <div><strong>${downtime.hour}</strong> • ${downtime.team}</div>
-                  <span style="background: #dc2626; color: white; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px;">${downtime.downtime} min</span>
+                  <span style="background: #dc2626; color: white; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px;">${Math.round(downtime.downtime)} min</span>
                 </div>
                 <div style="margin-top: 8px; font-size: 14px; color: #92400e;">
                   <strong>Catégorie:</strong> ${downtime.category}<br>
