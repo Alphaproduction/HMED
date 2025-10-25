@@ -117,7 +117,7 @@ Application
 │   ├── main.js                              (Point d'entrée modules ES6)
 │   │   └── ❌ PLUS d'import multi-downtime.js
 │   │
-│   ├── multi-downtime-justification.js     ✅ SYSTÈME UNIQUE
+│   ├── multi-downtime-justification.js     ✅ SYSTÈME UNIQUE (standalone)
 │   │   └── window.multiDowntimeJustifications (global)
 │   │
 │   └── modules/
@@ -126,8 +126,11 @@ Application
 │       └── ...
 │
 └── src/index.tsx                           (Backend Hono)
+    ├── <script src="/static/multi-downtime-justification.js"> ✅ CHARGÉ
     └── /api/downtime-justifications        (API D1 Database)
 ```
+
+**⚠️ IMPORTANT**: Le fichier `multi-downtime-justification.js` DOIT être chargé via `<script>` dans `index.tsx`, ligne 1198.
 
 ### Flux d'Appel
 ```
