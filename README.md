@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.36-blue)
+![Version](https://img.shields.io/badge/version-1.4.37-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,8 +31,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://a845ba15.ch09.pages.dev ⚡ **VERSION 1.4.36 - ACTUELLE**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.36 - Format Minutes Corrigé ✅**
+**Déploiement Direct :** https://a845ba15.ch09.pages.dev ⚡ **VERSION 1.4.36 - Format Minutes Corrigé ✅**  
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.37 - KPI Cards dans Graphique Détaché 🚀** (NON DÉPLOYÉ)
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -43,7 +43,18 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ Correction Actuelle (25 Octobre 2025) **v1.4.36 - FORMAT MINUTES SANS DÉCIMALES**
+### ✅ Dernière Fonctionnalité (25 Octobre 2025) **v1.4.37 - CARTES KPI DANS GRAPHIQUE DÉTACHÉ**
+**Nouvelle fonctionnalité :** Affichage des 4 cartes KPI colorées dans la fenêtre de graphique détaché
+
+**Fonctionnalités ajoutées :**
+- ✅ **4 Cartes KPI** : Production Totale (bleu), Conformité (vert), Temps d'Arrêt Total (orange), Efficacité (violet)
+- ✅ **Design responsive** : Mise en page automatique 4 colonnes → 2 colonnes → 1 colonne
+- ✅ **Synchronisation temps réel** : Les valeurs se mettent à jour automatiquement via BroadcastChannel
+- ✅ **Style identique** : Dégradés, icônes Font Awesome, animations hover
+- ✅ **Calculs intelligents** : Production (dernier point), Conformité (%), Arrêts (somme), Efficacité (TRS)
+- ⚠️ **STATUT** : Testé localement, NON DÉPLOYÉ (comme demandé)
+
+### ✅ Correction Précédente (25 Octobre 2025) **v1.4.36 - FORMAT MINUTES SANS DÉCIMALES**
 **Problème résolu :** Top 3 Arrêts affichait "10.325 min" au lieu de "10 min"
 
 **Correction appliquée :**
@@ -236,6 +247,22 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
   - Nettoyage DB : suppression de toutes anciennes lignes au format court  
 **Résultat :** ✅ Format uniforme HH:00-HH:00 | Clés justifications matchent | Cellules vertes "✓ Justifié" après refresh | Persistance 100% opérationnelle ✅  
 **Documentation :** Voir commit v1.4.17 pour analyse complète des causes racines
+
+### 🚀 Nouvelle Fonctionnalité (25 Octobre 2025) ✅ **v1.4.37 - CARTES KPI DANS GRAPHIQUE DÉTACHÉ**
+**Fonctionnalité ajoutée :** Affichage des 4 cartes KPI colorées dans la fenêtre de graphique détaché  
+**Implémentation :**
+- **4 Cartes KPI** ajoutées entre les contrôles et le graphique dans `production-chart.js` :
+  - 🔵 **Production Totale** (gradient bleu) : Dernier point du dataset production, arrondi sans décimales
+  - 🟢 **Conformité** (gradient vert) : Pourcentage (conforme / production × 100) avec 1 décimale
+  - 🟠 **Temps d'Arrêt Total** (gradient orange/rouge) : Somme de tous les arrêts, arrondi sans décimales
+  - 🟣 **Efficacité** (gradient violet) : Dernier point TRS avec 1 décimale
+- **Mise en page responsive** : Grid 4 colonnes → 2 colonnes (≤1200px) → 1 colonne (≤768px)
+- **Styles identiques** : Gradients, icônes Font Awesome, animations hover scale(1.05), backdrop-blur
+- **Fonction `updateKPIs(chartData)`** : Calcule et met à jour les 4 indicateurs depuis les datasets du graphique
+- **Synchronisation temps réel** : Appelée depuis `updateChartData()` et `initChart()` pour sync via BroadcastChannel
+**Résultat :** ✅ KPI cards visuellement identiques à la page d'accueil | Mise à jour automatique temps réel | Design cohérent  
+**Statut :** ⚠️ Testé localement uniquement - NON DÉPLOYÉ (comme demandé par l'utilisateur)  
+**Documentation :** Voir commit fe76fd2 pour détails techniques complets
 
 ### 🔧 Correction Précédente (25 Octobre 2025) ✅ **FIX DATE MISMATCH - PERSISTANCE JUSTIFICATIONS**
 **Problème résolu :** Justifications toujours à 0 après refresh malgré fixes v1.4.12/13/14 (console logs "0 justifications chargées depuis DB")  
