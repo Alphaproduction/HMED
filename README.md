@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.14-blue)
+![Version](https://img.shields.io/badge/version-1.4.16-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -28,9 +28,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.14 - FIX SyntaxError Await ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.16 - FIX Date Mismatch Persistance ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX SYNTAXERROR AWAIT DANS SETTIMEOUT**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX DATE MISMATCH - PERSISTANCE JUSTIFICATIONS**
+**Problème résolu :** Justifications toujours à 0 après refresh malgré fixes v1.4.12/13/14 (console logs "0 justifications chargées depuis DB")  
+**Cause racine :** Données test insérées pour `2024-10-25` mais frontend demande justifications pour date actuelle `2025-10-25`  
+**Solution :** Alignement données test sur date courante + ajout production 08:00-09:00 équipe 1 avec justification "Panne convoyeur TEST"  
+**Résultat :** ✅ API retourne justifications pour 2025-10-25 | Frontend charge données correctement | Cellules ne clignotent plus ✅  
+**Documentation :** Voir commit v1.4.16 pour détails techniques
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **FIX SYNTAXERROR AWAIT DANS SETTIMEOUT**
 **Problème résolu :** Erreur JS "await is only valid in async functions" bloquait chargement justifications  
 **Cause racine :** `setTimeout(() => { await loadJustificationsFromDatabase() })` fonction fléchée NON async avec await  
 **Solution :** Déclaration async de la fonction fléchée `setTimeout(async () => { await ... })`  
