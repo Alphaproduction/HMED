@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.34-blue)
+![Version](https://img.shields.io/badge/version-1.4.36-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,8 +31,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.34 - PDF Téléchargement Amélioré ✅**
+**Déploiement Direct :** https://a845ba15.ch09.pages.dev ⚡ **VERSION 1.4.36 - ACTUELLE**  
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.36 - Format Minutes Corrigé ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -43,7 +43,28 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ Correction Récente (25 Octobre 2025) **v1.4.34 - PDF TÉLÉCHARGEMENT AMÉLIORÉ**
+### ✅ Correction Actuelle (25 Octobre 2025) **v1.4.36 - FORMAT MINUTES SANS DÉCIMALES**
+**Problème résolu :** Top 3 Arrêts affichait "10.325 min" au lieu de "10 min"
+
+**Correction appliquée :**
+- ✅ **Top 3 Arrêts** : Math.round() sur downtime_minutes
+- ✅ **Justifications** : Math.round() sur durées
+- ✅ **KPIs Total Arrêts** : Math.round() sur totalDowntime
+- ✅ **Arrêts Justifiés** : Math.round() sur durées
+
+**Résultat :** ✅ Toutes les minutes affichées sans décimales | Meilleure lisibilité | Format professionnel ✅
+
+### ✅ Correction Précédente (25 Octobre 2025) **v1.4.35 - RAPPORT AIC FONCTIONNEL**
+**Problème résolu :** Bouton "Rapport AIC" générait l'erreur `this.generateAICReport is not a function`
+
+**Corrections appliquées :**
+- ✅ Fonction `attachPrototypeMethods()` créée
+- ✅ 9 méthodes AIC attachées au prototype après chargement
+- ✅ Vérification de disponibilité de ProductionDashboard
+
+**Résultat :** ✅ Rapport AIC s'ouvre correctement | Toutes les fonctionnalités disponibles ✅
+
+### ✅ Correction Précédente (25 Octobre 2025) **v1.4.34 - PDF TÉLÉCHARGEMENT AMÉLIORÉ**
 **Problèmes résolus :** 
 1. **Téléchargements multiples** : Plusieurs PDF se téléchargeaient au lieu d'un seul
 2. **Contenu coupé** : Lignes coupées entre les pages, sections incomplètes
