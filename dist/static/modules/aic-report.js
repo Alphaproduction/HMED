@@ -1172,21 +1172,26 @@ Ce rapport a été généré automatiquement.
     // Calculer objectif horaire dynamique
     const currentTarget = this.getCurrentHourlyTarget();
     const objectives = productionData.map(d => {
-      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h';
+      // ✅ v1.4.29: Support des deux formats pour détection pauses
+      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h' || d.hour === '10h-11h' || d.hour === '17h-18h' || d.hour === '12:00-13:00' || d.hour === '10:00-11:00' || d.hour === '17:00-18:00';
       return isBreak ? Math.round(currentTarget / 2) : currentTarget;
     });
     
     // Calculer TRS et TRG pour chaque heure
     const trsData = productionData.map(d => {
       const availability = Math.max(0, (60 - d.downtime) / 60 * 100);
-      const target = d.hour === '12h-13h' || d.hour === '00h-01h' ? Math.round(currentTarget / 2) : currentTarget;
+      // ✅ v1.4.29: Support des deux formats pour détection pauses
+      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h' || d.hour === '10h-11h' || d.hour === '17h-18h' || d.hour === '12:00-13:00' || d.hour === '10:00-11:00' || d.hour === '17:00-18:00';
+      const target = isBreak ? Math.round(currentTarget / 2) : currentTarget;
       const performance = d.quantityProduced > 0 ? (d.quantityProduced / target) * 100 : 0;
       const quality = d.quantityProduced > 0 ? (d.quantityCompliant / d.quantityProduced) * 100 : 100;
       return Math.max(0, Math.min(100, (availability * performance * quality) / 10000));
     });
     
     const trgData = productionData.map(d => {
-      const target = d.hour === '12h-13h' || d.hour === '00h-01h' ? Math.round(currentTarget / 2) : currentTarget;
+      // ✅ v1.4.29: Support des deux formats pour détection pauses
+      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h' || d.hour === '10h-11h' || d.hour === '17h-18h' || d.hour === '12:00-13:00' || d.hour === '10:00-11:00' || d.hour === '17:00-18:00';
+      const target = isBreak ? Math.round(currentTarget / 2) : currentTarget;
       const globalPerformance = d.quantityProduced > 0 ? (d.quantityProduced / target) * 100 : 0;
       const quality = d.quantityProduced > 0 ? (d.quantityCompliant / d.quantityProduced) * 100 : 100;
       return Math.max(0, Math.min(100, (globalPerformance * quality) / 100));

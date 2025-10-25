@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.28-blue)
+![Version](https://img.shields.io/badge/version-1.4.29-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -32,7 +32,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.28 - Format Heures HHh-HHh + Sync 100% ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.29 - AIC + Format Heures ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -43,7 +43,27 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ Correction Critique (25 Octobre 2025) **v1.4.28 - SYNCHRONISATION DONNÉES 100% RÉPARÉE**
+### ✅ Correction Critique (25 Octobre 2025) **v1.4.29 - MODULE AIC GRAPHIQUE FONCTIONNEL**
+**Problème résolu :** "DANS AIC L AFFICHEUR DE COURBE N AFFICHE PAS LES HEURES PUIS CORRECTEMENT" - Graphique AIC ne s'affichait pas correctement avec nouveau format horaire  
+**Cause racine :** Module Rapport AIC incompatible avec format `"HHh-HHh"`  
+  - Parsing : `.split(':')` échouait avec nouveau format  
+  - Pauses : Seulement 12h détectée, manque 10h et 17h  
+  - Calculs TRS/TRG incorrects pendant pauses  
+**Points corrigés :**  
+  1. `app.js` ligne 4978 : Parsing universel (`.split(':')` OU `.split('h')`)  
+  2. `aic-report.js` ligne 1175 : Détection 7 formats de pause (10h, 12h, 17h)  
+  3. `aic-report.js` ligne 1182 : Calcul TRS avec objectif pause ajusté  
+  4. `aic-report.js` ligne 1189 : Calcul TRG avec objectif pause ajusté  
+**Solutions appliquées :**  
+  - ✅ **Parsing intelligent** : Détection automatique ancien/nouveau format  
+  - ✅ **7 formats de pause** : Support complet `"10h-11h"`, `"10:00-11:00"`, etc.  
+  - ✅ **Calculs TRS/TRG** : Objectif ×0.5 automatique pendant pauses  
+  - ✅ **Rétrocompatibilité** : Fonctionne avec ancien ET nouveau format  
+**Résultat :** ✅ Graphique AIC affiche toutes les heures correctement | Téléchargement PDF fonctionnel | Calculs TRS/TRG précis ✅  
+**Documentation complète :** Voir `CORRECTION_AIC_v1.4.29.md` pour détails techniques  
+**Test validation :** Générer rapport AIC → Graphique affiche format "15h-16h" → PDF téléchargeable ✅
+
+### ✅ Correction Précédente (25 Octobre 2025) **v1.4.28 - SYNCHRONISATION DONNÉES 100% RÉPARÉE**
 **Problème résolu :** "APRES SYNCHRONISATION LES DONNES DU TABLEAU SON PERDUE" - Perte de données après synchronisation malgré fixes v1.4.26-v1.4.27 (format horaire)  
 **Cause racine :** Incompatibilité format horaire entre outils legacy et nouveau format "HHh-HHh"  
   - Frontend génère : `"15h-16h"` (nouveau format)  
@@ -581,6 +601,30 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 - ✅ **Correction calcul temps d'arrêt dans "Alertes Prioritaires"**
   - **Problème résolu** : Affichage valeurs incorrectes (ex: 240min au lieu du véritable temps d'arrêt)
   - **Cause racine** : Fonction `updatePriorityAlerts()` utilisait taux de production hardcodé à 40 unités/min (2400/h)
+  - **Impact** : Calculs faux quand utilisateur configure objectif horaire différent (1080, 2400, etc.)
+  - **Solution** :
+    - Remplacement `const theoreticalRate = 40` par calcul dynamique
+    - Utilisation `this.getCurrentHourlyTarget()` pour récupérer objectif configuré
+    - Conversion objectif horaire en taux/minute : `theoreticalRate = hourlyTarget / 60`
+    - Logs debug ajoutés : affichage objectif horaire et taux/min pour chaque alerte
+  - **Résultat** : Temps d'arrêt maintenant calculé avec l'objectif horaire réel configuré par l'utilisateur ✅
+- 📊 **Cohérence complète des calculs**
+  - Priority Alerts utilise maintenant même système que tableau principal
+  - Synchronisation parfaite avec autres fonctions (TRS, TRG, graphiques)
+  - Objectif horaire configuré respecté partout dans l'application
+- 📚 **Fichiers modifiés**
+  - `public/static/app.js` (lignes 6543-6549)
+- ✅ **Version déployable**
+  - Backup créé : `tableau-production-v1.4.25-priority-alerts-fix.tar.gz`
+  - Commit git : `v1.4.25 - Fix calcul temps d'arrêt Priority Alerts avec objectif horaire dynamique`
+  - Prêt pour déploiement Cloudflare Pages projet `ch09`
+
+### Version 1.4.24 (25 Octobre 2025) - 🎬 **RÉACTIVATION VIDÉO INTRODUCTION**
+- ✅ **Vidéo d'introduction réactivée**
+  - **Problème résolu** : Vidéo d'introduction était désactivée (`display: none`)
+  - **Solution** : Réactivation du conteneur vidéo plein écran
+  - **Fonctionnalités** :
+    - Autoplay avec `muted` etuction hardcodé à 40 unités/min (2400/h)
   - **Impact** : Calculs faux quand utilisateur configure objectif horaire différent (1080, 2400, etc.)
   - **Solution** :
     - Remplacement `const theoreticalRate = 40` par calcul dynamique

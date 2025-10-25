@@ -4975,8 +4975,16 @@ class ProductionDashboard {
       const downtime = Math.max(0, Math.round(60 - productionMinutes)); // Temps d'arrêt estimé
       
       // Détecter si c'est une pause (heures standards)
-      const hourNum = parseInt(hour.split(':')[0]);
-      const isBreakTime = hourNum === 12 || hourNum === 10 || hourNum === 15;
+      // ✅ v1.4.29: Support des deux formats HH:00 et HHh-HHh
+      let hourNum;
+      if (hour.includes(':')) {
+        // Ancien format "10:00-11:00"
+        hourNum = parseInt(hour.split(':')[0]);
+      } else {
+        // Nouveau format "10h-11h"
+        hourNum = parseInt(hour.split('h')[0]);
+      }
+      const isBreakTime = hourNum === 12 || hourNum === 10 || hourNum === 15 || hourNum === 17;
       
       // Calculs directs sans appel de fonction
       // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
