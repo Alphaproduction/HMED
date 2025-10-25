@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.6-blue)
+![Version](https://img.shields.io/badge/version-1.4.7-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -28,9 +28,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.6 - Fix Perte Données ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.7 - TRS/TRG Temps Réel ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **SYNCHRONISATION DONNÉES RÉPARÉE**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **TRS/TRG EN TEMPS RÉEL**
+**Problème résolu :** "LES AFFICHEURS TRS TRG NE SONT PAS CONNECTé en temps reel avec le tableau"  
+**Cause racine :** `updateAllDashboardTools()` n'appelait pas `updateTRSGauges()`, TRS/TRG restaient figés  
+**Solution :** Ajout de l'appel direct à `updateTRSGauges(tableData)` dans la fonction de mise à jour globale  
+**Résultat :** ✅ TRS/TRG réactifs | Mise à jour instantanée après chaque saisie | Feedback immédiat  
+**Documentation :** Voir `DIAGNOSTIC_TRS_TRG_v1.4.7.md` pour l'analyse complète
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **SYNCHRONISATION DONNÉES RÉPARÉE**
 **Problème résolu :** "APRES SYNCHRONISATION LE TABLEAU PERD LES SAISIE"  
 **Cause racine :** `createNewEntry()` rechargeait TOUT le tableau avec `loadProductionData()`, écrasant les saisies utilisateur  
 **Solution :** Récupération ciblée de l'ID + sauvegarde immédiate des données sans rechargement complet  

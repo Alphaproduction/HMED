@@ -4425,6 +4425,11 @@ class ProductionDashboard {
       this.updateMainDashboardCards(); // 🆕 NOUVELLES CARTES DYNAMIQUES
       this.updateTableBottomStats(); // 🆕 STATISTIQUES EN BAS DU TABLEAU
       
+      // 🏍️ PRIORITÉ 1.5: ✅ AJOUT CRITIQUE - Compteurs TRS/TRG - TEMPS RÉEL
+      const tableData = this.getTableData();
+      this.updateTRSGauges(tableData);
+      console.log('✅ [updateAllDashboardTools] TRS/TRG mis à jour en temps réel');
+      
       // 📊 PRIORITÉ 2: Graphiques temps réel - STABILISÉ MAIS RÉACTIF
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
       
@@ -4444,9 +4449,9 @@ class ProductionDashboard {
 
       this.updateProductionStatus(); // 🆕 STATUT PRODUCTION GLOBAL
       
-      // 🏍️ PRIORITÉ 7: Compteurs TRS/TRG - TEMPS RÉEL ABSOLU
+      // 🏍️ PRIORITÉ 7: Compteurs TRS/TRG - DÉSORMAIS GÉRÉ CI-DESSUS (PRIORITÉ 1.5)
       // ❌ DÉSACTIVÉ: trsManager causait des NaN% en conflit avec méthodes natives
-      // Les jauges sont gérées par updateAllDisplays() via kpi-fixes.js
+      // ✅ CORRECTION: Maintenant géré directement dans updateAllDashboardTools()
       // if (window.trsManager) {
       //   window.trsManager.updateFromTable();
       //   window.trsManager.updateGauges();
