@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.10-blue)
+![Version](https://img.shields.io/badge/version-1.4.11-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -28,9 +28,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.10 - Graphiques AIC Corrigés ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.11 - Graphique Plein Écran Corrigé ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **ÉCHELLE DYNAMIQUE Y1 - GRAPHIQUE AIC (RAPPORT)**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **GRAPHIQUE PLEIN ÉCRAN RESPONSIVE**
+**Problème résolu :** Le graphique en plein écran ne s'adaptait pas à l'écran, moitié des courbes invisibles  
+**Cause racine :** Conteneur sans hauteur minimale + Chart.js ne resize pas automatiquement après ouverture modal  
+**Solution :** Ajout `min-h-[600px]` au conteneur + double `chart.resize()` avec délai 100ms + échelle Y1 dynamique appliquée  
+**Résultat :** ✅ Graphique fullscreen s'adapte complètement à l'écran | Toutes courbes visibles | Console logs `[Fullscreen - Échelle dynamique]`  
+**Documentation :** Voir commit v1.4.11 pour détails techniques
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **ÉCHELLE DYNAMIQUE Y1 - GRAPHIQUE AIC (RAPPORT)**
 **Problème résolu :** Le graphique AIC (outil Analyse Intelligente Continue) avait aussi un axe Y1 (arrêts) fixe à 60 minutes  
 **Cause racine :** Module `aic-report.js` avait `scales.y1.max: 60` codé en dur dans `generateReportChart()` ligne 1306  
 **Solution :** Ajout calcul identique au graphique principal : `max_y1 = 60 × (max_production / objectif_horaire)`  
