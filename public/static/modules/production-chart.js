@@ -1188,7 +1188,7 @@ function buildDetachedWindow(popup) {
           channel = new BroadcastChannel('production_chart_sync');
           channel.onmessage = (event) => {
             if (event.data.type === 'UPDATE_CHART' && chart) {
-              updateChartData(event.data.chartData);
+              updateChartData(event.data.chartData, event.data.kpis);
             }
           };
           console.log('✅ [DÉTACHÉ] Canal de communication initialisé');
@@ -1298,7 +1298,7 @@ function buildDetachedWindow(popup) {
           createControls(chartData);
           
           console.log('✅ [DÉTACHÉ] Graphique créé avec', chartData.labels.length, 'points');
-          updateKPIs(chartData);
+          // Les KPI seront mis à jour via le premier message BroadcastChannel
         }
         
         // Créer les contrôles de visibilité
@@ -1325,7 +1325,7 @@ function buildDetachedWindow(popup) {
         }
         
         // Mettre à jour les données du graphique
-        function updateChartData(newData) {
+        function updateChartData(newData, kpis) {
           if (!chart) return;
           
           chart.data.labels = newData.labels;
@@ -1336,47 +1336,29 @@ function buildDetachedWindow(popup) {
           });
           
           chart.update('none');
-          updateKPIs(newData);
+          
+          // Mettre à jour les KPI si fournis
+          if (kpis) {
+            updateKPIs(kpis);
+          }
         }
         
-        // Mettre à jour les KPIs
-        function updateKPIs(chartData) {
-          if (!chartData || !chartData.datasets || chartData.datasets.length === 0) return;
+        // Mettre à jour les KPIs depuis les valeurs de la page principale
+        function updateKPIs(kpis) {
+          if (!kpis) return;
           
-          // Dataset 0: Production Totale (bleu)
-          // Dataset 1: Conforme (vert)
-          // Dataset 3: Arrêts (orange)
-          // Dataset 4: TRS (violet) - utilisé pour l'efficacité
+          // Utiliser directement les valeurs de la page d'accueil
+          const totalProdEl = document.getElementById('detachedTotalProduction');
+          const conformityEl = document.getElementById('detachedConformityRate');
+          const downtimeEl = document.getElementById('detachedTotalDowntime');
+          const efficiencyEl = document.getElementById('detachedEfficiency');
           
-          const productionData = chartData.datasets[0]?.data || [];
-          const conformeData = chartData.datasets[1]?.data || [];
-          const arretsData = chartData.datasets[3]?.data || [];
-          const trsData = chartData.datasets[4]?.data || [];
+          if (totalProdEl) totalProdEl.textContent = kpis.totalProduction;
+          if (conformityEl) conformityEl.textContent = kpis.conformityRate;
+          if (downtimeEl) downtimeEl.textContent = kpis.totalDowntime;
+          if (efficiencyEl) efficiencyEl.textContent = kpis.efficiency;
           
-          // Production Totale - dernier point du graphique
-          const totalProduction = productionData.length > 0 
-            ? productionData[productionData.length - 1] || 0 
-            : 0;
-          document.getElementById('detachedTotalProduction').textContent = Math.round(totalProduction);
-          
-          // Conformité - calculer le pourcentage (conforme / production * 100)
-          const totalConforme = conformeData.length > 0 
-            ? conformeData[conformeData.length - 1] || 0 
-            : 0;
-          const conformityRate = totalProduction > 0 
-            ? (totalConforme / totalProduction * 100) 
-            : 0;
-          document.getElementById('detachedConformityRate').textContent = conformityRate.toFixed(1) + '%';
-          
-          // Temps d'Arrêt Total - somme de toutes les valeurs d'arrêt
-          const totalDowntime = arretsData.reduce((sum, val) => sum + (val || 0), 0);
-          document.getElementById('detachedTotalDowntime').textContent = Math.round(totalDowntime);
-          
-          // Efficacité - dernier point TRS
-          const efficiency = trsData.length > 0 
-            ? trsData[trsData.length - 1] || 0 
-            : 0;
-          document.getElementById('detachedEfficiency').textContent = efficiency.toFixed(1) + '%';
+          console.log('✅ [DÉTACHÉ] KPIs mis à jour:', kpis);
         }
         
         // Basculer le mode plein écran de la fenêtre
@@ -1492,9 +1474,18 @@ function sendChartUpdate() {
     }))
   };
   
+  // Récupérer les KPI depuis les éléments de la page d'accueil
+  const kpis = {
+    totalProduction: document.getElementById('totalProduction')?.textContent || '0',
+    conformityRate: document.getElementById('conformityRate')?.textContent || '0.0%',
+    totalDowntime: document.getElementById('totalDowntime')?.textContent || '0',
+    efficiency: document.getElementById('efficiency')?.textContent || '0.0%'
+  };
+  
   detachedChannel.postMessage({
     type: 'UPDATE_CHART',
     chartData: chartData,
+    kpis: kpis,
     timestamp: Date.now()
   });
 }
