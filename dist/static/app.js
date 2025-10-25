@@ -4231,6 +4231,17 @@ class ProductionDashboard {
     try {
       this.showSaveIndicator(row, 'saving');
       
+      // 💾 SAUVEGARDER LES DONNÉES ACTUELLES DE LA LIGNE AVANT CRÉATION
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      
+      const currentProduced = parseInt(producedInput?.value) || 0;
+      const currentCompliant = parseInt(compliantInput?.value) || 0;
+      const currentComment = commentInput?.value || '';
+      
+      console.log(`💾 [createNewEntry] Sauvegarde données: Produite=${currentProduced}, Conforme=${currentCompliant}`);
+      
       // Créer l'entrée dans la base de données
       const response = await fetch('/api/production/ensure', {
         method: 'POST',
@@ -4250,8 +4261,32 @@ class ProductionDashboard {
         return;
       }
       
-      // Recharger les données pour récupérer l'ID
-      await this.loadProductionData();
+      // ✅ RÉCUPÉRER L'ID SANS RECHARGER TOUT LE TABLEAU
+      // Charger uniquement la ligne qui vient d'être créée
+      const dataResponse = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      if (!dataResponse.ok) {
+        throw new Error('Impossible de récupérer l\'ID');
+      }
+      
+      const result = await dataResponse.json();
+      if (result.success && Array.isArray(result.data)) {
+        // Trouver la ligne correspondante dans les données
+        const newEntry = result.data.find(d => d.hour === hour && d.team_number === parseInt(team));
+        
+        if (newEntry && newEntry.id) {
+          // ✅ METTRE À JOUR L'ID DE LA LIGNE SANS RECHARGER LE TABLEAU
+          row.dataset.id = newEntry.id;
+          console.log(`✅ [createNewEntry] ID récupéré: ${newEntry.id} pour ${hour} T${team}`);
+          
+          // ✅ SI L'UTILISATEUR A SAISI DES DONNÉES, LES SAUVEGARDER IMMÉDIATEMENT
+          if (currentProduced > 0 || currentCompliant > 0 || currentComment) {
+            console.log(`💾 [createNewEntry] Sauvegarde des données utilisateur...`);
+            await this.saveRowData(newEntry.id, hour, team, true);
+          } else {
+            this.showSaveIndicator(row, 'saved');
+          }
+        }
+      }
       
     } catch (error) {
       console.error('Erreur création entrée:', error);
