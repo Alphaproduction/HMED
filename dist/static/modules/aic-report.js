@@ -377,6 +377,155 @@ export const state = {
   }
 
   // ====================================================================
+  // PARTIE 3.5: AMÉLIORATION CONTINUE
+  // ====================================================================
+
+  /**
+   * Initialiser les données d'amélioration continue
+   */
+  if (!window.continuousImprovementData) {
+    window.continuousImprovementData = new Map();
+  }
+  if (typeof window.improvementFieldCounter === 'undefined') {
+    window.improvementFieldCounter = 0;
+  }
+
+  /**
+   * Ajouter un champ d'amélioration continue
+   */
+  window.addContinuousImprovement = function() {
+    window.improvementFieldCounter++;
+    const fieldId = `improvement_${window.improvementFieldCounter}_${Date.now()}`;
+    
+    const container = document.getElementById('continuousImprovementContainer');
+    if (!container) {
+      console.error('❌ Container amélioration continue non trouvé');
+      return;
+    }
+    
+    const fieldHTML = `
+      <div id="${fieldId}" style="background: #eff6ff; padding: 16px; border-radius: 8px; border: 2px solid #93c5fd; margin-bottom: 16px; position: relative;">
+        <button onclick="removeContinuousImprovement('${fieldId}')" 
+                style="position: absolute; top: 8px; right: 8px; background: #3b82f6; color: white; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; font-size: 16px; font-weight: bold; line-height: 1; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.2s;"
+                onmouseover="this.style.background='#2563eb'"
+                onmouseout="this.style.background='#3b82f6'"
+                title="Supprimer cette amélioration">
+          ×
+        </button>
+        
+        <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+          <div>
+            <label style="font-size: 12px; color: #1e40af; font-weight: 600; display: block; margin-bottom: 6px;">
+              <i class="fas fa-exclamation-circle" style="color: #ef4444;"></i> Problème Constaté
+            </label>
+            <textarea 
+                   class="improvement-input" 
+                   data-field-id="${fieldId}"
+                   data-field="problem"
+                   placeholder="Décrivez le problème rencontré..."
+                   rows="2"
+                   style="width: 100%; padding: 10px; border: 2px solid #3b82f6; border-radius: 6px; background: white; font-size: 13px; color: #374151; resize: vertical; font-family: inherit;"></textarea>
+          </div>
+          
+          <div>
+            <label style="font-size: 12px; color: #1e40af; font-weight: 600; display: block; margin-bottom: 6px;">
+              <i class="fas fa-chart-line" style="color: #f59e0b;"></i> Impact du Problème
+            </label>
+            <textarea 
+                   class="improvement-input" 
+                   data-field-id="${fieldId}"
+                   data-field="impact"
+                   placeholder="Quel est l'impact (production, qualité, sécurité, temps)..."
+                   rows="2"
+                   style="width: 100%; padding: 10px; border: 2px solid #3b82f6; border-radius: 6px; background: white; font-size: 13px; color: #374151; resize: vertical; font-family: inherit;"></textarea>
+          </div>
+          
+          <div>
+            <label style="font-size: 12px; color: #1e40af; font-weight: 600; display: block; margin-bottom: 6px;">
+              <i class="fas fa-lightbulb" style="color: #10b981;"></i> Solution Proposée
+            </label>
+            <textarea 
+                   class="improvement-input" 
+                   data-field-id="${fieldId}"
+                   data-field="solution"
+                   placeholder="Quelle solution proposez-vous..."
+                   rows="2"
+                   style="width: 100%; padding: 10px; border: 2px solid #3b82f6; border-radius: 6px; background: white; font-size: 13px; color: #374151; resize: vertical; font-family: inherit;"></textarea>
+          </div>
+          
+          <div>
+            <label style="font-size: 12px; color: #1e40af; font-weight: 600; display: block; margin-bottom: 6px;">
+              <i class="fas fa-trophy" style="color: #8b5cf6;"></i> Bénéfices Attendus
+            </label>
+            <textarea 
+                   class="improvement-input" 
+                   data-field-id="${fieldId}"
+                   data-field="benefits"
+                   placeholder="Quels sont les bénéfices attendus (gain temps, amélioration qualité, réduction coûts)..."
+                   rows="2"
+                   style="width: 100%; padding: 10px; border: 2px solid #3b82f6; border-radius: 6px; background: white; font-size: 13px; color: #374151; resize: vertical; font-family: inherit;"></textarea>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    container.insertAdjacentHTML('beforeend', fieldHTML);
+    attachImprovementInputListeners();
+    console.log(`✅ Champ amélioration continue ajouté: ${fieldId}`);
+  };
+
+  /**
+   * Supprimer un champ d'amélioration continue
+   */
+  window.removeContinuousImprovement = function(fieldId) {
+    const field = document.getElementById(fieldId);
+    if (field) {
+      window.continuousImprovementData.delete(fieldId);
+      field.remove();
+      console.log(`🗑️ Champ amélioration continue supprimé: ${fieldId}`);
+    }
+  };
+
+  /**
+   * Sauvegarder amélioration continue
+   */
+  window.saveImprovementData = function(fieldId, field, value) {
+    let improvementData = window.continuousImprovementData.get(fieldId) || {
+      problem: '',
+      impact: '',
+      solution: '',
+      benefits: ''
+    };
+    
+    improvementData[field] = value;
+    window.continuousImprovementData.set(fieldId, improvementData);
+    
+    console.log(`💾 Amélioration continue sauvegardée: ${fieldId} - ${field}:`, value.substring(0, 50));
+  };
+
+  /**
+   * Attacher event listeners aux inputs amélioration continue
+   */
+  function attachImprovementInputListeners() {
+    const improvementInputs = document.querySelectorAll('.improvement-input');
+    console.log(`📝 Attachement listeners à ${improvementInputs.length} inputs amélioration`);
+    
+    improvementInputs.forEach(input => {
+      const newInput = input.cloneNode(true);
+      input.parentNode.replaceChild(newInput, input);
+      
+      newInput.addEventListener('input', function() {
+        const fieldId = this.dataset.fieldId;
+        const field = this.dataset.field;
+        const value = this.value;
+        
+        console.log(`💾 Sauvegarde amélioration temps réel: ${fieldId} ${field}`);
+        window.saveImprovementData(fieldId, field, value);
+      });
+    });
+  }
+
+  // ====================================================================
   // PARTIE 4: TOGGLE REPRISE
   // ====================================================================
 
@@ -887,6 +1036,48 @@ export const state = {
             <i class="fas fa-info-circle" style="color: #3b82f6;"></i>
             <strong>Légende:</strong> Production (quantité produite), Conformes (unités conformes), Objectif (objectif horaire), Arrêts (minutes d'arrêt), TRS (Taux Rendement Synthétique), TRG (Taux Rendement Global)
           </div>
+        </div>
+
+        <!-- SECTION AMÉLIORATION CONTINUE (OPTIONNELLE) -->
+        <div class="report-section" style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); 
+                    padding: 20px; 
+                    border-radius: 12px; 
+                    box-shadow: 0 4px 6px rgba(59,130,246,0.3); 
+                    margin-bottom: 24px; 
+                    border: 2px solid #3b82f6;">
+          <h2 style="font-size: 22px; font-weight: bold; color: #1e40af; margin: 0 0 16px 0;">
+            <i class="fas fa-lightbulb" style="color: #3b82f6;"></i> 
+            Amélioration Continue (Optionnel)
+          </h2>
+          
+          <div style="background: white; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+            <p style="font-size: 14px; color: #6b7280; margin: 0 0 12px 0;">
+              <i class="fas fa-info-circle" style="color: #3b82f6;"></i>
+              Utilisez cet outil pour documenter les problèmes rencontrés et proposer des améliorations.
+            </p>
+          </div>
+          
+          <div id="continuousImprovementContainer">
+            <!-- Les améliorations seront ajoutées dynamiquement ici -->
+          </div>
+          
+          <button onclick="addContinuousImprovement()" 
+                  style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); 
+                         color: white; 
+                         padding: 12px 24px; 
+                         border-radius: 8px; 
+                         border: none; 
+                         cursor: pointer; 
+                         font-weight: 600; 
+                         box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
+                         transition: all 0.3s; 
+                         width: 100%; 
+                         margin-top: 12px;"
+                  onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                  onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+            <i class="fas fa-plus-circle" style="margin-right: 8px;"></i>
+            Ajouter une Amélioration Continue
+          </button>
         </div>
 
         ${window.showReworkInReport ? `
