@@ -456,6 +456,19 @@ createCanvas() {
     const trsData = data.map(d => d.trs);
     const trgData = data.map(d => d.trg);
 
+    // ✅ CORRECTION CRITIQUE: Ajuster l'échelle de l'axe y1 (arrêts) en fonction de l'objectif
+    // Pour que 60 minutes corresponde visuellement à l'objectif horaire sur l'axe y
+    // Formule: max_y1 = 60 * (max_y / currentTarget)
+    // Si objectif = 1000, max_y sera ~1200, donc max_y1 = 60 * 1.2 = 72
+    // Cela fait que 60min est à la même hauteur visuelle que l'objectif
+    const maxProduction = Math.max(...producedData, currentTarget) * 1.1; // +10% de marge
+    const downtimeScale = (maxProduction / currentTarget) * 60;
+    
+    console.log(`📊 [Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, ÉchelleArrêts=${downtimeScale.toFixed(1)}min`);
+
+    // Mettre à jour l'échelle de l'axe y1 dynamiquement
+    this.chart.options.scales.y1.max = Math.ceil(downtimeScale / 10) * 10; // Arrondir à 10 sup
+    
     // Mettre à jour les données du graphique
     this.chart.data.labels = labels;
     this.chart.data.datasets[0].data = producedData;
