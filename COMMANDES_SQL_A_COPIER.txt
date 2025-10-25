@@ -1,0 +1,81 @@
+=================================================================
+COMMANDES SQL À EXÉCUTER DANS CLOUDFLARE D1 CONSOLE
+Dashboard : https://dash.cloudflare.com/
+Workers & Pages → D1 SQL Database → aic-760-production → Console
+=================================================================
+
+⚠️ IMPORTANT : Copier-coller UNE SEULE commande à la fois, attendre le résultat, puis passer à la suivante.
+
+=================================================================
+ÉTAPE 1 : Convertir format "06:00-07:00" → "06h-07h"
+=================================================================
+
+UPDATE production_data SET hour = REPLACE(REPLACE(hour, ':00-', 'h-'), ':00', 'h') WHERE hour LIKE '%:%-%:%';
+
+Résultat attendu : "16 rows updated"
+
+=================================================================
+ÉTAPE 2 : Convertir format "05:00" → "05h-06h"
+=================================================================
+
+UPDATE production_data SET hour = CASE WHEN hour = '05:00' THEN '05h-06h' WHEN hour = '06:00' THEN '06h-07h' WHEN hour = '07:00' THEN '07h-08h' WHEN hour = '08:00' THEN '08h-09h' WHEN hour = '09:00' THEN '09h-10h' WHEN hour = '10:00' THEN '10h-11h' WHEN hour = '11:00' THEN '11h-12h' WHEN hour = '12:00' THEN '12h-13h' WHEN hour = '13:00' THEN '13h-14h' WHEN hour = '14:00' THEN '14h-15h' WHEN hour = '15:00' THEN '15h-16h' WHEN hour = '16:00' THEN '16h-17h' WHEN hour = '17:00' THEN '17h-18h' WHEN hour = '18:00' THEN '18h-19h' WHEN hour = '19:00' THEN '19h-20h' WHEN hour = '20:00' THEN '20h-21h' WHEN hour = '21:00' THEN '21h-22h' ELSE hour END WHERE hour NOT LIKE '%h-%';
+
+Résultat attendu : "~318 rows updated"
+
+=================================================================
+ÉTAPE 3 : Convertir justifications (format range)
+=================================================================
+
+UPDATE downtime_justifications SET hour = REPLACE(REPLACE(hour, ':00-', 'h-'), ':00', 'h') WHERE hour LIKE '%:%-%:%';
+
+Résultat attendu : "X rows updated" (peut être 0)
+
+=================================================================
+ÉTAPE 4 : Convertir justifications (format court)
+=================================================================
+
+UPDATE downtime_justifications SET hour = CASE WHEN hour = '05:00' THEN '05h-06h' WHEN hour = '06:00' THEN '06h-07h' WHEN hour = '07:00' THEN '07h-08h' WHEN hour = '08:00' THEN '08h-09h' WHEN hour = '09:00' THEN '09h-10h' WHEN hour = '10:00' THEN '10h-11h' WHEN hour = '11:00' THEN '11h-12h' WHEN hour = '12:00' THEN '12h-13h' WHEN hour = '13:00' THEN '13h-14h' WHEN hour = '14:00' THEN '14h-15h' WHEN hour = '15:00' THEN '15h-16h' WHEN hour = '16:00' THEN '16h-17h' WHEN hour = '17:00' THEN '17h-18h' WHEN hour = '18:00' THEN '18h-19h' WHEN hour = '19:00' THEN '19h-20h' WHEN hour = '20:00' THEN '20h-21h' WHEN hour = '21:00' THEN '21h-22h' ELSE hour END WHERE hour NOT LIKE '%h-%';
+
+Résultat attendu : "X rows updated" (peut être 0)
+
+=================================================================
+VÉRIFICATION 1 : Lister toutes les heures uniques
+=================================================================
+
+SELECT DISTINCT hour FROM production_data ORDER BY hour;
+
+Résultat attendu : Uniquement des heures au format "05h-06h", "06h-07h", etc.
+Aucune heure avec ":" ne doit apparaître.
+
+=================================================================
+VÉRIFICATION 2 : Compter les formats
+=================================================================
+
+SELECT CASE WHEN hour LIKE '%h-%' THEN 'Format OK (HHh-HHh)' ELSE 'Format KO' END as format_status, COUNT(*) as count FROM production_data GROUP BY format_status;
+
+Résultat attendu :
+Format OK (HHh-HHh) | 334
+
+Si "Format KO" apparaît, RÉPÉTER les étapes 1 et 2.
+
+=================================================================
+VÉRIFICATION 3 : Voir quelques exemples de lignes
+=================================================================
+
+SELECT hour, production_date, team_number, quantity_produced FROM production_data ORDER BY production_date DESC, hour LIMIT 20;
+
+Résultat attendu : Colonne "hour" contient uniquement "05h-06h", "06h-07h", etc.
+
+=================================================================
+FIN DE LA MIGRATION
+=================================================================
+
+✅ Si toutes les vérifications sont OK :
+1. Aller sur https://ch09.pages.dev
+2. Vérifier que le graphique affiche "05h-06h, 06h-07h..." au lieu de "349, 352..."
+3. Tester en navigation privée pour confirmer
+
+🔴 Si le problème persiste :
+1. Copier le résultat de VÉRIFICATION 1
+2. Copier le résultat de VÉRIFICATION 2
+3. Me les envoyer pour diagnostic

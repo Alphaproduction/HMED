@@ -1200,6 +1200,9 @@ app.get('/', (c) => {
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
         <script type="module" src={`/static/main.js?${cacheBuster}`}></script>
+        
+        {/* DEBUG SCRIPT - Diagnostic bug 349-364 */}
+        <script src={`/static/debug-hours.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
