@@ -51,6 +51,57 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
+### 🐛 CORRECTION CRITIQUE (25 Octobre 2025) **v1.4.40 - PERSISTENCE JUSTIFICATIONS APRÈS ACTUALISATION**
+**Problème résolu :** Les justifications d'arrêts ne persistaient pas après actualisation de la page en mode navigation privée
+
+**Symptômes :**
+- ✅ Justification sauvegardée avec succès
+- ❌ Après F5 (actualisation), les cellules justifiées reclignotent en orange
+- ❌ Les données disparaissent même si elles sont dans la base de données
+- ❌ Le problème affecte particulièrement le mode navigation privée
+
+**Cause racine identifiée :**
+```javascript
+// ❌ ANCIEN CODE (BUGGÉ) - ligne 2900
+const storedJustification = this.justifiedDowntimes.get(downtimeKey);
+const justifications = storedJustification ? [{
+  category: storedJustification.equipmentKey || '',  // Vide !
+  reason: storedJustification.cause || '',           // Vide !
+  ...
+}] : [];
+```
+
+**Le problème :**
+1. `saveJustificationToDatabase(justification)` reçoit l'objet complet avec `category`, `cause`, `equipmentKey`
+2. MAIS le code ignorait ce paramètre et récupérait depuis `justifiedDowntimes.get()`
+3. La Map ne contenait pas encore les données complètes à ce moment
+4. Résultat : `category=""` et `reason=""` sauvegardés dans la DB
+5. Au rechargement : données vides → système ne reconnaît pas les justifications → reclignotement
+
+**Solution appliquée :**
+```javascript
+// ✅ NOUVEAU CODE (CORRIGÉ) - v1.4.40
+// Utiliser DIRECTEMENT le paramètre au lieu de la Map
+const justifications = [{
+  category: justification.equipmentKey || justification.category || '',
+  reason: justification.cause || '',
+  duration: justification.downtime || 0,
+  priority: justification.urgencyLevel || 'medium',
+  status: 'justified'
+}];
+```
+
+**Impact de la correction :**
+- ✅ Les justifications sont sauvegardées avec les données complètes
+- ✅ Après actualisation, les cellules restent vertes (justifiées)
+- ✅ Fonctionne en mode navigation privée
+- ✅ Les données `category` et `reason` sont correctement stockées en DB
+- ✅ Le système reconnaît les justifications au rechargement
+
+**Résultat :** ✅ Persistance 100% fonctionnelle | Justifications préservées après F5 | Mode privé compatible ✅
+
+---
+
 ### ✅ Dernière Fonctionnalité (25 Octobre 2025) **v1.4.37 - CARTES KPI DANS GRAPHIQUE DÉTACHÉ**
 **Nouvelle fonctionnalité :** Affichage des 4 cartes KPI colorées dans la fenêtre de graphique détaché
 
