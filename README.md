@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.41-blue)
+![Version](https://img.shields.io/badge/version-1.4.43-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -58,6 +58,79 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Version v1.4.23 (Correction Complète Justifications) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.23-justifications-fix.tar.gz  
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
+
+### 🔴 PROBLÈME CRITIQUE (25 Octobre 2025) **v1.4.43 - TABLE MANQUANTE EN PRODUCTION (ERREUR 500)**
+
+**⚠️ ACTION UTILISATEUR REQUISE : Créer manuellement la table `downtime_justifications` via Dashboard Cloudflare**
+
+**Problème identifié :**
+- ❌ Erreur 500 lors de la sauvegarde des justifications : `POST /api/downtime-justifications 500 (Internal Server Error)`
+- ❌ La table `downtime_justifications` **N'EXISTE PAS** sur la base de données de **PRODUCTION** (Cloudflare D1 distante)
+- ✅ La table existe en **LOCAL** mais pas en **REMOTE**
+- ❌ Impossible d'appliquer migrations avec Wrangler : **Erreur 7500** (permission denied)
+
+**Cause racine :**
+```bash
+# Vérification effectuée
+npx wrangler d1 execute aic-760-production --remote \
+  --command="SELECT name FROM sqlite_master WHERE type='table' AND name='downtime_justifications';"
+# Résultat: results: [] (table NOT FOUND)
+```
+
+**Impact :**
+- ❌ Les justifications d'arrêts ne peuvent PAS être sauvegardées en base de données
+- ❌ Elles disparaissent après rafraîchissement de la page (F5)
+- ❌ La persistance (fix v1.4.40) ne fonctionne pas
+- ❌ L'affichage modal (fix v1.4.41/42) ne peut pas être testé
+
+**Solution (ACTION REQUISE) :**
+
+**📋 Suivez ce guide complet :** [`SOLUTION_ERREUR_500_v1.4.43.md`](./SOLUTION_ERREUR_500_v1.4.43.md)
+
+**Résumé des étapes :**
+1. Ouvrir [Cloudflare Dashboard](https://dash.cloudflare.com)
+2. Aller dans **Workers & Pages** → **D1**
+3. Sélectionner la base `aic-760-production`
+4. Ouvrir **Console SQL**
+5. Copier et exécuter le script SQL fourni dans le fichier `SOLUTION_ERREUR_500_v1.4.43.md`
+
+**Script SQL à exécuter :**
+```sql
+-- Créer la table downtime_justifications
+CREATE TABLE IF NOT EXISTS downtime_justifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  production_date DATE NOT NULL,
+  hour TEXT NOT NULL,
+  team_number INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  duration_minutes REAL NOT NULL DEFAULT 0,
+  priority TEXT DEFAULT 'medium',
+  status TEXT DEFAULT 'pending',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  production_id INTEGER,
+  FOREIGN KEY (production_id) REFERENCES production_data(id) ON DELETE CASCADE
+);
+
+-- Créer les index
+CREATE INDEX IF NOT EXISTS idx_justifications_date_hour_team 
+ON downtime_justifications(production_date, hour, team_number);
+
+CREATE INDEX IF NOT EXISTS idx_justifications_production_id 
+ON downtime_justifications(production_id);
+```
+
+**Après avoir exécuté le script :**
+- ✅ Les justifications seront sauvegardées en base de données
+- ✅ Les justifications persisteront après F5
+- ✅ Plus d'erreur 500
+- ✅ Fixes v1.4.40, v1.4.41, v1.4.42 fonctionnels
+
+**Fichiers de documentation :**
+- **Guide complet** : `SOLUTION_ERREUR_500_v1.4.43.md` (instructions détaillées étape par étape)
+
+---
 
 ### 🐛 CORRECTION (25 Octobre 2025) **v1.4.41 - AFFICHAGE JUSTIFICATIONS DANS MODAL**
 **Problème résolu :** Modal multi-justifications affichait toujours "Aucune justification ajoutée" même après avoir ajouté une cause

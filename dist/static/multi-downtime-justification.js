@@ -155,15 +155,22 @@
           const cause = document.getElementById('durationCauseName').textContent;
           const duration = parseInt(input.value) || 0;
           
+          console.log('🔵 [v1.4.42] Click Confirmer - equipment:', equipment, 'cause:', cause, 'duration:', duration);
+          
           if (duration > 0) {
+            console.log('🔵 [v1.4.42] Durée valide, ajout justification...');
             this.addJustification(equipment, cause, duration);
-            this.hideModal('durationInputModal');
+            console.log('🔵 [v1.4.42] Après addJustification, taille array:', this.justifications.length);
             
-            // 🐛 FIX v1.4.41: Forcer mise à jour après fermeture modal
+            this.hideModal('durationInputModal');
+            console.log('🔵 [v1.4.42] Modal durée fermé');
+            
+            // 🐛 FIX v1.4.42: Forcer mise à jour avec this capturé
+            const self = this;
             setTimeout(() => {
-              this.updateJustificationsList();
-              console.log('🔄 [v1.4.41] Mise à jour forcée après ajout');
-            }, 100);
+              console.log('🔵 [v1.4.42] setTimeout exécuté, taille array:', self.justifications.length);
+              self.updateJustificationsList();
+            }, 200);
           } else {
             alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
           }
@@ -440,6 +447,8 @@
      * Ajouter une justification à la liste
      */
     addJustification(equipment, cause, duration) {
+      console.log('🔵 [v1.4.42] addJustification APPELÉE avec:', { equipment, cause, duration });
+      
       const justification = {
         id: Date.now(),
         equipment: equipment,
@@ -447,13 +456,19 @@
         duration: duration
       };
       
-      console.log('➕ [v1.4.41] AVANT push - Taille array:', this.justifications.length);
+      console.log('➕ [v1.4.42] AVANT push - Taille array:', this.justifications.length);
+      console.log('➕ [v1.4.42] Array avant:', JSON.stringify(this.justifications));
+      
       this.justifications.push(justification);
-      console.log('➕ [v1.4.41] APRÈS push - Taille array:', this.justifications.length);
-      console.log('➕ [v1.4.41] Justification ajoutée:', justification);
+      
+      console.log('➕ [v1.4.42] APRÈS push - Taille array:', this.justifications.length);
+      console.log('➕ [v1.4.42] Array après:', JSON.stringify(this.justifications));
+      console.log('➕ [v1.4.42] Justification ajoutée:', justification);
       
       // Mettre à jour l'affichage
+      console.log('➕ [v1.4.42] Appel updateJustificationsList depuis addJustification');
       this.updateJustificationsList();
+      console.log('➕ [v1.4.42] Retour de updateJustificationsList');
     },
     
     /**
@@ -519,13 +534,19 @@
      * Mettre à jour l'affichage de la liste des justifications
      */
     updateJustificationsList() {
+      console.log(`🔵 [v1.4.42] updateJustificationsList APPELÉE - Justifications:`, this.justifications);
+      
       const container = document.getElementById('justificationsList');
+      console.log('🔵 [v1.4.42] Container trouvé?', !!container);
+      
       if (!container) {
-        console.error('❌ [v1.4.41] Conteneur justificationsList introuvable!');
+        console.error('❌ [v1.4.42] Conteneur justificationsList introuvable!');
+        console.error('❌ [v1.4.42] Tous les éléments avec ID:', 
+          Array.from(document.querySelectorAll('[id]')).map(el => el.id));
         return;
       }
       
-      console.log(`🔄 [v1.4.41] Mise à jour liste: ${this.justifications.length} justification(s)`);
+      console.log(`🔄 [v1.4.42] Mise à jour liste: ${this.justifications.length} justification(s)`);
       
       // Calculer le total (avec conversion explicite en nombres)
       const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
