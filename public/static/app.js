@@ -1028,11 +1028,22 @@ class ProductionDashboard {
         payload.batch_number = batchNumber || '';
       }
       
+      // ✅ CORRECTION v1.4.18: Utiliser Blob avec content-type JSON pour sendBeacon
       const data = JSON.stringify(payload);
       
       if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/production/emergency-save', data);
-        console.log(`🚨 Beacon envoyé: ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
+        // Créer un Blob avec le bon content-type pour que le backend puisse parser
+        const blob = new Blob([data], { type: 'application/json' });
+        const sent = navigator.sendBeacon('/api/production/emergency-save', blob);
+        console.log(`🚨 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
+      } else {
+        // Fallback si sendBeacon n'est pas disponible
+        fetch('/api/production/emergency-save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: data,
+          keepalive: true
+        }).catch(err => console.warn('⚠️ Emergency save failed:', err));
       }
     } catch (error) {
       console.warn('⚠️ Erreur sendBeacon:', error);

@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.17-blue)
+![Version](https://img.shields.io/badge/version-1.4.18-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -10,6 +10,7 @@
 ![DB](https://img.shields.io/badge/DB_Status-✅_Operational-brightgreen)
 ![DataSync](https://img.shields.io/badge/Data_Sync-✅_Fixed-success)
 ![Persistence](https://img.shields.io/badge/Justifications-✅_Persistent-success)
+![EmergencySave](https://img.shields.io/badge/Emergency_Save-✅_Fixed-success)
 
 ---
 
@@ -29,9 +30,21 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.17 - FIX Format Heures Persistance ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.18 - FIX Emergency Save ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX FORMAT HEURES - PERSISTANCE JUSTIFICATIONS GARANTIE**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX EMERGENCY SAVE - PERTE DONNÉES APRÈS SYNCHRONISATION**
+**Problème résolu :** "LE TABLEAU PERD LES DONNES APRES SYNCHRONISATION" - L'API `/api/production/emergency-save` retournait systématiquement une erreur 400 (Bad Request)  
+**Cause racine :** `navigator.sendBeacon()` envoyait les données avec le content-type `text/plain` au lieu de `application/json`, causant l'échec du parsing Zod côté backend  
+**Impact utilisateur :** Toutes les saisies dans le tableau étaient perdues lors de la synchronisation automatique (perte de focus, refresh, fermeture onglet)  
+**Solution appliquée :**  
+  - Création d'un `Blob` avec content-type explicite `application/json` pour `sendBeacon`
+  - Ajout d'un fallback `fetch` avec `keepalive: true` si `sendBeacon` non disponible
+  - Amélioration des logs : `sent ? 'OK' : 'FAIL'` pour tracer les succès/échecs
+**Résultat :** ✅ Sauvegarde d'urgence 100% opérationnelle | Données persistées en temps réel | Plus de perte après synchronisation ✅  
+**Test validation :** API retourne `{success: true}` | Données vérifiées en D1 | Console logs "🚨 Beacon envoyé (OK)"  
+**Fichiers modifiés :** `public/static/app.js` (lignes 1031-1043)
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **FIX FORMAT HEURES - PERSISTANCE JUSTIFICATIONS GARANTIE**
 **Problème résolu :** Justifications chargées en mémoire mais visuellement non appliquées (cases continuent à clignoter orange)  
 **Cause racine :** Incohérence format heures entre DB (`"08:00-09:00"`) et frontend (`"08:00"`)  
   - DB stockait `"08:00-09:00"` → clé justification = `"08:00-09:00_1"`
