@@ -11781,8 +11781,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }, 1500); // 1.5 secondes après l'initialisation
 });
 
-// Fonction globale pour les événements onclick
+// Exposer globalement pour les événements onclick et les modules ES6
 window.dashboard = dashboard;
+window.ProductionDashboard = ProductionDashboard;
 
 // 🔗 OUVERTURE FENÊTRES DÉDIÉES POUR ÉQUIPES 1 ET 2
 function openDedicatedTable() {
