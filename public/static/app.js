@@ -1500,13 +1500,13 @@ class ProductionDashboard {
     // Créer des entrées vides pour toutes les heures de production si elles n'existent pas
     const hours = [];
     
-    // ✅ CORRECTION v1.4.26: Format HH:00-HH:00 pour cohérence avec l'affichage
+    // ✅ CORRECTION v1.4.28: Format HHh-HHh pour cohérence avec l'affichage
     // 🆕 Ajout 05:00-06:00, suppression 21:00-22:00
     // Équipe 1: 05:00 - 12:00 (8 heures)
     for (let h = 5; h <= 12; h++) {
       const nextHour = (h + 1) % 24;
       hours.push({
-        hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
+        hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
         team: 1
       });
     }
@@ -1515,7 +1515,7 @@ class ProductionDashboard {
     for (let h = 13; h <= 20; h++) {
       const nextHour = (h + 1) % 24;
       hours.push({
-        hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
+        hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
         team: 2
       });
     }
@@ -1685,14 +1685,14 @@ class ProductionDashboard {
   generateAllHours() {
     const hours = [];
     
-    // ✅ v1.4.26: Format HH:00-HH:00 pour cohérence avec la DB et les justifications
+    // ✅ v1.4.28: Format HHh-HHh pour cohérence avec la DB et les justifications
     // 🆕 Ajout 05:00-06:00, suppression 21:00-22:00
     if (this.currentTeam === 'all' || this.currentTeam === '1') {
       // Équipe 1: 05:00 - 13:00 (ajout heure 5h, inclut la période 12h-13h)
       for (let h = 5; h <= 13; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
-          hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
+          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
           team: 1
         });
       }
@@ -1703,7 +1703,7 @@ class ProductionDashboard {
       for (let h = 13; h <= 20; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
-          hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
+          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
           team: 2
         });
       }
@@ -3147,7 +3147,8 @@ class ProductionDashboard {
   }
   
   isBreakTime(hour) {
-    const breakTimes = ['10:00', '17:00'];
+    // v1.4.28: Support des deux formats HH:00 et HHh-HHh
+    const breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
     return breakTimes.includes(hour);
   }
   
