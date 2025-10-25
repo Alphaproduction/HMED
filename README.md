@@ -31,7 +31,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://a63f0a30.ch09.pages.dev ⚡ **VERSION 1.4.41 - Justifications Persistence + Modal Fix 🚀 DÉPLOYÉ ✅**  
+**Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 1.4.42 - DEBUG LOGS ACTIFS 🔍 TESTING**  
 **Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.41 - Test Local**
 
 ### 📦 Backup Téléchargement
