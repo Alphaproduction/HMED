@@ -13,7 +13,8 @@ import { utils } from './modules/utils.js';
 import { initRealtimeSync, realtimeSyncAPI } from './modules/realtime-sync.js';
 import { initAutoCopy, autoCopyAPI } from './modules/auto-copy.js';
 import { initProductionChart, productionChartAPI } from './modules/production-chart.js';
-import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
+// ❌ SUPPRIMÉ: import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
+// ✅ Le système multi-justification est chargé via multi-downtime-justification.js (standalone)
 import { initAISolutions, aiSolutionsAPI } from './modules/ai-solutions.js';
 import { initAICReport, aicReportAPI } from './modules/aic-report.js';
 import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
@@ -69,8 +70,8 @@ async function initializeModules() {
     console.error('❌ [Main Module] Erreur init Production Chart:', error);
   });
   
-  // Initialiser le système de justifications multiples
-  initMultiDowntime();
+  // ❌ SUPPRIMÉ: initMultiDowntime() - Le système est maintenant chargé via multi-downtime-justification.js
+  // ✅ window.multiDowntimeJustifications est disponible globalement
   
   // Initialiser la base de connaissances IA
   initAISolutions();
@@ -87,7 +88,7 @@ async function initializeModules() {
     realtimeSync: true,
     autoCopy: true,
     productionChart: 'loading...',
-    multiDowntime: true,
+    // multiDowntime: true, // ❌ SUPPRIMÉ - Chargé via standalone
     aiSolutions: true,
     aicReport: true,
     cosmeticChat: true
@@ -102,7 +103,7 @@ async function initializeModules() {
     realtimeSync: realtimeSyncAPI,
     autoCopy: autoCopyAPI,
     productionChart: productionChartAPI,
-    multiDowntime: multiDowntimeAPI,
+    // multiDowntime: multiDowntimeAPI, // ❌ SUPPRIMÉ - Utiliser window.multiDowntimeJustifications directement
     aiSolutions: aiSolutionsAPI,
     aicReport: aicReportAPI,
     cosmeticChat: cosmeticChatAPI,
@@ -177,7 +178,7 @@ window.appModules = {
     console.log('- Auto-Copy Global:', window.forceAutoCopieSolution ? '✅' : '❌');
     console.log('- Production Chart:', window.modules?.productionChart ? '✅' : '❌');
     console.log('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
-    console.log('- Multi Downtime:', window.modules?.multiDowntime ? '✅' : '❌');
+    console.log('- Multi Downtime (Module):', '❌ SUPPRIMÉ');
     console.log('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
     console.log('- AI Solutions:', window.modules?.aiSolutions ? '✅' : '❌');
     console.log('- AI Solutions Global:', window.aiSolutionsDatabase ? '✅' : '❌');
