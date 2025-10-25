@@ -957,20 +957,6 @@ export const state = {
         </div>
         ` : ''}
 
-        <!-- RECOMMANDATIONS -->
-        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px;">
-          <h2 style="font-size: 20px; font-weight: bold; margin: 0 0 16px 0;">
-            <i class="fas fa-lightbulb"></i> Recommandations AIC
-          </h2>
-          <ul style="margin: 0; padding-left: 20px; line-height: 1.8;">
-            ${kpis.trs < 85 ? '<li><strong>TRS < 85%:</strong> Analyser les causes d\'arrêts et optimiser</li>' : ''}
-            ${kpis.trq < 98 ? '<li><strong>TRQ < 98%:</strong> Revoir paramètres machines</li>' : ''}
-            ${kpis.totalDowntime > 120 ? '<li><strong>Arrêts élevés:</strong> Planifier maintenance préventive</li>' : ''}
-            ${kpis.totalReworkQuantity > 0 && window.showReworkInReport ? '<li><strong>Reprise détectée:</strong> Identifier causes racines</li>' : ''}
-            ${unresolvedSecurity > 0 ? '<li><strong>⚠️ PROBLÈMES SÉCURITÉ NON RÉSOLUS - PRIORITÉ ABSOLUE</strong></li>' : ''}
-            <li><strong>Suivi continu:</strong> Consulter régulièrement les solutions IA</li>
-          </ul>
-        </div>
 
         <style>
           @keyframes blink {
