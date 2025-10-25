@@ -1563,13 +1563,12 @@ class ProductionDashboard {
           this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
           // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la DB
-          this.loadJustificationsFromDatabase();
+          // ⚠️ AWAIT pour attendre la fin du chargement AVANT de scanner
+          await this.loadJustificationsFromDatabase();
           
           // 🚨 NOUVEAU: Scanner et faire clignoter les arrêts non justifiés
-          // Délai supplémentaire pour attendre le chargement des justifications
-          setTimeout(() => {
-            this.scanAndBlinkDowntimes();
-          }, 300);
+          // Maintenant exécuté APRÈS le chargement complet des justifications
+          this.scanAndBlinkDowntimes();
           
           // S'assurer que tous les outils dashboard sont à jour
           this.updateAllDashboardTools();
