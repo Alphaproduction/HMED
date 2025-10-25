@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.29-blue)
+![Version](https://img.shields.io/badge/version-1.4.30-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -32,7 +32,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.29 - AIC + Format Heures ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.30 - Affichage Heures Corrigé ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -43,7 +43,22 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ Correction Critique (25 Octobre 2025) **v1.4.29 - MODULE AIC GRAPHIQUE FONCTIONNEL**
+### ✅ Correction Critique (25 Octobre 2025) **v1.4.30 - AFFICHAGE HEURES TABLEAU CORRIGÉ**
+**Problème résolu :** "ELLE AFFICHE 19 20 21 22 23 24 ECT" - Tableau affichait mauvaises heures (19, 20, 21...) au lieu de 05h, 06h, 07h...  
+**Cause racine :** Doublons format horaire dans base de données  
+  - Base contenait 35 lignes : 18 ancien format + 17 nouveau format  
+  - Mix `"05:00-06:00"` (ancien) et `"05h-06h"` (nouveau) simultanément  
+  - Fonction `.find()` matchait parfois mauvais format → heures incorrectes  
+**Solution appliquée :**  
+  - ✅ **Script SQL nettoyage** : `nettoyage_format_heures_v1.4.30.sql`  
+  - ✅ **Suppression 18 lignes** ancien format (`WHERE hour LIKE '%:%'`)  
+  - ✅ **Conservation 17 lignes** nouveau format uniquement  
+  - ✅ **Base propre** : Format unique "HHh-HHh"  
+**Résultat :** ✅ Tableau affiche correctement 05h-06h, 06h-07h... jusqu'à 20h-21h | 17 lignes (9 éq.1 + 8 éq.2) ✅  
+**Documentation complète :** Voir `CORRECTION_AFFICHAGE_HEURES_v1.4.30.md` pour script SQL  
+**Vérification :** Base avant=35 lignes → après=17 lignes | 0 ancien format restant ✅
+
+### ✅ Correction Précédente (25 Octobre 2025) **v1.4.29 - MODULE AIC GRAPHIQUE FONCTIONNEL**
 **Problème résolu :** "DANS AIC L AFFICHEUR DE COURBE N AFFICHE PAS LES HEURES PUIS CORRECTEMENT" - Graphique AIC ne s'affichait pas correctement avec nouveau format horaire  
 **Cause racine :** Module Rapport AIC incompatible avec format `"HHh-HHh"`  
   - Parsing : `.split(':')` échouait avec nouveau format  
