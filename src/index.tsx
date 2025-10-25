@@ -1204,25 +1204,45 @@ app.get('/', (c) => {
 
 // Créer une entrée de production si elle n'existe pas
 app.post('/api/production/ensure', async (c) => {
-  const { DB } = c.env
-  const { date, hour, team_number } = await c.req.json()
-  
-  // Vérifier si l'entrée existe
-  const existing = await DB.prepare(`
-    SELECT id FROM production_data 
-    WHERE production_date = ? AND hour = ? AND team_number = ?
-  `).bind(date, hour, team_number).first()
-  
-  if (!existing) {
-    // Créer l'entrée vierge avec valeurs à zéro
-    await DB.prepare(`
-      INSERT INTO production_data 
-      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
-      VALUES (?, ?, ?, 0, 0, '', '', '')
-    `).bind(date, hour, team_number).run()
+  try {
+    const { DB } = c.env
+    
+    // 🔒 VÉRIFICATION: DB doit être disponible
+    if (!DB) {
+      console.error('❌ D1 Database binding not available')
+      return c.json({
+        success: false,
+        error: 'Database Unavailable',
+        message: 'Le service de base de données D1 n\'est pas configuré.'
+      }, 503)
+    }
+    
+    const { date, hour, team_number } = await c.req.json()
+    
+    // Vérifier si l'entrée existe
+    const existing = await DB.prepare(`
+      SELECT id FROM production_data 
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(date, hour, team_number).first()
+    
+    if (!existing) {
+      // Créer l'entrée vierge avec valeurs à zéro
+      await DB.prepare(`
+        INSERT INTO production_data 
+        (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
+        VALUES (?, ?, ?, 0, 0, '', '', '')
+      `).bind(date, hour, team_number).run()
+    }
+    
+    return c.json({ success: true })
+  } catch (error) {
+    console.error('❌ Error in /api/production/ensure:', error)
+    return c.json({
+      success: false,
+      error: 'Database Error',
+      message: 'Erreur lors de la création de l\'entrée de production.'
+    }, 500)
   }
-  
-  return c.json({ success: true })
 })
 
 // Obtenir les données de production
