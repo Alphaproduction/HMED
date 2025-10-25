@@ -21,6 +21,9 @@ app.get('/favicon.ico', (c) => c.redirect('/static/favicon.ico'))
 
 // Page principale
 app.get('/', (c) => {
+  // Cache busting dynamique - timestamp actuel
+  const cacheBuster = `v=${Date.now()}`;
+  
   return c.render(
     <html lang="fr">
       <head>
@@ -1178,22 +1181,22 @@ app.get('/', (c) => {
         </div>
 
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
-        {/* Cache buster: v=20251024-TOP3-FIX (Rapport AIC avec Top 3 arrêts et justifications - Intégré dans aic-report.js) */}
+        {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
-        <script src="/static/app.js?v=20251024-TOP3-FIX"></script>
-        <script type="module" src="/static/modules/production-chart.js?v=20251024-TOP3-FIX"></script>
+        <script src={`/static/app.js?${cacheBuster}`}></script>
+        <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
-        <script src="/static/empty-fields-fix.js?v=20251024-TOP3-FIX"></script>
-        <script src="/static/kpi-fixes.js?v=20251024-TOP3-FIX"></script>
+        <script src={`/static/empty-fields-fix.js?${cacheBuster}`}></script>
+        <script src={`/static/kpi-fixes.js?${cacheBuster}`}></script>
         {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ realtime-sync-v2.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ multi-downtime-justification.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ aic-report-complete.js converti en module ES6 - Plus chargé ici */}
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
-        <script type="module" src="/static/main.js?v=20251024-TOP3-FIX"></script>
+        <script type="module" src={`/static/main.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
