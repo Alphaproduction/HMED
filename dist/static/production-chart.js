@@ -312,7 +312,8 @@ class ProductionChart {
     // Pour les heures SANS saisie, on retourne directement 0 dans loadDataFromTable()
     
     const theoreticalRate = 40; // produits/minute
-    const isPauseHour = (hour === '10:00' || hour === '17:00');
+    // v1.4.28: Support nouveau format HHh-HHh
+    const isPauseHour = (hour === '10:00' || hour === '17:00' || hour === '10h-11h' || hour === '17h-18h');
     const productionMinutes = isPauseHour ? 30 : 60;
     const expectedProduction = productionMinutes * theoreticalRate;
     

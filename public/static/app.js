@@ -10101,7 +10101,10 @@ class ProductionDashboard {
 
   // Méthode pour forcer l'affichage sur une heure spécifique (pour tests)
   debugTimeProgress(hour, minute = 0) {
-    const targetCell = document.querySelector(`[data-hour="${hour.toString().padStart(2, '0')}:00"]`);
+    // ✅ v1.4.28: Support nouveau format HHh-HHh
+    const nextHour = (hour + 1) % 24;
+    const hourStr = `${hour.toString().padStart(2, '0')}h-${nextHour.toString().padStart(2, '0')}h`;
+    const targetCell = document.querySelector(`[data-hour="${hourStr}"]`);
     if (targetCell) {
       // Désactiver toutes les autres heures
       document.querySelectorAll('.current-hour').forEach(cell => {
@@ -12124,7 +12127,8 @@ class TRSGaugeManager_DISABLED {
         let downtime = 0;
         
         // Gestion spéciale des pauses (10:00 et 17:00)
-        const isPauseHour = (hour === '10:00' || hour === '17:00');
+        // ✅ v1.4.28: Support des deux formats pour rétrocompatibilité
+        const isPauseHour = (hour === '10:00' || hour === '17:00' || hour === '10h-11h' || hour === '17h-18h');
         if (isPauseHour) {
           // Pause = 30 min de production possible
           const expectedProduction = THEORETICAL_RATE * 30; // 1200

@@ -353,7 +353,8 @@ createCanvas() {
     const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
     const theoreticalRate = currentTarget / 60; // Taux par minute DYNAMIQUE
     
-    const isPauseHour = (hour === '10:00' || hour === '17:00');
+    // v1.4.28: Support nouveau format HHh-HHh
+    const isPauseHour = (hour === '10:00' || hour === '17:00' || hour === '10h-11h' || hour === '17h-18h');
     const productionMinutes = isPauseHour ? 30 : 60;
     const expectedProduction = productionMinutes * theoreticalRate;
     
