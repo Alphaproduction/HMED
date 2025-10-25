@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.25-blue)
+![Version](https://img.shields.io/badge/version-1.4.26-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,7 +31,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.25 - Priority Alerts Fix ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.26 - Nouveaux Horaires ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -474,6 +474,39 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.4.26 (25 Octobre 2025) - 🕐 **NOUVEAUX HORAIRES + ÉLARGISSEMENT COLONNE**
+- ✅ **Ajout ligne 05:00-06:00 (Équipe 1)**
+  - **Nouvelle ligne** : Production démarre maintenant à 05:00 au lieu de 06:00
+  - **Équipe 1** : 05:00 - 13:00 (9 heures de production au lieu de 8)
+  - **Total lignes Équipe 1** : 9 lignes (+1)
+- ✅ **Suppression ligne 21:00-22:00 (Équipe 2)**
+  - **Ligne supprimée** : Production se termine à 20:00 au lieu de 21:00
+  - **Équipe 2** : 14:00 - 20:00 (7 heures de production au lieu de 8)
+  - **Total lignes Équipe 2** : 7 lignes (-1)
+- ✅ **Élargissement colonne Heure**
+  - **Largeur** : 80px → 120px
+  - **Impact** : Meilleur affichage format `HH:00-HH:00` sans écrasement
+  - **Lisibilité** : Texte heures complètement visible
+- ✅ **Mise à jour automatique des outils**
+  - **Tableau principal** : Génère automatiquement nouvelles heures
+  - **Graphiques** : S'adaptent aux nouvelles plages horaires
+  - **TRS/TRG** : Calculs automatiques depuis heures affichées
+  - **Alertes prioritaires** : Scannent nouvelle plage 05h-20h
+  - **Justifications** : Compatibles format étendu
+  - **Rapport AIC** : Texte Équipe 2 mis à jour (13h-20h)
+- ✅ **Documentation mise à jour**
+  - **README** : Horaires équipes corrigés
+  - **Sélecteur équipe** : Labels mis à jour (05h-13h / 14h-20h)
+  - **Rapport détaillé** : `CHANGEMENTS_HORAIRES_v1.4.26.md` créé
+- 📊 **Impact production**
+  - **Total heures** : Reste identique (16 heures : 9 + 7)
+  - **Compatibilité DB** : Anciennes données 21h-22h conservées en base
+  - **Migration** : ❌ Non requise (création automatique nouvelles heures)
+- 📚 **Fichiers modifiés**
+  - `public/static/app.js` : generateAllHours(), createDefaultHourlyData()
+  - `src/index.tsx` : Colonne Heure élargie, sélecteur équipe
+  - `README.md` : Section horaires mise à jour
 
 ### Version 1.4.25 (25 Octobre 2025) - 🔧 **FIX CALCUL TEMPS D'ARRÊT PRIORITY ALERTS**
 - ✅ **Correction calcul temps d'arrêt dans "Alertes Prioritaires"**
