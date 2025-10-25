@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.37-blue)
+![Version](https://img.shields.io/badge/version-1.4.39-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,10 +31,18 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://39d92928.ch09.pages.dev ⚡ **VERSION 1.4.37 - KPI Cards dans Graphique Détaché 🚀 DÉPLOYÉ ✅**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.37 - Test Local**
+**Déploiement Direct :** https://fe19055f.ch09.pages.dev ⚡ **VERSION 1.4.39 - KPI Synchronisés + Amélioration Continue 🚀 DÉPLOYÉ ✅**  
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.39 - Test Local**
 
 ### 📦 Backup Téléchargement
+
+**🆕 Version v1.4.39 (Complete - KPI Sync + Amélioration Continue) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.39-complete.tar.gz  
+**Taille :** ~37 MB  
+**Inclut :** 
+- ✅ Cartes KPI synchronisées dans fenêtre détachée
+- ✅ Outil Amélioration Continue avec nom opérateur
+- ✅ Toutes les corrections de bugs appliquées
+
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
 **Taille :** ~35 MB  
 **Inclut :** Calcul dynamique temps d'arrêt Priority Alerts + toutes corrections précédentes
