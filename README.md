@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.11-blue)
+![Version](https://img.shields.io/badge/version-1.4.12-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -28,9 +28,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.11 - Graphique Plein Écran Corrigé ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.12 - Justifications Persistantes ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **GRAPHIQUE PLEIN ÉCRAN RESPONSIVE**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **PERSISTANCE JUSTIFICATIONS ARRÊTS**
+**Problème résolu :** Après réouverture, cases reclignotent orange malgré justifications enregistrées (justifications perdues)  
+**Cause racine :** Justifications stockées en mémoire (Map) uniquement, aucune colonne DB pour les sauvegarder  
+**Solution :** Table `downtime_justifications` + routes API POST/GET + auto-save DB + auto-load DB au démarrage  
+**Résultat :** ✅ Justifications persistées en DB | Restaurées automatiquement | Arrêts justifiés ne clignotent plus ✅  
+**Documentation :** Voir commit v1.4.12 + migration 0005 pour détails techniques
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **GRAPHIQUE PLEIN ÉCRAN RESPONSIVE**
 **Problème résolu :** Le graphique en plein écran ne s'adaptait pas à l'écran, moitié des courbes invisibles  
 **Cause racine :** Conteneur sans hauteur minimale + Chart.js ne resize pas automatiquement après ouverture modal  
 **Solution :** Ajout `min-h-[600px]` au conteneur + double `chart.resize()` avec délai 100ms + échelle Y1 dynamique appliquée  
