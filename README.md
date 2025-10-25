@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.33-blue)
+![Version](https://img.shields.io/badge/version-1.4.34-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -32,7 +32,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.33 - Top 3 Arrêts Corrigé ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.34 - PDF Téléchargement Amélioré ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -43,7 +43,38 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ Correction Critique (25 Octobre 2025) **v1.4.30 - AFFICHAGE HEURES TABLEAU CORRIGÉ**
+### ✅ Correction Récente (25 Octobre 2025) **v1.4.34 - PDF TÉLÉCHARGEMENT AMÉLIORÉ**
+**Problèmes résolus :** 
+1. **Téléchargements multiples** : Plusieurs PDF se téléchargeaient au lieu d'un seul
+2. **Contenu coupé** : Lignes coupées entre les pages, sections incomplètes
+
+**Cause racine :**
+- Aucun verrouillage pour empêcher clics multiples simultanés
+- Configuration html2pdf par défaut ne gérait pas les sauts de page
+- Sections HTML sans classes CSS de pagination
+
+**Solutions appliquées :**
+- ✅ **Flag `_pdfGenerating`** : Empêche téléchargements simultanés avec message d'avertissement
+- ✅ **CSS pagination** : Classes `.report-section`, `.top3-item`, `.page-break-before/after`
+- ✅ **Options html2pdf améliorées** : Compression, multiple pagebreak modes
+- ✅ **Classes appliquées** : 9 sections du rapport AIC modifiées
+
+**Résultat :** ✅ Un seul PDF téléchargé | Sections complètes sans coupure | Top 3 sur page dédiée | Graphique intégral | Mise en page professionnelle ✅  
+**Documentation complète :** Voir `CORRECTION_PDF_v1.4.34.md` et `RESUME_CORRECTION_v1.4.34.md`  
+**Test validation :** Rapport AIC → Télécharger → 1 seul PDF → Sections complètes ✅
+
+### ✅ Correction Précédente (25 Octobre 2025) **v1.4.33 - TOP 3 ARRÊTS VALEURS CORRECTES**
+**Problème résolu :** "Top 3 Arrêts les Plus Impactants" affichait des valeurs incorrectes différentes du tableau principal  
+**Cause racine :** Code dupliqué avec calcul hardcodé `60 - (produced/40)` au lieu d'utiliser `calculateDowntime()`  
+**Solutions appliquées :**
+- ✅ Utilisation de `calculateDowntime()` source de vérité
+- ✅ Utilisation de `isBreakTime()` au lieu de code dupliqué
+- ✅ Réduction de 15 lignes de code
+
+**Résultat :** ✅ Top 3 affiche les mêmes valeurs que le tableau principal | Gestion correcte des pauses | Cohérence totale ✅  
+**Documentation complète :** Voir `CORRECTION_BUG_TOP3_v1.4.33.md`
+
+### ✅ Correction Précédente (25 Octobre 2025) **v1.4.30 - AFFICHAGE HEURES TABLEAU CORRIGÉ**
 **Problème résolu :** "ELLE AFFICHE 19 20 21 22 23 24 ECT" - Tableau affichait mauvaises heures (19, 20, 21...) au lieu de 05h, 06h, 07h...  
 **Cause racine :** Doublons format horaire dans base de données  
   - Base contenait 35 lignes : 18 ancien format + 17 nouveau format  
