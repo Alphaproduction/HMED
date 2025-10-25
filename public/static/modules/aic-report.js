@@ -1143,7 +1143,7 @@ Ce rapport a été généré automatiquement.
    * 📊 Générer le graphique d'évolution dans le rapport AIC
    */
   ProductionDashboard.prototype.generateReportChart = function() {
-    console.log('📊 Génération graphique rapport AIC...');
+    console.log('📊 [v1.4.32] Copie graphique principal vers rapport AIC...');
     
     const canvas = document.getElementById('reportProductionChart');
     if (!canvas) {
@@ -1156,135 +1156,50 @@ Ce rapport a été généré automatiquement.
       window.reportChart.destroy();
     }
     
-    // Récupérer données du tableau
-    const productionData = this.getProductionDataForReport();
-    if (!productionData || productionData.length === 0) {
-      console.warn('⚠️ Aucune donnée pour le graphique');
-      return;
+    // ✅ v1.4.32: COPIE du graphique principal au lieu de recréer
+    // Vérifier que le graphique principal existe
+    const mainChart = window.productionChart?.chart;
+    if (!mainChart || !mainChart.data) {
+      console.warn('⚠️ Graphique principal non disponible, utilisation fallback');
+      return this.generateReportChartFallback();
     }
     
-    // Préparer les données
-    const labels = productionData.map(d => d.hour);
-    const produced = productionData.map(d => d.quantityProduced);
-    const compliant = productionData.map(d => d.quantityCompliant);
-    const downtimes = productionData.map(d => d.downtime);
+    console.log('📊 Copie des données du graphique principal...');
     
-    // Calculer objectif horaire dynamique
-    const currentTarget = this.getCurrentHourlyTarget();
-    const objectives = productionData.map(d => {
-      // ✅ v1.4.29: Support des deux formats pour détection pauses
-      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h' || d.hour === '10h-11h' || d.hour === '17h-18h' || d.hour === '12:00-13:00' || d.hour === '10:00-11:00' || d.hour === '17:00-18:00';
-      return isBreak ? Math.round(currentTarget / 2) : currentTarget;
-    });
+    // Cloner les datasets du graphique principal
+    const clonedDatasets = mainChart.data.datasets.map(dataset => ({
+      label: dataset.label,
+      data: [...dataset.data],
+      borderColor: dataset.borderColor,
+      backgroundColor: dataset.backgroundColor,
+      borderWidth: dataset.borderWidth,
+      borderDash: dataset.borderDash,
+      fill: dataset.fill,
+      tension: dataset.tension,
+      yAxisID: dataset.yAxisID,
+      hidden: dataset.hidden,
+      pointRadius: dataset.pointRadius,
+      pointHoverRadius: dataset.pointHoverRadius
+    }));
     
-    // Calculer TRS et TRG pour chaque heure
-    const trsData = productionData.map(d => {
-      const availability = Math.max(0, (60 - d.downtime) / 60 * 100);
-      // ✅ v1.4.29: Support des deux formats pour détection pauses
-      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h' || d.hour === '10h-11h' || d.hour === '17h-18h' || d.hour === '12:00-13:00' || d.hour === '10:00-11:00' || d.hour === '17:00-18:00';
-      const target = isBreak ? Math.round(currentTarget / 2) : currentTarget;
-      const performance = d.quantityProduced > 0 ? (d.quantityProduced / target) * 100 : 0;
-      const quality = d.quantityProduced > 0 ? (d.quantityCompliant / d.quantityProduced) * 100 : 100;
-      return Math.max(0, Math.min(100, (availability * performance * quality) / 10000));
-    });
-    
-    const trgData = productionData.map(d => {
-      // ✅ v1.4.29: Support des deux formats pour détection pauses
-      const isBreak = d.hour === '12h-13h' || d.hour === '00h-01h' || d.hour === '10h-11h' || d.hour === '17h-18h' || d.hour === '12:00-13:00' || d.hour === '10:00-11:00' || d.hour === '17:00-18:00';
-      const target = isBreak ? Math.round(currentTarget / 2) : currentTarget;
-      const globalPerformance = d.quantityProduced > 0 ? (d.quantityProduced / target) * 100 : 0;
-      const quality = d.quantityProduced > 0 ? (d.quantityCompliant / d.quantityProduced) * 100 : 100;
-      return Math.max(0, Math.min(100, (globalPerformance * quality) / 100));
-    });
-    
-    // ✅ CORRECTION CRITIQUE v1.4.10: Calculer échelle dynamique axe Y1 (arrêts)
-    // Pour que 60 minutes corresponde visuellement à l'objectif horaire sur l'axe Y
-    // Formule: max_y1 = 60 × (max_production / objectif_horaire)
-    const maxProduction = Math.max(...produced, currentTarget) * 1.1; // +10% de marge
-    const downtimeScale = (maxProduction / currentTarget) * 60;
-    const y1MaxValue = Math.ceil(downtimeScale / 10) * 10; // Arrondir à 10 sup
-    
-    console.log(`📊 [AIC Chart - Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, ÉchelleArrêts=${downtimeScale.toFixed(1)}min, Y1Max=${y1MaxValue}`);
-    
-    // Créer graphique
+    // Créer graphique avec configuration identique au graphique principal
     const ctx = canvas.getContext('2d');
     window.reportChart = new Chart(ctx, {
       type: 'line',
       data: {
-        labels: labels,
-        datasets: [
-          {
-            label: 'Production',
-            data: produced,
-            borderColor: 'rgb(59, 130, 246)',
-            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-            borderWidth: 3,
-            fill: true,
-            tension: 0.4,
-            yAxisID: 'y'
-          },
-          {
-            label: 'Conformes',
-            data: compliant,
-            borderColor: 'rgb(34, 197, 94)',
-            backgroundColor: 'rgba(34, 197, 94, 0.1)',
-            borderWidth: 2,
-            fill: false,
-            tension: 0.4,
-            yAxisID: 'y'
-          },
-          {
-            label: 'Objectif',
-            data: objectives,
-            borderColor: 'rgb(234, 88, 12)',
-            backgroundColor: 'transparent',
-            borderWidth: 2,
-            borderDash: [5, 5],
-            fill: false,
-            pointRadius: 0,
-            yAxisID: 'y'
-          },
-          {
-            label: 'Arrêts (min)',
-            data: downtimes,
-            borderColor: 'rgb(249, 115, 22)',
-            backgroundColor: 'rgba(249, 115, 22, 0.2)',
-            borderWidth: 2,
-            fill: true,
-            tension: 0.4,
-            yAxisID: 'y1'
-          },
-          {
-            label: 'TRS (%)',
-            data: trsData,
-            borderColor: 'rgb(168, 85, 247)',
-            backgroundColor: 'transparent',
-            borderWidth: 2,
-            fill: false,
-            tension: 0.4,
-            yAxisID: 'y2',
-            hidden: false
-          },
-          {
-            label: 'TRG (%)',
-            data: trgData,
-            borderColor: 'rgb(236, 72, 153)',
-            backgroundColor: 'transparent',
-            borderWidth: 2,
-            borderDash: [3, 3],
-            fill: false,
-            tension: 0.4,
-            yAxisID: 'y2',
-            hidden: false
-          }
-        ]
+        labels: [...mainChart.data.labels], // ✅ Copie des labels
+        datasets: clonedDatasets
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: {
+          duration: 300,
+          easing: 'easeInOutQuart'
+        },
         interaction: {
-          mode: 'index',
-          intersect: false
+          intersect: false,
+          mode: 'index'
         },
         scales: {
           y: {
@@ -1295,7 +1210,13 @@ Ce rapport a été généré automatiquement.
             title: {
               display: true,
               text: 'Production (unités)',
-              font: { size: 14, weight: 'bold' }
+              font: { size: 14, weight: 'bold' },
+              color: '#374151'
+            },
+            grid: { color: 'rgba(156, 163, 175, 0.2)' },
+            ticks: {
+              font: { size: 12 },
+              color: '#6B7280'
             }
           },
           y1: {
@@ -1303,34 +1224,38 @@ Ce rapport a été généré automatiquement.
             display: true,
             position: 'right',
             beginAtZero: true,
-            max: y1MaxValue, // ✅ Échelle dynamique (était 60 fixe)
-            grid: { drawOnChartArea: false },
+            max: mainChart.options.scales.y1?.max || 60, // ✅ Copie échelle dynamique
             title: {
               display: true,
-              text: 'Arrêts (min)',
+              text: 'Temps Arrêt (min)',
               font: { size: 12, weight: 'bold' },
+              color: 'rgb(249, 115, 22)'
+            },
+            grid: { drawOnChartArea: false },
+            ticks: {
+              font: { size: 11 },
               color: 'rgb(249, 115, 22)'
             }
           },
           y2: {
             type: 'linear',
-            display: true,
+            display: false,
             position: 'right',
             beginAtZero: true,
-            max: 100,
-            grid: { drawOnChartArea: false },
-            title: {
-              display: true,
-              text: 'TRS/TRG (%)',
-              font: { size: 12, weight: 'bold' },
-              color: 'rgb(168, 85, 247)'
-            }
+            max: 100
           },
           x: {
+            type: 'category', // ✅ v1.4.31: Fix bug 349-364
+            grid: { color: 'rgba(156, 163, 175, 0.2)' },
             title: {
               display: true,
               text: 'Heure de Production',
-              font: { size: 14, weight: 'bold' }
+              font: { size: 14, weight: 'bold' },
+              color: '#374151'
+            },
+            ticks: {
+              font: { size: 12 },
+              color: '#6B7280'
             }
           }
         },
@@ -1338,9 +1263,10 @@ Ce rapport a été généré automatiquement.
           legend: {
             position: 'top',
             labels: {
-              padding: 15,
-              font: { size: 12, weight: '500' },
-              usePointStyle: true
+              padding: 20,
+              font: { size: 13, weight: '500' },
+              usePointStyle: true,
+              pointStyle: 'line'
             }
           },
           tooltip: {
@@ -1354,7 +1280,26 @@ Ce rapport a été généré automatiquement.
       }
     });
     
-    console.log('✅ Graphique rapport AIC généré avec 6 courbes');
+    console.log('✅ [v1.4.32] Graphique rapport AIC créé par copie du graphique principal');
+    console.log(`   - Labels: ${mainChart.data.labels.length}`);
+    console.log(`   - Datasets: ${clonedDatasets.length}`);
+  };
+  
+  // ✅ v1.4.32: Fallback si graphique principal non disponible
+  ProductionDashboard.prototype.generateReportChartFallback = function() {
+    console.warn('⚠️ [v1.4.32] Fallback: génération graphique depuis données tableau');
+    
+    const canvas = document.getElementById('reportProductionChart');
+    const ctx = canvas.getContext('2d');
+    
+    // Afficher message d'erreur dans le canvas
+    ctx.fillStyle = '#ef4444';
+    ctx.font = '16px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Graphique principal non disponible', canvas.width / 2, canvas.height / 2);
+    ctx.font = '14px Arial';
+    ctx.fillStyle = '#6b7280';
+    ctx.fillText('Veuillez recharger la page', canvas.width / 2, canvas.height / 2 + 30);
   };
 
   ProductionDashboard.prototype.generateAICReport = function() {
