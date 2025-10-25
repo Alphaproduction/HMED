@@ -445,8 +445,8 @@ pm2 start ecosystem.config.cjs
 - **TRS cible :** ≥ 85%
 
 ### Horaires Équipes
-- **Équipe 1 :** 06:00 - 13:00 (pause 10:00)
-- **Équipe 2 :** 14:00 - 21:00 (pause 17:00)
+- **Équipe 1 :** 05:00 - 13:00 (pause 10:00) - 9 heures de production
+- **Équipe 2 :** 14:00 - 20:00 (pause 17:00) - 7 heures de production
 
 ---
 

@@ -1500,9 +1500,10 @@ class ProductionDashboard {
     // Créer des entrées vides pour toutes les heures de production si elles n'existent pas
     const hours = [];
     
-    // ✅ CORRECTION v1.4.17: Format HH:00-HH:00 pour cohérence avec l'affichage
-    // Équipe 1: 06:00 - 12:00 (7 heures)
-    for (let h = 6; h <= 12; h++) {
+    // ✅ CORRECTION v1.4.26: Format HH:00-HH:00 pour cohérence avec l'affichage
+    // 🆕 Ajout 05:00-06:00, suppression 21:00-22:00
+    // Équipe 1: 05:00 - 12:00 (8 heures)
+    for (let h = 5; h <= 12; h++) {
       const nextHour = (h + 1) % 24;
       hours.push({
         hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
@@ -1510,7 +1511,7 @@ class ProductionDashboard {
       });
     }
     
-    // Équipe 2: 13:00 - 20:00 (8 heures)  
+    // Équipe 2: 13:00 - 20:00 (8 heures) - suppression 21h-22h
     for (let h = 13; h <= 20; h++) {
       const nextHour = (h + 1) % 24;
       hours.push({
@@ -1684,10 +1685,11 @@ class ProductionDashboard {
   generateAllHours() {
     const hours = [];
     
-    // ✅ v1.4.17: Format HH:00-HH:00 pour cohérence avec la DB et les justifications
+    // ✅ v1.4.26: Format HH:00-HH:00 pour cohérence avec la DB et les justifications
+    // 🆕 Ajout 05:00-06:00, suppression 21:00-22:00
     if (this.currentTeam === 'all' || this.currentTeam === '1') {
-      // Équipe 1: 06:00 - 13:00 (inclut la période 12h-13h)
-      for (let h = 6; h <= 13; h++) {
+      // Équipe 1: 05:00 - 13:00 (ajout heure 5h, inclut la période 12h-13h)
+      for (let h = 5; h <= 13; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
           hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
@@ -1697,8 +1699,8 @@ class ProductionDashboard {
     }
     
     if (this.currentTeam === 'all' || this.currentTeam === '2') {
-      // Équipe 2: 14:00 - 21:00 (17:00 = pause comme 10:00)
-      for (let h = 14; h <= 21; h++) {
+      // Équipe 2: 14:00 - 20:00 (suppression 21h-22h, 17:00 = pause comme 10:00)
+      for (let h = 14; h <= 20; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
           hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
@@ -5357,7 +5359,7 @@ class ProductionDashboard {
               <div class="text-center bg-blue-50 p-4 rounded-lg border border-blue-200">
                 <div class="text-2xl font-bold text-blue-600">${data.kpis.morningVsAfternoon.afternoon.toLocaleString('fr-FR')}</div>
                 <div class="text-sm text-gray-700 font-medium">Production Après-midi</div>
-                <div class="text-xs text-gray-500 mt-1">(Équipe 2: 13h-21h)</div>
+                <div class="text-xs text-gray-500 mt-1">(Équipe 2: 13h-20h)</div>
               </div>
               <div class="text-center ${data.kpis.morningVsAfternoon.morningBetter ? 'bg-yellow-100 border-yellow-300' : 'bg-blue-100 border-blue-300'} p-4 rounded-lg border">
                 <div class="text-xl font-bold ${data.kpis.morningVsAfternoon.morningBetter ? 'text-yellow-700' : 'text-blue-700'}">
