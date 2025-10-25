@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.26-blue)
+![Version](https://img.shields.io/badge/version-1.4.27-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,7 +31,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.26 - Nouveaux Horaires ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.27 - Horaires Corrigés ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -474,6 +474,26 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.4.27 (25 Octobre 2025) - 🔧 **CORRECTION ÉQUIPE 2 + ÉLARGISSEMENT COLONNE**
+- ✅ **CORRECTION CRITIQUE: Équipe 2 commence à 13h**
+  - **Problème v1.4.26** : Équipe 2 commençait à 14h au lieu de 13h (7h au lieu de 8h)
+  - **Solution** : Correction boucle `generateAllHours()` pour démarrer à h=13
+  - **Équipe 2** : Maintenant 13:00 - 20:00 (8 heures correctes) ✅
+  - **Total lignes** : 17 lignes (9 + 8) au lieu de 16
+  - **Impact** : Ligne 13:00-14:00 maintenant visible et fonctionnelle
+- ✅ **Élargissement colonne Heure à 150px**
+  - **Problème** : Format `HH:00-HH:00` écrasé avec 120px
+  - **Solution** : Largeur fixe `min-w-[150px] w-[150px]`
+  - **Résultat** : Affichage équilibré et propre sans écrasement
+- 📊 **Impact application**
+  - Total heures production : 16h → **17h** (correction)
+  - Sélecteur équipe : Affiche "Équipe 2 (13h-20h)" ✅
+  - Tous outils synchronisés automatiquement
+- 📚 **Fichiers modifiés**
+  - `public/static/app.js` : generateAllHours() ligne 1702
+  - `src/index.tsx` : Colonne Heure 150px + label équipe
+  - `README.md` : Horaires mis à jour
 
 ### Version 1.4.26 (25 Octobre 2025) - 🕐 **NOUVEAUX HORAIRES + ÉLARGISSEMENT COLONNE**
 - ✅ **Ajout ligne 05:00-06:00 (Équipe 1)**
