@@ -38,12 +38,15 @@ app.get('/', (c) => {
         <link href="/static/style.css" rel="stylesheet" />
       </head>
       <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
-        {/* VIDÉO D'INTRODUCTION DÉSACTIVÉE - Causait un blocage de l'application */}
-        {/* Pour réactiver: retirer display: none et décommenter le script d'initialisation dans app.js */}
-        <div id="video-intro-container" style="display: none;">
-          <video id="intro-video" src="/static/intro.mp4" muted playsInline style="width: 100%; height: 100%; object-fit: cover;">
+        {/* VIDÉO D'INTRODUCTION - Réactivée v1.4.24 */}
+        <div id="video-intro-container" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999; background: #000; display: flex; align-items: center; justify-content: center;">
+          <video id="intro-video" src="/static/intro.mp4" muted playsInline autoPlay style="width: 100%; height: 100%; object-fit: cover;">
             Votre navigateur ne supporte pas la lecture de vidéos.
           </video>
+          {/* Bouton de lecture manuel (si autoplay échoue) */}
+          <button id="play-intro-button" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.9); color: #333; border: none; padding: 20px 40px; font-size: 18px; font-weight: bold; border-radius: 50px; cursor: pointer; box-shadow: 0 4px 20px rgba(0,0,0,0.3); transition: transform 0.2s;">
+            ▶️ Lancer la Vidéo
+          </button>
         </div>
 
         {/* HEADER MODERNE */}
