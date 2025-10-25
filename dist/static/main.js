@@ -19,7 +19,8 @@ import { initAISolutions, aiSolutionsAPI } from './modules/ai-solutions.js';
 import { initAICReport, aicReportAPI } from './modules/aic-report.js';
 import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
 
-console.log('🚀 [Main Module] Initialisation de l\'application modulaire...');
+console.log('🚀 [Main Module v1.4.44] Initialisation de l\'application modulaire...');
+console.log('✅ [v1.4.44] multi-downtime.js MODULE SUPPRIMÉ - Utilise standalone uniquement');
 
 // ==================================================================
 // PHASE 1: Attendre que le code legacy soit chargé

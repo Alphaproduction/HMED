@@ -1195,7 +1195,7 @@ app.get('/', (c) => {
         <script src={`/static/kpi-fixes.js?${cacheBuster}`}></script>
         {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ realtime-sync-v2.js converti en module ES6 - Plus chargé ici */}
-        {/* ✅ multi-downtime-justification.js converti en module ES6 - Plus chargé ici */}
+        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
         {/* ✅ aic-report-complete.js converti en module ES6 - Plus chargé ici */}
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
