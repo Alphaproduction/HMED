@@ -436,18 +436,25 @@ function saveToSystem() {
     window.dashboard.justifiedDowntimes.set(downtimeKey, downtimeData);
     console.log('✅ Arrêt marqué comme justifié:', downtimeKey);
     
-    // ✅ v1.4.21: CRITIQUE - Sauvegarder immédiatement en DB avec TOUTES les données
+    // ✅ v1.4.22: CRITIQUE - Capturer les données AVANT setTimeout pour éviter null
     if (typeof window.dashboard.saveJustificationToDatabase === 'function') {
+      // Capturer les valeurs maintenant avant que state change
+      const capturedHour = state.currentDowntimeData.hour;
+      const capturedTeam = state.currentDowntimeData.team;
+      const capturedDate = window.dashboard.currentDate;
+      
+      console.log('🔍 [v1.4.22] Données capturées:', { hour: capturedHour, team: capturedTeam, date: capturedDate });
+      
       // Attendre un instant pour que la Map soit mise à jour
       setTimeout(() => {
         window.dashboard.saveJustificationToDatabase({
-          date: window.dashboard.currentDate,
-          hour: state.currentDowntimeData.hour,
-          team: state.currentDowntimeData.team
+          date: capturedDate,
+          hour: capturedHour,
+          team: capturedTeam
         }).then(() => {
-          console.log('✅ [v1.4.21] Justification persistée en DB');
+          console.log('✅ [v1.4.22] Justification persistée en DB');
         }).catch(err => {
-          console.error('❌ [v1.4.21] Erreur persistance DB:', err);
+          console.error('❌ [v1.4.22] Erreur persistance DB:', err);
         });
       }, 100); // Délai de 100ms pour s'assurer que la Map est à jour
     }

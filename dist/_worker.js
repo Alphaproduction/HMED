@@ -62,14 +62,14 @@ var Ts=Object.defineProperty;var br=e=>{throw TypeError(e)};var $s=(e,t,r)=>t in
         batch_number = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(n,s,g,o||"",a||"",c||"",r).run(),e.json({success:!0})}catch(t){return console.error("Emergency save error:",t),e.json({success:!1,error:"Database Unavailable",message:"Le service de base de données D1 est inaccessible."},503)}});N.post("/api/downtime-justifications",async e=>{try{const{DB:t}=e.env;if(!t)throw new Error("D1 non disponible");const{date:r,hour:n,team:s,justifications:o}=await e.req.json();if(console.log("📥 [v1.4.21] Backend reçoit POST:",{date:r,hour:n,team:s,justifications:o}),await t.prepare(`
+    `).bind(n,s,g,o||"",a||"",c||"",r).run(),e.json({success:!0})}catch(t){return console.error("Emergency save error:",t),e.json({success:!1,error:"Database Unavailable",message:"Le service de base de données D1 est inaccessible."},503)}});N.post("/api/downtime-justifications",async e=>{try{const{DB:t}=e.env;if(!t)throw new Error("D1 non disponible");const{date:r,hour:n,team:s,justifications:o}=await e.req.json();if(console.log("📥 [v1.4.22] Backend reçoit POST:",{date:r,hour:n,team:s,justifications:o}),await t.prepare(`
       DELETE FROM downtime_justifications 
       WHERE production_date = ? AND hour = ? AND team_number = ?
-    `).bind(r,n,s).run(),o&&o.length>0){console.log("💾 [v1.4.21] Insertion de",o.length,"justification(s)");for(const a of o)await t.prepare(`
+    `).bind(r,n,s).run(),o&&o.length>0){console.log("💾 [v1.4.22] Insertion de",o.length,"justification(s)");for(const a of o)await t.prepare(`
           INSERT INTO downtime_justifications 
           (production_date, hour, team_number, category, reason, duration_minutes, priority, status)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(r,n,s,a.category||"",a.reason||"",a.duration||0,a.priority||"medium",a.status||"pending").run()}return console.log("✅ [v1.4.21] Backend: justifications sauvegardées en DB"),e.json({success:!0})}catch(t){return console.error("Error saving justifications:",t),e.json({success:!1,error:"Database Error",message:"Erreur lors de la sauvegarde des justifications."},500)}});N.get("/api/downtime-justifications/:date",async e=>{try{const{DB:t}=e.env;if(!t)throw new Error("D1 non disponible");const r=e.req.param("date"),n=e.req.query("team");let s=`
+        `).bind(r,n,s,a.category||"",a.reason||"",a.duration||0,a.priority||"medium",a.status||"pending").run()}return console.log("✅ [v1.4.22] Backend: justifications sauvegardées en DB"),e.json({success:!0})}catch(t){return console.error("Error saving justifications:",t),e.json({success:!1,error:"Database Error",message:"Erreur lors de la sauvegarde des justifications."},500)}});N.get("/api/downtime-justifications/:date",async e=>{try{const{DB:t}=e.env;if(!t)throw new Error("D1 non disponible");const r=e.req.param("date"),n=e.req.query("team");let s=`
       SELECT * FROM downtime_justifications 
       WHERE production_date = ?
     `;const o=[r];n&&n!=="all"&&(s+=" AND team_number = ?",o.push(n)),s+=" ORDER BY hour ASC, created_at ASC";const a=await t.prepare(s).bind(...o).all();return e.json({success:!0,data:a.results})}catch(t){return console.error("Error loading justifications:",t),e.json({success:!1,error:"Database Error",message:"Erreur lors du chargement des justifications."},500)}});N.get("/api/top-downtimes/:date",async e=>{const{DB:t}=e.env,r=e.req.param("date"),n=await t.prepare(`
