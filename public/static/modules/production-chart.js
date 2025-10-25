@@ -296,6 +296,7 @@ createCanvas() {
               max: 100
             },
             x: {
+              type: 'category', // ✅ v1.4.31: Force category type to prevent Chart.js from parsing labels as numeric/time values
               grid: { color: 'rgba(156, 163, 175, 0.2)' },
               title: {
                 display: true,
