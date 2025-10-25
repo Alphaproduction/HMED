@@ -1206,6 +1206,15 @@ Ce rapport a été généré automatiquement.
       return Math.max(0, Math.min(100, (globalPerformance * quality) / 100));
     });
     
+    // ✅ CORRECTION CRITIQUE v1.4.10: Calculer échelle dynamique axe Y1 (arrêts)
+    // Pour que 60 minutes corresponde visuellement à l'objectif horaire sur l'axe Y
+    // Formule: max_y1 = 60 × (max_production / objectif_horaire)
+    const maxProduction = Math.max(...produced, currentTarget) * 1.1; // +10% de marge
+    const downtimeScale = (maxProduction / currentTarget) * 60;
+    const y1MaxValue = Math.ceil(downtimeScale / 10) * 10; // Arrondir à 10 sup
+    
+    console.log(`📊 [AIC Chart - Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, ÉchelleArrêts=${downtimeScale.toFixed(1)}min, Y1Max=${y1MaxValue}`);
+    
     // Créer graphique
     const ctx = canvas.getContext('2d');
     window.reportChart = new Chart(ctx, {
@@ -1303,7 +1312,7 @@ Ce rapport a été généré automatiquement.
             display: true,
             position: 'right',
             beginAtZero: true,
-            max: 60,
+            max: y1MaxValue, // ✅ Échelle dynamique (était 60 fixe)
             grid: { drawOnChartArea: false },
             title: {
               display: true,
