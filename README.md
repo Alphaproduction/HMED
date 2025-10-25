@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.30-blue)
+![Version](https://img.shields.io/badge/version-1.4.33-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -32,7 +32,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.30 - Affichage Heures Corrigé ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.33 - Top 3 Arrêts Corrigé ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -1102,3 +1102,74 @@ Propriétaire - Usage production cosmétique
 ✅ **MES Complet**
 
 **Développé avec ❤️ pour l'excellence en production cosmétique** 🧴✨
+es 10 secondes**
+  - Les saisies apparaissent automatiquement sur tous les PC
+  - Plus besoin de rafraîchir manuellement (F5)
+  - Badge bleu "🔄 Données mises à jour" lors du rafraîchissement
+  - Délai maximum 12 secondes (2s sauvegarde + 10s polling)
+- ✅ **Fonction `restoreDataToTable()` pour mise à jour intelligente**
+  - Met à jour uniquement les champs modifiés
+  - Pas de rechargement complet de la page
+  - Préserve l'état des inputs non modifiés
+
+### Version 1.1.0 (20 Octobre 2025) - 🔄 Synchronisation Multi-PC
+- ✅ **Cloudflare KV Storage pour données synchronisées**
+  - Données accessibles depuis n'importe quel PC
+  - Auto-sauvegarde 2 secondes après modification
+  - Synchronisation automatique toutes les 30 secondes
+  - Plus besoin de localStorage - données dans le cloud
+  - API REST : `/api/kv/save-all`, `/api/kv/load/:date`
+  - Module `kv-sync.js` pour gestion automatique
+- ✅ **Notification visuelle de synchronisation**
+  - Badge "✅ Données sauvegardées" en temps réel
+  - Feedback instantané pour l'opérateur
+- ✅ **Persistance garantie entre sessions**
+  - Les données ne se perdent jamais
+  - Accessibles depuis n'importe quel appareil
+  - Historique conservé 90 jours dans Cloudflare KV
+
+### Version 1.0 (Janvier 2025)
+- ✅ 21 catégories MES complètes
+- ✅ 210+ causes d'arrêts spécifiques
+- ✅ IA Expert enrichie
+- ✅ Solutions contextuelles
+- ✅ Interface optimisée
+- ✅ Toutes colonnes alignées
+- ✅ Cerveau IA fonctionnel
+- ✅ Erreurs 404 corrigées
+- ✅ Protocoles BPF intégrés
+- ✅ **Sections Sécurité et Reprise dynamiques** (20 Octobre 2025)
+  - Section Sécurité avec une case initiale + bouton "Ajouter"
+  - Section Reprise avec une case initiale + bouton "Ajouter"
+  - Interface simplifiée et intuitive pour l'opérateur
+  - Ajout/suppression de champs à la demande
+  - Données sauvegardées en temps réel
+- ✅ **Correction calcul temps d'arrêt dans rapport AIC** (20 Octobre 2025)
+  - Lecture correcte depuis `.downtime-display` au lieu de `.modern-downtime`
+  - Gestion des cas spéciaux (OK, Pause)
+  - Extraction correcte des minutes avec regex
+  - Total des arrêts maintenant affiché correctement
+- ✅ **Mise à jour en temps réel des statistiques de reprise** (20 Octobre 2025)
+  - Statistiques actualisées instantanément pendant la saisie
+  - Calcul automatique du TRQ Final avec reprises
+  - Feedback visuel immédiat pour l'opérateur
+  - Event listener 'input' pour mise à jour en direct
+
+---
+
+## 📄 Licence
+
+Propriétaire - Usage production cosmétique
+
+---
+
+## 🎉 Statut
+
+✅ **Production Ready**  
+✅ **Backup Sauvegardé**  
+✅ **Documentation Complète**  
+✅ **IA Expert Opérationnelle**  
+✅ **MES Complet**
+
+**Développé avec ❤️ pour l'excellence en production cosmétique** 🧴✨
+pé avec ❤️ pour l'excellence en production cosmétique** 🧴✨
