@@ -5705,16 +5705,6 @@ class ProductionDashboard {
           ` : ''}
         </div>
         
-        <!-- 5. AMÉLIORATION CONTINUE PROPOSÉE -->
-        <div class="mb-8 bg-indigo-50 border-l-4 border-indigo-500 p-6 rounded-r-lg">
-          <h2 class="text-xl font-bold text-indigo-800 mb-4 flex items-center gap-2">
-            <i class="fas fa-lightbulb"></i>
-            5. AMÉLIORATION CONTINUE PROPOSÉE
-          </h2>
-          <div class="space-y-4">
-            ${this.generateImprovementSuggestions(data)}
-          </div>
-        </div>
         
         <!-- Pied de page -->
         <div class="mt-8 pt-6 border-t border-gray-300 text-center text-gray-600">
