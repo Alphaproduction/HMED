@@ -31,12 +31,20 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://fe19055f.ch09.pages.dev ⚡ **VERSION 1.4.39 - KPI Synchronisés + Amélioration Continue 🚀 DÉPLOYÉ ✅**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.39 - Test Local**
+**Déploiement Direct :** https://67877e00.ch09.pages.dev ⚡ **VERSION 1.4.40 - Justifications Persistence Fix 🚀 DÉPLOYÉ ✅**  
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.40 - Test Local**
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v1.4.39 (Complete - KPI Sync + Amélioration Continue) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.39-complete.tar.gz  
+**🆕 Version v1.4.40 (Justifications Persistence Fix) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.40-justifications-fix.tar.gz  
+**Taille :** ~37.6 MB  
+**Inclut :** 
+- ✅ **FIX CRITIQUE** : Persistence justifications après actualisation page
+- ✅ Cartes KPI synchronisées dans fenêtre détachée
+- ✅ Outil Amélioration Continue avec nom opérateur
+- ✅ Toutes les corrections de bugs appliquées
+
+**Version v1.4.39 (Complete - KPI Sync + Amélioration Continue) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.39-complete.tar.gz  
 **Taille :** ~37 MB  
 **Inclut :** 
 - ✅ Cartes KPI synchronisées dans fenêtre détachée

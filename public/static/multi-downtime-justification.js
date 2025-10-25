@@ -158,6 +158,12 @@
           if (duration > 0) {
             this.addJustification(equipment, cause, duration);
             this.hideModal('durationInputModal');
+            
+            // 🐛 FIX v1.4.41: Forcer mise à jour après fermeture modal
+            setTimeout(() => {
+              this.updateJustificationsList();
+              console.log('🔄 [v1.4.41] Mise à jour forcée après ajout');
+            }, 100);
           } else {
             alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
           }
@@ -441,9 +447,10 @@
         duration: duration
       };
       
+      console.log('➕ [v1.4.41] AVANT push - Taille array:', this.justifications.length);
       this.justifications.push(justification);
-      
-      console.log('➕ Justification ajoutée:', justification);
+      console.log('➕ [v1.4.41] APRÈS push - Taille array:', this.justifications.length);
+      console.log('➕ [v1.4.41] Justification ajoutée:', justification);
       
       // Mettre à jour l'affichage
       this.updateJustificationsList();
@@ -513,7 +520,12 @@
      */
     updateJustificationsList() {
       const container = document.getElementById('justificationsList');
-      if (!container) return;
+      if (!container) {
+        console.error('❌ [v1.4.41] Conteneur justificationsList introuvable!');
+        return;
+      }
+      
+      console.log(`🔄 [v1.4.41] Mise à jour liste: ${this.justifications.length} justification(s)`);
       
       // Calculer le total (avec conversion explicite en nombres)
       const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
