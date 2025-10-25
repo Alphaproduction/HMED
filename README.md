@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.23-blue)
+![Version](https://img.shields.io/badge/version-1.4.25-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,9 +31,13 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.23 - Justifications 100% Opérationnelles ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.25 - Priority Alerts Fix ✅**
 
 ### 📦 Backup Téléchargement
+**Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
+**Taille :** ~35 MB  
+**Inclut :** Calcul dynamique temps d'arrêt Priority Alerts + toutes corrections précédentes
+
 **Version v1.4.23 (Correction Complète Justifications) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.23-justifications-fix.tar.gz  
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
@@ -470,6 +474,41 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.4.25 (25 Octobre 2025) - 🔧 **FIX CALCUL TEMPS D'ARRÊT PRIORITY ALERTS**
+- ✅ **Correction calcul temps d'arrêt dans "Alertes Prioritaires"**
+  - **Problème résolu** : Affichage valeurs incorrectes (ex: 240min au lieu du véritable temps d'arrêt)
+  - **Cause racine** : Fonction `updatePriorityAlerts()` utilisait taux de production hardcodé à 40 unités/min (2400/h)
+  - **Impact** : Calculs faux quand utilisateur configure objectif horaire différent (1080, 2400, etc.)
+  - **Solution** :
+    - Remplacement `const theoreticalRate = 40` par calcul dynamique
+    - Utilisation `this.getCurrentHourlyTarget()` pour récupérer objectif configuré
+    - Conversion objectif horaire en taux/minute : `theoreticalRate = hourlyTarget / 60`
+    - Logs debug ajoutés : affichage objectif horaire et taux/min pour chaque alerte
+  - **Résultat** : Temps d'arrêt maintenant calculé avec l'objectif horaire réel configuré par l'utilisateur ✅
+- 📊 **Cohérence complète des calculs**
+  - Priority Alerts utilise maintenant même système que tableau principal
+  - Synchronisation parfaite avec autres fonctions (TRS, TRG, graphiques)
+  - Objectif horaire configuré respecté partout dans l'application
+- 📚 **Fichiers modifiés**
+  - `public/static/app.js` (lignes 6543-6549)
+- ✅ **Version déployable**
+  - Backup créé : `tableau-production-v1.4.25-priority-alerts-fix.tar.gz`
+  - Commit git : `v1.4.25 - Fix calcul temps d'arrêt Priority Alerts avec objectif horaire dynamique`
+  - Prêt pour déploiement Cloudflare Pages projet `ch09`
+
+### Version 1.4.24 (25 Octobre 2025) - 🎬 **RÉACTIVATION VIDÉO INTRODUCTION**
+- ✅ **Vidéo d'introduction réactivée**
+  - **Problème résolu** : Vidéo d'introduction était désactivée (`display: none`)
+  - **Solution** : Réactivation du conteneur vidéo plein écran
+  - **Fonctionnalités** :
+    - Autoplay avec `muted` et `playsInline` pour compatibilité navigateurs
+    - Affichage plein écran avec fond noir
+    - Bouton fallback "▶️ Lancer la Vidéo" si autoplay échoue
+    - Fermeture automatique après lecture
+  - **Résultat** : Vidéo intro joue automatiquement au chargement ✅
+- 📚 **Fichier modifié**
+  - `src/index.tsx` (lignes 41-48)
 
 ### Version 1.4.4 (24 Octobre 2025) - 🐛 **FIX CRITIQUE GRAPHIQUE ARRÊTS**
 - ✅ **Bug graphique résolu**
