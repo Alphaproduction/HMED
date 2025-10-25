@@ -995,6 +995,85 @@ function buildDetachedWindow(popup) {
           height: 100% !important;
           max-height: 100%;
         }
+        
+        /* KPI Cards */
+        .kpi-cards-container {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 16px;
+          padding: 20px;
+          background: #1f2937;
+        }
+        .kpi-card {
+          padding: 20px;
+          border-radius: 16px;
+          box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+          transition: all 0.3s ease;
+          color: white;
+        }
+        .kpi-card:hover {
+          transform: scale(1.05);
+          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        .kpi-card-blue {
+          background: linear-gradient(to bottom right, #3b82f6, #2563eb);
+        }
+        .kpi-card-green {
+          background: linear-gradient(to bottom right, #10b981, #059669);
+        }
+        .kpi-card-orange {
+          background: linear-gradient(to bottom right, #f97316, #dc2626);
+        }
+        .kpi-card-purple {
+          background: linear-gradient(to bottom right, #a855f7, #7c3aed);
+        }
+        .kpi-card-content {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .kpi-card-label {
+          color: rgba(255, 255, 255, 0.9);
+          font-size: 12px;
+          font-weight: 500;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 8px;
+        }
+        .kpi-card-value {
+          font-size: 28px;
+          font-weight: bold;
+          margin: 8px 0;
+        }
+        .kpi-card-footer {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          color: rgba(255, 255, 255, 0.8);
+          font-size: 11px;
+          margin-top: 8px;
+        }
+        .kpi-card-icon {
+          background: rgba(255, 255, 255, 0.2);
+          padding: 16px;
+          border-radius: 12px;
+          backdrop-filter: blur(10px);
+        }
+        .kpi-card-icon i {
+          font-size: 24px;
+        }
+        
+        /* Responsive pour KPI Cards */
+        @media (max-width: 1200px) {
+          .kpi-cards-container {
+            grid-template-columns: repeat(2, 1fr);
+          }
+        }
+        @media (max-width: 768px) {
+          .kpi-cards-container {
+            grid-template-columns: 1fr;
+          }
+        }
       </style>
     </head>
     <body>
@@ -1024,6 +1103,73 @@ function buildDetachedWindow(popup) {
       <!-- Controls -->
       <div class="controls">
         <div class="controls-left" id="controls"></div>
+      </div>
+      
+      <!-- KPI Cards -->
+      <div class="kpi-cards-container">
+        <div class="kpi-card kpi-card-blue">
+          <div class="kpi-card-content">
+            <div>
+              <p class="kpi-card-label">Production Totale</p>
+              <p class="kpi-card-value" id="detachedTotalProduction">0</p>
+              <div class="kpi-card-footer">
+                <i class="fas fa-trending-up"></i>
+                <span>unités</span>
+              </div>
+            </div>
+            <div class="kpi-card-icon">
+              <i class="fas fa-boxes"></i>
+            </div>
+          </div>
+        </div>
+        
+        <div class="kpi-card kpi-card-green">
+          <div class="kpi-card-content">
+            <div>
+              <p class="kpi-card-label">Conformité</p>
+              <p class="kpi-card-value" id="detachedConformityRate">0.0%</p>
+              <div class="kpi-card-footer">
+                <i class="fas fa-check-circle"></i>
+                <span>qualité</span>
+              </div>
+            </div>
+            <div class="kpi-card-icon">
+              <i class="fas fa-shield-alt"></i>
+            </div>
+          </div>
+        </div>
+        
+        <div class="kpi-card kpi-card-orange">
+          <div class="kpi-card-content">
+            <div>
+              <p class="kpi-card-label">Temps d'Arrêt Total</p>
+              <p class="kpi-card-value" id="detachedTotalDowntime">0</p>
+              <div class="kpi-card-footer">
+                <i class="fas fa-pause-circle"></i>
+                <span>minutes d'arrêt</span>
+              </div>
+            </div>
+            <div class="kpi-card-icon">
+              <i class="fas fa-clock"></i>
+            </div>
+          </div>
+        </div>
+        
+        <div class="kpi-card kpi-card-purple">
+          <div class="kpi-card-content">
+            <div>
+              <p class="kpi-card-label">Efficacité</p>
+              <p class="kpi-card-value" id="detachedEfficiency">0.0%</p>
+              <div class="kpi-card-footer">
+                <i class="fas fa-rocket"></i>
+                <span>performance</span>
+              </div>
+            </div>
+            <div class="kpi-card-icon">
+              <i class="fas fa-tachometer-alt"></i>
+            </div>
+          </div>
+        </div>
       </div>
       
       <!-- Chart -->
@@ -1152,6 +1298,7 @@ function buildDetachedWindow(popup) {
           createControls(chartData);
           
           console.log('✅ [DÉTACHÉ] Graphique créé avec', chartData.labels.length, 'points');
+          updateKPIs(chartData);
         }
         
         // Créer les contrôles de visibilité
@@ -1189,6 +1336,47 @@ function buildDetachedWindow(popup) {
           });
           
           chart.update('none');
+          updateKPIs(newData);
+        }
+        
+        // Mettre à jour les KPIs
+        function updateKPIs(chartData) {
+          if (!chartData || !chartData.datasets || chartData.datasets.length === 0) return;
+          
+          // Dataset 0: Production Totale (bleu)
+          // Dataset 1: Conforme (vert)
+          // Dataset 3: Arrêts (orange)
+          // Dataset 4: TRS (violet) - utilisé pour l'efficacité
+          
+          const productionData = chartData.datasets[0]?.data || [];
+          const conformeData = chartData.datasets[1]?.data || [];
+          const arretsData = chartData.datasets[3]?.data || [];
+          const trsData = chartData.datasets[4]?.data || [];
+          
+          // Production Totale - dernier point du graphique
+          const totalProduction = productionData.length > 0 
+            ? productionData[productionData.length - 1] || 0 
+            : 0;
+          document.getElementById('detachedTotalProduction').textContent = Math.round(totalProduction);
+          
+          // Conformité - calculer le pourcentage (conforme / production * 100)
+          const totalConforme = conformeData.length > 0 
+            ? conformeData[conformeData.length - 1] || 0 
+            : 0;
+          const conformityRate = totalProduction > 0 
+            ? (totalConforme / totalProduction * 100) 
+            : 0;
+          document.getElementById('detachedConformityRate').textContent = conformityRate.toFixed(1) + '%';
+          
+          // Temps d'Arrêt Total - somme de toutes les valeurs d'arrêt
+          const totalDowntime = arretsData.reduce((sum, val) => sum + (val || 0), 0);
+          document.getElementById('detachedTotalDowntime').textContent = Math.round(totalDowntime);
+          
+          // Efficacité - dernier point TRS
+          const efficiency = trsData.length > 0 
+            ? trsData[trsData.length - 1] || 0 
+            : 0;
+          document.getElementById('detachedEfficiency').textContent = efficiency.toFixed(1) + '%';
         }
         
         // Basculer le mode plein écran de la fenêtre
