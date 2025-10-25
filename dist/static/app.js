@@ -4726,36 +4726,9 @@ class ProductionDashboard {
     }
   }
   
-  // 📄 FONCTION CORRIGÉE: Génération du rapport AIC
-  async generateAICReport() {
-    try {
-      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      console.log('📄 ✅ VERSION TOP3-JUSTIFICATIONS - Génération du rapport AIC...');
-      console.log('🔥 Si vous voyez ce message, la nouvelle version avec TOP 3 est chargée !');
-      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      
-      // Collecter toutes les données nécessaires (synchrone maintenant)
-      const reportData = this.collectReportData();
-      
-      // Vérifier si on a des données
-      if (!reportData || reportData.productionData.length === 0) {
-        this.showError('⚠️ Aucune donnée de production trouvée. Veuillez saisir des données dans le tableau.');
-        return;
-      }
-      
-      // Générer le contenu HTML du rapport
-      const reportHTML = this.generateReportHTML(reportData);
-      
-      // Afficher le modal avec le rapport
-      this.showReportModal(reportHTML);
-      
-      console.log('✅ Rapport AIC généré avec succès!');
-      
-    } catch (error) {
-      console.error('❌ Erreur lors de la génération du rapport:', error);
-      this.showError(`❌ Erreur lors de la génération du rapport AIC: ${error.message}`);
-    }
-  }
+  // 📄 NOTE: generateAICReport() est maintenant géré par le module aic-report.js
+  // Le module définit ProductionDashboard.prototype.generateAICReport avec le rapport complet (KPIs TRS/TRG/TRQ)
+  // Ne pas redéfinir cette fonction ici pour éviter de l'écraser
   
   // 📊 FONCTION CORRIGÉE: Collecter TOUTES les données directement du tableau
   collectReportData() {
