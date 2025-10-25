@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.12-blue)
+![Version](https://img.shields.io/badge/version-1.4.13-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -28,9 +28,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.12 - Justifications Persistantes ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.13 - Correction Chargement Justifications ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **PERSISTANCE JUSTIFICATIONS ARRÊTS**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **CORRECTION AWAIT CHARGEMENT JUSTIFICATIONS**
+**Problème résolu :** Arrêts continuent à clignoter orange malgré correction v1.4.12 (justifications non restaurées à temps)  
+**Cause racine :** `loadJustificationsFromDatabase()` fonction async non awaited, scan démarre avant fin du chargement  
+**Solution :** Ajout `await` sur chargement + suppression setTimeout(300ms) + scan après chargement complet  
+**Résultat :** ✅ Justifications chargées AVANT scan | Arrêts justifiés ne clignotent plus jamais | Timing garanti ✅  
+**Documentation :** Voir commit v1.4.13 pour détails techniques
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **PERSISTANCE JUSTIFICATIONS ARRÊTS**
 **Problème résolu :** Après réouverture, cases reclignotent orange malgré justifications enregistrées (justifications perdues)  
 **Cause racine :** Justifications stockées en mémoire (Map) uniquement, aucune colonne DB pour les sauvegarder  
 **Solution :** Table `downtime_justifications` + routes API POST/GET + auto-save DB + auto-load DB au démarrage  
