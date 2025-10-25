@@ -6540,10 +6540,13 @@ class ProductionDashboard {
         return; // Passer à la ligne suivante
       }
       
-      // Calculer temps d'arrêt
-      const theoreticalRate = 40; // 40 produits/min
+      // Calculer temps d'arrêt - v1.4.25: Utiliser l'objectif horaire dynamique
+      const hourlyTarget = this.getCurrentHourlyTarget();
+      const theoreticalRate = hourlyTarget / 60; // Convertir objectif horaire en unités/min
       const expectedProduction = 60 * theoreticalRate;
       const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
+      
+      console.log(`📊 [v1.4.25 updatePriorityAlerts] ${hour}h Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
       
       totalDowntime += downtime;
       
