@@ -1552,7 +1552,7 @@ class ProductionDashboard {
         }
         
         // Actualiser l'état global après chargement des données
-        setTimeout(() => {
+        setTimeout(async () => {
           // 🆕 CRITIQUE: Mettre à jour les KPIs après chargement des données
           if (typeof this.updateAllDisplays === 'function') {
             this.updateAllDisplays();
