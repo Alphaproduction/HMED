@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.43-blue)
+![Version](https://img.shields.io/badge/version-1.4.44-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -59,15 +59,27 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### 🔴 PROBLÈME CRITIQUE (25 Octobre 2025) **v1.4.43 - TABLE MANQUANTE EN PRODUCTION (ERREUR 500)**
+### ✅ PROBLÈME RÉSOLU (25 Octobre 2025) **v1.4.43 → v1.4.44**
 
-**⚠️ ACTION UTILISATEUR REQUISE : Créer manuellement la table `downtime_justifications` via Dashboard Cloudflare**
+#### v1.4.43 - TABLE MANQUANTE EN PRODUCTION ✅ **RÉSOLU**
+**Problème :** Erreur 500 lors de sauvegarde justifications - Table `downtime_justifications` manquante  
+**Solution :** Création manuelle de la table via Cloudflare Dashboard Console  
+**Statut :** ✅ Backend opérationnel
 
-**Problème identifié :**
-- ❌ Erreur 500 lors de la sauvegarde des justifications : `POST /api/downtime-justifications 500 (Internal Server Error)`
-- ❌ La table `downtime_justifications` **N'EXISTE PAS** sur la base de données de **PRODUCTION** (Cloudflare D1 distante)
-- ✅ La table existe en **LOCAL** mais pas en **REMOTE**
-- ❌ Impossible d'appliquer migrations avec Wrangler : **Erreur 7500** (permission denied)
+#### v1.4.44 - SYSTÈME DE JUSTIFICATIONS UNIFIÉ ✅ **DÉPLOYÉ**
+**Problème :** Liste modale ne s'affichait pas malgré corrections v1.4.42  
+**Cause :** Deux implémentations identiques en conflit :
+- ❌ `modules/multi-downtime.js` (Module ES6) - prenait le dessus
+- ✅ `multi-downtime-justification.js` (Standalone avec fix v1.4.42)
+
+**Solution Appliquée :**
+- ✅ Supprimé : `public/static/modules/multi-downtime.js` (renommé en .BACKUP)
+- ✅ Modifié : `main.js` - retiré imports et appels `initMultiDowntime()`
+- ✅ Conservation : `multi-downtime-justification.js` comme système unique
+
+**📋 Guide détaillé :** [`CORRECTION_v1.4.44_SYSTEME_UNIFIE.md`](./CORRECTION_v1.4.44_SYSTEME_UNIFIE.md)
+
+**Prochaine étape :** Tests utilisateur avec logs debug `[v1.4.42]` actifs
 
 **Cause racine :**
 ```bash
