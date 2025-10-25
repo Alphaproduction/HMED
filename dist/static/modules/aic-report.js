@@ -621,7 +621,7 @@ export const state = {
         </div>
 
         <!-- ⚠️ SECTION SÉCURITÉ EN PREMIER (PRIORITÉ ABSOLUE - DYNAMIQUE) -->
-        <div style="background: linear-gradient(135deg, ${unresolvedSecurity > 0 ? '#fee2e2 0%, #fecaca 100%' : '#d1fae5 0%, #a7f3d0 100%'}); 
+        <div class="report-section" style="background: linear-gradient(135deg, ${unresolvedSecurity > 0 ? '#fee2e2 0%, #fecaca 100%' : '#d1fae5 0%, #a7f3d0 100%'}); 
                     padding: 20px; 
                     border-radius: 12px; 
                     box-shadow: 0 4px 6px rgba(${unresolvedSecurity > 0 ? '220,38,38' : '16,185,129'},0.3); 
@@ -668,7 +668,7 @@ export const state = {
         </div>
 
         <!-- INFORMATIONS PRODUCTION -->
-        <div style="background: #f3f4f6; padding: 20px; border-radius: 12px; margin-bottom: 24px;">
+        <div class="report-section" style="background: #f3f4f6; padding: 20px; border-radius: 12px; margin-bottom: 24px;">
           <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
             <i class="fas fa-industry"></i> Informations Production
           </h2>
@@ -685,7 +685,7 @@ export const state = {
         </div>
 
         <!-- KPIs -->
-        <div style="margin-bottom: 24px;">
+        <div class="report-section" style="margin-bottom: 24px;">
           <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
             <i class="fas fa-chart-line"></i> Indicateurs de Performance
           </h2>
@@ -711,7 +711,7 @@ export const state = {
         </div>
 
         <!-- RÉSUMÉ PRODUCTION -->
-        <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
+        <div class="report-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
           <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
             <i class="fas fa-calculator"></i> Résumé Production
           </h2>
@@ -745,7 +745,7 @@ export const state = {
 
         ${top3Downtimes.length > 0 ? `
         <!-- 🔴 TOP 3 ARRÊTS LES PLUS IMPACTANTS -->
-        <div style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(220,38,38,0.3); margin-bottom: 24px; border: 3px solid #dc2626;">
+        <div class="report-section page-break-after" style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(220,38,38,0.3); margin-bottom: 24px; border: 3px solid #dc2626;">
           <h2 style="font-size: 22px; font-weight: bold; color: #991b1b; margin: 0 0 20px 0;">
             <i class="fas fa-exclamation-circle" style="color: #dc2626; animation: pulse 2s infinite;"></i> 
             Top 3 Arrêts les Plus Impactants
@@ -758,7 +758,7 @@ export const state = {
               const rankLabels = ['1ER', '2ÈME', '3ÈME'];
               
               return `
-              <div style="background: white; border-left: 6px solid ${rankColors[index]}; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+              <div class="top3-item" style="background: white; border-left: 6px solid ${rankColors[index]}; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                   <div style="display: flex; align-items: center; gap: 12px;">
                     <span style="font-size: 32px;">${rankIcons[index]}</span>
@@ -863,7 +863,7 @@ export const state = {
         ` : ''}
 
         <!-- GRAPHIQUE ÉVOLUTION PRODUCTION + TRS/TRG -->
-        <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
+        <div class="report-section page-break-before" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
           <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
             <i class="fas fa-chart-line"></i> Évolution Production + TRS/TRG
           </h2>
@@ -878,7 +878,7 @@ export const state = {
 
         ${window.showReworkInReport ? `
         <!-- SECTION REPRISE DÉTAILLÉE (DYNAMIQUE) -->
-        <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; border: 2px solid #f59e0b;">
+        <div class="report-section" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; border: 2px solid #f59e0b;">
           <h2 style="font-size: 20px; font-weight: bold; color: #92400e; margin: 0 0 16px 0;">
             <i class="fas fa-recycle"></i> Détail Reprise & Reconditionnement (Opérateur)
           </h2>
@@ -935,7 +935,7 @@ export const state = {
         ` : ''}
 
         ${justifiedDowntimes.length > 0 ? `
-        <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
+        <div class="report-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
           <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
             <i class="fas fa-pause-circle"></i> Arrêts Justifiés (${justifiedDowntimes.length})
           </h2>
@@ -976,7 +976,15 @@ export const state = {
   // ====================================================================
 
   ProductionDashboard.prototype.downloadReportPDF = function() {
-    console.log('📥 Génération PDF...');
+    console.log('📥 [v1.4.34] Génération PDF avec pagination améliorée...');
+    
+    // ✅ v1.4.34: Vérifier qu'il n'y a pas déjà une génération en cours
+    if (this._pdfGenerating) {
+      console.warn('⚠️ Génération PDF déjà en cours, veuillez patienter...');
+      return;
+    }
+    
+    this._pdfGenerating = true;
     
     const reportContent = this.generateReportContent();
     const element = document.createElement('div');
@@ -984,27 +992,102 @@ export const state = {
     element.style.padding = '20px';
     element.style.backgroundColor = 'white';
     
+    // ✅ v1.4.34: Ajouter les styles CSS pour pagination
+    element.style.cssText = `
+      padding: 20px;
+      background-color: white;
+      font-family: Arial, sans-serif;
+    `;
+    
+    // ✅ v1.4.34: Ajouter classes CSS pour contrôle sauts de page
+    const style = document.createElement('style');
+    style.textContent = `
+      /* Éviter coupures au milieu des sections */
+      .report-section {
+        page-break-inside: avoid;
+        margin-bottom: 20px;
+      }
+      
+      /* Forcer saut de page après sections volumineuses */
+      .page-break-after {
+        page-break-after: always;
+      }
+      
+      /* Éviter orphelins et veuves */
+      p, div {
+        orphans: 3;
+        widows: 3;
+      }
+      
+      /* Grouper les éléments Top 3 */
+      .top3-item {
+        page-break-inside: avoid;
+        margin-bottom: 16px;
+      }
+      
+      /* Graphique sur sa propre page si nécessaire */
+      #reportProductionChart {
+        page-break-before: auto;
+        page-break-after: auto;
+        page-break-inside: avoid;
+      }
+    `;
+    element.appendChild(style);
+    
     if (typeof html2pdf === 'undefined') {
       console.error('❌ html2pdf non chargé');
-      alert('Erreur: html2pdf non disponible');
+      alert('Erreur: html2pdf non disponible. Veuillez recharger la page.');
+      this._pdfGenerating = false;
       return;
     }
     
+    // ✅ v1.4.34: Configuration optimisée pour pagination
     const opt = {
       margin: [10, 10, 10, 10],
       filename: `Rapport_AIC_${this.currentDate.replace(/-/g, '')}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, logging: false },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      image: { 
+        type: 'jpeg', 
+        quality: 0.95 // Légèrement réduit pour meilleure compatibilité
+      },
+      html2canvas: { 
+        scale: 2, 
+        useCORS: true, 
+        logging: false,
+        letterRendering: true,
+        allowTaint: false,
+        removeContainer: true
+      },
+      jsPDF: { 
+        unit: 'mm', 
+        format: 'a4', 
+        orientation: 'portrait',
+        compress: true // ✅ Compression pour fichier plus léger
+      },
+      pagebreak: { 
+        mode: ['avoid-all', 'css', 'legacy'], // ✅ Modes multiples pour compatibilité
+        before: '.page-break-before',
+        after: '.page-break-after',
+        avoid: ['img', '.report-section', '.top3-item'] // Éviter coupures
+      }
     };
     
-    html2pdf().set(opt).from(element).save().then(() => {
-      console.log('✅ PDF téléchargé');
-      alert('✅ PDF téléchargé avec succès !');
-    }).catch(error => {
-      console.error('❌ Erreur PDF:', error);
-      alert('❌ Erreur génération PDF');
-    });
+    console.log('📄 Génération PDF en cours...');
+    
+    // ✅ v1.4.34: Générer PDF avec gestion d'erreur robuste
+    html2pdf()
+      .set(opt)
+      .from(element)
+      .save()
+      .then(() => {
+        console.log('✅ [v1.4.34] PDF téléchargé avec succès');
+        alert('✅ PDF téléchargé avec succès !');
+        this._pdfGenerating = false;
+      })
+      .catch(error => {
+        console.error('❌ Erreur génération PDF:', error);
+        alert('❌ Erreur lors de la génération du PDF. Veuillez réessayer.');
+        this._pdfGenerating = false;
+      });
   };
 
   // ====================================================================
@@ -1362,4 +1445,6 @@ export const aicReportAPI = {
   init: initAICReport,
   state: state,
   version: '2.0'
+};
+version: '2.0'
 };
