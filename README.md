@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.8-blue)
+![Version](https://img.shields.io/badge/version-1.4.9-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -28,9 +28,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.8 - Graphique Arrêts Corrigé ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.9 - Échelle Dynamique Y1 ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **GRAPHIQUE ARRÊTS SYNCHRONISÉ**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **ÉCHELLE DYNAMIQUE Y1 (TEMPS D'ARRÊT)**
+**Problème résolu :** L'axe Y1 (temps d'arrêt) avait un maximum fixe de 60 minutes, pas d'alignement visuel avec l'objectif horaire  
+**Cause racine :** Module `production-chart.js` avait `scales.y1.max: 60` codé en dur dans `updateChartData()`  
+**Solution :** Échelle dynamique calculée avec formule `max_y1 = 60 × (max_production / objectif_horaire)` pour aligner 60 min avec l'objectif  
+**Résultat :** ✅ 60 minutes visuellement alignées avec ligne objectif | Échelle adaptative selon objectif (1000/1080/2400) | Console logs debug  
+**Documentation :** Voir commit v1.4.9 pour détails techniques
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **GRAPHIQUE ARRÊTS SYNCHRONISÉ**
 **Problème résolu :** Graphique "Évolution Production + TRS/TRG" n'affichait pas les arrêts correctement  
 **Cause racine :** Module `production-chart.js` utilisait `CONFIG.THEORETICAL_RATE: 40` codé en dur au lieu de l'objectif horaire dynamique  
 **Solution :** Utilisation de `window.dashboard.getCurrentHourlyTarget()` dans `calculateDowntime()` du module graphique  
