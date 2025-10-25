@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.40-blue)
+![Version](https://img.shields.io/badge/version-1.4.41-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,8 +31,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://67877e00.ch09.pages.dev ⚡ **VERSION 1.4.40 - Justifications Persistence Fix 🚀 DÉPLOYÉ ✅**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.40 - Test Local**
+**Déploiement Direct :** https://a63f0a30.ch09.pages.dev ⚡ **VERSION 1.4.41 - Justifications Persistence + Modal Fix 🚀 DÉPLOYÉ ✅**  
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.41 - Test Local**
 
 ### 📦 Backup Téléchargement
 
@@ -58,6 +58,51 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Version v1.4.23 (Correction Complète Justifications) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.23-justifications-fix.tar.gz  
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
+
+### 🐛 CORRECTION (25 Octobre 2025) **v1.4.41 - AFFICHAGE JUSTIFICATIONS DANS MODAL**
+**Problème résolu :** Modal multi-justifications affichait toujours "Aucune justification ajoutée" même après avoir ajouté une cause
+
+**Symptômes :**
+- ✅ Cause d'arrêt sélectionnée et durée saisie
+- ✅ Modal de durée fermé avec succès
+- ❌ La liste reste vide avec "Aucune justification ajoutée"
+- ❌ Aucun affichage des justifications ajoutées
+
+**Cause racine :**
+```javascript
+// Le problème était un timing
+confirmDurationBtn.addEventListener('click', () => {
+  this.addJustification(equipment, cause, duration);
+  this.hideModal('durationInputModal');  // Fermeture immédiate
+  // updateJustificationsList() appelé dans addJustification
+  // MAIS le DOM n'est pas encore prêt après hideModal()
+});
+```
+
+**Solution appliquée :**
+```javascript
+// ✅ CORRECTIF v1.4.41 - Attendre fermeture modal
+if (duration > 0) {
+  this.addJustification(equipment, cause, duration);
+  this.hideModal('durationInputModal');
+  
+  // Forcer mise à jour après 100ms (DOM prêt)
+  setTimeout(() => {
+    this.updateJustificationsList();
+    console.log('🔄 [v1.4.41] Mise à jour forcée après ajout');
+  }, 100);
+}
+```
+
+**Impact de la correction :**
+- ✅ Les justifications apparaissent immédiatement dans la liste
+- ✅ Affichage correct du nombre de justifications
+- ✅ Mise à jour visuelle immédiate
+- ✅ Logs debug pour diagnostic futur
+
+**Résultat :** ✅ Modal affiche toutes les justifications ajoutées | Mise à jour temps réel | Expérience utilisateur fluide ✅
+
+---
 
 ### 🐛 CORRECTION CRITIQUE (25 Octobre 2025) **v1.4.40 - PERSISTENCE JUSTIFICATIONS APRÈS ACTUALISATION**
 **Problème résolu :** Les justifications d'arrêts ne persistaient pas après actualisation de la page en mode navigation privée
