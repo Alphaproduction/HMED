@@ -2893,24 +2893,26 @@ class ProductionDashboard {
   // ✅ NOUVEAU v1.4.12: Sauvegarder les justifications dans la base de données
   async saveJustificationToDatabase(justification) {
     try {
-      console.log('💾 [v1.4.22] Sauvegarde justification en DB...', justification);
+      console.log('💾 [v1.4.40] Sauvegarde justification en DB...', justification);
       
-      // Récupérer toutes les justifications pour cette heure/équipe depuis la Map
-      const downtimeKey = `${justification.hour}_${justification.team}`;
-      const storedJustification = this.justifiedDowntimes.get(downtimeKey);
-      
-      console.log('🔍 [v1.4.22] Clé:', downtimeKey, 'Données Map:', storedJustification, 'Taille Map:', this.justifiedDowntimes.size);
+      // 🐛 FIX v1.4.40: Utiliser DIRECTEMENT le paramètre justification au lieu de la Map
+      // Le bug était que le code ignorait le paramètre et allait chercher dans la Map vide
       
       // Préparer les données pour l'API (format compatible avec justifications multiples)
-      const justifications = storedJustification ? [{
-        category: storedJustification.equipmentKey || '',
-        reason: storedJustification.cause || '',
-        duration: storedJustification.downtime || 0,
-        priority: storedJustification.urgencyLevel || 'medium',
+      const justifications = [{
+        category: justification.equipmentKey || justification.category || '',
+        reason: justification.cause || '',
+        duration: justification.downtime || 0,
+        priority: justification.urgencyLevel || 'medium',
         status: 'justified'
-      }] : [];
+      }];
       
-      console.log('📦 [v1.4.22] Payload à envoyer:', { date: this.currentDate, hour: justification.hour, team: justification.team, justifications });
+      console.log('📦 [v1.4.40] Payload à envoyer:', { 
+        date: this.currentDate, 
+        hour: justification.hour, 
+        team: justification.team, 
+        justifications 
+      });
       
       const response = await fetch('/api/downtime-justifications', {
         method: 'POST',
