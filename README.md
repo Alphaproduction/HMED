@@ -31,8 +31,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://a845ba15.ch09.pages.dev ⚡ **VERSION 1.4.36 - Format Minutes Corrigé ✅**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.37 - KPI Cards dans Graphique Détaché 🚀** (NON DÉPLOYÉ)
+**Déploiement Direct :** https://39d92928.ch09.pages.dev ⚡ **VERSION 1.4.37 - KPI Cards dans Graphique Détaché 🚀 DÉPLOYÉ ✅**  
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.37 - Test Local**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -261,7 +261,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - **Fonction `updateKPIs(chartData)`** : Calcule et met à jour les 4 indicateurs depuis les datasets du graphique
 - **Synchronisation temps réel** : Appelée depuis `updateChartData()` et `initChart()` pour sync via BroadcastChannel
 **Résultat :** ✅ KPI cards visuellement identiques à la page d'accueil | Mise à jour automatique temps réel | Design cohérent  
-**Statut :** ⚠️ Testé localement uniquement - NON DÉPLOYÉ (comme demandé par l'utilisateur)  
+**Statut :** ✅ **DÉPLOYÉ EN PRODUCTION** - https://39d92928.ch09.pages.dev  
 **Documentation :** Voir commit fe76fd2 pour détails techniques complets
 
 ### 🔧 Correction Précédente (25 Octobre 2025) ✅ **FIX DATE MISMATCH - PERSISTANCE JUSTIFICATIONS**
