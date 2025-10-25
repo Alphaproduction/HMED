@@ -2,14 +2,14 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.19-blue)
+![Version](https://img.shields.io/badge/version-1.4.20-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
 ![CSS](https://img.shields.io/badge/CSS-TailwindCSS_v3-38bdf8)
 ![DB](https://img.shields.io/badge/DB_Status-✅_Operational-brightgreen)
 ![DataSync](https://img.shields.io/badge/Data_Sync-✅_Fixed-success)
-![Persistence](https://img.shields.io/badge/Justifications-✅_DB_Persistence-success)
+![Persistence](https://img.shields.io/badge/Justifications-⚠️_Manual_Recreate-orange)
 ![EmergencySave](https://img.shields.io/badge/Emergency_Save-✅_Fixed-success)
 
 ---
@@ -30,9 +30,34 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.19 - FIX Persistance Justifications DB ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.20 - ANALYSE Justifications Perdues - Re-création Requise ⚠️**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX PERSISTANCE JUSTIFICATIONS DB - APPEL MANQUANT**
+### 🔍 Dernière Analyse (25 Octobre 2025) ⚠️ **JUSTIFICATIONS JAMAIS SAUVEGARDÉES AVANT v1.4.19 - RE-CRÉATION REQUISE**
+**Problème signalé :** "LES ENREGISTREMENT DE JUSTIF NE SONT PAS TROUVER" - L'utilisateur constate que seule 1 justification est trouvée au lieu de toutes  
+**Analyse base de données :** Seulement 2 enregistrements trouvés dans D1 (1 pour 2025-10-25, 1 obsolète pour 2024-10-25)  
+**Cause racine identifiée :** **AVANT v1.4.19**, la fonction `saveJustificationToDatabase()` existait mais **N'ÉTAIT JAMAIS APPELÉE** par le frontend  
+  - Les justifications étaient créées uniquement en mémoire (Map `justifiedDowntimes`)  
+  - À chaque rechargement de page → **PERTE TOTALE** des justifications  
+  - Aucune persistance en localStorage ni en base de données D1  
+  - Les utilisateurs pensaient avoir justifié mais rien n'était sauvegardé  
+**Impact historique :**  
+  - ❌ **TOUTES les justifications créées avant v1.4.19 sont DÉFINITIVEMENT PERDUES**  
+  - ❌ Elles n'ont jamais été sauvegardées (ni en DB, ni en localStorage, ni en KV)  
+  - ✅ Seules les justifications créées **APRÈS v1.4.19** sont persistées correctement  
+**Actions requises utilisateur :**  
+  1. **RE-CRÉER TOUTES les justifications d'arrêts** manuellement  
+  2. Utiliser le bouton "Justifier l'arrêt" comme d'habitude  
+  3. ✅ **Maintenant, elles seront automatiquement sauvegardées en DB** (fix v1.4.19 actif)  
+  4. Tester la persistance : créer justification → rafraîchir page (F5) → justification doit rester visible  
+**Correctifs appliqués v1.4.20 :**  
+  - 🧹 Nettoyage DB : suppression enregistrement obsolète (2024-10-25)  
+  - ✅ Confirmation fix v1.4.19 : `saveJustificationToDatabase()` maintenant appelée correctement  
+  - ✅ Base propre avec seulement données valides 2025  
+**Résultat :** ✅ Système de persistance opérationnel | ⚠️ Historique perdu | 📝 Re-création manuelle nécessaire  
+**Documentation complète :** Voir `RAPPORT_JUSTIFICATIONS_v1.4.20.md` pour analyse technique détaillée  
+**Test validation :** Créer justification → F5 → justification reste affichée ✅
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **FIX PERSISTANCE JUSTIFICATIONS DB - APPEL MANQUANT**
 **Problème résolu :** "LES JUSTIF SONT PERDU ENCOR" - Justifications perdues après refresh malgré fix v1.4.17/18 (logs: "1 justifications chargées" au lieu de toutes)  
 **Cause racine :** La fonction `dashboard.saveJustificationToDatabase()` existait mais n'était JAMAIS appelée après création d'une justification  
   - Ligne 2892 `app.js`: fonction `saveJustificationToDatabase()` correctement implémentée  
