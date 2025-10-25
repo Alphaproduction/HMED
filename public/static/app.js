@@ -4970,21 +4970,13 @@ class ProductionDashboard {
       const compliant = parseInt(compliantInput?.value || 0);
       const rejected = produced - compliant;
       const comment = commentInput?.value || '';
-      // Calcul direct du temps d'arrêt
-      const productionMinutes = Math.max(0, produced / 40); // Minutes de production réelle (40 prod/min)
-      const downtime = Math.max(0, Math.round(60 - productionMinutes)); // Temps d'arrêt estimé
       
-      // Détecter si c'est une pause (heures standards)
-      // ✅ v1.4.29: Support des deux formats HH:00 et HHh-HHh
-      let hourNum;
-      if (hour.includes(':')) {
-        // Ancien format "10:00-11:00"
-        hourNum = parseInt(hour.split(':')[0]);
-      } else {
-        // Nouveau format "10h-11h"
-        hourNum = parseInt(hour.split('h')[0]);
-      }
-      const isBreakTime = hourNum === 12 || hourNum === 10 || hourNum === 15 || hourNum === 17;
+      // ✅ v1.4.33: CORRECTION BUG TOP 3 - Utiliser calculateDowntime() source de vérité
+      // (au lieu du calcul simplifié hardcodé à 40 prod/min et 60 min)
+      const downtime = this.calculateDowntime(produced, hour);
+      
+      // ✅ v1.4.33: Utiliser isBreakTime() centralisé au lieu de code dupliqué
+      const isBreakTime = this.isBreakTime(hour);
       
       // Calculs directs sans appel de fonction
       // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
