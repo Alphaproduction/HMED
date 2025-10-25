@@ -400,9 +400,22 @@ export const state = {
   // ====================================================================
 
   /**
+   * ✅ FONCTION D'ATTACHEMENT DES MÉTHODES PROTOTYPE
+   * Cette fonction attache toutes les méthodes au ProductionDashboard.prototype
+   * Elle doit être appelée APRÈS que ProductionDashboard soit disponible
+   */
+  function attachPrototypeMethods() {
+    if (!window.ProductionDashboard) {
+      console.error('❌ [attachPrototypeMethods] ProductionDashboard non disponible');
+      return false;
+    }
+    
+    console.log('📎 [attachPrototypeMethods] Attachement des 9 méthodes au prototype...');
+
+  /**
    * Récupérer toutes les données de production pour le rapport
    */
-  ProductionDashboard.prototype.getProductionDataForReport = function() {
+  window.window.ProductionDashboard.prototype.getProductionDataForReport = function() {
     const data = [];
     const table = document.getElementById('productionTableBody');
     
@@ -466,7 +479,7 @@ export const state = {
   /**
    * Calculer les KPIs pour le rapport
    */
-  ProductionDashboard.prototype.calculateReportKPIs = function(productionData) {
+  window.ProductionDashboard.prototype.calculateReportKPIs = function(productionData) {
     let totalProduced = 0;
     let totalCompliant = 0;
     let totalRejects = 0;
@@ -541,7 +554,7 @@ export const state = {
   /**
    * Générer le contenu HTML du rapport AIC
    */
-  ProductionDashboard.prototype.generateReportContent = function() {
+  window.ProductionDashboard.prototype.generateReportContent = function() {
     // 🔍 Utiliser collectReportData() pour obtenir downtimes avec justifications
     const reportData = this.collectReportData();
     console.log('📊 [generateReportContent] Données rapport collectées:', reportData.downtimes.length, 'arrêts');
@@ -975,7 +988,7 @@ export const state = {
   // PARTIE 7: TÉLÉCHARGER PDF
   // ====================================================================
 
-  ProductionDashboard.prototype.downloadReportPDF = function() {
+  window.ProductionDashboard.prototype.downloadReportPDF = function() {
     console.log('📥 [v1.4.34] Génération PDF avec pagination améliorée...');
     
     // ✅ v1.4.34: Vérifier qu'il n'y a pas déjà une génération en cours
@@ -1094,7 +1107,7 @@ export const state = {
   // PARTIE 8: EMAIL
   // ====================================================================
 
-  ProductionDashboard.prototype.emailReport = function() {
+  window.ProductionDashboard.prototype.emailReport = function() {
     console.log('📧 Envoi email...');
     
     const productionData = this.getProductionDataForReport();
@@ -1181,7 +1194,7 @@ Ce rapport a été généré automatiquement.
   // PARTIE 9: IMPRESSION
   // ====================================================================
 
-  ProductionDashboard.prototype.printReport = function() {
+  window.ProductionDashboard.prototype.printReport = function() {
     console.log('🖨️ Impression...');
     
     const reportContent = this.generateReportContent();
@@ -1225,7 +1238,7 @@ Ce rapport a été généré automatiquement.
   /**
    * 📊 Générer le graphique d'évolution dans le rapport AIC
    */
-  ProductionDashboard.prototype.generateReportChart = function() {
+  window.ProductionDashboard.prototype.generateReportChart = function() {
     console.log('📊 [v1.4.32] Copie graphique principal vers rapport AIC...');
     
     const canvas = document.getElementById('reportProductionChart');
@@ -1369,7 +1382,7 @@ Ce rapport a été généré automatiquement.
   };
   
   // ✅ v1.4.32: Fallback si graphique principal non disponible
-  ProductionDashboard.prototype.generateReportChartFallback = function() {
+  window.ProductionDashboard.prototype.generateReportChartFallback = function() {
     console.warn('⚠️ [v1.4.32] Fallback: génération graphique depuis données tableau');
     
     const canvas = document.getElementById('reportProductionChart');
@@ -1385,7 +1398,7 @@ Ce rapport a été généré automatiquement.
     ctx.fillText('Veuillez recharger la page', canvas.width / 2, canvas.height / 2 + 30);
   };
 
-  ProductionDashboard.prototype.generateAICReport = function() {
+  window.ProductionDashboard.prototype.generateAICReport = function() {
     console.log('📊 Génération rapport AIC dynamique...');
     
     const reportContent = this.generateReportContent();
@@ -1409,6 +1422,10 @@ Ce rapport a été généré automatiquement.
     
     console.log('✅ Rapport dynamique affiché');
   };
+  
+  console.log('✅ [attachPrototypeMethods] Toutes les méthodes attachées avec succès');
+  return true;
+}
 
 // ====================================================================
 // FONCTION D'INITIALISATION
@@ -1416,6 +1433,49 @@ Ce rapport a été généré automatiquement.
 
 export function initAICReport() {
   console.log('✅ Module AIC Report Dynamique ES6 initialisé');
+  
+  // ✅ CRITIQUE: Attendre que ProductionDashboard soit disponible
+  if (!window.ProductionDashboard) {
+    console.error('❌ ProductionDashboard non disponible - Retry dans 500ms');
+    setTimeout(initAICReport, 500);
+    return;
+  }
+  
+  console.log('✅ ProductionDashboard disponible - Attachement des méthodes prototype...');
+  
+  // ✅ SOLUTION: Appeler attachPrototypeMethods() pour attacher toutes les méthodes
+  const attached = attachPrototypeMethods();
+  
+  if (!attached) {
+    console.error('❌ Échec de l\'attachement des méthodes prototype');
+    return;
+  }
+  
+  // Vérifier que toutes les méthodes sont bien attachées
+  console.log('📎 Vérification des méthodes AIC...');
+  const methods = [
+    'getProductionDataForReport',
+    'calculateReportKPIs',
+    'generateReportContent',
+    'downloadReportPDF',
+    'emailReport',
+    'printReport',
+    'generateReportChart',
+    'generateReportChartFallback',
+    'generateAICReport'
+  ];
+  
+  let allAttached = true;
+  methods.forEach(method => {
+    const exists = typeof window.ProductionDashboard.prototype[method] === 'function';
+    console.log(`  - ${method}: ${exists ? '✅' : '❌ MANQUANT'}`);
+    if (!exists) allAttached = false;
+  });
+  
+  if (!allAttached) {
+    console.error('❌ Certaines méthodes AIC ne sont pas attachées!');
+    return;
+  }
   
   // Exposer globalement pour backward compatibility
   window.showReworkInReport = state.showReworkInReport;
@@ -1445,6 +1505,4 @@ export const aicReportAPI = {
   init: initAICReport,
   state: state,
   version: '2.0'
-};
-version: '2.0'
 };
