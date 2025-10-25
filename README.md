@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.27-blue)
+![Version](https://img.shields.io/badge/version-1.4.28-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -31,7 +31,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.27 - Horaires Corrigés ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.28 - Format Heures 15h-16h ✅**
 
 ### 📦 Backup Téléchargement
 **Version v1.4.25 (Fix Priority Alerts Downtime Calculation) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.25-priority-alerts-fix.tar.gz  
@@ -474,6 +474,32 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.4.28 (25 Octobre 2025) - 🎨 **NOUVEAU FORMAT HEURES: 15h-16h**
+- ✅ **Changement format affichage heures**
+  - **Avant** : Format `15:00-16:00` (12 caractères)
+  - **Après** : Format `15h-16h` (8 caractères) ✅
+  - **Style** : Français naturel et compact
+  - **Impact** : Tous les afficheurs (tableau, graphiques, alertes, exports)
+- ✅ **Avantages**
+  - Plus compact (-4 caractères par cellule)
+  - Meilleure lisibilité rapide
+  - Cohérence avec sélecteur équipe "(13h-20h)"
+  - Style français familier
+- ✅ **Rétrocompatibilité pauses**
+  - Fonction `isBreakTime()` détecte `10:00` ET `10h-11h`
+  - Support anciennes données DB avec format `:00`
+- 📊 **Impact application**
+  - Génération heures : `05h-06h`, `13h-14h`, etc.
+  - Justifications : Clé format `15h-16h_1`
+  - Base de données : Nouvelles lignes avec format `15h-16h`
+  - Anciennes données : Restent en base (non affichées)
+- 📚 **Fichiers modifiés**
+  - `public/static/app.js` : generateAllHours(), createDefaultHourlyData(), isBreakTime()
+- ⚠️ **Migration**
+  - ❌ Non requise (création automatique)
+  - Anciennes données format `:00` restent en DB
+  - Optionnel : Script SQL conversion si nécessaire
 
 ### Version 1.4.27 (25 Octobre 2025) - 🔧 **CORRECTION ÉQUIPE 2 + ÉLARGISSEMENT COLONNE**
 - ✅ **CORRECTION CRITIQUE: Équipe 2 commence à 13h**
