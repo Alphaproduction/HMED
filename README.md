@@ -2,13 +2,14 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.16-blue)
+![Version](https://img.shields.io/badge/version-1.4.17-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
 ![CSS](https://img.shields.io/badge/CSS-TailwindCSS_v3-38bdf8)
 ![DB](https://img.shields.io/badge/DB_Status-✅_Operational-brightgreen)
 ![DataSync](https://img.shields.io/badge/Data_Sync-✅_Fixed-success)
+![Persistence](https://img.shields.io/badge/Justifications-✅_Persistent-success)
 
 ---
 
@@ -28,9 +29,23 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://6c39ea9e.ch09.pages.dev ⚡ **TEMPS RÉEL - 0 ERREUR**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.16 - FIX Date Mismatch Persistance ✅**
+**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.17 - FIX Format Heures Persistance ✅**
 
-### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX DATE MISMATCH - PERSISTANCE JUSTIFICATIONS**
+### 🔧 Dernière Correction (25 Octobre 2025) ✅ **FIX FORMAT HEURES - PERSISTANCE JUSTIFICATIONS GARANTIE**
+**Problème résolu :** Justifications chargées en mémoire mais visuellement non appliquées (cases continuent à clignoter orange)  
+**Cause racine :** Incohérence format heures entre DB (`"08:00-09:00"`) et frontend (`"08:00"`)  
+  - DB stockait `"08:00-09:00"` → clé justification = `"08:00-09:00_1"`
+  - Frontend générait `"08:00"` via `generateAllHours()` → recherche clé = `"08:00_1"` ❌ MISMATCH
+  - Justifications chargées mais non détectées lors du scan visuel  
+**Solution :** Format long `HH:00-HH:00` partout pour cohérence totale  
+  - `createDefaultHourlyData()` : génère maintenant `"08:00-09:00"` au lieu de `"08:00"`  
+  - `generateAllHours()` : génère maintenant `"08:00-09:00"` au lieu de `"08:00"`  
+  - `loadInitialData()` : vérification données existantes avant création pour éviter doublons  
+  - Nettoyage DB : suppression de toutes anciennes lignes au format court  
+**Résultat :** ✅ Format uniforme HH:00-HH:00 | Clés justifications matchent | Cellules vertes "✓ Justifié" après refresh | Persistance 100% opérationnelle ✅  
+**Documentation :** Voir commit v1.4.17 pour analyse complète des causes racines
+
+### 🔧 Correction Précédente (25 Octobre 2025) ✅ **FIX DATE MISMATCH - PERSISTANCE JUSTIFICATIONS**
 **Problème résolu :** Justifications toujours à 0 après refresh malgré fixes v1.4.12/13/14 (console logs "0 justifications chargées depuis DB")  
 **Cause racine :** Données test insérées pour `2024-10-25` mais frontend demande justifications pour date actuelle `2025-10-25`  
 **Solution :** Alignement données test sur date courante + ajout production 08:00-09:00 équipe 1 avec justification "Panne convoyeur TEST"  

@@ -1459,8 +1459,17 @@ class ProductionDashboard {
       // 🧹 Nettoyer le cache ancien d'abord
       this.cleanLocalCache();
       
-      // Créer les données par défaut si nécessaire
-      await this.createDefaultHourlyData();
+      // ✅ v1.4.17: Vérifier si des données existent AVANT de créer les lignes par défaut
+      const checkResponse = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      const checkResult = await checkResponse.json();
+      
+      if (!checkResult.data || checkResult.data.length === 0) {
+        console.log('📝 Aucune donnée existante, création des entrées par défaut...');
+        // Créer les données par défaut SEULEMENT si aucune donnée n'existe
+        await this.createDefaultHourlyData();
+      } else {
+        console.log(`✅ ${checkResult.data.length} lignes existantes trouvées, création ignorée`);
+      }
       
       // Charger les données de production
       await this.loadProductionData();
@@ -1480,18 +1489,21 @@ class ProductionDashboard {
     // Créer des entrées vides pour toutes les heures de production si elles n'existent pas
     const hours = [];
     
+    // ✅ CORRECTION v1.4.17: Format HH:00-HH:00 pour cohérence avec l'affichage
     // Équipe 1: 06:00 - 12:00 (7 heures)
     for (let h = 6; h <= 12; h++) {
+      const nextHour = (h + 1) % 24;
       hours.push({
-        hour: String(h).padStart(2, '0') + ':00',
+        hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
         team: 1
       });
     }
     
     // Équipe 2: 13:00 - 20:00 (8 heures)  
     for (let h = 13; h <= 20; h++) {
+      const nextHour = (h + 1) % 24;
       hours.push({
-        hour: String(h).padStart(2, '0') + ':00',
+        hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
         team: 2
       });
     }
@@ -1661,11 +1673,13 @@ class ProductionDashboard {
   generateAllHours() {
     const hours = [];
     
+    // ✅ v1.4.17: Format HH:00-HH:00 pour cohérence avec la DB et les justifications
     if (this.currentTeam === 'all' || this.currentTeam === '1') {
       // Équipe 1: 06:00 - 13:00 (inclut la période 12h-13h)
       for (let h = 6; h <= 13; h++) {
+        const nextHour = (h + 1) % 24;
         hours.push({
-          hour: String(h).padStart(2, '0') + ':00',
+          hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
           team: 1
         });
       }
@@ -1674,8 +1688,9 @@ class ProductionDashboard {
     if (this.currentTeam === 'all' || this.currentTeam === '2') {
       // Équipe 2: 14:00 - 21:00 (17:00 = pause comme 10:00)
       for (let h = 14; h <= 21; h++) {
+        const nextHour = (h + 1) % 24;
         hours.push({
-          hour: String(h).padStart(2, '0') + ':00',
+          hour: `${String(h).padStart(2, '0')}:00-${String(nextHour).padStart(2, '0')}:00`,
           team: 2
         });
       }
