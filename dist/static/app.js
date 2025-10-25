@@ -2891,11 +2891,13 @@ class ProductionDashboard {
   // ✅ NOUVEAU v1.4.12: Sauvegarder les justifications dans la base de données
   async saveJustificationToDatabase(justification) {
     try {
-      console.log('💾 [v1.4.12] Sauvegarde justification en DB...', justification);
+      console.log('💾 [v1.4.21] Sauvegarde justification en DB...', justification);
       
       // Récupérer toutes les justifications pour cette heure/équipe depuis la Map
       const downtimeKey = `${justification.hour}_${justification.team}`;
       const storedJustification = this.justifiedDowntimes.get(downtimeKey);
+      
+      console.log('🔍 [v1.4.21] Clé:', downtimeKey, 'Données Map:', storedJustification, 'Taille Map:', this.justifiedDowntimes.size);
       
       // Préparer les données pour l'API (format compatible avec justifications multiples)
       const justifications = storedJustification ? [{
@@ -2905,6 +2907,8 @@ class ProductionDashboard {
         priority: storedJustification.urgencyLevel || 'medium',
         status: 'justified'
       }] : [];
+      
+      console.log('📦 [v1.4.21] Payload à envoyer:', { date: this.currentDate, hour: justification.hour, team: justification.team, justifications });
       
       const response = await fetch('/api/downtime-justifications', {
         method: 'POST',
@@ -2920,9 +2924,11 @@ class ProductionDashboard {
       });
       
       if (response.ok) {
-        console.log('✅ [v1.4.12] Justification sauvegardée en DB');
+        const result = await response.json();
+        console.log('✅ [v1.4.21] Justification sauvegardée en DB:', result);
       } else {
-        console.error('❌ Erreur sauvegarde justification DB:', await response.text());
+        const errorText = await response.text();
+        console.error('❌ [v1.4.21] Erreur sauvegarde justification DB:', response.status, errorText);
       }
       
     } catch (error) {

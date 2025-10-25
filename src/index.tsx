@@ -1444,6 +1444,7 @@ app.post('/api/downtime-justifications', async (c) => {
     }
     
     const { date, hour, team, justifications } = await c.req.json()
+    console.log('📥 [v1.4.21] Backend reçoit POST:', { date, hour, team, justifications });
     
     // Supprimer les anciennes justifications pour cette heure/équipe
     await DB.prepare(`
@@ -1453,6 +1454,7 @@ app.post('/api/downtime-justifications', async (c) => {
     
     // Insérer les nouvelles justifications
     if (justifications && justifications.length > 0) {
+      console.log('💾 [v1.4.21] Insertion de', justifications.length, 'justification(s)');
       for (const just of justifications) {
         await DB.prepare(`
           INSERT INTO downtime_justifications 
@@ -1471,6 +1473,7 @@ app.post('/api/downtime-justifications', async (c) => {
       }
     }
     
+    console.log('✅ [v1.4.21] Backend: justifications sauvegardées en DB');
     return c.json({ success: true })
   } catch (error) {
     console.error('Error saving justifications:', error)

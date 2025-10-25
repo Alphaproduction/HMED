@@ -436,6 +436,22 @@ function saveToSystem() {
     window.dashboard.justifiedDowntimes.set(downtimeKey, downtimeData);
     console.log('✅ Arrêt marqué comme justifié:', downtimeKey);
     
+    // ✅ v1.4.21: CRITIQUE - Sauvegarder immédiatement en DB avec TOUTES les données
+    if (typeof window.dashboard.saveJustificationToDatabase === 'function') {
+      // Attendre un instant pour que la Map soit mise à jour
+      setTimeout(() => {
+        window.dashboard.saveJustificationToDatabase({
+          date: window.dashboard.currentDate,
+          hour: state.currentDowntimeData.hour,
+          team: state.currentDowntimeData.team
+        }).then(() => {
+          console.log('✅ [v1.4.21] Justification persistée en DB');
+        }).catch(err => {
+          console.error('❌ [v1.4.21] Erreur persistance DB:', err);
+        });
+      }, 100); // Délai de 100ms pour s'assurer que la Map est à jour
+    }
+    
     if (CONFIG.DEBUG) {
       console.log('🔍 Vérification:');
       console.log('  - Map.has():', window.dashboard.justifiedDowntimes.has(downtimeKey));
