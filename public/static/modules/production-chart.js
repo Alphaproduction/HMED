@@ -349,12 +349,18 @@ createCanvas() {
     // Cette fonction est appelée uniquement pour les heures AVEC saisie
     // Pour les heures SANS saisie, on retourne directement 0 dans loadDataFromTable()
     
+    // ✅ CORRECTION CRITIQUE: Utiliser l'objectif horaire dynamique au lieu de CONFIG.THEORETICAL_RATE fixe
+    const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
+    const theoreticalRate = currentTarget / 60; // Taux par minute DYNAMIQUE
+    
     const isPauseHour = (hour === '10:00' || hour === '17:00');
     const productionMinutes = isPauseHour ? 30 : 60;
-    const expectedProduction = productionMinutes * CONFIG.THEORETICAL_RATE;
+    const expectedProduction = productionMinutes * theoreticalRate;
     
     // Calculer le temps d'arrêt basé sur la production réelle
-    const downtime = Math.max(0, (expectedProduction - produced) / CONFIG.THEORETICAL_RATE);
+    const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
+    
+    console.log(`📊 [calculateDowntime] ${hour}: Produit=${produced}, Attendu=${expectedProduction.toFixed(0)}, Arrêt=${downtime.toFixed(1)}min (objectif=${currentTarget}/h)`);
     
     return downtime;
   }
