@@ -416,6 +416,18 @@ export const state = {
         <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
           <div>
             <label style="font-size: 12px; color: #1e40af; font-weight: 600; display: block; margin-bottom: 6px;">
+              <i class="fas fa-user" style="color: #3b82f6;"></i> Nom de l'Opérateur
+            </label>
+            <input type="text" 
+                   class="improvement-input" 
+                   data-field-id="${fieldId}"
+                   data-field="operatorName"
+                   placeholder="Votre nom et prénom..."
+                   style="width: 100%; padding: 10px; border: 2px solid #3b82f6; border-radius: 6px; background: white; font-size: 13px; color: #374151; font-family: inherit;" />
+          </div>
+          
+          <div>
+            <label style="font-size: 12px; color: #1e40af; font-weight: 600; display: block; margin-bottom: 6px;">
               <i class="fas fa-exclamation-circle" style="color: #ef4444;"></i> Problème Constaté
             </label>
             <textarea 
@@ -491,6 +503,7 @@ export const state = {
    */
   window.saveImprovementData = function(fieldId, field, value) {
     let improvementData = window.continuousImprovementData.get(fieldId) || {
+      operatorName: '',
       problem: '',
       impact: '',
       solution: '',
@@ -1047,7 +1060,7 @@ export const state = {
                     border: 2px solid #3b82f6;">
           <h2 style="font-size: 22px; font-weight: bold; color: #1e40af; margin: 0 0 16px 0;">
             <i class="fas fa-lightbulb" style="color: #3b82f6;"></i> 
-            Amélioration Continue (Optionnel)
+            Amélioration Continue
           </h2>
           
           <div style="background: white; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
