@@ -844,8 +844,8 @@ app.get('/', (c) => {
             </div>
             
             {/* Canvas */}
-            <div class="flex-1 p-6 bg-gray-900">
-              <div class="h-full relative">
+            <div class="flex-1 p-6 bg-gray-900 min-h-0">
+              <div class="h-full relative min-h-[600px]">
                 <canvas id="productionChartFullscreen" class="w-full h-full"></canvas>
               </div>
             </div>

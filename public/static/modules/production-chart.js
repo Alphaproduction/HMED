@@ -697,8 +697,27 @@ function openFullscreen() {
             }
           });
           
-          // Forcer la mise à jour avec animation pour s'assurer que le rendu est effectué
+          // ✅ CORRECTION v1.4.11: Forcer le resize du graphique pour adaptation écran
+          // Appliquer d'abord la correction Y1 dynamique
+          const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
+          const producedData = fullscreenChart.data.datasets[0].data;
+          const maxProduction = Math.max(...producedData, currentTarget) * 1.1;
+          const downtimeScale = (maxProduction / currentTarget) * 60;
+          fullscreenChart.options.scales.y1.max = Math.ceil(downtimeScale / 10) * 10;
+          
+          console.log(`📊 [Fullscreen - Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, Y1Max=${fullscreenChart.options.scales.y1.max}`);
+          
+          // Forcer la mise à jour avec resize
+          fullscreenChart.resize();
           fullscreenChart.update('active');
+          
+          // Second resize après un court délai pour garantir adaptation
+          setTimeout(() => {
+            if (fullscreenChart) {
+              fullscreenChart.resize();
+              console.log('✅ Graphique fullscreen resize forcé - dimensions finales');
+            }
+          }, 100);
           
           console.log('✅ Données copiées et graphique mis à jour:', fullscreenChart.data.labels.length, 'points');
           console.log('📊 Chart fullscreen datasets:', fullscreenChart.data.datasets.map(d => d.data.length));
