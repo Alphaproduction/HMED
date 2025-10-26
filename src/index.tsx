@@ -1228,7 +1228,8 @@ app.get('/', (c) => {
         {/* CRITIQUE: Charger multi-downtime AVANT app.js pour que window.MultiDowntimeJustification existe */}
         <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
         {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
-        <script src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
+        {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
+        <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
         {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}

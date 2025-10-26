@@ -992,8 +992,9 @@ class ProductionDashboard {
       const row = document.querySelector(`tr[data-id="${rowId}"]`) || 
                   document.querySelector(`tr[data-hour][data-team]`);
       
+      // 🚨 v2.3.13: Convertir id en nombre pour validation zValidator
       let payload = {
-        id: rowId,
+        id: typeof rowId === 'string' ? parseInt(rowId, 10) : rowId,
         field: field,
         value: value,
         timestamp: Date.now(),
@@ -3013,10 +3014,11 @@ class ProductionDashboard {
       // 🐛 FIX v1.4.40: Utiliser DIRECTEMENT le paramètre justification au lieu de la Map
       // Le bug était que le code ignorait le paramètre et allait chercher dans la Map vide
       
+      // 🚨 v2.3.13: FIX - Utiliser les bons noms de propriétés (equipmentName, cause)
       // Préparer les données pour l'API (format compatible avec justifications multiples)
       const justifications = [{
-        category: justification.equipmentKey || justification.category || '',
-        reason: justification.cause || '',
+        category: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
+        reason: justification.cause || justification.reason || 'Non spécifié',
         duration: justification.downtime || 0,
         priority: justification.urgencyLevel || 'medium',
         status: 'justified'
