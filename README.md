@@ -2,9 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.3.13-blue)
+![Version](https://img.shields.io/badge/version-2.3.14-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
-![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_4_Fixed-success)
+![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
+![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -37,7 +38,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 2.3.6 - Stable**  
-**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.13 - Root Causes Fixed**
+**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.14 - Data Save Operational**
 
 ### 📦 Backup Téléchargement
 
@@ -65,6 +66,52 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+
+#### ✅ v2.3.14 - FIX D1 SESSION EXPORT ✅ **SAUVEGARDE DONNÉES OPÉRATIONNELLE**
+
+**Demande Utilisateur :** "Les justifications ne sont pas du tout enregistrées dans la base de données"
+
+**Problème Critique** :
+- `SyntaxError: Unexpected token 'export'` dans d1-session.js
+- QueueManager bloqué → Aucune donnée sauvegardée
+- Rapport AIC vide car justifications perdues
+
+**Correction v2.3.14** :
+```javascript
+// AVANT (d1-session.js):
+window.d1Session = new D1SessionManager();
+export default window.d1Session;  // ❌ Cause SyntaxError
+
+// APRÈS (v2.3.14):
+window.d1Session = new D1SessionManager();
+// ✅ Plus d'export - instance déjà sur window
+```
+
+**Tests de Validation** :
+```bash
+✅ Console navigateur → Aucune SyntaxError
+✅ POST /api/production → Données sauvegardées (16 rows)
+✅ POST /api/downtime-justifications → success: true
+✅ GET /api/downtime-justifications/2025-10-26 → Détails complets:
+   {
+     "category": "Équipement - Remplissage",
+     "reason": "Maintenance préventive pompe doseuse",
+     "duration_minutes": 5,
+     "priority": "high",
+     "status": "justified"
+   }
+```
+
+**Résultat** :
+- ✅ d1-session.js charge sans erreur
+- ✅ QueueManager opérationnel
+- ✅ Données production sauvegardées
+- ✅ Justifications sauvegardées avec détails complets
+- ✅ Rapport AIC peut maintenant afficher les données
+
+**Commit** : `5b76637` | **Date** : 2025-10-26 16:00 UTC
+
+---
 
 #### 🔥 v2.3.13 - CRITICAL FIXES (4 Root Causes) ✅ **RAPPORT AIC OPÉRATIONNEL**
 

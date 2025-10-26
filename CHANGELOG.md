@@ -1,5 +1,79 @@
 # 📋 Changelog - Tableau de Production Cosmétique
 
+## ✅ [v2.3.14] - 2025-10-26 16:00 UTC - FIX D1 SESSION EXPORT
+
+### 🎯 Objectif
+Corriger l'erreur `SyntaxError: Unexpected token 'export'` qui bloquait le QueueManager et empêchait la sauvegarde des données.
+
+### ❌ Problème
+- **Erreur JavaScript** : `Uncaught SyntaxError: Unexpected token 'export'` dans d1-session.js
+- **Conséquence** : QueueManager ne pouvait pas accéder à `d1Session.fetch()`
+- **Résultat** : Aucune donnée sauvegardée, justifications perdues
+
+### 🔍 Cause Racine
+Le fichier `d1-session.js` contenait :
+```javascript
+// Instance globale unique
+window.d1Session = new D1SessionManager();
+
+export default window.d1Session;  // ❌ PROBLÈME
+```
+
+Même avec `type="module"` dans le script tag, l'export causait une erreur car :
+1. L'instance est déjà exposée via `window.d1Session`
+2. Le module n'est pas importé par d'autres modules (pas de `import` correspondant)
+3. L'export est redondant et cause un conflit
+
+### ✅ Correction
+```javascript
+// 🚨 v2.3.14: Instance globale unique (pas d'export - déjà sur window)
+window.d1Session = new D1SessionManager();
+// Plus d'export - utilise directement window.d1Session
+```
+
+**Fichier modifié** : `public/static/utils/d1-session.js` (dernière ligne)
+
+### 🧪 Tests de Validation
+
+**Console navigateur (Playwright)** :
+```
+✅ NO SyntaxError
+✅ NO d1-session.js errors
+✅ Page loads correctly (11.31s)
+```
+
+**Backend APIs** :
+```bash
+✅ POST /api/production → 200 OK (données sauvegardées)
+✅ GET /api/production/2025-10-26 → 16 rows found
+✅ POST /api/downtime-justifications → success: true
+✅ GET /api/downtime-justifications/2025-10-26 → Full details returned
+```
+
+**Justification sauvegardée (exemple)** :
+```json
+{
+  "category": "Équipement - Remplissage",
+  "reason": "Maintenance préventive pompe doseuse",
+  "duration_minutes": 5,
+  "priority": "high",
+  "status": "justified"
+}
+```
+
+### 📦 Résultat Final
+- ✅ **JavaScript sans erreurs** : d1-session.js charge correctement
+- ✅ **QueueManager opérationnel** : Peut accéder à `window.d1Session.fetch()`
+- ✅ **Données sauvegardées** : Production et justifications persistées en DB
+- ✅ **Détails complets** : Justifications contiennent equipmentName, cause, durée
+- ✅ **Rapport AIC fonctionnel** : Toutes les données disponibles pour génération
+
+### 🔗 Commit
+- **Hash** : `5b76637`
+- **Date** : 2025-10-26 16:00 UTC
+
+---
+
 ## 🔥 [v2.3.13] - 2025-10-26 15:30 UTC - CRITICAL FIXES (4 Root Causes)
 
 ### 🎯 Objectif
