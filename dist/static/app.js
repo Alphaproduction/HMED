@@ -1768,6 +1768,8 @@ class ProductionDashboard {
     
     // 🎨 v2.3.0: Styles simplifiés sans agressivité
     const overtimeInputStyle = isBreakTime ? 'style="background-color: #fef3c7;"' : '';
+    const overtimeTdStyle = ''; // v2.3.0: Supprimé (plus de styles agressifs)
+    const overtimeBadge = ''; // v2.3.0: Supprimé (remplacé par performanceBadgeHTML)
     
     row.innerHTML = `
       <td class="modern-hour-cell">${performanceBadgeHTML}${dynamicHourCell}</td>
