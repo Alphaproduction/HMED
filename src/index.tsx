@@ -1193,6 +1193,20 @@ app.get('/', (c) => {
         <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
         {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
+        {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
+        <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
+        <script>{`
+          // Exposer les fonctions globally après chargement du module
+          import('./static/modules/performance-indicator.js').then(module => {
+            window.analyzePerformance = module.analyzePerformance;
+            window.PERFORMANCE_LEVELS = module.PERFORMANCE_LEVELS;
+            window.performanceIndicatorLoaded = true;
+            console.log('✅ [v2.3.0] Performance Indicator chargé et disponible globalement');
+          }).catch(err => {
+            console.error('❌ Erreur chargement performance-indicator:', err);
+            window.performanceIndicatorLoaded = false;
+          });
+        `}</script>
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
         {/* 🚀 PHASE 2 v2.1.0: app.js est maintenant un module ES6 avec imports */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>

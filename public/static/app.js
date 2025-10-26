@@ -1732,45 +1732,51 @@ class ProductionDashboard {
     const isBreakTime = this.isBreakTime(data.hour);
     const downtime = this.calculateDowntime(data.quantity_produced || 0, data.hour);
     
-    // 🆕 Détection heures supplémentaires pour coloration de TOUTE LA LIGNE
-    const isOvertimeHour = data.hour.startsWith('05h-') || data.hour.startsWith('20h-');
-    console.log(`🔍🔍🔍 [app-v2-overtime.js VERSION FINALE] Création ligne ${data.hour} → isOvertimeHour=${isOvertimeHour}`);
+    // 🚀 v2.3.0: Nouveau système intelligent de performance (remplace isOvertimeHour)
+    const performanceAnalysis = window.performanceIndicatorLoaded ? 
+      window.analyzePerformance({
+        quantityProduced: data.quantity_produced || 0,
+        theoreticalTarget: this.getCurrentHourlyTarget(),
+        isBreakTime: isBreakTime,
+        hour: data.hour
+      }) : null;
+    
+    console.log(`📊 [v2.3.0] Création ligne ${data.hour} →`, performanceAnalysis ? `${performanceAnalysis.level.label} (${performanceAnalysis.performancePercent}%)` : 'Performance indicator non chargé');
     
     // 🚦 NOUVEAU: Calcul du statut temporel avec conformité pour case horaire dynamique
     const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
     const dynamicHourCell = this.generateDynamicHourCell(data.hour, timeStatus, isBreakTime);
     
-    // Calcul de performance pour couleur de ligne
+    // Calcul de performance pour compatibilité (ancienne logique)
     const performance = this.calculatePerformance(data.quantity_produced || 0);
     const performanceClass = this.getPerformanceClass(performance, isBreakTime);
     const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
     const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
     
-    // Appliquer classe de performance à la ligne + classe heures supplémentaires
-    row.className = performanceClass;
-    if (isOvertimeHour) {
-      row.className += ' row-overtime overtime-ultra-visible';
-      // 🔥🔥🔥 BORDURE ROUGE ULTRA-ÉPAISSE IMPOSSIBLE À MANQUER
-      row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important;';
+    // 🚀 v2.3.0: Appliquer styles intelligents basés sur performance réelle
+    if (performanceAnalysis) {
+      row.className = performanceClass + ' ' + performanceAnalysis.rowStyles.className;
+      row.style.cssText = performanceAnalysis.rowStyles.cssText;
+    } else {
+      // Fallback vers ancien système
+      row.className = performanceClass;
     }
     
-    // 🔥 STYLES SUPPRIMÉS - Heures supplémentaires sans bordures ni styles agressifs
-    const overtimeTdStyle = '';
-    const overtimeInputStyle = isBreakTime ? 'style="background-color: #fef3c7;"' : '';
-    const overtimeBadge = '';
-    const overtimeTeamBadgeStyle = '';
+    // 🎨 v2.3.0: Badge de performance dynamique
+    const performanceBadgeHTML = performanceAnalysis ? performanceAnalysis.badge : '';
     const overtimeTeamText = `Éq. ${data.team_number}`;
     
+    // 🎨 v2.3.0: Styles simplifiés sans agressivité
+    const overtimeInputStyle = isBreakTime ? 'style="background-color: #fef3c7;"' : '';
+    
     row.innerHTML = `
-      <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
-      <td ${overtimeTdStyle}>
-        ${overtimeBadge}
-        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}" ${overtimeTeamBadgeStyle}>
+      <td class="modern-hour-cell">${performanceBadgeHTML}${dynamicHourCell}</td>
+      <td>
+        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
           ${overtimeTeamText}
         </span>
       </td>
-      <td ${overtimeTdStyle}>
-        ${overtimeBadge}
+      <td>
         <input type="number" 
                value="${data.quantity_produced || 0}" 
                min="0" 
@@ -3024,11 +3030,8 @@ class ProductionDashboard {
     let statusText = '';
     let conformityInfo = '';
     
-    // 🆕 Détection des heures supplémentaires (05h-06h et 20h-21h)
-    const isOvertimeHour = hour.startsWith('05h-') || hour.startsWith('20h-');
-    if (isOvertimeHour) {
-      hourClass += ' hour-overtime';
-    }
+    // 🚀 v2.3.0: Système de performance intelligent (remplace isOvertimeHour)
+    // Pas de classe "overtime" hardcodée, la performance est gérée par analyzePerformance()
     
     if (isBreakTime) {
       hourClass += ' hour-break';
@@ -3149,58 +3152,47 @@ class ProductionDashboard {
     
     // 🔥 CRITIQUE: Vérifier si c'est une heure supplémentaire AVANT de changer la classe
     const hour = row.dataset.hour;
-    const isOvertimeHour = hour.startsWith('05h-') || hour.startsWith('20h-');
+    // 🚀 v2.3.0: Recalculer performance avec nouveau système intelligent
+    const quantityProduced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+    const isBreakTime = this.isBreakTime(hour);
     
-    // Changer la classe de performance de la ligne + PRÉSERVER row-overtime
-    row.className = performanceClass;
-    if (isOvertimeHour) {
-      row.className += ' row-overtime';
-    }
+    const performanceAnalysis = window.performanceIndicatorLoaded ? 
+      window.analyzePerformance({
+        quantityProduced: quantityProduced,
+        theoreticalTarget: this.getCurrentHourlyTarget(),
+        isBreakTime: isBreakTime,
+        hour: hour
+      }) : null;
     
-    // Mettre à jour le badge de performance
-    const existingBadge = row.querySelector('.performance-badge, .performance-indicator');
-    if (existingBadge) {
-      existingBadge.outerHTML = performanceBadge;
-    }
+    console.log(`📊 [v2.3.0] Update performance ligne ${hour} →`, performanceAnalysis ? `${performanceAnalysis.level.label} (${performanceAnalysis.performancePercent}%)` : 'Fallback vers ancien système');
     
-    // 🔥🔥🔥 RÉAPPLIQUER STYLES ULTRA-VISIBLES pour heures supplémentaires (PRIORITÉ ABSOLUE)
-    if (isOvertimeHour) {
-      console.log(`🔴 RÉAPPLICATION STYLES ULTRA-VISIBLES H.SUP après update performance: ${hour}`);
+    // Appliquer classe de performance + styles intelligents
+    if (performanceAnalysis) {
+      row.className = performanceClass + ' ' + performanceAnalysis.rowStyles.className;
+      row.style.cssText = performanceAnalysis.rowStyles.cssText;
       
-      // Bordure rouge ultra-épaisse + fond rose
-      row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important; animation: overtimeBlink 3s infinite !important;';
-      
-      // Appliquer badge "⚠️ H.SUP." dans CHAQUE cellule TD
-      const allTds = row.querySelectorAll('td');
-      allTds.forEach((td, index) => {
-        td.style.cssText = 'border: 3px solid #dc2626 !important; background: #fef2f2 !important; font-weight: 700 !important; font-size: 115% !important;';
-        
-        // Ajouter badge "⚠️ H.SUP." si pas déjà présent
-        if (index > 0 && !td.querySelector('.overtime-badge')) {
-          const badge = document.createElement('div');
-          badge.className = 'overtime-badge';
-          badge.style.cssText = 'display: inline-block; background: #dc2626; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-left: 4px;';
-          badge.textContent = '⚠️ H.SUP.';
-          td.insertBefore(badge, td.firstChild);
-        }
+      // Mettre à jour les badges de performance
+      const existingBadges = row.querySelectorAll('.performance-badge');
+      existingBadges.forEach(badge => {
+        badge.outerHTML = performanceAnalysis.badge;
       });
+    } else {
+      // Fallback vers ancien système
+      row.className = performanceClass;
       
-      // Inputs avec bordure rouge épaisse
-      const allInputs = row.querySelectorAll('input');
-      allInputs.forEach(input => {
-        input.style.cssText = 'border: 4px solid #dc2626 !important; background-color: #fee2e2 !important; font-weight: 700 !important; font-size: 115% !important;';
-      });
-      
-      // Badge équipe avec style rouge vif + texte modifié
-      const teamBadge = row.querySelector('.modern-team-badge');
-      if (teamBadge) {
-        teamBadge.style.cssText = 'border: 3px solid #dc2626 !important; background: #fecaca !important; font-weight: 700 !important; animation: pulse 2s infinite !important;';
-        const teamNum = teamBadge.textContent.match(/\d+/)?.[0] || '?';
-        teamBadge.textContent = `⚠️ Éq. ${teamNum} [H.SUP.]`;
+      // Mettre à jour le badge de performance
+      const existingBadge = row.querySelector('.performance-badge, .performance-indicator');
+      if (existingBadge) {
+        existingBadge.outerHTML = performanceBadge;
       }
-      
-      console.log(`   ✅ Styles ULTRA-VISIBLES H.SUP réappliqués avec succès`);
     }
+    
+    // 🚀 v2.3.0: Plus de styles H.SUP agressifs - le système intelligent gère tout
+    // Les anciens styles "border: 10px solid #dc2626" sont supprimés
+    
+    // 🗑️ v2.3.0: Code H.SUP agressif supprimé (DEPRECATED)
+    // L'ancien système isOvertimeHour avec bordures rouges 10px est remplacé
+    // par le système intelligent de performance-indicator.js
     
     // ✅✅✅ CORRECTION RADICALE: Mise à jour temps d'arrêt via updateRowCalculations
     // NE PAS mettre à jour directement ici - déléguer à la fonction principale
