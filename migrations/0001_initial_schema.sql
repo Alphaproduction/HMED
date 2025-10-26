@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS production_data (
   quantity_compliant INTEGER DEFAULT 0,
   quantity_rejected INTEGER GENERATED ALWAYS AS (quantity_produced - quantity_compliant) VIRTUAL,
   downtime_minutes REAL DEFAULT 0,
+  downtime_justified INTEGER DEFAULT 0, -- 0 = non justifié, 1 = justifié
+  fabrication_order TEXT DEFAULT '',
+  batch_number TEXT DEFAULT '',
+  rework_quantity INTEGER DEFAULT 0, -- Quantité à retravailler
   operator_comment TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP

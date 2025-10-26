@@ -1,11 +1,11 @@
 -- Ajout de la colonne downtime_justified pour la persistence des justifications
 -- 0 = non justifié, 1 = justifié
+-- 
+-- NOTE: SQLite n'a pas de ADD COLUMN IF NOT EXISTS
+-- Si la migration échoue avec "duplicate column", c'est que la colonne existe déjà
 
-ALTER TABLE production_data ADD COLUMN downtime_justified INTEGER DEFAULT 0;
+-- Cette migration est intentionnellement vide car les colonnes
+-- ont déjà été créées dans 0001_initial_schema.sql
+-- Nous gardons ce fichier pour compatibilité avec l'historique des migrations
 
--- Ajouter fabrication_order et batch_number s'ils n'existent pas déjà
-ALTER TABLE production_data ADD COLUMN fabrication_order TEXT DEFAULT '';
-ALTER TABLE production_data ADD COLUMN batch_number TEXT DEFAULT '';
-
--- Créer un index pour optimiser les requêtes sur downtime_justified
 CREATE INDEX IF NOT EXISTS idx_downtime_justified ON production_data(downtime_justified);

@@ -1,12 +1,12 @@
 -- Migration: Ajouter colonne rework_quantity (quantité reprise)
 -- Date: 2025-10-20
 -- Description: Permet de suivre les quantités à retravailler/reprendre
+-- 
+-- NOTE: SQLite n'a pas de ADD COLUMN IF NOT EXISTS
+-- Cette migration est idempotente via CREATE INDEX IF NOT EXISTS uniquement
 
--- Ajouter colonne rework_quantity à la table production_data
-ALTER TABLE production_data ADD COLUMN rework_quantity INTEGER DEFAULT 0;
-
--- Créer index pour performances
+-- Créer index pour performances (idempotent)
 CREATE INDEX IF NOT EXISTS idx_production_rework ON production_data(rework_quantity);
 
--- Commentaire: Cette colonne optionnelle permet à l'opérateur de déclarer
--- les quantités nécessitant une reprise/retouche, affectant le TRQ
+-- Commentaire: La colonne rework_quantity doit être créée dans 0001_initial_schema.sql
+-- pour éviter les erreurs de colonnes dupliquées lors des réapplications

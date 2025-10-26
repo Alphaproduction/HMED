@@ -1231,6 +1231,106 @@ app.get('/', (c) => {
 // Route graphique détaché (fenêtre popup)
 // API Routes
 
+// 🛡️ v2.3.2: Endpoint d'initialisation automatique D1
+// Crée les tables si elles n'existent pas (résout "no such table" errors)
+app.post('/api/db-init', async (c) => {
+  try {
+    const { DB } = c.env
+    
+    if (!DB) {
+      return c.json({ success: false, error: 'DB binding not available' }, 503)
+    }
+    
+    // Créer toutes les tables avec IF NOT EXISTS
+    const initSQL = `
+      CREATE TABLE IF NOT EXISTS team_config (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        team_number INTEGER NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      
+      CREATE TABLE IF NOT EXISTS break_config (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        break_time TEXT NOT NULL,
+        duration_minutes INTEGER NOT NULL DEFAULT 30,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      
+      CREATE TABLE IF NOT EXISTS production_data (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        production_date DATE NOT NULL,
+        hour TEXT NOT NULL,
+        team_number INTEGER NOT NULL,
+        quantity_produced INTEGER DEFAULT 0,
+        quantity_compliant INTEGER DEFAULT 0,
+        quantity_rejected INTEGER GENERATED ALWAYS AS (quantity_produced - quantity_compliant) VIRTUAL,
+        downtime_minutes REAL DEFAULT 0,
+        downtime_justified INTEGER DEFAULT 0,
+        fabrication_order TEXT DEFAULT '',
+        batch_number TEXT DEFAULT '',
+        rework_quantity INTEGER DEFAULT 0,
+        operator_comment TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      
+      CREATE TABLE IF NOT EXISTS system_config (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        config_key TEXT UNIQUE NOT NULL,
+        config_value TEXT NOT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      
+      CREATE TABLE IF NOT EXISTS downtime_justifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        production_data_id INTEGER NOT NULL,
+        category TEXT NOT NULL,
+        cause TEXT NOT NULL,
+        downtime_minutes REAL NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      
+      CREATE INDEX IF NOT EXISTS idx_production_date_hour ON production_data(production_date, hour);
+      CREATE INDEX IF NOT EXISTS idx_production_team ON production_data(team_number);
+      CREATE INDEX IF NOT EXISTS idx_downtime_justified ON production_data(downtime_justified);
+      CREATE INDEX IF NOT EXISTS idx_production_rework ON production_data(rework_quantity);
+    `;
+    
+    // Exécuter toutes les créations de tables
+    const statements = initSQL.split(';').filter(s => s.trim());
+    for (const statement of statements) {
+      if (statement.trim()) {
+        await DB.prepare(statement).run();
+      }
+    }
+    
+    // Insérer données initiales si nécessaires
+    await DB.batch([
+      DB.prepare(`INSERT OR IGNORE INTO team_config (team_number, start_time, end_time) VALUES (1, '06:00', '13:00')`),
+      DB.prepare(`INSERT OR IGNORE INTO team_config (team_number, start_time, end_time) VALUES (2, '13:00', '21:00')`),
+      DB.prepare(`INSERT OR IGNORE INTO break_config (break_time, duration_minutes) VALUES ('10:00', 30)`),
+      DB.prepare(`INSERT OR IGNORE INTO break_config (break_time, duration_minutes) VALUES ('17:30', 30)`),
+      DB.prepare(`INSERT OR IGNORE INTO system_config (config_key, config_value) VALUES ('theoretical_rate', '40')`),
+      DB.prepare(`INSERT OR IGNORE INTO system_config (config_key, config_value) VALUES ('company_name', 'Production Cosmétique')`),
+      DB.prepare(`INSERT OR IGNORE INTO system_config (config_key, config_value) VALUES ('timezone', 'Europe/Paris')`)
+    ]);
+    
+    return c.json({ 
+      success: true, 
+      message: 'Database initialized successfully',
+      tables: ['team_config', 'break_config', 'production_data', 'system_config', 'downtime_justifications']
+    })
+  } catch (error) {
+    console.error('❌ DB Init Error:', error)
+    return c.json({ 
+      success: false, 
+      error: error.message 
+    }, 500)
+  }
+})
+
 // Créer une entrée de production si elle n'existe pas
 app.post('/api/production/ensure', async (c) => {
   try {
