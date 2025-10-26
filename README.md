@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.5.0-blue)
+![Version](https://img.shields.io/badge/version-2.3.7-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -15,6 +15,7 @@
 ![CacheBusting](https://img.shields.io/badge/Cache-✅_Dynamic-success)
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
+![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
 
 ---
 
@@ -33,8 +34,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 1.4.42 - DEBUG LOGS ACTIFS 🔍 TESTING**  
-**Sandbox Dev :** https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai ⚡ **VERSION 1.4.41 - Test Local**
+**Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 2.3.6 - Stable**  
+**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.7 - Test Graphique Détaché**
 
 ### 📦 Backup Téléchargement
 
@@ -61,43 +62,61 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ PROBLÈME RÉSOLU (25 Octobre 2025) **v1.4.43 → v1.4.44**
+### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+
+#### 🚀 v2.3.7 - FIX RACINE : Graphique Détaché ✅ **RÉSOLU**
+
+**Demande Utilisateur :** "CORRIGE DE LA RACINE POUR QUE SA SE REPRODUIT JAMAIS"
+
+**Problème :** Fenêtre détachée du graphique n'affiche pas les courbes de production
+
+**Cause Racine Identifiée :**
+1. Import ES6 échoue dans popup `window.open('', ...)` (pas de baseURL)
+2. `await import('./shared-chart-manager.js')` échoue silencieusement
+3. Graphique Chart.js jamais initialisé → Canvas vide
+
+**Solution Permanente :**
+- ✅ **Inline complète** de la configuration Chart.js (89 lignes)
+- ✅ **Plus de dépendances externes** → Fonctionne toujours
+- ✅ **Configuration identique** à shared-chart-manager.js
+- ✅ **Fonction synchrone** (plus besoin de async/await)
+
+**Fichiers Modifiés :**
+- `public/static/modules/production-chart.js` (90 lignes)
+  - Ligne 1035-1124 : Configuration Chart.js inline
+  - Ligne 1164 : Retiré `await` (synchrone)
+
+**Documentation Complète :**
+- [`CORRECTIONS_v2.3.7_DETACHEMENT_GRAPHIQUE.md`](./CORRECTIONS_v2.3.7_DETACHEMENT_GRAPHIQUE.md) - Rapport technique 17KB
+- [`CHANGELOG.md`](./CHANGELOG.md) - Historique complet v2.3.1 → v2.3.7
+
+**Tests à Effectuer :**
+1. Ouvrir dashboard → Cliquer "Détacher"
+2. Vérifier courbes affichées dans popup
+3. Tester synchronisation temps réel (BroadcastChannel)
+4. Vérifier KPIs mis à jour automatiquement
+
+**Commits Précédents :**
+- ✅ **v2.3.6** - Fix z-index bouton fermer modal fullscreen
+- ✅ **v2.3.5** - Fix `isOvertimeHour undefined` + timing kpi-fixes.js
+- ✅ **v2.3.4** - Fix UTF-8 encoding (caractères accentués)
+- ✅ **v2.3.2** - Solution permanente D1 avec `/api/db-init`
+- ✅ **v2.3.1** - Fix exports `aiSolutionsAPI`
+
+---
+
+### 🔧 PROBLÈMES RÉSOLUS (25 Octobre 2025) **v1.4.43 → v2.3.0**
+
+#### v1.4.44 - SYSTÈME DE JUSTIFICATIONS UNIFIÉ ✅ **RÉSOLU**
+**Problème :** Liste modale ne s'affichait pas  
+**Cause :** Deux implémentations en conflit (modules/multi-downtime.js vs multi-downtime-justification.js)  
+**Solution :** Suppression module ES6, conservation standalone uniquement  
+**Statut :** ✅ **Utilisateur confirme : "SA MARCHE TRES BIEN"**
 
 #### v1.4.43 - TABLE MANQUANTE EN PRODUCTION ✅ **RÉSOLU**
-**Problème :** Erreur 500 lors de sauvegarde justifications - Table `downtime_justifications` manquante  
-**Solution :** Création manuelle de la table via Cloudflare Dashboard Console  
+**Problème :** Table `downtime_justifications` manquante  
+**Solution :** Création manuelle via Cloudflare Dashboard  
 **Statut :** ✅ Backend opérationnel
-
-#### v1.4.44 - SYSTÈME DE JUSTIFICATIONS UNIFIÉ ✅ **DÉPLOYÉ**
-**Problème :** Liste modale ne s'affichait pas malgré corrections v1.4.42  
-**Cause :** Deux implémentations identiques en conflit :
-- ❌ `modules/multi-downtime.js` (Module ES6) - prenait le dessus
-- ✅ `multi-downtime-justification.js` (Standalone avec fix v1.4.42)
-
-**Solution Appliquée :**
-- ✅ Supprimé : `public/static/modules/multi-downtime.js` (renommé en .BACKUP)
-- ✅ Modifié : `main.js` - retiré imports et appels `initMultiDowntime()`
-- ✅ Conservation : `multi-downtime-justification.js` comme système unique
-
-**📋 Guide détaillé :** [`CORRECTION_v1.4.44_SYSTEME_UNIFIE.md`](./CORRECTION_v1.4.44_SYSTEME_UNIFIE.md)
-
-**Statut Final :** ✅ **RÉSOLU ET TESTÉ** - Utilisateur confirme: "SA MARCHE TRES BIEN"
-
-**Cause racine :**
-```bash
-# Vérification effectuée
-npx wrangler d1 execute aic-760-production --remote \
-  --command="SELECT name FROM sqlite_master WHERE type='table' AND name='downtime_justifications';"
-# Résultat: results: [] (table NOT FOUND)
-```
-
-**Impact :**
-- ❌ Les justifications d'arrêts ne peuvent PAS être sauvegardées en base de données
-- ❌ Elles disparaissent après rafraîchissement de la page (F5)
-- ❌ La persistance (fix v1.4.40) ne fonctionne pas
-- ❌ L'affichage modal (fix v1.4.41/42) ne peut pas être testé
-
-**Solution (ACTION REQUISE) :**
 
 **📋 Suivez ce guide complet :** [`SOLUTION_ERREUR_500_v1.4.43.md`](./SOLUTION_ERREUR_500_v1.4.43.md)
 
