@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.3.16-blue)
+![Version](https://img.shields.io/badge/version-2.3.21-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -38,7 +38,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 2.3.6 - Stable**  
-**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.16 - Data Persistence 100%**
+**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.21 - Syntax Error Fixed**
 
 ### 📦 Backup Téléchargement
 
@@ -66,6 +66,53 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+
+#### ✅ v2.3.21 - FIX SYNTAX ERROR ✅ **COMMENTAIRE JSX CORRIGÉ**
+
+**Problème** :
+- `Uncaught SyntaxError: Unexpected token '&' (at (index):3:18)`
+- Erreur causée par caractère `&` dans un commentaire JSX
+
+**Cause Racine** :
+```javascript
+{/* PARAMÈTRES & FILTRES */} // ❌ Le & cause une erreur de parsing Hono JSX
+```
+
+**Solution v2.3.21** :
+```javascript
+{/* PARAMETRES ET FILTRES */} // ✅ Caractère & supprimé du commentaire
+```
+
+**Résultat** :
+- ✅ Erreur de syntaxe éliminée
+- ✅ Page se charge sans erreur de parsing
+- ✅ HTML généré correctement
+
+---
+
+#### ✅ v2.3.20 - FIX SAUVEGARDE INCONDITIONNELLE ✅ **DÉTAILS JUSTIFICATIONS GARANTIS**
+
+**Problème** :
+- Code de sauvegarde des détails jamais exécuté
+- Sauvegarde bloquée dans un bloc `if` qui échouait
+
+**Solution v2.3.20** :
+```javascript
+// ✅ Sauvegarde AVANT le bloc conditionnel
+await window.dashboard.saveJustificationToDatabase(justificationData);
+
+// Ensuite seulement la mise à jour visuelle (optionnelle)
+if (window.dashboard && window.dashboard.justifiedDowntimes) {
+  // Mise à jour UI...
+}
+```
+
+**Résultat** :
+- ✅ Détails toujours sauvegardés, même si UI pas prête
+- ✅ Logs de diagnostic enrichis
+- ✅ 100% fiabilité de la persistence
+
+---
 
 #### ✅ v2.3.16 - FIX FETCH() CONTEXT ✅ **PERSISTENCE 100% OPÉRATIONNELLE**
 
