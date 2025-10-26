@@ -7,9 +7,12 @@
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
 import * as ProductionCalc from './modules/production-calculations.js';
 import * as TimeUtils from './modules/time-utils.js';
+import * as AISolutions from './modules/ai-solutions.js';
+import * as HTMLGen from './modules/html-generators.js';
+import * as Validators from './modules/validators.js';
 
-console.log('🚀 [app.js v2.1.0] CHARGÉ - Architecture modulaire activée');
-console.log('📦 [Modules] production-calculations.js et time-utils.js importés');
+console.log('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
+console.log('📦 [Modules] 5 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators');
 
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
@@ -470,32 +473,8 @@ class ProductionDashboard {
 
   
   generateTopDowntimesHTML(topDowntimes) {
-    if (topDowntimes.length === 0) {
-      return `<div class="text-center py-6 text-gray-500">
-        <i class="fas fa-check-circle text-green-500 text-2xl mb-2"></i>
-        <p>Aucun arrêt significatif détecté</p>
-      </div>`;
-    }
-    
-    return topDowntimes.map((downtime, index) => `
-      <div class="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-lg p-4 mb-3">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="bg-red-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold">
-              ${index + 1}
-            </div>
-            <div>
-              <div class="font-semibold text-gray-800">${downtime.hour} - Équipe ${downtime.team}</div>
-              <div class="text-sm text-gray-600">${downtime.comment || 'Aucun commentaire'}</div>
-            </div>
-          </div>
-          <div class="text-right">
-            <div class="text-lg font-bold text-red-600">${downtime.downtime.toFixed(0)} min</div>
-            <div class="text-xs text-red-500">Temps d'arrêt</div>
-          </div>
-        </div>
-      </div>
-    `).join('');
+    // 🚀 PHASE 2: Utilisation du module html-generators
+    return HTMLGen.generateTopDowntimesHTML(topDowntimes);
   }
   
   animateGauge(type, value) {
@@ -10889,6 +10868,12 @@ class ProductionDashboard {
 
   // 🏭 SOLUTIONS SPÉCIALISÉES - LIGNE DE REMPLISSAGE
   getSolutionsRemplissage(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsRemplissage(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsRemplissage_OLD(cause, downtime) {
     const solutions = [
       {
         id: 1,
@@ -10942,6 +10927,12 @@ class ProductionDashboard {
 
   // 🏭 SOLUTIONS SPÉCIALISÉES - SYSTÈME DE BOUCHAGE
   getSolutionsBouchage(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsBouchage(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsBouchage_OLD(cause, downtime) {
     return [
       {
         id: 1,
@@ -10962,6 +10953,12 @@ class ProductionDashboard {
 
   // 🏭 SOLUTIONS SPÉCIALISÉES - CONVOYAGE ET TRANSFERT
   getSolutionsConvoyage(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsConvoyage(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsConvoyage_OLD(cause, downtime) {
     return [
       {
         id: 1,
@@ -10982,6 +10979,12 @@ class ProductionDashboard {
 
   // 🏭 SOLUTIONS AUTRES CATÉGORIES (simplifiées pour l'exemple)
   getSolutionsMelange(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsMelange(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsMelange_OLD(cause, downtime) {
     return [
       {
         id: 1,
@@ -10995,6 +10998,12 @@ class ProductionDashboard {
   }
 
   getSolutionsQualite(cause, downtime, context = {}) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsQualite(cause, downtime, context);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsQualite_OLD(cause, downtime, context = {}) {
     let solutions = [];
     const operatorComment = context.operatorComment || '';
     const rejects = context.rejects || 0;
@@ -11087,6 +11096,12 @@ class ProductionDashboard {
   }
 
   getSolutionsConditionnement(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsConditionnement(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsConditionnement_OLD(cause, downtime) {
     return [
       {
         id: 1,
@@ -11100,6 +11115,12 @@ class ProductionDashboard {
   }
 
   getSolutionsEtiquetage(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsEtiquetage(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsEtiquetage_OLD(cause, downtime) {
     return [
       {
         id: 1,
@@ -11113,6 +11134,12 @@ class ProductionDashboard {
   }
 
   getSolutionsEmballage(cause, downtime, context = {}) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsEmballage(cause, downtime, context);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsEmballage_OLD(cause, downtime, context = {}) {
     let solutions = [];
     const operatorComment = context.operatorComment || '';
     const rejects = context.rejects || 0;
@@ -11189,6 +11216,12 @@ class ProductionDashboard {
   }
 
   getSolutionsArretsPlannifies(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsArretsPlannifies(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsArretsPlannifies_OLD(cause, downtime) {
     return [
       {
         id: 1,
@@ -11202,6 +11235,12 @@ class ProductionDashboard {
   }
 
   getSolutionsGeneriques(cause, downtime) {
+    // 🚀 PHASE 2: Utilisation du module ai-solutions
+    return AISolutions.getSolutionsGeneriques(cause, downtime);
+  }
+
+  // Fonction désactivée, voir module
+  _getSolutionsGeneriques_OLD(cause, downtime) {
     return [
       {
         id: 1,
