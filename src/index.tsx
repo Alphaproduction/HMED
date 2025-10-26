@@ -63,10 +63,13 @@ app.get('/', (c) => {
   // Cache busting dynamique - timestamp actuel
   const cacheBuster = `v=${Date.now()}`;
   
+  // 🚨 CORRECTION v2.3.23: Forcer UTF-8 via header HTTP
+  c.header('Content-Type', 'text/html; charset=UTF-8')
+  
   return c.render(
     <html lang="fr">
       <head>
-        <meta charset="UTF-8" />
+        <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Tableau de Production Cosmétique</title>
         <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />

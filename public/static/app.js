@@ -2955,13 +2955,16 @@ class ProductionDashboard {
       
       const result = await response.json();
       
-      if (result.success && Array.isArray(result.data)) {
-        console.log(`✅ ${result.data.length} justifications chargées depuis DB`);
+      // 🚨 CORRECTION v2.3.23: Le backend retourne 'justifications' et non 'data'
+      const justifications = result.justifications || result.data || [];
+      
+      if (result.success && Array.isArray(justifications)) {
+        console.log(`✅ ${justifications.length} justifications chargées depuis DB`);
         
         // Regrouper par hour_team
         const justificationsByKey = new Map();
         
-        result.data.forEach(just => {
+        justifications.forEach(just => {
           const key = `${just.hour}_${just.team_number}`;
           
           if (!justificationsByKey.has(key)) {
