@@ -1766,6 +1766,11 @@ class ProductionDashboard {
     const performanceBadgeHTML = performanceAnalysis ? performanceAnalysis.badge : '';
     const overtimeTeamText = `Éq. ${data.team_number}`;
     
+    // 🚀 v2.3.5: Calculer si performance faible (remplace isOvertimeHour)
+    const isOvertimeHour = window.performanceIndicatorLoaded ?
+      window.isPerformanceLow(data.hour, data.quantity_produced || 0, this.getCurrentHourlyTarget(), isBreakTime) :
+      false;
+    
     // 🎨 v2.3.0: Styles simplifiés sans agressivité
     const overtimeInputStyle = isBreakTime ? 'style="background-color: #fef3c7;"' : '';
     const overtimeTdStyle = ''; // v2.3.0: Supprimé (plus de styles agressifs)
@@ -1837,8 +1842,7 @@ class ProductionDashboard {
     // ✅ Styles heures supplémentaires déjà appliqués DIRECTEMENT dans le HTML ci-dessus
     if (isOvertimeHour) {
       console.log(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
-      // Ajouter animation clignotante à la ligne
-      row.style.animation = 'overtimeBlink 3s infinite';
+      // Animation déjà gérée par les styles du module performance-indicator
     }
     
     // Ajouter les écouteurs d'événements pour la saisie en temps réel
@@ -1956,8 +1960,7 @@ class ProductionDashboard {
     // ✅ Styles heures supplémentaires déjà appliqués DIRECTEMENT dans le HTML ci-dessus
     if (isOvertimeHour) {
       console.log(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
-      // Ajouter animation clignotante à la ligne
-      row.style.animation = 'overtimeBlink 3s infinite';
+      // Animation déjà gérée par les styles du module performance-indicator
     }
     
     // Ajouter les écouteurs d'événements pour la saisie en temps réel

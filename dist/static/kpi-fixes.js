@@ -1,9 +1,14 @@
 // ====================================================================
 // CORRECTIFS KPI ET AFFICHEURS - CONNEXION EN TEMPS RÉEL
 // Créé le 2025-10-08 pour corriger les problèmes de synchronisation
+// 🚀 v2.3.5: Wrapped in DOMContentLoaded pour éviter erreurs de timing
 // ====================================================================
 
-console.log('🔧 Chargement des correctifs KPI...');
+console.log('🔧 Chargement des correctifs KPI (v2.3.5)...');
+
+// 🚀 v2.3.5: Attendre que le DOM et app.js soient chargés
+document.addEventListener('DOMContentLoaded', function() {
+  console.log('📄 [kpi-fixes] DOM ready, initialisation...');
 
 // OVERRIDE: Extension de la classe ProductionDashboard
 if (typeof ProductionDashboard !== 'undefined') {
@@ -476,3 +481,5 @@ console.log('  - disableAutoUpdates()   : Arrêter timers automatiques');
 console.log('  - disableAllUpdates()    : Arrêter TOUS les timers (même horloge)');
 console.log('  - enableAutoUpdates(5)   : Réactiver auto (5s)');
 console.log('  - showTimersStatus()     : Voir état des timers');
+// 🚀 v2.3.5: Fin du DOMContentLoaded wrapper
+}); // Fin document.addEventListener('DOMContentLoaded')
