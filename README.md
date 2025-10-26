@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.3.21-blue)
+![Version](https://img.shields.io/badge/version-2.3.22-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -38,7 +38,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 2.3.6 - Stable**  
-**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.21 - Syntax Error Fixed**
+**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.22 - Debug Logs Added**
 
 ### 📦 Backup Téléchargement
 
@@ -66,6 +66,46 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+
+#### 🔍 v2.3.22 - DEBUG LOGS ENHANCED ⚙️ **DIAGNOSTIC COMPLET**
+
+**Contexte** :
+- Utilisateur rapporte que détails justification toujours pas sauvegardés
+- Logs v2.3.20 (`[v2.3.20] Sauvegarde INCONDITIONNELLE...`) absents
+- Malgré fichier v2.3.20 chargé confirmé (`[MULTI-DOWNTIME v2.3.20]` visible)
+
+**Diagnostic** :
+- La fonction `saveToSystem()` n'est jamais appelée OU
+- Une erreur silencieuse se produit avant ligne 718
+
+**Solution v2.3.22** :
+```javascript
+async saveToSystem() {
+  console.log('🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
+  console.log('   - currentDowntimeData:', this.currentDowntimeData);
+  console.log('   - justifications:', this.justifications);
+  // ...reste du code
+}
+```
+
+**Action Utilisateur Requise** :
+1. **Vider COMPLÈTEMENT le cache** : DevTools → Application → Clear storage → Clear site data
+2. **Fermer et rouvrir** le navigateur
+3. **Recharger** : https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai
+4. **Tester** le workflow de justification et relever TOUS les logs
+
+**Logs Attendus** :
+```
+🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...
+🔘 Clic sur Valider les justifications
+✅ Validation réussie ! Sauvegarde des justifications multiples: [...]
+🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde
+💾 Données sauvegardées: {hour: ..., team: ..., ...}
+💾 [v2.3.20] Sauvegarde INCONDITIONNELLE des détails justification...
+✅ [v2.3.20] Détails justification sauvegardés: Trieuse Pondérale, Logiciel...
+```
+
+---
 
 #### ✅ v2.3.21 - FIX SYNTAX ERROR ✅ **COMMENTAIRE JSX CORRIGÉ**
 
