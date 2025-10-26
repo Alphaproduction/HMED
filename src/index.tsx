@@ -4,6 +4,7 @@ import { serveStatic } from 'hono/cloudflare-workers'
 import { renderer } from './renderer'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
+import { diagnosticRoutes } from './diagnostic'
 
 type Bindings = {
   DB: D1Database
@@ -50,6 +51,9 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', cors())
 app.use('/static/*', serveStatic({ root: './public' }))
 app.use(renderer)
+
+// 🚨 v2.3.17: Routes de diagnostic
+app.route('/', diagnosticRoutes)
 
 // Redirection favicon (pour compatibilité navigateur)
 app.get('/favicon.ico', (c) => c.redirect('/static/favicon.ico'))
