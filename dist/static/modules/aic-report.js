@@ -545,13 +545,13 @@ export const state = {
   /**
    * Toggle affichage colonne Reprise DANS LE RAPPORT AIC
    */
-  window.toggleReworkInReport = function() {
+  window.toggleReworkInReport = async function() {
     window.showReworkInReport = !window.showReworkInReport;
     localStorage.setItem('showReworkInReport', window.showReworkInReport);
     
     // Régénérer le rapport avec/sans section reprise
     if (window.dashboard) {
-      window.dashboard.generateAICReport();
+      await window.dashboard.generateAICReport();
     }
     
     console.log('🔄 Section Reprise dans rapport:', window.showReworkInReport ? 'VISIBLE' : 'MASQUÉE');
@@ -716,9 +716,9 @@ export const state = {
   /**
    * Générer le contenu HTML du rapport AIC
    */
-  window.ProductionDashboard.prototype.generateReportContent = function() {
-    // 🔍 Utiliser collectReportData() pour obtenir downtimes avec justifications
-    const reportData = this.collectReportData();
+  window.ProductionDashboard.prototype.generateReportContent = async function() {
+    // 🔍 Utiliser collectReportData() pour obtenir downtimes avec justifications DEPUIS LA DB
+    const reportData = await this.collectReportData();
     console.log('📊 [generateReportContent] Données rapport collectées:', reportData.downtimes.length, 'arrêts');
     
     const productionData = this.getProductionDataForReport();
@@ -1506,10 +1506,10 @@ Ce rapport a été généré automatiquement.
     ctx.fillText('Veuillez recharger la page', canvas.width / 2, canvas.height / 2 + 30);
   };
 
-  window.ProductionDashboard.prototype.generateAICReport = function() {
+  window.ProductionDashboard.prototype.generateAICReport = async function() {
     console.log('📊 Génération rapport AIC dynamique...');
     
-    const reportContent = this.generateReportContent();
+    const reportContent = await this.generateReportContent();
     document.getElementById('reportContent').innerHTML = reportContent;
     
     // Attacher listeners

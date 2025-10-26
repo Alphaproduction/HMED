@@ -244,7 +244,7 @@ class ProductionDashboard {
   }
 
   // 🆕 NOUVELLE FONCTION: Mettre à jour tous les outils du dashboard
-  updateAllDashboardTools() {
+  async updateAllDashboardTools() {
     console.log('🔄 Mise à jour de tous les outils du dashboard...');
     try {
       // 1. Récupérer les données du tableau (y compris tableau détaché)
@@ -1385,8 +1385,8 @@ class ProductionDashboard {
         this.updateAllDashboardTools();
         
         // Générer le rapport avec les données les plus récentes
-        setTimeout(() => {
-          this.generateAICReport();
+        setTimeout(async () => {
+          await this.generateAICReport();
         }, 100);
       });
     }
@@ -1661,7 +1661,7 @@ class ProductionDashboard {
           }
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
-          this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
+          await this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
           // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la DB
           // ⚠️ AWAIT pour attendre la fin du chargement AVANT de scanner
@@ -2931,8 +2931,8 @@ class ProductionDashboard {
       await this.saveJustificationToDatabase(justification);
       
       // 6️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
-      setTimeout(() => {
-        this.updatePriorityAlerts();
+      setTimeout(async () => {
+        await this.updatePriorityAlerts();
         console.log('🔄 Alertes prioritaires mises à jour après justification');
       }, 500);
       
@@ -4785,7 +4785,7 @@ class ProductionDashboard {
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
       
       // 🚨 PRIORITÉ 3: Alertes et notifications - IMMÉDIAT
-      this.updatePriorityAlerts();
+      await this.updatePriorityAlerts();
       this.updateCriticalAlerts(); // 🆕 ALERTES CRITIQUES
       
       // 📋 PRIORITÉ 4: Top arrêts - LECTURE DIRECTE TABLEAU ACTIF
@@ -5122,8 +5122,37 @@ class ProductionDashboard {
   // Ne pas redéfinir cette fonction ici pour éviter de l'écraser
   
   // 📊 FONCTION CORRIGÉE: Collecter TOUTES les données directement du tableau
-  collectReportData() {
+  async collectReportData() {
     console.log('📊 Collecte des données AIC directement du tableau...');
+    
+    // 🔥 CHARGER TOUTES LES JUSTIFICATIONS DEPUIS LA DB AU DÉBUT
+    const dbJustifications = new Map();
+    try {
+      const response = await fetch(`/api/downtime-justifications/${this.currentDate}`);
+      if (response.ok) {
+        const result = await response.json();
+        const justifications = result.justifications || result.data || [];
+        console.log(`✅ [Rapport AIC] ${justifications.length} justifications chargées depuis DB pour ${this.currentDate}`);
+        
+        // Organiser par clé hour_team
+        justifications.forEach(just => {
+          const key = `${just.hour}_${just.team_number}`;
+          if (!dbJustifications.has(key)) {
+            dbJustifications.set(key, []);
+          }
+          dbJustifications.get(key).push({
+            category: just.category,
+            cause: just.reason,
+            equipment: just.category,
+            duration: just.duration_minutes || 0,
+            priority: just.priority || 'medium',
+            aiSolution: just.ai_solution || ''
+          });
+        });
+      }
+    } catch (error) {
+      console.error('❌ [Rapport AIC] Erreur chargement justifications DB:', error);
+    }
     
     const data = {
       date: this.currentDate,
@@ -5210,16 +5239,16 @@ class ProductionDashboard {
       // Collecter les arrêts significatifs (>5 min, pas de pause, ET production > 0)
       // ⚠️ IMPORTANT: Ne pas comptabiliser les arrêts sur lignes vides (produced = 0)
       if (downtime > 5 && !isBreakTime && produced > 0) {
-        // 🔍 Récupérer les justifications pour cet arrêt
+        // 🔥 UTILISER LES JUSTIFICATIONS DE LA DB (source de vérité)
         const downtimeKey = `${hour}_${team}`;
-        const justificationData = this.justifiedDowntimes.get(downtimeKey);
+        const dbJusts = dbJustifications.get(downtimeKey) || [];
         
-        console.log(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (produced=${produced}, pause=${isBreakTime})`);
+        console.log(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (produced=${produced}, pause=${isBreakTime}, justifs DB=${dbJusts.length})`);
         
         data.downtimes.push({
           ...hourData,
           severity: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium',
-          justifications: justificationData?.justifications || [] // Ajouter les justifications
+          justifications: dbJusts // ✅ Utiliser directement les justifications de la DB
         });
       } else if (downtime > 5 && produced === 0 && !isBreakTime) {
         // 🚫 Log explicite pour les lignes vides ignorées
@@ -6711,9 +6740,26 @@ class ProductionDashboard {
 
   
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
-  updatePriorityAlerts() {
+  async updatePriorityAlerts() {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
+    
+    // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
+    const dbJustifications = new Set();
+    try {
+      const response = await fetch(`/api/downtime-justifications/${this.currentDate}`);
+      if (response.ok) {
+        const result = await response.json();
+        const justifications = result.justifications || result.data || [];
+        justifications.forEach(just => {
+          const key = `${just.hour}_${just.team_number}`;
+          dbJustifications.add(key);
+        });
+        console.log(`✅ [Alertes] ${justifications.length} justifications chargées depuis DB pour ${this.currentDate}`);
+      }
+    } catch (error) {
+      console.error('❌ [Alertes] Erreur chargement justifications DB:', error);
+    }
     
     // Calculer les alertes basées sur les données du tableau
     const activeTableBody = this.getActiveTableBody();
@@ -6754,7 +6800,8 @@ class ProductionDashboard {
       if (downtime >= 5) {
         activeDowntimes++;
         const downtimeKey = `${hour}_${team}`;
-        const isJustified = this.justifiedDowntimes.has(downtimeKey);
+        // 🔥 UTILISER LA DB COMME SOURCE DE VÉRITÉ
+        const isJustified = dbJustifications.has(downtimeKey);
         
         if (!isJustified) {
           alerts.push({
