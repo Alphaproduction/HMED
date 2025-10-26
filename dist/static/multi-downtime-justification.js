@@ -5,8 +5,12 @@
  * et d'attribuer une durée spécifique à chaque cause
  */
 
+console.log('🔧 [MULTI-DOWNTIME] Début du chargement du module...');
+
 (function() {
   'use strict';
+
+  console.log('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
   // État global pour les justifications multiples
   window.multiDowntimeJustifications = {
@@ -624,7 +628,7 @@
     /**
      * Valider et sauvegarder toutes les justifications
      */
-    validateAndSave() {
+    async validateAndSave() {
       // Vérifier qu'il y a au moins une justification
       if (this.justifications.length === 0) {
         alert('⚠️ Veuillez ajouter au moins une justification');
@@ -667,8 +671,8 @@
       
       console.log('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
       
-      // Sauvegarder dans le système
-      this.saveToSystem();
+      // Sauvegarder dans le système (async)
+      await this.saveToSystem();
       
       // Fermer le modal
       this.hideModal('multiDowntimeJustificationModal');
@@ -680,7 +684,7 @@
     /**
      * Sauvegarder dans le système principal
      */
-    saveToSystem() {
+    async saveToSystem() {
       const key = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       
@@ -888,8 +892,10 @@
   };
   
   // Initialiser
+  console.log('🔧 [MULTI-DOWNTIME] Appel de init()...');
   window.multiDowntimeJustifications.init();
   
-  console.log('✅ Module justifications multiples chargé');
+  console.log('✅ [MULTI-DOWNTIME] Module justifications multiples chargé et initialisé');
+  console.log('✅ [MULTI-DOWNTIME] window.multiDowntimeJustifications.open disponible:', typeof window.multiDowntimeJustifications.open);
 
 })();

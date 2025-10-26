@@ -1277,6 +1277,7 @@ app.get('/api/production/:date', async (c) => {
       quantity_compliant,
       quantity_rejected,
       downtime_minutes,
+      downtime_justified,
       operator_comment,
       fabrication_order,
       batch_number,
@@ -1320,7 +1321,8 @@ const productionUpdateSchema = z.object({
   operator_comment: z.string().optional(),
   fabrication_order: z.string().optional(),
   batch_number: z.string().optional(),
-  hourlyTarget: z.number().min(0).optional()
+  hourlyTarget: z.number().min(0).optional(),
+  downtime_justified: z.number().min(0).max(1).optional()  // 0 = non justifié, 1 = justifié
 })
 
 // Mettre à jour une ligne de production
@@ -1337,7 +1339,8 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
       operator_comment,
       fabrication_order,
       batch_number,
-      hourlyTarget
+      hourlyTarget,
+      downtime_justified
     } = c.req.valid('json')
   
   // Calculer le temps d'arrêt basé sur l'objectif horaire dynamique
@@ -1347,26 +1350,54 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
   const actualProduction = quantity_produced || 0
   const downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
   
+  // Construire la requête SQL dynamiquement selon les champs fournis
+  const updates = [];
+  const bindings = [];
+  
+  if (quantity_produced !== undefined) {
+    updates.push('quantity_produced = ?');
+    bindings.push(quantity_produced);
+  }
+  
+  if (quantity_compliant !== undefined) {
+    updates.push('quantity_compliant = ?');
+    bindings.push(quantity_compliant);
+  }
+  
+  if (downtime !== undefined) {
+    updates.push('downtime_minutes = ?');
+    bindings.push(downtime);
+  }
+  
+  if (operator_comment !== undefined) {
+    updates.push('operator_comment = ?');
+    bindings.push(operator_comment);
+  }
+  
+  if (fabrication_order !== undefined) {
+    updates.push('fabrication_order = ?');
+    bindings.push(fabrication_order || '');
+  }
+  
+  if (batch_number !== undefined) {
+    updates.push('batch_number = ?');
+    bindings.push(batch_number || '');
+  }
+  
+  // 🔥 CRITIQUE: Mise à jour du statut de justification
+  if (downtime_justified !== undefined) {
+    updates.push('downtime_justified = ?');
+    bindings.push(downtime_justified);
+  }
+  
+  updates.push('updated_at = CURRENT_TIMESTAMP');
+  bindings.push(id);
+  
   await DB.prepare(`
     UPDATE production_data 
-    SET 
-      quantity_produced = ?,
-      quantity_compliant = ?,
-      downtime_minutes = ?,
-      operator_comment = ?,
-      fabrication_order = ?,
-      batch_number = ?,
-      updated_at = CURRENT_TIMESTAMP
+    SET ${updates.join(', ')}
     WHERE id = ?
-  `).bind(
-    quantity_produced, 
-    quantity_compliant, 
-    downtime, 
-    operator_comment,
-    fabrication_order || '',
-    batch_number || '', 
-    id
-  ).run()
+  `).bind(...bindings).run()
   
     return c.json({ success: true })
   } catch (error) {
