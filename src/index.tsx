@@ -787,7 +787,7 @@ app.get('/', (c) => {
             MODAL PLEIN ÉCRAN GRAPHIQUE
             ======================================== */}
         
-        <div id="chartFullscreenModal" class="fixed inset-0 bg-gray-900 hidden z-[9999]">
+        <div id="chartFullscreenModal" class="fixed inset-0 bg-gray-900 hidden z-[10100]">
           <div class="h-full flex flex-col">
             {/* Header */}
             <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 flex items-center justify-between">
