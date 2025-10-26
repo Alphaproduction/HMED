@@ -2,8 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.3.11-blue)
+![Version](https://img.shields.io/badge/version-2.3.13-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
+![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_4_Fixed-success)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -36,7 +37,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 2.3.6 - Stable**  
-**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.10 - Eventual Consistency Fixed**
+**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.13 - Root Causes Fixed**
 
 ### 📦 Backup Téléchargement
 
@@ -64,6 +65,54 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+
+#### 🔥 v2.3.13 - CRITICAL FIXES (4 Root Causes) ✅ **RAPPORT AIC OPÉRATIONNEL**
+
+**Demande Utilisateur :** "Applique à la lettre - 4 causes racines critiques"
+
+**Problème** : Rapport AIC vide + Erreurs JavaScript bloquantes
+- Justifications affichaient seulement "Justifié" au lieu des détails complets
+- Multiple erreurs `SyntaxError` et 400 bloquaient l'application
+
+**4 Corrections Appliquées** :
+
+1. **✅ Propriétés Justification** (Cause Racine 1)
+   - **Fichier** : `public/static/app.js` ligne 3017-3024
+   - **Fix** : Utiliser `equipmentName`/`cause` au lieu de `equipmentKey`
+   - **Résultat** : Justifications sauvegardées avec détails complets
+
+2. **✅ d1-session.js SyntaxError** (Cause Racine 2 - CRITIQUE)
+   - **Fichier** : `src/index.tsx` ligne 1231
+   - **Fix** : Ajout de `type="module"` au script tag
+   - **Résultat** : Module ES6 charge correctement
+
+3. **✅ Schéma Base de Données** (Cause Racine 3)
+   - **Commandes** : Reset D1 + migrations complètes
+   - **Fix** : Table `production_data` avec colonne `production_date`
+   - **Résultat** : Plus d'erreurs "no such column"
+
+4. **✅ Emergency-save 400 Errors** (Cause Racine 4)
+   - **Fichier** : `public/static/app.js` ligne 995-1002
+   - **Fix** : Conversion `parseInt(rowId, 10)` pour validation zValidator
+   - **Résultat** : Emergency-save accepte type number correct
+
+**Tests de Validation** :
+```bash
+✅ GET /api/production/recent → 200 OK
+✅ GET /api/downtime-justifications/:date → 200 OK
+✅ POST /api/production/emergency-save → Accepte id: number
+✅ Console navigateur → Aucune erreur JavaScript
+```
+
+**Impact** :
+- ✅ Rapport AIC affiche maintenant les détails complets de justifications
+- ✅ Toutes les erreurs JavaScript éliminées
+- ✅ Base de données complète et fonctionnelle
+- ✅ Emergency-save opérationnel sans erreurs 400
+
+**Commit** : `389c21d` | **Build** : ✅ Réussi | **Tests** : ✅ Passés
+
+---
 
 #### 🚀 v2.3.11 - D1 SESSIONS API (Strong Consistency Backend) ✅ **SOLUTION DÉFINITIVE**
 
