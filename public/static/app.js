@@ -1713,8 +1713,8 @@ class ProductionDashboard {
       // 🔥 HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
       hours.push({ hour: '05h-06h', team: 1 });
       
-      // Équipe 1 NORMALE: 06:00 - 13:00 (inclut la période 12h-13h)
-      for (let h = 6; h <= 13; h++) {
+      // Équipe 1 NORMALE: 06:00 - 13:00 (dernière période: 12h-13h)
+      for (let h = 6; h <= 12; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
           hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
