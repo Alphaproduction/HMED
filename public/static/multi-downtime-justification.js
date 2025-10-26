@@ -624,7 +624,7 @@
     /**
      * Valider et sauvegarder toutes les justifications
      */
-    validateAndSave() {
+    async validateAndSave() {
       // Vérifier qu'il y a au moins une justification
       if (this.justifications.length === 0) {
         alert('⚠️ Veuillez ajouter au moins une justification');
@@ -667,8 +667,8 @@
       
       console.log('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
       
-      // Sauvegarder dans le système
-      this.saveToSystem();
+      // Sauvegarder dans le système (async)
+      await this.saveToSystem();
       
       // Fermer le modal
       this.hideModal('multiDowntimeJustificationModal');
@@ -680,7 +680,7 @@
     /**
      * Sauvegarder dans le système principal
      */
-    saveToSystem() {
+    async saveToSystem() {
       const key = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       
