@@ -7262,17 +7262,16 @@ class ProductionDashboard {
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
     if (quantityProduced !== null && quantityProduced === 0) {
-      // Si justifié, afficher en vert même si prod=0
+      // Si justifié, afficher badge simple comme pour les autres lignes
       if (isJustified) {
         console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: Prod=0 mais JUSTIFIÉ`);
-        const justif = this.justifiedDowntimes.get(downtimeKey);
+        // Calculer le temps d'arrêt théorique (60min pour prod=0)
+        const theoreticalDowntime = 60;
         return `
-          <div class="downtime-display" style="background: #dcfce7; color: #166534; border: 2px solid #22c55e; padding: 8px; border-radius: 6px; text-align: center;">
-            <div style="display: flex; align-items: center; gap: 4px; justify-content: center;">
-              <i class="fas fa-check-circle" style="color: #22c55e;"></i>
-              <span class="font-medium">Justifié</span>
-            </div>
-            <div style="font-size: 10px; margin-top: 2px;">${justif.cause || justif.reason || ''}</div>
+          <div class="downtime-display" style="background: #dcfce7; color: #166534; border: 2px solid #22c55e; padding: 4px 8px; border-radius: 6px; text-align: center; display: inline-flex; align-items: center; gap: 4px;">
+            <span class="font-medium" style="font-size: 14px;">${theoreticalDowntime}m</span>
+            <i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;"></i>
+            <span style="font-size: 11px;">Justifié</span>
           </div>
         `;
       }
