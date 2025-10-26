@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Justification</title>
+    <script type="module">
+        // Simuler le chargement des modules dans le bon ordre
+        console.log('[TEST] Début du chargement...');
+        
+        // 1. Charger d1-session.js
+        const d1SessionModule = await import('./static/utils/d1-session.js');
+        console.log('[TEST] d1-session.js chargé:', d1SessionModule);
+        
+        // 2. Attendre la promesse d1SessionReady
+        console.log('[TEST] Attente de d1SessionReady...');
+        await window.d1SessionReady;
+        console.log('[TEST] d1SessionReady résolu');
+        
+        // 3. Tester une requête avec bookmark
+        console.log('[TEST] Test fetch avec bookmark...');
+        try {
+            const response = await window.d1Session.fetch('/api/downtime-justifications/2025-10-26?team=1');
+            const data = await response.json();
+            console.log('[TEST] ✅ Fetch réussi:', data);
+        } catch (error) {
+            console.error('[TEST] ❌ Erreur fetch:', error);
+        }
+    </script>
+</head>
+<body>
+    <h1>Test D1 Session Fetch</h1>
+    <p>Regardez la console pour les résultats</p>
+</body>
+</html>

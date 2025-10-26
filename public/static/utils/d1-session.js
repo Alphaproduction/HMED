@@ -84,6 +84,7 @@ class D1SessionManager {
    * @returns {Promise<Response>} Réponse fetch
    */
   // 🚨 v2.3.16: Arrow function pour préserver le contexte 'this'
+  // 🚨 v2.3.17: FIX CRITIQUE - Utiliser window.fetch pour éviter récursion infinie
   fetch = async (url, options = {}) => {
     // Préparer les headers
     const headers = new Headers(options.headers || {});
@@ -94,7 +95,8 @@ class D1SessionManager {
     }
     
     // Exécuter la requête avec le bookmark
-    const response = await fetch(url, {
+    // ⚠️ IMPORTANT: Utiliser window.fetch (natif) et non this.fetch (récursion infinie)
+    const response = await window.fetch(url, {
       ...options,
       headers
     });
