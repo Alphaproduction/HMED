@@ -280,7 +280,8 @@ app.get('/', (c) => {
               <div class="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
                 
                 {/* BARRE DE TITRE RÉDUISIBLE */}
-                <div id="tableHeader" class="bg-gradient-to-r from-gray-700 to-gray-800 text-white px-6 py-4 cursor-pointer select-none hover:from-gray-600 hover:to-gray-700 transition-all" onclick="toggleTableMinimize()">
+                {/* 🚨 v2.3.12: Retrait onclick, attaché via JavaScript dans app.js */}
+                <div id="tableHeader" class="bg-gradient-to-r from-gray-700 to-gray-800 text-white px-6 py-4 cursor-pointer select-none hover:from-gray-600 hover:to-gray-700 transition-all">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center gap-4">
                       <div class="bg-white/10 p-2 rounded-lg backdrop-blur-sm">
