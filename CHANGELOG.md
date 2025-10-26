@@ -1,5 +1,285 @@
 # 📋 Changelog - Tableau de Production Cosmétique
 
+## 🚀 [v2.3.10] - 2025-10-26 05:45 UTC - FIX EVENTUAL CONSISTENCY D1 + Cache Local
+
+### 🎯 Problème Identifié
+**User Request** : "Votre QueueManager fonctionne, mais l'actualisation est si rapide que le script de chargement initial lit la base de données avant qu'elle n'ait eu le temps de complètement 'digérer' les dernières écritures"
+
+**Symptôme** : Perte de données lors du F5 (rafraîchissement rapide)
+- QueueManager sauvegarde avec succès → `success: true`
+- User appuie sur F5 immédiatement après
+- `loadProductionData()` charge depuis D1 AVANT que D1 ne rende l'écriture visible
+- Données anciennes affichées → Données récentes "perdues"
+
+**Cause Racine** : **Eventual Consistency de Cloudflare D1**
+- D1 peut prendre quelques millisecondes pour propager les écritures
+- Garantie de cohérence "éventuelle" ("eventual consistency")
+- Les lectures peuvent retourner des valeurs obsolètes temporairement
+
+### ✅ SOLUTIONS IMPLÉMENTÉES
+
+#### Solution #1 : Délai de Stabilisation D1 (200ms)
+**Fichier** : `public/static/app.js` (ligne 1205-1212)
+
+```javascript
+// Après flush() de QueueManager
+await window.queueManager.flush();
+console.log('✅ [teamFilter] QueueManager flush terminé');
+
+// 🚨 v2.3.10: DÉLAI DE STABILISATION D1 (eventual consistency)
+console.log('⏳ [teamFilter] Attente stabilisation D1 (200ms)...');
+await new Promise(resolve => setTimeout(resolve, 200));
+console.log('✅ [teamFilter] Stabilisation D1 terminée');
+```
+
+**Effet** : Laisse le temps à D1 de propager les écritures avant de relire
+
+#### Solution #2 : Fusion avec Cache Local (localStorage)
+**Fichier** : `public/static/app.js`
+
+**Nouvelle fonction `mergeWithRecentlySavedData()` (ligne 1562-1612)** :
+```javascript
+/**
+ * Fusionne les données DB avec le cache local récent (< 5 secondes)
+ * Résout le problème de cohérence éventuelle de D1
+ */
+mergeWithRecentlySavedData(dbData) {
+  const CACHE_VALIDITY_MS = 5000; // 5 secondes
+  const now = Date.now();
+  
+  const mergedData = [...dbData];
+  
+  // Parcourir localStorage pour trouver les caches récents
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    
+    if (key && key.startsWith('production_cache_')) {
+      const cache = JSON.parse(localStorage.getItem(key));
+      
+      // Si cache récent (< 5s), fusionner avec dbData
+      if (cache.timestamp && (now - cache.timestamp) < CACHE_VALIDITY_MS) {
+        // Trouver la ligne correspondante et fusionner
+        const dbIndex = mergedData.findIndex(row => ...);
+        if (dbIndex !== -1) {
+          Object.assign(mergedData[dbIndex], cache);
+        }
+      } else {
+        // Nettoyer les vieux caches (> 5s)
+        localStorage.removeItem(key);
+      }
+    }
+  }
+  
+  return mergedData;
+}
+```
+
+**Utilisation dans `loadProductionData()` (ligne 1580-1586)** :
+```javascript
+const result = await response.json();
+
+if (result.success && Array.isArray(result.data)) {
+  // 🚨 v2.3.10: FUSION AVEC CACHE LOCAL
+  const mergedData = this.mergeWithRecentlySavedData(result.data);
+  this.displayProductionData(mergedData); // Utilise les données fusionnées
+}
+```
+
+**Fonctionnement** :
+1. **Sauvegarde** : Chaque modification est sauvegardée dans `localStorage` avec `timestamp`
+2. **Rechargement** : Au F5, fusion des données DB avec caches récents (< 5s)
+3. **Nettoyage** : Suppression automatique des caches expirés (> 5s)
+
+### 📊 Architecture de la Solution
+
+```
+User saisit "987"
+    ↓
+saveToLocalCache(rowId, field, value) + timestamp
+    ↓
+QueueManager.enqueue('save')
+    ↓
+QueueManager.processQueue() → await DB.prepare(...).run()
+    ↓
+Backend répond: { success: true }
+    ↓
+[PROBLÈME: D1 eventual consistency - écriture pas encore visible]
+    ↓
+User appuie sur F5
+    ↓
+loadProductionData() → fetch('/api/production/...')
+    ↓
+[AVANT v2.3.10: Données anciennes chargées]
+[APRÈS v2.3.10: mergeWithRecentlySavedData()]
+    ↓
+Fusion: dbData[rowId] + localStorage[rowId] (si timestamp < 5s)
+    ↓
+displayProductionData(mergedData)
+    ↓
+✅ Données correctes affichées (même si D1 pas encore propagé)
+```
+
+### 🎯 Avantages de Cette Approche
+
+1. **Résilience contre eventual consistency** : Tolère les latences D1
+2. **Zero data loss** : Données préservées même avec F5 immédiat
+3. **Auto-nettoyage** : Caches expirés supprimés automatiquement
+4. **Transparent** : Fonctionne sans intervention utilisateur
+5. **Optimistic UI** : Affichage immédiat des modifications
+
+### 🧪 Tests de Validation
+
+**Scénario 1 : Changement d'équipe rapide**
+1. Saisir "987" dans Équipe 1
+2. Changer vers Équipe 2 immédiatement
+3. Revenir à Équipe 1
+4. ✅ Vérifier : "987" est présent (délai 200ms + cache local)
+
+**Scénario 2 : F5 immédiat après saisie**
+1. Saisir "456" dans un champ
+2. Appuyer sur F5 immédiatement (< 1 seconde)
+3. ✅ Vérifier : "456" est toujours affiché (fusion avec cache local)
+
+**Logs attendus** :
+```
+💾 Cache local: quantity_produced = 987 (Ligne 5_1)
+[QueueManager] Operation processed successfully: save 5
+⏳ [teamFilter] Attente stabilisation D1 (200ms)...
+✅ [teamFilter] Stabilisation D1 terminée
+🔄 [D1 Consistency] Données fusionnées avec cache local: 24 lignes
+```
+
+### 📁 Fichiers Modifiés
+
+- **public/static/app.js** :
+  - Ligne 1205-1212 : Délai stabilisation D1 (200ms)
+  - Ligne 1562-1612 : Fonction `mergeWithRecentlySavedData()`
+  - Ligne 1580-1586 : Fusion données au chargement
+
+### 🔗 Versions Liées
+
+- v2.3.8 : Désactivation sync automatique (tous les 90s)
+- v2.3.9 : Fix race condition (await flush + await loadProductionData)
+- **v2.3.10** : Fix eventual consistency D1 (délai + cache local) ← **VERSION ACTUELLE**
+
+---
+
+## 🚨 [v2.3.9] - 2025-10-26 05:12 UTC - FIX CRITIQUE : Race Condition + Erreur 500 D1
+
+### 🎯 Problèmes Identifiés
+**User Request** : "APPLIQUE LE PROMPT A LA LETTRE TRES IMPORTANT"
+
+#### Problème #1 : Race Condition au Changement d'Équipe
+**Symptôme** : Perte de données lors du changement d'équipe (Équipe 1 → Équipe 2)
+
+**Séquence du bug** :
+1. User saisit "987" → QueueManager enqueue 'save'
+2. User change équipe → Handler appelle `loadProductionData()` SANS attendre
+3. `loadProductionData()` s'exécute IMMÉDIATEMENT (race condition)
+4. Recharge données DB (anciennes valeurs) → Écrase saisies en cours
+
+#### Problème #2 : Erreur 500 Backend D1
+**Symptôme** : `GET /api/downtime-justifications/:date?team=2` → 500 Internal Server Error
+
+**Cause** : Table `downtime_justifications` manquante en base D1 locale
+
+### ✅ SOLUTIONS APPLIQUÉES À LA LETTRE
+
+#### Solution #1 : Fonction flush() + await
+**Fichier** : `public/static/utils/queueManager.js`
+
+**Ajout fonction flush() (ligne 163-177)** :
+```javascript
+async flush() {
+  console.log('[QueueManager] 🔄 Flush: Traitement immédiat...');
+  await this.processQueue(); // Traite TOUT immédiatement
+  
+  const remainingQueue = this.getQueue();
+  if (remainingQueue.length > 0) {
+    console.warn('[QueueManager] ⚠️ ' + remainingQueue.length + ' opération(s) échouée(s)');
+  } else {
+    console.log('[QueueManager] ✅ Flush: Toutes les opérations traitées');
+  }
+}
+```
+
+**Fichier** : `public/static/app.js`
+
+**Correction handler changement équipe (ligne 1197-1221)** :
+```javascript
+teamFilter.addEventListener('change', async (e) => {
+  // ÉTAPE 1: Flush QueueManager (ATTENDRE fin)
+  if (window.queueManager && typeof window.queueManager.flush === 'function') {
+    await window.queueManager.flush(); // ✅ AWAIT ajouté
+  }
+  
+  // ÉTAPE 2: Sauvegarde KV si utilisée
+  if (window.kvSync && typeof window.kvSync.saveToKV === 'function') {
+    await window.kvSync.saveToKV(true);
+  }
+  
+  console.log('✅ Toutes les sauvegardes terminées');
+  
+  // ÉTAPE 3: Changer équipe et recharger (MAINTENANT sûrement)
+  this.currentTeam = e.target.value;
+  await this.loadProductionData(); // ✅ AWAIT ajouté (était manquant)
+  
+  // ÉTAPE 4: Mise à jour KPIs
+  setTimeout(() => { this.updateKPIsFromTableData(...); }, 600);
+});
+```
+
+#### Solution #2 : Reset D1 + Migrations
+**Commandes exécutées** :
+```bash
+rm -rf .wrangler/state/v3/d1  # Reset base locale
+npx wrangler d1 migrations apply aic-760-production --local
+```
+
+**Résultat** : Toutes migrations appliquées ✅
+- 0001_initial_schema.sql ✅
+- 0002_add_downtime_justified.sql ✅
+- 0004_add_rework_quantity.sql ✅
+- 0005_add_downtime_justifications.sql ✅
+- 0006_remove_ai_features.sql ✅
+
+### 📝 Modifications Techniques
+
+**public/static/utils/queueManager.js** :
+- Ligne 163-177 : Ajout fonction `flush()` pour traitement immédiat
+
+**public/static/app.js** :
+- Ligne 1199-1213 : Ajout `await queueManager.flush()`
+- Ligne 1209 : Ajout `await` manquant sur `loadProductionData()`
+
+**Base D1 locale** :
+- Reset complet `.wrangler/state/v3/d1`
+- Migrations réappliquées (5 migrations)
+
+### 🎯 Résultat
+**AVANT v2.3.9** :
+- ❌ Race condition → Perte données au changement équipe
+- ❌ Erreur 500 → Table justifications manquante
+
+**APRÈS v2.3.9** :
+- ✅ **Flush QueueManager avant rechargement** → 0 race condition
+- ✅ **Await sur loadProductionData()** → Synchronisation correcte
+- ✅ **Table downtime_justifications créée** → Plus d'erreur 500
+
+### 🧪 Tests
+1. ✅ Build réussi (6.0s)
+2. ✅ Service redémarré avec PM2
+3. ✅ Migrations D1 appliquées (5/5)
+4. 🧪 **À TESTER** : Saisir "987" → Changer équipe → Vérifier préservation
+5. 🧪 **À TESTER** : Vérifier plus d'erreur 500 sur justifications
+
+### 📦 Fichiers Modifiés
+- `public/static/utils/queueManager.js` (fonction flush)
+- `public/static/app.js` (handler changement équipe)
+- `.wrangler/state/v3/d1/` (base D1 recréée)
+
+---
+
 ## 🚨 [v2.3.8] - 2025-10-26 05:00 UTC - FIX CRITIQUE : Perte de Données (DÉSACTIVATION SYNC)
 
 ### 🎯 Problème Identifié

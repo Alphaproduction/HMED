@@ -161,6 +161,27 @@ class QueueManager {
   }
 
   /**
+   * 🚀 v2.3.9: Force le traitement immédiat de toute la file d'attente
+   * Utilisé pour éviter les race conditions (ex: changement d'équipe)
+   * @returns {Promise<void>} - Promesse résolue quand toutes les opérations sont traitées
+   */
+  async flush() {
+    console.log('[QueueManager] 🔄 Flush: Traitement immédiat de la file d\'attente...');
+    
+    // Traiter la queue immédiatement (même si déjà en cours)
+    await this.processQueue();
+    
+    // Vérifier qu'il ne reste rien
+    const remainingQueue = this.getQueue();
+    if (remainingQueue.length > 0) {
+      console.warn('[QueueManager] ⚠️ Flush: ' + remainingQueue.length + ' opération(s) échouée(s)');
+      console.warn('[QueueManager] Certaines opérations ont échoué et seront réessayées plus tard');
+    } else {
+      console.log('[QueueManager] ✅ Flush: Toutes les opérations traitées avec succès');
+    }
+  }
+
+  /**
    * Traite une opération individuelle
    * @param {Object} item - L'opération à traiter
    * @returns {boolean} - true si succès, false si échec

@@ -1198,15 +1198,35 @@ class ProductionDashboard {
       teamFilter.addEventListener('change', async (e) => {
         console.log('🔄 [teamFilter] Filtre équipe modifié, forçage de la sauvegarde avant rechargement...');
         
-        // 💾 CRITIQUE: Forcer la sauvegarde avec fusion AVANT de changer de vue
-        if (window.kvSync && typeof window.kvSync.saveToKV === 'function') {
-          await window.kvSync.saveToKV(true); // true = forçage (log spécial)
-          console.log('✅ [teamFilter] Sauvegarde avec fusion terminée');
+        // 🚨 v2.3.9: FIX RACE CONDITION - ATTENDRE la fin de la sauvegarde
+        // AVANT: saveToKV() et loadProductionData() s'exécutaient en parallèle
+        // APRÈS: loadProductionData() attend que TOUTES les sauvegardes soient finies
+        
+        // ÉTAPE 1: Forcer le traitement immédiat de la file d'attente QueueManager
+        if (window.queueManager && typeof window.queueManager.flush === 'function') {
+          console.log('🔄 [teamFilter] Attente traitement file d\'attente QueueManager...');
+          await window.queueManager.flush();
+          console.log('✅ [teamFilter] QueueManager flush terminé');
+          
+          // 🚨 v2.3.10: DÉLAI DE STABILISATION D1 (eventual consistency)
+          // D1 peut prendre quelques millisecondes pour rendre les écritures visibles aux lectures
+          console.log('⏳ [teamFilter] Attente stabilisation D1 (200ms)...');
+          await new Promise(resolve => setTimeout(resolve, 200));
+          console.log('✅ [teamFilter] Stabilisation D1 terminée');
         }
         
-        // Maintenant changer l'équipe et recharger les données
+        // ÉTAPE 2: Sauvegarde KV (si utilisée)
+        if (window.kvSync && typeof window.kvSync.saveToKV === 'function') {
+          console.log('🔄 [teamFilter] Sauvegarde KV...');
+          await window.kvSync.saveToKV(true); // true = forçage (log spécial)
+          console.log('✅ [teamFilter] Sauvegarde KV terminée');
+        }
+        
+        console.log('✅ [teamFilter] Toutes les sauvegardes terminées. Rechargement des données pour la nouvelle équipe...');
+        
+        // ÉTAPE 3: Changer l'équipe et recharger les données (MAINTENANT SÛREMENT)
         this.currentTeam = e.target.value;
-        this.loadProductionData();
+        await this.loadProductionData(); // 🚨 v2.3.9: Ajout await manquant
         
         // 🎯 CORRECTION CRITIQUE: Forcer la mise à jour des KPIs TRS/TRG après le filtrage
         // Utiliser un court délai pour s'assurer que loadProductionData() a terminé
@@ -1539,6 +1559,59 @@ class ProductionDashboard {
     }
   }
   
+  /**
+   * 🚨 v2.3.10: Fusionne les données DB avec le cache local récent
+   * Résout le problème de cohérence éventuelle (eventual consistency) de D1
+   * @param {Array} dbData - Données chargées depuis l'API/D1
+   * @returns {Array} - Données fusionnées (priorité au cache si récent)
+   */
+  mergeWithRecentlySavedData(dbData) {
+    const CACHE_VALIDITY_MS = 5000; // 5 secondes
+    const now = Date.now();
+    
+    // Cloner les données DB pour ne pas les modifier
+    const mergedData = [...dbData];
+    
+    // Parcourir le cache localStorage pour trouver les sauvegardes récentes
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      
+      // Chercher les clés de cache de production
+      if (key && key.startsWith('production_cache_')) {
+        try {
+          const cache = JSON.parse(localStorage.getItem(key));
+          
+          // Vérifier si le cache est récent (< 5 secondes)
+          if (cache.timestamp && (now - cache.timestamp) < CACHE_VALIDITY_MS) {
+            // Extraire l'ID de la ligne depuis la clé (format: production_cache_DATE_ROWID)
+            const parts = key.split('_');
+            const rowId = parts[parts.length - 1]; // Dernier segment = rowId
+            
+            // Trouver la ligne correspondante dans dbData
+            const dbIndex = mergedData.findIndex(row => {
+              const dbRowId = row.id || `${row.hour}_${row.team_number}`;
+              return String(dbRowId) === String(rowId);
+            });
+            
+            if (dbIndex !== -1) {
+              // Fusionner les champs du cache avec la ligne DB
+              console.log(`🔄 [Cache Merge] Row ${rowId}: Cache récent détecté (${now - cache.timestamp}ms)`);
+              Object.assign(mergedData[dbIndex], cache);
+            }
+          } else if (cache.timestamp) {
+            // Nettoyer les vieux caches (> 5 secondes)
+            console.log(`🧹 [Cache Cleanup] Suppression cache expiré: ${key} (age: ${now - cache.timestamp}ms)`);
+            localStorage.removeItem(key);
+          }
+        } catch (e) {
+          console.warn(`⚠️ [Cache] Erreur parsing cache ${key}:`, e);
+        }
+      }
+    }
+    
+    return mergedData;
+  }
+  
   async loadProductionData() {
     try {
       console.log('🔄 Chargement des données de production...');
@@ -1556,7 +1629,15 @@ class ProductionDashboard {
       if (result.success && Array.isArray(result.data)) {
         // Cas 1: Succès, et 'data' est un VRAI tableau (peut être vide ou plein)
         console.log('✅ Données reçues:', result.data.length, 'lignes');
-        this.displayProductionData(result.data);
+        
+        // 🚨 v2.3.10: FUSION AVEC CACHE LOCAL (eventual consistency D1)
+        // Si des données ont été sauvegardées il y a moins de 5s, les fusionner
+        const mergedData = this.mergeWithRecentlySavedData(result.data);
+        if (mergedData.length !== result.data.length || mergedData !== result.data) {
+          console.log('🔄 [D1 Consistency] Données fusionnées avec cache local:', mergedData.length, 'lignes');
+        }
+        
+        this.displayProductionData(mergedData);
         // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
         // this.updateKPIs(result.data);
         this.updateChart(result.data);

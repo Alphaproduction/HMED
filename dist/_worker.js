@@ -128,10 +128,15 @@ var Ai=Object.defineProperty;var br=e=>{throw TypeError(e)};var Ri=(e,t,r)=>t in
           INSERT INTO downtime_justifications 
           (production_date, hour, team_number, category, reason, duration_minutes, priority, status)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(r,n,i,a.category||"",a.reason||"",a.duration||0,a.priority||"medium",a.status||"pending").run()}return console.log("✅ [v1.4.22] Backend: justifications sauvegardées en DB"),e.json({success:!0})}catch(t){return console.error("Error saving justifications:",t),e.json({success:!1,error:"Database Error",message:"Erreur lors de la sauvegarde des justifications."},500)}});P.get("/api/downtime-justifications/:date",async e=>{try{const{DB:t}=e.env;if(!t)throw new Error("D1 non disponible");const r=e.req.param("date"),n=e.req.query("team");let i=`
-      SELECT * FROM downtime_justifications 
-      WHERE production_date = ?
-    `;const o=[r];n&&n!=="all"&&(i+=" AND team_number = ?",o.push(n)),i+=" ORDER BY hour ASC, created_at ASC";const a=await t.prepare(i).bind(...o).all();return e.json({success:!0,data:a.results})}catch(t){return console.error("Error loading justifications:",t),e.json({success:!1,error:"Database Error",message:"Erreur lors du chargement des justifications."},500)}});P.get("/api/top-downtimes/:date",async e=>{const{DB:t}=e.env,r=e.req.param("date"),n=await t.prepare(`
+        `).bind(r,n,i,a.category||"",a.reason||"",a.duration||0,a.priority||"medium",a.status||"pending").run()}return console.log("✅ [v1.4.22] Backend: justifications sauvegardées en DB"),e.json({success:!0})}catch(t){return console.error("Error saving justifications:",t),e.json({success:!1,error:"Database Error",message:"Erreur lors de la sauvegarde des justifications."},500)}});P.get("/api/downtime-justifications/:date",async e=>{try{const{DB:t}=e.env;if(!t)throw new Error("D1 non disponible");const r=e.req.param("date"),n=e.req.query("team");let i;const o=[r];n&&n!=="all"&&/^\d+$/.test(n)?(i=`
+        SELECT * FROM downtime_justifications 
+        WHERE production_date = ? AND team_number = ?
+        ORDER BY hour ASC, created_at ASC
+      `,o.push(parseInt(n,10)),console.log(`[API Justifications] Fetching for date ${r} and team ${n}`)):(i=`
+        SELECT * FROM downtime_justifications 
+        WHERE production_date = ?
+        ORDER BY hour ASC, created_at ASC
+      `,console.log(`[API Justifications] Fetching for date ${r} (all teams)`));const a=await t.prepare(i).bind(...o).all();return e.json({success:!0,data:a.results||[]})}catch(t){return console.error(`❌ Error fetching justifications for date ${e.req.param("date")}:`,t),e.json({success:!1,error:"Database Error",message:"Erreur lors du chargement des justifications."},500)}});P.get("/api/top-downtimes/:date",async e=>{const{DB:t}=e.env,r=e.req.param("date"),n=await t.prepare(`
     SELECT 
       hour,
       team_number,

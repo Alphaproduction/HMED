@@ -1654,29 +1654,39 @@ app.get('/api/downtime-justifications/:date', async (c) => {
     }
     
     const date = c.req.param('date')
-    const team = c.req.query('team')
+    const team = c.req.query('team') // Récupère le ?team=... (peut être undefined)
     
-    let query = `
-      SELECT * FROM downtime_justifications 
-      WHERE production_date = ?
-    `
-    const params = [date]
+    let query: string
+    const params: any[] = [date]
     
-    if (team && team !== 'all') {
-      query += ' AND team_number = ?'
-      params.push(team)
+    // Construction dynamique de la requête SQL avec validation
+    if (team && team !== 'all' && /^\d+$/.test(team)) {
+      // Vérifie si team est un nombre valide
+      query = `
+        SELECT * FROM downtime_justifications 
+        WHERE production_date = ? AND team_number = ?
+        ORDER BY hour ASC, created_at ASC
+      `
+      params.push(parseInt(team, 10)) // Convertit en nombre
+      console.log(`[API Justifications] Fetching for date ${date} and team ${team}`)
+    } else {
+      query = `
+        SELECT * FROM downtime_justifications 
+        WHERE production_date = ?
+        ORDER BY hour ASC, created_at ASC
+      `
+      console.log(`[API Justifications] Fetching for date ${date} (all teams)`)
     }
     
-    query += ' ORDER BY hour ASC, created_at ASC'
-    
+    // Exécution de la requête avec les bons paramètres
     const result = await DB.prepare(query).bind(...params).all()
     
     return c.json({
       success: true,
-      data: result.results
+      data: result.results || [] // Gestion du cas undefined
     })
   } catch (error) {
-    console.error('Error loading justifications:', error)
+    console.error(`❌ Error fetching justifications for date ${c.req.param('date')}:`, error)
     return c.json({
       success: false,
       error: 'Database Error',
