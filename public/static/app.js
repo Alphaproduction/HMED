@@ -4765,7 +4765,7 @@ class ProductionDashboard {
   }
   
   // 🚀 NOUVELLE FONCTION: Mise à jour instantanée de tous les outils du tableau de bord
-  updateAllDashboardTools() {
+  async updateAllDashboardTools() {
     console.log('🔄 MISE À JOUR INSTANTANÉE TOUS OUTILS → TABLEAU MASQUABLE CONNECTÉ');
     
     try {
