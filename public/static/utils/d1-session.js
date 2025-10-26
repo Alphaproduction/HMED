@@ -118,7 +118,5 @@ class D1SessionManager {
   }
 }
 
-// Instance globale unique
+// 🚨 v2.3.14: Instance globale unique (pas d'export - déjà sur window)
 window.d1Session = new D1SessionManager();
-
-export default window.d1Session;
