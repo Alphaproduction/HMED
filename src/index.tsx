@@ -1194,7 +1194,8 @@ app.get('/', (c) => {
         {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
-        <script src={`/static/app.js?${cacheBuster}`}></script>
+        {/* 🚀 PHASE 2 v2.1.0: app.js est maintenant un module ES6 avec imports */}
+        <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         <script src={`/static/empty-fields-fix.js?${cacheBuster}`}></script>
