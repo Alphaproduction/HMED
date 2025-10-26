@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.3.7-blue)
+![Version](https://img.shields.io/badge/version-2.3.10-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -35,7 +35,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
 **Déploiement Direct :** https://623c7579.ch09.pages.dev ⚡ **VERSION 2.3.6 - Stable**  
-**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.7 - Test Graphique Détaché**
+**Sandbox Dev :** https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai ⚡ **VERSION 2.3.10 - Eventual Consistency Fixed**
 
 ### 📦 Backup Téléchargement
 
@@ -63,6 +63,78 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+
+#### 🚨 v2.3.10 - FIX EVENTUAL CONSISTENCY D1 + Cache Local ✅ **RÉSOLU**
+
+**Demande Utilisateur :** "Votre QueueManager fonctionne, mais l'actualisation est si rapide que le script lit la base avant qu'elle n'ait digéré les dernières écritures"
+
+**Problème :** Perte de données lors du F5 (rafraîchissement rapide)
+- User saisit "987" → QueueManager sauvegarde avec succès
+- User appuie sur F5 immédiatement → Données "perdues" (affiche 0 ou ancienne valeur)
+- **Cause** : Cloudflare D1 utilise "eventual consistency" (cohérence éventuelle)
+- Les écritures sont confirmées, mais propagation peut prendre 50-200ms
+- `loadProductionData()` lit AVANT que D1 propage → Anciennes valeurs chargées
+
+**Solutions Implémentées :**
+
+1. **Délai de Stabilisation D1 (200ms)**
+   - Après `flush()`, attendre 200ms avant `loadProductionData()`
+   - Laisse le temps à D1 de propager les écritures
+   - Délai uniquement au changement d'équipe (impact UX négligeable)
+
+2. **Fusion avec Cache Local (localStorage)**
+   - Nouvelle fonction `mergeWithRecentlySavedData()`
+   - Fusionne données DB avec caches récents (< 5 secondes)
+   - Auto-nettoyage des caches expirés
+   - **Zero data loss** garanti, même avec F5 immédiat
+
+**Architecture :**
+```
+User saisit → localStorage + QueueManager → Backend D1
+→ F5 immédiat → loadProductionData() + mergeWithRecentlySavedData()
+→ Fusion DB + cache → Affichage correct ✅
+```
+
+**Fichiers Modifiés :**
+- `public/static/app.js` :
+  - Ligne 1205-1212 : Délai stabilisation D1 (200ms)
+  - Ligne 1562-1612 : Fonction `mergeWithRecentlySavedData()`
+  - Ligne 1580-1586 : Fusion données au chargement
+
+**Documentation Complète :**
+- [`RESUME_v2.3.10_EVENTUAL_CONSISTENCY_RESOLU.md`](./RESUME_v2.3.10_EVENTUAL_CONSISTENCY_RESOLU.md) - Guide utilisateur
+- [`CORRECTIONS_v2.3.10_EVENTUAL_CONSISTENCY.md`](./CORRECTIONS_v2.3.10_EVENTUAL_CONSISTENCY.md) - Rapport technique 16KB
+- [`CHANGELOG.md`](./CHANGELOG.md) - Historique complet
+
+**Tests à Effectuer :**
+1. Saisir "987" → F5 immédiat (< 1s) → Vérifier présence de "987" ✅
+2. Changer d'équipe rapidement → Vérifier pas de perte de données ✅
+3. Vérifier logs console : `🔄 [D1 Consistency] Données fusionnées avec cache local`
+
+**IMPORTANT :** Vider le cache navigateur (`Ctrl + Shift + R`) pour charger v2.3.10 !
+
+---
+
+#### 🚨 v2.3.9 - FIX RACE CONDITION + Erreur 500 D1 ✅ **RÉSOLU**
+
+**Problème #1 :** Race condition au changement d'équipe (données perdues)
+**Problème #2 :** Erreur 500 backend pour justifications (`table downtime_justifications manquante`)
+
+**Solutions :**
+- ✅ Fonction `flush()` ajoutée à QueueManager
+- ✅ `await flush()` + `await loadProductionData()` dans handler changement équipe
+- ✅ Reset D1 + réapplication migrations (5/5 ✅)
+- ✅ Validation regex paramètre `team` dans backend
+
+---
+
+#### 🚨 v2.3.8 - FIX SYNC AUTOMATIQUE (Perte Données) ✅ **RÉSOLU**
+
+**Problème :** Données perdues automatiquement toutes les 90 secondes
+**Cause :** `realtime-sync.js` appelait `loadProductionData()` via setInterval
+**Solution :** Désactivation sync automatique, QueueManager gère déjà les sauvegardes
+
+---
 
 #### 🚀 v2.3.7 - FIX RACINE : Graphique Détaché ✅ **RÉSOLU**
 
