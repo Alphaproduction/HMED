@@ -5,8 +5,12 @@
  * et d'attribuer une durée spécifique à chaque cause
  */
 
+console.log('🔧 [MULTI-DOWNTIME] Début du chargement du module...');
+
 (function() {
   'use strict';
+
+  console.log('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
   // État global pour les justifications multiples
   window.multiDowntimeJustifications = {
@@ -888,8 +892,10 @@
   };
   
   // Initialiser
+  console.log('🔧 [MULTI-DOWNTIME] Appel de init()...');
   window.multiDowntimeJustifications.init();
   
-  console.log('✅ Module justifications multiples chargé');
+  console.log('✅ [MULTI-DOWNTIME] Module justifications multiples chargé et initialisé');
+  console.log('✅ [MULTI-DOWNTIME] window.multiDowntimeJustifications.open disponible:', typeof window.multiDowntimeJustifications.open);
 
 })();
