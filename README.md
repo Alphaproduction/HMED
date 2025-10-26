@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-1.4.44-blue)
+![Version](https://img.shields.io/badge/version-1.5.0-blue)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -13,6 +13,8 @@
 ![Persistence](https://img.shields.io/badge/Justifications-✅_100%25_Operational-success)
 ![EmergencySave](https://img.shields.io/badge/Emergency_Save-✅_Fixed-success)
 ![CacheBusting](https://img.shields.io/badge/Cache-✅_Dynamic-success)
+![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
+![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 
 ---
 
@@ -808,6 +810,47 @@ Ce projet est conçu pour la production cosmétique réelle avec :
 ---
 
 ## 📝 Changelog
+
+### Version 1.5.0 (26 Octobre 2025) - ✅ **CORRECTIONS COMPLÈTES: Version Propre avec TOUTES les Améliorations**
+- ✅ **Authentification système opérationnelle**
+  - **Problème résolu**: Le fichier `auth-check.js` n'était pas chargé dans le HTML
+  - **Solution**: Ajout du script dans `src/index.tsx` ligne 1191
+  - **Résultat**: Système d'identification fonctionnel et chargé ✅
+- ✅ **Heures supplémentaires ULTRA-VISIBLES**
+  - **Problème résolu**: Heures 05h-06h et 20h-21h n'étaient pas visuellement distinctes
+  - **Solution**: Logique d'overtime intégrée directement dans `empty-fields-fix.js`
+  - **Styles appliqués**:
+    - Bordure rouge **10px** massive autour de toute la ligne
+    - Fond rose pâle (#fef2f2) sur toutes les cellules
+    - Badge "⚠️ H.SUP." sur chaque cellule de la ligne
+    - Inputs avec bordure rouge **4px** et fond rose foncé
+  - **Résultat**: Les heures supplémentaires sont immédiatement reconnaissables ✅
+- ✅ **Label Équipe 2 corrigé**
+  - **Problème résolu**: Affichait "(13h-20h)" au lieu de "(13h-21h)"
+  - **Solution**: Modification du sélecteur dans `src/index.tsx` ligne 143
+  - **Résultat**: Label correct "Équipe 2 (13h-21h)" ✅
+- ✅ **Logo H-MED présent et visible**
+  - **Vérification**: Fichier `hmed-logo.png` (17689 bytes) dans `public/static/`
+  - **Résultat**: Logo affiché dans le header ✅
+- ✅ **Justifications arrêts persistantes**
+  - **Solution**: Migration DB `0002_add_downtime_justified.sql` appliquée
+  - **Fonction**: `saveDowntimeJustifiedToDB()` sauvegarde en base D1
+  - **Résultat**: Les justifications survivent au refresh de la page ✅
+- 🔧 **Correction technique critique**
+  - **Problème**: `empty-fields-fix.js` remplaçait `createTableRow()` SANS la logique overtime
+  - **Explication**: Ce fichier charge APRÈS `app.js` et écrase complètement la fonction
+  - **Solution**: Intégrer la logique overtime directement dans `empty-fields-fix.js`
+  - **Résultat**: Les deux fonctionnalités (correction champs vides + heures sup) fonctionnent ensemble
+- 📚 **Documentation complète créée**
+  - `CORRECTIONS_FINALES_APPLIQUEES.md`: Liste toutes les corrections avec vérifications
+  - `GUIDE_VERIFICATION_VISUELLE.md`: Guide pas-à-pas pour vérifier chaque correction
+  - `EXPLICATION_TECHNIQUE_EMPTY_FIELDS_FIX.md`: Explication du problème et solution technique
+- 🎯 **Résultat final**
+  - ✅ Version propre importée depuis H-MED FULL PACK.gz
+  - ✅ TOUTES les améliorations de la version modifiée appliquées
+  - ✅ Zéro erreur - Build réussi, serveur opérationnel
+  - ✅ Commits git avec traçabilité complète
+- 🌐 **URL de test**: https://3000-ikn7injn3r60nl3htchs1-cc2fbc16.sandbox.novita.ai
 
 ### Version 1.4.28 (25 Octobre 2025) - 🎨 **NOUVEAU FORMAT HEURES: 15h-16h**
 - ✅ **Changement format affichage heures**
