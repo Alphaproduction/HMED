@@ -42,6 +42,9 @@ class EmptyFieldsFixer {
       
       const isBreakTime = window.dashboard.isBreakTime(data.hour);
       
+      // 🆕 DÉTECTION HEURES SUPPLÉMENTAIRES (05h-06h et 20h-21h)
+      const isOvertimeHour = data.hour === '05h-06h' || data.hour === '20h-21h';
+      
       // 🎯 CORRECTION: Calculer le downtime SEULEMENT si on a des données réelles
       const hasRealData = this.hasRealProductionData(data);
       const downtime = hasRealData ? window.dashboard.calculateDowntime(data.quantity_produced || 0, data.hour) : 0;
@@ -55,20 +58,35 @@ class EmptyFieldsFixer {
       const performanceBadge = window.dashboard.getPerformanceBadge(performance, isBreakTime);
       const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
       
-      row.className = performanceClass;
+      // 🔥 APPLIQUER CLASSE + BORDURE ROUGE pour heures supplémentaires
+      if (isOvertimeHour) {
+        row.className = performanceClass + ' row-overtime overtime-ultra-visible';
+        row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important;';
+      } else {
+        row.className = performanceClass;
+      }
       
       // 🎯 CORRECTION: Valeurs vides au lieu de 0 par défaut
       const prodValue = this.getDisplayValue(data.quantity_produced);
       const confValue = this.getDisplayValue(data.quantity_compliant);
       
+      // 🔥 Variables de style pour heures supplémentaires
+      const overtimeTdStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fef2f2 !important; font-weight: 700 !important; font-size: 115% !important;"' : '';
+      const overtimeInputStyle = isOvertimeHour ? 'style="border: 4px solid #dc2626 !important; background-color: #fee2e2 !important; font-weight: 700 !important; font-size: 115% !important;"' : (isBreakTime ? 'style="background-color: #fef3c7;"' : '');
+      const overtimeBadge = isOvertimeHour ? '<span class="overtime-badge" style="display: inline-block; background: #dc2626; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-left: 4px;">⚠️ H.SUP.</span>' : '';
+      const overtimeTeamBadgeStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fecaca !important; font-weight: 700 !important;"' : '';
+      const overtimeTeamText = isOvertimeHour ? `⚠️ Éq. ${data.team_number} [H.SUP.]` : `Éq. ${data.team_number}`;
+      
       row.innerHTML = `
-        <td class="modern-hour-cell">${dynamicHourCell}</td>
-        <td>
-          <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
-            Éq. ${data.team_number}
+        <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
+        <td ${overtimeTdStyle}>
+          ${overtimeBadge}
+          <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}" ${overtimeTeamBadgeStyle}>
+            ${overtimeTeamText}
           </span>
         </td>
-        <td>
+        <td ${overtimeTdStyle}>
+          ${overtimeBadge}
           <input type="number" 
                  value="${prodValue}" 
                  min="0" 
@@ -77,10 +95,11 @@ class EmptyFieldsFixer {
                  data-id="${data.id || ''}"
                  data-has-real-data="${hasRealData}"
                  placeholder="0"
-                 ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+                 ${overtimeInputStyle}>
           ${performanceBadge}
         </td>
-        <td>
+        <td ${overtimeTdStyle}>
+          ${overtimeBadge}
           <input type="number" 
                  value="${confValue}" 
                  min="0" 
@@ -89,27 +108,32 @@ class EmptyFieldsFixer {
                  data-id="${data.id || ''}"
                  data-has-real-data="${hasRealData}"
                  placeholder="0"
-                 ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+                 ${overtimeInputStyle}>
         </td>
-        <td>
+        <td ${overtimeTdStyle}>
+          ${overtimeBadge}
           <span class="modern-rejects">${rejects}</span>
         </td>
-        <td>
+        <td ${overtimeTdStyle}>
+          ${overtimeBadge}
           ${window.dashboard.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
         </td>
-        <td class="text-center">
+        <td class="text-center" ${overtimeTdStyle}>
+          ${overtimeBadge}
           <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round((window.dashboard?.getCurrentHourlyTarget() || 2400) / 2) : (window.dashboard?.getCurrentHourlyTarget() || 2400)}</span>
         </td>
-        <td>
+        <td ${overtimeTdStyle}>
+          ${overtimeBadge}
           <input type="text" 
                  value="${data.operator_comment || ''}" 
                  class="comment-input"
                  data-field="operator_comment"
                  data-id="${data.id || ''}"
                  placeholder="Commentaire..."
-                 ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+                 ${overtimeInputStyle}>
         </td>
-        <td class="text-center">
+        <td class="text-center" ${overtimeTdStyle}>
+          ${overtimeBadge}
           <div class="flex items-center justify-center gap-2">
             <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
                     class="save-btn" title="Sauvegarder">

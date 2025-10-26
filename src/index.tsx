@@ -140,7 +140,7 @@ app.get('/', (c) => {
                     <select id="teamFilter" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
                       <option value="all">Toutes les équipes</option>
                       <option value="1">Équipe 1 (05h-13h)</option>
-                      <option value="2">Équipe 2 (13h-20h)</option>
+                      <option value="2">Équipe 2 (13h-21h)</option>
                     </select>
                   </div>
                 </div>
@@ -1187,6 +1187,8 @@ app.get('/', (c) => {
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
+        {/* Système d'authentification */}
+        <script src={`/static/auth-check.js?${cacheBuster}`}></script>
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
         <script src={`/static/app.js?${cacheBuster}`}></script>
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>

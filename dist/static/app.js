@@ -1,7 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
 // MISE À JOUR: 2025-10-06 05:11 - BOUTONS JUSTIFICATION AJOUTÉS
+// VERSION: app-v2-overtime.js - HEURES SUPPLÉMENTAIRES INLINE
 // ====================================================================
+
+console.log('🚀🚀🚀 [app-v2-overtime.js] CHARGÉ - Version avec styles heures supplémentaires intégrés dans HTML');
 
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
@@ -1511,7 +1514,7 @@ class ProductionDashboard {
       });
     }
     
-    // Équipe 2: 13:00 - 20:00 (8 heures) - suppression 21h-22h
+    // Équipe 2: 13:00 - 21:00 (8 heures - dernière période 20h-21h)
     for (let h = 13; h <= 20; h++) {
       const nextHour = (h + 1) % 24;
       hours.push({
@@ -1639,6 +1642,20 @@ class ProductionDashboard {
     allHours.forEach(hourInfo => {
       // Utiliser data directement - Si data est [], .find() retourne undefined (comportement correct)
       const existing = data.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
+      
+      // 💾 RESTAURER LES JUSTIFICATIONS depuis downtime_justified
+      if (existing && existing.downtime_justified === 1) {
+        const downtimeKey = `${existing.hour}_${existing.team_number}`;
+        // Marquer comme justifié dans la Map
+        this.justifiedDowntimes.set(downtimeKey, {
+          hour: existing.hour,
+          team: existing.team_number,
+          downtime: existing.downtime_minutes,
+          cause: existing.operator_comment || 'Justifié'
+        });
+        console.log(`✅ Justification restaurée depuis DB pour ${downtimeKey}`);
+      }
+      
       // ✅ OBJET PAR DÉFAUT COMPLET - Contient TOUS les champs attendus par createTableRow
       const row = this.createTableRow(existing || {
         id: null,
@@ -1650,7 +1667,8 @@ class ProductionDashboard {
         downtime_minutes: 0,
         operator_comment: '',
         fabrication_order: '',
-        batch_number: ''
+        batch_number: '',
+        downtime_justified: 0
       });
       tbody.appendChild(row);
     });
@@ -1699,7 +1717,7 @@ class ProductionDashboard {
     }
     
     if (this.currentTeam === 'all' || this.currentTeam === '2') {
-      // Équipe 2: 13:00 - 20:00 (commence à 13h, suppression 21h-22h, 17:00 = pause comme 10:00)
+      // Équipe 2: 13:00 - 21:00 (commence à 13h, dernière période 20h-21h, 17:00 = pause)
       for (let h = 13; h <= 20; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
@@ -1722,6 +1740,10 @@ class ProductionDashboard {
     const isBreakTime = this.isBreakTime(data.hour);
     const downtime = this.calculateDowntime(data.quantity_produced || 0, data.hour);
     
+    // 🆕 Détection heures supplémentaires pour coloration de TOUTE LA LIGNE
+    const isOvertimeHour = data.hour.startsWith('05h-') || data.hour.startsWith('20h-');
+    console.log(`🔍🔍🔍 [app-v2-overtime.js VERSION FINALE] Création ligne ${data.hour} → isOvertimeHour=${isOvertimeHour}`);
+    
     // 🚦 NOUVEAU: Calcul du statut temporel avec conformité pour case horaire dynamique
     const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
     const dynamicHourCell = this.generateDynamicHourCell(data.hour, timeStatus, isBreakTime);
@@ -1732,17 +1754,31 @@ class ProductionDashboard {
     const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
     const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
     
-    // Appliquer classe de performance à la ligne
+    // Appliquer classe de performance à la ligne + classe heures supplémentaires
     row.className = performanceClass;
+    if (isOvertimeHour) {
+      row.className += ' row-overtime overtime-ultra-visible';
+      // 🔥🔥🔥 BORDURE ROUGE ULTRA-ÉPAISSE IMPOSSIBLE À MANQUER
+      row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important;';
+    }
+    
+    // 🔥 STYLES INLINE DIRECTS pour heures supplémentaires (appliqués DANS le HTML)
+    const overtimeTdStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fef2f2 !important; font-weight: 700 !important; font-size: 115% !important;"' : '';
+    const overtimeInputStyle = isOvertimeHour ? 'style="border: 4px solid #dc2626 !important; background-color: #fee2e2 !important; font-weight: 700 !important; font-size: 115% !important;"' : (isBreakTime ? 'style="background-color: #fef3c7;"' : '');
+    const overtimeBadge = isOvertimeHour ? '<div class="overtime-badge" style="display: inline-block; background: #dc2626; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-left: 4px;">⚠️ H.SUP.</div>' : '';
+    const overtimeTeamBadgeStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fecaca !important; font-weight: 700 !important;"' : '';
+    const overtimeTeamText = isOvertimeHour ? `⚠️ Éq. ${data.team_number} [H.SUP.]` : `Éq. ${data.team_number}`;
     
     row.innerHTML = `
-      <td class="modern-hour-cell">${dynamicHourCell}</td>
-      <td>
-        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
-          Éq. ${data.team_number}
+      <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
+        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}" ${overtimeTeamBadgeStyle}>
+          ${overtimeTeamText}
         </span>
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         <input type="number" 
                value="${data.quantity_produced || 0}" 
                min="0" 
@@ -1750,10 +1786,11 @@ class ProductionDashboard {
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+               ${overtimeInputStyle}>
         ${performanceBadge}
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         <input type="number" 
                value="${data.quantity_compliant || 0}" 
                min="0" 
@@ -1761,25 +1798,29 @@ class ProductionDashboard {
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+               ${overtimeInputStyle}>
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         <span class="modern-rejects">${rejects}</span>
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0)}
       </td>
-      <td class="text-center">
+      <td class="text-center" ${overtimeTdStyle}>
+        ${overtimeBadge}
         <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         <input type="text" 
                value="${data.operator_comment || ''}" 
                class="comment-input"
                data-field="operator_comment"
                data-id="${data.id || ''}"
                placeholder="Commentaire..."
-               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+               ${overtimeInputStyle}>
       </td>
       <td class="text-center">
         <div class="flex items-center justify-center gap-2">
@@ -1792,6 +1833,13 @@ class ProductionDashboard {
         </div>
       </td>
     `;
+    
+    // ✅ Styles heures supplémentaires déjà appliqués DIRECTEMENT dans le HTML ci-dessus
+    if (isOvertimeHour) {
+      console.log(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
+      // Ajouter animation clignotante à la ligne
+      row.style.animation = 'overtimeBlink 3s infinite';
+    }
     
     // Ajouter les écouteurs d'événements pour la saisie en temps réel
     this.addRowEventListeners(row);
@@ -1844,13 +1892,15 @@ class ProductionDashboard {
     const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
     
     row.innerHTML = `
-      <td class="modern-hour-cell">${dynamicHourCell}</td>
-      <td>
-        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
-          Éq. ${data.team_number}
+      <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
+        <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}" ${overtimeTeamBadgeStyle}>
+          ${overtimeTeamText}
         </span>
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         <input type="number" 
                value="${data.quantity_produced || 0}" 
                min="0" 
@@ -1858,10 +1908,11 @@ class ProductionDashboard {
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+               ${overtimeInputStyle}>
         ${performanceBadge}
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         <input type="number" 
                value="${data.quantity_compliant || 0}" 
                min="0" 
@@ -1869,9 +1920,10 @@ class ProductionDashboard {
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                placeholder="0"
-               ${isBreakTime ? 'style="background-color: #fef3c7;"' : ''}>
+               ${overtimeInputStyle}>
       </td>
-      <td>
+      <td ${overtimeTdStyle}>
+        ${overtimeBadge}
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
@@ -1900,6 +1952,13 @@ class ProductionDashboard {
         </div>
       </td>
     `;
+    
+    // ✅ Styles heures supplémentaires déjà appliqués DIRECTEMENT dans le HTML ci-dessus
+    if (isOvertimeHour) {
+      console.log(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
+      // Ajouter animation clignotante à la ligne
+      row.style.animation = 'overtimeBlink 3s infinite';
+    }
     
     // Ajouter les écouteurs d'événements pour la saisie en temps réel
     this.addRowEventListeners(row);
@@ -3003,6 +3062,12 @@ class ProductionDashboard {
     let statusText = '';
     let conformityInfo = '';
     
+    // 🆕 Détection des heures supplémentaires (05h-06h et 20h-21h)
+    const isOvertimeHour = hour.startsWith('05h-') || hour.startsWith('20h-');
+    if (isOvertimeHour) {
+      hourClass += ' hour-overtime';
+    }
+    
     if (isBreakTime) {
       hourClass += ' hour-break';
       statusIcon = '<i class="fas fa-coffee"></i>';
@@ -3127,8 +3192,15 @@ class ProductionDashboard {
     const performanceClass = this.getPerformanceClass(performance, isBreakTime);
     const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
     
-    // Changer la classe de performance de la ligne
+    // 🔥 CRITIQUE: Vérifier si c'est une heure supplémentaire AVANT de changer la classe
+    const hour = row.dataset.hour;
+    const isOvertimeHour = hour.startsWith('05h-') || hour.startsWith('20h-');
+    
+    // Changer la classe de performance de la ligne + PRÉSERVER row-overtime
     row.className = performanceClass;
+    if (isOvertimeHour) {
+      row.className += ' row-overtime';
+    }
     
     // Mettre à jour le badge de performance
     const existingBadge = row.querySelector('.performance-badge, .performance-indicator');
@@ -3136,11 +3208,49 @@ class ProductionDashboard {
       existingBadge.outerHTML = performanceBadge;
     }
     
+    // 🔥🔥🔥 RÉAPPLIQUER STYLES ULTRA-VISIBLES pour heures supplémentaires (PRIORITÉ ABSOLUE)
+    if (isOvertimeHour) {
+      console.log(`🔴 RÉAPPLICATION STYLES ULTRA-VISIBLES H.SUP après update performance: ${hour}`);
+      
+      // Bordure rouge ultra-épaisse + fond rose
+      row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important; animation: overtimeBlink 3s infinite !important;';
+      
+      // Appliquer badge "⚠️ H.SUP." dans CHAQUE cellule TD
+      const allTds = row.querySelectorAll('td');
+      allTds.forEach((td, index) => {
+        td.style.cssText = 'border: 3px solid #dc2626 !important; background: #fef2f2 !important; font-weight: 700 !important; font-size: 115% !important;';
+        
+        // Ajouter badge "⚠️ H.SUP." si pas déjà présent
+        if (index > 0 && !td.querySelector('.overtime-badge')) {
+          const badge = document.createElement('div');
+          badge.className = 'overtime-badge';
+          badge.style.cssText = 'display: inline-block; background: #dc2626; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-left: 4px;';
+          badge.textContent = '⚠️ H.SUP.';
+          td.insertBefore(badge, td.firstChild);
+        }
+      });
+      
+      // Inputs avec bordure rouge épaisse
+      const allInputs = row.querySelectorAll('input');
+      allInputs.forEach(input => {
+        input.style.cssText = 'border: 4px solid #dc2626 !important; background-color: #fee2e2 !important; font-weight: 700 !important; font-size: 115% !important;';
+      });
+      
+      // Badge équipe avec style rouge vif + texte modifié
+      const teamBadge = row.querySelector('.modern-team-badge');
+      if (teamBadge) {
+        teamBadge.style.cssText = 'border: 3px solid #dc2626 !important; background: #fecaca !important; font-weight: 700 !important; animation: pulse 2s infinite !important;';
+        const teamNum = teamBadge.textContent.match(/\d+/)?.[0] || '?';
+        teamBadge.textContent = `⚠️ Éq. ${teamNum} [H.SUP.]`;
+      }
+      
+      console.log(`   ✅ Styles ULTRA-VISIBLES H.SUP réappliqués avec succès`);
+    }
+    
     // ✅✅✅ CORRECTION RADICALE: Mise à jour temps d'arrêt via updateRowCalculations
     // NE PAS mettre à jour directement ici - déléguer à la fonction principale
     // Cette fonction est obsolète et utilise un mauvais sélecteur CSS
     // La bonne fonction est updateRowCalculations() ligne 3447
-    const hour = row.dataset.hour;
     const downtime = this.calculateDowntime(quantityProduced, hour);
     
     // SUPPRESSION de la mise à jour directe qui causait des problèmes
@@ -4517,6 +4627,60 @@ class ProductionDashboard {
       if (!isAutoSave) {
         this.showError('Erreur lors de la sauvegarde des données');
       }
+    }
+  }
+  
+  // 💾 NOUVELLE FONCTION: Sauvegarder le statut de justification en base
+  async saveDowntimeJustifiedToDB(hour, team, justified) {
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    
+    if (!row || !row.dataset.id) {
+      console.error(`❌ Ligne introuvable pour ${hour}_${team}`);
+      return;
+    }
+    
+    const id = row.dataset.id;
+    
+    try {
+      console.log(`💾 Sauvegarde downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
+      
+      // Récupérer toutes les données de la ligne pour envoyer une mise à jour complète
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      
+      const produced = parseInt(producedInput?.value) || 0;
+      const compliant = parseInt(compliantInput?.value) || 0;
+      const comment = commentInput?.value || '';
+      
+      // Récupérer l'objectif horaire dynamique
+      const hourlyTargetInput = document.getElementById('hourlyTarget');
+      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
+      
+      const response = await fetch(`/api/production/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          quantity_produced: produced,
+          quantity_compliant: compliant,
+          operator_comment: comment,
+          fabrication_order: this.currentFabricationOrder || '',
+          batch_number: this.currentBatchNumber || '',
+          hourlyTarget: hourlyTarget,
+          downtime_justified: justified
+        })
+      });
+      
+      if (response.ok) {
+        console.log(`✅ downtime_justified=${justified} sauvegardé en base pour ${hour}_${team}`);
+      } else {
+        throw new Error('Erreur lors de la sauvegarde');
+      }
+    } catch (error) {
+      console.error('❌ Erreur sauvegarde downtime_justified:', error);
+      this.showError('Erreur lors de la sauvegarde de la justification');
     }
   }
   
