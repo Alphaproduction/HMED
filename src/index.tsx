@@ -139,7 +139,7 @@ app.get('/', (c) => {
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe Active</label>
                     <select id="teamFilter" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
                       <option value="all">Toutes les équipes</option>
-                      <option value="1">Équipe 1 (05h-13h)</option>
+                      <option value="1">Équipe 1 (06h-13h)</option>
                       <option value="2">Équipe 2 (13h-21h)</option>
                     </select>
                   </div>

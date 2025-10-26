@@ -1503,10 +1503,15 @@ class ProductionDashboard {
     // Créer des entrées vides pour toutes les heures de production si elles n'existent pas
     const hours = [];
     
-    // ✅ CORRECTION v1.4.28: Format HHh-HHh pour cohérence avec l'affichage
-    // 🆕 Ajout 05:00-06:00, suppression 21:00-22:00
-    // Équipe 1: 05:00 - 12:00 (8 heures)
-    for (let h = 5; h <= 12; h++) {
+    // ✅ CORRECTION v1.5.2: Équipe 1 commence à 06h (pas 05h)
+    // 05h-06h = Heure supplémentaire Équipe 1
+    // Équipe 1: 06:00 - 13:00 (7 heures normales + 1h sup avant)
+    
+    // 🔥 HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
+    hours.push({ hour: '05h-06h', team: 1 });
+    
+    // Équipe 1 NORMALE: 06:00 - 13:00
+    for (let h = 6; h <= 12; h++) {
       const nextHour = (h + 1) % 24;
       hours.push({
         hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
@@ -1703,11 +1708,13 @@ class ProductionDashboard {
   generateAllHours() {
     const hours = [];
     
-    // ✅ v1.4.28: Format HHh-HHh pour cohérence avec la DB et les justifications
-    // 🆕 Ajout 05:00-06:00, suppression 21:00-22:00
+    // ✅ v1.5.2: Équipe 1 commence à 06h (05h-06h = heure supplémentaire)
     if (this.currentTeam === 'all' || this.currentTeam === '1') {
-      // Équipe 1: 05:00 - 13:00 (ajout heure 5h, inclut la période 12h-13h)
-      for (let h = 5; h <= 13; h++) {
+      // 🔥 HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
+      hours.push({ hour: '05h-06h', team: 1 });
+      
+      // Équipe 1 NORMALE: 06:00 - 13:00 (inclut la période 12h-13h)
+      for (let h = 6; h <= 13; h++) {
         const nextHour = (h + 1) % 24;
         hours.push({
           hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
@@ -5446,7 +5453,7 @@ class ProductionDashboard {
             <div class="bg-white p-4 rounded-lg shadow">
               <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
                 <i class="fas fa-sun text-yellow-500"></i>
-                Équipe 1 (05h-13h)
+                Équipe 1 (06h-13h)
               </h3>
               <div class="space-y-3">
                 <div class="flex justify-between items-center py-1">
@@ -5521,7 +5528,7 @@ class ProductionDashboard {
               <div class="text-center bg-yellow-50 p-4 rounded-lg border border-yellow-200">
                 <div class="text-2xl font-bold text-yellow-600">${data.kpis.morningVsAfternoon.morning.toLocaleString('fr-FR')}</div>
                 <div class="text-sm text-gray-700 font-medium">Production Matinale</div>
-                <div class="text-xs text-gray-500 mt-1">(Équipe 1: 05h-13h)</div>
+                <div class="text-xs text-gray-500 mt-1">(Équipe 1: 06h-13h)</div>
               </div>
               <div class="text-center bg-blue-50 p-4 rounded-lg border border-blue-200">
                 <div class="text-2xl font-bold text-blue-600">${data.kpis.morningVsAfternoon.afternoon.toLocaleString('fr-FR')}</div>
