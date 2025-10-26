@@ -787,6 +787,32 @@ console.log('🔧 [MULTI-DOWNTIME] Début du chargement du module...');
         } else {
           console.warn('⚠️ saveDowntimeJustifiedToDB n\'existe pas');
         }
+        
+        // 🚨 v2.3.19: SAUVEGARDER LES DÉTAILS dans downtime_justifications
+        console.log('💾 [v2.3.19] Sauvegarde des DÉTAILS justification...');
+        if (typeof window.dashboard.saveJustificationToDatabase === 'function') {
+          try {
+            // Pour chaque justification du formulaire multi-downtime
+            for (const justif of this.justifications) {
+              const justificationData = {
+                hour: this.currentDowntimeData.hour,
+                team: this.currentDowntimeData.team,
+                downtime: justif.duration || this.currentDowntimeData.downtime,
+                equipmentName: justif.equipment,
+                equipmentKey: justif.equipment,
+                cause: justif.cause,
+                urgencyLevel: this.currentDowntimeData.severity || 'medium'
+              };
+              
+              await window.dashboard.saveJustificationToDatabase(justificationData);
+              console.log('✅ [v2.3.19] Détails justification sauvegardés:', justif.equipment, justif.cause);
+            }
+          } catch (err) {
+            console.error('❌ [v2.3.19] Erreur saveJustificationToDatabase:', err);
+          }
+        } else {
+          console.warn('⚠️ [v2.3.19] saveJustificationToDatabase n\'existe pas');
+        }
       }
       
       // 🎯 MISE À JOUR DU BOUTON "JUSTIFIER" DANS LES ALERTES PRIORITAIRES
