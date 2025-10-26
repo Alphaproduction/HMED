@@ -118,5 +118,17 @@ class D1SessionManager {
   }
 }
 
+// 🚨 v2.3.15: Promise pour synchronisation avec QueueManager (évite race condition)
+let resolveD1Ready;
+window.d1SessionReady = new Promise((resolve) => {
+  resolveD1Ready = resolve;
+});
+
 // 🚨 v2.3.14: Instance globale unique (pas d'export - déjà sur window)
 window.d1Session = new D1SessionManager();
+
+// Résoudre la Promise après initialisation complète
+setTimeout(() => {
+  console.log('[D1 Session] Résolution de d1SessionReady - QueueManager peut démarrer');
+  resolveD1Ready(true);
+}, 100); // Petit délai pour garantir que loadBookmark() est terminé

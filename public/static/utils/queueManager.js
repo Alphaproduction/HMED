@@ -22,11 +22,16 @@ class QueueManager {
   /**
    * Démarre le synchroniseur en arrière-plan
    */
-  startBackgroundSync() {
+  async startBackgroundSync() {
     if (this.syncIntervalId) {
       console.warn('[QueueManager] Background sync already running');
       return;
     }
+
+    // 🚨 v2.3.15: Attendre que d1Session soit complètement initialisé (évite race condition)
+    console.log('[QueueManager] En attente de D1 Session...');
+    await window.d1SessionReady;
+    console.log('[QueueManager] D1 Session prête. Démarrage de la synchronisation...');
 
     console.log('[QueueManager] Starting background sync (interval: ' + this.SYNC_INTERVAL + 'ms)');
     this.syncIntervalId = setInterval(() => {
