@@ -59,6 +59,27 @@ class ProductionDashboard {
     // ========================================
     this.apiErrorDisplayed = false; // Éviter spam d'alertes
     
+    // ========================================
+    // 🚀 QUEUE-BASED ARCHITECTURE (v2.0.0)
+    // ========================================
+    // Démarrer le synchroniseur en arrière-plan
+    if (window.queueManager) {
+      window.queueManager.startBackgroundSync();
+      console.log('✅ [ProductionDashboard] Queue-based architecture activée');
+      
+      // Afficher les stats de la file toutes les 30 secondes (debug)
+      setInterval(() => {
+        if (window.queueManager) {
+          const stats = window.queueManager.getStats();
+          if (stats.pending > 0 || stats.failed > 0) {
+            console.log('📊 [QueueManager] Stats:', stats);
+          }
+        }
+      }, 30000);
+    } else {
+      console.error('❌ [ProductionDashboard] QueueManager not found! Queue-based architecture disabled.');
+    }
+    
     // 🎯 Délégation d'événements pour les boutons dynamiques
     this.setupEventDelegation();
     
@@ -1769,12 +1790,12 @@ class ProductionDashboard {
       row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important;';
     }
     
-    // 🔥 STYLES INLINE DIRECTS pour heures supplémentaires (appliqués DANS le HTML)
-    const overtimeTdStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fef2f2 !important; font-weight: 700 !important; font-size: 115% !important;"' : '';
-    const overtimeInputStyle = isOvertimeHour ? 'style="border: 4px solid #dc2626 !important; background-color: #fee2e2 !important; font-weight: 700 !important; font-size: 115% !important;"' : (isBreakTime ? 'style="background-color: #fef3c7;"' : '');
-    const overtimeBadge = isOvertimeHour ? '<div class="overtime-badge" style="display: inline-block; background: #dc2626; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-left: 4px;">⚠️ H.SUP.</div>' : '';
-    const overtimeTeamBadgeStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fecaca !important; font-weight: 700 !important;"' : '';
-    const overtimeTeamText = isOvertimeHour ? `⚠️ Éq. ${data.team_number} [H.SUP.]` : `Éq. ${data.team_number}`;
+    // 🔥 STYLES SUPPRIMÉS - Heures supplémentaires sans bordures ni styles agressifs
+    const overtimeTdStyle = '';
+    const overtimeInputStyle = isBreakTime ? 'style="background-color: #fef3c7;"' : '';
+    const overtimeBadge = '';
+    const overtimeTeamBadgeStyle = '';
+    const overtimeTeamText = `Éq. ${data.team_number}`;
     
     row.innerHTML = `
       <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
@@ -4499,86 +4520,59 @@ class ProductionDashboard {
     await this.saveRowData(id, hour, team, true); // true = auto-save
   }
   
-  async createNewEntry(row, hour, team) {
+  // 🚀 QUEUE-BASED ARCHITECTURE v2.0.0
+  // Version simplifiée et non-bloquante utilisant localStorage queue
+  createNewEntry(row, hour, team) {
     try {
-      this.showSaveIndicator(row, 'saving');
-      
-      // 💾 SAUVEGARDER LES DONNÉES ACTUELLES DE LA LIGNE AVANT CRÉATION
-      const producedInput = row.querySelector('[data-field="quantity_produced"]');
-      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-      const commentInput = row.querySelector('[data-field="operator_comment"]');
-      
-      const currentProduced = parseInt(producedInput?.value) || 0;
-      const currentCompliant = parseInt(compliantInput?.value) || 0;
-      const currentComment = commentInput?.value || '';
-      
-      console.log(`💾 [createNewEntry] Sauvegarde données: Produite=${currentProduced}, Conforme=${currentCompliant}`);
-      
-      // Créer l'entrée dans la base de données
-      const response = await fetch('/api/production/ensure', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          date: this.currentDate,
-          hour: hour,
-          team_number: parseInt(team)
-        })
-      });
-      
-      // ⚠️ Vérifier erreur 503 avant de continuer
-      if (!this.handleApiError(response, `POST production ensure`)) {
-        this.showSaveIndicator(row, 'error');
-        return;
-      }
-      
-      // ✅ RÉCUPÉRER L'ID SANS RECHARGER TOUT LE TABLEAU
-      // Charger uniquement la ligne qui vient d'être créée
-      const dataResponse = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
-      if (!dataResponse.ok) {
-        throw new Error('Impossible de récupérer l\'ID');
-      }
-      
-      const result = await dataResponse.json();
-      if (result.success && Array.isArray(result.data)) {
-        // Trouver la ligne correspondante dans les données
-        const newEntry = result.data.find(d => d.hour === hour && d.team_number === parseInt(team));
-        
-        if (newEntry && newEntry.id) {
-          // ✅ METTRE À JOUR L'ID DE LA LIGNE SANS RECHARGER LE TABLEAU
-          row.dataset.id = newEntry.id;
-          console.log(`✅ [createNewEntry] ID récupéré: ${newEntry.id} pour ${hour} T${team}`);
-          
-          // ✅ SI L'UTILISATEUR A SAISI DES DONNÉES, LES SAUVEGARDER IMMÉDIATEMENT
-          if (currentProduced > 0 || currentCompliant > 0 || currentComment) {
-            console.log(`💾 [createNewEntry] Sauvegarde des données utilisateur...`);
-            await this.saveRowData(newEntry.id, hour, team, true);
-          } else {
-            this.showSaveIndicator(row, 'saved');
+      // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
+      if (window.queueManager) {
+        window.queueManager.enqueue({
+          type: 'ensure',
+          data: {
+            date: this.currentDate,
+            hour: hour,
+            team_number: parseInt(team)
           }
-        }
+        });
+        
+        console.log(`🚀 [createNewEntry] Opération 'ensure' ajoutée à la queue: ${hour} T${team}`);
+        
+        // Marquer visuellement comme "en attente de sync"
+        row.classList.add('sync-pending');
+        
+        // Utiliser un ID temporaire en attendant la synchronisation
+        row.dataset.id = 'temp-' + Date.now() + '-' + hour + '-' + team;
+        
+        this.showSaveIndicator(row, 'saving');
+      } else {
+        console.error('❌ [createNewEntry] QueueManager non disponible!');
+        this.showSaveIndicator(row, 'error');
       }
       
     } catch (error) {
-      console.error('Erreur création entrée:', error);
+      console.error('❌ [createNewEntry] Erreur:', error);
       this.showSaveIndicator(row, 'error');
     }
   }
   
-  async saveRowData(id, hour, team, isAutoSave = false) {
+  // 🚀 QUEUE-BASED ARCHITECTURE v2.0.0
+  // Version simplifiée et non-bloquante utilisant localStorage queue
+  saveRowData(id, hour, team, isAutoSave = false) {
     const row = document.querySelector(`tr[data-id="${id}"]`) || 
                 document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     
-    if (!row) return;
+    if (!row) {
+      console.warn(`⚠️ [saveRowData] Ligne introuvable pour ID=${id}, hour=${hour}, team=${team}`);
+      return;
+    }
     
     const producedInput = row.querySelector('[data-field="quantity_produced"]');
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
-    const produced = parseInt(producedInput.value) || 0;
-    const compliant = parseInt(compliantInput.value) || 0;
-    const comment = commentInput.value || '';
+    const produced = parseInt(producedInput?.value) || 0;
+    const compliant = parseInt(compliantInput?.value) || 0;
+    const comment = commentInput?.value || '';
     
     // Validation
     if (compliant > produced) {
@@ -4587,52 +4581,59 @@ class ProductionDashboard {
     }
     
     try {
-      this.showSaveIndicator(row, 'saving');
-      
       // Récupérer l'objectif horaire dynamique
       const hourlyTargetInput = document.getElementById('hourlyTarget');
       const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
       
-      const response = await fetch(`/api/production/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          quantity_produced: produced,
-          quantity_compliant: compliant,
-          operator_comment: comment,
-          fabrication_order: this.currentFabricationOrder || '',   // 📋 NOUVEAU: N° OF
-          batch_number: this.currentBatchNumber || '',             // 🏷️ NOUVEAU: N° Lot
-          hourlyTarget: hourlyTarget                               // 🎯 NOUVEAU: Objectif horaire dynamique
-        })
-      });
-      
-      // ⚠️ Vérifier erreur 503 avant de continuer
-      if (!this.handleApiError(response, `PUT production ${id}`)) {
-        this.showSaveIndicator(row, 'error');
-        return; // Arrêter sans effacer les données
-      }
-      
-      if (response.ok) {
-        this.showSaveIndicator(row, 'saved');
+      // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
+      if (window.queueManager) {
+        window.queueManager.enqueue({
+          type: 'save',
+          data: {
+            id: id,
+            produced: produced,
+            compliant: compliant,
+            comment: comment,
+            fabrication_order: this.currentFabricationOrder || '',
+            batch_number: this.currentBatchNumber || '',
+            hourlyTarget: hourlyTarget
+          }
+        });
         
-        // 🚀 ACTUALISATION AUTOMATIQUE : Mise à jour instantanée de tous les outils
+        console.log(`🚀 [saveRowData] Opération 'save' ajoutée à la queue: ID=${id}`);
+        
+        // Marquer visuellement comme "en attente de sync"
+        row.classList.add('sync-pending');
+        this.showSaveIndicator(row, 'saving');
+        
+        // 🚀 ACTUALISATION OPTIMISTE : Mise à jour UI immédiate
+        // (Les vraies données seront synchronisées en arrière-plan)
         this.updateKPIsFromTable();
         this.updateAllDashboardTools();
+        this.scheduleChartUpdate('save_queued', 'normal');
         
-        // Actualiser le graphique de manière stabilisée
-        this.scheduleChartUpdate('save_success', 'normal');
+        // Retirer l'indicateur "sync-pending" après 2 secondes
+        // (Le synchroniseur s'occupe de l'envoi réel)
+        setTimeout(() => {
+          row.classList.remove('sync-pending');
+          this.showSaveIndicator(row, 'saved');
+        }, 2000);
         
       } else {
-        throw new Error('Erreur lors de la sauvegarde');
+        console.error('❌ [saveRowData] QueueManager non disponible!');
+        this.showSaveIndicator(row, 'error');
+        
+        if (!isAutoSave) {
+          this.showError('Système de sauvegarde non disponible');
+        }
       }
+      
     } catch (error) {
-      console.error('Erreur sauvegarde:', error);
+      console.error('❌ [saveRowData] Erreur:', error);
       this.showSaveIndicator(row, 'error');
       
       if (!isAutoSave) {
-        this.showError('Erreur lors de la sauvegarde des données');
+        this.showError('Erreur lors de la préparation de la sauvegarde');
       }
     }
   }

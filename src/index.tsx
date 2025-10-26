@@ -1191,6 +1191,8 @@ app.get('/', (c) => {
         <script src={`/static/auth-check.js?${cacheBuster}`}></script>
         {/* CRITIQUE: Charger multi-downtime AVANT app.js pour que window.MultiDowntimeJustification existe */}
         <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
+        {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
+        <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
         <script src={`/static/app.js?${cacheBuster}`}></script>
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>

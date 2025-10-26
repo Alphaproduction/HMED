@@ -5112,3 +5112,58 @@
     transform: scale(1);
   }
 }
+
+/* ========================================
+   🚀 QUEUE-BASED ARCHITECTURE v2.0.0
+   Indicateurs visuels de synchronisation
+   ======================================== */
+
+/* Indicateur de synchronisation en attente */
+.sync-pending {
+  background-color: #fef3c7 !important; /* Jaune léger */
+  border-left: 3px solid #f59e0b; /* Orange */
+  position: relative;
+}
+
+.sync-pending::after {
+  content: '⏳';
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  opacity: 0.6;
+  animation: sync-pulse 2s infinite;
+}
+
+/* Animation de pulsation pour la synchronisation */
+@keyframes sync-pulse {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Indicateur de synchronisation réussie */
+.sync-success {
+  background-color: #d1fae5 !important; /* Vert léger */
+  border-left: 3px solid #10b981; /* Vert */
+  transition: background-color 0.5s ease;
+}
+
+/* Indicateur d'erreur de synchronisation */
+.sync-error {
+  background-color: #fee2e2 !important; /* Rouge léger */
+  border-left: 3px solid #ef4444; /* Rouge */
+}
+
+.sync-error::after {
+  content: '⚠️';
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+}
