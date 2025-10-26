@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.3.10-blue)
+![Version](https://img.shields.io/badge/version-2.3.11-blue)
+![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -63,6 +64,69 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+
+#### 🚀 v2.3.11 - D1 SESSIONS API (Strong Consistency Backend) ✅ **SOLUTION DÉFINITIVE**
+
+**Demande Utilisateur :** "Côté Backend - Forcer la Cohérence"
+
+**Problème** : Eventual consistency de Cloudflare D1 nécessitait workarounds frontend
+- v2.3.10 utilisait cache local + délai 200ms
+- Solution fonctionnelle mais complexe et non-standard
+
+**Solution Native Cloudflare** : **D1 Sessions API**
+- **Sequential Consistency** garantie par D1 lui-même
+- **Bookmarks** (timestamps Lamport) trackent l'état de session
+- **Read-after-write garanti** sans délai ni cache
+
+**Architecture** :
+```
+Frontend → D1SessionManager → Backend Middleware → D1 Sessions
+→ Bookmarks automatiques → Cohérence forte native
+```
+
+**Implémentation** :
+
+Backend (src/index.tsx):
+- **Middleware D1 Session** : Crée session avec bookmarks (ligne 14-43)
+- **Routes API** : Utilisent `session.prepare()` au lieu de `DB.prepare()`
+- **Headers x-d1-bookmark** : Automatiquement ajoutés aux réponses
+
+Frontend:
+- **d1-session.js** : Nouveau module D1SessionManager (3.4 KB)
+- **QueueManager** : Utilise `d1Session.fetch()` avec bookmarks
+- **app.js** : Utilise `d1Session.fetch()` dans loadProductionData
+
+**Garanties D1 Sessions API** :
+- ✅ **Read-your-own-writes** : Lectures voient écritures précédentes
+- ✅ **Writes-follow-reads** : Écritures voient lectures précédentes
+- ✅ **Total ordering** : Toutes replicas voient même ordre
+- ✅ **Sequential consistency** : Cohérence forte native
+
+**Avantages vs v2.3.10** :
+- ✅ **Cohérence native** (pas de workaround custom)
+- ✅ **Latence 0ms** (pas de délai artificiel)
+- ✅ **Standard Cloudflare** (API officielle)
+- ✅ **Code simplifié** (moins de complexité)
+- ✅ **Double protection** (Sessions API + cache local fallback)
+
+**Documentation** :
+- [`RESUME_v2.3.11_D1_SESSIONS_API.md`](./RESUME_v2.3.11_D1_SESSIONS_API.md) - Guide utilisateur 8 KB
+- [`CHANGELOG.md`](./CHANGELOG.md) - Historique complet v2.3.11
+- [Cloudflare Blog](https://blog.cloudflare.com/d1-read-replication-beta/) - Article officiel
+
+**Tests** :
+```bash
+# Bookmark header présent
+curl -i /api/production/2025-10-26
+x-d1-bookmark: 00000000-00000570-... ✅
+
+# Bookmark incrémenté après write
+570 → 571 → 572 ✅
+```
+
+**IMPORTANT** : Vider le cache navigateur (`Ctrl + Shift + R`) pour charger v2.3.11 !
+
+---
 
 #### 🚨 v2.3.10 - FIX EVENTUAL CONSISTENCY D1 + Cache Local ✅ **RÉSOLU**
 
