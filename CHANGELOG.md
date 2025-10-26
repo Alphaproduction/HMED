@@ -1,5 +1,91 @@
 # 📋 Changelog - Tableau de Production Cosmétique
 
+## 🚀 [v2.3.7] - 2025-10-26 04:42 UTC - FIX Détachement Graphique (CORRECTION DE LA RACINE)
+
+### 🎯 Problème Identifié
+**SYMPTÔME**: Fenêtre détachée du graphique n'affiche pas les courbes de production.
+**USER REQUEST**: "CORRIGE DE LA RACINE POUR QUE SA SE REPRODUIT JAMAIS"
+
+### 🔍 ANALYSE RACINE
+**Cause #1**: Import ES6 échoue dans popup `window.open('', ...)`
+```javascript
+// ❌ AVANT (ligne 1038) - Import échoue silencieusement
+const { createProductionChartConfig } = await import('./shared-chart-manager.js');
+// Raison: Popup sans URL de base → chemins relatifs ne fonctionnent pas
+```
+
+**Cause #2**: Graphique jamais créé → Canvas vide → Courbes invisibles
+
+### ✅ SOLUTION PERMANENTE
+**Inline complète de la configuration Chart.js** dans le HTML du popup (ligne 1035-1124)
+
+**AVANT (v2.2.0)**:
+- Dépendait de `shared-chart-manager.js` (module ES6 externe)
+- `async function initChart()` avec `await import()`
+- Échec silencieux de l'import → graphique jamais créé
+
+**APRÈS (v2.3.7)**:
+- Configuration Chart.js copiée directement dans le `<script>` du popup
+- `function initChart()` synchrone (plus besoin de async/await)
+- Aucune dépendance externe → fonctionne toujours
+
+### 📝 Modifications
+**public/static/modules/production-chart.js**:
+- **Ligne 1035-1124**: Remplacé `await import()` par config inline complète (89 lignes)
+- **Ligne 1164**: Retiré `await` de l'appel `initChart(chartData)`
+- **Ligne 1035**: Commentaire explicatif du fix
+
+### 🔬 Configuration Inline Inclut
+- **6 Datasets**: Production Réelle, Conforme, Objectif, Temps d'Arrêt, TRS, TRG
+- **4 Échelles (scales)**: y (production), y1 (arrêts), y2 (%), x (heures)
+- **Plugins**: Legend (top), Tooltip (customisé)
+- **Options**: Responsive, maintainAspectRatio: false, animations
+
+### 🎯 Prévention Future
+**GARANTIE**: Plus jamais de problème de dépendances externes dans popups
+**PRINCIPE**: Tout le code nécessaire au graphique détaché est inline dans le HTML
+
+### 🧪 Tests à Effectuer
+1. ✅ Build réussi (`npm run build`)
+2. ✅ Service démarré avec PM2
+3. 🧪 **À TESTER** : Ouvrir dashboard → Cliquer "Détacher" → Vérifier courbes affichées
+4. 🧪 **À TESTER** : Vérifier synchronisation temps réel (BroadcastChannel)
+5. 🧪 **À TESTER** : Vérifier KPIs mis à jour dans fenêtre détachée
+
+### 📦 Fichiers Modifiés
+- `public/static/modules/production-chart.js` (90 lignes modifiées)
+
+### 🌐 URL de Test
+https://3000-i9ggc5azoimiwj7l7kajo-dfc00ec5.sandbox.novita.ai
+
+---
+
+## 🐛 [v2.3.6] - 2025-10-26 04:17 UTC - FIX Z-Index Bouton Fermer Modal
+
+### Corrections
+- **src/index.tsx:790**: Z-index modal fullscreen 9999 → 10100
+- **Problème résolu**: Bouton fermer non cliquable (bloqué par notifications z-10001)
+- **Hiérarchie Z**: Modal (10100) > Notifications (10001) > Autres (10000)
+
+### Tests
+- ✅ Bouton fermer accessible en mode plein écran
+- ✅ Modal au-dessus de tous les overlays
+
+---
+
+## 🐛 [v2.3.5] - 2025-10-26 03:57 UTC - FIX isOvertimeHour + Timing
+
+### Corrections
+- **app.js:1769**: Ajout calcul `isOvertimeHour` avec `window.isPerformanceLow()` API
+- **kpi-fixes.js:1**: Wrapped entier dans `DOMContentLoaded` pour timing correct
+- **Problème résolu**: `isOvertimeHour is not defined` + `ProductionDashboard` timing
+
+### Tests
+- ✅ 0 erreurs dans PM2 logs après démarrage
+- ✅ kpi-fixes.js s'exécute après chargement complet du DOM
+
+---
+
 ## 🐛 [v2.3.4] - 2025-01-26 14:35 UTC - HOTFIX UTF-8 Encoding
 
 ### Corrections

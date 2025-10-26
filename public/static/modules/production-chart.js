@@ -1032,25 +1032,121 @@ function buildDetachedWindow(popup) {
           console.log('✅ [DÉTACHÉ] Canal de communication initialisé');
         }
         
-        // 🚀 v2.2.0: Créer le graphique avec shared-chart-manager
-        async function initChart(chartData) {
+        // 🚀 v2.3.7: Créer le graphique SANS import (inline config)
+        // FIX: Import ES6 échoue dans popup window.open('', ...) car pas de baseURL
+        function initChart(chartData) {
           try {
-            const { createProductionChartConfig } = await import('./shared-chart-manager.js');
-            
-            console.log('📊 [v2.2.0] Création graphique plein écran avec shared-chart-manager...');
+            console.log('📊 [v2.3.7] Création graphique détaché avec config inline...');
             
             const ctx = document.getElementById('detachedChart').getContext('2d');
-            const chartConfig = createProductionChartConfig({
-              maxDowntime: 60,
-              showLegend: true,
-              initialLabels: chartData.labels,
-              datasets: chartData.datasets
-            });
+            
+            // 🔧 Configuration Chart.js inline (copie de shared-chart-manager.js)
+            const chartConfig = {
+              type: 'line',
+              data: {
+                labels: chartData.labels,
+                datasets: chartData.datasets
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: {
+                  duration: 300,
+                  easing: 'easeInOutQuart'
+                },
+                interaction: {
+                  intersect: false,
+                  mode: 'index'
+                },
+                scales: {
+                  y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    beginAtZero: true,
+                    title: {
+                      display: true,
+                      text: 'Production (unités)',
+                      font: { size: 14, weight: 'bold' },
+                      color: '#374151'
+                    },
+                    grid: { color: 'rgba(156, 163, 175, 0.2)' },
+                    ticks: {
+                      font: { size: 12 },
+                      color: '#6B7280'
+                    }
+                  },
+                  y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    beginAtZero: true,
+                    max: 60,
+                    title: {
+                      display: true,
+                      text: 'Temps Arrêt (min)',
+                      font: { size: 12, weight: 'bold' },
+                      color: 'rgb(249, 115, 22)'
+                    },
+                    grid: { drawOnChartArea: false },
+                    ticks: {
+                      font: { size: 11 },
+                      color: 'rgb(249, 115, 22)'
+                    }
+                  },
+                  y2: {
+                    type: 'linear',
+                    display: false,
+                    position: 'right',
+                    beginAtZero: true,
+                    max: 100
+                  },
+                  x: {
+                    type: 'category',
+                    grid: { color: 'rgba(156, 163, 175, 0.2)' },
+                    title: {
+                      display: true,
+                      text: 'Heure de Production',
+                      font: { size: 14, weight: 'bold' },
+                      color: '#374151'
+                    },
+                    ticks: {
+                      font: { size: 12 },
+                      color: '#6B7280'
+                    }
+                  }
+                },
+                plugins: {
+                  legend: {
+                    display: true,
+                    position: 'top',
+                    labels: {
+                      padding: 20,
+                      font: { size: 13, weight: '500' },
+                      usePointStyle: true,
+                      pointStyle: 'line'
+                    }
+                  },
+                  tooltip: {
+                    backgroundColor: 'rgba(17, 24, 39, 0.95)',
+                    titleColor: '#F9FAFB',
+                    bodyColor: '#F9FAFB',
+                    borderColor: 'rgba(156, 163, 175, 0.2)',
+                    borderWidth: 1,
+                    titleFont: { size: 14, weight: 'bold' },
+                    bodyFont: { size: 13 },
+                    padding: 12,
+                    cornerRadius: 8,
+                    displayColors: true
+                  }
+                }
+              }
+            };
             
             chart = new Chart(ctx, chartConfig);
             
-            console.log('✅ [v2.2.0] [DÉTACHÉ] Graphique créé via shared-chart-manager avec', chartData.labels.length, 'points');
-            console.log('   - Source: createProductionChartConfig({ initialLabels, datasets })');
+            console.log('✅ [v2.3.7] [DÉTACHÉ] Graphique créé avec config inline (', chartData.labels.length, 'points)');
+            console.log('   - FIX: Plus de dépendance à shared-chart-manager.js (inline config)');
             
             // Créer les contrôles
             createControls(chartData);
@@ -1058,6 +1154,7 @@ function buildDetachedWindow(popup) {
             // Les KPI seront mis à jour via le premier message BroadcastChannel
           } catch (error) {
             console.error('❌ Erreur création graphique détaché:', error);
+            console.error('   Stack:', error.stack);
           }
         }
         
@@ -1157,11 +1254,11 @@ function buildDetachedWindow(popup) {
         });
         
         // Attendre que Chart.js soit chargé
-        async function waitForChartJS() {
+        function waitForChartJS() {
           if (typeof Chart !== 'undefined') {
             const chartData = ${JSON.stringify(chartData)};
             initChannel();
-            await initChart(chartData); // 🚀 v2.2.0: await pour import dynamique
+            initChart(chartData); // 🚀 v2.3.7: Plus besoin de await (config inline)
           } else {
             setTimeout(waitForChartJS, 100);
           }
