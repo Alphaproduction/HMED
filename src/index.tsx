@@ -153,7 +153,7 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* SECTION 1: PARAMÈTRES & FILTRES */}
+            {/* SECTION 1: PARAMETRES ET FILTRES */}
             <div class="p-6 border-b border-gray-100">
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
                 <i class="fas fa-sliders-h text-blue-500"></i>
