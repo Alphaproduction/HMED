@@ -1441,9 +1441,10 @@ Ce rapport a été généré automatiquement.
 
   /**
    * 📊 Générer le graphique d'évolution dans le rapport AIC
+   * 🚀 v2.2.0: Refactorisé pour utiliser shared-chart-manager.js
    */
-  window.ProductionDashboard.prototype.generateReportChart = function() {
-    console.log('📊 [v1.4.32] Copie graphique principal vers rapport AIC...');
+  window.ProductionDashboard.prototype.generateReportChart = async function() {
+    console.log('📊 [v2.2.0] Création graphique rapport AIC avec shared-chart-manager...');
     
     const canvas = document.getElementById('reportProductionChart');
     if (!canvas) {
@@ -1456,7 +1457,6 @@ Ce rapport a été généré automatiquement.
       window.reportChart.destroy();
     }
     
-    // ✅ v1.4.32: COPIE du graphique principal au lieu de recréer
     // Vérifier que le graphique principal existe
     const mainChart = window.productionChart?.chart;
     if (!mainChart || !mainChart.data) {
@@ -1464,125 +1464,29 @@ Ce rapport a été généré automatiquement.
       return this.generateReportChartFallback();
     }
     
-    console.log('📊 Copie des données du graphique principal...');
-    
-    // Cloner les datasets du graphique principal
-    const clonedDatasets = mainChart.data.datasets.map(dataset => ({
-      label: dataset.label,
-      data: [...dataset.data],
-      borderColor: dataset.borderColor,
-      backgroundColor: dataset.backgroundColor,
-      borderWidth: dataset.borderWidth,
-      borderDash: dataset.borderDash,
-      fill: dataset.fill,
-      tension: dataset.tension,
-      yAxisID: dataset.yAxisID,
-      hidden: dataset.hidden,
-      pointRadius: dataset.pointRadius,
-      pointHoverRadius: dataset.pointHoverRadius
-    }));
-    
-    // Créer graphique avec configuration identique au graphique principal
-    const ctx = canvas.getContext('2d');
-    window.reportChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: [...mainChart.data.labels], // ✅ Copie des labels
-        datasets: clonedDatasets
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: {
-          duration: 300,
-          easing: 'easeInOutQuart'
-        },
-        interaction: {
-          intersect: false,
-          mode: 'index'
-        },
-        scales: {
-          y: {
-            type: 'linear',
-            display: true,
-            position: 'left',
-            beginAtZero: true,
-            title: {
-              display: true,
-              text: 'Production (unités)',
-              font: { size: 14, weight: 'bold' },
-              color: '#374151'
-            },
-            grid: { color: 'rgba(156, 163, 175, 0.2)' },
-            ticks: {
-              font: { size: 12 },
-              color: '#6B7280'
-            }
-          },
-          y1: {
-            type: 'linear',
-            display: true,
-            position: 'right',
-            beginAtZero: true,
-            max: mainChart.options.scales.y1?.max || 60, // ✅ Copie échelle dynamique
-            title: {
-              display: true,
-              text: 'Temps Arrêt (min)',
-              font: { size: 12, weight: 'bold' },
-              color: 'rgb(249, 115, 22)'
-            },
-            grid: { drawOnChartArea: false },
-            ticks: {
-              font: { size: 11 },
-              color: 'rgb(249, 115, 22)'
-            }
-          },
-          y2: {
-            type: 'linear',
-            display: false,
-            position: 'right',
-            beginAtZero: true,
-            max: 100
-          },
-          x: {
-            type: 'category', // ✅ v1.4.31: Fix bug 349-364
-            grid: { color: 'rgba(156, 163, 175, 0.2)' },
-            title: {
-              display: true,
-              text: 'Heure de Production',
-              font: { size: 14, weight: 'bold' },
-              color: '#374151'
-            },
-            ticks: {
-              font: { size: 12 },
-              color: '#6B7280'
-            }
-          }
-        },
-        plugins: {
-          legend: {
-            position: 'top',
-            labels: {
-              padding: 20,
-              font: { size: 13, weight: '500' },
-              usePointStyle: true,
-              pointStyle: 'line'
-            }
-          },
-          tooltip: {
-            backgroundColor: 'rgba(17, 24, 39, 0.95)',
-            titleFont: { size: 13, weight: 'bold' },
-            bodyFont: { size: 12 },
-            padding: 10,
-            cornerRadius: 6
-          }
-        }
-      }
-    });
-    
-    console.log('✅ [v1.4.32] Graphique rapport AIC créé par copie du graphique principal');
-    console.log(`   - Labels: ${mainChart.data.labels.length}`);
-    console.log(`   - Datasets: ${clonedDatasets.length}`);
+    // 🚀 v2.2.0: Import du module shared-chart-manager
+    try {
+      const { createChartConfigFromSource } = await import('./shared-chart-manager.js');
+      
+      console.log('📊 Copie des données du graphique principal via shared-chart-manager...');
+      
+      // Créer configuration en copiant le graphique principal
+      const chartConfig = createChartConfigFromSource(mainChart);
+      
+      // Créer le graphique avec la configuration unifiée
+      const ctx = canvas.getContext('2d');
+      window.reportChart = new Chart(ctx, chartConfig);
+      
+      console.log('✅ [v2.2.0] Graphique rapport AIC créé via shared-chart-manager');
+      console.log(`   - Labels: ${chartConfig.data.labels.length}`);
+      console.log(`   - Datasets: ${chartConfig.data.datasets.length}`);
+      console.log(`   - Source: createChartConfigFromSource(mainChart)`);
+      
+    } catch (error) {
+      console.error('❌ Erreur import shared-chart-manager:', error);
+      // Fallback vers ancienne méthode si module non disponible
+      return this.generateReportChartFallback();
+    }
   };
   
   // ✅ v1.4.32: Fallback si graphique principal non disponible

@@ -46,7 +46,7 @@ class ProductionChart {
     }
   }
 
-  setup() {
+  async setup() {
     console.log('🎨 ProductionChart: Setup...');
     
     // Trouver le conteneur du graphique
@@ -63,7 +63,7 @@ class ProductionChart {
     this.createCanvas();
     
     // Initialiser le graphique avec des données vides
-    this.createChart();
+    await this.createChart(); // 🚀 v2.2.0: await pour import dynamique
     
     // Écouter les événements du tableau
     this.setupTableListeners();
@@ -147,7 +147,7 @@ createCanvas() {
     console.log('✅ Canvas créé:', this.canvasId);
   }
 
-  createChart() {
+  async createChart() {
     if (!this.canvas) {
       console.error('❌ Canvas non disponible');
       return;
@@ -159,184 +159,22 @@ createCanvas() {
       this.chart = null;
     }
 
+    // 🚀 v2.2.0: Import dynamique du module shared-chart-manager
     try {
-      const ctx = this.canvas.getContext('2d');
+      const { createProductionChartConfig } = await import('./shared-chart-manager.js');
       
-      this.chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: [],
-          datasets: [
-            {
-              label: 'Production Réelle',
-              data: [],
-              borderColor: 'rgb(59, 130, 246)',
-              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              tension: 0.3,
-              borderWidth: 3,
-              pointRadius: 4,
-              pointHoverRadius: 6,
-              yAxisID: 'y'
-            },
-            {
-              label: 'Production Conforme',
-              data: [],
-              borderColor: 'rgb(34, 197, 94)',
-              backgroundColor: 'rgba(34, 197, 94, 0.1)',
-              tension: 0.3,
-              borderWidth: 3,
-              pointRadius: 4,
-              pointHoverRadius: 6,
-              yAxisID: 'y'
-            },
-            {
-              label: 'Objectif Théorique',
-              data: [],
-              borderColor: 'rgb(156, 163, 175)',
-              backgroundColor: 'transparent',
-              borderDash: [5, 5],
-              tension: 0,
-              borderWidth: 2,
-              pointRadius: 0,
-              yAxisID: 'y'
-            },
-            {
-              label: '🟠 Temps d\'Arrêt (min)',
-              data: [],
-              borderColor: 'rgb(249, 115, 22)',
-              backgroundColor: 'rgba(249, 115, 22, 0.2)',
-              tension: 0.4,
-              borderWidth: 3,
-              pointRadius: 5,
-              pointHoverRadius: 8,
-              pointBackgroundColor: 'rgb(249, 115, 22)',
-              pointBorderColor: '#fff',
-              pointBorderWidth: 2,
-              yAxisID: 'y1',
-              fill: true
-            },
-            {
-              label: 'TRS (%)',
-              data: [],
-              borderColor: 'rgb(168, 85, 247)',
-              backgroundColor: 'rgba(168, 85, 247, 0.1)',
-              tension: 0.3,
-              borderWidth: 2,
-              pointRadius: 3,
-              pointHoverRadius: 6,
-              yAxisID: 'y2'
-            },
-            {
-              label: 'TRG (%)',
-              data: [],
-              borderColor: 'rgb(236, 72, 153)',
-              backgroundColor: 'rgba(236, 72, 153, 0.1)',
-              tension: 0.3,
-              borderWidth: 2,
-              pointRadius: 3,
-              pointHoverRadius: 6,
-              borderDash: [3, 3],
-              yAxisID: 'y2',
-              hidden: true // Masqué par défaut
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: {
-            duration: 300,
-            easing: 'easeInOutQuart'
-          },
-          interaction: {
-            intersect: false,
-            mode: 'index'
-          },
-          scales: {
-            y: {
-              type: 'linear',
-              display: true,
-              position: 'left',
-              beginAtZero: true,
-              title: {
-                display: true,
-                text: 'Production (unités)',
-                font: { size: 14, weight: 'bold' },
-                color: '#374151'
-              },
-              grid: { color: 'rgba(156, 163, 175, 0.2)' },
-              ticks: {
-                font: { size: 12 },
-                color: '#6B7280'
-              }
-            },
-            y1: {
-              type: 'linear',
-              display: true,
-              position: 'right',
-              beginAtZero: true,
-              max: 60,
-              title: {
-                display: true,
-                text: 'Temps Arrêt (min)',
-                font: { size: 12, weight: 'bold' },
-                color: 'rgb(249, 115, 22)'
-              },
-              grid: { drawOnChartArea: false },
-              ticks: {
-                font: { size: 11 },
-                color: 'rgb(249, 115, 22)'
-              }
-            },
-            y2: {
-              type: 'linear',
-              display: false, // Masqué pour éviter surcharge
-              position: 'right',
-              beginAtZero: true,
-              max: 100
-            },
-            x: {
-              type: 'category', // ✅ v1.4.31: Force category type to prevent Chart.js from parsing labels as numeric/time values
-              grid: { color: 'rgba(156, 163, 175, 0.2)' },
-              title: {
-                display: true,
-                text: 'Heure de Production',
-                font: { size: 14, weight: 'bold' },
-                color: '#374151'
-              },
-              ticks: {
-                font: { size: 12 },
-                color: '#6B7280'
-              }
-            }
-          },
-          plugins: {
-            legend: {
-              position: 'top',
-              labels: {
-                padding: 20,
-                font: { size: 13, weight: '500' },
-                usePointStyle: true,
-                pointStyle: 'line'
-              }
-            },
-            tooltip: {
-              backgroundColor: 'rgba(17, 24, 39, 0.95)',
-              titleColor: '#F9FAFB',
-              bodyColor: '#F9FAFB',
-              borderColor: 'rgba(156, 163, 175, 0.2)',
-              borderWidth: 1,
-              titleFont: { size: 14, weight: 'bold' },
-              bodyFont: { size: 13 },
-              padding: 12,
-              cornerRadius: 8,
-              displayColors: true
-            }
-          }
-        }
+      console.log('📊 [v2.2.0] Création graphique principal avec shared-chart-manager...');
+      
+      const ctx = this.canvas.getContext('2d');
+      const chartConfig = createProductionChartConfig({
+        maxDowntime: 60,
+        showLegend: true
       });
+      
+      this.chart = new Chart(ctx, chartConfig);
 
-      console.log('✅ Graphique Chart.js créé avec succès');
+      console.log('✅ [v2.2.0] Graphique Chart.js créé via shared-chart-manager');
+      console.log('   - Source: createProductionChartConfig({ maxDowntime: 60 })');
       
       // Forcer un premier rendu
       this.chart.update('none');
@@ -1194,111 +1032,33 @@ function buildDetachedWindow(popup) {
           console.log('✅ [DÉTACHÉ] Canal de communication initialisé');
         }
         
-        // Créer le graphique avec CONFIGURATION IDENTIQUE au graphique principal
-        function initChart(chartData) {
-          const ctx = document.getElementById('detachedChart').getContext('2d');
-          chart = new Chart(ctx, {
-            type: 'line',
-            data: chartData,
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              animation: {
-                duration: 300,
-                easing: 'easeInOutQuart'
-              },
-              interaction: {
-                intersect: false,
-                mode: 'index'
-              },
-              scales: {
-                y: {
-                  type: 'linear',
-                  display: true,
-                  position: 'left',
-                  beginAtZero: true,
-                  title: {
-                    display: true,
-                    text: 'Production (unités)',
-                    font: { size: 14, weight: 'bold' },
-                    color: '#374151'
-                  },
-                  grid: { color: 'rgba(156, 163, 175, 0.2)' },
-                  ticks: {
-                    font: { size: 12 },
-                    color: '#6B7280'
-                  }
-                },
-                y1: {
-                  type: 'linear',
-                  display: true,
-                  position: 'right',
-                  beginAtZero: true,
-                  max: 60,
-                  title: {
-                    display: true,
-                    text: 'Temps Arrêt (min)',
-                    font: { size: 12, weight: 'bold' },
-                    color: 'rgb(249, 115, 22)'
-                  },
-                  grid: { drawOnChartArea: false },
-                  ticks: {
-                    font: { size: 11 },
-                    color: 'rgb(249, 115, 22)'
-                  }
-                },
-                y2: {
-                  type: 'linear',
-                  display: false,
-                  position: 'right',
-                  beginAtZero: true,
-                  max: 100
-                },
-                x: {
-                  grid: { color: 'rgba(156, 163, 175, 0.2)' },
-                  title: {
-                    display: true,
-                    text: 'Heure de Production',
-                    font: { size: 14, weight: 'bold' },
-                    color: '#374151'
-                  },
-                  ticks: {
-                    font: { size: 12 },
-                    color: '#6B7280'
-                  }
-                }
-              },
-              plugins: {
-                legend: {
-                  position: 'top',
-                  labels: {
-                    padding: 20,
-                    font: { size: 13, weight: '500' },
-                    usePointStyle: true,
-                    pointStyle: 'line'
-                  }
-                },
-                tooltip: {
-                  backgroundColor: 'rgba(17, 24, 39, 0.95)',
-                  titleColor: '#F9FAFB',
-                  bodyColor: '#F9FAFB',
-                  borderColor: 'rgba(156, 163, 175, 0.2)',
-                  borderWidth: 1,
-                  titleFont: { size: 14, weight: 'bold' },
-                  bodyFont: { size: 13 },
-                  padding: 12,
-                  cornerRadius: 8,
-                  displayColors: true
-                }
-              }
-            }
-          });
-          
-          // Créer les contrôles
-          createControls(chartData);
-          
-          console.log('✅ [DÉTACHÉ] Graphique créé avec', chartData.labels.length, 'points');
-          // Les KPI seront mis à jour via le premier message BroadcastChannel
+        // 🚀 v2.2.0: Créer le graphique avec shared-chart-manager
+        async function initChart(chartData) {
+          try {
+            const { createProductionChartConfig } = await import('./shared-chart-manager.js');
+            
+            console.log('📊 [v2.2.0] Création graphique plein écran avec shared-chart-manager...');
+            
+            const ctx = document.getElementById('detachedChart').getContext('2d');
+            const chartConfig = createProductionChartConfig({
+              maxDowntime: 60,
+              showLegend: true,
+              initialLabels: chartData.labels,
+              datasets: chartData.datasets
+            });
+            
+            chart = new Chart(ctx, chartConfig);
+            
+            console.log('✅ [v2.2.0] [DÉTACHÉ] Graphique créé via shared-chart-manager avec', chartData.labels.length, 'points');
+            console.log('   - Source: createProductionChartConfig({ initialLabels, datasets })');
+            
+            // Créer les contrôles
+            createControls(chartData);
+            
+            // Les KPI seront mis à jour via le premier message BroadcastChannel
+          } catch (error) {
+            console.error('❌ Erreur création graphique détaché:', error);
+          }
         }
         
         // Créer les contrôles de visibilité
@@ -1397,11 +1157,11 @@ function buildDetachedWindow(popup) {
         });
         
         // Attendre que Chart.js soit chargé
-        function waitForChartJS() {
+        async function waitForChartJS() {
           if (typeof Chart !== 'undefined') {
             const chartData = ${JSON.stringify(chartData)};
             initChannel();
-            initChart(chartData);
+            await initChart(chartData); // 🚀 v2.2.0: await pour import dynamique
           } else {
             setTimeout(waitForChartJS, 100);
           }
