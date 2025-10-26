@@ -2955,13 +2955,16 @@ class ProductionDashboard {
       
       const result = await response.json();
       
-      if (result.success && Array.isArray(result.data)) {
-        console.log(`✅ ${result.data.length} justifications chargées depuis DB`);
+      // 🚨 CORRECTION v2.3.23: Le backend retourne 'justifications' et non 'data'
+      const justifications = result.justifications || result.data || [];
+      
+      if (result.success && Array.isArray(justifications)) {
+        console.log(`✅ ${justifications.length} justifications chargées depuis DB`);
         
         // Regrouper par hour_team
         const justificationsByKey = new Map();
         
-        result.data.forEach(just => {
+        justifications.forEach(just => {
           const key = `${just.hour}_${just.team_number}`;
           
           if (!justificationsByKey.has(key)) {
@@ -2999,6 +3002,16 @@ class ProductionDashboard {
         });
         
         console.log(`✅ [v1.4.12] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+        
+        // 🚨 CORRECTION v2.3.24: FORCER LE RE-RENDU DE TOUTES LES CELLULES
+        // Après avoir chargé les justifications, on doit forcer la mise à jour visuelle
+        console.log('🔄 [v2.3.24] Forçage du re-rendu des cellules justifiées...');
+        this.justifiedDowntimes.forEach((justification, key) => {
+          const [hour, team] = key.split('_');
+          console.log(`🎨 Re-rendu cellule ${key}:`, justification.cause);
+          this.updateDowntimeCell(hour, parseInt(team));
+        });
+        console.log(`✅ [v2.3.24] ${this.justifiedDowntimes.size} cellules re-rendues`);
         
       } else {
         console.log('ℹ️ Aucune justification trouvée pour cette date');

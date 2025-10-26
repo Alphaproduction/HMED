@@ -7160,9 +7160,26 @@ class ProductionDashboard {
     // ✅✅✅ VALIDATION RADICALE: Vérifier downtime AVANT arrondi
     const downtimeNum = Number(downtime);
     
-    // 🚫 NOUVELLE LOGIQUE: Si quantité produite = 0, c'est un arrêt planifié → Afficher "-" sans justification
+    // 🔥 FIX: Vérifier JUSTIFICATION avant de retourner "-"
+    const downtimeKey = `${hour}_${team}`;
+    const isJustified = this.justifiedDowntimes.has(downtimeKey);
+    
     if (quantityProduced !== null && quantityProduced === 0) {
-      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-" (arrêt planifié)`);
+      // Si justifié, afficher en vert même si prod=0
+      if (isJustified) {
+        console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: Prod=0 mais JUSTIFIÉ`);
+        const justif = this.justifiedDowntimes.get(downtimeKey);
+        return `
+          <div class="downtime-display" style="background: #dcfce7; color: #166534; border: 2px solid #22c55e; padding: 8px; border-radius: 6px; text-align: center;">
+            <div style="display: flex; align-items: center; gap: 4px; justify-content: center;">
+              <i class="fas fa-check-circle" style="color: #22c55e;"></i>
+              <span class="font-medium">Justifié</span>
+            </div>
+            <div style="font-size: 10px; margin-top: 2px;">${justif.cause || justif.reason || ''}</div>
+          </div>
+        `;
+      }
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-"`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
           <span class="font-medium" style="font-size: 18px;">-</span>
@@ -7182,8 +7199,7 @@ class ProductionDashboard {
     
     const roundedDowntime = Math.round(downtimeNum);
     const commentLower = (comment || '').toLowerCase();
-    const downtimeKey = `${hour}_${team}`;
-    const isJustified = this.justifiedDowntimes.has(downtimeKey);
+    // downtimeKey et isJustified déjà définis au début
     
     // ✅ DOUBLE VÉRIFICATION: Après arrondi, si toujours 0, afficher "-"
     if (roundedDowntime <= 0) {
