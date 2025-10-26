@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔍 Diagnostic Version Multi-Downtime</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🔍 Diagnostic Version Multi-Downtime</h1>
+        
+        <div class="mb-6 p-4 rounded bg-red-900 border border-red-500">
+            <h2 class="text-xl font-bold mb-2">⚠️ IMPORTANT</h2>
+            <p class="mb-2">Si vous voyez une version ancienne :</p>
+            <ol class="list-decimal ml-6 space-y-1">
+                <li>Appuyez sur <kbd class="bg-gray-800 px-2 py-1 rounded">Ctrl</kbd> + <kbd class="bg-gray-800 px-2 py-1 rounded">Shift</kbd> + <kbd class="bg-gray-800 px-2 py-1 rounded">R</kbd> (Hard Refresh)</li>
+                <li>Ou ouvrez la console (F12) et faites clic droit sur le bouton refresh → "Vider le cache et actualiser"</li>
+            </ol>
+        </div>
+        
+        <div id="status" class="mb-6 p-4 rounded bg-gray-800">
+            <p>⏳ Test en cours...</p>
+        </div>
+        
+        <div id="logs" class="bg-black p-4 rounded font-mono text-sm space-y-1 max-h-96 overflow-y-auto"></div>
+    </div>
+
+    <script>
+        const logEl = document.getElementById('logs');
+        const statusEl = document.getElementById('status');
+        
+        function log(msg, type = 'info') {
+            const colors = {
+                info: 'text-blue-400',
+                success: 'text-green-400',
+                error: 'text-red-400',
+                warning: 'text-yellow-400'
+            };
+            const line = document.createElement('div');
+            line.className = colors[type] || 'text-gray-400';
+            line.textContent = `${new Date().toLocaleTimeString()} - ${msg}`;
+            logEl.appendChild(line);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        async function runTest() {
+            try {
+                log('🚀 Début du test de version', 'info');
+                
+                // 1. Charger le fichier depuis le serveur
+                log('📂 Chargement du fichier depuis le serveur...', 'info');
+                const timestamp = Date.now();
+                const response = await fetch(`/static/multi-downtime-justification.js?v=${timestamp}`);
+                const code = await response.text();
+                
+                if (!response.ok) {
+                    log(`❌ Erreur HTTP: ${response.status}`, 'error');
+                    return;
+                }
+                
+                log('✅ Fichier chargé depuis le serveur', 'success');
+                
+                // 2. Vérifier le marqueur de version
+                log('🔍 Recherche du marqueur de version...', 'info');
+                
+                const versionMatch = code.match(/VERSION:\s*v([0-9.]+)/);
+                const timestampMatch = code.match(/TIMESTAMP:\s*([0-9]+)/);
+                const consoleLogMatch = code.match(/console\.log\('🔧 \[MULTI-DOWNTIME\s+(v[0-9.]+)?\]/);
+                
+                if (versionMatch) {
+                    const version = versionMatch[1];
+                    log(`✅ Version trouvée: v${version}`, 'success');
+                    
+                    if (version === '2.3.20') {
+                        log('✅ Version CORRECTE (v2.3.20)', 'success');
+                    } else {
+                        log(`❌ Version INCORRECTE (attendu: v2.3.20, trouvé: v${version})`, 'error');
+                    }
+                } else {
+                    log('⚠️  Marqueur VERSION non trouvé', 'warning');
+                }
+                
+                if (timestampMatch) {
+                    const ts = timestampMatch[1];
+                    log(`📅 Timestamp: ${ts}`, 'info');
+                    const date = new Date(parseInt(ts) * 1000);
+                    log(`📅 Date: ${date.toLocaleString()}`, 'info');
+                } else {
+                    log('⚠️  Timestamp non trouvé', 'warning');
+                }
+                
+                if (consoleLogMatch) {
+                    const consoleVersion = consoleLogMatch[1] || '(pas de version)';
+                    log(`📝 Console log version: ${consoleVersion}`, 'info');
+                } else {
+                    log('⚠️  Console log pattern non trouvé', 'warning');
+                }
+                
+                // 3. Vérifier le code v2.3.20
+                log('', 'info');
+                log('🔍 Vérification du code v2.3.20...', 'info');
+                
+                const hasUnconditionalSave = code.includes('DÉPLACER LA SAUVEGARDE DES DÉTAILS EN DEHORS DU BLOC CONDITIONNEL');
+                const hasCriticalLog = code.includes('window.dashboard.saveJustificationToDatabase n\'existe pas!');
+                const hasSaveToDatabase = code.includes('await window.dashboard.saveJustificationToDatabase(justificationData)');
+                
+                if (hasUnconditionalSave) {
+                    log('✅ Commentaire v2.3.20 présent', 'success');
+                } else {
+                    log('❌ Commentaire v2.3.20 MANQUANT', 'error');
+                }
+                
+                if (hasCriticalLog) {
+                    log('✅ Logs de diagnostic présents', 'success');
+                } else {
+                    log('❌ Logs de diagnostic MANQUANTS', 'error');
+                }
+                
+                if (hasSaveToDatabase) {
+                    log('✅ Appel saveJustificationToDatabase trouvé', 'success');
+                } else {
+                    log('❌ Appel saveJustificationToDatabase MANQUANT', 'error');
+                }
+                
+                // 4. Compter les occurrences
+                log('', 'info');
+                log('📊 Statistiques du code...', 'info');
+                
+                const v2320Count = (code.match(/v2\.3\.20/g) || []).length;
+                const saveJustificationCount = (code.match(/saveJustificationToDatabase/g) || []).length;
+                
+                log(`   - Occurrences "v2.3.20": ${v2320Count}`, 'info');
+                log(`   - Occurrences "saveJustificationToDatabase": ${saveJustificationCount}`, 'info');
+                
+                // Résumé final
+                log('', 'info');
+                log('═══════════════════════════════════════', 'info');
+                
+                const isCorrectVersion = versionMatch && versionMatch[1] === '2.3.20';
+                const hasAllFeatures = hasUnconditionalSave && hasCriticalLog && hasSaveToDatabase;
+                
+                if (isCorrectVersion && hasAllFeatures) {
+                    log('✅ TOUT EST CORRECT - Version v2.3.20 complète', 'success');
+                    statusEl.innerHTML = '<p class="text-green-400 font-bold">✅ Version v2.3.20 chargée correctement</p>';
+                } else {
+                    log('❌ PROBLÈME DÉTECTÉ', 'error');
+                    
+                    if (!isCorrectVersion) {
+                        log('❌ Version incorrecte ou manquante', 'error');
+                    }
+                    if (!hasAllFeatures) {
+                        log('❌ Code v2.3.20 incomplet', 'error');
+                    }
+                    
+                    log('', 'info');
+                    log('🔧 SOLUTION:', 'warning');
+                    log('1. Appuyez sur Ctrl+Shift+R pour hard refresh', 'warning');
+                    log('2. Ou videz le cache du navigateur', 'warning');
+                    log('3. Puis relancez ce test', 'warning');
+                    
+                    statusEl.innerHTML = '<p class="text-red-400 font-bold">❌ Version incorrecte - Videz le cache navigateur</p>';
+                }
+                
+            } catch (error) {
+                log(`❌ ERREUR: ${error.message}`, 'error');
+                statusEl.innerHTML = `<p class="text-red-400 font-bold">❌ Erreur: ${error.message}</p>`;
+            }
+        }
+        
+        // Lancer le test au chargement
+        runTest();
+    </script>
+</body>
+</html>

@@ -1717,18 +1717,21 @@ class ProductionDashboard {
       // Utiliser data directement - Si data est [], .find() retourne undefined (comportement correct)
       const existing = data.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
       
-      // 💾 RESTAURER LES JUSTIFICATIONS depuis downtime_justified
-      if (existing && existing.downtime_justified === 1) {
-        const downtimeKey = `${existing.hour}_${existing.team_number}`;
-        // Marquer comme justifié dans la Map
-        this.justifiedDowntimes.set(downtimeKey, {
-          hour: existing.hour,
-          team: existing.team_number,
-          downtime: existing.downtime_minutes,
-          cause: existing.operator_comment || 'Justifié'
-        });
-        console.log(`✅ Justification restaurée depuis DB pour ${downtimeKey}`);
-      }
+      // 🚨 v2.3.18: DÉSACTIVÉ - Utilise maintenant loadJustificationsFromDatabase()
+      // Ce code ancien chargeait depuis production_data.operator_comment qui est obsolète
+      // Les justifications détaillées sont maintenant dans downtime_justifications
+      // Le chargement se fait via loadJustificationsFromDatabase() appelé après updateTable()
+      
+      // if (existing && existing.downtime_justified === 1) {
+      //   const downtimeKey = `${existing.hour}_${existing.team_number}`;
+      //   this.justifiedDowntimes.set(downtimeKey, {
+      //     hour: existing.hour,
+      //     team: existing.team_number,
+      //     downtime: existing.downtime_minutes,
+      //     cause: existing.operator_comment || 'Justifié'
+      //   });
+      //   console.log(`✅ Justification restaurée depuis DB pour ${downtimeKey}`);
+      // }
       
       // ✅ OBJET PAR DÉFAUT COMPLET - Contient TOUS les champs attendus par createTableRow
       const row = this.createTableRow(existing || {

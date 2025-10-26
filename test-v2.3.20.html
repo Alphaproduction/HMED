@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧪 Test v2.3.20 - Sauvegarde Inconditionnelle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🧪 Test v2.3.20 - Sauvegarde Inconditionnelle</h1>
+        
+        <div id="status" class="mb-6 p-4 rounded bg-gray-800">
+            <p>⏳ Préparation du test...</p>
+        </div>
+        
+        <div id="logs" class="bg-black p-4 rounded font-mono text-sm space-y-1 max-h-96 overflow-y-auto"></div>
+    </div>
+
+    <script type="module">
+        const logEl = document.getElementById('logs');
+        const statusEl = document.getElementById('status');
+        
+        function log(msg, type = 'info') {
+            const colors = {
+                info: 'text-blue-400',
+                success: 'text-green-400',
+                error: 'text-red-400',
+                warning: 'text-yellow-400'
+            };
+            const line = document.createElement('div');
+            line.className = colors[type] || 'text-gray-400';
+            line.textContent = `${new Date().toLocaleTimeString()} - ${msg}`;
+            logEl.appendChild(line);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        async function runTest() {
+            try {
+                log('🚀 Début du test v2.3.20', 'info');
+                
+                // 1. Vérifier que le fichier contient le code v2.3.20
+                log('📂 Vérification du code v2.3.20...', 'info');
+                const response = await fetch('/static/multi-downtime-justification.js');
+                const code = await response.text();
+                
+                const hasV2320 = code.includes('v2.3.20');
+                const hasUnconditionalSave = code.includes('DÉPLACER LA SAUVEGARDE DES DÉTAILS EN DEHORS DU BLOC CONDITIONNEL');
+                const hasDiagnosticLogs = code.includes('CRITIQUE: window.dashboard.saveJustificationToDatabase');
+                
+                if (hasV2320) {
+                    log('✅ Marqueur v2.3.20 trouvé', 'success');
+                } else {
+                    log('❌ Marqueur v2.3.20 MANQUANT', 'error');
+                }
+                
+                if (hasUnconditionalSave) {
+                    log('✅ Sauvegarde inconditionnelle détectée', 'success');
+                } else {
+                    log('❌ Sauvegarde inconditionnelle MANQUANTE', 'error');
+                }
+                
+                if (hasDiagnosticLogs) {
+                    log('✅ Logs de diagnostic présents', 'success');
+                } else {
+                    log('❌ Logs de diagnostic MANQUANTS', 'error');
+                }
+                
+                // 2. Vérifier l'ordre d'exécution dans le code
+                log('🔍 Analyse de l\'ordre d\'exécution...', 'info');
+                
+                const saveDetailsIndex = code.indexOf('DÉPLACER LA SAUVEGARDE DES DÉTAILS EN DEHORS DU BLOC CONDITIONNEL');
+                const conditionalBlockIndex = code.indexOf('if (window.dashboard && window.dashboard.justifiedDowntimes)');
+                
+                if (saveDetailsIndex > 0 && saveDetailsIndex < conditionalBlockIndex) {
+                    log('✅ Sauvegarde des détails AVANT le bloc conditionnel', 'success');
+                } else {
+                    log('❌ Ordre incorrect: sauvegarde APRÈS le bloc conditionnel', 'error');
+                }
+                
+                // 3. Vérifier que window.dashboard existe
+                log('🔍 Vérification de window.dashboard...', 'info');
+                if (window.dashboard) {
+                    log('✅ window.dashboard existe', 'success');
+                    
+                    if (typeof window.dashboard.saveJustificationToDatabase === 'function') {
+                        log('✅ saveJustificationToDatabase est une fonction', 'success');
+                    } else {
+                        log('❌ saveJustificationToDatabase n\'existe pas', 'error');
+                    }
+                    
+                    if (typeof window.dashboard.saveDowntimeJustifiedToDB === 'function') {
+                        log('✅ saveDowntimeJustifiedToDB est une fonction', 'success');
+                    } else {
+                        log('❌ saveDowntimeJustifiedToDB n\'existe pas', 'error');
+                    }
+                } else {
+                    log('❌ window.dashboard n\'existe pas encore', 'warning');
+                    log('⏳ Attente de 2 secondes pour l\'initialisation...', 'info');
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                    
+                    if (window.dashboard) {
+                        log('✅ window.dashboard maintenant disponible', 'success');
+                    } else {
+                        log('❌ window.dashboard toujours manquant', 'error');
+                    }
+                }
+                
+                // Résumé
+                log('', 'info');
+                log('═══════════════════════════════════════', 'info');
+                
+                const allPassed = hasV2320 && hasUnconditionalSave && hasDiagnosticLogs && 
+                                 saveDetailsIndex < conditionalBlockIndex;
+                
+                if (allPassed) {
+                    log('✅ TOUS LES TESTS PASSÉS !', 'success');
+                    statusEl.innerHTML = '<p class="text-green-400 font-bold">✅ v2.3.20 correctement déployé</p>';
+                } else {
+                    log('❌ CERTAINS TESTS ONT ÉCHOUÉ', 'error');
+                    statusEl.innerHTML = '<p class="text-red-400 font-bold">❌ Problèmes détectés - voir logs</p>';
+                }
+                
+            } catch (error) {
+                log(`❌ ERREUR: ${error.message}`, 'error');
+                statusEl.innerHTML = `<p class="text-red-400 font-bold">❌ Erreur: ${error.message}</p>`;
+            }
+        }
+        
+        // Lancer le test au chargement
+        runTest();
+    </script>
+</body>
+</html>

@@ -3,9 +3,12 @@
  * 
  * Permet de justifier un arrêt avec PLUSIEURS causes
  * et d'attribuer une durée spécifique à chaque cause
+ * 
+ * VERSION: v2.3.22 - Debug Logs saveToSystem
+ * TIMESTAMP: 1761506100
  */
 
-console.log('🔧 [MULTI-DOWNTIME] Début du chargement du module...');
+console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
 
 (function() {
   'use strict';
@@ -685,6 +688,10 @@ console.log('🔧 [MULTI-DOWNTIME] Début du chargement du module...');
      * Sauvegarder dans le système principal
      */
     async saveToSystem() {
+      console.log('🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
+      console.log('   - currentDowntimeData:', this.currentDowntimeData);
+      console.log('   - justifications:', this.justifications);
+      
       const key = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       
@@ -709,6 +716,52 @@ console.log('🔧 [MULTI-DOWNTIME] Début du chargement du module...');
       window.downtimeJustifications.set(key, downtimeData);
       
       console.log('💾 Données sauvegardées:', downtimeData);
+      
+      // 🚨 v2.3.20: DÉPLACER LA SAUVEGARDE DES DÉTAILS EN DEHORS DU BLOC CONDITIONNEL
+      // Cela garantit que les détails sont TOUJOURS sauvegardés, même si window.dashboard n'est pas prêt
+      console.log('💾 [v2.3.20] Sauvegarde INCONDITIONNELLE des détails justification...');
+      if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
+        try {
+          // Pour chaque justification du formulaire multi-downtime
+          for (const justif of this.justifications) {
+            const justificationData = {
+              hour: this.currentDowntimeData.hour,
+              team: this.currentDowntimeData.team,
+              downtime: justif.duration || this.currentDowntimeData.downtime,
+              equipmentName: justif.equipment,
+              equipmentKey: justif.equipment,
+              cause: justif.cause,
+              urgencyLevel: this.currentDowntimeData.severity || 'medium'
+            };
+            
+            await window.dashboard.saveJustificationToDatabase(justificationData);
+            console.log('✅ [v2.3.20] Détails justification sauvegardés:', justif.equipment, justif.cause);
+          }
+        } catch (err) {
+          console.error('❌ [v2.3.20] Erreur saveJustificationToDatabase:', err);
+        }
+      } else {
+        console.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
+        console.log('   - window.dashboard existe?', !!window.dashboard);
+        console.log('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
+      }
+      
+      // 💾 SAUVEGARDER LE STATUT DE JUSTIFICATION EN BASE DE DONNÉES
+      console.log('💾 [v2.3.20] Sauvegarde du statut justifié en base D1...');
+      if (typeof window.dashboard?.saveDowntimeJustifiedToDB === 'function') {
+        try {
+          await window.dashboard.saveDowntimeJustifiedToDB(
+            this.currentDowntimeData.hour,
+            this.currentDowntimeData.team,
+            1  // 1 = justifié
+          );
+          console.log('✅ [v2.3.20] Statut justifié sauvegardé en base D1');
+        } catch (err) {
+          console.error('❌ [v2.3.20] Erreur saveDowntimeJustifiedToDB:', err);
+        }
+      } else {
+        console.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
+      }
       
       // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
@@ -768,51 +821,10 @@ console.log('🔧 [MULTI-DOWNTIME] Début du chargement du module...');
             console.error('❌ Erreur scanAndBlinkDowntimes:', err);
           }
         } else {
-          console.warn('⚠️ scanAndBlinkDowntimes n\'existe pas ou n\'est pas une fonction');
+          console.warn('⚠️ scanAndBlinkDowntimes n\'est pas une fonction');
         }
-        
-        // 💾 SAUVEGARDER LE STATUT DE JUSTIFICATION EN BASE DE DONNÉES
-        console.log('💾 Sauvegarde du statut justifié en base D1...');
-        if (typeof window.dashboard.saveDowntimeJustifiedToDB === 'function') {
-          try {
-            await window.dashboard.saveDowntimeJustifiedToDB(
-              this.currentDowntimeData.hour,
-              this.currentDowntimeData.team,
-              1  // 1 = justifié
-            );
-            console.log('✅ Statut justifié sauvegardé en base D1');
-          } catch (err) {
-            console.error('❌ Erreur saveDowntimeJustifiedToDB:', err);
-          }
-        } else {
-          console.warn('⚠️ saveDowntimeJustifiedToDB n\'existe pas');
-        }
-        
-        // 🚨 v2.3.19: SAUVEGARDER LES DÉTAILS dans downtime_justifications
-        console.log('💾 [v2.3.19] Sauvegarde des DÉTAILS justification...');
-        if (typeof window.dashboard.saveJustificationToDatabase === 'function') {
-          try {
-            // Pour chaque justification du formulaire multi-downtime
-            for (const justif of this.justifications) {
-              const justificationData = {
-                hour: this.currentDowntimeData.hour,
-                team: this.currentDowntimeData.team,
-                downtime: justif.duration || this.currentDowntimeData.downtime,
-                equipmentName: justif.equipment,
-                equipmentKey: justif.equipment,
-                cause: justif.cause,
-                urgencyLevel: this.currentDowntimeData.severity || 'medium'
-              };
-              
-              await window.dashboard.saveJustificationToDatabase(justificationData);
-              console.log('✅ [v2.3.19] Détails justification sauvegardés:', justif.equipment, justif.cause);
-            }
-          } catch (err) {
-            console.error('❌ [v2.3.19] Erreur saveJustificationToDatabase:', err);
-          }
-        } else {
-          console.warn('⚠️ [v2.3.19] saveJustificationToDatabase n\'existe pas');
-        }
+      } else {
+        console.warn('⚠️ [v2.3.20] window.dashboard ou justifiedDowntimes n\'existe pas - skip mise à jour visuelle');
       }
       
       // 🎯 MISE À JOUR DU BOUTON "JUSTIFIER" DANS LES ALERTES PRIORITAIRES
