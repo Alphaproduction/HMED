@@ -1,10 +1,15 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-06 05:11 - BOUTONS JUSTIFICATION AJOUTÉS
-// VERSION: app-v2-overtime.js - HEURES SUPPLÉMENTAIRES INLINE
+// MISE À JOUR: 2025-10-26 - MIGRATION MODULAIRE PROGRESSIVE (Phase 2)
+// VERSION: v2.1.0 - Architecture modulaire avec fonctions pures extraites
 // ====================================================================
 
-console.log('🚀🚀🚀 [app-v2-overtime.js] CHARGÉ - Version avec styles heures supplémentaires intégrés dans HTML');
+// 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
+import * as ProductionCalc from './modules/production-calculations.js';
+import * as TimeUtils from './modules/time-utils.js';
+
+console.log('🚀 [app.js v2.1.0] CHARGÉ - Architecture modulaire activée');
+console.log('📦 [Modules] production-calculations.js et time-utils.js importés');
 
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
@@ -447,39 +452,19 @@ class ProductionDashboard {
   }
   
   calculateTRSMetrics(tableData) {
-    // 🎯 CORRECTION BUG #1: Utiliser la fonction source de vérité pour l'objectif
+    // 🚀 PHASE 2: Utilisation du module production-calculations
     const hourlyTarget = this.getCurrentHourlyTarget();
     
-    console.log(`\n📊 === CALCUL TRS/TRG (app.js natif) ===`);
+    console.log(`\n📊 === CALCUL TRS/TRG (module production-calculations) ===`);
     console.log(`   Objectif horaire utilisé: ${hourlyTarget} unités/h`);
     
-    // Calculs TRS standard
-    const workingHours = tableData.length;
-    const totalDowntime = tableData.reduce((sum, row) => sum + row.downtime, 0);
-    const totalProduced = tableData.reduce((sum, row) => sum + row.quantityProduced, 0);
-    const totalCompliant = tableData.reduce((sum, row) => sum + row.quantityCompliant, 0);
+    const metrics = ProductionCalc.calculateTRSMetrics(tableData, hourlyTarget);
     
-    console.log(`   Lignes: ${workingHours}, Arrêts: ${totalDowntime.toFixed(1)}min, Produit: ${totalProduced}, Conforme: ${totalCompliant}`);
-    
-    const availability = workingHours > 0 ? ((workingHours * 60 - totalDowntime) / (workingHours * 60) * 100) : 0;
-    const performance = this.calculateEfficiency(tableData);
-    const quality = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
-    
-    console.log(`   Disponibilité: ${availability.toFixed(1)}%, Performance: ${performance.toFixed(1)}%, Qualité: ${quality.toFixed(1)}%`);
-    
-    const trs = (availability * performance * quality) / 10000; // Diviser par 100²
-    const trg = trs; // Pour simplification, on peut ajuster selon les besoins
-    
-    console.log(`   TRS final: ${trs.toFixed(1)}%, TRG final: ${trg.toFixed(1)}%`);
+    console.log(`   TRS: ${metrics.trs.toFixed(1)}%, TRG: ${metrics.trg.toFixed(1)}%`);
+    console.log(`   Disponibilité: ${metrics.availability.toFixed(1)}%, Performance: ${metrics.performance.toFixed(1)}%, Qualité: ${metrics.quality.toFixed(1)}%`);
     console.log(`📊 === FIN CALCUL TRS/TRG ===\n`);
     
-    return {
-      trs: Math.max(0, Math.min(100, trs)),
-      trg: Math.max(0, Math.min(100, trg)),
-      availability: Math.max(0, Math.min(100, availability)),
-      performance: Math.max(0, Math.min(100, performance)),
-      quality: Math.max(0, Math.min(100, quality))
-    };
+    return metrics;
   }
   
 
@@ -2013,47 +1998,17 @@ class ProductionDashboard {
   }
   
   calculateDowntime(quantityProduced, hour = null) {
-    // ✅✅✅ CORRECTION RADICALE: Si quantité produite = 0 ou null ou undefined, TOUJOURS retourner 0
-    // Conversion stricte en nombre et vérification
-    const qty = Number(quantityProduced);
-    
-    if (isNaN(qty) || qty === 0 || qty === null || qty === undefined) {
-      // Log de debug pour traçabilité
-      console.log(`🚫 [calculateDowntime] ${hour || 'N/A'}: Qté=${quantityProduced} → DOWNTIME=0 (ligne vide)`);
-      return 0; // ✅ PAS D'ARRÊT pour lignes vides
-    }
-    
-    // 🎯 CORRECTION BUG #1: Utiliser la fonction source de vérité pour l'objectif
+    // 🚀 PHASE 2: Utilisation du module production-calculations
     const theoreticalHourlyTarget = this.getCurrentHourlyTarget();
-    const theoreticalRate = theoreticalHourlyTarget / 60; // convertir objectif horaire en taux par minute
-    
-    // 🆕 GESTION PAUSES: 30 min de production effective seulement
     const isBreakHour = hour && this.isBreakTime(hour);
-    const productionMinutes = isBreakHour ? 30 : 60; // 30 min si pause, 60 min sinon
-    
-    const expectedProduction = productionMinutes * theoreticalRate;
-    const downtime = Math.max(0, (expectedProduction - qty) / theoreticalRate);
-    
-    // DEBUG: Log détaillé du calcul uniquement si downtime > 0
-    if (downtime > 0 && (hour === '06:00' || hour === '08:00')) {
-      console.log(`🧮 [calculateDowntime] ${hour}:`, {
-        quantityProduced: qty,
-        theoreticalHourlyTarget: theoreticalHourlyTarget,
-        theoreticalRate: theoreticalRate.toFixed(2),
-        productionMinutes,
-        expectedProduction: expectedProduction.toFixed(2),
-        downtime: downtime.toFixed(2)
-      });
-    }
-    
-    return downtime;
+    return ProductionCalc.calculateDowntime(quantityProduced, hour, theoreticalHourlyTarget, isBreakHour);
   }
   
   // 🎯 NOUVEAU: Obtenir l'objectif théorique pour une heure donnée (avec gestion des pauses)
   getTheoreticalTargetForHour(hour) {
+    // 🚀 PHASE 2: Utilisation du module production-calculations
     const isBreakHour = this.isBreakTime(hour);
-    // Si c'est une pause, diviser l'objectif par 2 (30 min de production au lieu de 60)
-    return isBreakHour ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget;
+    return ProductionCalc.getTheoreticalTargetForHour(this.theoreticalHourlyTarget, isBreakHour);
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour de la colonne "Objectif" uniquement
@@ -3174,27 +3129,20 @@ class ProductionDashboard {
   
   // NOUVEAU: Calcul de performance automatique
   calculatePerformance(quantityProduced) {
-    const theoreticalProduction = this.theoreticalHourlyTarget; // Objectif horaire dynamique
-    if (quantityProduced === 0 || theoreticalProduction === 0) return 0;
-    return Math.round((quantityProduced / theoreticalProduction) * 100);
+    // 🚀 PHASE 2: Utilisation du module production-calculations
+    return ProductionCalc.calculatePerformance(quantityProduced, this.theoreticalHourlyTarget);
   }
   
   // NOUVEAU: Classe CSS selon performance
   getPerformanceClass(performance, isBreakTime) {
-    if (isBreakTime) return 'break-time';
-    if (performance >= 80) return 'performance-excellent';
-    if (performance >= 50) return 'performance-good';
-    if (performance > 0) return 'performance-poor';
-    return 'performance-neutral';
+    // 🚀 PHASE 2: Utilisation du module production-calculations
+    return ProductionCalc.getPerformanceClass(performance, isBreakTime);
   }
   
   // NOUVEAU: Badge de performance
   getPerformanceBadge(performance, isBreakTime) {
-    if (isBreakTime) return '<span class="performance-indicator neutral">☕</span>';
-    if (performance >= 80) return `<span class="performance-badge excellent">+${performance}%</span>`;
-    if (performance >= 50) return `<span class="performance-badge good">${performance}%</span>`;
-    if (performance > 0) return `<span class="performance-badge poor">${performance}%</span>`;
-    return '<span class="performance-indicator neutral">-</span>';
+    // 🚀 PHASE 2: Utilisation du module production-calculations
+    return ProductionCalc.getPerformanceBadge(performance, isBreakTime);
   }
   
   // NOUVEAU: Mise à jour performance d'une ligne
@@ -3287,9 +3235,8 @@ class ProductionDashboard {
   }
   
   isBreakTime(hour) {
-    // v1.4.28: Support des deux formats HH:00 et HHh-HHh
-    const breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
-    return breakTimes.includes(hour);
+    // 🚀 PHASE 2: Utilisation du module production-calculations
+    return ProductionCalc.isBreakTime(hour);
   }
   
   updateKPIs(data) {
@@ -9178,13 +9125,8 @@ class ProductionDashboard {
 
   // ⏰ CALCUL TEMPS RELATIF
   getTimeAgo(timestamp) {
-    const now = new Date();
-    const diff = Math.floor((now - timestamp) / 1000);
-    
-    if (diff < 60) return `${diff}s`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}min`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
-    return `${Math.floor(diff / 86400)}j`;
+    // 🚀 PHASE 2: Utilisation du module time-utils
+    return TimeUtils.getTimeAgo(timestamp);
   }
   
   // ✅ MARQUER NOTIFICATIONS LUES

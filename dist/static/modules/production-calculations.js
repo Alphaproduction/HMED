@@ -1,0 +1,194 @@
+/**
+ * production-calculations.js
+ * Module contenant les fonctions de calcul pures pour la production
+ * 
+ * PRINCIPE: Fonctions pures (pas d'état, pas d'effet de bord)
+ * - Prennent des paramètres en entrée
+ * - Retournent un résultat
+ * - Ne modifient rien en dehors d'elles-mêmes
+ * 
+ * AVANTAGES:
+ * - Testables facilement (unit tests)
+ * - Réutilisables dans d'autres contextes
+ * - Pas de conflits avec d'autres parties du code
+ * - Maintenabilité maximale
+ */
+
+/**
+ * Calcule le temps d'arrêt (downtime) en minutes
+ * @param {number} quantityProduced - Quantité produite pendant l'heure
+ * @param {string|null} hour - Heure au format "HH:00" ou "HHh-HHh" (optionnel)
+ * @param {number} theoreticalHourlyTarget - Objectif horaire théorique (ex: 2400)
+ * @param {boolean} isBreakHour - Si true, divise le temps de production par 2 (30 min)
+ * @returns {number} - Temps d'arrêt en minutes
+ */
+export function calculateDowntime(quantityProduced, hour = null, theoreticalHourlyTarget = 2400, isBreakHour = false) {
+  // ✅ CORRECTION: Si quantité = 0 ou null ou undefined, retourner 0
+  const qty = Number(quantityProduced);
+  
+  if (isNaN(qty) || qty === 0 || qty === null || qty === undefined) {
+    return 0; // PAS D'ARRÊT pour lignes vides
+  }
+  
+  // Calcul du taux de production théorique (unités/minute)
+  const theoreticalRate = theoreticalHourlyTarget / 60;
+  
+  // Temps de production effectif (30 min si pause, 60 min sinon)
+  const productionMinutes = isBreakHour ? 30 : 60;
+  
+  // Production attendue pour cette période
+  const expectedProduction = productionMinutes * theoreticalRate;
+  
+  // Calcul du downtime (toujours >= 0)
+  const downtime = Math.max(0, (expectedProduction - qty) / theoreticalRate);
+  
+  return downtime;
+}
+
+/**
+ * Calcule la performance en pourcentage
+ * @param {number} quantityProduced - Quantité produite
+ * @param {number} theoreticalHourlyTarget - Objectif horaire théorique
+ * @returns {number} - Performance en % (0-100+)
+ */
+export function calculatePerformance(quantityProduced, theoreticalHourlyTarget = 2400) {
+  if (quantityProduced === 0 || theoreticalHourlyTarget === 0) return 0;
+  return Math.round((quantityProduced / theoreticalHourlyTarget) * 100);
+}
+
+/**
+ * Calcule l'objectif théorique pour une heure donnée (avec gestion des pauses)
+ * @param {number} theoreticalHourlyTarget - Objectif horaire normal
+ * @param {boolean} isBreakHour - Si true, divise l'objectif par 2
+ * @returns {number} - Objectif ajusté pour cette heure
+ */
+export function getTheoreticalTargetForHour(theoreticalHourlyTarget = 2400, isBreakHour = false) {
+  return isBreakHour ? Math.round(theoreticalHourlyTarget / 2) : theoreticalHourlyTarget;
+}
+
+/**
+ * Détermine si une heure est une pause
+ * @param {string} hour - Heure au format "HH:00" ou "HHh-HHh"
+ * @returns {boolean} - true si c'est une pause
+ */
+export function isBreakTime(hour) {
+  const breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
+  return breakTimes.includes(hour);
+}
+
+/**
+ * Calcule le taux de conformité
+ * @param {number} totalCompliant - Quantité conforme
+ * @param {number} totalProduced - Quantité produite
+ * @returns {number} - Taux de conformité en % (0-100)
+ */
+export function calculateConformityRate(totalCompliant, totalProduced) {
+  if (totalProduced === 0) return 0;
+  return (totalCompliant / totalProduced) * 100;
+}
+
+/**
+ * Calcule l'efficacité de production
+ * @param {number} totalProduced - Quantité produite
+ * @param {number} theoreticalTotal - Quantité théorique attendue
+ * @returns {number} - Efficacité en % (0-100)
+ */
+export function calculateEfficiency(totalProduced, theoreticalTotal) {
+  if (theoreticalTotal === 0) return 0;
+  return (totalProduced / theoreticalTotal) * 100;
+}
+
+/**
+ * Calcule les métriques TRS (Taux de Rendement Synthétique)
+ * @param {Array} tableData - Données du tableau [{quantityProduced, quantityCompliant, downtime, ...}]
+ * @param {number} hourlyTarget - Objectif horaire
+ * @returns {Object} - {trs, trg, availability, performance, quality}
+ */
+export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
+  const workingHours = tableData.length;
+  const totalDowntime = tableData.reduce((sum, row) => sum + (row.downtime || 0), 0);
+  const totalProduced = tableData.reduce((sum, row) => sum + (row.quantityProduced || 0), 0);
+  const totalCompliant = tableData.reduce((sum, row) => sum + (row.quantityCompliant || 0), 0);
+  
+  // Calcul disponibilité (temps sans arrêt / temps total)
+  const availability = workingHours > 0 
+    ? ((workingHours * 60 - totalDowntime) / (workingHours * 60) * 100) 
+    : 0;
+  
+  // Calcul performance (production réelle / production théorique)
+  const theoreticalTotal = workingHours * hourlyTarget;
+  const performance = theoreticalTotal > 0 
+    ? (totalProduced / theoreticalTotal * 100) 
+    : 0;
+  
+  // Calcul qualité (conformes / produits)
+  const quality = totalProduced > 0 
+    ? (totalCompliant / totalProduced * 100) 
+    : 0;
+  
+  // TRS = Disponibilité × Performance × Qualité / 10000
+  const trs = (availability * performance * quality) / 10000;
+  const trg = trs; // Pour simplification (TRG peut être ajusté selon contexte)
+  
+  return {
+    trs: Math.max(0, Math.min(100, trs)),
+    trg: Math.max(0, Math.min(100, trg)),
+    availability: Math.max(0, Math.min(100, availability)),
+    performance: Math.max(0, Math.min(100, performance)),
+    quality: Math.max(0, Math.min(100, quality))
+  };
+}
+
+/**
+ * Calcule les données TRS à partir d'un tableau de données
+ * @param {Array} data - Tableau de données production
+ * @param {number} hourlyTarget - Objectif horaire
+ * @returns {Object} - Métriques TRS calculées
+ */
+export function calculateTRSData(data, hourlyTarget = 2400) {
+  const tableData = data.map(row => ({
+    quantityProduced: row.quantity_produced || 0,
+    quantityCompliant: row.quantity_compliant || 0,
+    downtime: calculateDowntime(row.quantity_produced || 0, row.hour, hourlyTarget, isBreakTime(row.hour))
+  }));
+  
+  return calculateTRSMetrics(tableData, hourlyTarget);
+}
+
+/**
+ * Calcule les données TRG (similaire au TRS pour cette application)
+ * @param {Array} data - Tableau de données production
+ * @param {number} hourlyTarget - Objectif horaire
+ * @returns {Object} - Métriques TRG calculées
+ */
+export function calculateTRGData(data, hourlyTarget = 2400) {
+  return calculateTRSData(data, hourlyTarget);
+}
+
+/**
+ * Obtient la classe CSS selon la performance
+ * @param {number} performance - Performance en %
+ * @param {boolean} isBreak - Si c'est une pause
+ * @returns {string} - Nom de classe CSS
+ */
+export function getPerformanceClass(performance, isBreak = false) {
+  if (isBreak) return 'break-time';
+  if (performance >= 80) return 'performance-excellent';
+  if (performance >= 50) return 'performance-good';
+  if (performance > 0) return 'performance-poor';
+  return 'performance-neutral';
+}
+
+/**
+ * Obtient le badge HTML de performance
+ * @param {number} performance - Performance en %
+ * @param {boolean} isBreak - Si c'est une pause
+ * @returns {string} - HTML du badge
+ */
+export function getPerformanceBadge(performance, isBreak = false) {
+  if (isBreak) return '<span class="performance-indicator neutral">☕</span>';
+  if (performance >= 80) return `<span class="performance-badge excellent">+${performance}%</span>`;
+  if (performance >= 50) return `<span class="performance-badge good">${performance}%</span>`;
+  if (performance > 0) return `<span class="performance-badge poor">${performance}%</span>`;
+  return '<span class="performance-indicator neutral">-</span>';
+}
