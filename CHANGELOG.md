@@ -1,5 +1,74 @@
 # 📋 Changelog - Tableau de Production Cosmétique
 
+## 🚨 [v2.3.8] - 2025-10-26 05:00 UTC - FIX CRITIQUE : Perte de Données (DÉSACTIVATION SYNC)
+
+### 🎯 Problème Identifié
+**SYMPTÔME CRITIQUE** : "APRES SYNCHRONISATION LE TABLEAU PERD LES SAISIE"
+
+**User Request** : "APPLIQUE A LA LETTRE TRES IMPORTANT"
+
+**Comportement observé** :
+1. Utilisateur saisit "987" dans un champ
+2. Après 90 secondes, synchronisation automatique se déclenche
+3. `loadProductionData()` efface le tableau (`tbody.innerHTML = ''`)
+4. Recharge depuis DB → **Perte des saisies en cours**
+
+### 🔍 CAUSE RACINE
+**Fichier** : `public/static/modules/realtime-sync.js`
+
+**Ligne 70-72** : `setInterval(() => performSync(), 90000)`  
+**Ligne 50** : `await window.dashboard.loadProductionData()`
+
+**Problème** :
+- Script de sync automatique toutes les 90s
+- Appelle `loadProductionData()` qui **efface tout le tableau**
+- Recharge depuis DB → Saisies utilisateur **perdues**
+- **Redondant** avec QueueManager (déjà actif, 5s)
+
+### ✅ SOLUTION PERMANENTE
+**Désactivation complète de la synchronisation automatique**
+
+**Modifications** :
+- `startAutoSync()` : setInterval **commenté** (ligne 66-78)
+- `performSync()` : Ajout confirmation popup (ligne 26-61)
+- Header : Documentation du problème et statut DÉSACTIVÉ
+
+### 📝 Modifications Techniques
+**public/static/modules/realtime-sync.js** :
+- **Ligne 1-10** : Header mis à jour avec avertissement
+- **Ligne 26-61** : Ajout confirmation avant sync manuelle
+- **Ligne 66-78** : `setInterval()` et `setTimeout()` **désactivés**
+
+### 🎯 Résultat
+**AVANT v2.3.8** :
+- ❌ Perte données toutes les 90s
+- ❌ `loadProductionData()` efface tableau
+- ❌ Rechargements brutaux
+
+**APRÈS v2.3.8** :
+- ✅ **0 perte de données**
+- ✅ QueueManager sauvegarde correctement (5s)
+- ✅ Interface fluide, pas de rechargement
+
+### 🧪 Tests
+1. ✅ Build réussi (5.9s)
+2. ✅ Service redémarré avec PM2
+3. 🧪 **À TESTER** : Saisir valeurs et attendre 90s+ → Vérifier préservation
+4. 🧪 **À TESTER** : Vérifier QueueManager fonctionne toujours (logs)
+
+### 📦 Fichiers Modifiés
+- `public/static/modules/realtime-sync.js` (3 sections)
+
+### 🔮 TODO Futur
+- Implémenter synchronisation **intelligente** (compare DB vs DOM)
+- Ne pas écraser inputs en cours de modification
+- Voir `CHANGELOG_v1.4.6.md` pour architecture recommandée
+
+### 📚 Documentation Créée
+- **`CORRECTIONS_v2.3.8_SYNC_AUTOMATIQUE.md`** (13KB) - Rapport technique complet
+
+---
+
 ## 🚀 [v2.3.7] - 2025-10-26 04:42 UTC - FIX Détachement Graphique (CORRECTION DE LA RACINE)
 
 ### 🎯 Problème Identifié

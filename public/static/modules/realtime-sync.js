@@ -1,12 +1,23 @@
 /**
  * 🔄 SYNCHRONISATION TEMPS RÉEL - MODULE ES6
  * 
- * STRATÉGIE:
- * - Appel périodique de window.dashboard.loadProductionData() toutes les 90 secondes
- * - Pas de fetch direct d'API
- * - Utilise la fonction existante du dashboard pour garantir la cohérence
+ * ⚠️ STATUT v2.3.8: DÉSACTIVÉ - Correction bug perte de données
  * 
- * OBJECTIF: Rafraîchir automatiquement les données sans conflits de saisie
+ * PROBLÈME IDENTIFIÉ:
+ * - Appel périodique de loadProductionData() toutes les 90s
+ * - loadProductionData() efface le tableau (tbody.innerHTML = '')
+ * - Recharge depuis DB → Perd les saisies utilisateur en cours
+ * - Conflit avec QueueManager qui sauvegarde déjà toutes les 5s
+ * 
+ * SOLUTION ACTUELLE:
+ * - Synchronisation automatique DÉSACTIVÉE (ligne 66-78)
+ * - QueueManager s'occupe déjà de la sauvegarde
+ * - Synchronisation manuelle disponible via window.syncV2.syncNow()
+ * 
+ * TODO FUTUR (si besoin):
+ * - Implémenter synchronisation intelligente (compare DB vs DOM)
+ * - Ne pas écraser les inputs avec valeurs en cours de modification
+ * - Voir CHANGELOG_v1.4.6.md pour détails architecture recommandée
  */
 
 // ========================================
@@ -24,6 +35,18 @@ let lastSyncTimestamp = null;
 // FONCTION PRINCIPALE: SYNCHRONISATION
 // ========================================
 async function performSync() {
+  // 🚨 AVERTISSEMENT v2.3.8: Cette fonction est dangereuse
+  console.warn('⚠️ [SYNC] performSync() appelée manuellement - ATTENTION : Cette fonction efface les saisies en cours !');
+  console.warn('   → Cette fonction appelle loadProductionData() qui fait tbody.innerHTML = \'\'');
+  console.warn('   → Toutes les saisies non sauvegardées seront PERDUES');
+  console.warn('   → Utilisation déconseillée - QueueManager s\'occupe déjà de la sync');
+  
+  // Demander confirmation si appelé manuellement
+  if (!confirm('⚠️ ATTENTION: Cette synchronisation va recharger TOUTES les données depuis la base.\n\nToutes les modifications non sauvegardées seront PERDUES.\n\nContinuer ?')) {
+    console.log('❌ [SYNC] Synchronisation annulée par l\'utilisateur');
+    return;
+  }
+  
   try {
     // Vérifier que le dashboard est prêt
     if (!window.dashboard || typeof window.dashboard.loadProductionData !== 'function') {
@@ -64,17 +87,27 @@ async function performSync() {
 // FONCTION: DÉMARRAGE AUTO-SYNC
 // ========================================
 function startAutoSync() {
-  console.log('🚀 [SYNC] Démarrage synchronisation automatique (90s)');
+  // 🚨 DÉSACTIVÉ v2.3.8 - Correction bug perte de données
+  // Ce script appelait loadProductionData() toutes les 90s, ce qui:
+  // 1. Efface le tableau (tbody.innerHTML = '')
+  // 2. Recharge depuis DB (valeurs = 0)
+  // 3. Perd les saisies utilisateur en cours
+  // 
+  // SOLUTION: QueueManager (5s) s'occupe déjà de sauvegarder les données
+  // La synchronisation automatique est redondante et cassée
+  console.log('⚠️ [SYNC] Synchronisation automatique DÉSACTIVÉE (correction bug perte de données)');
+  console.log('   → QueueManager s\'occupe déjà de la sauvegarde (toutes les 5s)');
+  console.log('   → Utilisez window.syncV2.syncNow() pour synchroniser manuellement si besoin');
 
-  // Lancer la synchronisation toutes les 90 secondes
-  syncTimer = setInterval(() => {
-    performSync();
-  }, CONFIG.SYNC_INTERVAL);
+  // 🚫 COMMENTÉ - Ne pas réactiver sans implémenter synchronisation intelligente
+  // syncTimer = setInterval(() => {
+  //   performSync();
+  // }, CONFIG.SYNC_INTERVAL);
 
-  // Première synchronisation après 5 secondes (laisser le dashboard charger)
-  setTimeout(() => {
-    performSync();
-  }, 5000);
+  // 🚫 COMMENTÉ - Première sync désactivée aussi
+  // setTimeout(() => {
+  //   performSync();
+  // }, 5000);
 }
 
 // ========================================
