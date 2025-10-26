@@ -2946,6 +2946,16 @@ class ProductionDashboard {
         
         console.log(`✅ [v1.4.12] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
         
+        // 🚨 CORRECTION v2.3.24: FORCER LE RE-RENDU DE TOUTES LES CELLULES
+        // Après avoir chargé les justifications, on doit forcer la mise à jour visuelle
+        console.log('🔄 [v2.3.24] Forçage du re-rendu des cellules justifiées...');
+        this.justifiedDowntimes.forEach((justification, key) => {
+          const [hour, team] = key.split('_');
+          console.log(`🎨 Re-rendu cellule ${key}:`, justification.cause);
+          this.updateDowntimeCell(hour, parseInt(team));
+        });
+        console.log(`✅ [v2.3.24] ${this.justifiedDowntimes.size} cellules re-rendues`);
+        
       } else {
         console.log('ℹ️ Aucune justification trouvée pour cette date');
       }
