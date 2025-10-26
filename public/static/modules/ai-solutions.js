@@ -378,3 +378,30 @@ export function getSolutionsByCategory(category, cause, downtime, context = {}) 
   const solutionFunc = categoryMap[category] || getSolutionsGeneriques;
   return solutionFunc(cause, downtime, context);
 }
+
+/**
+ * Initialisation du module AI Solutions
+ * (Fonction nécessaire pour compatibilité avec main.js)
+ */
+export function initAISolutions() {
+  console.log('✅ [AI Solutions] Module de solutions IA chargé (11 catégories disponibles)');
+  return true;
+}
+
+/**
+ * API publique du module AI Solutions
+ * (Objet nécessaire pour compatibilité avec main.js)
+ */
+export const aiSolutionsAPI = {
+  getSolutionsByCategory,
+  getSolutionsRemplissage,
+  getSolutionsBouchage,
+  getSolutionsConvoyage,
+  getSolutionsMelange,
+  getSolutionsQualite,
+  getSolutionsConditionnement,
+  getSolutionsEtiquetage,
+  getSolutionsEmballage,
+  getSolutionsArretsPlannifies,
+  getSolutionsGeneriques
+};

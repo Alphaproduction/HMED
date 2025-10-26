@@ -3152,9 +3152,7 @@ class ProductionDashboard {
     
     // 🔥 CRITIQUE: Vérifier si c'est une heure supplémentaire AVANT de changer la classe
     const hour = row.dataset.hour;
-    // 🚀 v2.3.0: Recalculer performance avec nouveau système intelligent
-    const quantityProduced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
-    const isBreakTime = this.isBreakTime(hour);
+    // 🚀 v2.3.0: Utiliser le système intelligent de performance (quantityProduced déjà calculé ligne 3137)
     
     const performanceAnalysis = window.performanceIndicatorLoaded ? 
       window.analyzePerformance({
