@@ -58,10 +58,10 @@ class EmptyFieldsFixer {
       const performanceBadge = window.dashboard.getPerformanceBadge(performance, isBreakTime);
       const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
       
-      // 🔥 APPLIQUER CLASSE + BORDURE ROUGE LÉGÈRE pour heures supplémentaires
+      // 🔥 STYLE MODERNE GRADIENT pour heures supplémentaires
       if (isOvertimeHour) {
         row.className = performanceClass + ' row-overtime';
-        row.style.cssText = 'border-left: 3px solid #f97316 !important; background: #fff5f5 !important;';
+        row.style.cssText = 'background: linear-gradient(90deg, #fff7ed 0%, #ffffff 100%) !important; border-left: 4px solid #f59e0b !important; box-shadow: -2px 0 8px rgba(245, 158, 11, 0.15) inset !important;';
       } else {
         row.className = performanceClass;
       }
@@ -70,15 +70,15 @@ class EmptyFieldsFixer {
       const prodValue = this.getDisplayValue(data.quantity_produced);
       const confValue = this.getDisplayValue(data.quantity_compliant);
       
-      // 🔥 Variables de style LÉGÈRES pour heures supplémentaires
-      const overtimeTdStyle = isOvertimeHour ? 'style="background: #fff5f5 !important;"' : '';
-      const overtimeInputStyle = isOvertimeHour ? 'style="border-left: 2px solid #f97316 !important; background-color: #fffbeb !important;"' : (isBreakTime ? 'style="background-color: #fef3c7;"' : '');
-      const overtimeBadge = '';
-      const overtimeTeamBadgeStyle = isOvertimeHour ? 'style="background: #ffedd5 !important; font-weight: 600 !important;"' : '';
+      // 🔥 Variables de style MODERNES SMART pour heures supplémentaires
+      const overtimeTdStyle = '';
+      const overtimeInputStyle = isOvertimeHour ? 'style="border: 2px solid #fbbf24 !important; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; font-weight: 500 !important; box-shadow: 0 1px 3px rgba(251, 191, 36, 0.1) !important;"' : (isBreakTime ? 'style="background-color: #fef3c7;"' : '');
+      const overtimeBadge = isOvertimeHour ? '<span class="overtime-badge-modern" style="display: inline-flex; align-items: center; gap: 4px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 600; margin-left: 6px; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.25);"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>H.SUP</span>' : '';
+      const overtimeTeamBadgeStyle = isOvertimeHour ? 'style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%) !important; color: #78350f !important; font-weight: 600 !important; border: 1px solid #fcd34d !important; box-shadow: 0 2px 4px rgba(251, 191, 36, 0.2) !important;"' : '';
       const overtimeTeamText = isOvertimeHour ? `⚠️ Éq. ${data.team_number} [H.SUP.]` : `Éq. ${data.team_number}`;
       
       row.innerHTML = `
-        <td class="modern-hour-cell" ${overtimeTdStyle}>${dynamicHourCell}</td>
+        <td class="modern-hour-cell" ${overtimeTdStyle}>${dynamicHourCell}${overtimeBadge}</td>
         <td ${overtimeTdStyle}>
           <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}" ${overtimeTeamBadgeStyle}>
             ${overtimeTeamText}

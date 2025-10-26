@@ -766,6 +766,23 @@
         } else {
           console.warn('⚠️ scanAndBlinkDowntimes n\'existe pas ou n\'est pas une fonction');
         }
+        
+        // 💾 SAUVEGARDER LE STATUT DE JUSTIFICATION EN BASE DE DONNÉES
+        console.log('💾 Sauvegarde du statut justifié en base D1...');
+        if (typeof window.dashboard.saveDowntimeJustifiedToDB === 'function') {
+          try {
+            await window.dashboard.saveDowntimeJustifiedToDB(
+              this.currentDowntimeData.hour,
+              this.currentDowntimeData.team,
+              1  // 1 = justifié
+            );
+            console.log('✅ Statut justifié sauvegardé en base D1');
+          } catch (err) {
+            console.error('❌ Erreur saveDowntimeJustifiedToDB:', err);
+          }
+        } else {
+          console.warn('⚠️ saveDowntimeJustifiedToDB n\'existe pas');
+        }
       }
       
       // 🎯 MISE À JOUR DU BOUTON "JUSTIFIER" DANS LES ALERTES PRIORITAIRES
