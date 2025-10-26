@@ -83,7 +83,8 @@ class D1SessionManager {
    * @param {RequestInit} options - Options fetch
    * @returns {Promise<Response>} Réponse fetch
    */
-  async fetch(url, options = {}) {
+  // 🚨 v2.3.16: Arrow function pour préserver le contexte 'this'
+  fetch = async (url, options = {}) => {
     // Préparer les headers
     const headers = new Headers(options.headers || {});
     
