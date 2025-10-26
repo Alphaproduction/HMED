@@ -6745,15 +6745,26 @@ class ProductionDashboard {
     if (!alertsContainer) return;
     
     // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
-    const dbJustifications = new Set();
+    const dbJustifications = new Map();
     try {
       const response = await fetch(`/api/downtime-justifications/${this.currentDate}`);
       if (response.ok) {
         const result = await response.json();
         const justifications = result.justifications || result.data || [];
+        
+        // Organiser les justifications par clé hour_team
         justifications.forEach(just => {
           const key = `${just.hour}_${just.team_number}`;
-          dbJustifications.add(key);
+          if (!dbJustifications.has(key)) {
+            dbJustifications.set(key, []);
+          }
+          dbJustifications.get(key).push({
+            category: just.category,
+            reason: just.reason,
+            duration: just.duration_minutes || 0,
+            priority: just.priority || 'medium',
+            created_at: just.created_at
+          });
         });
         console.log(`✅ [Alertes] ${justifications.length} justifications chargées depuis DB pour ${this.currentDate}`);
       }
@@ -6802,6 +6813,7 @@ class ProductionDashboard {
         const downtimeKey = `${hour}_${team}`;
         // 🔥 UTILISER LA DB COMME SOURCE DE VÉRITÉ
         const isJustified = dbJustifications.has(downtimeKey);
+        const justificationDetails = dbJustifications.get(downtimeKey) || [];
         
         if (!isJustified) {
           alerts.push({
@@ -6809,22 +6821,24 @@ class ProductionDashboard {
             icon: 'fas fa-exclamation-triangle',
             message: `Arrêt non justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
-            isJustified: false,  // 🆕 Indicateur pour le bouton
+            isJustified: false,
             hour: hour,
             team: parseInt(team),
-            downtime: Math.round(downtime)
+            downtime: Math.round(downtime),
+            justifications: []
           });
         } else {
-          // 🆕 Afficher l'alerte même si justifiée, mais avec indication visuelle
+          // ✅ Afficher avec DÉTAILS des justifications
           alerts.push({
             type: 'success',
             icon: 'fas fa-check-circle',
             message: `Arrêt justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
-            needsJustification: true,  // Pour afficher le bouton
-            isJustified: true,  // 🆕 Indicateur pour le bouton
+            needsJustification: true,
+            isJustified: true,
             hour: hour,
             team: parseInt(team),
-            downtime: Math.round(downtime)
+            downtime: Math.round(downtime),
+            justifications: justificationDetails  // 🔥 DÉTAILS depuis DB
           });
         }
       }
@@ -6918,20 +6932,48 @@ class ProductionDashboard {
       
       if (alert.needsJustification) {
         if (alert.isJustified) {
-          // ✨ Arrêt justifié → Ligne entière cliquable pour voir les détails
-          rowClasses += ' view-justification-details-row cursor-pointer hover:bg-gray-50 transition-colors duration-200';
-          rowAttributes += ` data-hour="${alert.hour}" data-team="${alert.team}"`;
+          // ✅ Arrêt justifié → Afficher les détails des causes
+          const justifications = alert.justifications || [];
+          const justifDetails = justifications.map(j => `
+            <div class="mt-2 p-2 bg-white rounded border border-green-200">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-green-800">
+                  <i class="fas fa-tools mr-1"></i>${j.category}
+                </span>
+                <span class="text-xs text-gray-500">${j.duration} min</span>
+              </div>
+              <div class="text-xs text-gray-700">
+                <i class="fas fa-info-circle mr-1 text-blue-500"></i>
+                ${j.reason}
+              </div>
+            </div>
+          `).join('');
           
-          // Afficher un texte/icône au lieu d'un bouton
           justificationButton = `
             <div class="ml-auto px-3 py-1 bg-green-500 text-white text-xs rounded-md font-medium flex items-center gap-1">
               <i class="fas fa-check-circle"></i>
-              <span>Justifié (Voir détails)</span>
-              <i class="fas fa-chevron-right ml-1 text-xs"></i>
+              <span>Justifié (${justifications.length})</span>
+            </div>
+          `;
+          
+          // Retourner avec détails expandables
+          return `
+            <div class="border-l-4 ${colorClass} rounded-lg overflow-hidden">
+              <div class="flex items-center space-x-3 p-3 cursor-pointer hover:bg-gray-50" 
+                   onclick="this.nextElementSibling.classList.toggle('hidden')"
+                   ${rowAttributes}>
+                <i class="${alert.icon}"></i>
+                <span class="font-medium flex-1">${alert.message}</span>
+                ${justificationButton}
+                <i class="fas fa-chevron-down text-xs transition-transform"></i>
+              </div>
+              <div class="px-3 pb-3 space-y-2 hidden">
+                ${justifDetails}
+              </div>
             </div>
           `;
         } else {
-          // ❌ Arrêt non justifié → Bouton normal, ligne non cliquable
+          // ❌ Arrêt non justifié → Bouton normal
           justificationButton = `
             <button 
               onclick="dashboard.openDowntimeJustificationFromAlert('${alert.hour}', ${alert.team}, ${alert.downtime})"
@@ -6940,6 +6982,14 @@ class ProductionDashboard {
               <i class="fas fa-edit"></i>
               Justifier
             </button>
+          `;
+          
+          return `
+            <div class="${rowClasses}" ${rowAttributes}>
+              <i class="${alert.icon}"></i>
+              <span class="font-medium flex-1">${alert.message}</span>
+              ${justificationButton}
+            </div>
           `;
         }
       }
