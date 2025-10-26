@@ -1769,12 +1769,12 @@ class ProductionDashboard {
       row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important;';
     }
     
-    // 🔥 STYLES INLINE DIRECTS pour heures supplémentaires (appliqués DANS le HTML)
-    const overtimeTdStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fef2f2 !important; font-weight: 700 !important; font-size: 115% !important;"' : '';
-    const overtimeInputStyle = isOvertimeHour ? 'style="border: 4px solid #dc2626 !important; background-color: #fee2e2 !important; font-weight: 700 !important; font-size: 115% !important;"' : (isBreakTime ? 'style="background-color: #fef3c7;"' : '');
-    const overtimeBadge = isOvertimeHour ? '<div class="overtime-badge" style="display: inline-block; background: #dc2626; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-left: 4px;">⚠️ H.SUP.</div>' : '';
-    const overtimeTeamBadgeStyle = isOvertimeHour ? 'style="border: 3px solid #dc2626 !important; background: #fecaca !important; font-weight: 700 !important;"' : '';
-    const overtimeTeamText = isOvertimeHour ? `⚠️ Éq. ${data.team_number} [H.SUP.]` : `Éq. ${data.team_number}`;
+    // 🔥 STYLES SUPPRIMÉS - Heures supplémentaires sans bordures ni styles agressifs
+    const overtimeTdStyle = '';
+    const overtimeInputStyle = isBreakTime ? 'style="background-color: #fef3c7;"' : '';
+    const overtimeBadge = '';
+    const overtimeTeamBadgeStyle = '';
+    const overtimeTeamText = `Éq. ${data.team_number}`;
     
     row.innerHTML = `
       <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
