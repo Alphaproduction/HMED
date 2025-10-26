@@ -5,6 +5,10 @@
  * Architecture:
  * - UI Layer: onChange → enqueue() → localStorage (1-2ms, non-bloquant)
  * - Sync Layer: setInterval(5s) → processQueue() → API (async, n'affecte jamais l'UI)
+ * 
+ * 🚨 v2.3.11: Intégration D1 Sessions API pour cohérence forte
+ * - Utilise window.d1Session.fetch() au lieu de fetch() natif
+ * - Bookmarks automatiquement gérés pour read-after-write garanti
  */
 class QueueManager {
   constructor() {
@@ -236,7 +240,11 @@ class QueueManager {
     try {
       const { id, produced, compliant, comment } = item.data;
 
-      const response = await fetch('/api/production/' + id, {
+      // 🚨 v2.3.11: Utiliser d1Session.fetch() pour gérer les bookmarks automatiquement
+      // Garantit que les lectures suivantes verront cette écriture (read-after-write)
+      const d1Fetch = window.d1Session?.fetch || fetch;
+      
+      const response = await d1Fetch('/api/production/' + id, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ produced, compliant, comment })

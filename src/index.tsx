@@ -9,7 +9,42 @@ type Bindings = {
   DB: D1Database
 }
 
-const app = new Hono<{ Bindings: Bindings }>()
+// 🚨 v2.3.11: Ajout type pour D1 Session (sequential consistency)
+type Variables = {
+  session: D1DatabaseSession // Session D1 avec bookmarks
+}
+
+const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
+
+// 🚨 v2.3.11: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
+// Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
+app.use('/api/*', async (c, next) => {
+  const { DB } = c.env
+  
+  // Récupérer le bookmark depuis le header (si client l'envoie)
+  const clientBookmark = c.req.header('x-d1-bookmark')
+  
+  // Créer une session D1 avec cohérence séquentielle
+  // - Si bookmark fourni : garantit que la session voit au moins cet état
+  // - Sinon 'first-unconstrained' : première requête peut aller vers n'importe quel replica
+  const bookmark = clientBookmark || 'first-unconstrained'
+  
+  // @ts-ignore - D1 Sessions API (disponible en production)
+  const session = DB.withSession ? DB.withSession(bookmark) : DB
+  
+  // Stocker la session dans le contexte pour les routes
+  c.set('session', session as D1DatabaseSession)
+  
+  await next()
+  
+  // Après traitement, retourner le bookmark au client
+  // Le client peut l'inclure dans la prochaine requête pour garantir la cohérence
+  // @ts-ignore
+  if (session.getBookmark) {
+    // @ts-ignore
+    c.res.headers.set('x-d1-bookmark', session.getBookmark())
+  }
+})
 
 // Middleware
 app.use('/api/*', cors())
@@ -1191,6 +1226,8 @@ app.get('/', (c) => {
         <script src={`/static/auth-check.js?${cacheBuster}`}></script>
         {/* CRITIQUE: Charger multi-downtime AVANT app.js pour que window.MultiDowntimeJustification existe */}
         <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
+        {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
+        <script src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
         {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
@@ -1378,9 +1415,11 @@ app.post('/api/production/ensure', async (c) => {
 app.get('/api/production/:date', async (c) => {
   // 🚨 FALLBACK TEMPORAIRE: Retourner données par défaut si D1 indisponible
   try {
-    const { DB } = c.env
-    if (!DB) {
-      throw new Error('D1 non disponible');
+    // 🚨 v2.3.11: Utiliser session D1 pour garantir read-after-write
+    // Si une écriture a eu lieu dans la même session, cette lecture la verra garantie
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible');
     }
     const date = c.req.param('date')
     const team = c.req.query('team')
@@ -1413,7 +1452,8 @@ app.get('/api/production/:date', async (c) => {
   
   query += ' ORDER BY hour ASC'
   
-  const result = await DB.prepare(query).bind(...params).all()
+  // 🚨 v2.3.11: Utiliser session pour lecture cohérente
+  const result = await session.prepare(query).bind(...params).all()
   
   // ✅ CORRECTION: Retourner downtime_minutes tel qu'il est stocké en base
   // La valeur est déjà calculée et sauvegardée correctement par la route PUT
@@ -1445,9 +1485,10 @@ const productionUpdateSchema = z.object({
 // Mettre à jour une ligne de production
 app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async (c) => {
   try {
-    const { DB } = c.env
-    if (!DB) {
-      throw new Error('D1 non disponible');
+    // 🚨 v2.3.11: Utiliser la session D1 pour cohérence forte (read-after-write garanti)
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible');
     }
     const id = c.req.param('id')
     const { 
@@ -1510,7 +1551,9 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
   updates.push('updated_at = CURRENT_TIMESTAMP');
   bindings.push(id);
   
-  await DB.prepare(`
+  // 🚨 v2.3.11: Utiliser session au lieu de DB directement
+  // Garantit que l'écriture sera visible aux lectures suivantes dans la même session
+  await session.prepare(`
     UPDATE production_data 
     SET ${updates.join(', ')}
     WHERE id = ?
@@ -1545,9 +1588,10 @@ const emergencySaveSchema = z.object({
 // Route emergency-save (sauvegarde synchrone d'urgence)
 app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchema), async (c) => {
   try {
-    const { DB } = c.env
-    if (!DB) {
-      throw new Error('D1 non disponible');
+    // 🚨 v2.3.11: Utiliser la session D1 pour cohérence forte
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible');
     }
     
     const { id, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number, hourlyTarget } = c.req.valid('json')
@@ -1559,7 +1603,8 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
     const actualProduction = quantity_produced || 0
     const downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
     
-    await DB.prepare(`
+    // 🚨 v2.3.11: Utiliser session pour garantir read-after-write
+    await session.prepare(`
       UPDATE production_data 
       SET 
         quantity_produced = ?,
@@ -1648,9 +1693,10 @@ app.post('/api/downtime-justifications', async (c) => {
 // Charger les justifications d'arrêts pour une date
 app.get('/api/downtime-justifications/:date', async (c) => {
   try {
-    const { DB } = c.env
-    if (!DB) {
-      throw new Error('D1 non disponible');
+    // 🚨 v2.3.11: Utiliser session D1 pour cohérence forte
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible');
     }
     
     const date = c.req.param('date')
@@ -1678,8 +1724,8 @@ app.get('/api/downtime-justifications/:date', async (c) => {
       console.log(`[API Justifications] Fetching for date ${date} (all teams)`)
     }
     
-    // Exécution de la requête avec les bons paramètres
-    const result = await DB.prepare(query).bind(...params).all()
+    // 🚨 v2.3.11: Exécution avec session pour cohérence forte
+    const result = await session.prepare(query).bind(...params).all()
     
     return c.json({
       success: true,

@@ -1,0 +1,124 @@
+/**
+ * 🚨 v2.3.11: D1 Session Manager
+ * Gère les bookmarks D1 pour garantir la cohérence séquentielle (read-after-write)
+ * 
+ * Basé sur Cloudflare D1 Sessions API:
+ * https://blog.cloudflare.com/d1-read-replication-beta/
+ * 
+ * Garanties:
+ * - Read-your-own-writes: Les lectures voient toujours les écritures précédentes
+ * - Sequential consistency: Ordre total des écritures
+ * - Writes-follow-reads: Les écritures voient les lectures précédentes
+ */
+
+class D1SessionManager {
+  constructor() {
+    // Bookmark actuel de la session (timestamp Lamport)
+    this.bookmark = null;
+    
+    // Stockage localStorage pour persistance inter-requêtes
+    this.STORAGE_KEY = 'd1_session_bookmark';
+    
+    // Charger le bookmark depuis localStorage au démarrage
+    this.loadBookmark();
+    
+    console.log('[D1 Session] Manager initialisé, bookmark:', this.bookmark || 'first-unconstrained');
+  }
+
+  /**
+   * Charge le bookmark depuis localStorage
+   */
+  loadBookmark() {
+    try {
+      const stored = localStorage.getItem(this.STORAGE_KEY);
+      if (stored) {
+        this.bookmark = stored;
+        console.log('[D1 Session] Bookmark chargé depuis localStorage:', this.bookmark);
+      }
+    } catch (e) {
+      console.warn('[D1 Session] Impossible de charger bookmark:', e);
+    }
+  }
+
+  /**
+   * Sauvegarde le bookmark dans localStorage
+   */
+  saveBookmark() {
+    if (!this.bookmark) return;
+    
+    try {
+      localStorage.setItem(this.STORAGE_KEY, this.bookmark);
+    } catch (e) {
+      console.warn('[D1 Session] Impossible de sauvegarder bookmark:', e);
+    }
+  }
+
+  /**
+   * Obtient le bookmark actuel pour l'inclure dans les requêtes
+   * @returns {string|null} Le bookmark ou null si aucun
+   */
+  getBookmark() {
+    return this.bookmark || null;
+  }
+
+  /**
+   * Met à jour le bookmark depuis la réponse du serveur
+   * @param {Response} response - Réponse fetch contenant potentiellement un header x-d1-bookmark
+   */
+  updateFromResponse(response) {
+    const newBookmark = response.headers.get('x-d1-bookmark');
+    
+    if (newBookmark && newBookmark !== this.bookmark) {
+      console.log('[D1 Session] Bookmark mis à jour:', this.bookmark, '→', newBookmark);
+      this.bookmark = newBookmark;
+      this.saveBookmark();
+    }
+  }
+
+  /**
+   * Wrapper pour fetch qui ajoute automatiquement le bookmark
+   * et met à jour le bookmark depuis la réponse
+   * 
+   * @param {string} url - URL de l'API
+   * @param {RequestInit} options - Options fetch
+   * @returns {Promise<Response>} Réponse fetch
+   */
+  async fetch(url, options = {}) {
+    // Préparer les headers
+    const headers = new Headers(options.headers || {});
+    
+    // Ajouter le bookmark si disponible
+    if (this.bookmark) {
+      headers.set('x-d1-bookmark', this.bookmark);
+    }
+    
+    // Exécuter la requête avec le bookmark
+    const response = await fetch(url, {
+      ...options,
+      headers
+    });
+    
+    // Mettre à jour le bookmark depuis la réponse
+    this.updateFromResponse(response);
+    
+    return response;
+  }
+
+  /**
+   * Reset le bookmark (pour tests ou déconnexion)
+   */
+  reset() {
+    console.log('[D1 Session] Reset bookmark');
+    this.bookmark = null;
+    try {
+      localStorage.removeItem(this.STORAGE_KEY);
+    } catch (e) {
+      console.warn('[D1 Session] Impossible de supprimer bookmark:', e);
+    }
+  }
+}
+
+// Instance globale unique
+window.d1Session = new D1SessionManager();
+
+export default window.d1Session;

@@ -1615,7 +1615,9 @@ class ProductionDashboard {
   async loadProductionData() {
     try {
       console.log('🔄 Chargement des données de production...');
-      const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      // 🚨 v2.3.11: Utiliser d1Session.fetch() pour cohérence forte (read-after-write garanti)
+      const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
+      const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
       
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
@@ -3762,7 +3764,9 @@ class ProductionDashboard {
         chartContainer.style.opacity = '0.7';
       }
       
-      const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      // 🚨 v2.3.11: Utiliser d1Session.fetch() pour cohérence forte (read-after-write garanti)
+      const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
+      const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
       
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!this.handleApiError(response, `GET production refresh chart`)) {
