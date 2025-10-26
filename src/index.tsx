@@ -1650,14 +1650,14 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
 
 // Sauvegarder les justifications d'arrêts (multiples causes par heure/équipe)
 app.post('/api/downtime-justifications', async (c) => {
-  const { DB } = c.env
+  const { DB } = c.env;
   if (!DB) {
     console.error('❌ [POST /api/downtime-justifications] D1 Database binding not available');
     return c.json({ success: false, error: 'Database Unavailable' }, 503);
   }
 
   try {
-    const data = await c.req.json()
+    const data = await c.req.json();
     
     // Valider les données reçues
     if (!data.date || !data.hour || !data.team || !Array.isArray(data.justifications)) {
@@ -1666,14 +1666,6 @@ app.post('/api/downtime-justifications', async (c) => {
     }
 
     const { date, hour, team, justifications } = data;
-    console.log(`📥 [v1.4.23] Backend reçoit POST: ${hour}_T${team}, ${justifications.length} justification(s)`);
-
-    // Supprimer les anciennes justifications pour cette heure/équipe
-    await DB.prepare(`
-      DELETE FROM downtime_justifications 
-      WHERE production_date = ? AND hour = ? AND team_number = ?
-    `).bind(date, hour, team).run();
-    console.log(`🗑️ [v1.4.23] Anciennes justifications supprimées pour ${hour}_T${team}`);
 
     // Préparer la requête d'insertion
     const stmt = DB.prepare(
@@ -1681,25 +1673,25 @@ app.post('/api/downtime-justifications', async (c) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
-    // Créer un batch de requêtes pour transaction atomique
+    // Créer un batch de requêtes
     const batch = justifications.map(j => {
-      console.log(`💾 [v1.4.23] Préparation sauvegarde: ${j.category || 'N/A'} - ${j.reason || 'N/A'} (${j.duration}min)`);
+      console.log(`💾 [API] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min)`);
       return stmt.bind(
         date,
         hour,
         team,
-        j.category || '',
-        j.reason || '',
-        j.duration || 0,
-        j.priority || 'medium',
-        j.status || 'pending'
+        j.equipment || j.category, // Assurer la compatibilité
+        j.cause || j.reason,       // Assurer la compatibilité
+        j.duration,
+        j.priority || 'medium',    // Valeur par défaut
+        j.status || 'pending'      // Valeur par défaut
       );
     });
 
     // Exécuter toutes les insertions en une seule transaction
     if (batch.length > 0) {
       await DB.batch(batch);
-      console.log(`✅ [v1.4.23] ${batch.length} justification(s) sauvegardée(s) en DB pour ${hour}_T${team}`);
+      console.log(`✅ [API] ${batch.length} justification(s) sauvegardée(s) en DB pour ${hour}_${team}`);
     }
 
     return c.json({ success: true, inserted: batch.length });
@@ -1713,41 +1705,20 @@ app.post('/api/downtime-justifications', async (c) => {
 
 // Charger les justifications d'arrêts pour une date
 app.get('/api/downtime-justifications/:date', async (c) => {
-  const { DB } = c.env
+  const { DB } = c.env;
   if (!DB) {
     console.error('❌ [GET /api/downtime-justifications] D1 Database binding not available');
     return c.json({ success: false, error: 'Database Unavailable' }, 503);
   }
 
   try {
-    const date = c.req.param('date')
-    const team = c.req.query('team') // Récupère le ?team=... (peut être undefined)
+    const { date } = c.req.param();
     
-    let query: string
-    const params: any[] = [date]
+    const { results } = await DB.prepare(
+      `SELECT * FROM downtime_justifications WHERE production_date = ?`
+    ).bind(date).all();
     
-    // Construction dynamique de la requête SQL avec validation
-    if (team && team !== 'all' && /^\d+$/.test(team)) {
-      // Vérifie si team est un nombre valide
-      query = `
-        SELECT * FROM downtime_justifications 
-        WHERE production_date = ? AND team_number = ?
-        ORDER BY hour ASC, created_at ASC
-      `
-      params.push(parseInt(team, 10)) // Convertit en nombre
-      console.log(`📥 [v1.4.23] Chargement justifications pour date ${date} et équipe ${team}`)
-    } else {
-      query = `
-        SELECT * FROM downtime_justifications 
-        WHERE production_date = ?
-        ORDER BY hour ASC, created_at ASC
-      `
-      console.log(`📥 [v1.4.23] Chargement justifications pour date ${date} (toutes équipes)`)
-    }
-    
-    const { results } = await DB.prepare(query).bind(...params).all()
-    
-    console.log(`✅ [v1.4.23] ${results ? results.length : 0} justifications chargées depuis DB pour date ${date}`);
+    console.log(`✅ [API] ${results ? results.length : 0} justifications chargées depuis DB pour date ${date}`);
     return c.json({ success: true, justifications: results || [] });
 
   } catch (error) {
