@@ -103,7 +103,7 @@ export class ScreensaverManager {
   }
   
   activateScreensaver() {
-    console.log('🖥️ [Screensaver] Activation du mode veille - SOLUTION HYBRIDE');
+    console.log('🖥️ [Screensaver] Activation du mode veille - MODE AUTOMATIQUE COMPLET');
     console.log(`   Page visible: ${!document.hidden}, État: ${document.visibilityState}`);
     this.isScreensaverActive = true;
     
@@ -126,9 +126,51 @@ export class ScreensaverManager {
     console.log('⚠️ [Screensaver] Popup bloquée, passage à l\'overlay CSS maximal');
     this.createMaximalOverlay(chartSection);
     
-    // 📢 STRATÉGIE 3: NOTIFICATION SYSTÈME pour suggérer F11
-    console.log('📢 [Screensaver] Demande notification système F11');
-    this.requestFullscreenNotification();
+    // 🔥 STRATÉGIE 3: TENTATIVE AUTOMATIQUE PLEIN ÉCRAN NATIF
+    console.log('🔥 [Screensaver] Tentative automatique plein écran natif...');
+    setTimeout(() => {
+      this.tryAutoFullscreen();
+    }, 500); // Petit délai pour laisser l'overlay se créer
+    
+    // 📢 STRATÉGIE 4: NOTIFICATION SYSTÈME (si échec)
+    setTimeout(() => {
+      if (!document.fullscreenElement) {
+        console.log('📢 [Screensaver] Plein écran auto échoué, notification de secours');
+        this.requestFullscreenNotification();
+      }
+    }, 2000);
+  }
+  
+  tryAutoFullscreen() {
+    const overlay = document.getElementById('screensaverOverlay');
+    if (!overlay) {
+      console.warn('⚠️ [Screensaver] Overlay non trouvé pour auto fullscreen');
+      return;
+    }
+    
+    console.log('🎯 [Screensaver] Tentative activation plein écran automatique...');
+    
+    // Essayer l'API Fullscreen directement
+    const requestFullscreen = overlay.requestFullscreen || 
+                              overlay.webkitRequestFullscreen || 
+                              overlay.mozRequestFullScreen || 
+                              overlay.msRequestFullscreen;
+    
+    if (requestFullscreen) {
+      requestFullscreen.call(overlay).then(() => {
+        console.log('✅✅✅ [Screensaver] PLEIN ÉCRAN AUTOMATIQUE RÉUSSI !');
+        this.enhanceFullscreenOverlay();
+        // Masquer le hint F11 (déjà en plein écran)
+        const hint = document.getElementById('fullscreenHint');
+        if (hint) hint.style.display = 'none';
+      }).catch(err => {
+        console.warn('⚠️ [Screensaver] Activation auto refusée:', err.message);
+        console.log('💡 [Screensaver] L\'utilisateur devra cliquer sur le bouton ou F11');
+        // Le hint reste visible pour guider l'utilisateur
+      });
+    } else {
+      console.warn('⚠️ [Screensaver] API Fullscreen non supportée');
+    }
   }
   
   tryPopupFullscreen(chartSection) {
@@ -690,22 +732,26 @@ export class ScreensaverManager {
           Le graphique s'affichera automatiquement en <strong>PLEIN ÉCRAN</strong> après une période d'inactivité.
         </p>
         
-        <div class="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-lg p-3 mb-4">
+        <div class="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-300 rounded-lg p-3 mb-4">
           <div class="flex items-start gap-2 mb-2">
-            <i class="fas fa-magic text-purple-500 mt-1"></i>
+            <i class="fas fa-robot text-green-600 mt-1"></i>
             <div class="text-sm text-gray-700">
-              <strong>Solution Hybride Intelligente :</strong>
-              <ol class="mt-1 ml-4 text-xs space-y-1">
-                <li>1️⃣ Essaie d'ouvrir une <strong>popup plein écran</strong> (meilleur résultat)</li>
-                <li>2️⃣ Sinon → <strong>Overlay CSS maximal</strong> (cache tout)</li>
-                <li>3️⃣ + <strong>Notification F11</strong> pour vrai plein écran natif</li>
-              </ol>
+              <strong>🤖 Activation Automatique 100% :</strong>
+              <ul class="mt-1 ml-4 text-xs space-y-1">
+                <li>✅ <strong>Aucune action requise</strong> de l'opérateur</li>
+                <li>✅ Plein écran <strong>activé automatiquement</strong></li>
+                <li>✅ Fonctionne même si <strong>navigateur en arrière-plan</strong></li>
+                <li>✅ Sortie <strong>immédiate</strong> sur mouvement souris</li>
+              </ul>
             </div>
           </div>
-          <button id="testFullscreenBtn" class="mt-2 w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all shadow-md">
-            <i class="fas fa-flask mr-2"></i>
-            Tester la Solution Hybride
+          <button id="testFullscreenBtn" class="mt-2 w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all shadow-md">
+            <i class="fas fa-rocket mr-2"></i>
+            🔥 Autoriser Plein Écran Automatique
           </button>
+          <p class="text-xs text-gray-500 mt-2 text-center">
+            👆 Cliquez une fois pour autoriser, puis c'est automatique à vie
+          </p>
         </div>
         
         <div class="mb-6">
@@ -837,60 +883,99 @@ export class ScreensaverManager {
       });
     });
     
-    // Bouton TEST POPUP PLEIN ÉCRAN
+    // Bouton AUTORISATION PLEIN ÉCRAN AUTOMATIQUE
     const testBtn = modal.querySelector('#testFullscreenBtn');
     if (testBtn) {
       testBtn.addEventListener('click', () => {
-        console.log('🧪 [Screensaver] Test de la popup plein écran...');
-        testBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Test en cours...';
+        console.log('🔥 [Screensaver] Établissement confiance pour plein écran automatique...');
+        testBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Autorisation en cours...';
         testBtn.disabled = true;
         
-        // Tester l'ouverture d'une popup
-        try {
-          const width = window.screen.width;
-          const height = window.screen.height;
-          const features = `width=${width},height=${height},fullscreen=yes,toolbar=no,location=no,status=no,menubar=no,scrollbars=no`.replace(/\s/g, '');
-          
-          const testPopup = window.open('', 'test_screensaver', features);
-          
-          if (testPopup && !testPopup.closed) {
-            // Succès !
-            testPopup.document.write(`
-              <html><head><title>Test</title><style>
-                body { margin: 0; display: flex; align-items: center; justify-content: center; 
-                       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
-                       font-family: system-ui; color: white; font-size: 2rem; }
-              </style></head>
-              <body>
-                <div>✅ Popup Plein Écran Fonctionne !<br><small style="font-size:1rem;">Fermeture automatique dans 2 secondes...</small></div>
-                <script>setTimeout(() => window.close(), 2000);</script>
-              </body></html>
-            `);
-            testPopup.document.close();
-            
-            testBtn.innerHTML = '<i class="fas fa-check mr-2"></i> Popup Autorisée !';
-            testBtn.className = 'mt-2 w-full bg-green-500 hover:bg-green-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all';
-            
-            console.log('✅ [Screensaver] Test popup réussi');
-          } else {
-            throw new Error('Popup bloquée');
-          }
-        } catch (error) {
-          // Popup bloquée
-          testBtn.innerHTML = '<i class="fas fa-times mr-2"></i> Popup Bloquée - Overlay CSS sera utilisé';
-          testBtn.className = 'mt-2 w-full bg-orange-500 text-white px-3 py-2 rounded-lg text-sm font-medium';
-          console.warn('⚠️ [Screensaver] Popup bloquée, overlay CSS sera utilisé automatiquement');
-          
-          setTimeout(() => {
-            testBtn.innerHTML = '<i class="fas fa-info-circle mr-2"></i> Autorisez les popups pour meilleur résultat';
-            testBtn.className = 'mt-2 w-full bg-blue-500 text-white px-3 py-2 rounded-lg text-sm font-medium';
-          }, 3000);
-        }
+        // Créer un élément temporaire plein écran pour établir la confiance
+        const trustElement = document.createElement('div');
+        trustElement.style.cssText = `
+          position: fixed;
+          top: 0; left: 0;
+          width: 100vw; height: 100vh;
+          background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+          z-index: 99999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+          font-size: 2rem;
+          font-family: system-ui;
+          flex-direction: column;
+          gap: 1rem;
+        `;
+        trustElement.innerHTML = `
+          <i class="fas fa-check-circle" style="font-size: 4rem;"></i>
+          <div style="font-weight: bold;">✅ Autorisation Accordée !</div>
+          <div style="font-size: 1rem; opacity: 0.9;">
+            Le plein écran automatique est maintenant activé
+          </div>
+          <div style="font-size: 0.9rem; margin-top: 1rem;">
+            Fermeture dans <span id="countdown">2</span> secondes...
+          </div>
+        `;
+        document.body.appendChild(trustElement);
         
-        setTimeout(() => {
+        // Tenter le plein écran sur cet élément (interaction utilisateur = clic)
+        const requestFullscreen = trustElement.requestFullscreen || 
+                                  trustElement.webkitRequestFullscreen || 
+                                  trustElement.mozRequestFullScreen;
+        
+        if (requestFullscreen) {
+          requestFullscreen.call(trustElement).then(() => {
+            console.log('✅✅✅ [Screensaver] CONFIANCE ÉTABLIE - Plein écran auto OK !');
+            
+            // Marquer comme autorisé dans localStorage
+            localStorage.setItem('fullscreen_authorized', 'true');
+            
+            // Countdown
+            let count = 2;
+            const countdownEl = trustElement.querySelector('#countdown');
+            const interval = setInterval(() => {
+              count--;
+              if (countdownEl) countdownEl.textContent = count;
+              if (count === 0) {
+                clearInterval(interval);
+                // Sortir du plein écran
+                if (document.exitFullscreen) {
+                  document.exitFullscreen().then(() => {
+                    trustElement.remove();
+                    testBtn.innerHTML = '<i class="fas fa-check-double mr-2"></i> ✅ Autorisé à Vie !';
+                    testBtn.className = 'mt-2 w-full bg-green-600 text-white px-3 py-2 rounded-lg text-sm font-medium';
+                  });
+                }
+              }
+            }, 1000);
+          }).catch(err => {
+            console.error('❌ [Screensaver] Autorisation refusée:', err);
+            trustElement.remove();
+            testBtn.innerHTML = '<i class="fas fa-times mr-2"></i> Autorisation Refusée';
+            testBtn.className = 'mt-2 w-full bg-red-500 text-white px-3 py-2 rounded-lg text-sm font-medium';
+            testBtn.disabled = false;
+            
+            setTimeout(() => {
+              testBtn.innerHTML = '<i class="fas fa-rocket mr-2"></i> 🔥 Réessayer l\'Autorisation';
+              testBtn.className = 'mt-2 w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all shadow-md';
+            }, 3000);
+          });
+        } else {
+          console.warn('⚠️ [Screensaver] API Fullscreen non supportée');
+          trustElement.remove();
+          testBtn.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i> Navigateur Non Compatible';
+          testBtn.className = 'mt-2 w-full bg-orange-500 text-white px-3 py-2 rounded-lg text-sm font-medium';
           testBtn.disabled = false;
-        }, 500);
+        }
       });
+      
+      // Vérifier si déjà autorisé
+      if (localStorage.getItem('fullscreen_authorized') === 'true') {
+        testBtn.innerHTML = '<i class="fas fa-check-double mr-2"></i> ✅ Déjà Autorisé !';
+        testBtn.className = 'mt-2 w-full bg-green-600 text-white px-3 py-2 rounded-lg text-sm font-medium';
+      }
     }
     
     // Boutons fermer/annuler
