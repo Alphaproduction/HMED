@@ -65,7 +65,52 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ DERNIÈRES CORRECTIONS (26 Octobre 2025)
+### ✅ DERNIÈRES CORRECTIONS (27 Octobre 2025)
+
+#### 🔥 v2.5.9 - FIX PERSISTANCE JUSTIFICATIONS ARRÊTS ⚙️ **RECHARGEMENT APRÈS FERMETURE NAVIGATEUR**
+
+**PROBLÈME RÉSOLU** :
+- ❌ Les justifications d'arrêts étaient bien SAUVEGARDÉES en DB
+- ❌ Mais PAS rechargées après fermeture du navigateur
+- ❌ Colonne d'arrêts affichait vide après refresh
+
+**CAUSE RACINE IDENTIFIÉE** :
+- 🔴 **Désalignement structure table vs API**
+- Table DB : `production_data_id`, `category`, `cause`, `downtime_minutes`
+- API utilise : `production_date`, `hour`, `team_number`, `reason`, `duration_minutes`, `priority`, `status`
+- 🔴 **Table `downtime_column_state` manquante** (jamais créée)
+
+**CORRECTIONS v2.5.9** :
+
+1. ✅ **Mise à jour schéma `downtime_justifications`** :
+   - Ajout colonnes : `production_date`, `hour`, `team_number`
+   - Renommage : `cause` → `reason`, `downtime_minutes` → `duration_minutes`
+   - Ajout colonnes : `priority`, `status`
+   - Ajout index optimisé : `(production_date, hour, team_number)`
+
+2. ✅ **Création table `downtime_column_state`** :
+   - Stocke état complet de chaque cellule d'arrêt
+   - Colonnes : `downtime_minutes`, `is_justified`, `justification_text`, etc.
+   - Couleurs affichage : `background_color`, `text_color`
+   - Index optimisé : `(production_date, hour, team_number)`
+   - Contrainte : `UNIQUE(production_date, hour, team_number)`
+
+3. ✅ **Fonctions de rechargement DÉJÀ EN PLACE** :
+   - `loadJustificationsFromDatabase()` (ligne 1816 app.js)
+   - `loadDowntimeColumnStates()` (ligne 1820 app.js)
+   - Appelées automatiquement après `loadProductionData()`
+
+**RÉSULTAT ATTENDU** :
+- ✅ Justifications rechargées automatiquement au démarrage
+- ✅ Affichage colonne d'arrêts restauré (texte + couleur)
+- ✅ État justifié/non-justifié préservé après fermeture navigateur
+- ✅ Clignotement automatique des arrêts non justifiés
+- ✅ Données persistantes même après suppression cache navigateur
+
+**FICHIERS MODIFIÉS** :
+- `src/index.tsx` (schémas tables DB init)
+
+---
 
 #### 🔍 v2.3.22 - DEBUG LOGS ENHANCED ⚙️ **DIAGNOSTIC COMPLET**
 
