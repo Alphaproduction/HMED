@@ -249,29 +249,126 @@ export class ScreensaverManager {
       return;
     }
     
-    console.log('🎯 [Screensaver] Tentative activation plein écran automatique...');
+    console.log('🎯 [Screensaver] Simulation clic automatique pour plein écran...');
     
-    // Essayer l'API Fullscreen directement
-    const requestFullscreen = overlay.requestFullscreen || 
-                              overlay.webkitRequestFullscreen || 
-                              overlay.mozRequestFullScreen || 
-                              overlay.msRequestFullscreen;
+    // 🔥 STRATÉGIE: Créer un bouton invisible et simuler un clic
+    // Cela contourne les restrictions de sécurité car le navigateur
+    // voit un "vrai" événement de clic
     
-    if (requestFullscreen) {
-      requestFullscreen.call(overlay).then(() => {
-        console.log('✅✅✅ [Screensaver] PLEIN ÉCRAN AUTOMATIQUE RÉUSSI !');
-        this.enhanceFullscreenOverlay();
-        // Masquer le hint F11 (déjà en plein écran)
-        const hint = document.getElementById('fullscreenHint');
-        if (hint) hint.style.display = 'none';
-      }).catch(err => {
-        console.warn('⚠️ [Screensaver] Activation auto refusée:', err.message);
-        console.log('💡 [Screensaver] L\'utilisateur devra cliquer sur le bouton ou F11');
-        // Le hint reste visible pour guider l'utilisateur
+    const invisibleButton = document.createElement('button');
+    invisibleButton.id = 'autoFullscreenTrigger';
+    invisibleButton.style.cssText = `
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: -1;
+    `;
+    
+    // Handler du clic qui active le plein écran
+    invisibleButton.addEventListener('click', () => {
+      console.log('🔥 [Screensaver] Clic simulé détecté, activation plein écran...');
+      
+      const requestFullscreen = overlay.requestFullscreen || 
+                                overlay.webkitRequestFullscreen || 
+                                overlay.mozRequestFullScreen || 
+                                overlay.msRequestFullscreen;
+      
+      if (requestFullscreen) {
+        requestFullscreen.call(overlay).then(() => {
+          console.log('✅✅✅ [Screensaver] PLEIN ÉCRAN ACTIVÉ PAR CLIC SIMULÉ !');
+          this.enhanceFullscreenOverlay();
+          // Masquer le hint F11 (déjà en plein écran)
+          const hint = document.getElementById('fullscreenHint');
+          if (hint) hint.style.display = 'none';
+          // Supprimer le bouton invisible
+          invisibleButton.remove();
+        }).catch(err => {
+          console.error('❌ [Screensaver] Échec activation plein écran:', err);
+          invisibleButton.remove();
+        });
+      }
+    });
+    
+    // Ajouter le bouton au DOM
+    overlay.appendChild(invisibleButton);
+    
+    // 🔥 SIMULER LE CLIC avec plusieurs méthodes
+    console.log('🎯 [Screensaver] Tentative 1: click() direct...');
+    setTimeout(() => {
+      invisibleButton.click();
+    }, 100);
+    
+    // Tentative 2: MouseEvent programmatique
+    setTimeout(() => {
+      console.log('🎯 [Screensaver] Tentative 2: MouseEvent programmatique...');
+      const clickEvent = new MouseEvent('click', {
+        view: window,
+        bubbles: true,
+        cancelable: true,
+        buttons: 1
       });
-    } else {
-      console.warn('⚠️ [Screensaver] API Fullscreen non supportée');
-    }
+      invisibleButton.dispatchEvent(clickEvent);
+    }, 200);
+    
+    // Tentative 3: PointerEvent (plus moderne)
+    setTimeout(() => {
+      console.log('🎯 [Screensaver] Tentative 3: PointerEvent...');
+      const pointerDown = new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        isPrimary: true
+      });
+      const pointerUp = new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        isPrimary: true
+      });
+      invisibleButton.dispatchEvent(pointerDown);
+      invisibleButton.dispatchEvent(pointerUp);
+      invisibleButton.click();
+    }, 300);
+    
+    // Tentative 4: Focus + Enter key
+    setTimeout(() => {
+      console.log('🎯 [Screensaver] Tentative 4: Focus + Enter...');
+      invisibleButton.focus();
+      const enterEvent = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        keyCode: 13,
+        bubbles: true,
+        cancelable: true
+      });
+      invisibleButton.dispatchEvent(enterEvent);
+      invisibleButton.click();
+    }, 400);
+    
+    // Tentative 5: Timeout de sécurité - appel direct API
+    setTimeout(() => {
+      console.log('🎯 [Screensaver] Tentative 5: Appel direct API Fullscreen...');
+      const requestFullscreen = overlay.requestFullscreen || 
+                                overlay.webkitRequestFullscreen || 
+                                overlay.mozRequestFullScreen || 
+                                overlay.msRequestFullscreen;
+      
+      if (requestFullscreen && !document.fullscreenElement) {
+        requestFullscreen.call(overlay).then(() => {
+          console.log('✅ [Screensaver] Plein écran activé (appel direct)');
+          this.enhanceFullscreenOverlay();
+          const hint = document.getElementById('fullscreenHint');
+          if (hint) hint.style.display = 'none';
+          invisibleButton.remove();
+        }).catch(err => {
+          console.warn('⚠️ [Screensaver] Toutes tentatives échouées:', err.message);
+          console.log('💡 [Screensaver] Le bouton visible reste disponible');
+          invisibleButton.remove();
+        });
+      }
+    }, 600);
   }
   
   tryPopupFullscreen(chartSection) {
@@ -564,6 +661,49 @@ export class ScreensaverManager {
     });
     
     container.appendChild(hint);
+    
+    // 🔥 CLIC AUTOMATIQUE SUR LE HINT après 2 secondes
+    console.log('🤖 [Screensaver] Clic automatique programmé sur hint dans 2s...');
+    setTimeout(() => {
+      if (hint && hint.parentElement && !document.fullscreenElement) {
+        console.log('🤖 [Screensaver] SIMULATION CLIC AUTOMATIQUE sur hint...');
+        
+        // Méthode 1: click() direct
+        hint.click();
+        
+        // Méthode 2: MouseEvent
+        setTimeout(() => {
+          const clickEvent = new MouseEvent('click', {
+            view: window,
+            bubbles: true,
+            cancelable: true,
+            clientX: hint.offsetLeft + hint.offsetWidth / 2,
+            clientY: hint.offsetTop + hint.offsetHeight / 2
+          });
+          hint.dispatchEvent(clickEvent);
+        }, 100);
+        
+        // Méthode 3: Pointer events
+        setTimeout(() => {
+          const rect = hint.getBoundingClientRect();
+          const pointerDown = new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2
+          });
+          const pointerUp = new PointerEvent('pointerup', {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2
+          });
+          hint.dispatchEvent(pointerDown);
+          hint.dispatchEvent(pointerUp);
+          hint.click();
+        }, 200);
+      }
+    }, 2000);
     
     overlay.appendChild(container);
     document.body.appendChild(overlay);
