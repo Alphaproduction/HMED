@@ -19,6 +19,9 @@ export class ScreensaverManager {
     this.screensaverChart = null;
     this.chartUpdateInterval = null;
     
+    // Timestamp d'activation pour délai de grâce
+    this.screensaverActivationTime = 0;
+    
     // Charger le délai configuré depuis localStorage
     this.delay = parseInt(localStorage.getItem('screensaver_delay')) || this.defaultDelay;
     
@@ -40,7 +43,7 @@ export class ScreensaverManager {
   init() {
     // Écouter tous les événements d'activité
     this.activityEvents.forEach(event => {
-      document.addEventListener(event, () => this.onActivity(), { passive: true });
+      document.addEventListener(event, (e) => this.onActivity(e), { passive: true });
     });
     
     // 🔥 COMPORTEMENT FORCÉ: Le screensaver s'active TOUJOURS après inactivité
@@ -97,10 +100,30 @@ export class ScreensaverManager {
     console.log('✅ [Screensaver] Gestionnaire d\'inactivité activé (mode forcé + F11)');
   }
   
-  onActivity() {
-    // Si le screensaver est actif, le désactiver
+  onActivity(event) {
+    // Si le screensaver est actif
     if (this.isScreensaverActive) {
-      console.log('🖥️ [Screensaver] Activité détectée - Sortie du mode veille');
+      // 🔥 DÉLAI DE GRÂCE: Ignorer les événements pendant les premières 10 secondes
+      const now = Date.now();
+      const timeSinceActivation = now - this.screensaverActivationTime;
+      
+      if (timeSinceActivation < 10000) {
+        // Moins de 10 secondes depuis activation, ignorer COMPLÈTEMENT
+        // Ne pas logger pour éviter le spam
+        return;
+      }
+      
+      // 🔥 IGNORER les événements provenant de l'overlay du screensaver
+      if (event && event.target) {
+        const overlay = document.getElementById('screensaverOverlay');
+        if (overlay && overlay.contains(event.target)) {
+          // Événement sur l'overlay, ignorer (peut être un clic sur hint)
+          return;
+        }
+      }
+      
+      // Événement en dehors de l'overlay = activité utilisateur réelle
+      console.log(`🖥️ [Screensaver] Activité RÉELLE détectée (${event.type}) - Sortie du mode veille`);
       this.exitScreensaver();
       return;
     }
@@ -126,6 +149,10 @@ export class ScreensaverManager {
     console.log(`   Page visible: ${!document.hidden}, État: ${document.visibilityState}`);
     this.isScreensaverActive = true;
     
+    // 🔥 Enregistrer le moment de l'activation pour le délai de grâce
+    this.screensaverActivationTime = Date.now();
+    console.log(`⏰ [Screensaver] Activation timestamp: ${this.screensaverActivationTime}`);
+    
     // 🔥 FORCER LA FENÊTRE À REVENIR AU PREMIER PLAN
     console.log('🔥 [Screensaver] Forçage fenêtre au premier plan...');
     this.forceBrowserToForeground();
@@ -140,24 +167,14 @@ export class ScreensaverManager {
     console.log('✅ [Screensaver] Création overlay avec graphique dynamique intelligent');
     this.createDynamicChartOverlay(chartSection);
     
-    // 🔥 RE-FORCER LE FOCUS après création overlay
+    // 🔥 RE-FORCER LE FOCUS après création overlay (sans tentative plein écran auto)
     setTimeout(() => {
       this.forceBrowserToForeground();
     }, 100);
     
-    // 🔥 TENTATIVE AUTOMATIQUE PLEIN ÉCRAN NATIF
-    console.log('🔥 [Screensaver] Tentative automatique plein écran natif...');
-    setTimeout(() => {
-      this.tryAutoFullscreen();
-    }, 500);
-    
-    // 📢 NOTIFICATION SYSTÈME (si échec plein écran)
-    setTimeout(() => {
-      if (!document.fullscreenElement) {
-        console.log('📢 [Screensaver] Notification plein écran disponible');
-        this.requestFullscreenNotification();
-      }
-    }, 2000);
+    // ✅ PAS DE TENTATIVE AUTOMATIQUE - L'utilisateur clique volontairement
+    // Cela évite les conflits et les faux positifs de détection d'activité
+    console.log('✅ [Screensaver] Overlay affiché - En attente action utilisateur (clic ou F11)');
   }
   
   forceBrowserToForeground() {
@@ -743,25 +760,9 @@ export class ScreensaverManager {
     `;
     document.head.appendChild(style);
     
-    // 🔥 CLIC AUTOMATIQUE SUR LE HINT après 2 secondes
-    console.log('🤖 [Screensaver] Clic automatique programmé sur hint dans 2s...');
-    setTimeout(() => {
-      if (hint && hint.parentElement && !document.fullscreenElement) {
-        console.log('🤖 [Screensaver] SIMULATION CLIC AUTOMATIQUE sur hint...');
-        hint.click();
-        
-        setTimeout(() => {
-          const clickEvent = new MouseEvent('click', {
-            view: window,
-            bubbles: true,
-            cancelable: true,
-            clientX: hint.offsetLeft + hint.offsetWidth / 2,
-            clientY: hint.offsetTop + hint.offsetHeight / 2
-          });
-          hint.dispatchEvent(clickEvent);
-        }, 100);
-      }
-    }, 2000);
+    // 🔥 PAS DE CLIC AUTOMATIQUE - L'utilisateur doit cliquer volontairement
+    // Cela évite les faux positifs de détection d'activité
+    console.log('✅ [Screensaver] Hint affiché - En attente du clic utilisateur');
     
     overlay.appendChild(container);
     document.body.appendChild(overlay);
