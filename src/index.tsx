@@ -1333,12 +1333,40 @@ app.post('/api/db-init', async (c) => {
       
       CREATE TABLE IF NOT EXISTS downtime_justifications (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        production_data_id INTEGER NOT NULL,
+        production_date DATE NOT NULL,
+        hour TEXT NOT NULL,
+        team_number INTEGER NOT NULL,
         category TEXT NOT NULL,
-        cause TEXT NOT NULL,
-        downtime_minutes REAL NOT NULL,
+        reason TEXT NOT NULL,
+        duration_minutes REAL NOT NULL,
+        priority TEXT DEFAULT 'medium',
+        status TEXT DEFAULT 'pending',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
+      
+      CREATE TABLE IF NOT EXISTS downtime_column_state (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        production_date DATE NOT NULL,
+        hour TEXT NOT NULL,
+        team_number INTEGER NOT NULL,
+        downtime_minutes REAL DEFAULT 0,
+        quantity_produced INTEGER,
+        hourly_objective INTEGER,
+        is_justified INTEGER DEFAULT 0,
+        justification_text TEXT,
+        justification_category TEXT,
+        justification_priority TEXT,
+        display_text TEXT,
+        background_color TEXT,
+        text_color TEXT,
+        is_blinking INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(production_date, hour, team_number)
+      );
+      
+      CREATE INDEX IF NOT EXISTS idx_downtime_justifications_date_hour_team ON downtime_justifications(production_date, hour, team_number);
+      CREATE INDEX IF NOT EXISTS idx_downtime_column_state_date_hour_team ON downtime_column_state(production_date, hour, team_number);
       
       CREATE INDEX IF NOT EXISTS idx_production_date_hour ON production_data(production_date, hour);
       CREATE INDEX IF NOT EXISTS idx_production_team ON production_data(team_number);

@@ -1193,10 +1193,10 @@ export const state = {
   // ====================================================================
 
   window.ProductionDashboard.prototype.downloadReportPDF = async function() {
-    console.log('🖨️ [v2.5.7] Génération PDF via nouvelle fenêtre dédiée...');
+    console.log('🖨️ [v2.5.8] Génération PDF avec graphique comme image...');
     
-    // 🔥 v2.5.7: Créer une fenêtre dédiée avec TOUT le contenu du rapport
-    // Cette approche garantit que toutes les sections seront visibles dans le PDF
+    // 🔥 v2.5.8: Capturer le graphique comme image AVANT de créer la fenêtre
+    // Cette approche garantit que le graphique sera visible dans le PDF
     
     try {
       // Récupérer le contenu complet du rapport depuis le DOM
@@ -1206,8 +1206,44 @@ export const state = {
         return;
       }
       
+      // 📊 ÉTAPE 1: Capturer le graphique Chart.js comme image
+      console.log('📊 Capture du graphique Chart.js...');
+      let chartImageDataURL = null;
+      const chartCanvas = document.getElementById('reportProductionChart');
+      
+      if (chartCanvas) {
+        try {
+          // Convertir le canvas en image base64
+          chartImageDataURL = chartCanvas.toDataURL('image/png', 1.0);
+          console.log('✅ Graphique capturé comme image PNG (base64)');
+        } catch (error) {
+          console.warn('⚠️ Erreur capture graphique:', error);
+          // Continuer sans graphique si erreur
+        }
+      } else {
+        console.warn('⚠️ Canvas graphique non trouvé');
+      }
+      
       // Cloner le contenu pour ne pas affecter le DOM original
       const contentClone = reportContent.cloneNode(true);
+      
+      // 🖼️ ÉTAPE 2: Remplacer le canvas par une image dans le clone
+      if (chartImageDataURL) {
+        const clonedCanvas = contentClone.querySelector('#reportProductionChart');
+        if (clonedCanvas) {
+          // Créer une image à la place du canvas
+          const imgElement = document.createElement('img');
+          imgElement.src = chartImageDataURL;
+          imgElement.style.width = '100%';
+          imgElement.style.height = 'auto';
+          imgElement.style.maxWidth = '100%';
+          imgElement.alt = 'Graphique Production';
+          
+          // Remplacer le canvas par l'image
+          clonedCanvas.parentNode.replaceChild(imgElement, clonedCanvas);
+          console.log('✅ Canvas remplacé par image dans le clone');
+        }
+      }
       
       // Créer une nouvelle fenêtre
       const printWindow = window.open('', '_blank', 'width=1200,height=800');
@@ -1227,9 +1263,6 @@ export const state = {
           
           <!-- FontAwesome pour les icônes -->
           <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
-          
-          <!-- Chart.js pour les graphiques -->
-          <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
           
           <style>
             /* ===== STYLES GÉNÉRAUX ===== */
@@ -1276,7 +1309,16 @@ export const state = {
                 page-break-after: avoid;
               }
               
-              /* Graphiques */
+              /* Images (y compris graphique converti) */
+              img {
+                page-break-inside: avoid;
+                max-width: 100% !important;
+                height: auto !important;
+                display: block;
+                margin: 0 auto;
+              }
+              
+              /* Canvas (au cas où) */
               canvas {
                 page-break-inside: avoid;
                 max-width: 100%;
@@ -1370,45 +1412,12 @@ export const state = {
           </div>
           
           <script>
-            // Recréer le graphique dans la nouvelle fenêtre
+            // 🖼️ v2.5.8: Le graphique est déjà présent comme image PNG
+            // Plus besoin de recréer avec Chart.js
             window.addEventListener('load', function() {
-              console.log('🖨️ Fenêtre d\'impression chargée - Recréation du graphique...');
-              
-              // Attendre que Chart.js soit chargé
-              if (typeof Chart === 'undefined') {
-                console.warn('⚠️ Chart.js non chargé - Graphique non disponible');
-                return;
-              }
-              
-              const canvas = document.getElementById('reportProductionChart');
-              if (!canvas) {
-                console.warn('⚠️ Canvas reportProductionChart non trouvé');
-                return;
-              }
-              
-              // Récupérer les données depuis le graphique principal (via window.opener)
-              const mainChart = window.opener?.window?.productionChart?.chart;
-              if (!mainChart || !mainChart.data) {
-                console.warn('⚠️ Graphique principal non accessible');
-                return;
-              }
-              
-              // Copier la configuration du graphique principal
-              const ctx = canvas.getContext('2d');
-              new Chart(ctx, {
-                type: mainChart.config.type,
-                data: JSON.parse(JSON.stringify(mainChart.data)),
-                options: JSON.parse(JSON.stringify(mainChart.options))
-              });
-              
-              console.log('✅ Graphique recréé avec succès');
-            });
-            
-            // Message d'instruction après le chargement
-            window.addEventListener('load', function() {
-              setTimeout(function() {
-                console.log('📄 Fenêtre prête pour impression');
-              }, 500);
+              console.log('✅ [v2.5.8] Fenêtre d\'impression chargée');
+              console.log('✅ Graphique déjà présent comme image PNG');
+              console.log('📄 Fenêtre prête pour impression/PDF');
             });
           </script>
         </body>
