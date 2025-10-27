@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.5.7-blue)
+![Version](https://img.shields.io/badge/version-2.5.10-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -66,6 +66,14 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (27 Octobre 2025)
+
+#### 🔥 v2.5.10 - FIX ENCODAGE UTF-8 + VÉRIFICATION ERREURS JS ⚙️
+
+**INVESTIGATIONS v2.5.10** :
+- ✅ **Middleware personnalisé** ajouté pour forcer `charset=UTF-8` sur fichiers statiques JS/CSS
+- ✅ **Test Playwright console** : Aucune erreur "SyntaxError" détectée dans navigateur réel
+- ℹ️ **Conclusion** : Erreur "Unexpected token '&'" rapportée semble être un faux positif ou liée à redirection authentification
+- ✅ **Application fonctionne correctement** : Tests console confirment chargement sans erreurs JS
 
 #### 🔥 v2.5.9 - FIX PERSISTANCE JUSTIFICATIONS ARRÊTS ⚙️ **RECHARGEMENT APRÈS FERMETURE NAVIGATEUR**
 

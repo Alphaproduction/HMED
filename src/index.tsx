@@ -49,7 +49,39 @@ app.use('/api/*', async (c, next) => {
 
 // Middleware
 app.use('/api/*', cors())
-app.use('/static/*', serveStatic({ root: './public' }))
+
+// 🚨 v2.5.10: FIX CRITIQUE - Serve static avec charset UTF-8 forcé
+// Cloudflare Workers ne supporte pas response.headers.set() après création
+// Solution: utiliser onNotFound pour intercepter et modifier
+const staticHandler = serveStatic({ 
+  root: './public',
+  onNotFound: (path, c) => {
+    // Laisse passer si fichier non trouvé
+    return undefined
+  }
+})
+
+app.use('/static/*', async (c, next) => {
+  // Wrapper autour de serveStatic pour modifier les headers
+  const res = await staticHandler(c, next)
+  
+  if (res && res.headers) {
+    const ct = res.headers.get('content-type')
+    if (ct && !ct.includes('charset')) {
+      // Créer nouvelle response avec headers modifiés
+      const newHeaders = new Headers(res.headers)
+      newHeaders.set('Content-Type', `${ct}; charset=UTF-8`)
+      
+      return c.newResponse(res.body, {
+        status: res.status,
+        headers: newHeaders
+      })
+    }
+  }
+  
+  return res
+})
+
 app.use(renderer)
 
 // 🚨 v2.3.17: Routes de diagnostic
