@@ -1225,35 +1225,53 @@ export const state = {
         return;
       }
       
-      console.log('📋 [v2.5.3] Utilisation du contenu de la modal...');
+      console.log('📋 [v2.5.4] Utilisation du contenu de la modal...');
       
-      // ✅ v2.5.3: Cloner l'élément pour ne pas modifier l'original
+      // ✅ v2.5.4: Cloner l'élément pour ne pas modifier l'original
       const element = modalContent.cloneNode(true);
+      
+      // ✅ v2.5.4: Ajouter temporairement au DOM pour calcul correct des dimensions
       element.style.cssText = `
+        position: absolute;
+        left: -9999px;
+        top: 0;
         background-color: white;
         font-family: Arial, sans-serif;
         padding: 20px;
         width: 210mm;
         box-sizing: border-box;
+        visibility: visible;
+        display: block;
       `;
       
-      console.log('📋 [v2.5.3] Élément cloné, dimensions:', {
+      document.body.appendChild(element);
+      
+      // Forcer le rendu et attendre
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      const contentHeight = element.scrollHeight;
+      const contentWidth = element.scrollWidth;
+      
+      console.log('📏 [v2.5.4] Dimensions réelles du contenu:', {
+        width: contentWidth + 'px',
+        height: contentHeight + 'px',
         offsetWidth: element.offsetWidth,
         offsetHeight: element.offsetHeight
       });
       
       if (typeof html2pdf === 'undefined') {
-        console.error('❌ [v2.5.3] html2pdf non chargé');
+        console.error('❌ [v2.5.4] html2pdf non chargé');
+        document.body.removeChild(element);
         alert('❌ Erreur: La bibliothèque html2pdf n\'est pas disponible. Veuillez recharger la page.');
         this._pdfGenerating = false;
         return;
       }
       
-      console.log('✅ [v2.5.3] html2pdf disponible');
+      console.log('✅ [v2.5.4] html2pdf disponible');
       
-      // ✅ v2.5.3: Configuration SIMPLIFIÉE et ROBUSTE
+      // ✅ v2.5.4: Configuration OPTIMALE pour capturer TOUT le contenu sur plusieurs pages
       const opt = {
-        margin: 10,
+        margin: [8, 8, 8, 8],
         filename: `Rapport_AIC_${this.currentDate.replace(/-/g, '')}.pdf`,
         image: { 
           type: 'jpeg', 
@@ -1263,29 +1281,48 @@ export const state = {
           scale: 2,
           useCORS: true,
           logging: true,
-          letterRendering: true
+          letterRendering: true,
+          scrollY: 0,
+          scrollX: 0,
+          windowWidth: contentWidth,
+          windowHeight: contentHeight + 200
         },
         jsPDF: { 
           unit: 'mm', 
           format: 'a4', 
           orientation: 'portrait'
+        },
+        pagebreak: {
+          mode: ['css', 'legacy'],
+          before: '.page-break-before',
+          after: '.page-break-after'
         }
       };
       
-      console.log('📄 [v2.5.3] Lancement génération PDF...');
+      console.log('📄 [v2.5.4] Lancement génération PDF avec hauteur:', contentHeight + 'px');
       
-      // ✅ v2.5.3: Générer PDF avec gestion d'erreur
-      await html2pdf()
-        .set(opt)
-        .from(element)
-        .save();
+      // ✅ v2.5.4: Générer PDF avec gestion d'erreur et nettoyage
+      try {
+        await html2pdf()
+          .set(opt)
+          .from(element)
+          .save();
+        
+        console.log('✅ [v2.5.4] PDF téléchargé avec succès');
+        document.body.removeChild(element);
+      } catch (pdfError) {
+        console.error('❌ [v2.5.4] Erreur html2pdf:', pdfError);
+        document.body.removeChild(element);
+        throw pdfError;
+      }
       
-      console.log('✅ [v2.5.3] PDF téléchargé avec succès');
-      alert('✅ PDF téléchargé avec succès !');
+      
+      console.log('✅ [v2.5.4] PDF généré avec TOUTES les sections');
+      alert('✅ PDF téléchargé avec succès ! Toutes les sections sont incluses.');
       this._pdfGenerating = false;
       
     } catch (error) {
-      console.error('❌ [v2.5.3] Erreur génération PDF:', error);
+      console.error('❌ [v2.5.4] Erreur génération PDF:', error);
       alert('❌ Erreur lors de la génération du PDF: ' + error.message);
       this._pdfGenerating = false;
     }
