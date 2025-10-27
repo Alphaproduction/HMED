@@ -23,12 +23,16 @@
  * @returns {number} - Temps d'arrêt en minutes
  */
 export function calculateDowntime(quantityProduced, hour = null, theoreticalHourlyTarget = 2400, isBreakHour = false) {
-  // ✅ CORRECTION: Si quantité = 0 ou null ou undefined, retourner 0
+  // ✅ CORRECTION PROFONDE: Distinguer null (non saisie) de 0 (vraiment zéro)
+  // Si null/undefined/NaN → retourner 0 (pas d'arrêt)
+  // Si 0 → continuer vers calcul (60 min d'arrêt)
   const qty = Number(quantityProduced);
   
-  if (isNaN(qty) || qty === 0 || qty === null || qty === undefined) {
-    return 0; // PAS D'ARRÊT pour lignes vides
+  if (isNaN(qty) || quantityProduced === null || quantityProduced === undefined) {
+    return 0; // PAS D'ARRÊT pour lignes non saisies
   }
+  
+  // Si qty === 0, on continue vers le calcul normal (60 min d'arrêt)
   
   // Calcul du taux de production théorique (unités/minute)
   const theoreticalRate = theoreticalHourlyTarget / 60;
@@ -146,11 +150,19 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
  * @returns {Object} - Métriques TRS calculées
  */
 export function calculateTRSData(data, hourlyTarget = 2400) {
-  const tableData = data.map(row => ({
-    quantityProduced: row.quantity_produced || 0,
-    quantityCompliant: row.quantity_compliant || 0,
-    downtime: calculateDowntime(row.quantity_produced || 0, row.hour, hourlyTarget, isBreakTime(row.hour))
-  }));
+  // 🔥 FIX PROFOND: Filtrer les lignes NON SAISIES (null/undefined/vides)
+  // Ne garder que les lignes avec production réellement saisie
+  const tableData = data
+    .filter(row => {
+      // Garder seulement les lignes où quantity_produced est explicitement saisie
+      const qty = row.quantity_produced;
+      return qty !== null && qty !== undefined && qty !== '';
+    })
+    .map(row => ({
+      quantityProduced: Number(row.quantity_produced) || 0,
+      quantityCompliant: Number(row.quantity_compliant) || 0,
+      downtime: calculateDowntime(row.quantity_produced, row.hour, hourlyTarget, isBreakTime(row.hour))
+    }));
   
   return calculateTRSMetrics(tableData, hourlyTarget);
 }

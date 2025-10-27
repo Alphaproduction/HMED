@@ -10,9 +10,10 @@ import * as TimeUtils from './modules/time-utils.js';
 import * as AISolutions from './modules/ai-solutions.js';
 import * as HTMLGen from './modules/html-generators.js';
 import * as Validators from './modules/validators.js';
+import { ScreensaverManager } from './modules/screensaver.js';
 
 console.log('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
-console.log('📦 [Modules] 5 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators');
+console.log('📦 [Modules] 6 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators, screensaver');
 
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
@@ -91,6 +92,9 @@ class ProductionDashboard {
     // 🎯 Délégation d'événements pour les boutons dynamiques
     this.setupEventDelegation();
     
+    // 🖥️ NOUVEAU: Gestionnaire d'écran de veille automatique
+    this.screensaverManager = null;
+    
     this.init();
   }
   
@@ -152,6 +156,12 @@ class ProductionDashboard {
     
     // 🆕 SYSTÈME DE MISE À JOUR AUTOMATIQUE TEMPS RÉEL
     this.setupAutoRefreshSystem();
+    
+    // 🖥️ INITIALISER LE GESTIONNAIRE D'ÉCRAN DE VEILLE
+    setTimeout(() => {
+      this.screensaverManager = new ScreensaverManager(this);
+      console.log('✅ [ProductionDashboard] Écran de veille automatique activé');
+    }, 2000); // Attendre 2s que la page soit complètement chargée
     
     // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
     window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
@@ -290,13 +300,25 @@ class ProductionDashboard {
       if (cells.length >= 7) {
         // Extraire l'heure depuis le data-hour de la ligne ou depuis la cellule
         const hour = row.dataset.hour || cells[0]?.textContent?.trim().split('\n')[0]?.trim() || '';
-        const quantityProduced = parseInt(cells[2]?.querySelector('input')?.value || cells[2]?.textContent?.trim()) || 0;
+        
+        // 🔥 FIX PROFOND: Distinguer null (non saisie) de 0 (vraiment zéro)
+        const producedInput = cells[2]?.querySelector('input');
+        const producedRawValue = producedInput ? producedInput.value : cells[2]?.textContent?.trim();
+        const quantityProduced = (producedRawValue === null || producedRawValue === undefined || producedRawValue === '')
+          ? null
+          : parseInt(producedRawValue) || 0;
+        
+        const compliantInput = cells[3]?.querySelector('input');
+        const compliantRawValue = compliantInput ? compliantInput.value : cells[3]?.textContent?.trim();
+        const quantityCompliant = (compliantRawValue === null || compliantRawValue === undefined || compliantRawValue === '')
+          ? null
+          : parseInt(compliantRawValue) || 0;
         
         const rowData = {
           hour: hour,
           team: parseInt(cells[1]?.textContent?.trim()) || 1,
           quantityProduced: quantityProduced,
-          quantityCompliant: parseInt(cells[3]?.querySelector('input')?.value || cells[3]?.textContent?.trim()) || 0,
+          quantityCompliant: quantityCompliant,
           rejectedQuantity: 0, // Calculé automatiquement
           downtime: this.calculateDowntime(quantityProduced, hour), // ✅ CORRECTION: Calculer dynamiquement
           comment: cells[6]?.querySelector('input,textarea')?.value || cells[6]?.textContent?.trim() || '',
@@ -304,8 +326,10 @@ class ProductionDashboard {
           batchNumber: this.currentBatchNumber || ''
         };
         
-        // Calculer les rebuts
-        rowData.rejectedQuantity = Math.max(0, rowData.quantityProduced - rowData.quantityCompliant);
+        // Calculer les rebuts (seulement si les deux valeurs sont saisies)
+        rowData.rejectedQuantity = (quantityProduced !== null && quantityCompliant !== null)
+          ? Math.max(0, quantityProduced - quantityCompliant)
+          : 0;
         
         tableData.push(rowData);
       }
@@ -351,7 +375,15 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les compteurs TRS/TRG
   updateTRSGauges(tableData) {
-    const metrics = this.calculateTRSMetrics(tableData);
+    // 🔥 FIX: Filtrer les lignes NON SAISIES avant calcul TRS/TRG
+    const filteredData = tableData.filter(row => 
+      row.quantityProduced !== null && 
+      row.quantityProduced !== undefined
+    );
+    
+    console.log(`📊 [updateTRSGauges] Lignes totales: ${tableData.length}, Lignes saisies: ${filteredData.length}`);
+    
+    const metrics = this.calculateTRSMetrics(filteredData);
     
     // Mettre à jour les valeurs
     this.updateElement('trsValue', metrics.trs.toFixed(1) + '%');
@@ -2567,12 +2599,17 @@ class ProductionDashboard {
         
         // Récupérer le downtime depuis l'input de la ligne ou calculer
         const quantityProducedInput = row.querySelector('[data-field="quantity_produced"]');
-        const quantityProduced = parseFloat(quantityProducedInput?.value) || 0;
+        // 🔥 FIX PROFOND: Distinguer "non saisie" (null) de "vraiment zéro" (0)
+        const rawValue = quantityProducedInput?.value;
+        const quantityProduced = (rawValue === null || rawValue === undefined || rawValue === '') 
+          ? null  // Non saisie → null
+          : parseFloat(rawValue) || 0;  // Saisie → valeur numérique (peut être 0)
+        
         const theoreticalProduction = this.theoreticalHourlyTarget;
         const theoreticalRate = this.theoreticalHourlyTarget / 60; // taux par minute
-        const downtime = quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / theoreticalRate) : 60;
+        const downtime = quantityProduced === null ? null : (quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / theoreticalRate) : 60);
         
-        console.log(`🔧 [updateDowntimeCell] Calcul: qtyProd=${quantityProduced}, downtime=${downtime.toFixed(2)}min`);
+        console.log(`🔧 [updateDowntimeCell] Calcul: qtyProd=${quantityProduced}, downtime=${downtime !== null ? downtime.toFixed(2) : 'null'}min`);
         
         // Récupérer le commentaire
         const commentInput = row.querySelector('[data-field="operator_comment"]');
@@ -7254,34 +7291,42 @@ class ProductionDashboard {
 
   // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt avec clignotement
   getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced = null) {
-    // ✅✅✅ VALIDATION RADICALE: Vérifier downtime AVANT arrondi
-    const downtimeNum = Number(downtime);
-    
     // 🔥 FIX: Vérifier JUSTIFICATION avant de retourner "-"
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
-    if (quantityProduced !== null && quantityProduced === 0) {
-      // Si justifié, afficher badge simple comme pour les autres lignes
-      if (isJustified) {
-        console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: Prod=0 mais JUSTIFIÉ`);
-        // Calculer le temps d'arrêt théorique (60min pour prod=0)
-        const theoreticalDowntime = 60;
-        return `
-          <div class="downtime-display" style="background: #dcfce7; color: #166534; border: 2px solid #22c55e; padding: 4px 8px; border-radius: 6px; text-align: center; display: inline-flex; align-items: center; gap: 4px;">
-            <span class="font-medium" style="font-size: 14px;">${theoreticalDowntime}m</span>
-            <i class="fas fa-check-circle" style="color: #22c55e; font-size: 12px;"></i>
-            <span style="font-size: 11px;">Justifié</span>
-          </div>
-        `;
-      }
-      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-"`);
+    // 🔥 FIX PROFOND: Si production NON SAISIE (null) → Toujours afficher "-"
+    if (quantityProduced === null) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production NON SAISIE (null) → Affichage "-"`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
           <span class="font-medium" style="font-size: 18px;">-</span>
         </div>
       `;
     }
+    
+    // 🔥 Production VRAIMENT ZÉRO (saisie explicite)
+    if (quantityProduced === 0) {
+      // 🔥 FIX: Si justifié, ne pas retourner tôt, mais utiliser logique normale
+      if (isJustified) {
+        console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: Prod=0 JUSTIFIÉ → Utiliser logique >30min`);
+        // On va définir downtime = 60 et laisser le code continuer vers ligne 7345+
+        // Cela va créer le même affichage expansible que pour les autres arrêts justifiés
+        downtime = 60; // Forcer 60min pour prod=0 justifié
+        // NE PAS RETOURNER ICI, continuer vers la logique normale
+      } else {
+        // Prod=0 non justifié → afficher "-"
+        console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-"`);
+        return `
+          <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+            <span class="font-medium" style="font-size: 18px;">-</span>
+          </div>
+        `;
+      }
+    }
+    
+    // ✅✅✅ VALIDATION RADICALE: Vérifier downtime APRÈS traitement prod=0
+    const downtimeNum = Number(downtime);
     
     // Si downtime invalide, NaN, null, undefined, ou <= 0, TOUJOURS afficher "-"
     if (isNaN(downtimeNum) || downtimeNum === null || downtimeNum === undefined || downtimeNum <= 0) {

@@ -658,7 +658,7 @@ app.get('/', (c) => {
 
 
           {/* GRAPHIQUE DE PRODUCTION - PLEINE LARGEUR */}
-          <div class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
+          <div id="chartSection" class="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
             <div class="bg-gradient-to-r from-emerald-500 to-green-600 p-6 text-white">
               <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div class="flex items-center space-x-4">
@@ -1270,7 +1270,7 @@ app.get('/', (c) => {
         {/* DEBUG SCRIPT - Diagnostic bug 349-364 */}
         <script src={`/static/debug-hours.js?${cacheBuster}`}></script>
         {/* DEBUG SCRIPT TRS/TRG - Diagnostic compteurs immobiles */}
-        <script src={`/static/debug-trs.js?${cacheBuster}`}></script>
+        {/* <script src={`/static/debug-trs.js?${cacheBuster}`}></script> */}
       </body>
     </html>
   )
