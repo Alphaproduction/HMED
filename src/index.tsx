@@ -1312,6 +1312,8 @@ app.get('/', (c) => {
         <script src={`/static/hourly-reminder.js?${cacheBuster}`}></script>
         {/* 🔧 v2.6.1: HOURLY REMINDER SETTINGS - Interface de configuration */}
         <script src={`/static/hourly-reminder-settings.js?${cacheBuster}`}></script>
+        {/* 🆕 v2.6.2: CUSTOM DOWNTIME CAUSES - Causes d'arrêt personnalisées */}
+        <script src={`/static/custom-downtime-causes.js?${cacheBuster}`}></script>
       </body>
     </html>
   )

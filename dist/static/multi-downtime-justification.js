@@ -402,6 +402,26 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       
       console.log(`✅ ${category.causes.length} causes ajoutées au DOM`);
       
+      // Ajouter le bouton "Ajouter une cause personnalisée"
+      const addCustomBtn = document.createElement('div');
+      addCustomBtn.className = 'mt-4 pt-4 border-t-2 border-dashed border-gray-300';
+      addCustomBtn.innerHTML = `
+        <button class="w-full bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white p-4 rounded-lg font-medium transition-all shadow-lg flex items-center justify-center gap-2">
+          <i class="fas fa-plus-circle text-xl"></i>
+          <span>Ajouter une nouvelle cause</span>
+        </button>
+      `;
+      addCustomBtn.querySelector('button').onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        console.log('🆕 Clic sur Ajouter une nouvelle cause');
+        if (window.customDowntimeCauses) {
+          window.customDowntimeCauses.showAddCustomCauseModal(categoryKey, category.name);
+        }
+      };
+      causesContainer.appendChild(addCustomBtn);
+      console.log('✅ Bouton "Ajouter cause personnalisée" ajouté');
+      
       // Afficher le modal
       this.showModal('selectCauseModal');
       console.log('✅ Modal selectCauseModal affiché avec', category.causes.length, 'causes');
