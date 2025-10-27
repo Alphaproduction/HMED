@@ -10,10 +10,9 @@ import * as TimeUtils from './modules/time-utils.js';
 import * as AISolutions from './modules/ai-solutions.js';
 import * as HTMLGen from './modules/html-generators.js';
 import * as Validators from './modules/validators.js';
-import { ScreensaverManager } from './modules/screensaver.js';
 
 console.log('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
-console.log('📦 [Modules] 6 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators, screensaver');
+console.log('📦 [Modules] 5 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators');
 
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
@@ -92,12 +91,6 @@ class ProductionDashboard {
     // 🎯 Délégation d'événements pour les boutons dynamiques
     this.setupEventDelegation();
     
-    // 🖥️ NOUVEAU: Gestionnaire d'écran de veille automatique
-    this.screensaverManager = null;
-    
-    // 🔥 NOUVEAU: Pré-interaction pour établir confiance navigateur
-    this.fullscreenTrusted = false;
-    
     this.init();
   }
   
@@ -160,147 +153,136 @@ class ProductionDashboard {
     // 🆕 SYSTÈME DE MISE À JOUR AUTOMATIQUE TEMPS RÉEL
     this.setupAutoRefreshSystem();
     
-    // 🔥 PRÉ-INTERACTION OBLIGATOIRE POUR PLEIN ÉCRAN
-    setTimeout(() => {
-      this.showFullscreenPermissionOverlay();
-    }, 1000);
-    
-    // 🖥️ INITIALISER LE GESTIONNAIRE D'ÉCRAN DE VEILLE
-    setTimeout(() => {
-      this.screensaverManager = new ScreensaverManager(this);
-      console.log('✅ [ProductionDashboard] Écran de veille automatique activé');
-    }, 2000); // Attendre 2s que la page soit complètement chargée
-    
     // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
     window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
     window.dashboard = this; // Rendre l'instance accessible globalement
   }
   
   // 🔥 NOUVELLE FONCTION: Overlay de pré-interaction pour plein écran
-  showFullscreenPermissionOverlay() {
-    // Vérifier si déjà autorisé
-    if (localStorage.getItem('fullscreen_preauthorized') === 'true') {
-      console.log('✅ [Fullscreen] Déjà pré-autorisé');
-      this.fullscreenTrusted = true;
-      return;
-    }
-    
-    console.log('🔥 [Fullscreen] Affichage overlay pré-autorisation...');
-    
-    // Créer l'overlay
-    const overlay = document.createElement('div');
-    overlay.id = 'fullscreenPreAuthOverlay';
-    overlay.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background: rgba(0, 0, 0, 0.95);
-      z-index: 999999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      backdrop-filter: blur(10px);
-      animation: fadeIn 0.5s ease-out;
-    `;
-    
-    overlay.innerHTML = `
-      <div style="
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        padding: 3rem;
-        border-radius: 1.5rem;
-        text-align: center;
-        max-width: 600px;
-        color: white;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-      ">
-        <div style="font-size: 4rem; margin-bottom: 1rem;">
-          <i class="fas fa-expand-arrows-alt"></i>
-        </div>
-        <h2 style="font-size: 2rem; margin-bottom: 1rem; font-weight: bold;">
-          🖥️ Activation Mode Plein Écran
-        </h2>
-        <p style="font-size: 1.2rem; margin-bottom: 2rem; opacity: 0.9;">
-          Pour activer automatiquement le mode veille en <strong>plein écran natif</strong>,<br>
-          cliquez sur le bouton ci-dessous <strong>UNE SEULE FOIS</strong>.
-        </p>
-        <button id="fullscreenPreAuthBtn" style="
-          background: white;
-          color: #667eea;
-          border: none;
-          padding: 1.5rem 3rem;
-          font-size: 1.5rem;
-          font-weight: bold;
-          border-radius: 1rem;
-          cursor: pointer;
-          transition: all 0.3s ease;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-        " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
-          <i class="fas fa-check-circle" style="margin-right: 0.5rem;"></i>
-          AUTORISER MAINTENANT
-        </button>
-        <p style="font-size: 0.9rem; margin-top: 1.5rem; opacity: 0.7;">
-          Cette autorisation est valable <strong>à vie</strong> pour ce site
-        </p>
-      </div>
-    `;
-    
-    document.body.appendChild(overlay);
-    
-    // Handler du bouton
-    const btn = document.getElementById('fullscreenPreAuthBtn');
-    btn.addEventListener('click', () => {
-      console.log('🔥 [Fullscreen] Clic pré-autorisation détecté...');
-      
-      // Tenter le plein écran sur l'overlay (interaction utilisateur réelle)
-      const requestFullscreen = overlay.requestFullscreen || 
-                                overlay.webkitRequestFullscreen || 
-                                overlay.mozRequestFullScreen;
-      
-      if (requestFullscreen) {
-        requestFullscreen.call(overlay).then(() => {
-          console.log('✅✅✅ [Fullscreen] PRÉ-AUTORISATION RÉUSSIE !');
-          
-          // Marquer comme autorisé
-          localStorage.setItem('fullscreen_preauthorized', 'true');
-          this.fullscreenTrusted = true;
-          
-          // Afficher message de succès
-          btn.innerHTML = '<i class="fas fa-check-double"></i> AUTORISÉ !';
-          btn.style.background = '#10b981';
-          btn.style.color = 'white';
-          
-          // Sortir du plein écran après 2s
-          setTimeout(() => {
-            if (document.exitFullscreen) {
-              document.exitFullscreen().then(() => {
-                // Fermer l'overlay avec animation
-                overlay.style.opacity = '0';
-                overlay.style.transition = 'opacity 0.5s ease-out';
-                setTimeout(() => overlay.remove(), 500);
-              });
-            }
-          }, 2000);
-          
-        }).catch(err => {
-          console.error('❌ [Fullscreen] Pré-autorisation refusée:', err);
-          btn.innerHTML = '<i class="fas fa-times"></i> REFUSÉ - Réessayez';
-          btn.style.background = '#ef4444';
-          btn.style.color = 'white';
-          
-          setTimeout(() => {
-            btn.innerHTML = '<i class="fas fa-check-circle"></i> AUTORISER MAINTENANT';
-            btn.style.background = 'white';
-            btn.style.color = '#667eea';
-          }, 3000);
-        });
-      } else {
-        console.warn('⚠️ [Fullscreen] API non supportée');
-        overlay.remove();
-      }
-    });
-  }
+// DÉSACTIVÉ:   showFullscreenPermissionOverlay() {
+// DÉSACTIVÉ:     // Vérifier si déjà autorisé
+// DÉSACTIVÉ:     if (localStorage.getItem('fullscreen_preauthorized') === 'true') {
+// DÉSACTIVÉ:       console.log('✅ [Fullscreen] Déjà pré-autorisé');
+// DÉSACTIVÉ:       this.fullscreenTrusted = true;
+// DÉSACTIVÉ:       return;
+// DÉSACTIVÉ:     }
+// DÉSACTIVÉ:     
+// DÉSACTIVÉ:     console.log('🔥 [Fullscreen] Affichage overlay pré-autorisation...');
+// DÉSACTIVÉ:     
+// DÉSACTIVÉ:     // Créer l'overlay
+// DÉSACTIVÉ:     const overlay = document.createElement('div');
+// DÉSACTIVÉ:     overlay.id = 'fullscreenPreAuthOverlay';
+// DÉSACTIVÉ:     overlay.style.cssText = `
+// DÉSACTIVÉ:       position: fixed;
+// DÉSACTIVÉ:       top: 0;
+// DÉSACTIVÉ:       left: 0;
+// DÉSACTIVÉ:       width: 100vw;
+// DÉSACTIVÉ:       height: 100vh;
+// DÉSACTIVÉ:       background: rgba(0, 0, 0, 0.95);
+// DÉSACTIVÉ:       z-index: 999999;
+// DÉSACTIVÉ:       display: flex;
+// DÉSACTIVÉ:       align-items: center;
+// DÉSACTIVÉ:       justify-content: center;
+// DÉSACTIVÉ:       backdrop-filter: blur(10px);
+// DÉSACTIVÉ:       animation: fadeIn 0.5s ease-out;
+// DÉSACTIVÉ:     `;
+// DÉSACTIVÉ:     
+// DÉSACTIVÉ:     overlay.innerHTML = `
+// DÉSACTIVÉ:       <div style="
+// DÉSACTIVÉ:         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+// DÉSACTIVÉ:         padding: 3rem;
+// DÉSACTIVÉ:         border-radius: 1.5rem;
+// DÉSACTIVÉ:         text-align: center;
+// DÉSACTIVÉ:         max-width: 600px;
+// DÉSACTIVÉ:         color: white;
+// DÉSACTIVÉ:         box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+// DÉSACTIVÉ:       ">
+// DÉSACTIVÉ:         <div style="font-size: 4rem; margin-bottom: 1rem;">
+// DÉSACTIVÉ:           <i class="fas fa-expand-arrows-alt"></i>
+// DÉSACTIVÉ:         </div>
+// DÉSACTIVÉ:         <h2 style="font-size: 2rem; margin-bottom: 1rem; font-weight: bold;">
+// DÉSACTIVÉ:           🖥️ Activation Mode Plein Écran
+// DÉSACTIVÉ:         </h2>
+// DÉSACTIVÉ:         <p style="font-size: 1.2rem; margin-bottom: 2rem; opacity: 0.9;">
+// DÉSACTIVÉ:           Pour activer automatiquement le mode veille en <strong>plein écran natif</strong>,<br>
+// DÉSACTIVÉ:           cliquez sur le bouton ci-dessous <strong>UNE SEULE FOIS</strong>.
+// DÉSACTIVÉ:         </p>
+// DÉSACTIVÉ:         <button id="fullscreenPreAuthBtn" style="
+// DÉSACTIVÉ:           background: white;
+// DÉSACTIVÉ:           color: #667eea;
+// DÉSACTIVÉ:           border: none;
+// DÉSACTIVÉ:           padding: 1.5rem 3rem;
+// DÉSACTIVÉ:           font-size: 1.5rem;
+// DÉSACTIVÉ:           font-weight: bold;
+// DÉSACTIVÉ:           border-radius: 1rem;
+// DÉSACTIVÉ:           cursor: pointer;
+// DÉSACTIVÉ:           transition: all 0.3s ease;
+// DÉSACTIVÉ:           box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+// DÉSACTIVÉ:         " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+// DÉSACTIVÉ:           <i class="fas fa-check-circle" style="margin-right: 0.5rem;"></i>
+// DÉSACTIVÉ:           AUTORISER MAINTENANT
+// DÉSACTIVÉ:         </button>
+// DÉSACTIVÉ:         <p style="font-size: 0.9rem; margin-top: 1.5rem; opacity: 0.7;">
+// DÉSACTIVÉ:           Cette autorisation est valable <strong>à vie</strong> pour ce site
+// DÉSACTIVÉ:         </p>
+// DÉSACTIVÉ:       </div>
+// DÉSACTIVÉ:     `;
+// DÉSACTIVÉ:     
+// DÉSACTIVÉ:     document.body.appendChild(overlay);
+// DÉSACTIVÉ:     
+// DÉSACTIVÉ:     // Handler du bouton
+// DÉSACTIVÉ:     const btn = document.getElementById('fullscreenPreAuthBtn');
+// DÉSACTIVÉ:     btn.addEventListener('click', () => {
+// DÉSACTIVÉ:       console.log('🔥 [Fullscreen] Clic pré-autorisation détecté...');
+// DÉSACTIVÉ:       
+// DÉSACTIVÉ:       // Tenter le plein écran sur l'overlay (interaction utilisateur réelle)
+// DÉSACTIVÉ:       const requestFullscreen = overlay.requestFullscreen || 
+// DÉSACTIVÉ:                                 overlay.webkitRequestFullscreen || 
+// DÉSACTIVÉ:                                 overlay.mozRequestFullScreen;
+// DÉSACTIVÉ:       
+// DÉSACTIVÉ:       if (requestFullscreen) {
+// DÉSACTIVÉ:         requestFullscreen.call(overlay).then(() => {
+// DÉSACTIVÉ:           console.log('✅✅✅ [Fullscreen] PRÉ-AUTORISATION RÉUSSIE !');
+// DÉSACTIVÉ:           
+// DÉSACTIVÉ:           // Marquer comme autorisé
+// DÉSACTIVÉ:           localStorage.setItem('fullscreen_preauthorized', 'true');
+// DÉSACTIVÉ:           this.fullscreenTrusted = true;
+// DÉSACTIVÉ:           
+// DÉSACTIVÉ:           // Afficher message de succès
+// DÉSACTIVÉ:           btn.innerHTML = '<i class="fas fa-check-double"></i> AUTORISÉ !';
+// DÉSACTIVÉ:           btn.style.background = '#10b981';
+// DÉSACTIVÉ:           btn.style.color = 'white';
+// DÉSACTIVÉ:           
+// DÉSACTIVÉ:           // Sortir du plein écran après 2s
+// DÉSACTIVÉ:           setTimeout(() => {
+// DÉSACTIVÉ:             if (document.exitFullscreen) {
+// DÉSACTIVÉ:               document.exitFullscreen().then(() => {
+// DÉSACTIVÉ:                 // Fermer l'overlay avec animation
+// DÉSACTIVÉ:                 overlay.style.opacity = '0';
+// DÉSACTIVÉ:                 overlay.style.transition = 'opacity 0.5s ease-out';
+// DÉSACTIVÉ:                 setTimeout(() => overlay.remove(), 500);
+// DÉSACTIVÉ:               });
+// DÉSACTIVÉ:             }
+// DÉSACTIVÉ:           }, 2000);
+// DÉSACTIVÉ:           
+// DÉSACTIVÉ:         }).catch(err => {
+// DÉSACTIVÉ:           console.error('❌ [Fullscreen] Pré-autorisation refusée:', err);
+// DÉSACTIVÉ:           btn.innerHTML = '<i class="fas fa-times"></i> REFUSÉ - Réessayez';
+// DÉSACTIVÉ:           btn.style.background = '#ef4444';
+// DÉSACTIVÉ:           btn.style.color = 'white';
+// DÉSACTIVÉ:           
+// DÉSACTIVÉ:           setTimeout(() => {
+// DÉSACTIVÉ:             btn.innerHTML = '<i class="fas fa-check-circle"></i> AUTORISER MAINTENANT';
+// DÉSACTIVÉ:             btn.style.background = 'white';
+// DÉSACTIVÉ:             btn.style.color = '#667eea';
+// DÉSACTIVÉ:           }, 3000);
+// DÉSACTIVÉ:         });
+// DÉSACTIVÉ:       } else {
+// DÉSACTIVÉ:         console.warn('⚠️ [Fullscreen] API non supportée');
+// DÉSACTIVÉ:         overlay.remove();
+// DÉSACTIVÉ:       }
+// DÉSACTIVÉ:     });
+// DÉSACTIVÉ:   }
   
   // 🆕 NOUVELLE FONCTION: Système de mise à jour automatique
   setupAutoRefreshSystem() {
