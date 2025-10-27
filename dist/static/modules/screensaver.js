@@ -49,13 +49,33 @@ export class ScreensaverManager {
       }
     });
     
+    // 🎯 NOUVEAU: Écouter la touche F11 pour activer le plein écran natif
+    document.addEventListener('keydown', (e) => {
+      // F11 pressé ET screensaver actif
+      if (e.key === 'F11' && this.isScreensaverActive) {
+        e.preventDefault(); // Empêcher comportement par défaut
+        console.log('🔥 [Screensaver] F11 détecté - Activation plein écran natif');
+        this.triggerNativeFullscreen();
+      }
+    });
+    
+    // 🎯 NOUVEAU: Détecter changement d'état plein écran
+    document.addEventListener('fullscreenchange', () => {
+      if (document.fullscreenElement && this.isScreensaverActive) {
+        console.log('✅ [Screensaver] Plein écran natif activé par utilisateur');
+        this.enhanceFullscreenOverlay();
+      } else if (!document.fullscreenElement && this.isScreensaverActive) {
+        console.log('⚠️ [Screensaver] Sorti du plein écran natif');
+      }
+    });
+    
     // Démarrer le timer initial
     this.resetTimer();
     
     // Ajouter un bouton de configuration
     this.createConfigButton();
     
-    console.log('✅ [Screensaver] Gestionnaire d\'inactivité activé (mode forcé)');
+    console.log('✅ [Screensaver] Gestionnaire d\'inactivité activé (mode forcé + F11)');
   }
   
   onActivity() {
@@ -321,25 +341,61 @@ export class ScreensaverManager {
     `;
     container.appendChild(chartClone);
     
-    // Message hint F11
+    // Message hint F11 - Version améliorée avec bouton
     const hint = document.createElement('div');
+    hint.id = 'fullscreenHint';
     hint.style.cssText = `
       position: fixed;
       bottom: 3rem;
       left: 50%;
       transform: translateX(-50%) translateX(100px);
-      background: rgba(0, 0, 0, 0.8);
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.95) 0%, rgba(147, 51, 234, 0.95) 100%);
       color: white;
-      padding: 1rem 2rem;
-      border-radius: 0.5rem;
+      padding: 1.5rem 2rem;
+      border-radius: 1rem;
       font-size: 1.2rem;
       animation: pulse 2s infinite;
       z-index: 10;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+      transition: all 0.3s ease;
     `;
     hint.innerHTML = `
-      <i class="fas fa-keyboard" style="margin-right: 0.5rem;"></i>
-      Appuyez sur <strong>F11</strong> pour le vrai plein écran • Bougez la souris pour sortir
+      <div style="text-align: center;">
+        <div style="font-size: 2rem; margin-bottom: 0.5rem;">
+          <i class="fas fa-expand-arrows-alt"></i>
+        </div>
+        <div style="font-weight: bold; margin-bottom: 0.5rem;">
+          🖥️ ACTIVER LE PLEIN ÉCRAN NATIF
+        </div>
+        <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 1rem;">
+          Cliquez ici ou appuyez sur <strong style="background: rgba(255,255,255,0.2); padding: 0.2rem 0.5rem; border-radius: 0.3rem;">F11</strong>
+        </div>
+        <div style="font-size: 0.8rem; opacity: 0.7;">
+          Bougez la souris pour sortir du mode veille
+        </div>
+      </div>
     `;
+    
+    // Événement clic sur le hint
+    hint.addEventListener('click', () => {
+      console.log('🖱️ [Screensaver] Clic sur hint - Activation plein écran');
+      this.triggerNativeFullscreen();
+    });
+    
+    // Effet hover
+    hint.addEventListener('mouseenter', () => {
+      hint.style.transform = 'translateX(-50%) translateX(100px) scale(1.05)';
+      hint.style.boxShadow = '0 12px 48px rgba(0, 0, 0, 0.7)';
+    });
+    
+    hint.addEventListener('mouseleave', () => {
+      hint.style.transform = 'translateX(-50%) translateX(100px) scale(1)';
+      hint.style.boxShadow = '0 8px 32px rgba(0, 0, 0, 0.5)';
+    });
+    
     container.appendChild(hint);
     
     overlay.appendChild(container);
@@ -391,6 +447,143 @@ export class ScreensaverManager {
     } catch (error) {
       console.warn('⚠️ [Screensaver] Erreur notification:', error);
     }
+  }
+  
+  triggerNativeFullscreen() {
+    // Trouver l'overlay existant
+    const overlay = document.getElementById('screensaverOverlay');
+    if (!overlay) {
+      console.warn('⚠️ [Screensaver] Overlay non trouvé');
+      return;
+    }
+    
+    console.log('🔥 [Screensaver] Demande plein écran natif pour overlay');
+    
+    // Essayer toutes les API Fullscreen (compatibilité multi-navigateurs)
+    const requestFullscreen = overlay.requestFullscreen || 
+                              overlay.webkitRequestFullscreen || 
+                              overlay.mozRequestFullScreen || 
+                              overlay.msRequestFullscreen;
+    
+    if (requestFullscreen) {
+      requestFullscreen.call(overlay).then(() => {
+        console.log('✅ [Screensaver] PLEIN ÉCRAN NATIF activé avec succès !');
+        this.enhanceFullscreenOverlay();
+      }).catch(err => {
+        console.error('❌ [Screensaver] Erreur activation plein écran:', err);
+        this.showFullscreenError();
+      });
+    } else {
+      console.warn('⚠️ [Screensaver] API Fullscreen non supportée');
+      this.showFullscreenError();
+    }
+  }
+  
+  enhanceFullscreenOverlay() {
+    // Améliorer l'affichage en plein écran natif
+    const overlay = document.getElementById('screensaverOverlay');
+    if (!overlay) return;
+    
+    // Réajuster les styles pour le plein écran natif
+    overlay.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: default;
+    `;
+    
+    // Trouver et ajuster le container
+    const container = overlay.querySelector('div');
+    if (container) {
+      container.style.cssText = `
+        width: 98%;
+        height: 98%;
+        display: flex;
+        flex-direction: column;
+        padding: 1rem;
+        margin: 0;
+      `;
+    }
+    
+    // Masquer le hint F11 (déjà en plein écran)
+    const hint = overlay.querySelector('div[style*="position: fixed"]');
+    if (hint && hint.innerHTML.includes('F11')) {
+      hint.style.display = 'none';
+    }
+    
+    // Ajouter un message de succès temporaire
+    const successMsg = document.createElement('div');
+    successMsg.style.cssText = `
+      position: fixed;
+      top: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 185, 129, 0.9);
+      color: white;
+      padding: 1rem 2rem;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+      font-weight: bold;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      z-index: 10000;
+      animation: slideDown 0.5s ease-out;
+    `;
+    successMsg.innerHTML = `
+      <i class="fas fa-check-circle" style="margin-right: 0.5rem;"></i>
+      PLEIN ÉCRAN NATIF ACTIVÉ !
+    `;
+    overlay.appendChild(successMsg);
+    
+    // Retirer après 3 secondes
+    setTimeout(() => successMsg.remove(), 3000);
+    
+    console.log('✅ [Screensaver] Overlay optimisé pour plein écran natif');
+  }
+  
+  showFullscreenError() {
+    const overlay = document.getElementById('screensaverOverlay');
+    if (!overlay) return;
+    
+    // Message d'erreur
+    const errorMsg = document.createElement('div');
+    errorMsg.style.cssText = `
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(239, 68, 68, 0.95);
+      color: white;
+      padding: 2rem 3rem;
+      border-radius: 1rem;
+      font-size: 1.2rem;
+      text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+      z-index: 10000;
+      animation: shake 0.5s ease-out;
+    `;
+    errorMsg.innerHTML = `
+      <i class="fas fa-exclamation-triangle" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+      <div style="font-weight: bold; margin-bottom: 0.5rem;">
+        Impossible d'activer le plein écran natif
+      </div>
+      <div style="font-size: 0.9rem; opacity: 0.9;">
+        Votre navigateur bloque cette fonctionnalité.<br>
+        Utilisez les touches <strong>F11</strong> de votre clavier manuellement.
+      </div>
+    `;
+    overlay.appendChild(errorMsg);
+    
+    // Retirer après 5 secondes
+    setTimeout(() => errorMsg.remove(), 5000);
   }
   
 
@@ -571,6 +764,31 @@ export class ScreensaverManager {
         from { opacity: 0; }
         to { opacity: 1; }
       }
+      @keyframes pulse {
+        0%, 100% { 
+          opacity: 1;
+          transform: translateX(-50%) translateX(100px) scale(1);
+        }
+        50% { 
+          opacity: 0.8;
+          transform: translateX(-50%) translateX(100px) scale(1.02);
+        }
+      }
+      @keyframes slideDown {
+        from { 
+          opacity: 0;
+          transform: translateX(-50%) translateY(-100px);
+        }
+        to { 
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
+      }
+      @keyframes shake {
+        0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
+        25% { transform: translate(-50%, -50%) rotate(-2deg); }
+        75% { transform: translate(-50%, -50%) rotate(2deg); }
+      }
       body.screensaver-active {
         overflow: hidden;
       }
@@ -605,10 +823,6 @@ export class ScreensaverManager {
       }
       .animate-fade-in {
         animation: fadeIn 0.3s ease-out;
-      }
-      @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(-10px); }
-        to { opacity: 1; transform: translateY(0); }
       }
     `;
     document.head.appendChild(style);
