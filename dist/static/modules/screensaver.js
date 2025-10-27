@@ -41,13 +41,28 @@ export class ScreensaverManager {
     
     // 🔥 COMPORTEMENT FORCÉ: Le screensaver s'active TOUJOURS après inactivité
     // Même si la page est en arrière-plan ou réduite
-    // Quand l'utilisateur revient sur la page, il verra le screensaver
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && this.isScreensaverActive) {
         // Page redevient visible avec screensaver actif
         console.log('🖥️ [Screensaver] Page redevient visible - Screensaver actif');
+        // Re-forcer le plein écran si overlay existe
+        setTimeout(() => {
+          const overlay = document.getElementById('screensaverOverlay');
+          if (overlay && !document.fullscreenElement) {
+            console.log('🔥 [Screensaver] Re-tentative plein écran après visibilité');
+            this.tryAutoFullscreen();
+          }
+        }, 500);
       }
     });
+    
+    // 🔥 SURVEILLANCE CONTINUE: Forcer le focus toutes les 2 secondes si screensaver actif
+    setInterval(() => {
+      if (this.isScreensaverActive && document.hidden) {
+        console.log('🔥 [Screensaver] Page cachée détectée, forçage focus...');
+        this.forceBrowserToForeground();
+      }
+    }, 2000);
     
     // 🎯 NOUVEAU: Écouter la touche F11 pour activer le plein écran natif
     document.addEventListener('keydown', (e) => {
@@ -107,6 +122,10 @@ export class ScreensaverManager {
     console.log(`   Page visible: ${!document.hidden}, État: ${document.visibilityState}`);
     this.isScreensaverActive = true;
     
+    // 🔥 STRATÉGIE 0: FORCER LA FENÊTRE À REVENIR AU PREMIER PLAN
+    console.log('🔥 [Screensaver] Forçage fenêtre au premier plan...');
+    this.forceBrowserToForeground();
+    
     const chartSection = document.getElementById('chartSection');
     if (!chartSection) {
       console.warn('⚠️ [Screensaver] Section graphique non trouvée');
@@ -126,19 +145,101 @@ export class ScreensaverManager {
     console.log('⚠️ [Screensaver] Popup bloquée, passage à l\'overlay CSS maximal');
     this.createMaximalOverlay(chartSection);
     
-    // 🔥 STRATÉGIE 3: TENTATIVE AUTOMATIQUE PLEIN ÉCRAN NATIF
+    // 🔥 STRATÉGIE 3: RE-FORCER LE FOCUS après création overlay
+    setTimeout(() => {
+      this.forceBrowserToForeground();
+    }, 100);
+    
+    // 🔥 STRATÉGIE 4: TENTATIVE AUTOMATIQUE PLEIN ÉCRAN NATIF
     console.log('🔥 [Screensaver] Tentative automatique plein écran natif...');
     setTimeout(() => {
       this.tryAutoFullscreen();
     }, 500); // Petit délai pour laisser l'overlay se créer
     
-    // 📢 STRATÉGIE 4: NOTIFICATION SYSTÈME (si échec)
+    // 📢 STRATÉGIE 5: NOTIFICATION SYSTÈME (si échec)
     setTimeout(() => {
       if (!document.fullscreenElement) {
         console.log('📢 [Screensaver] Plein écran auto échoué, notification de secours');
         this.requestFullscreenNotification();
       }
     }, 2000);
+  }
+  
+  forceBrowserToForeground() {
+    console.log('🎯 [Screensaver] Forçage focus navigateur...');
+    
+    try {
+      // 1. Forcer le focus sur la fenêtre
+      window.focus();
+      console.log('✅ [Screensaver] window.focus() appelé');
+      
+      // 2. Essayer de maximiser/restaurer la fenêtre (si réduite)
+      if (document.hidden) {
+        console.log('⚠️ [Screensaver] Page cachée, tentative réveil...');
+        // Forcer un événement visibilitychange
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+      
+      // 3. Jouer un son silencieux pour "réveiller" la page (Chrome/Edge)
+      this.playSilentSound();
+      
+      // 4. Si possible, ouvrir et fermer immédiatement une popup pour forcer le focus
+      try {
+        const wakeupPopup = window.open('', 'wakeup', 'width=1,height=1,left=9999,top=9999');
+        if (wakeupPopup) {
+          setTimeout(() => {
+            wakeupPopup.close();
+            window.focus();
+          }, 50);
+        }
+      } catch (e) {
+        console.log('⚠️ [Screensaver] Popup wakeup bloquée (normal)');
+      }
+      
+      // 5. Forcer l'attention avec l'API Notification (si autorisé)
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const wakeNotif = new Notification('🖥️ Mode Veille Activé', {
+          body: 'Cliquez pour afficher',
+          requireInteraction: true,
+          tag: 'wakeup'
+        });
+        
+        // Auto-fermer après 2s
+        setTimeout(() => wakeNotif.close(), 2000);
+        
+        // Clic sur notification → focus
+        wakeNotif.onclick = () => {
+          window.focus();
+          wakeNotif.close();
+        };
+      }
+      
+      console.log('✅ [Screensaver] Tentatives de forçage complétées');
+    } catch (error) {
+      console.warn('⚠️ [Screensaver] Erreur forçage focus:', error);
+    }
+  }
+  
+  playSilentSound() {
+    try {
+      // Créer un AudioContext et jouer un son silencieux
+      // Cela "réveille" la page en arrière-plan sur certains navigateurs
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      
+      gainNode.gain.value = 0.001; // Volume très bas (quasi-silencieux)
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      oscillator.frequency.value = 440; // Note A4
+      oscillator.start(0);
+      oscillator.stop(0.1); // Jouer 100ms
+      
+      console.log('🔊 [Screensaver] Son silencieux joué pour réveiller la page');
+    } catch (error) {
+      console.log('⚠️ [Screensaver] Impossible de jouer son silencieux');
+    }
   }
   
   tryAutoFullscreen() {
@@ -202,16 +303,40 @@ export class ScreensaverManager {
         return false;
       }
       
+      // 🔥 FORCER LE FOCUS sur la popup
+      this.popupWindow.focus();
+      console.log('✅ [Screensaver] Focus forcé sur popup');
+      
       // Construire le HTML de la popup
       const popupHTML = this.buildPopupHTML(chartSection);
       this.popupWindow.document.write(popupHTML);
       this.popupWindow.document.close();
+      
+      // 🔥 RE-FORCER LE FOCUS après écriture HTML
+      setTimeout(() => {
+        if (this.popupWindow && !this.popupWindow.closed) {
+          this.popupWindow.focus();
+          console.log('✅ [Screensaver] Focus re-forcé sur popup après HTML');
+        }
+      }, 100);
+      
+      // 🔥 FORCER LE FOCUS périodiquement (toutes les 500ms pendant 3 secondes)
+      let focusAttempts = 0;
+      const focusInterval = setInterval(() => {
+        if (this.popupWindow && !this.popupWindow.closed && focusAttempts < 6) {
+          this.popupWindow.focus();
+          focusAttempts++;
+        } else {
+          clearInterval(focusInterval);
+        }
+      }, 500);
       
       // Écouter la fermeture de la popup
       const checkPopupClosed = setInterval(() => {
         if (this.popupWindow.closed) {
           console.log('🖥️ [Screensaver] Popup fermée par l\'utilisateur');
           clearInterval(checkPopupClosed);
+          clearInterval(focusInterval);
           this.exitScreensaver();
         }
       }, 500);
