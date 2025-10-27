@@ -11,9 +11,13 @@ export class ScreensaverManager {
     this.isScreensaverActive = false;
     this.defaultDelay = 60000; // 1 minute par défaut
     
-    // Popup window reference
+    // Popup window reference (legacy)
     this.popupWindow = null;
     this.popupCheckInterval = null;
+    
+    // Graphique Chart.js dynamique
+    this.screensaverChart = null;
+    this.chartUpdateInterval = null;
     
     // Charger le délai configuré depuis localStorage
     this.delay = parseInt(localStorage.getItem('screensaver_delay')) || this.defaultDelay;
@@ -118,11 +122,11 @@ export class ScreensaverManager {
   }
   
   activateScreensaver() {
-    console.log('🖥️ [Screensaver] Activation du mode veille - MODE AUTOMATIQUE COMPLET');
+    console.log('🖥️ [Screensaver] Activation du mode veille - OVERLAY DYNAMIQUE UNIQUEMENT');
     console.log(`   Page visible: ${!document.hidden}, État: ${document.visibilityState}`);
     this.isScreensaverActive = true;
     
-    // 🔥 STRATÉGIE 0: FORCER LA FENÊTRE À REVENIR AU PREMIER PLAN
+    // 🔥 FORCER LA FENÊTRE À REVENIR AU PREMIER PLAN
     console.log('🔥 [Screensaver] Forçage fenêtre au premier plan...');
     this.forceBrowserToForeground();
     
@@ -132,34 +136,25 @@ export class ScreensaverManager {
       return;
     }
     
-    // 🚀 STRATÉGIE 1: Tenter d'ouvrir une POPUP PLEIN ÉCRAN
-    console.log('🚀 [Screensaver] Tentative 1: Ouverture popup plein écran');
-    const popupSuccess = this.tryPopupFullscreen(chartSection);
+    // ✅ STRATÉGIE UNIQUE: OVERLAY CSS AVEC GRAPHIQUE DYNAMIQUE
+    console.log('✅ [Screensaver] Création overlay avec graphique dynamique intelligent');
+    this.createDynamicChartOverlay(chartSection);
     
-    if (popupSuccess) {
-      console.log('✅ [Screensaver] Popup plein écran ouverte avec succès');
-      return; // Popup fonctionne, on s'arrête là
-    }
-    
-    // ⚠️ STRATÉGIE 2: Popup bloquée → OVERLAY CSS MAXIMAL
-    console.log('⚠️ [Screensaver] Popup bloquée, passage à l\'overlay CSS maximal');
-    this.createMaximalOverlay(chartSection);
-    
-    // 🔥 STRATÉGIE 3: RE-FORCER LE FOCUS après création overlay
+    // 🔥 RE-FORCER LE FOCUS après création overlay
     setTimeout(() => {
       this.forceBrowserToForeground();
     }, 100);
     
-    // 🔥 STRATÉGIE 4: TENTATIVE AUTOMATIQUE PLEIN ÉCRAN NATIF
+    // 🔥 TENTATIVE AUTOMATIQUE PLEIN ÉCRAN NATIF
     console.log('🔥 [Screensaver] Tentative automatique plein écran natif...');
     setTimeout(() => {
       this.tryAutoFullscreen();
-    }, 500); // Petit délai pour laisser l'overlay se créer
+    }, 500);
     
-    // 📢 STRATÉGIE 5: NOTIFICATION SYSTÈME (si échec)
+    // 📢 NOTIFICATION SYSTÈME (si échec plein écran)
     setTimeout(() => {
       if (!document.fullscreenElement) {
-        console.log('📢 [Screensaver] Plein écran auto échoué, notification de secours');
+        console.log('📢 [Screensaver] Notification plein écran disponible');
         this.requestFullscreenNotification();
       }
     }, 2000);
@@ -450,9 +445,46 @@ export class ScreensaverManager {
   }
   
   buildPopupHTML(chartSection) {
-    // Récupérer le canvas du graphique
+    // Récupérer le canvas du graphique en HAUTE RÉSOLUTION
     const originalCanvas = chartSection.querySelector('canvas');
-    const canvasDataURL = originalCanvas ? originalCanvas.toDataURL() : '';
+    let canvasDataURL = '';
+    
+    if (originalCanvas) {
+      // Créer un canvas temporaire haute résolution
+      const tempCanvas = document.createElement('canvas');
+      
+      // Utiliser devicePixelRatio pour adapter à l'écran
+      const dpr = window.devicePixelRatio || 1;
+      const scaleFactor = Math.max(dpr, 2); // Minimum 2x
+      
+      console.log(`📊 [Popup] devicePixelRatio: ${dpr}, scaleFactor: ${scaleFactor}`);
+      
+      tempCanvas.width = Math.floor(originalCanvas.width * scaleFactor);
+      tempCanvas.height = Math.floor(originalCanvas.height * scaleFactor);
+      
+      const ctx = tempCanvas.getContext('2d', {
+        alpha: false,
+        willReadFrequently: false
+      });
+      
+      if (ctx) {
+        ctx.scale(scaleFactor, scaleFactor);
+        
+        // Désactiver le lissage pour un rendu plus net
+        ctx.imageSmoothingEnabled = false;
+        
+        try {
+          ctx.drawImage(originalCanvas, 0, 0);
+          
+          // Exporter en PNG haute qualité
+          canvasDataURL = tempCanvas.toDataURL('image/png', 1.0);
+          
+          console.log(`🎨 [Popup] Image haute résolution créée: ${tempCanvas.width}x${tempCanvas.height}`);
+        } catch (err) {
+          console.error('❌ [Popup] Erreur drawImage:', err);
+        }
+      }
+    }
     
     return `
       <!DOCTYPE html>
@@ -502,6 +534,8 @@ export class ScreensaverManager {
             width: 100%;
             height: 100%;
             object-fit: contain;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
           }
           .hint {
             position: fixed;
@@ -544,6 +578,360 @@ export class ScreensaverManager {
     `;
   }
   
+  createDynamicChartOverlay(chartSection) {
+    console.log('🎨 [Screensaver] Création overlay avec graphique dynamique...');
+    
+    // Overlay CSS qui masque TOUT
+    const overlay = document.createElement('div');
+    overlay.id = 'screensaverOverlay';
+    overlay.style.cssText = `
+      position: fixed;
+      top: -100px;
+      left: -100px;
+      width: calc(100vw + 200px);
+      height: calc(100vh + 200px);
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: none;
+    `;
+    
+    // Conteneur principal
+    const container = document.createElement('div');
+    container.style.cssText = `
+      width: 95%;
+      height: 95%;
+      display: flex;
+      flex-direction: column;
+      padding: 2rem;
+      margin-top: 100px;
+      margin-left: 100px;
+    `;
+    
+    // En-tête avec animation
+    const header = document.createElement('div');
+    header.style.cssText = `
+      background: rgba(0, 0, 0, 0.6);
+      color: white;
+      padding: 1.5rem 2rem;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: bold;
+      border-radius: 1rem 1rem 0 0;
+      backdrop-filter: blur(10px);
+      animation: fadeInDown 0.5s ease-out;
+    `;
+    header.innerHTML = `
+      <i class="fas fa-tv" style="margin-right: 0.5rem; animation: pulse 2s infinite;"></i>
+      MODE VEILLE - Surveillance Production en Temps Réel
+      <div style="font-size: 0.8rem; opacity: 0.7; margin-top: 0.5rem;">
+        <i class="fas fa-sync-alt" style="margin-right: 0.3rem; animation: spin 2s linear infinite;"></i>
+        Graphique mis à jour automatiquement
+      </div>
+    `;
+    container.appendChild(header);
+    
+    // Conteneur graphique avec canvas dynamique
+    const chartContainer = document.createElement('div');
+    chartContainer.id = 'screensaverChartContainer';
+    chartContainer.style.cssText = `
+      flex: 1;
+      background: white;
+      border-radius: 0 0 1rem 1rem;
+      padding: 2rem;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    `;
+    
+    // Canvas pour le graphique Chart.js
+    const canvas = document.createElement('canvas');
+    canvas.id = 'screensaverChart';
+    canvas.style.cssText = `
+      max-width: 100%;
+      max-height: 100%;
+      image-rendering: -webkit-optimize-contrast;
+      image-rendering: crisp-edges;
+    `;
+    chartContainer.appendChild(canvas);
+    container.appendChild(chartContainer);
+    
+    // Message hint F11 - Version améliorée
+    const hint = document.createElement('div');
+    hint.id = 'fullscreenHint';
+    hint.style.cssText = `
+      position: fixed;
+      bottom: 3rem;
+      left: 50%;
+      transform: translateX(-50%) translateX(100px);
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.95) 0%, rgba(147, 51, 234, 0.95) 100%);
+      color: white;
+      padding: 1.5rem 2rem;
+      border-radius: 1rem;
+      font-size: 1.2rem;
+      animation: pulse 2s infinite;
+      z-index: 10;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+      transition: all 0.3s ease;
+    `;
+    hint.innerHTML = `
+      <div style="text-align: center;">
+        <div style="font-size: 2rem; margin-bottom: 0.5rem;">
+          <i class="fas fa-expand-arrows-alt"></i>
+        </div>
+        <div style="font-weight: bold; margin-bottom: 0.5rem;">
+          🖥️ ACTIVER LE PLEIN ÉCRAN NATIF
+        </div>
+        <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 1rem;">
+          Cliquez ici ou appuyez sur <strong style="background: rgba(255,255,255,0.2); padding: 0.2rem 0.5rem; border-radius: 0.3rem;">F11</strong>
+        </div>
+        <div style="font-size: 0.8rem; opacity: 0.7;">
+          Bougez la souris pour sortir du mode veille
+        </div>
+      </div>
+    `;
+    
+    // Événement clic sur le hint
+    hint.addEventListener('click', () => {
+      console.log('🖱️ [Screensaver] Clic sur hint - Activation plein écran');
+      this.triggerNativeFullscreen();
+    });
+    
+    // Effet hover
+    hint.addEventListener('mouseenter', () => {
+      hint.style.transform = 'translateX(-50%) translateX(100px) scale(1.05)';
+      hint.style.boxShadow = '0 12px 48px rgba(0, 0, 0, 0.7)';
+    });
+    
+    hint.addEventListener('mouseleave', () => {
+      hint.style.transform = 'translateX(-50%) translateX(100px) scale(1)';
+      hint.style.boxShadow = '0 8px 32px rgba(0, 0, 0, 0.5)';
+    });
+    
+    container.appendChild(hint);
+    
+    // Ajouter les styles d'animation
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes fadeInDown {
+        from {
+          opacity: 0;
+          transform: translateY(-20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 0.7; }
+        50% { opacity: 1; }
+      }
+    `;
+    document.head.appendChild(style);
+    
+    // 🔥 CLIC AUTOMATIQUE SUR LE HINT après 2 secondes
+    console.log('🤖 [Screensaver] Clic automatique programmé sur hint dans 2s...');
+    setTimeout(() => {
+      if (hint && hint.parentElement && !document.fullscreenElement) {
+        console.log('🤖 [Screensaver] SIMULATION CLIC AUTOMATIQUE sur hint...');
+        hint.click();
+        
+        setTimeout(() => {
+          const clickEvent = new MouseEvent('click', {
+            view: window,
+            bubbles: true,
+            cancelable: true,
+            clientX: hint.offsetLeft + hint.offsetWidth / 2,
+            clientY: hint.offsetTop + hint.offsetHeight / 2
+          });
+          hint.dispatchEvent(clickEvent);
+        }, 100);
+      }
+    }, 2000);
+    
+    overlay.appendChild(container);
+    document.body.appendChild(overlay);
+    document.body.classList.add('screensaver-active');
+    
+    // 🔥 CRÉER LE GRAPHIQUE DYNAMIQUE Chart.js
+    setTimeout(() => {
+      this.createLiveChart(canvas);
+    }, 200);
+    
+    console.log('✅ [Screensaver] Overlay dynamique créé avec graphique intelligent');
+  }
+  
+  async createLiveChart(canvas) {
+    console.log('🎨 [Screensaver] Création graphique Chart.js dynamique...');
+    
+    try {
+      // Vérifier que Chart.js est chargé
+      if (typeof Chart === 'undefined') {
+        console.warn('⚠️ [Screensaver] Chart.js non chargé, tentative de chargement...');
+        await this.loadChartJS();
+      }
+      
+      // Récupérer les données du tableau principal
+      const data = this.dashboard.collectProductionData ? 
+                   this.dashboard.collectProductionData() : 
+                   this.getDefaultChartData();
+      
+      console.log('📊 [Screensaver] Données récupérées:', data);
+      
+      // Créer le graphique avec Chart.js
+      const ctx = canvas.getContext('2d');
+      
+      // Configuration haute qualité
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+      
+      this.screensaverChart = new Chart(ctx, {
+        type: 'bar',
+        data: data,
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 1000,
+            easing: 'easeInOutQuart'
+          },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top',
+              labels: {
+                font: { size: 16, weight: 'bold' },
+                padding: 20
+              }
+            },
+            title: {
+              display: true,
+              text: 'Production en Temps Réel',
+              font: { size: 24, weight: 'bold' },
+              padding: 20
+            },
+            tooltip: {
+              enabled: true,
+              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              titleFont: { size: 14 },
+              bodyFont: { size: 13 },
+              padding: 12
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                font: { size: 14 }
+              }
+            },
+            x: {
+              ticks: {
+                font: { size: 14 }
+              }
+            }
+          }
+        }
+      });
+      
+      console.log('✅ [Screensaver] Graphique Chart.js créé avec succès');
+      
+      // 🔥 MISE À JOUR AUTOMATIQUE toutes les 5 secondes
+      this.chartUpdateInterval = setInterval(() => {
+        if (this.isScreensaverActive && this.screensaverChart) {
+          console.log('🔄 [Screensaver] Mise à jour automatique du graphique...');
+          const newData = this.dashboard.collectProductionData ? 
+                         this.dashboard.collectProductionData() : 
+                         this.getDefaultChartData();
+          
+          this.screensaverChart.data = newData;
+          this.screensaverChart.update('active');
+        }
+      }, 5000);
+      
+    } catch (error) {
+      console.error('❌ [Screensaver] Erreur création graphique:', error);
+      // Fallback: afficher un message d'erreur élégant
+      canvas.parentElement.innerHTML = `
+        <div style="text-align: center; color: #64748b;">
+          <i class="fas fa-chart-line" style="font-size: 4rem; margin-bottom: 1rem;"></i>
+          <p style="font-size: 1.2rem;">Chargement du graphique...</p>
+        </div>
+      `;
+    }
+  }
+  
+  async loadChartJS() {
+    return new Promise((resolve, reject) => {
+      if (typeof Chart !== 'undefined') {
+        resolve();
+        return;
+      }
+      
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js';
+      script.onload = () => {
+        console.log('✅ [Screensaver] Chart.js chargé');
+        resolve();
+      };
+      script.onerror = () => {
+        console.error('❌ [Screensaver] Échec chargement Chart.js');
+        reject(new Error('Chart.js loading failed'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  
+  getDefaultChartData() {
+    // Données par défaut si le dashboard n'est pas disponible
+    return {
+      labels: ['00h-01h', '01h-02h', '02h-03h', '03h-04h', '04h-05h', '05h-06h', '06h-07h', '07h-08h'],
+      datasets: [
+        {
+          label: 'Production Réelle',
+          data: [2200, 2300, 2150, 2400, 2350, 2280, 2320, 2250],
+          backgroundColor: 'rgba(34, 197, 94, 0.8)',
+          borderColor: 'rgb(34, 197, 94)',
+          borderWidth: 2
+        },
+        {
+          label: 'Production Conforme',
+          data: [2100, 2250, 2100, 2350, 2300, 2250, 2280, 2200],
+          backgroundColor: 'rgba(59, 130, 246, 0.8)',
+          borderColor: 'rgb(59, 130, 246)',
+          borderWidth: 2
+        },
+        {
+          label: 'Objectif',
+          data: [2400, 2400, 2400, 2400, 2400, 2400, 2400, 2400],
+          backgroundColor: 'rgba(249, 115, 22, 0.5)',
+          borderColor: 'rgb(249, 115, 22)',
+          borderWidth: 2,
+          type: 'line'
+        }
+      ]
+    };
+  }
+
   createMaximalOverlay(chartSection) {
     // Overlay CSS qui masque TOUT (y compris barres du navigateur)
     const overlay = document.createElement('div');
@@ -709,15 +1097,63 @@ export class ScreensaverManager {
     document.body.appendChild(overlay);
     document.body.classList.add('screensaver-active');
     
-    // Copier le canvas
+    // 🔥 COPIER LE CANVAS EN HAUTE RÉSOLUTION
     setTimeout(() => {
       const originalCanvas = chartSection.querySelector('canvas');
       const clonedCanvas = chartClone.querySelector('canvas');
+      
       if (originalCanvas && clonedCanvas) {
-        const ctx = clonedCanvas.getContext('2d');
-        clonedCanvas.width = originalCanvas.width;
-        clonedCanvas.height = originalCanvas.height;
-        ctx.drawImage(originalCanvas, 0, 0);
+        console.log('🎨 [Screensaver] Création canvas haute résolution...');
+        
+        // Utiliser devicePixelRatio pour adapter à l'écran
+        const dpr = window.devicePixelRatio || 1;
+        const scaleFactor = Math.max(dpr, 2); // Minimum 2x, adapter à l'écran
+        
+        console.log(`📊 [Screensaver] devicePixelRatio: ${dpr}, scaleFactor: ${scaleFactor}`);
+        
+        // Obtenir la taille d'affichage réelle
+        const rect = clonedCanvas.getBoundingClientRect();
+        const displayWidth = rect.width || originalCanvas.width;
+        const displayHeight = rect.height || originalCanvas.height;
+        
+        console.log(`📐 [Screensaver] Taille affichage: ${displayWidth}x${displayHeight}`);
+        
+        // Définir la résolution interne du canvas (haute résolution)
+        clonedCanvas.width = Math.floor(displayWidth * scaleFactor);
+        clonedCanvas.height = Math.floor(displayHeight * scaleFactor);
+        
+        // Définir la taille CSS (taille d'affichage visible)
+        clonedCanvas.style.width = displayWidth + 'px';
+        clonedCanvas.style.height = displayHeight + 'px';
+        
+        // Styles CSS pour rendu net
+        clonedCanvas.style.imageRendering = 'crisp-edges';
+        clonedCanvas.style.imageRendering = '-webkit-optimize-contrast';
+        
+        // Obtenir le contexte 2D
+        const ctx = clonedCanvas.getContext('2d', {
+          alpha: false,
+          willReadFrequently: false
+        });
+        
+        if (!ctx) {
+          console.error('❌ [Screensaver] Impossible d\'obtenir contexte 2D');
+          return;
+        }
+        
+        // Appliquer le scale pour dessiner à haute résolution
+        ctx.scale(scaleFactor, scaleFactor);
+        
+        // Désactiver le lissage pour un rendu plus net (essai)
+        ctx.imageSmoothingEnabled = false;
+        
+        // Dessiner l'image source
+        try {
+          ctx.drawImage(originalCanvas, 0, 0, displayWidth, displayHeight);
+          console.log(`✅ [Screensaver] Canvas haute résolution créé: ${clonedCanvas.width}x${clonedCanvas.height} (scale ${scaleFactor}x)`);
+        } catch (err) {
+          console.error('❌ [Screensaver] Erreur drawImage:', err);
+        }
       }
     }, 100);
     
@@ -898,7 +1334,25 @@ export class ScreensaverManager {
     console.log('🖥️ [Screensaver] Désactivation du mode veille');
     this.isScreensaverActive = false;
     
-    // 1. Fermer la popup si elle existe
+    // 1. Détruire le graphique Chart.js
+    if (this.screensaverChart) {
+      try {
+        this.screensaverChart.destroy();
+        this.screensaverChart = null;
+        console.log('✅ [Screensaver] Graphique Chart.js détruit');
+      } catch (err) {
+        console.warn('⚠️ [Screensaver] Erreur destruction graphique:', err);
+      }
+    }
+    
+    // 2. Arrêter l'intervalle de mise à jour
+    if (this.chartUpdateInterval) {
+      clearInterval(this.chartUpdateInterval);
+      this.chartUpdateInterval = null;
+      console.log('✅ [Screensaver] Intervalle de mise à jour arrêté');
+    }
+    
+    // 3. Fermer la popup si elle existe (legacy)
     if (this.popupWindow && !this.popupWindow.closed) {
       this.popupWindow.close();
       console.log('✅ [Screensaver] Popup fermée');
@@ -910,7 +1364,7 @@ export class ScreensaverManager {
       this.popupCheckInterval = null;
     }
     
-    // 2. Sortir du plein écran natif (si utilisé)
+    // 4. Sortir du plein écran natif (si utilisé)
     if (document.fullscreenElement || 
         document.webkitFullscreenElement || 
         document.mozFullScreenElement || 
@@ -930,7 +1384,7 @@ export class ScreensaverManager {
       }
     }
     
-    // 3. Retirer l'overlay CSS
+    // 5. Retirer l'overlay CSS avec animation
     const overlay = document.getElementById('screensaverOverlay');
     if (overlay) {
       overlay.style.opacity = '0';
@@ -938,10 +1392,10 @@ export class ScreensaverManager {
       setTimeout(() => overlay.remove(), 300);
     }
     
-    // 4. Retirer la classe du body
+    // 6. Retirer la classe du body
     document.body.classList.remove('screensaver-active');
     
-    // 5. Réinitialiser le timer
+    // 7. Réinitialiser le timer
     this.resetTimer();
     
     console.log('✅ [Screensaver] Mode veille complètement désactivé');
