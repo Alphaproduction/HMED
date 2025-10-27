@@ -95,6 +95,9 @@ class ProductionDashboard {
     // 🖥️ NOUVEAU: Gestionnaire d'écran de veille automatique
     this.screensaverManager = null;
     
+    // 🔥 NOUVEAU: Pré-interaction pour établir confiance navigateur
+    this.fullscreenTrusted = false;
+    
     this.init();
   }
   
@@ -157,6 +160,11 @@ class ProductionDashboard {
     // 🆕 SYSTÈME DE MISE À JOUR AUTOMATIQUE TEMPS RÉEL
     this.setupAutoRefreshSystem();
     
+    // 🔥 PRÉ-INTERACTION OBLIGATOIRE POUR PLEIN ÉCRAN
+    setTimeout(() => {
+      this.showFullscreenPermissionOverlay();
+    }, 1000);
+    
     // 🖥️ INITIALISER LE GESTIONNAIRE D'ÉCRAN DE VEILLE
     setTimeout(() => {
       this.screensaverManager = new ScreensaverManager(this);
@@ -166,6 +174,132 @@ class ProductionDashboard {
     // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
     window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
     window.dashboard = this; // Rendre l'instance accessible globalement
+  }
+  
+  // 🔥 NOUVELLE FONCTION: Overlay de pré-interaction pour plein écran
+  showFullscreenPermissionOverlay() {
+    // Vérifier si déjà autorisé
+    if (localStorage.getItem('fullscreen_preauthorized') === 'true') {
+      console.log('✅ [Fullscreen] Déjà pré-autorisé');
+      this.fullscreenTrusted = true;
+      return;
+    }
+    
+    console.log('🔥 [Fullscreen] Affichage overlay pré-autorisation...');
+    
+    // Créer l'overlay
+    const overlay = document.createElement('div');
+    overlay.id = 'fullscreenPreAuthOverlay';
+    overlay.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.95);
+      z-index: 999999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(10px);
+      animation: fadeIn 0.5s ease-out;
+    `;
+    
+    overlay.innerHTML = `
+      <div style="
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 3rem;
+        border-radius: 1.5rem;
+        text-align: center;
+        max-width: 600px;
+        color: white;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      ">
+        <div style="font-size: 4rem; margin-bottom: 1rem;">
+          <i class="fas fa-expand-arrows-alt"></i>
+        </div>
+        <h2 style="font-size: 2rem; margin-bottom: 1rem; font-weight: bold;">
+          🖥️ Activation Mode Plein Écran
+        </h2>
+        <p style="font-size: 1.2rem; margin-bottom: 2rem; opacity: 0.9;">
+          Pour activer automatiquement le mode veille en <strong>plein écran natif</strong>,<br>
+          cliquez sur le bouton ci-dessous <strong>UNE SEULE FOIS</strong>.
+        </p>
+        <button id="fullscreenPreAuthBtn" style="
+          background: white;
+          color: #667eea;
+          border: none;
+          padding: 1.5rem 3rem;
+          font-size: 1.5rem;
+          font-weight: bold;
+          border-radius: 1rem;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+          <i class="fas fa-check-circle" style="margin-right: 0.5rem;"></i>
+          AUTORISER MAINTENANT
+        </button>
+        <p style="font-size: 0.9rem; margin-top: 1.5rem; opacity: 0.7;">
+          Cette autorisation est valable <strong>à vie</strong> pour ce site
+        </p>
+      </div>
+    `;
+    
+    document.body.appendChild(overlay);
+    
+    // Handler du bouton
+    const btn = document.getElementById('fullscreenPreAuthBtn');
+    btn.addEventListener('click', () => {
+      console.log('🔥 [Fullscreen] Clic pré-autorisation détecté...');
+      
+      // Tenter le plein écran sur l'overlay (interaction utilisateur réelle)
+      const requestFullscreen = overlay.requestFullscreen || 
+                                overlay.webkitRequestFullscreen || 
+                                overlay.mozRequestFullScreen;
+      
+      if (requestFullscreen) {
+        requestFullscreen.call(overlay).then(() => {
+          console.log('✅✅✅ [Fullscreen] PRÉ-AUTORISATION RÉUSSIE !');
+          
+          // Marquer comme autorisé
+          localStorage.setItem('fullscreen_preauthorized', 'true');
+          this.fullscreenTrusted = true;
+          
+          // Afficher message de succès
+          btn.innerHTML = '<i class="fas fa-check-double"></i> AUTORISÉ !';
+          btn.style.background = '#10b981';
+          btn.style.color = 'white';
+          
+          // Sortir du plein écran après 2s
+          setTimeout(() => {
+            if (document.exitFullscreen) {
+              document.exitFullscreen().then(() => {
+                // Fermer l'overlay avec animation
+                overlay.style.opacity = '0';
+                overlay.style.transition = 'opacity 0.5s ease-out';
+                setTimeout(() => overlay.remove(), 500);
+              });
+            }
+          }, 2000);
+          
+        }).catch(err => {
+          console.error('❌ [Fullscreen] Pré-autorisation refusée:', err);
+          btn.innerHTML = '<i class="fas fa-times"></i> REFUSÉ - Réessayez';
+          btn.style.background = '#ef4444';
+          btn.style.color = 'white';
+          
+          setTimeout(() => {
+            btn.innerHTML = '<i class="fas fa-check-circle"></i> AUTORISER MAINTENANT';
+            btn.style.background = 'white';
+            btn.style.color = '#667eea';
+          }, 3000);
+        });
+      } else {
+        console.warn('⚠️ [Fullscreen] API non supportée');
+        overlay.remove();
+      }
+    });
   }
   
   // 🆕 NOUVELLE FONCTION: Système de mise à jour automatique
