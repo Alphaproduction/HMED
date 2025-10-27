@@ -7411,14 +7411,22 @@ class ProductionDashboard {
     const downtimeKey = `${hour}_${team}`;
     const isJustified = this.justifiedDowntimes.has(downtimeKey);
     
-    // 🔥 FIX PROFOND: Si production NON SAISIE (null) → Toujours afficher "-"
-    if (quantityProduced === null) {
-      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production NON SAISIE (null) → Affichage "-"`);
+    // 🔥 FIX PROFOND: Si production NON SAISIE (null) ET PAS JUSTIFIÉ → Toujours afficher "-"
+    if (quantityProduced === null && !isJustified) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production NON SAISIE (null) et non justifié → Affichage "-"`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
           <span class="font-medium" style="font-size: 18px;">-</span>
         </div>
       `;
+    }
+    
+    // 🔥 NOUVEAU: Si production NON SAISIE (null) MAIS JUSTIFIÉ → Afficher justification
+    if (quantityProduced === null && isJustified) {
+      console.log(`✅ [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production NON SAISIE mais JUSTIFIÉ → Forcer affichage justification`);
+      downtime = 60; // Forcer 60min pour afficher la justification
+      quantityProduced = 0; // Traiter comme prod=0 pour continuer la logique
+      // Continuer vers la logique normale ci-dessous
     }
     
     // 🔥 Production VRAIMENT ZÉRO (saisie explicite)
