@@ -602,7 +602,7 @@ app.get('/', (c) => {
                   <i class="fas fa-eraser"></i>
                   <span>Reset</span>
                 </button>
-                <button onclick="if(window.hourlyReminder) hourlyReminder.showReminder(); else alert('Système d\'alerte en cours de chargement...')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l'alerte horaire">
+                <button onclick="if(window.hourlyReminder) window.hourlyReminder.showReminder(); else alert('Système d&apos;alerte en cours de chargement...')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l'alerte horaire">
                   <i class="fas fa-bell"></i>
                   <span>Test Alerte</span>
                 </button>
