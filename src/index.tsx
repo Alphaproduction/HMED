@@ -1767,6 +1767,112 @@ app.get('/api/downtime-justifications/:date', async (c) => {
   }
 })
 
+// ==========================================
+// 📊 ROUTES ÉTAT COLONNE D'ARRÊT (ROBUSTE)
+// ==========================================
+
+// Sauvegarder l'état complet d'une cellule d'arrêt
+app.post('/api/downtime-state', async (c) => {
+  const { DB } = c.env;
+  if (!DB) {
+    console.error('❌ [POST /api/downtime-state] D1 Database binding not available');
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const data = await c.req.json();
+    
+    console.log(`💾 [API v2.5.0] Sauvegarde état cellule d'arrêt:`, data);
+    
+    // UPSERT: Insérer ou mettre à jour si existe déjà
+    const stmt = DB.prepare(`
+      INSERT INTO downtime_column_state (
+        production_date, hour, team_number, 
+        downtime_minutes, quantity_produced, hourly_objective,
+        is_justified, justification_text, justification_category, justification_priority,
+        display_text, background_color, text_color, is_blinking
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(production_date, hour, team_number) 
+      DO UPDATE SET
+        downtime_minutes = excluded.downtime_minutes,
+        quantity_produced = excluded.quantity_produced,
+        hourly_objective = excluded.hourly_objective,
+        is_justified = excluded.is_justified,
+        justification_text = excluded.justification_text,
+        justification_category = excluded.justification_category,
+        justification_priority = excluded.justification_priority,
+        display_text = excluded.display_text,
+        background_color = excluded.background_color,
+        text_color = excluded.text_color,
+        is_blinking = excluded.is_blinking,
+        updated_at = CURRENT_TIMESTAMP
+    `);
+
+    await stmt.bind(
+      data.date,
+      data.hour,
+      data.team,
+      data.downtimeMinutes || 0,
+      data.quantityProduced || null,
+      data.hourlyObjective || null,
+      data.isJustified ? 1 : 0,
+      data.justificationText || null,
+      data.justificationCategory || null,
+      data.justificationPriority || null,
+      data.displayText || null,
+      data.backgroundColor || null,
+      data.textColor || null,
+      data.isBlinking ? 1 : 0
+    ).run();
+
+    console.log(`✅ [API v2.5.0] État cellule sauvegardé: ${data.hour}_${data.team}`);
+    return c.json({ success: true });
+
+  } catch (error) {
+    const err = error as Error;
+    console.error('❌ [POST /api/downtime-state] Erreur:', err.message);
+    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+  }
+})
+
+// Charger l'état complet de toutes les cellules d'arrêt pour une date
+app.get('/api/downtime-state/:date', async (c) => {
+  const { DB } = c.env;
+  if (!DB) {
+    console.error('❌ [GET /api/downtime-state] D1 Database binding not available');
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const { date } = c.req.param();
+    const team = c.req.query('team');
+    
+    console.log(`🔍 [API v2.5.0] Chargement état cellules pour date=${date}, team=${team || 'all'}`);
+    
+    let query: string;
+    let bindings: (string | number)[];
+    
+    if (team && team !== 'all') {
+      query = `SELECT * FROM downtime_column_state WHERE production_date = ? AND team_number = ?`;
+      bindings = [date, parseInt(team)];
+    } else {
+      query = `SELECT * FROM downtime_column_state WHERE production_date = ?`;
+      bindings = [date];
+    }
+    
+    const { results } = await DB.prepare(query).bind(...bindings).all();
+    
+    console.log(`✅ [API v2.5.0] ${results ? results.length : 0} états de cellules chargés`);
+    
+    return c.json({ success: true, states: results || [] });
+
+  } catch (error) {
+    const err = error as Error;
+    console.error('❌ [GET /api/downtime-state] Erreur:', err.message);
+    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+  }
+})
+
 // Obtenir les 3 arrêts les plus longs
 app.get('/api/top-downtimes/:date', async (c) => {
   const { DB } = c.env

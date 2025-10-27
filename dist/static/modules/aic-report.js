@@ -1192,8 +1192,8 @@ export const state = {
   // PARTIE 7: TÉLÉCHARGER PDF
   // ====================================================================
 
-  window.ProductionDashboard.prototype.downloadReportPDF = function() {
-    console.log('📥 [v1.4.34] Génération PDF avec pagination améliorée...');
+  window.ProductionDashboard.prototype.downloadReportPDF = async function() {
+    console.log('📥 [v2.5.1] Génération PDF avec pagination améliorée...');
     
     // ✅ v1.4.34: Vérifier qu'il n'y a pas déjà une génération en cours
     if (this._pdfGenerating) {
@@ -1203,105 +1203,191 @@ export const state = {
     
     this._pdfGenerating = true;
     
-    const reportContent = this.generateReportContent();
+    // 🔥 FIX v2.5.1: ATTENDRE la génération du contenu (fonction async)
+    const reportContent = await this.generateReportContent();
+    
+    // ✅ v2.5.2: Créer élément avec dimensions fixes pour capture complète
     const element = document.createElement('div');
     element.innerHTML = reportContent;
-    element.style.padding = '20px';
-    element.style.backgroundColor = 'white';
     
-    // ✅ v1.4.34: Ajouter les styles CSS pour pagination
+    // ✅ v2.5.2: Styles optimisés pour capture complète sans coupures
     element.style.cssText = `
-      padding: 20px;
+      padding: 15px;
       background-color: white;
       font-family: Arial, sans-serif;
+      width: 1000px;
+      max-width: 1000px;
+      margin: 0 auto;
+      box-sizing: border-box;
+      overflow: visible;
     `;
     
-    // ✅ v1.4.34: Ajouter classes CSS pour contrôle sauts de page
+    // ✅ v2.5.2: Styles CSS améliorés pour pagination complète et lisibilité
     const style = document.createElement('style');
     style.textContent = `
-      /* Éviter coupures au milieu des sections */
+      @page {
+        size: A4;
+        margin: 8mm;
+      }
+      
+      body, html {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+      }
+      
+      /* Sections du rapport - Assurer visibilité complète */
       .report-section {
-        page-break-inside: avoid;
-        margin-bottom: 20px;
-      }
-      
-      /* Forcer saut de page après sections volumineuses */
-      .page-break-after {
-        page-break-after: always;
-      }
-      
-      /* Éviter orphelins et veuves */
-      p, div {
-        orphans: 3;
-        widows: 3;
-      }
-      
-      /* Grouper les éléments Top 3 */
-      .top3-item {
-        page-break-inside: avoid;
+        page-break-inside: auto !important; /* Permettre coupure si nécessaire */
         margin-bottom: 16px;
+        padding: 12px;
+        box-sizing: border-box;
       }
       
-      /* Graphique sur sa propre page si nécessaire */
-      #reportProductionChart {
-        page-break-before: auto;
-        page-break-after: auto;
-        page-break-inside: avoid;
+      /* Forcer saut de page après sections critiques */
+      .page-break-after {
+        page-break-after: always !important;
       }
+      
+      .page-break-before {
+        page-break-before: always !important;
+      }
+      
+      /* Éviter orphelins et veuves - Réduit pour éviter sections manquantes */
+      p, div, li {
+        orphans: 2;
+        widows: 2;
+      }
+      
+      /* Éléments Top 3 - Permettre coupure pour éviter pertes */
+      .top3-item {
+        page-break-inside: auto;
+        margin-bottom: 12px;
+      }
+      
+      /* Tables - Permettre coupure pour éviter sections invisibles */
+      table {
+        page-break-inside: auto;
+        width: 100%;
+        border-collapse: collapse;
+      }
+      
+      tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+      }
+      
+      thead {
+        display: table-header-group;
+      }
+      
+      tfoot {
+        display: table-footer-group;
+      }
+      
+      /* Graphique - Permettre positionnement flexible */
+      #reportProductionChart {
+        page-break-inside: avoid;
+        max-width: 100%;
+        height: auto;
+      }
+      
+      /* Assurer que tout le texte est visible */
+      * {
+        box-sizing: border-box;
+        overflow: visible !important;
+      }
+      
+      /* Police et taille pour meilleure lisibilité */
+      body {
+        font-family: 'Arial', sans-serif;
+        font-size: 10pt;
+        line-height: 1.4;
+        color: #000;
+      }
+      
+      h1 { font-size: 16pt; margin: 8px 0; }
+      h2 { font-size: 14pt; margin: 6px 0; }
+      h3 { font-size: 12pt; margin: 4px 0; }
+      p { margin: 4px 0; }
     `;
     element.appendChild(style);
+    
+    // ✅ v2.5.2: Ajouter temporairement au DOM pour calculer dimensions réelles
+    element.style.position = 'absolute';
+    element.style.left = '-9999px';
+    element.style.top = '0';
+    document.body.appendChild(element);
+    
+    // Calculer hauteur réelle du contenu
+    const contentHeight = element.scrollHeight;
+    const contentWidth = element.scrollWidth;
+    console.log(`📏 [v2.5.2] Dimensions du contenu: ${contentWidth}px × ${contentHeight}px`);
     
     if (typeof html2pdf === 'undefined') {
       console.error('❌ html2pdf non chargé');
       alert('Erreur: html2pdf non disponible. Veuillez recharger la page.');
+      document.body.removeChild(element);
       this._pdfGenerating = false;
       return;
     }
     
-    // ✅ v1.4.34: Configuration optimisée pour pagination
+    // ✅ v2.5.2: Configuration optimisée pour contenu complet sans coupures
     const opt = {
-      margin: [10, 10, 10, 10],
+      margin: [8, 8, 8, 8], // Marges réduites pour plus d'espace
       filename: `Rapport_AIC_${this.currentDate.replace(/-/g, '')}.pdf`,
       image: { 
         type: 'jpeg', 
-        quality: 0.95 // Légèrement réduit pour meilleure compatibilité
+        quality: 0.98 // Qualité élevée pour lisibilité
       },
       html2canvas: { 
-        scale: 2, 
+        scale: 2, // Résolution élevée
         useCORS: true, 
-        logging: false,
+        logging: true, // Activer logs pour débogage
         letterRendering: true,
         allowTaint: false,
-        removeContainer: true
+        removeContainer: true,
+        scrollY: -window.scrollY,
+        scrollX: -window.scrollX,
+        windowWidth: 1200, // Largeur fixe pour cohérence
+        windowHeight: element.scrollHeight + 100 // Hauteur complète du contenu
       },
       jsPDF: { 
         unit: 'mm', 
         format: 'a4', 
         orientation: 'portrait',
-        compress: true // ✅ Compression pour fichier plus léger
+        compress: false // ✅ v2.5.2: Désactiver compression pour éviter pertes
       },
       pagebreak: { 
-        mode: ['avoid-all', 'css', 'legacy'], // ✅ Modes multiples pour compatibilité
+        mode: ['css', 'legacy'], // ✅ v2.5.2: Modes simplifiés pour meilleure compatibilité
         before: '.page-break-before',
         after: '.page-break-after',
-        avoid: ['img', '.report-section', '.top3-item'] // Éviter coupures
+        avoid: '.report-section' // Éviter coupures uniquement sur sections complètes
       }
     };
     
-    console.log('📄 Génération PDF en cours...');
+    console.log('📄 [v2.5.2] Génération PDF en cours avec contenu complet...');
     
-    // ✅ v1.4.34: Générer PDF avec gestion d'erreur robuste
+    // ✅ v2.5.2: Générer PDF avec gestion complète et nettoyage
     html2pdf()
       .set(opt)
       .from(element)
       .save()
       .then(() => {
-        console.log('✅ [v1.4.34] PDF téléchargé avec succès');
-        alert('✅ PDF téléchargé avec succès !');
+        console.log('✅ [v2.5.2] PDF téléchargé avec succès - Toutes sections incluses');
+        // ✅ v2.5.2: Nettoyer l'élément temporaire du DOM
+        if (element.parentNode) {
+          document.body.removeChild(element);
+        }
+        alert('✅ PDF téléchargé avec succès ! Toutes les informations sont incluses.');
         this._pdfGenerating = false;
       })
       .catch(error => {
-        console.error('❌ Erreur génération PDF:', error);
+        console.error('❌ [v2.5.2] Erreur génération PDF:', error);
+        // ✅ v2.5.2: Nettoyer même en cas d'erreur
+        if (element.parentNode) {
+          document.body.removeChild(element);
+        }
         alert('❌ Erreur lors de la génération du PDF. Veuillez réessayer.');
         this._pdfGenerating = false;
       });

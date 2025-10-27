@@ -1815,6 +1815,10 @@ class ProductionDashboard {
           // ⚠️ AWAIT pour attendre la fin du chargement AVANT de scanner
           await this.loadJustificationsFromDatabase();
           
+          // 🔥 NOUVEAU v2.5.0: Charger l'état complet des cellules d'arrêt (ROBUSTE)
+          // Cela restaure l'affichage EXACT de la colonne d'arrêt
+          await this.loadDowntimeColumnStates();
+          
           // 🚨 NOUVEAU: Scanner et faire clignoter les arrêts non justifiés
           // Maintenant exécuté APRÈS le chargement complet des justifications
           this.scanAndBlinkDowntimes();
@@ -3084,6 +3088,20 @@ class ProductionDashboard {
       // 5️⃣ NOUVEAU v1.4.12: Sauvegarder dans la base de données
       await this.saveJustificationToDatabase(justification);
       
+      // 🔥 NOUVEAU v2.5.0: Sauvegarder aussi l'état COMPLET de la cellule
+      await this.saveDowntimeColumnState(justification.hour, justification.team, {
+        downtimeMinutes: justification.downtime,
+        quantityProduced: null, // Récupérer depuis la ligne si disponible
+        isJustified: true,
+        justificationText: justification.cause,
+        justificationCategory: justification.equipmentKey,
+        justificationPriority: justification.urgencyLevel,
+        displayText: justification.cause,
+        backgroundColor: '#10b981', // Vert pour justifié
+        textColor: '#ffffff',
+        isBlinking: false
+      });
+      
       // 6️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
       setTimeout(async () => {
         await this.updatePriorityAlerts();
@@ -3207,6 +3225,116 @@ class ProductionDashboard {
     } catch (error) {
       console.error('❌ [v2.4.1] Erreur chargement justifications DB:', error);
       console.error('❌ [v2.4.1] Stack trace:', error.stack);
+    }
+  }
+  
+  // 🔥 NOUVEAU v2.5.0: Sauvegarder l'état COMPLET d'une cellule d'arrêt (ROBUSTE)
+  async saveDowntimeColumnState(hour, team, downtimeData) {
+    try {
+      console.log(`💾 [v2.5.0] Sauvegarde état cellule ${hour}_${team}:`, downtimeData);
+      
+      const response = await fetch('/api/downtime-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: this.currentDate,
+          hour: hour,
+          team: parseInt(team),
+          downtimeMinutes: downtimeData.downtimeMinutes || 0,
+          quantityProduced: downtimeData.quantityProduced || null,
+          hourlyObjective: this.theoreticalHourlyTarget,
+          isJustified: downtimeData.isJustified || false,
+          justificationText: downtimeData.justificationText || null,
+          justificationCategory: downtimeData.justificationCategory || null,
+          justificationPriority: downtimeData.justificationPriority || null,
+          displayText: downtimeData.displayText || null,
+          backgroundColor: downtimeData.backgroundColor || null,
+          textColor: downtimeData.textColor || null,
+          isBlinking: downtimeData.isBlinking || false
+        })
+      });
+      
+      if (response.ok) {
+        console.log(`✅ [v2.5.0] État cellule sauvegardé: ${hour}_${team}`);
+        return true;
+      } else {
+        console.error(`❌ [v2.5.0] Erreur sauvegarde état cellule:`, response.status);
+        return false;
+      }
+    } catch (error) {
+      console.error(`❌ [v2.5.0] Exception sauvegarde état cellule:`, error);
+      return false;
+    }
+  }
+  
+  // 🔥 NOUVEAU v2.5.0: Charger l'état COMPLET de toutes les cellules d'arrêt
+  async loadDowntimeColumnStates() {
+    try {
+      console.log(`📥 [v2.5.0] Chargement états cellules depuis DB...`);
+      
+      const url = `/api/downtime-state/${this.currentDate}`;
+      console.log(`🌐 [v2.5.0] URL: ${url}`);
+      
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        console.warn(`⚠️ [v2.5.0] Impossible de charger les états cellules`);
+        return;
+      }
+      
+      const result = await response.json();
+      const states = result.states || [];
+      
+      console.log(`✅ [v2.5.0] ${states.length} états de cellules chargés depuis DB`);
+      
+      if (states.length > 0) {
+        console.log(`📋 [v2.5.0] Premier état:`, states[0]);
+        
+        // Restaurer l'état visuel de chaque cellule
+        for (const state of states) {
+          await this.restoreDowntimeCellState(state);
+        }
+        
+        console.log(`✅ [v2.5.0] ${states.length} cellules restaurées`);
+      }
+      
+    } catch (error) {
+      console.error(`❌ [v2.5.0] Erreur chargement états cellules:`, error);
+    }
+  }
+  
+  // 🔥 NOUVEAU v2.5.0: Restaurer l'état visuel d'une cellule d'arrêt
+  async restoreDowntimeCellState(state) {
+    try {
+      const hour = state.hour;
+      const team = state.team_number;
+      const key = `${hour}_${team}`;
+      
+      console.log(`🔄 [v2.5.0] Restauration cellule ${key}:`, {
+        downtime: state.downtime_minutes,
+        justified: state.is_justified,
+        text: state.justification_text
+      });
+      
+      // Si justifiée, restaurer dans la Map
+      if (state.is_justified && state.justification_text) {
+        this.justifiedDowntimes.set(key, {
+          hour: hour,
+          team: team,
+          downtime: state.downtime_minutes,
+          equipmentKey: state.justification_category || 'Non spécifié',
+          cause: state.justification_text,
+          urgencyLevel: state.justification_priority || 'medium'
+        });
+        
+        console.log(`✅ [v2.5.0] Justification restaurée dans Map pour ${key}`);
+      }
+      
+      // Forcer la mise à jour visuelle de la cellule
+      this.updateDowntimeCell(hour, team);
+      
+    } catch (error) {
+      console.error(`❌ [v2.5.0] Erreur restauration cellule:`, error);
     }
   }
   
