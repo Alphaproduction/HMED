@@ -5167,3 +5167,171 @@
   transform: translateY(-50%);
   font-size: 14px;
 }
+
+/* ================================================================= */
+/* STYLES D'IMPRESSION POUR RAPPORT AIC - v2.5.6 */
+/* ================================================================= */
+
+@media print {
+  /* Cacher tout sauf le rapport */
+  body > *:not(#reportModal) {
+    display: none !important;
+  }
+  
+  /* Afficher uniquement le contenu du rapport */
+  #reportModal {
+    display: block !important;
+    position: static !important;
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  
+  /* Contenu du rapport */
+  #reportContent {
+    display: block !important;
+    position: static !important;
+    background: white !important;
+    padding: 10mm !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  
+  /* Cacher les boutons et contrôles */
+  button, .modal-close, .no-print {
+    display: none !important;
+  }
+  
+  /* Sections du rapport */
+  .report-section {
+    page-break-inside: avoid;
+    margin-bottom: 10mm;
+    padding: 5mm;
+    border-radius: 3mm;
+  }
+  
+  /* En-tête du rapport */
+  .report-section h1, .report-section h2, .report-section h3 {
+    page-break-after: avoid;
+    orphans: 3;
+    widows: 3;
+  }
+  
+  /* Graphiques et images */
+  canvas, img {
+    page-break-inside: avoid;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+  
+  /* Graphique de production */
+  #reportProductionChart {
+    page-break-inside: avoid;
+    max-width: 180mm !important;
+    height: 100mm !important;
+  }
+  
+  /* Tables */
+  table {
+    page-break-inside: auto;
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+  
+  thead {
+    display: table-header-group;
+  }
+  
+  tfoot {
+    display: table-footer-group;
+  }
+  
+  /* Préserver les couleurs */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+  
+  /* Gradients et backgrounds */
+  .report-section[style*="background"] {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  
+  /* KPIs cards */
+  .kpi-card, [style*="linear-gradient"] {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    page-break-inside: avoid;
+  }
+  
+  /* Top 3 arrêts */
+  .top3-item {
+    page-break-inside: avoid;
+    margin-bottom: 5mm;
+  }
+  
+  /* Éviter orphelins et veuves */
+  p, div, li {
+    orphans: 2;
+    widows: 2;
+  }
+  
+  /* Pagination */
+  @page {
+    size: A4;
+    margin: 15mm 10mm 15mm 10mm;
+  }
+  
+  /* Forcer saut de page */
+  .page-break-before {
+    page-break-before: always !important;
+  }
+  
+  .page-break-after {
+    page-break-after: always !important;
+  }
+  
+  /* Éviter saut de page */
+  .avoid-break {
+    page-break-inside: avoid !important;
+  }
+  
+  /* Amélioration visibilité texte */
+  body {
+    font-size: 10pt;
+    line-height: 1.3;
+    color: #000;
+    background: white;
+  }
+  
+  /* Titres */
+  h1 { font-size: 18pt; }
+  h2 { font-size: 14pt; }
+  h3 { font-size: 12pt; }
+  
+  /* Icônes FontAwesome - Préserver */
+  .fas, .fa {
+    font-family: "Font Awesome 5 Free" !important;
+  }
+  
+  /* Assurer visibilité des bordures */
+  [style*="border"] {
+    border-style: solid !important;
+  }
+}
+
+/* ================================================================= */
+/* FIN STYLES D'IMPRESSION */
+/* ================================================================= */
