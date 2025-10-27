@@ -119,7 +119,7 @@ app.get('/', (c) => {
           </video>
           {/* Bouton de lecture manuel (si autoplay échoue) */}
           <button id="play-intro-button" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.9); color: #333; border: none; padding: 20px 40px; font-size: 18px; font-weight: bold; border-radius: 50px; cursor: pointer; box-shadow: 0 4px 20px rgba(0,0,0,0.3); transition: transform 0.2s;">
-            ▶️ Lancer la Vidéo
+            Lancer la Video
           </button>
         </div>
 
