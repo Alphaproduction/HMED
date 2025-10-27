@@ -602,9 +602,13 @@ app.get('/', (c) => {
                   <i class="fas fa-eraser"></i>
                   <span>Reset</span>
                 </button>
-                <button onclick="dashboard.scanAndBlinkDowntimes()" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
-                  <i class="fas fa-bolt"></i>
-                  <span>Test</span>
+                <button onclick="if(window.hourlyReminder) hourlyReminder.showReminder(); else alert('Système d\'alerte en cours de chargement...')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l'alerte horaire">
+                  <i class="fas fa-bell"></i>
+                  <span>Test Alerte</span>
+                </button>
+                <button onclick="showHourlyReminderSettings()" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réglages système d'alerte">
+                  <i class="fas fa-cog"></i>
+                  <span>Réglages Alerte</span>
                 </button>
                 <button onclick="resetProductionTableWidths()" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réinitialiser la largeur des colonnes">
                   <i class="fas fa-arrows-alt-h"></i>
@@ -1306,6 +1310,8 @@ app.get('/', (c) => {
         
         {/* 🔔 v2.6.0: HOURLY REMINDER - Système d'alerte intelligent */}
         <script src={`/static/hourly-reminder.js?${cacheBuster}`}></script>
+        {/* 🔧 v2.6.1: HOURLY REMINDER SETTINGS - Interface de configuration */}
+        <script src={`/static/hourly-reminder-settings.js?${cacheBuster}`}></script>
       </body>
     </html>
   )

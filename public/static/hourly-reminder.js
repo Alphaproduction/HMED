@@ -1,6 +1,6 @@
 /**
  * 🔔 HOURLY REMINDER - Alerte Intelligente de Saisie Horaire
- * Version: 2.6.0
+ * Version: 2.6.1
  * 
  * Rappelle automatiquement à l'opérateur de saisir les quantités
  * à la fin de chaque heure de production.
@@ -21,8 +21,8 @@ class HourlyReminder {
     this.modalVisible = false
     this.currentTeam = null
     
-    // Configuration
-    this.config = {
+    // Configuration par défaut
+    const defaultConfig = {
       triggerMinute: 55,           // Déclencher à :55 minutes
       checkIntervalMs: 30000,      // Vérifier toutes les 30 secondes
       snoozeMinutes: 5,            // Report de 5 minutes
@@ -34,7 +34,21 @@ class HourlyReminder {
       animationDuration: 600       // Durée animation (ms)
     }
     
-    console.log('🔔 [HourlyReminder v2.6.0] Initialisation...')
+    // Charger la config depuis localStorage (si existe)
+    try {
+      const savedConfig = localStorage.getItem('hourlyReminderConfig')
+      if (savedConfig) {
+        this.config = { ...defaultConfig, ...JSON.parse(savedConfig) }
+        console.log('📂 [HourlyReminder] Configuration chargée depuis localStorage')
+      } else {
+        this.config = defaultConfig
+      }
+    } catch (e) {
+      console.warn('⚠️ [HourlyReminder] Erreur chargement config, utilisation valeurs par défaut', e)
+      this.config = defaultConfig
+    }
+    
+    console.log('🔔 [HourlyReminder v2.6.1] Initialisation...')
     this.init()
   }
   
