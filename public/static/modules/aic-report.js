@@ -1192,21 +1192,241 @@ export const state = {
   // PARTIE 7: TÉLÉCHARGER PDF
   // ====================================================================
 
-  window.ProductionDashboard.prototype.downloadReportPDF = function() {
-    console.log('🖨️ [v2.5.5] Impression du rapport AIC via window.print()...');
+  window.ProductionDashboard.prototype.downloadReportPDF = async function() {
+    console.log('🖨️ [v2.5.7] Génération PDF via nouvelle fenêtre dédiée...');
     
-    // 🖨️ v2.5.5: Utiliser window.print() - méthode native et fiable
-    alert('🖨️ La fenêtre d\'impression va s\'ouvrir.\n\n' +
-          '📌 Pour sauvegarder en PDF:\n' +
-          '1. Choisissez "Enregistrer au format PDF" ou "Microsoft Print to PDF"\n' +
-          '2. Cliquez sur "Imprimer"\n' +
-          '3. Choisissez l\'emplacement\n\n' +
-          '✅ Toutes les sections seront incluses !');
+    // 🔥 v2.5.7: Créer une fenêtre dédiée avec TOUT le contenu du rapport
+    // Cette approche garantit que toutes les sections seront visibles dans le PDF
     
-    // Ouvrir la boîte de dialogue d'impression
-    window.print();
-    
-    console.log('✅ [v2.5.5] Fenêtre d\'impression ouverte');
+    try {
+      // Récupérer le contenu complet du rapport depuis le DOM
+      const reportContent = document.getElementById('reportContent');
+      if (!reportContent) {
+        alert('❌ Erreur: Contenu du rapport non trouvé. Veuillez ouvrir le rapport d\'abord.');
+        return;
+      }
+      
+      // Cloner le contenu pour ne pas affecter le DOM original
+      const contentClone = reportContent.cloneNode(true);
+      
+      // Créer une nouvelle fenêtre
+      const printWindow = window.open('', '_blank', 'width=1200,height=800');
+      if (!printWindow) {
+        alert('❌ Impossible d\'ouvrir la fenêtre d\'impression.\nVérifiez que les popups ne sont pas bloqués.');
+        return;
+      }
+      
+      // Construire le HTML complet avec tous les styles nécessaires
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html lang="fr">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Rapport AIC - ${this.currentDate || 'Production'}</title>
+          
+          <!-- FontAwesome pour les icônes -->
+          <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+          
+          <!-- Chart.js pour les graphiques -->
+          <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+          
+          <style>
+            /* ===== STYLES GÉNÉRAUX ===== */
+            * {
+              margin: 0;
+              padding: 0;
+              box-sizing: border-box;
+            }
+            
+            body {
+              font-family: Arial, sans-serif;
+              color: #1f2937;
+              background: white;
+              padding: 20px;
+              line-height: 1.6;
+            }
+            
+            /* ===== STYLES IMPRESSION ===== */
+            @media print {
+              body {
+                padding: 0;
+                background: white;
+              }
+              
+              /* Cacher les boutons */
+              .no-print, button {
+                display: none !important;
+              }
+              
+              /* Préserver les couleurs */
+              * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+              }
+              
+              /* Pagination intelligente */
+              .report-section {
+                page-break-inside: avoid;
+                margin-bottom: 10mm;
+              }
+              
+              h1, h2, h3 {
+                page-break-after: avoid;
+              }
+              
+              /* Graphiques */
+              canvas {
+                page-break-inside: avoid;
+                max-width: 100%;
+                height: auto;
+              }
+              
+              @page {
+                size: A4;
+                margin: 15mm 10mm;
+              }
+            }
+            
+            /* ===== STYLES ÉCRAN ===== */
+            @media screen {
+              body {
+                max-width: 210mm;
+                margin: 0 auto;
+                box-shadow: 0 0 10px rgba(0,0,0,0.1);
+                background: white;
+              }
+            }
+            
+            /* Boutons de contrôle (visible uniquement à l'écran) */
+            .print-controls {
+              position: sticky;
+              top: 0;
+              background: #1e40af;
+              color: white;
+              padding: 16px;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              z-index: 1000;
+              box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            }
+            
+            @media print {
+              .print-controls {
+                display: none !important;
+              }
+            }
+            
+            .print-controls button {
+              background: white;
+              color: #1e40af;
+              border: none;
+              padding: 10px 20px;
+              border-radius: 6px;
+              font-weight: 600;
+              cursor: pointer;
+              transition: all 0.2s;
+            }
+            
+            .print-controls button:hover {
+              background: #f3f4f6;
+              transform: translateY(-1px);
+            }
+            
+            .btn-primary {
+              background: #10b981 !important;
+              color: white !important;
+            }
+            
+            .btn-primary:hover {
+              background: #059669 !important;
+            }
+          </style>
+        </head>
+        <body>
+          <!-- Boutons de contrôle (masqués lors de l'impression) -->
+          <div class="print-controls no-print">
+            <div>
+              <strong>📊 Rapport AIC</strong>
+              <span style="opacity: 0.9; margin-left: 12px; font-size: 14px;">
+                Prêt pour impression/PDF
+              </span>
+            </div>
+            <div style="display: flex; gap: 12px;">
+              <button onclick="window.print()" class="btn-primary">
+                <i class="fas fa-print"></i> Imprimer / Sauvegarder PDF
+              </button>
+              <button onclick="window.close()">
+                <i class="fas fa-times"></i> Fermer
+              </button>
+            </div>
+          </div>
+          
+          <!-- Contenu du rapport -->
+          <div id="report-container">
+            ${contentClone.innerHTML}
+          </div>
+          
+          <script>
+            // Recréer le graphique dans la nouvelle fenêtre
+            window.addEventListener('load', function() {
+              console.log('🖨️ Fenêtre d\'impression chargée - Recréation du graphique...');
+              
+              // Attendre que Chart.js soit chargé
+              if (typeof Chart === 'undefined') {
+                console.warn('⚠️ Chart.js non chargé - Graphique non disponible');
+                return;
+              }
+              
+              const canvas = document.getElementById('reportProductionChart');
+              if (!canvas) {
+                console.warn('⚠️ Canvas reportProductionChart non trouvé');
+                return;
+              }
+              
+              // Récupérer les données depuis le graphique principal (via window.opener)
+              const mainChart = window.opener?.window?.productionChart?.chart;
+              if (!mainChart || !mainChart.data) {
+                console.warn('⚠️ Graphique principal non accessible');
+                return;
+              }
+              
+              // Copier la configuration du graphique principal
+              const ctx = canvas.getContext('2d');
+              new Chart(ctx, {
+                type: mainChart.config.type,
+                data: JSON.parse(JSON.stringify(mainChart.data)),
+                options: JSON.parse(JSON.stringify(mainChart.options))
+              });
+              
+              console.log('✅ Graphique recréé avec succès');
+            });
+            
+            // Message d'instruction après le chargement
+            window.addEventListener('load', function() {
+              setTimeout(function() {
+                console.log('📄 Fenêtre prête pour impression');
+              }, 500);
+            });
+          </script>
+        </body>
+        </html>
+      `);
+      
+      printWindow.document.close();
+      
+      console.log('✅ [v2.5.7] Fenêtre d\'impression créée avec contenu complet');
+      console.log('   - Contenu HTML cloné depuis #reportContent');
+      console.log('   - Tous les styles inclus (gradients, couleurs, FontAwesome)');
+      console.log('   - Graphique sera recréé automatiquement');
+      console.log('   - L\'utilisateur peut maintenant imprimer via Ctrl+P ou le bouton');
+      
+    } catch (error) {
+      console.error('❌ Erreur lors de la génération du PDF:', error);
+      alert('❌ Erreur lors de la génération du PDF.\nVeuillez réessayer ou contactez le support.');
+    }
   };
 
   // ====================================================================
