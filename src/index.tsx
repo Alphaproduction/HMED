@@ -1439,6 +1439,81 @@ app.post('/api/db-init', async (c) => {
   }
 })
 
+// 🚨 v2.5.11: Endpoint de migration pour ajouter tables/colonnes manquantes
+app.post('/api/db-migrate', async (c) => {
+  try {
+    const { DB } = c.env
+    
+    if (!DB) {
+      return c.json({ success: false, error: 'DB binding not available' }, 503)
+    }
+    
+    const results = []
+    
+    // 1. Ajouter colonne rework_quantity si manquante
+    try {
+      await DB.prepare(`ALTER TABLE production_data ADD COLUMN rework_quantity INTEGER DEFAULT 0`).run()
+      results.push('✅ Colonne rework_quantity ajoutée')
+    } catch (e) {
+      if (e.message.includes('duplicate column')) {
+        results.push('ℹ️ Colonne rework_quantity existe déjà')
+      } else {
+        results.push(`⚠️ rework_quantity: ${e.message}`)
+      }
+    }
+    
+    // 2. Créer table downtime_column_state si manquante
+    try {
+      await DB.prepare(`
+        CREATE TABLE IF NOT EXISTS downtime_column_state (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          production_date DATE NOT NULL,
+          hour TEXT NOT NULL,
+          team_number INTEGER NOT NULL,
+          downtime_minutes REAL DEFAULT 0,
+          quantity_produced INTEGER,
+          hourly_objective INTEGER,
+          is_justified INTEGER DEFAULT 0,
+          justification_text TEXT,
+          justification_category TEXT,
+          justification_priority TEXT,
+          display_text TEXT,
+          background_color TEXT,
+          text_color TEXT,
+          is_blinking INTEGER DEFAULT 0,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(production_date, hour, team_number)
+        )
+      `).run()
+      results.push('✅ Table downtime_column_state créée')
+    } catch (e) {
+      results.push(`⚠️ downtime_column_state: ${e.message}`)
+    }
+    
+    // 3. Créer index manquants
+    try {
+      await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_downtime_column_state_date_hour_team ON downtime_column_state(production_date, hour, team_number)`).run()
+      await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_production_rework ON production_data(rework_quantity)`).run()
+      results.push('✅ Index créés')
+    } catch (e) {
+      results.push(`⚠️ Index: ${e.message}`)
+    }
+    
+    return c.json({ 
+      success: true, 
+      message: 'Migrations appliquées avec succès',
+      details: results
+    })
+  } catch (error) {
+    console.error('❌ Migration Error:', error)
+    return c.json({ 
+      success: false, 
+      error: error.message 
+    }, 500)
+  }
+})
+
 // Créer une entrée de production si elle n'existe pas
 app.post('/api/production/ensure', async (c) => {
   try {
