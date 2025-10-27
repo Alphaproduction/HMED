@@ -3098,28 +3098,41 @@ class ProductionDashboard {
   // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la base de données
   async loadJustificationsFromDatabase() {
     try {
-      console.log('📥 [v1.4.12] Chargement justifications depuis DB...');
+      console.log('📥 [v2.4.0] Chargement justifications depuis DB...');
+      console.log(`🔍 [v2.4.0] Paramètres: Date=${this.currentDate}, Team=${this.currentTeam}`);
       
-      const response = await fetch(`/api/downtime-justifications/${this.currentDate}?team=${this.currentTeam}`);
+      const url = `/api/downtime-justifications/${this.currentDate}?team=${this.currentTeam}`;
+      console.log(`🌐 [v2.4.0] URL: ${url}`);
+      
+      const response = await fetch(url);
       
       if (!response.ok) {
-        console.warn('⚠️ Impossible de charger les justifications');
+        console.warn('⚠️ [v2.4.0] Impossible de charger les justifications:', response.status, response.statusText);
         return;
       }
       
       const result = await response.json();
+      console.log('📦 [v2.4.0] Réponse API brute:', result);
       
       // 🚨 CORRECTION v2.3.23: Le backend retourne 'justifications' et non 'data'
       const justifications = result.justifications || result.data || [];
       
+      console.log(`📋 [v2.4.0] Type de justifications:`, Array.isArray(justifications) ? 'Array' : typeof justifications);
+      console.log(`📊 [v2.4.0] Nombre de justifications reçues:`, justifications.length);
+      
       if (result.success && Array.isArray(justifications)) {
-        console.log(`✅ ${justifications.length} justifications chargées depuis DB`);
+        console.log(`✅ [v2.4.0] ${justifications.length} justifications chargées depuis DB`);
+        
+        if (justifications.length > 0) {
+          console.log(`🔎 [v2.4.0] Première justification:`, justifications[0]);
+        }
         
         // Regrouper par hour_team
         const justificationsByKey = new Map();
         
         justifications.forEach(just => {
           const key = `${just.hour}_${just.team_number}`;
+          console.log(`🔑 [v2.4.0] Création clé: ${key} pour justification:`, just.reason);
           
           if (!justificationsByKey.has(key)) {
             justificationsByKey.set(key, []);
@@ -3134,6 +3147,8 @@ class ProductionDashboard {
           });
         });
         
+        console.log(`🗺️ [v2.4.0] Justifications groupées par clé:`, Array.from(justificationsByKey.keys()));
+        
         // Reconstituer les justifications dans le format attendu
         justificationsByKey.forEach((justs, key) => {
           const [hour, team] = key.split('_');
@@ -3142,37 +3157,47 @@ class ProductionDashboard {
           if (justs.length > 0) {
             const first = justs[0];
             
-            this.justifiedDowntimes.set(key, {
+            const justificationData = {
               hour: hour,
               team: parseInt(team),
               downtime: first.duration,
               equipmentKey: first.category,
               cause: first.reason,
               urgencyLevel: first.priority
-            });
+            };
             
-            console.log(`✅ Justification restaurée pour ${key}:`, first.reason);
+            this.justifiedDowntimes.set(key, justificationData);
+            
+            console.log(`✅ [v2.4.0] Justification restaurée pour ${key}:`, justificationData);
           }
         });
         
-        console.log(`✅ [v1.4.12] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+        console.log(`✅ [v2.4.0] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+        console.log(`🗺️ [v2.4.0] Clés dans justifiedDowntimes:`, Array.from(this.justifiedDowntimes.keys()));
         
         // 🚨 CORRECTION v2.3.24: FORCER LE RE-RENDU DE TOUTES LES CELLULES
         // Après avoir chargé les justifications, on doit forcer la mise à jour visuelle
-        console.log('🔄 [v2.3.24] Forçage du re-rendu des cellules justifiées...');
+        console.log('🔄 [v2.4.0] Forçage du re-rendu des cellules justifiées...');
         this.justifiedDowntimes.forEach((justification, key) => {
           const [hour, team] = key.split('_');
-          console.log(`🎨 Re-rendu cellule ${key}:`, justification.cause);
+          console.log(`🎨 [v2.4.0] Re-rendu cellule ${key}:`, {
+            hour,
+            team,
+            cause: justification.cause,
+            downtime: justification.downtime
+          });
           this.updateDowntimeCell(hour, parseInt(team));
         });
-        console.log(`✅ [v2.3.24] ${this.justifiedDowntimes.size} cellules re-rendues`);
+        console.log(`✅ [v2.4.0] ${this.justifiedDowntimes.size} cellules re-rendues`);
         
       } else {
-        console.log('ℹ️ Aucune justification trouvée pour cette date');
+        console.log('ℹ️ [v2.4.0] Aucune justification trouvée pour cette date');
+        console.log('📦 [v2.4.0] Résultat complet:', result);
       }
       
     } catch (error) {
-      console.error('❌ Erreur chargement justifications DB:', error);
+      console.error('❌ [v2.4.0] Erreur chargement justifications DB:', error);
+      console.error('❌ [v2.4.0] Stack trace:', error.stack);
     }
   }
   

@@ -1678,7 +1678,17 @@ app.post('/api/downtime-justifications', async (c) => {
 
     // Créer un batch de requêtes
     const batch = justifications.map(j => {
-      console.log(`💾 [API] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min)`);
+      console.log(`💾 [API v2.4.0] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min)`);
+      console.log(`📦 [API v2.4.0] Données complètes:`, {
+        date,
+        hour,
+        team,
+        category: j.equipment || j.category,
+        reason: j.cause || j.reason,
+        duration: j.duration,
+        priority: j.priority || 'medium',
+        status: j.status || 'pending'
+      });
       return stmt.bind(
         date,
         hour,
@@ -1694,7 +1704,13 @@ app.post('/api/downtime-justifications', async (c) => {
     // Exécuter toutes les insertions en une seule transaction
     if (batch.length > 0) {
       await DB.batch(batch);
-      console.log(`✅ [API] ${batch.length} justification(s) sauvegardée(s) en DB pour ${hour}_${team}`);
+      console.log(`✅ [API v2.4.0] ${batch.length} justification(s) sauvegardée(s) en DB pour ${hour}_${team}`);
+      
+      // Vérifier immédiatement que les données ont été sauvegardées
+      const { results: verification } = await DB.prepare(
+        `SELECT * FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
+      ).bind(date, hour, team).all();
+      console.log(`🔎 [API v2.4.0] Vérification: ${verification ? verification.length : 0} justifications trouvées après sauvegarde`);
     }
 
     return c.json({ success: true, inserted: batch.length });
@@ -1716,12 +1732,32 @@ app.get('/api/downtime-justifications/:date', async (c) => {
 
   try {
     const { date } = c.req.param();
+    const team = c.req.query('team'); // Récupérer le paramètre team de l'URL
     
-    const { results } = await DB.prepare(
-      `SELECT * FROM downtime_justifications WHERE production_date = ?`
-    ).bind(date).all();
+    console.log(`🔍 [API v2.4.0] Chargement justifications pour date=${date}, team=${team}`);
     
-    console.log(`✅ [API] ${results ? results.length : 0} justifications chargées depuis DB pour date ${date}`);
+    let query: string;
+    let bindings: (string | number)[];
+    
+    // Si une équipe est spécifiée, filtrer par équipe
+    if (team) {
+      query = `SELECT * FROM downtime_justifications WHERE production_date = ? AND team_number = ?`;
+      bindings = [date, parseInt(team)];
+      console.log(`📊 [API v2.4.0] Filtre par équipe appliqué: team ${team}`);
+    } else {
+      query = `SELECT * FROM downtime_justifications WHERE production_date = ?`;
+      bindings = [date];
+      console.log(`📊 [API v2.4.0] Aucun filtre d'équipe, chargement de toutes les équipes`);
+    }
+    
+    const { results } = await DB.prepare(query).bind(...bindings).all();
+    
+    console.log(`✅ [API v2.4.0] ${results ? results.length : 0} justifications chargées depuis DB pour date ${date}`);
+    
+    if (results && results.length > 0) {
+      console.log(`📋 [API v2.4.0] Première justification:`, results[0]);
+    }
+    
     return c.json({ success: true, justifications: results || [] });
 
   } catch (error) {
