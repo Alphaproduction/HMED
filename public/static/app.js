@@ -3098,11 +3098,13 @@ class ProductionDashboard {
   // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la base de données
   async loadJustificationsFromDatabase() {
     try {
-      console.log('📥 [v2.4.0] Chargement justifications depuis DB...');
-      console.log(`🔍 [v2.4.0] Paramètres: Date=${this.currentDate}, Team=${this.currentTeam}`);
+      console.log('📥 [v2.4.1] Chargement justifications depuis DB...');
+      console.log(`🔍 [v2.4.1] Paramètres: Date=${this.currentDate}, Team=${this.currentTeam}`);
       
-      const url = `/api/downtime-justifications/${this.currentDate}?team=${this.currentTeam}`;
-      console.log(`🌐 [v2.4.0] URL: ${url}`);
+      // 🚨 FIX v2.4.1: Ne PAS filtrer par équipe si currentTeam='all'
+      // Charger TOUTES les justifications et les filtrer côté client
+      const url = `/api/downtime-justifications/${this.currentDate}`;
+      console.log(`🌐 [v2.4.1] URL: ${url} (pas de filtre team, chargement complet)`);
       
       const response = await fetch(url);
       
@@ -3112,27 +3114,34 @@ class ProductionDashboard {
       }
       
       const result = await response.json();
-      console.log('📦 [v2.4.0] Réponse API brute:', result);
+      console.log('📦 [v2.4.1] Réponse API brute:', result);
       
       // 🚨 CORRECTION v2.3.23: Le backend retourne 'justifications' et non 'data'
       const justifications = result.justifications || result.data || [];
       
-      console.log(`📋 [v2.4.0] Type de justifications:`, Array.isArray(justifications) ? 'Array' : typeof justifications);
-      console.log(`📊 [v2.4.0] Nombre de justifications reçues:`, justifications.length);
+      console.log(`📋 [v2.4.1] Type de justifications:`, Array.isArray(justifications) ? 'Array' : typeof justifications);
+      console.log(`📊 [v2.4.1] Nombre de justifications reçues AVANT filtrage:`, justifications.length);
       
-      if (result.success && Array.isArray(justifications)) {
-        console.log(`✅ [v2.4.0] ${justifications.length} justifications chargées depuis DB`);
+      // 🔥 FIX v2.4.1: Filtrer côté client si currentTeam n'est pas 'all'
+      let filteredJustifications = justifications;
+      if (this.currentTeam !== 'all') {
+        filteredJustifications = justifications.filter(j => j.team_number === parseInt(this.currentTeam));
+        console.log(`🔍 [v2.4.1] Filtrage client pour équipe ${this.currentTeam}: ${justifications.length} → ${filteredJustifications.length}`);
+      }
+      
+      if (result.success && Array.isArray(filteredJustifications)) {
+        console.log(`✅ [v2.4.1] ${filteredJustifications.length} justifications chargées depuis DB`);
         
-        if (justifications.length > 0) {
-          console.log(`🔎 [v2.4.0] Première justification:`, justifications[0]);
+        if (filteredJustifications.length > 0) {
+          console.log(`🔎 [v2.4.1] Première justification:`, filteredJustifications[0]);
         }
         
         // Regrouper par hour_team
         const justificationsByKey = new Map();
         
-        justifications.forEach(just => {
+        filteredJustifications.forEach(just => {
           const key = `${just.hour}_${just.team_number}`;
-          console.log(`🔑 [v2.4.0] Création clé: ${key} pour justification:`, just.reason);
+          console.log(`🔑 [v2.4.1] Création clé: ${key} pour justification:`, just.reason);
           
           if (!justificationsByKey.has(key)) {
             justificationsByKey.set(key, []);
@@ -3147,7 +3156,7 @@ class ProductionDashboard {
           });
         });
         
-        console.log(`🗺️ [v2.4.0] Justifications groupées par clé:`, Array.from(justificationsByKey.keys()));
+        console.log(`🗺️ [v2.4.1] Justifications groupées par clé:`, Array.from(justificationsByKey.keys()));
         
         // Reconstituer les justifications dans le format attendu
         justificationsByKey.forEach((justs, key) => {
@@ -3168,19 +3177,19 @@ class ProductionDashboard {
             
             this.justifiedDowntimes.set(key, justificationData);
             
-            console.log(`✅ [v2.4.0] Justification restaurée pour ${key}:`, justificationData);
+            console.log(`✅ [v2.4.1] Justification restaurée pour ${key}:`, justificationData);
           }
         });
         
-        console.log(`✅ [v2.4.0] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
-        console.log(`🗺️ [v2.4.0] Clés dans justifiedDowntimes:`, Array.from(this.justifiedDowntimes.keys()));
+        console.log(`✅ [v2.4.1] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+        console.log(`🗺️ [v2.4.1] Clés dans justifiedDowntimes:`, Array.from(this.justifiedDowntimes.keys()));
         
         // 🚨 CORRECTION v2.3.24: FORCER LE RE-RENDU DE TOUTES LES CELLULES
         // Après avoir chargé les justifications, on doit forcer la mise à jour visuelle
-        console.log('🔄 [v2.4.0] Forçage du re-rendu des cellules justifiées...');
+        console.log('🔄 [v2.4.1] Forçage du re-rendu des cellules justifiées...');
         this.justifiedDowntimes.forEach((justification, key) => {
           const [hour, team] = key.split('_');
-          console.log(`🎨 [v2.4.0] Re-rendu cellule ${key}:`, {
+          console.log(`🎨 [v2.4.1] Re-rendu cellule ${key}:`, {
             hour,
             team,
             cause: justification.cause,
@@ -3188,16 +3197,16 @@ class ProductionDashboard {
           });
           this.updateDowntimeCell(hour, parseInt(team));
         });
-        console.log(`✅ [v2.4.0] ${this.justifiedDowntimes.size} cellules re-rendues`);
+        console.log(`✅ [v2.4.1] ${this.justifiedDowntimes.size} cellules re-rendues`);
         
       } else {
-        console.log('ℹ️ [v2.4.0] Aucune justification trouvée pour cette date');
-        console.log('📦 [v2.4.0] Résultat complet:', result);
+        console.log('ℹ️ [v2.4.1] Aucune justification trouvée pour cette date');
+        console.log('📦 [v2.4.1] Résultat complet:', result);
       }
       
     } catch (error) {
-      console.error('❌ [v2.4.0] Erreur chargement justifications DB:', error);
-      console.error('❌ [v2.4.0] Stack trace:', error.stack);
+      console.error('❌ [v2.4.1] Erreur chargement justifications DB:', error);
+      console.error('❌ [v2.4.1] Stack trace:', error.stack);
     }
   }
   
