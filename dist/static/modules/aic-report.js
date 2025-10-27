@@ -1192,140 +1192,21 @@ export const state = {
   // PARTIE 7: TÉLÉCHARGER PDF
   // ====================================================================
 
-  window.ProductionDashboard.prototype.downloadReportPDF = async function() {
-    console.log('📥 [v2.5.3] Génération PDF - APPROCHE SIMPLIFIÉE...');
+  window.ProductionDashboard.prototype.downloadReportPDF = function() {
+    console.log('🖨️ [v2.5.5] Impression du rapport AIC via window.print()...');
     
-    // ✅ Vérifier qu'il n'y a pas déjà une génération en cours
-    if (this._pdfGenerating) {
-      console.warn('⚠️ Génération PDF déjà en cours, veuillez patienter...');
-      return;
-    }
+    // 🖨️ v2.5.5: Utiliser window.print() - méthode native et fiable
+    alert('🖨️ La fenêtre d\'impression va s\'ouvrir.\n\n' +
+          '📌 Pour sauvegarder en PDF:\n' +
+          '1. Choisissez "Enregistrer au format PDF" ou "Microsoft Print to PDF"\n' +
+          '2. Cliquez sur "Imprimer"\n' +
+          '3. Choisissez l\'emplacement\n\n' +
+          '✅ Toutes les sections seront incluses !');
     
-    this._pdfGenerating = true;
+    // Ouvrir la boîte de dialogue d'impression
+    window.print();
     
-    try {
-      // 🔥 ATTENDRE la génération du contenu
-      console.log('📄 [v2.5.3] Génération du contenu HTML...');
-      const reportContent = await this.generateReportContent();
-      console.log('✅ [v2.5.3] Contenu HTML généré:', reportContent ? `${reportContent.length} caractères` : 'VIDE!');
-      
-      if (!reportContent || reportContent.length < 100) {
-        console.error('❌ [v2.5.3] Contenu HTML vide ou trop court!');
-        alert('❌ Erreur: Le contenu du rapport est vide. Assurez-vous d\'avoir des données dans le tableau.');
-        this._pdfGenerating = false;
-        return;
-      }
-      
-      // 🔥 v2.5.3: Utiliser DIRECTEMENT le contenu de la modal existante
-      const modalContent = document.getElementById('reportContent');
-      if (!modalContent) {
-        console.error('❌ [v2.5.3] Element reportContent non trouvé!');
-        alert('❌ Erreur: Impossible de trouver le contenu du rapport.');
-        this._pdfGenerating = false;
-        return;
-      }
-      
-      console.log('📋 [v2.5.4] Utilisation du contenu de la modal...');
-      
-      // ✅ v2.5.4: Cloner l'élément pour ne pas modifier l'original
-      const element = modalContent.cloneNode(true);
-      
-      // ✅ v2.5.4: Ajouter temporairement au DOM pour calcul correct des dimensions
-      element.style.cssText = `
-        position: absolute;
-        left: -9999px;
-        top: 0;
-        background-color: white;
-        font-family: Arial, sans-serif;
-        padding: 20px;
-        width: 210mm;
-        box-sizing: border-box;
-        visibility: visible;
-        display: block;
-      `;
-      
-      document.body.appendChild(element);
-      
-      // Forcer le rendu et attendre
-      await new Promise(resolve => setTimeout(resolve, 100));
-      
-      const contentHeight = element.scrollHeight;
-      const contentWidth = element.scrollWidth;
-      
-      console.log('📏 [v2.5.4] Dimensions réelles du contenu:', {
-        width: contentWidth + 'px',
-        height: contentHeight + 'px',
-        offsetWidth: element.offsetWidth,
-        offsetHeight: element.offsetHeight
-      });
-      
-      if (typeof html2pdf === 'undefined') {
-        console.error('❌ [v2.5.4] html2pdf non chargé');
-        document.body.removeChild(element);
-        alert('❌ Erreur: La bibliothèque html2pdf n\'est pas disponible. Veuillez recharger la page.');
-        this._pdfGenerating = false;
-        return;
-      }
-      
-      console.log('✅ [v2.5.4] html2pdf disponible');
-      
-      // ✅ v2.5.4: Configuration OPTIMALE pour capturer TOUT le contenu sur plusieurs pages
-      const opt = {
-        margin: [8, 8, 8, 8],
-        filename: `Rapport_AIC_${this.currentDate.replace(/-/g, '')}.pdf`,
-        image: { 
-          type: 'jpeg', 
-          quality: 0.95
-        },
-        html2canvas: { 
-          scale: 2,
-          useCORS: true,
-          logging: true,
-          letterRendering: true,
-          scrollY: 0,
-          scrollX: 0,
-          windowWidth: contentWidth,
-          windowHeight: contentHeight + 200
-        },
-        jsPDF: { 
-          unit: 'mm', 
-          format: 'a4', 
-          orientation: 'portrait'
-        },
-        pagebreak: {
-          mode: ['css', 'legacy'],
-          before: '.page-break-before',
-          after: '.page-break-after'
-        }
-      };
-      
-      console.log('📄 [v2.5.4] Lancement génération PDF avec hauteur:', contentHeight + 'px');
-      
-      // ✅ v2.5.4: Générer PDF avec gestion d'erreur et nettoyage
-      try {
-        await html2pdf()
-          .set(opt)
-          .from(element)
-          .save();
-        
-        console.log('✅ [v2.5.4] PDF téléchargé avec succès');
-        document.body.removeChild(element);
-      } catch (pdfError) {
-        console.error('❌ [v2.5.4] Erreur html2pdf:', pdfError);
-        document.body.removeChild(element);
-        throw pdfError;
-      }
-      
-      
-      console.log('✅ [v2.5.4] PDF généré avec TOUTES les sections');
-      alert('✅ PDF téléchargé avec succès ! Toutes les sections sont incluses.');
-      this._pdfGenerating = false;
-      
-    } catch (error) {
-      console.error('❌ [v2.5.4] Erreur génération PDF:', error);
-      alert('❌ Erreur lors de la génération du PDF: ' + error.message);
-      this._pdfGenerating = false;
-    }
+    console.log('✅ [v2.5.5] Fenêtre d\'impression ouverte');
   };
 
   // ====================================================================

@@ -1767,6 +1767,41 @@ app.get('/api/downtime-justifications/:date', async (c) => {
   }
 })
 
+// DELETE /api/downtime-justifications/:date/:hour/:team - Supprimer justification
+app.delete('/api/downtime-justifications/:date/:hour/:team', async (c) => {
+  const { DB } = c.env;
+  if (!DB) {
+    console.error('❌ [DELETE /api/downtime-justifications] D1 Database binding not available');
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const { date, hour, team } = c.req.param();
+    
+    console.log(`🗑️ [API v2.5.5] Suppression justification: date=${date}, hour=${hour}, team=${team}`);
+    
+    const stmt = DB.prepare(`
+      DELETE FROM downtime_justifications 
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `);
+    
+    const result = await stmt.bind(date, hour, parseInt(team)).run();
+    
+    console.log(`✅ [API v2.5.5] Justification supprimée: ${result.meta.changes} ligne(s)`);
+    
+    return c.json({ 
+      success: true, 
+      message: 'Justification deleted successfully',
+      deletedCount: result.meta.changes 
+    });
+    
+  } catch (err) {
+    const error = err as Error;
+    console.error('❌ [DELETE /api/downtime-justifications] Erreur lors de la suppression:', error.message);
+    return c.json({ success: false, error: 'Database Error', message: error.message }, 500);
+  }
+})
+
 // ==========================================
 // 📊 ROUTES ÉTAT COLONNE D'ARRÊT (ROBUSTE)
 // ==========================================

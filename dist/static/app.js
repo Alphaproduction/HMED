@@ -3389,6 +3389,26 @@ class ProductionDashboard {
     }
   }
 
+  // 🗑️ NOUVEAU v2.5.5: Supprimer une justification de la base de données
+  async deleteJustificationFromDatabase(hour, team) {
+    try {
+      console.log(`🗑️ [v2.5.5] Suppression justification DB pour ${hour} T${team}...`);
+      
+      const response = await fetch(`/api/downtime-justifications/${this.currentDate}/${hour}/${team}`, {
+        method: 'DELETE'
+      });
+      
+      if (response.ok) {
+        console.log(`✅ [v2.5.5] Justification supprimée de la DB: ${hour} T${team}`);
+      } else {
+        console.error(`❌ [v2.5.5] Erreur suppression justification DB:`, response.status);
+      }
+      
+    } catch (error) {
+      console.error(`❌ [v2.5.5] Exception suppression justification DB:`, error);
+    }
+  }
+
   // 🚦 NOUVEAU: Calcul du statut temporel avec conformité intégrée
   calculateTimeStatus(quantityProduced, quantityCompliant = 0) {
     const theoreticalProduction = this.theoreticalHourlyTarget; // Objectif horaire dynamique
@@ -7584,12 +7604,22 @@ class ProductionDashboard {
       `;
     }
     
-    // 🔥 NOUVEAU: Si production NON SAISIE (null) MAIS JUSTIFIÉ → Afficher justification
+    // 🔥 v2.5.5: Si production NON SAISIE (null) MAIS JUSTIFIÉ → INVALIDER la justification
     if (quantityProduced === null && isJustified) {
-      console.log(`✅ [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production NON SAISIE mais JUSTIFIÉ → Forcer affichage justification`);
-      downtime = 60; // Forcer 60min pour afficher la justification
-      quantityProduced = 0; // Traiter comme prod=0 pour continuer la logique
-      // Continuer vers la logique normale ci-dessous
+      console.warn(`⚠️ [v2.5.5] ${hour || 'N/A'} T${team}: Production EFFACÉE mais justification existe → INVALIDER justification`);
+      
+      // Supprimer la justification obsolète
+      this.justifiedDowntimes.delete(downtimeKey);
+      
+      // Supprimer aussi de la base de données
+      this.deleteJustificationFromDatabase(hour, team);
+      
+      // Retourner "-" car la ligne est maintenant vide
+      return `
+        <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
+          <span class="font-medium" style="font-size: 18px;">-</span>
+        </div>
+      `;
     }
     
     // 🔥 Production VRAIMENT ZÉRO (saisie explicite)
