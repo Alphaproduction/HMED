@@ -1303,6 +1303,9 @@ app.get('/', (c) => {
         <script src={`/static/debug-hours.js?${cacheBuster}`}></script>
         {/* DEBUG SCRIPT TRS/TRG - Diagnostic compteurs immobiles */}
         {/* <script src={`/static/debug-trs.js?${cacheBuster}`}></script> */}
+        
+        {/* 🔔 v2.6.0: HOURLY REMINDER - Système d'alerte intelligent */}
+        <script src={`/static/hourly-reminder.js?${cacheBuster}`}></script>
       </body>
     </html>
   )

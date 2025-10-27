@@ -28,7 +28,7 @@ var Is=Object.defineProperty;var vr=e=>{throw TypeError(e)};var Ns=(e,t,r)=>t in
             console.error('❌ Erreur chargement performance-indicator:', err);
             window.performanceIndicatorLoaded = false;
           });
-        `}),i("script",{type:"module",src:`/static/app.js?${t}`}),i("script",{type:"module",src:`/static/modules/production-chart.js?${t}`}),i("script",{src:`/static/empty-fields-fix.js?${t}`}),i("script",{src:`/static/kpi-fixes.js?${t}`}),i("script",{type:"module",src:`/static/main.js?${t}`}),i("script",{src:`/static/debug-hours.js?${t}`})]})]}))});j.post("/api/db-init",async e=>{try{const{DB:t}=e.env;if(!t)return e.json({success:!1,error:"DB binding not available"},503);const n=`
+        `}),i("script",{type:"module",src:`/static/app.js?${t}`}),i("script",{type:"module",src:`/static/modules/production-chart.js?${t}`}),i("script",{src:`/static/empty-fields-fix.js?${t}`}),i("script",{src:`/static/kpi-fixes.js?${t}`}),i("script",{type:"module",src:`/static/main.js?${t}`}),i("script",{src:`/static/debug-hours.js?${t}`}),i("script",{src:`/static/hourly-reminder.js?${t}`})]})]}))});j.post("/api/db-init",async e=>{try{const{DB:t}=e.env;if(!t)return e.json({success:!1,error:"DB binding not available"},503);const n=`
       CREATE TABLE IF NOT EXISTS team_config (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         team_number INTEGER NOT NULL,
