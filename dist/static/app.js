@@ -1882,12 +1882,13 @@ class ProductionDashboard {
       // }
       
       // ✅ OBJET PAR DÉFAUT COMPLET - Contient TOUS les champs attendus par createTableRow
+      // 🔥 FIX: quantity_produced doit être null (non saisie) et non 0 (zéro saisi)
       const row = this.createTableRow(existing || {
         id: null,
         hour: hourInfo.hour,
         team_number: hourInfo.team,
-        quantity_produced: 0,
-        quantity_compliant: 0,
+        quantity_produced: null,  // 🔥 FIX: null au lieu de 0
+        quantity_compliant: null,  // 🔥 FIX: null au lieu de 0
         quantity_rejected: 0,
         downtime_minutes: 0,
         operator_comment: '',
@@ -2020,7 +2021,7 @@ class ProductionDashboard {
       </td>
       <td>
         <input type="number" 
-               value="${data.quantity_produced || 0}" 
+               value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : ''}" 
                min="0" 
                class="production-input"
                data-field="quantity_produced"
@@ -2032,7 +2033,7 @@ class ProductionDashboard {
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
         <input type="number" 
-               value="${data.quantity_compliant || 0}" 
+               value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
                min="0" 
                class="compliant-input"
                data-field="quantity_compliant"
@@ -2046,7 +2047,7 @@ class ProductionDashboard {
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : null)}
       </td>
       <td class="text-center" ${overtimeTdStyle}>
         ${overtimeBadge}
@@ -2153,7 +2154,7 @@ class ProductionDashboard {
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
         <input type="number" 
-               value="${data.quantity_compliant || 0}" 
+               value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
                min="0" 
                class="compliant-input"
                data-field="quantity_compliant"
