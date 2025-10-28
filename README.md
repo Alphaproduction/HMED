@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.6.1-blue)
+![Version](https://img.shields.io/badge/version-2.6.10-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -64,6 +64,85 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Version v1.4.23 (Correction Complète Justifications) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.23-justifications-fix.tar.gz  
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
+
+### ✅ DERNIÈRES CORRECTIONS (28 Octobre 2025)
+
+#### 🌐 v2.6.10 - RECHERCHE WEB OBLIGATOIRE + SOLUTIONS NIVEAU 1 ⚡
+
+**CHANGEMENT MAJEUR** : L'IA ne donne plus de solutions génériques pré-écrites !
+
+**PROBLÈME RÉSOLU** :
+- ❌ Solutions génériques et pas assez spécialisées
+- ❌ Pas basées sur des recherches réelles sur Internet
+- ❌ Solutions trop techniques (niveau maintenance technicien)
+- ❌ Section "📞 Contacts et Assistance" inutile
+
+**SOLUTION v2.6.10** :
+1. ✅ **Recherche Web OBLIGATOIRE** : L'IA fait TOUJOURS une recherche sur Internet pour trouver des solutions RÉELLES et détaillées
+2. ✅ **SUPPRIMÉ toutes solutions génériques** : Plus de solutions pré-écrites dans le code
+3. ✅ **Maintenance Niveau 1 UNIQUEMENT** : Solutions adaptées à un conducteur de ligne (actions simples qu'il peut faire)
+4. ✅ **SUPPRIMÉ section Contacts** : Plus de numéros de téléphone affichés
+
+**ARCHITECTURE v2.6.10** :
+```
+Utilisateur clique 🧠 → Recherche DuckDuckGo API → Solutions RÉELLES trouvées → Affichage adapté niveau opérateur
+```
+
+**SECTIONS SOLUTIONS** :
+- 🔍 **Diagnostic Initial** : Équipement, cause, durée, impact, urgence
+- 🌐 **Solutions Techniques Internet** : Résultats recherche web spécialisée avec sources
+- 🛠️ **Actions Simples Conducteur** : 5 actions niveau 1 (regarder, vérifier, nettoyer, noter)
+- 🔒 **Consignes BPF** : Simplifié au niveau opérateur (3 points)
+- ⚠️ **Actions selon durée** : Arrêt long (>30min) → Appeler Maintenance immédiatement
+
+**EXEMPLE AVANT/APRÈS** :
+
+**AVANT v2.6.9 (générique)** :
+```
+🔧 Problème de pompe/aspiration:
+- Vérifier l'amorçage de la pompe
+- Contrôler usure des joints et membranes
+- Vérifier étanchéité du circuit (fuites d'air)
+- Inspecter clapets anti-retour
+- Contrôler niveau dans réservoir source
+- Tester alimentation électrique/pneumatique
+```
+❌ Trop technique pour un conducteur de ligne !
+
+**APRÈS v2.6.10 (recherche web + niveau 1)** :
+```
+🌐 Solutions Techniques Spécialisées (Recherche Internet)
+📚 Information Technique: [Résultat recherche DuckDuckGo]
+"Les pompes doseuses cosmétiques fonctionnent par aspiration..."
+
+🔧 Solutions et Recommandations:
+✅ Vérifier que le réservoir source n'est pas vide
+✅ Contrôler que la vanne d'aspiration est ouverte
+✅ Nettoyer le filtre d'aspiration si accessible
+[+ liens vers sources détaillées]
+
+🛠️ Ce QUE VOUS Pouvez Faire (Conducteur de Ligne)
+1. REGARDEZ: Observez le problème (fuite, blocage, voyant rouge)
+2. VÉRIFIEZ: Niveau de produit, câbles branchés, rien de coincé
+3. NETTOYEZ: Zone sale autour du capteur ou équipement
+4. NOTEZ: Ce que vous avez vu et fait
+⚠️ Si problème persiste → Appeler MAINTENANCE IMMÉDIATEMENT
+```
+✅ Adapté au conducteur + recherche réelle !
+
+**RÉSULTAT** :
+- ✅ Solutions RÉELLES trouvées sur Internet (pas génériques)
+- ✅ Niveau conducteur de ligne (maintenance niveau 1)
+- ✅ Section contacts supprimée
+- ✅ Recherche DuckDuckGo API pour solutions techniques
+- ✅ Fallback basique si recherche échoue
+
+**Fichiers modifiés** :
+- `public/static/modules/cosmetic-ai-chat.js`
+
+**Commit** : `d66f3d7` | **Date** : 2025-10-28
+
+---
 
 ### ✅ DERNIÈRES CORRECTIONS (27 Octobre 2025)
 
