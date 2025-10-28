@@ -358,8 +358,8 @@ app.get('/', (c) => {
                     <div class="flex items-center justify-between text-sm">
                       <div class="flex items-center gap-6">
                         <div class="flex items-center gap-2">
-                          <div class="w-2 h-2 bg-green-500 rounded-full"></div>
-                          <span class="text-green-700 text-xs font-medium">Temps réel</span>
+                          <div id="tableSyncIndicator" class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                          <span class="text-green-700 text-xs font-medium" id="tableSyncStatus">Synchronisé</span>
                         </div>
                         <div class="text-gray-600">
                           <i class="fas fa-clock mr-1 text-xs"></i>

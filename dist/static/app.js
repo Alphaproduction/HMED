@@ -12527,6 +12527,9 @@ function toggleTableVisibility() {
     // Charger les données du tableau
     loadMainTableData();
     
+    // 🔄 v2.6.36.2: Démarrer auto-refresh
+    startTableAutoRefresh();
+    
     // Scroll fluide vers la section après un délai
     setTimeout(() => {
       tableSection.scrollIntoView({ 
@@ -12558,6 +12561,9 @@ function loadMainTableData() {
     return;
   }
   
+  // 🟡 v2.6.36.2: Indiquer état chargement
+  updateTableSyncStatus('loading');
+  
   // Utiliser les données existantes du dashboard
   fetch('/api/production/data')
     .then(response => {
@@ -12579,10 +12585,15 @@ function loadMainTableData() {
         // Mettre à jour l'heure
         document.getElementById('tableLastUpdate').textContent = 
           'Dernière mise à jour: ' + new Date().toLocaleTimeString('fr-FR');
+        
+        // 🟢 v2.6.36.2: Indiquer synchronisation réussie
+        updateTableSyncStatus('synced');
       }
     })
     .catch(error => {
       console.error('❌ Erreur chargement données tableau:', error);
+      // 🔴 v2.6.36.2: Indiquer erreur synchronisation
+      updateTableSyncStatus('error');
     });
 }
 
@@ -12629,6 +12640,61 @@ function updateMainTableStats(data) {
   document.getElementById('tableActiveLines').textContent = data.filter(row => 
     (parseInt(row.quantity_produced) || 0) > 0
   ).length;
+}
+
+// 🔄 v2.6.36.2: SYNCHRONISATION AUTOMATIQUE TABLEAU PRINCIPAL
+let tableAutoRefreshInterval = null;
+
+function updateTableSyncStatus(status) {
+  const indicator = document.getElementById('tableSyncIndicator');
+  const statusText = document.getElementById('tableSyncStatus');
+  
+  if (!indicator || !statusText) return;
+  
+  switch(status) {
+    case 'loading':
+      indicator.className = 'w-2 h-2 bg-yellow-500 rounded-full animate-spin';
+      statusText.textContent = 'Chargement...';
+      statusText.className = 'text-yellow-700 text-xs font-medium';
+      break;
+    case 'synced':
+      indicator.className = 'w-2 h-2 bg-green-500 rounded-full animate-pulse';
+      statusText.textContent = 'Synchronisé';
+      statusText.className = 'text-green-700 text-xs font-medium';
+      break;
+    case 'error':
+      indicator.className = 'w-2 h-2 bg-red-500 rounded-full';
+      statusText.textContent = 'Erreur';
+      statusText.className = 'text-red-700 text-xs font-medium';
+      break;
+  }
+}
+
+function startTableAutoRefresh() {
+  // Nettoyer interval existant si présent
+  if (tableAutoRefreshInterval) {
+    clearInterval(tableAutoRefreshInterval);
+  }
+  
+  // Démarrer rafraîchissement automatique
+  tableAutoRefreshInterval = setInterval(() => {
+    const tableContent = document.getElementById('tableContent');
+    // Ne rafraîchir QUE si tableau visible (pas minimisé/fermé)
+    if (tableContent && tableContent.offsetHeight > 0) {
+      if (CONFIG.DEBUG) console.log('🔄 [v2.6.36.2 Auto-refresh] Mise à jour tableau principal...');
+      loadMainTableData();
+    }
+  }, 5000); // Rafraîchir toutes les 5 secondes
+  
+  console.log('✅ [v2.6.36.2] Auto-refresh tableau activé (5s)');
+}
+
+function stopTableAutoRefresh() {
+  if (tableAutoRefreshInterval) {
+    clearInterval(tableAutoRefreshInterval);
+    tableAutoRefreshInterval = null;
+    console.log('⏹️ [v2.6.36.2] Auto-refresh tableau arrêté');
+  }
 }
 
 // 🔄 FONCTION POUR RÉDUIRE/AGRANDIR LE TABLEAU
@@ -12700,6 +12766,9 @@ function toggleTableMinimize() {
 // 🚪 FONCTION POUR FERMER LE TABLEAU
 function closeTableSection() {
   console.log('🚪 Fermeture du tableau...');
+  
+  // 🔄 v2.6.36.2: Arrêter auto-refresh quand tableau fermé
+  stopTableAutoRefresh();
   
   const tableSection = document.getElementById('tableSection');
   const toggleBtn = document.getElementById('toggleTableBtn');
