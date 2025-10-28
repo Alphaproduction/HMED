@@ -5327,45 +5327,32 @@
 /* ================================================================= */
 
 /* ================================================================= */
-/* 🔧 v2.6.36.4 : CORRECTION BANDE ROUGE PENDANT SAUVEGARDE */
+/* 🔧 v2.6.36.4 : CORRECTION BANDE ROUGE ET TREMBLEMENT */
 /* ================================================================= */
 
 /**
- * Problème identifié : 
+ * Problème 1 identifié : 
  * - Les lignes reçoivent un background coloré via performance-indicator.js
  * - Pendant la sauvegarde (.sync-pending), ce background créait une bande 
  *   rose-rouge déstabilisante sur toute la largeur du tableau
  * 
- * Solution :
- * - Neutraliser temporairement le background pendant la sauvegarde
- * - Garder uniquement la bordure gauche pour feedback visuel subtil
- * - Réduire l'opacité pour effet plus doux
+ * Problème 2 identifié :
+ * - L'animation pulse provoquait un tremblement visuel du tableau
+ * 
+ * Solution finale :
+ * - Neutraliser le background pendant la sauvegarde (sans animation)
+ * - Garder la bordure gauche pour feedback visuel subtil
+ * - AUCUNE animation ou transition pour éviter tremblement
  */
 
 tr.sync-pending {
   background: transparent !important;
-  opacity: 0.85;
-  transition: opacity 0.2s ease !important;
 }
 
 /* Garder la bordure gauche pour feedback visuel */
 tr.sync-pending[style*="border-left"] {
   /* La bordure gauche reste visible (définie inline par performance-indicator) */
-  /* Mais le background est neutralisé */
-}
-
-/* Animation subtile pendant la sauvegarde */
-@keyframes subtle-pulse {
-  0%, 100% {
-    opacity: 0.85;
-  }
-  50% {
-    opacity: 0.95;
-  }
-}
-
-tr.sync-pending {
-  animation: subtle-pulse 1.5s ease-in-out infinite;
+  /* Le background est neutralisé, aucune animation pour éviter tremblement */
 }
 
 /* ================================================================= */
