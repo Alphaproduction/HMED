@@ -15,7 +15,9 @@ import { initAutoCopy, autoCopyAPI } from './modules/auto-copy.js';
 import { initProductionChart, productionChartAPI } from './modules/production-chart.js';
 // ❌ SUPPRIMÉ: import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
 // ✅ Le système multi-justification est chargé via multi-downtime-justification.js (standalone)
-// ❌ SUPPRIMÉ v2.6.7: AI Solutions et Chat IA (garder uniquement cerveau IA et Rapport AIC)
+// ❌ SUPPRIMÉ v2.6.7: AI Solutions automatiques (ai-solutions-database.js)
+// ✅ CONSERVÉ v2.6.7: Chat IA Cosmétique (pour cerveau IA) et Rapport AIC
+import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
 import { initAICReport, aicReportAPI } from './modules/aic-report.js';
 
 console.log('🚀 [Main Module v1.4.44] Initialisation de l\'application modulaire...');
@@ -73,8 +75,9 @@ async function initializeModules() {
   // ❌ SUPPRIMÉ: initMultiDowntime() - Le système est maintenant chargé via multi-downtime-justification.js
   // ✅ window.multiDowntimeJustifications est disponible globalement
   
-  // ❌ SUPPRIMÉ v2.6.7: AI Solutions et Chat IA
-  // Initialiser UNIQUEMENT le système de rapports AIC dynamiques
+  // ❌ SUPPRIMÉ v2.6.7: AI Solutions automatiques
+  // ✅ CONSERVÉ v2.6.7: Chat IA Cosmétique (nécessaire pour cerveau IA) et Rapport AIC
+  initCosmeticChat();
   initAICReport();
   
   console.log('📦 [Main Module] Modules chargés:', {
@@ -85,8 +88,8 @@ async function initializeModules() {
     productionChart: 'loading...',
     // multiDowntime: true, // ❌ SUPPRIMÉ - Chargé via standalone
     // aiSolutions: true, // ❌ SUPPRIMÉ v2.6.7
+    cosmeticChat: true, // ✅ CONSERVÉ v2.6.7 (nécessaire pour cerveau IA)
     aicReport: true
-    // cosmeticChat: true // ❌ SUPPRIMÉ v2.6.7
   });
   
   // ==================================================================
@@ -100,8 +103,8 @@ async function initializeModules() {
     productionChart: productionChartAPI,
     // multiDowntime: multiDowntimeAPI, // ❌ SUPPRIMÉ - Utiliser window.multiDowntimeJustifications directement
     // aiSolutions: aiSolutionsAPI, // ❌ SUPPRIMÉ v2.6.7
+    cosmeticChat: cosmeticChatAPI, // ✅ CONSERVÉ v2.6.7 (nécessaire pour cerveau IA)
     aicReport: aicReportAPI,
-    // cosmeticChat: cosmeticChatAPI, // ❌ SUPPRIMÉ v2.6.7
     utils: utils,
     version: '1.7.0'
   };

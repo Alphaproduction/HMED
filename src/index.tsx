@@ -1115,7 +1115,112 @@ app.get('/', (c) => {
           </div>
         </div>
 
-        {/* ❌ v2.6.7: SUPPRIMÉ - Modal Chat IA Cosmétique (smartDiagnosticModal) */}
+        {/* DIAGNOSTIC IA HYBRIDE - RAPIDE + DIALOGUE INTELLIGENT */}
+        <div id="smartDiagnosticModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col">
+              {/* En-tête dynamique */}
+              <div id="diagnosticHeader" class="p-4 border-b bg-gradient-to-r from-blue-500 to-purple-500 text-white">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-lg font-semibold flex items-center gap-2">
+                    <i class="fas fa-robot"></i>
+                    <span id="diagnosticTitle">Assistant IA Expert Cosmétique</span>
+                  </h3>
+                  <button id="closeDiagnosticModal" class="text-white hover:text-gray-200 p-1">
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+                <p class="text-sm mt-1 opacity-90" id="diagnosticSubtitle">Production • BPF • Qualité • Formation</p>
+              </div>
+              
+              {/* Zone principale adaptative */}
+              <div class="flex-1 overflow-hidden">
+                
+                {/* MODE 1: Diagnostic Rapide */}
+                <div id="quickMode" class="hidden p-6 h-full">
+                  <div id="quickDiagnosticContent">
+                    {/* Solutions instantanées */}
+                  </div>
+                  
+                  {/* Actions rapides */}
+                  <div class="flex gap-3 mt-6">
+                    <button id="solutionAppliedBtn" 
+                            class="flex-1 bg-green-500 text-white py-3 px-4 rounded-lg hover:bg-green-600 font-semibold">
+                      <i class="fas fa-check mr-2"></i>
+                      Problème Résolu
+                    </button>
+                    <button id="needMoreInfoBtn" 
+                            class="flex-1 bg-blue-500 text-white py-3 px-4 rounded-lg hover:bg-blue-600 font-semibold">
+                      <i class="fas fa-comments mr-2"></i>
+                      Expliquer le Problème
+                    </button>
+                  </div>
+                </div>
+
+                {/* MODE 2: Dialogue Intelligent */}
+                <div id="chatMode" class="h-full flex flex-col">
+                  {/* Zone de conversation */}
+                  <div class="flex-1 p-4 overflow-y-auto bg-gray-50" id="chatMessages">
+                    <div class="space-y-3" id="chatMessagesList">
+                      {/* Messages de dialogue */}
+                    </div>
+                  </div>
+                  
+                  {/* Zone de saisie optimisée */}
+                  <div class="p-4 border-t bg-white">
+                    <div class="flex gap-2">
+                      <input type="text" 
+                             id="chatInput" 
+                             class="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                             placeholder="Décrivez ce qui se passe exactement..."
+                             maxlength="200" />
+                      <button id="sendChatMessage" 
+                              class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600">
+                        <i class="fas fa-paper-plane"></i>
+                      </button>
+                    </div>
+                    
+                    {/* Boutons de réponse rapide */}
+                    <div id="quickAnswers" class="flex gap-2 mt-2 flex-wrap">
+                      {/* Boutons générés dynamiquement selon le contexte */}
+                    </div>
+                    
+                    <div class="flex justify-between items-center mt-2">
+                      <button id="backToQuickMode" class="text-sm text-blue-600 hover:text-blue-800">
+                        ← Retour diagnostic rapide
+                      </button>
+                      <span class="text-xs text-gray-500">
+                        <span id="chatCharCount">0</span>/200
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                
+              </div>
+              
+              {/* Zone d'aide d'urgence (toujours disponible) */}
+              <div id="emergencyHelp" class="hidden p-4 bg-red-50 border-t border-red-200">
+                <h4 class="font-semibold text-red-800 mb-2">
+                  🚨 Contacts d'Urgence
+                </h4>
+                <div class="grid grid-cols-3 gap-2">
+                  <button class="p-2 bg-white border border-red-300 rounded text-sm hover:bg-red-50">
+                    📞 Maintenance<br/>Poste 2345
+                  </button>
+                  <button class="p-2 bg-white border border-red-300 rounded text-sm hover:bg-red-50">
+                    👨‍🔧 Production<br/>Poste 1234
+                  </button>
+                  <button class="p-2 bg-white border border-red-300 rounded text-sm hover:bg-red-50">
+                    🚨 Urgence<br/>Poste 9999
+                  </button>
+                </div>
+              </div>
+              
+            </div>
+          </div>
+        </div>
+
+
 
         {/* Modals supprimés - Tableau principal intégré */}
 
@@ -1184,10 +1289,11 @@ app.get('/', (c) => {
             window.performanceIndicatorLoaded = false;
           });
         `}</script>
-        {/* ❌ v2.6.7: SUPPRIMÉ - ai-solutions-database.js et cosmetic-ai-chat.js */}
+        {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
         {/* 🚀 PHASE 2 v2.1.0: app.js est maintenant un module ES6 avec imports */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
+        {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         <script src={`/static/empty-fields-fix.js?${cacheBuster}`}></script>
         <script src={`/static/kpi-fixes.js?${cacheBuster}`}></script>
         {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
