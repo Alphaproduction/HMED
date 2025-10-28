@@ -2707,19 +2707,30 @@ class ProductionDashboard {
   
   // 🆕 NOUVEAU: Mettre à jour visuellement une cellule d'arrêt spécifique
   updateDowntimeCell(hour, team) {
-    console.log(`🔧 [updateDowntimeCell] DÉBUT - hour=${hour}, team=${team}`);
+    console.log(`🔧 [updateDowntimeCell v2.6.17] DÉBUT - hour=${hour}, team=${team}`);
     
     // 🔢 CRITICAL: Convertir team en nombre pour éviter problème de type
     const teamNumber = parseInt(team);
-    console.log(`🔧 [updateDowntimeCell] teamNumber converti: ${teamNumber}`);
+    console.log(`🔧 [updateDowntimeCell v2.6.17] teamNumber converti: ${teamNumber}`);
+    
+    // 🔥 v2.6.17 FIX: Vérifier si l'équipe correspond à l'équipe active
+    const teamMatch = 
+      this.currentTeam === 'all' || 
+      this.currentTeam == teamNumber || 
+      parseInt(this.currentTeam) === teamNumber;
+    
+    if (!teamMatch) {
+      console.log(`⏭️ [updateDowntimeCell v2.6.17] SKIP: Équipe ${teamNumber} non active (active=${this.currentTeam})`);
+      return; // Ne pas traiter cette ligne
+    }
     
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn(`❌ [updateDowntimeCell] ÉCHEC: activeTableBody introuvable`);
+      console.warn(`❌ [updateDowntimeCell v2.6.17] ÉCHEC: activeTableBody introuvable`);
       return;
     }
-    console.log(`✅ [updateDowntimeCell] activeTableBody trouvé`);
+    console.log(`✅ [updateDowntimeCell v2.6.17] activeTableBody trouvé`);
     
     const rows = activeTableBody.querySelectorAll('tr');
     console.log(`🔧 [updateDowntimeCell] Nombre de lignes: ${rows.length}`);
@@ -2787,12 +2798,12 @@ class ProductionDashboard {
           this.stopBlinking(elementId);
         }
         
-        console.log(`✅ [updateDowntimeCell] FIN avec succès`);
+        console.log(`✅ [updateDowntimeCell v2.6.17] FIN avec succès`);
         return;
       }
     }
     
-    console.warn(`❌ [updateDowntimeCell] ÉCHEC: Aucune ligne correspondante trouvée pour ${hour} T${teamNumber}`);
+    console.warn(`❌ [updateDowntimeCell v2.6.17] ÉCHEC: Aucune ligne trouvée pour ${hour} T${teamNumber} (normal si équipe différente)`);
   }
   
   // 🔄 NOUVEAU: Valider si la justification est encore valide après changement de downtime
@@ -3368,30 +3379,45 @@ class ProductionDashboard {
   
   // 🧠 v2.6.2: RESTAURER TOUS LES CERVEAUX IA après rechargement
   restoreAllAIBrainIcons() {
-    console.log(`🧠 [v2.6.2] restoreAllAIBrainIcons - Nombre de justifications: ${this.justifiedDowntimes.size}`);
+    console.log(`🧠 [v2.6.17] restoreAllAIBrainIcons - Nombre de justifications: ${this.justifiedDowntimes.size}`);
+    console.log(`🧠 [v2.6.17] Équipe active: ${this.currentTeam}`);
     
     if (this.justifiedDowntimes.size === 0) {
-      console.log('ℹ️ [v2.6.2] Aucune justification à restaurer');
+      console.log('ℹ️ [v2.6.17] Aucune justification à restaurer');
       return;
     }
     
     let restored = 0;
+    let skipped = 0;
+    
     this.justifiedDowntimes.forEach((justification, key) => {
-      console.log(`🧠 [v2.6.2] Restauration cerveau pour: ${key}`, justification);
+      // 🔥 v2.6.17 FIX: Filtrer par équipe active pour éviter erreurs de sélecteur
+      const teamMatch = 
+        this.currentTeam === 'all' || 
+        this.currentTeam == justification.team || 
+        parseInt(this.currentTeam) === justification.team;
+      
+      if (!teamMatch) {
+        console.log(`⏭️ [v2.6.17] SKIP cerveau ${key} (équipe ${justification.team} non active)`);
+        skipped++;
+        return; // Skip cette justification
+      }
+      
+      console.log(`🧠 [v2.6.17] Restauration cerveau pour: ${key}`, justification);
       
       try {
         if (typeof this.showAIBrainIcon === 'function') {
           this.showAIBrainIcon(justification);
           restored++;
         } else {
-          console.warn(`⚠️ [v2.6.2] showAIBrainIcon non disponible`);
+          console.warn(`⚠️ [v2.6.17] showAIBrainIcon non disponible`);
         }
       } catch (err) {
-        console.error(`❌ [v2.6.2] Erreur showAIBrainIcon pour ${key}:`, err);
+        console.error(`❌ [v2.6.17] Erreur showAIBrainIcon pour ${key}:`, err);
       }
     });
     
-    console.log(`✅ [v2.6.2] ${restored} cerveaux IA restaurés`);
+    console.log(`✅ [v2.6.17] ${restored} cerveaux restaurés, ${skipped} ignorés (équipe différente)`);
   }
 
   // ✅ NOUVEAU v1.4.12: Sauvegarder les justifications dans la base de données
