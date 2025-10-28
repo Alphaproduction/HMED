@@ -3408,19 +3408,17 @@ class ProductionDashboard {
         text: state.justification_text
       });
       
-      // Si justifiée, restaurer dans la Map
-      if (state.is_justified && state.justification_text) {
-        this.justifiedDowntimes.set(key, {
-          hour: hour,
-          team: team,
-          downtime: state.downtime_minutes,
-          equipmentKey: state.justification_category || 'Non spécifié',
-          cause: state.justification_text,
-          urgencyLevel: state.justification_priority || 'medium'
-        });
-        
-        console.log(`✅ [v2.5.0] Justification restaurée dans Map pour ${key}`);
-      }
+      // 🔥 v2.6.34: NE PLUS ajouter de justifications ici
+      // Les justifications doivent venir UNIQUEMENT de loadJustificationsFromDatabase()
+      // qui lit la table downtime_justifications (source de vérité)
+      // Le flag state.is_justified peut être corrompu et ne doit pas être utilisé
+      
+      // 🚨 DÉSACTIVÉ: Ne plus polluer this.justifiedDowntimes avec des flags corrompus
+      // if (state.is_justified && state.justification_text) {
+      //   this.justifiedDowntimes.set(key, {...});
+      // }
+      
+      console.log(`ℹ️ [v2.6.34] Cellule ${key}: Justifications chargées depuis downtime_justifications uniquement`);
       
       // Forcer la mise à jour visuelle de la cellule
       this.updateDowntimeCell(hour, team);
