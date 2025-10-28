@@ -1816,6 +1816,14 @@ app.post('/api/downtime-justifications', async (c) => {
 
     const { date, hour, team, justifications } = data;
 
+    // 🔥 v2.6.12 FIX: SUPPRIMER LES ANCIENNES JUSTIFICATIONS AVANT D'INSÉRER LES NOUVELLES
+    // Ceci évite les doublons quand on MODIFIE une justification existante
+    console.log(`🗑️ [v2.6.12] Suppression des anciennes justifications pour ${hour}_${team}...`);
+    await DB.prepare(
+      `DELETE FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
+    ).bind(date, hour, team).run();
+    console.log(`✅ [v2.6.12] Anciennes justifications supprimées`);
+
     // Préparer la requête d'insertion
     const stmt = DB.prepare(
       `INSERT INTO downtime_justifications (production_date, hour, team_number, category, reason, duration_minutes, priority, status)
