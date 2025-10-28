@@ -2021,10 +2021,26 @@ class ProductionDashboard {
     row.dataset.hour = data.hour;
     row.dataset.team = data.team_number;
     
+    // 🔍 v2.6.31: DIAGNOSTIC COMPLET pour comprendre le problème
+    console.log(`🔍 [createTableRow] ${data.hour} T${data.team_number}:`, {
+      qp_raw: data.quantity_produced,
+      qp_type: typeof data.quantity_produced,
+      qp_is_null: data.quantity_produced === null,
+      qp_is_undefined: data.quantity_produced === undefined,
+      qc_raw: data.quantity_compliant,
+      downtime_justified: data.downtime_justified
+    });
+    
     const isBreakTime = this.isBreakTime(data.hour);
     // 🔥 v2.6.28: Préserver null pour quantity_produced non saisie
     const quantityProduced = (data.quantity_produced !== null && data.quantity_produced !== undefined) ? data.quantity_produced : null;
     const quantityCompliant = (data.quantity_compliant !== null && data.quantity_compliant !== undefined) ? data.quantity_compliant : null;
+    
+    console.log(`🔍 [createTableRow] ${data.hour} Après transformation:`, {
+      quantityProduced,
+      quantityCompliant,
+      will_show_in_input: quantityProduced !== null && quantityProduced !== undefined ? quantityProduced : ''
+    });
     const downtime = this.calculateDowntime(quantityProduced !== null ? quantityProduced : 0, data.hour);
     
     // 🚀 v2.3.0: Nouveau système intelligent de performance (remplace isOvertimeHour)
