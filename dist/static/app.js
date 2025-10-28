@@ -1180,8 +1180,9 @@ class ProductionDashboard {
         const fabricationOrder = row.querySelector('[data-field="fabrication_order"]')?.value;
         const batchNumber = row.querySelector('[data-field="batch_number"]')?.value;
         
-        payload.quantity_produced = qtyProduced ? parseInt(qtyProduced) : 0;
-        payload.quantity_compliant = qtyCompliant ? parseInt(qtyCompliant) : 0;
+        // 🔥 v2.6.27: Préserver null pour champs non saisis
+        payload.quantity_produced = (qtyProduced !== '' && qtyProduced !== null && qtyProduced !== undefined) ? parseInt(qtyProduced) : null;
+        payload.quantity_compliant = (qtyCompliant !== '' && qtyCompliant !== null && qtyCompliant !== undefined) ? parseInt(qtyCompliant) : null;
         payload.operator_comment = comment || '';
         payload.fabrication_order = fabricationOrder || '';
         payload.batch_number = batchNumber || '';

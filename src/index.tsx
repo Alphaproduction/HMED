@@ -1730,8 +1730,8 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
 // Schéma de validation pour emergency-save
 const emergencySaveSchema = z.object({
   id: z.number(),
-  quantity_produced: z.number().min(0).optional(),
-  quantity_compliant: z.number().min(0).optional(),
+  quantity_produced: z.number().min(0).nullable().optional(),
+  quantity_compliant: z.number().min(0).nullable().optional(),
   operator_comment: z.string().optional(),
   fabrication_order: z.string().optional(),
   batch_number: z.string().optional(),
@@ -1757,8 +1757,9 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
     const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
     const theoreticalRate = safeHourlyTarget / 60 // produits par minute
     const expectedProduction = safeHourlyTarget // production attendue par heure
-    const actualProduction = quantity_produced || 0
-    const downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+    // 🔥 v2.6.27: Préserver null pour quantity_produced non saisie
+    const actualProduction = (quantity_produced !== null && quantity_produced !== undefined) ? quantity_produced : 0
+    const downtime = (quantity_produced === null || quantity_produced === undefined) ? null : Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
     
     // 🚨 v2.3.11: Utiliser session pour garantir read-after-write
     await session.prepare(`
