@@ -1997,12 +1997,15 @@ class ProductionDashboard {
     row.dataset.team = data.team_number;
     
     const isBreakTime = this.isBreakTime(data.hour);
-    const downtime = this.calculateDowntime(data.quantity_produced || 0, data.hour);
+    // 🔥 v2.6.28: Préserver null pour quantity_produced non saisie
+    const quantityProduced = (data.quantity_produced !== null && data.quantity_produced !== undefined) ? data.quantity_produced : null;
+    const quantityCompliant = (data.quantity_compliant !== null && data.quantity_compliant !== undefined) ? data.quantity_compliant : null;
+    const downtime = this.calculateDowntime(quantityProduced !== null ? quantityProduced : 0, data.hour);
     
     // 🚀 v2.3.0: Nouveau système intelligent de performance (remplace isOvertimeHour)
     const performanceAnalysis = window.performanceIndicatorLoaded ? 
       window.analyzePerformance({
-        quantityProduced: data.quantity_produced || 0,
+        quantityProduced: quantityProduced !== null ? quantityProduced : 0,
         theoreticalTarget: this.getCurrentHourlyTarget(),
         isBreakTime: isBreakTime,
         hour: data.hour
@@ -2011,14 +2014,14 @@ class ProductionDashboard {
     console.log(`📊 [v2.3.0] Création ligne ${data.hour} →`, performanceAnalysis ? `${performanceAnalysis.level.label} (${performanceAnalysis.performancePercent}%)` : 'Performance indicator non chargé');
     
     // 🚦 NOUVEAU: Calcul du statut temporel avec conformité pour case horaire dynamique
-    const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
+    const timeStatus = this.calculateTimeStatus(quantityProduced !== null ? quantityProduced : 0, quantityCompliant !== null ? quantityCompliant : 0);
     const dynamicHourCell = this.generateDynamicHourCell(data.hour, timeStatus, isBreakTime);
     
     // Calcul de performance pour compatibilité (ancienne logique)
-    const performance = this.calculatePerformance(data.quantity_produced || 0);
+    const performance = this.calculatePerformance(quantityProduced !== null ? quantityProduced : 0);
     const performanceClass = this.getPerformanceClass(performance, isBreakTime);
     const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
-    const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
+    const rejects = (quantityProduced !== null ? quantityProduced : 0) - (quantityCompliant !== null ? quantityCompliant : 0);
     
     // 🚀 v2.3.0: Appliquer styles intelligents basés sur performance réelle
     if (performanceAnalysis) {
@@ -2078,7 +2081,7 @@ class ProductionDashboard {
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : null, data.downtime_justified || 0)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.downtime_justified || 0)}
       </td>
       <td class="text-center" ${overtimeTdStyle}>
         ${overtimeBadge}
