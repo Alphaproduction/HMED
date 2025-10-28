@@ -950,67 +950,71 @@ export const state = {
                 </div>
                 
                 ${downtime.justifications && downtime.justifications.length > 0 ? `
-                  <div style="background: #f9fafb; border-radius: 8px; padding: 16px; border: 2px solid #e5e7eb;">
-                    <h4 style="font-size: 14px; font-weight: bold; color: #374151; margin: 0 0 12px 0;">
+                  <div style="background: #f9fafb; border-radius: 8px; padding: 12px; border: 2px solid #e5e7eb;">
+                    <h4 style="font-size: 13px; font-weight: bold; color: #374151; margin: 0 0 8px 0;">
                       <i class="fas fa-clipboard-list" style="color: #3b82f6;"></i> Justifications Opérateur
                     </h4>
                     ${downtime.justifications.map(just => `
-                      <div style="background: white; padding: 12px; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid ${
+                      <div style="background: white; padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; border-left: 3px solid ${
                         just.category === 'Panne Machine' ? '#dc2626' : 
                         just.category === 'Manque Matière' ? '#f59e0b' : 
                         just.category === 'Problème Qualité' ? '#ea580c' : 
                         just.category === 'Changement Série' ? '#3b82f6' : 
                         '#6b7280'
-                      };">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                          <span style="background: ${
-                            just.category === 'Panne Machine' ? '#fee2e2' : 
-                            just.category === 'Manque Matière' ? '#fef3c7' : 
-                            just.category === 'Problème Qualité' ? '#ffedd5' : 
-                            just.category === 'Changement Série' ? '#dbeafe' : 
-                            '#f3f4f6'
-                          }; color: ${
-                            just.category === 'Panne Machine' ? '#991b1b' : 
-                            just.category === 'Manque Matière' ? '#92400e' : 
-                            just.category === 'Problème Qualité' ? '#9a3412' : 
-                            just.category === 'Changement Série' ? '#1e40af' : 
-                            '#374151'
-                          }; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px;">
-                            ${just.category}
-                          </span>
-                          <span style="font-size: 11px; color: #6b7280;">
-                            ${Math.round(just.duration)} min
-                          </span>
-                        </div>
+                      }; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         
-                        <div style="margin-bottom: 8px;">
-                          <div style="font-size: 12px; color: #6b7280; font-weight: 600; margin-bottom: 4px;">
-                            <i class="fas fa-wrench" style="color: #d97706;"></i> Cause:
-                          </div>
-                          <div style="font-size: 13px; color: #374151;">
-                            ${just.cause}
-                          </div>
-                        </div>
-                        
+                        <!-- Équipement (icône + nom) -->
                         ${just.equipment ? `
-                          <div style="margin-bottom: 8px;">
-                            <div style="font-size: 12px; color: #6b7280; font-weight: 600; margin-bottom: 4px;">
-                              <i class="fas fa-cogs" style="color: #6b7280;"></i> Équipement:
-                            </div>
-                            <div style="font-size: 13px; color: #374151;">
+                          <div style="display: flex; align-items: center; gap: 4px; min-width: 140px;">
+                            <i class="fas fa-cogs" style="color: #6b7280; font-size: 12px;"></i>
+                            <span style="font-size: 12px; color: #1f2937; font-weight: 600;">
                               ${just.equipment}
-                            </div>
+                            </span>
                           </div>
                         ` : ''}
                         
+                        <!-- Séparateur visuel -->
+                        ${just.equipment ? '<span style="color: #d1d5db;">•</span>' : ''}
+                        
+                        <!-- Cause -->
+                        <div style="display: flex; align-items: center; gap: 4px; flex: 1; min-width: 150px;">
+                          <i class="fas fa-wrench" style="color: #d97706; font-size: 11px;"></i>
+                          <span style="font-size: 12px; color: #374151;">
+                            ${just.cause}
+                          </span>
+                        </div>
+                        
+                        <!-- Badge catégorie -->
+                        <span style="background: ${
+                          just.category === 'Panne Machine' ? '#fee2e2' : 
+                          just.category === 'Manque Matière' ? '#fef3c7' : 
+                          just.category === 'Problème Qualité' ? '#ffedd5' : 
+                          just.category === 'Changement Série' ? '#dbeafe' : 
+                          '#f3f4f6'
+                        }; color: ${
+                          just.category === 'Panne Machine' ? '#991b1b' : 
+                          just.category === 'Manque Matière' ? '#92400e' : 
+                          just.category === 'Problème Qualité' ? '#9a3412' : 
+                          just.category === 'Changement Série' ? '#1e40af' : 
+                          '#374151'
+                        }; padding: 2px 8px; border-radius: 10px; font-weight: 600; font-size: 11px; white-space: nowrap;">
+                          ${just.category}
+                        </span>
+                        
+                        <!-- Durée (dans un badge accentué) -->
+                        <span style="background: #1f2937; color: white; padding: 3px 10px; border-radius: 10px; font-weight: bold; font-size: 12px; white-space: nowrap;">
+                          ${Math.round(just.duration)} min
+                        </span>
+                        
+                        <!-- Solution IA (si disponible, sur nouvelle ligne complète) -->
                         ${just.aiSolution ? `
-                          <div style="background: #f0fdf4; padding: 10px; border-radius: 6px; border-left: 3px solid #10b981; margin-top: 8px;">
-                            <div style="font-size: 12px; color: #065f46; font-weight: 600; margin-bottom: 4px;">
+                          <div style="width: 100%; background: #f0fdf4; padding: 6px 8px; border-radius: 4px; border-left: 2px solid #10b981; margin-top: 4px;">
+                            <span style="font-size: 11px; color: #065f46; font-weight: 600;">
                               <i class="fas fa-lightbulb" style="color: #10b981;"></i> Solution IA:
-                            </div>
-                            <div style="font-size: 12px; color: #065f46; line-height: 1.5;">
+                            </span>
+                            <span style="font-size: 11px; color: #065f46; margin-left: 4px;">
                               ${just.aiSolution}
-                            </div>
+                            </span>
                           </div>
                         ` : ''}
                       </div>
