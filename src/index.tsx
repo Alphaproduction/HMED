@@ -1062,8 +1062,8 @@ app.get('/', (c) => {
         </div>
 
         {/* Modal Saisie Durée */}
-        <div id="durationInputModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[80] pointer-events-none">
-          <div class="flex items-center justify-center min-h-screen p-4 pointer-events-none">
+        <div id="durationInputModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[80] flex items-center justify-center p-4 pointer-events-none">
+          <div class="pointer-events-none">
             <div class="bg-white rounded-lg w-full max-w-md pointer-events-auto">
               <div class="p-6 border-b bg-gradient-to-r from-green-500 to-emerald-500 text-white">
                 <h3 class="text-lg font-semibold">
