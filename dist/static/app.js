@@ -7726,10 +7726,23 @@ class ProductionDashboard {
     
     // 🔧 v2.6.5: PRIORITÉ #1 - Si JUSTIFIÉ, afficher TOUJOURS comme justifié
     if (isJustifiedBool) {
-      console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ (isJustified=1) → Affichage vert "✓ Justifié"`);
+      // 🔥 v2.6.32: Si quantité NON SAISIE (null), afficher SEULEMENT "✓ Justifié" SANS durée
+      if (quantityProduced === null) {
+        console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ mais quantité non saisie → Affichage "✓ Justifié" SANS durée`);
+        return `
+          <div class="downtime-display" style="background: #dcfce7 !important; border: 2px solid #22c55e !important; color: #166534; padding: 8px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+            <div style="display: flex; align-items: center; gap: 4px;">
+              <i class="fas fa-check-circle" style="color: #22c55e;"></i>
+              <span style="color: #166534; font-size: 10px; font-weight: 600;">✓ Justifié</span>
+            </div>
+          </div>
+        `;
+      }
       
-      // Calculer le downtime pour affichage (si non fourni, utiliser 60min par défaut)
-      const downtimeNum = Number(downtime) || 60;
+      console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ avec quantité saisie → Affichage avec durée`);
+      
+      // Calculer le downtime pour affichage (si quantité saisie)
+      const downtimeNum = Number(downtime) || 0;
       const roundedDowntime = Math.round(downtimeNum);
       
       return `
