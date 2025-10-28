@@ -424,8 +424,15 @@ setupTableListeners() {
 
 /**
    * 🖥️ Sauvegarde les données dans localStorage pour synchronisation
+   * 🔥 v2.6.36: NE sauvegarder QUE depuis l'instance principale (pas fullscreen/detached)
    */
   saveDataToStorage() {
+    // 🚨 v2.6.36: Empêcher sauvegarde depuis instances secondaires
+    if (this.canvasId !== 'productionChart') {
+      if (CONFIG.DEBUG) console.log(`⏭️ [v2.6.36] Sauvegarde ignorée pour ${this.canvasId} (seule instance principale sauvegarde)`);
+      return; // ❌ Ne sauvegarder que depuis l'instance principale
+    }
+    
     try {
       if (this.chart && this.chart.data) {
         const data = this.chart.data.labels.map((label, index) => ({
@@ -440,7 +447,7 @@ setupTableListeners() {
         
         localStorage.setItem('productionChartData', JSON.stringify(data));
         localStorage.setItem('productionChartLastUpdate', Date.now().toString());
-        console.log('💾 Données sauvegardées dans localStorage:', data.length, 'points');
+        console.log('💾 [v2.6.36 Instance principale] Données sauvegardées dans localStorage:', data.length, 'points');
       }
     } catch (error) {
       console.error('❌ Erreur sauvegarde données:', error);
