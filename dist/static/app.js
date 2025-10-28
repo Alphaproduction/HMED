@@ -2189,14 +2189,17 @@ class ProductionDashboard {
     row.dataset.team = data.team_number;
     
     const isBreakTime = this.isBreakTime(data.hour);
-    const downtime = this.calculateDowntime(data.quantity_produced || 0, data.hour);
+    // 🔥 v2.6.29: Préserver null pour quantity_produced non saisie
+    const quantityProduced = (data.quantity_produced !== null && data.quantity_produced !== undefined) ? data.quantity_produced : null;
+    const quantityCompliant = (data.quantity_compliant !== null && data.quantity_compliant !== undefined) ? data.quantity_compliant : null;
+    const downtime = this.calculateDowntime(quantityProduced !== null ? quantityProduced : 0, data.hour);
     
     // Calcul du statut temporel avec conformité pour case horaire dynamique
-    const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
+    const timeStatus = this.calculateTimeStatus(quantityProduced !== null ? quantityProduced : 0, quantityCompliant !== null ? quantityCompliant : 0);
     const dynamicHourCell = this.generateDynamicHourCell(data.hour, timeStatus, isBreakTime);
     
     // Calcul de performance pour couleur de ligne
-    const performance = this.calculatePerformance(data.quantity_produced || 0);
+    const performance = this.calculatePerformance(quantityProduced !== null ? quantityProduced : 0);
     const performanceClass = this.getPerformanceClass(performance, isBreakTime);
     const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
     
@@ -2204,7 +2207,7 @@ class ProductionDashboard {
     row.className = performanceClass;
     
     // Version COMPLÈTE avec toutes les colonnes (identique à createTableRow)
-    const rejects = (data.quantity_produced || 0) - (data.quantity_compliant || 0);
+    const rejects = (quantityProduced !== null ? quantityProduced : 0) - (quantityCompliant !== null ? quantityCompliant : 0);
     
     row.innerHTML = `
       <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
@@ -2217,7 +2220,7 @@ class ProductionDashboard {
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
         <input type="number" 
-               value="${data.quantity_produced || 0}" 
+               value="${quantityProduced !== null ? quantityProduced : ''}" 
                min="0" 
                class="production-input"
                data-field="quantity_produced"
@@ -2229,7 +2232,7 @@ class ProductionDashboard {
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
         <input type="number" 
-               value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
+               value="${quantityCompliant !== null ? quantityCompliant : ''}" 
                min="0" 
                class="compliant-input"
                data-field="quantity_compliant"
@@ -2242,7 +2245,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : null, data.downtime_justified || 0)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.downtime_justified || 0)}
       </td>
       <td>
         <span class="modern-objective">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
