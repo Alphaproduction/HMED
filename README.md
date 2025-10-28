@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.6.12-blue)
+![Version](https://img.shields.io/badge/version-2.6.13-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -66,6 +66,49 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (28 Octobre 2025)
+
+#### 🎯 v2.6.13 - FIX JAUGES TRS/TRG NON FONCTIONNELLES ⚙️
+
+**PROBLÈME** :
+- ❌ Les jauges TRS et TRG restaient **figées** (aiguilles statiques)
+- ❌ Les animations ne se déclenchaient **pas correctement**
+- ❌ Les styles CSS inline **n'étaient pas appliqués** aux éléments SVG
+
+**SYMPTÔMES** :
+- Aiguilles bloquées à une position fixe (~9.4%) au lieu d'être dynamiques
+- Valeurs TRS/TRG affichées correctement (0.0%) mais jauges visuelles non animées
+- Arc de progression (cercle coloré) invisible malgré les données
+
+**CAUSE RACINE** :
+```javascript
+// ❌ AVANT v2.6.13 - Styles pas toujours appliqués
+progressCircle.style.strokeDashoffset = offset;
+needle.style.transform = `rotate(${rotation}deg)`;
+// → Navigateur ignore parfois les styles CSS sur éléments SVG
+```
+
+**SOLUTION v2.6.13** :
+```javascript
+// ✅ APRÈS - Double approche: Attributs SVG + Styles CSS
+progressCircle.setAttribute('stroke-dasharray', '314');
+progressCircle.setAttribute('stroke-dashoffset', String(offset));
+progressCircle.style.strokeDasharray = '314';
+progressCircle.style.strokeDashoffset = String(offset);
+
+needle.style.transform = `rotate(${rotation}deg)`;
+needle.style.transformOrigin = '64px 64px';
+```
+
+**RÉSULTAT** :
+- ✅ Les jauges **s'animent correctement** au chargement et mise à jour
+- ✅ Arc de progression **visible et réactif** aux données de production
+- ✅ Aiguilles **tournent dynamiquement** selon les valeurs TRS/TRG
+- ✅ Styles **garantis appliqués** avec double méthode (attributs + styles)
+
+**Fichiers modifiés** : `public/static/app.js` (fonction `animateGauge`)  
+**Commit** : `a470484` | **Date** : 2025-10-28
+
+---
 
 #### 🐛 v2.6.12 - FIX DOUBLONS JUSTIFICATIONS DANS ALERTES PRIORITAIRES 🔧
 
