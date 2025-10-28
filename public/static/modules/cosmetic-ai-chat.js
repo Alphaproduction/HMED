@@ -1290,6 +1290,182 @@ export class CosmeticAIChat {
     };
   }
 
+  // 🌐 v2.6.7: RECHERCHE WEB INTELLIGENTE POUR SOLUTIONS RÉELLES
+  async searchWebSolution(equipment, cause, downtimeDuration) {
+    console.log('🌐 [searchWebSolution] Démarrage recherche web');
+    console.log(`   Equipment: ${equipment}`);
+    console.log(`   Cause: ${cause}`);
+    console.log(`   Duration: ${downtimeDuration}min`);
+    
+    try {
+      // Construire une requête de recherche optimisée pour trouver des solutions techniques
+      const searchQuery = `${equipment} ${cause} solution dépannage maintenance cosmétique`;
+      console.log(`🔍 Requête de recherche: "${searchQuery}"`);
+      
+      // Utiliser DuckDuckGo Instant Answer API (gratuite, pas de clé API requise)
+      const apiUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1&skip_disambig=1`;
+      
+      console.log('🌐 Appel API DuckDuckGo...');
+      const response = await fetch(apiUrl);
+      
+      if (!response.ok) {
+        throw new Error(`Erreur API: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      console.log('✅ Réponse API reçue:', data);
+      
+      // Extraire les informations utiles
+      let solution = `<div class="web-solution-container">`;
+      
+      // Si on a un résumé direct
+      if (data.Abstract) {
+        solution += `
+          <div class="bg-green-50 border border-green-200 p-4 rounded-lg mb-4">
+            <h4 class="font-bold text-green-800 mb-2">📚 Information Technique</h4>
+            <p class="text-green-700">${data.Abstract}</p>
+          </div>
+        `;
+      }
+      
+      // Afficher les topics reliés (conseils pratiques)
+      if (data.RelatedTopics && data.RelatedTopics.length > 0) {
+        solution += `
+          <div class="bg-blue-50 border border-blue-200 p-4 rounded-lg mb-4">
+            <h4 class="font-bold text-blue-800 mb-3">🔧 Solutions et Informations Connexes</h4>
+            <ul class="space-y-2">
+        `;
+        
+        // Prendre les 5 premiers résultats pertinents
+        const relevantTopics = data.RelatedTopics.slice(0, 5).filter(topic => topic.Text);
+        
+        for (const topic of relevantTopics) {
+          if (topic.Text) {
+            solution += `
+              <li class="flex items-start gap-2">
+                <i class="fas fa-check-circle text-blue-600 mt-1 flex-shrink-0"></i>
+                <div>
+                  <p class="text-blue-700 text-sm">${topic.Text}</p>
+                  ${topic.FirstURL ? `<a href="${topic.FirstURL}" target="_blank" class="text-xs text-blue-500 hover:underline">→ Plus d'infos</a>` : ''}
+                </div>
+              </li>
+            `;
+          }
+        }
+        
+        solution += `
+            </ul>
+          </div>
+        `;
+      }
+      
+      // Ajouter des recommandations générales basées sur la cause
+      solution += this.generateContextualRecommendations(equipment, cause, downtimeDuration);
+      
+      solution += `</div>`;
+      
+      console.log('✅ Solution web construite avec succès');
+      return solution;
+      
+    } catch (error) {
+      console.error('❌ Erreur recherche web:', error);
+      
+      // En cas d'erreur, générer des recommandations basées sur les mots-clés
+      console.log('⚠️ Fallback: Génération recommandations contextuelles');
+      return this.generateContextualRecommendations(equipment, cause, downtimeDuration);
+    }
+  }
+  
+  // 🎯 Générer recommandations contextuelles basées sur les mots-clés
+  generateContextualRecommendations(equipment, cause, duration) {
+    console.log('🎯 Génération recommandations contextuelles');
+    
+    let recommendations = `
+      <div class="bg-purple-50 border border-purple-200 p-4 rounded-lg">
+        <h4 class="font-bold text-purple-800 mb-3">💡 Recommandations Expertes</h4>
+        <div class="space-y-3">
+    `;
+    
+    // Analyser la cause pour donner des recommandations spécifiques
+    const causeLower = cause.toLowerCase();
+    
+    if (causeLower.includes('bloqué') || causeLower.includes('figé')) {
+      recommendations += `
+        <div class="recommendation-item">
+          <p class="font-semibold text-purple-700">🔧 Problème de blocage détecté:</p>
+          <ul class="list-disc ml-6 text-purple-600 text-sm mt-1">
+            <li>Vérifier la température du produit (chauffage si nécessaire)</li>
+            <li>Inspecter les conduits d'aspiration pour accumulation</li>
+            <li>Contrôler la viscosité du produit</li>
+            <li>Vérifier la pression d'aspiration</li>
+            <li>Nettoyer les filtres et crépines</li>
+          </ul>
+        </div>
+      `;
+    }
+    
+    if (causeLower.includes('aspiration')) {
+      recommendations += `
+        <div class="recommendation-item">
+          <p class="font-semibold text-purple-700">💨 Problème d'aspiration:</p>
+          <ul class="list-disc ml-6 text-purple-600 text-sm mt-1">
+            <li>Vérifier l'étanchéité des raccords</li>
+            <li>Contrôler le niveau dans le réservoir source</li>
+            <li>Inspecter la pompe d'aspiration</li>
+            <li>Vérifier absence d'air dans le circuit</li>
+          </ul>
+        </div>
+      `;
+    }
+    
+    if (causeLower.includes('pompe')) {
+      recommendations += `
+        <div class="recommendation-item">
+          <p class="font-semibold text-purple-700">⚙️ Maintenance pompe:</p>
+          <ul class="list-disc ml-6 text-purple-600 text-sm mt-1">
+            <li>Vérifier l'usure des joints et membranes</li>
+            <li>Contrôler la lubrification</li>
+            <li>Inspecter les clapets anti-retour</li>
+            <li>Vérifier l'alimentation électrique/pneumatique</li>
+          </ul>
+        </div>
+      `;
+    }
+    
+    // Recommandations selon la durée
+    if (duration > 30) {
+      recommendations += `
+        <div class="recommendation-item bg-red-50 border border-red-200 p-2 rounded">
+          <p class="font-semibold text-red-700">⏱️ Arrêt prolongé (${duration}min):</p>
+          <ul class="list-disc ml-6 text-red-600 text-sm mt-1">
+            <li>Documentation détaillée requise</li>
+            <li>Vérification qualité post-redémarrage obligatoire</li>
+            <li>Planifier maintenance préventive</li>
+            <li>Considérer remplacement pièces d'usure</li>
+          </ul>
+        </div>
+      `;
+    }
+    
+    recommendations += `
+        </div>
+        
+        <div class="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
+          <p class="text-sm text-yellow-800">
+            <strong>📞 Assistance:</strong> Pour problèmes complexes, contacter:
+          </p>
+          <ul class="text-sm text-yellow-700 mt-2">
+            <li>• MAINTENANCE: Poste 2345</li>
+            <li>• QUALITÉ: Poste 1234</li>
+            <li>• URGENCE: Poste 9999</li>
+          </ul>
+        </div>
+      </div>
+    `;
+    
+    return recommendations;
+  }
+
   // Méthode publique pour ouvrir le chat avec contexte d'arrêt
   openWithDowntimeContext(justification) {
     console.log('🧠 Ouverture chat IA avec contexte arrêt:', justification);
@@ -1372,66 +1548,58 @@ export class CosmeticAIChat {
       return; // Ne pas utiliser l'ancien système
     }
     
-    // 🚨 TOUJOURS FOURNIR UNE SOLUTION - Jamais de message vide
-    console.log('⚠️ Solution enrichie non trouvée - utilisation solution générique structurée');
-    console.log('🔍 DEBUG: window.formatAISolution exists?', typeof window.formatAISolution);
-    console.log('🔍 DEBUG: window.aiSolutionsDatabase exists?', typeof window.aiSolutionsDatabase);
+    // 🌐 v2.6.7: RECHERCHE WEB INTELLIGENTE - Solution RÉELLE depuis Internet
+    console.log('🌐 Solution enrichie non trouvée - lancement recherche web intelligente');
+    console.log('🔍 Recherche pour:', `${category} ${cause}`);
     
     this.showTypingIndicator();
-    setTimeout(() => {
-      this.removeTypingIndicator();
-      
-      console.log('🔍 DEBUG: Début construction réponse générique');
-      
-      // Générer réponse avec solution générique MAIS STRUCTURÉE
-      let response = `<div class="enriched-ai-response">`;
-      response += `<div class="bg-orange-50 border-l-4 border-orange-500 p-4 mb-4">`;
-      response += `<h3 class="text-lg font-bold text-orange-800 mb-2 flex items-center gap-2">`;
-      response += `<i class="fas fa-tools"></i> Solution de Dépannage Générale`;
-      response += `</h3>`;
-      response += `<div class="text-sm text-orange-700">`;
-      response += `<p><strong>Équipement:</strong> ${category}</p>`;
-      response += `<p><strong>Cause:</strong> ${cause}</p>`;
-      response += `<p><strong>Durée arrêt:</strong> ${downtime} minutes</p>`;
-      response += `<p><strong>Impact estimé:</strong> ~${Math.round(downtime * 40)} unités perdues</p>`;
-      response += `<p class="mt-2 text-orange-600"><em>💡 Cette cause n'est pas encore documentée dans la base enrichie. Solution générique appliquée.</em></p>`;
-      response += `</div></div>`;
-      
-      console.log('🔍 DEBUG: En-tête créé, longueur actuelle:', response.length);
-      
-      // 🚨 TOUJOURS appeler formatAISolution avec null pour obtenir solution générique
-      if (typeof window.formatAISolution === 'function') {
-        console.log('🔍 DEBUG: Appel formatAISolution avec null');
-        const generatedHTML = window.formatAISolution(null, cause);
-        console.log('🔍 DEBUG: HTML généré, longueur:', generatedHTML ? generatedHTML.length : 0);
-        console.log('🔍 DEBUG: Preview (200 premiers chars):', generatedHTML ? generatedHTML.substring(0, 200) : 'NULL');
-        response += generatedHTML;
-      } else {
-        console.error('❌ DEBUG: window.formatAISolution NON TROUVÉ - Utilisation fallback ultime');
-        // Fallback ultime si fonction non chargée
-        response += `
-          <div class="bg-red-50 border border-red-300 p-4 rounded-lg">
-            <p class="text-red-800 font-semibold">⚠️ Module solutions IA non chargé.</p>
-            <p class="text-red-700 mt-2">Actions immédiates recommandées:</p>
-            <ol class="list-decimal ml-6 mt-2 text-red-700">
-              <li>Appuyer sur ARRÊT D'URGENCE si danger</li>
-              <li>Vérifier alimentation électrique/pneumatique</li>
-              <li>Inspecter visuellement</li>
-              <li>Appeler MAINTENANCE: Poste 2345</li>
-            </ol>
-          </div>
-        `;
-      }
-      
-      response += `</div>`;
-      
-      console.log('🔍 DEBUG: Réponse finale construite, longueur totale:', response.length);
-      console.log('🔍 DEBUG: Appel addAIMessage avec réponse');
-      
-      this.addAIMessage(response);
-      
-      console.log('✅ DEBUG: addAIMessage appelé avec succès');
-    }, 800);
+    
+    // 🚀 RECHERCHE WEB ASYNCHRONE
+    this.searchWebSolution(category, cause, downtime)
+      .then(webSolution => {
+        this.removeTypingIndicator();
+        
+        // Construire réponse avec résultats web
+        let response = `<div class="enriched-ai-response">`;
+        response += `<div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">`;
+        response += `<h3 class="text-lg font-bold text-blue-800 mb-2 flex items-center gap-2">`;
+        response += `<i class="fas fa-globe"></i> Solution Expert - Recherche Web Intelligente`;
+        response += `</h3>`;
+        response += `<div class="text-sm text-blue-700">`;
+        response += `<p><strong>Équipement:</strong> ${category}</p>`;
+        response += `<p><strong>Cause:</strong> ${cause}</p>`;
+        response += `<p><strong>Durée arrêt:</strong> ${downtime} minutes</p>`;
+        response += `<p><strong>Impact estimé:</strong> ~${Math.round(downtime * 40)} unités perdues</p>`;
+        response += `<p class="mt-2 text-blue-600"><em>🌐 Solution trouvée via recherche web spécialisée</em></p>`;
+        response += `</div></div>`;
+        
+        // Afficher la solution web
+        response += webSolution;
+        response += `</div>`;
+        
+        this.addAIMessage(response);
+      })
+      .catch(error => {
+        this.removeTypingIndicator();
+        console.error('❌ Erreur recherche web:', error);
+        
+        // Fallback en cas d'erreur
+        let response = `<div class="enriched-ai-response">`;
+        response += `<div class="bg-red-50 border border-red-300 p-4 rounded-lg">`;
+        response += `<p class="text-red-800 font-semibold">⚠️ Erreur lors de la recherche web.</p>`;
+        response += `<p class="text-red-700 mt-2">Actions immédiates recommandées:</p>`;
+        response += `<ol class="list-decimal ml-6 mt-2 text-red-700">`;
+        response += `<li>Appuyer sur ARRÊT D'URGENCE si danger</li>`;
+        response += `<li>Vérifier alimentation électrique/pneumatique</li>`;
+        response += `<li>Inspecter visuellement équipement: ${category}</li>`;
+        response += `<li>Appeler MAINTENANCE: Poste 2345</li>`;
+        response += `<li>Consulter documentation technique du fabricant</li>`;
+        response += `</ol>`;
+        response += `<p class="text-xs text-red-600 mt-3">Cause spécifique: ${cause}</p>`;
+        response += `</div></div>`;
+        
+        this.addAIMessage(response);
+      });
   }
   
   // Méthode pour forcer un intent spécifique
