@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.6.11-blue)
+![Version](https://img.shields.io/badge/version-2.6.12-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -66,6 +66,41 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (28 Octobre 2025)
+
+#### 🐛 v2.6.12 - FIX DOUBLONS JUSTIFICATIONS DANS ALERTES PRIORITAIRES 🔧
+
+**PROBLÈME RÉSOLU** :
+- ❌ Quand on **modifie** une justification existante, le système **ajoutait** de nouvelles entrées au lieu de **remplacer** les anciennes
+- ❌ Résultat : **Doublons** dans les Alertes Prioritaires
+- ❌ Exemple : Au lieu de 59min total, affichait 4 justifications (10min + 29min + 59min + 59min = 157min)
+
+**CAUSE RACINE** :
+```sql
+-- L'API faisait uniquement INSERT sans DELETE
+INSERT INTO downtime_justifications (...) VALUES (...);
+-- Résultat: accumulation des justifications à chaque modification
+```
+
+**SOLUTION v2.6.12** :
+```sql
+-- Maintenant: SUPPRIMER d'abord, PUIS insérer
+DELETE FROM downtime_justifications 
+WHERE production_date = ? AND hour = ? AND team_number = ?;
+
+-- Ensuite: Insérer les nouvelles justifications
+INSERT INTO downtime_justifications (...) VALUES (...);
+```
+
+**RÉSULTAT** :
+- ✅ Les anciennes justifications sont **remplacées** au lieu d'être **ajoutées**
+- ✅ **Un seul ensemble** de justifications par (date, heure, équipe)
+- ✅ Les **Alertes Prioritaires** affichent les justifications correctes
+- ✅ Plus de doublons après modification
+
+**Fichiers modifiés** : `src/index.tsx` (route POST /api/downtime-justifications)  
+**Commit** : `5df269d` | **Date** : 2025-10-28
+
+---
 
 #### 🌐 v2.6.11 - RECHERCHE WEB ÉLARGIE (3 REQUÊTES PARALLÈLES) 🔍
 
