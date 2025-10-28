@@ -15,9 +15,8 @@ import { initAutoCopy, autoCopyAPI } from './modules/auto-copy.js';
 import { initProductionChart, productionChartAPI } from './modules/production-chart.js';
 // ❌ SUPPRIMÉ: import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
 // ✅ Le système multi-justification est chargé via multi-downtime-justification.js (standalone)
-import { initAISolutions, aiSolutionsAPI } from './modules/ai-solutions.js';
+// ❌ SUPPRIMÉ v2.6.7: AI Solutions et Chat IA (garder uniquement cerveau IA et Rapport AIC)
 import { initAICReport, aicReportAPI } from './modules/aic-report.js';
-import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
 
 console.log('🚀 [Main Module v1.4.44] Initialisation de l\'application modulaire...');
 console.log('✅ [v1.4.44] multi-downtime.js MODULE SUPPRIMÉ - Utilise standalone uniquement');
@@ -74,14 +73,9 @@ async function initializeModules() {
   // ❌ SUPPRIMÉ: initMultiDowntime() - Le système est maintenant chargé via multi-downtime-justification.js
   // ✅ window.multiDowntimeJustifications est disponible globalement
   
-  // Initialiser la base de connaissances IA
-  initAISolutions();
-  
-  // Initialiser le système de rapports AIC dynamiques
+  // ❌ SUPPRIMÉ v2.6.7: AI Solutions et Chat IA
+  // Initialiser UNIQUEMENT le système de rapports AIC dynamiques
   initAICReport();
-  
-  // Initialiser le chat IA cosmétique (Mode 2)
-  initCosmeticChat();
   
   console.log('📦 [Main Module] Modules chargés:', {
     kpiPatch,
@@ -90,9 +84,9 @@ async function initializeModules() {
     autoCopy: true,
     productionChart: 'loading...',
     // multiDowntime: true, // ❌ SUPPRIMÉ - Chargé via standalone
-    aiSolutions: true,
-    aicReport: true,
-    cosmeticChat: true
+    // aiSolutions: true, // ❌ SUPPRIMÉ v2.6.7
+    aicReport: true
+    // cosmeticChat: true // ❌ SUPPRIMÉ v2.6.7
   });
   
   // ==================================================================
@@ -105,9 +99,9 @@ async function initializeModules() {
     autoCopy: autoCopyAPI,
     productionChart: productionChartAPI,
     // multiDowntime: multiDowntimeAPI, // ❌ SUPPRIMÉ - Utiliser window.multiDowntimeJustifications directement
-    aiSolutions: aiSolutionsAPI,
+    // aiSolutions: aiSolutionsAPI, // ❌ SUPPRIMÉ v2.6.7
     aicReport: aicReportAPI,
-    cosmeticChat: cosmeticChatAPI,
+    // cosmeticChat: cosmeticChatAPI, // ❌ SUPPRIMÉ v2.6.7
     utils: utils,
     version: '1.7.0'
   };
@@ -181,12 +175,10 @@ window.appModules = {
     console.log('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
     console.log('- Multi Downtime (Module):', '❌ SUPPRIMÉ');
     console.log('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
-    console.log('- AI Solutions:', window.modules?.aiSolutions ? '✅' : '❌');
-    console.log('- AI Solutions Global:', window.aiSolutionsDatabase ? '✅' : '❌');
+    console.log('- AI Solutions:', '❌ SUPPRIMÉ v2.6.7');
     console.log('- AIC Report:', window.modules?.aicReport ? '✅' : '❌');
     console.log('- AIC Report Global:', window.generateAICReport ? '✅' : '❌');
-    console.log('- Cosmetic Chat:', window.modules?.cosmeticChat ? '✅' : '❌');
-    console.log('- Cosmetic Chat Global:', window.cosmeticAIChat ? '✅' : '❌');
+    console.log('- Cosmetic Chat:', '❌ SUPPRIMÉ v2.6.7');
   }
 };
 
