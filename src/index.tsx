@@ -944,8 +944,8 @@ app.get('/', (c) => {
         {/* MODALES JUSTIFICATION ARRÊTS MULTIPLES - SYSTÈME UNIQUE */}
         
         {/* Modal Principale - Liste des Justifications Multiples */}
-        <div id="multiDowntimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 pointer-events-none">
-          <div class="flex items-center justify-center min-h-screen p-4 pointer-events-none">
+        <div id="multiDowntimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4 pointer-events-none">
+          <div class="pointer-events-none">
             <div class="bg-white rounded-lg w-full max-w-3xl max-h-[90vh] flex flex-col pointer-events-auto">
               <div class="p-6 border-b bg-gradient-to-r from-orange-500 to-red-500 text-white">
                 <h3 id="multiDowntimeModalTitle" class="text-xl font-semibold">
