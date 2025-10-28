@@ -1248,11 +1248,11 @@ app.get('/', (c) => {
                     <i class="fas fa-download"></i>
                     Télécharger PDF
                   </button>
-                  <button id="emailReport" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg flex items-center gap-2 font-medium">
+                  <button id="emailReport" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg flex items-center gap-2 font-medium" style="display: none">
                     <i class="fas fa-envelope"></i>
                     Envoyer par Email
                   </button>
-                  <button id="printReport" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg flex items-center gap-2 font-medium">
+                  <button id="printReport" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg flex items-center gap-2 font-medium" style="display: none">
                     <i class="fas fa-print"></i>
                     Imprimer
                   </button>

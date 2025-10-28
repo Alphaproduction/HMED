@@ -1401,7 +1401,7 @@ export const state = {
               </span>
             </div>
             <div style="display: flex; gap: 12px;">
-              <button onclick="window.print()" class="btn-primary">
+              <button onclick="window.print()" class="btn-primary" style="display: none">
                 <i class="fas fa-print"></i> Imprimer / Sauvegarder PDF
               </button>
               <button onclick="window.close()">
