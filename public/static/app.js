@@ -2055,7 +2055,7 @@ class ProductionDashboard {
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : null)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : null, data.downtime_justified || 0)}
       </td>
       <td class="text-center" ${overtimeTdStyle}>
         ${overtimeBadge}
@@ -2175,7 +2175,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0, data.downtime_justified || 0)}
       </td>
       <td>
         <span class="modern-objective">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
@@ -2354,7 +2354,9 @@ class ProductionDashboard {
         const isBreakTime = this.isBreakTime(hour);
         
         // Régénérer l'affichage du temps d'arrêt
-        const newHTML = this.getSmartDowntimeDisplay(newDowntime, comment, isBreakTime, hour, team, quantityProduced);
+        const downtimeKey = `${hour}_${team}`;
+        const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
+        const newHTML = this.getSmartDowntimeDisplay(newDowntime, comment, isBreakTime, hour, team, quantityProduced, isJustified);
         downtimeCell.innerHTML = newHTML;
         
         // 🎯 MISE À JOUR de la colonne OBJECTIF
@@ -2745,12 +2747,12 @@ class ProductionDashboard {
         
         // Vérifier si justifié
         const downtimeKey = `${hour}_${teamNumber}`;
-        const isJustified = this.justifiedDowntimes.has(downtimeKey);
+        const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
         console.log(`🔧 [updateDowntimeCell] isBreakTime=${isBreakTime}, isJustified=${isJustified}`);
         
         // Re-render la cellule avec getSmartDowntimeDisplay
         // 🆕 Passer quantityProduced pour éviter le clignotement si production = 0
-        const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced);
+        const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced, isJustified);
         console.log(`🔧 [updateDowntimeCell] HTML généré (length=${newHTML.length}):`, newHTML.substring(0, 100) + '...');
         
         downtimeCell.innerHTML = newHTML;
@@ -4784,8 +4786,12 @@ class ProductionDashboard {
     const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
     
     if (downtimeCell) {
+      // Vérifier si justifié
+      const downtimeKey = `${hour}_${team}`;
+      const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
+      
       // ✅✅✅ RÉGÉNÉRATION COMPLÈTE de l'affichage avec validation
-      const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, produced);
+      const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, produced, isJustified);
       console.log(`🎨 [updateRowCalculations] ${hour} T${team}: HTML généré (longueur=${newHTML.length})`);
       downtimeCell.innerHTML = newHTML;
       console.log(`✅ [updateRowCalculations] ${hour} T${team}: Cellule mise à jour avec succès`);
@@ -5084,67 +5090,6 @@ class ProductionDashboard {
     }
   }
 
-  // 🚨 v2.6.2: Nouvelle fonction pour mettre à jour downtime_minutes
-  async updateDowntimeMinutes(hour, team, downtimeMinutes) {
-    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
-    
-    if (!row || !row.dataset.id) {
-      console.error(`❌ [updateDowntimeMinutes] Ligne introuvable pour ${hour}_${team}`);
-      return;
-    }
-    
-    const id = row.dataset.id;
-    
-    try {
-      console.log(`💾 [v2.6.2] Mise à jour downtime_minutes=${downtimeMinutes} pour ID=${id} (${hour}_${team})`);
-      
-      // Récupérer toutes les données de la ligne
-      const producedInput = row.querySelector('[data-field="quantity_produced"]');
-      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-      const commentInput = row.querySelector('[data-field="operator_comment"]');
-      
-      const produced = parseInt(producedInput?.value) || 0;
-      const compliant = parseInt(compliantInput?.value) || 0;
-      const comment = commentInput?.value || '';
-      
-      // Récupérer l'objectif horaire dynamique
-      const hourlyTargetInput = document.getElementById('hourlyTarget');
-      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
-      
-      const response = await fetch(`/api/production/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          quantity_produced: produced,
-          quantity_compliant: compliant,
-          operator_comment: comment,
-          fabrication_order: this.currentFabricationOrder || '',
-          batch_number: this.currentBatchNumber || '',
-          hourlyTarget: hourlyTarget,
-          downtime_minutes: downtimeMinutes  // 🚨 Nouveau champ
-        })
-      });
-      
-      if (response.ok) {
-        console.log(`✅ [v2.6.2] downtime_minutes=${downtimeMinutes} sauvegardé en base pour ${hour}_${team}`);
-        
-        // Mettre à jour visuellement la cellule d'arrêt
-        const downtimeCell = row.querySelector('td[data-field="downtime_minutes"]');
-        if (downtimeCell) {
-          downtimeCell.textContent = downtimeMinutes;
-          console.log(`✅ [v2.6.2] Cellule d'arrêt mise à jour visuellement: ${downtimeMinutes} min`);
-        }
-      } else {
-        throw new Error('Erreur lors de la sauvegarde');
-      }
-    } catch (error) {
-      console.error('❌ [v2.6.2] Erreur updateDowntimeMinutes:', error);
-      this.showError('Erreur lors de la mise à jour du temps d\'arrêt');
-    }
-  }
-  
   updateKPIsFromTable() {
     // 🎯 Lire les KPIs depuis le tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
@@ -7682,13 +7627,31 @@ class ProductionDashboard {
   }
 
   // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt avec clignotement
-  getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced = null) {
-    // 🔥 FIX: Vérifier JUSTIFICATION avant de retourner "-"
+  getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced = null, isJustified = 0) {
     const downtimeKey = `${hour}_${team}`;
-    const isJustified = this.justifiedDowntimes.has(downtimeKey);
+    const isJustifiedBool = Boolean(parseInt(isJustified));
+    
+    // 🔧 v2.6.5: PRIORITÉ #1 - Si JUSTIFIÉ, afficher TOUJOURS comme justifié
+    if (isJustifiedBool) {
+      console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ (isJustified=1) → Affichage vert "✓ Justifié"`);
+      
+      // Calculer le downtime pour affichage (si non fourni, utiliser 60min par défaut)
+      const downtimeNum = Number(downtime) || 60;
+      const roundedDowntime = Math.round(downtimeNum);
+      
+      return `
+        <div class="downtime-display" style="background: #dcfce7 !important; border: 2px solid #22c55e !important; color: #166534; padding: 8px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <i class="fas fa-check-circle" style="color: #22c55e;"></i>
+            <span style="font-weight: bold;">${roundedDowntime}m</span>
+          </div>
+          <span style="color: #166534; font-size: 10px; font-weight: 600;">✓ Justifié</span>
+        </div>
+      `;
+    }
     
     // 🔥 FIX PROFOND: Si production NON SAISIE (null) ET PAS JUSTIFIÉ → Toujours afficher "-"
-    if (quantityProduced === null && !isJustified) {
+    if (quantityProduced === null && !isJustifiedBool) {
       console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production NON SAISIE (null) et non justifié → Affichage "-"`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
@@ -7697,17 +7660,9 @@ class ProductionDashboard {
       `;
     }
     
-    // 🔥 v2.5.5: Si production NON SAISIE (null) MAIS JUSTIFIÉ → INVALIDER la justification
-    if (quantityProduced === null && isJustified) {
-      console.warn(`⚠️ [v2.5.5] ${hour || 'N/A'} T${team}: Production EFFACÉE mais justification existe → INVALIDER justification`);
-      
-      // Supprimer la justification obsolète
-      this.justifiedDowntimes.delete(downtimeKey);
-      
-      // Supprimer aussi de la base de données
-      this.deleteJustificationFromDatabase(hour, team);
-      
-      // Retourner "-" car la ligne est maintenant vide
+    // 🔥 Production VRAIMENT ZÉRO (saisie explicite) - Afficher "-" car pas justifié
+    if (quantityProduced === 0) {
+      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 non justifié → Affichage "-"`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
           <span class="font-medium" style="font-size: 18px;">-</span>
@@ -7715,27 +7670,7 @@ class ProductionDashboard {
       `;
     }
     
-    // 🔥 Production VRAIMENT ZÉRO (saisie explicite)
-    if (quantityProduced === 0) {
-      // 🔥 FIX: Si justifié, ne pas retourner tôt, mais utiliser logique normale
-      if (isJustified) {
-        console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: Prod=0 JUSTIFIÉ → Utiliser logique >30min`);
-        // On va définir downtime = 60 et laisser le code continuer vers ligne 7345+
-        // Cela va créer le même affichage expansible que pour les autres arrêts justifiés
-        downtime = 60; // Forcer 60min pour prod=0 justifié
-        // NE PAS RETOURNER ICI, continuer vers la logique normale
-      } else {
-        // Prod=0 non justifié → afficher "-"
-        console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-"`);
-        return `
-          <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
-            <span class="font-medium" style="font-size: 18px;">-</span>
-          </div>
-        `;
-      }
-    }
-    
-    // ✅✅✅ VALIDATION RADICALE: Vérifier downtime APRÈS traitement prod=0
+    // ✅✅✅ VALIDATION RADICALE: Vérifier downtime
     const downtimeNum = Number(downtime);
     
     // Si downtime invalide, NaN, null, undefined, ou <= 0, TOUJOURS afficher "-"
@@ -7750,7 +7685,6 @@ class ProductionDashboard {
     
     const roundedDowntime = Math.round(downtimeNum);
     const commentLower = (comment || '').toLowerCase();
-    // downtimeKey et isJustified déjà définis au début
     
     // ✅ DOUBLE VÉRIFICATION: Après arrondi, si toujours 0, afficher "-"
     if (roundedDowntime <= 0) {
@@ -7765,11 +7699,12 @@ class ProductionDashboard {
     // Log pour traçabilité (downtime > 0)
     console.log(`🔴 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${roundedDowntime}m (ARRÊT DÉTECTÉ)`);
     
-    // DEBUG: Log de la vérification
+    // DEBUG: Log de la vérification (note: isJustifiedBool sera toujours false ici car les cas true ont déjà été traités)
     if (roundedDowntime >= 5) {
       console.log(`🔍 Vérif justification ${hour} T${team}:`, {
         downtimeKey,
-        isJustified,
+        isJustifiedBool,
+        isJustifiedParam: isJustified,
         hasInMap: this.justifiedDowntimes.has(downtimeKey),
         value: this.justifiedDowntimes.get(downtimeKey),
         mapSize: this.justifiedDowntimes.size,
@@ -7778,7 +7713,6 @@ class ProductionDashboard {
     }
     
     // ☕ PAUSE: Affichage spécial si pas de production (downtime = 60min = pause complète)
-    // Mais si production partielle (ex: 10h-10h30 pause, 10h30-11h00 prod), permettre justification
     if (isBreakTime && roundedDowntime >= 60) {
       return `
         <div class="downtime-display" style="background: #fef3c7; color: #92400e; border-color: #f59e0b;">
@@ -7797,83 +7731,62 @@ class ProductionDashboard {
       `;
     }
     
+    // À partir d'ici, tous les cas sont NON JUSTIFIÉS (isJustifiedBool=false)
     if (roundedDowntime > 30) {
-      const blinkClass = isJustified ? '' : 'downtime-blink-critical';
       const elementId = `downtime_${hour}_${team}`;
-      // AMÉLIORATION: Background vert clair si justifié
-      const bgColor = isJustified ? '#dcfce7' : '#fee2e2';
-      const textColor = isJustified ? '#166534' : '#dc2626';
-      const iconColor = isJustified ? '#22c55e' : '#dc2626';
       
       return `
-        <div id="${elementId}" class="downtime-display critical ${blinkClass}" style="flex-wrap: wrap; background: ${bgColor} !important; border-color: ${iconColor} !important;">
+        <div id="${elementId}" class="downtime-display critical downtime-blink-critical" style="flex-wrap: wrap; background: #fee2e2 !important; border-color: #dc2626 !important;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
-            <i class="fas ${isJustified ? 'fa-check-circle' : 'fa-exclamation-triangle'}" style="color: ${iconColor};"></i>
-            <span style="font-weight: bold; color: ${textColor};">${roundedDowntime}m</span>
+            <i class="fas fa-exclamation-triangle" style="color: #dc2626;"></i>
+            <span style="font-weight: bold; color: #dc2626;">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
-            ${isJustified ? 
-              `<span style="color: ${textColor}; font-size: 10px; font-weight: 600;">✓ Justifié</span>` :
-              `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'critical', '${hour}', '${team}')" 
-                      style="background: #dc2626; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
-                      title="URGENT: Justifier cet arrêt critique">
-                <i class="fas fa-clipboard-list"></i>
-              </button>`
-            }
+            <button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'critical', '${hour}', '${team}')" 
+                    style="background: #dc2626; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
+                    title="URGENT: Justifier cet arrêt critique">
+              <i class="fas fa-clipboard-list"></i>
+            </button>
           </div>
         </div>
       `;
     }
     
     if (roundedDowntime > 15) {
-      const blinkClass = isJustified ? '' : 'downtime-blink-warning';
       const elementId = `downtime_${hour}_${team}`;
-      const bgColor = isJustified ? '#dcfce7' : '#fef3c7';
-      const textColor = isJustified ? '#166534' : '#92400e';
-      const iconColor = isJustified ? '#22c55e' : '#f59e0b';
       
       return `
-        <div id="${elementId}" class="downtime-display warning ${blinkClass}" style="flex-wrap: wrap; background: ${bgColor} !important; border-color: ${iconColor} !important;">
+        <div id="${elementId}" class="downtime-display warning downtime-blink-warning" style="flex-wrap: wrap; background: #fef3c7 !important; border-color: #f59e0b !important;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
-            <i class="fas ${isJustified ? 'fa-check-circle' : 'fa-clock'}" style="color: ${iconColor};"></i>
-            <span style="font-weight: 600; color: ${textColor};">${roundedDowntime}m</span>
+            <i class="fas fa-clock" style="color: #f59e0b;"></i>
+            <span style="font-weight: 600; color: #92400e;">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
-            ${isJustified ? 
-              `<span style="color: ${textColor}; font-size: 10px; font-weight: 600;">✓ Justifié</span>` :
-              `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'warning', '${hour}', '${team}')" 
-                      style="background: #f59e0b; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
-                      title="Justifier cet arrêt important">
-                <i class="fas fa-clipboard-list"></i>
-              </button>`
-            }
+            <button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'warning', '${hour}', '${team}')" 
+                    style="background: #f59e0b; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
+                    title="Justifier cet arrêt important">
+              <i class="fas fa-clipboard-list"></i>
+            </button>
           </div>
         </div>
       `;
     }
     
     if (roundedDowntime > 5) {
-      const blinkClass = isJustified ? '' : 'downtime-blink-standard';
       const elementId = `downtime_${hour}_${team}`;
-      const bgColor = isJustified ? '#dcfce7' : '#dbeafe';
-      const textColor = isJustified ? '#166534' : '#1d4ed8';
-      const iconColor = isJustified ? '#22c55e' : '#3b82f6';
       
       return `
-        <div id="${elementId}" class="downtime-display ${blinkClass}" style="background: ${bgColor}; color: ${textColor}; border-color: ${iconColor}; flex-wrap: wrap;">
+        <div id="${elementId}" class="downtime-display downtime-blink-standard" style="background: #dbeafe; color: #1d4ed8; border-color: #3b82f6; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 4px; width: 100%;">
-            <i class="fas ${isJustified ? 'fa-check-circle' : 'fa-clock'}" style="color: ${iconColor};"></i>
+            <i class="fas fa-clock" style="color: #3b82f6;"></i>
             <span style="font-weight: 500;">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
-            ${isJustified ? 
-              `<span style="color: ${textColor}; font-size: 10px; font-weight: 600;">✓ Justifié</span>` :
-              `<button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'standard', '${hour}', '${team}')" 
-                      style="background: #3b82f6; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
-                      title="Justifier cet arrêt">
-                <i class="fas fa-clipboard-list"></i>
-              </button>`
-            }
+            <button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'standard', '${hour}', '${team}')" 
+                    style="background: #3b82f6; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
+                    title="Justifier cet arrêt">
+              <i class="fas fa-clipboard-list"></i>
+            </button>
           </div>
         </div>
       `;
