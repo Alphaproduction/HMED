@@ -5051,6 +5051,67 @@ class ProductionDashboard {
       this.showError('Erreur lors de la sauvegarde de la justification');
     }
   }
+
+  // 🚨 v2.6.2: Nouvelle fonction pour mettre à jour downtime_minutes
+  async updateDowntimeMinutes(hour, team, downtimeMinutes) {
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    
+    if (!row || !row.dataset.id) {
+      console.error(`❌ [updateDowntimeMinutes] Ligne introuvable pour ${hour}_${team}`);
+      return;
+    }
+    
+    const id = row.dataset.id;
+    
+    try {
+      console.log(`💾 [v2.6.2] Mise à jour downtime_minutes=${downtimeMinutes} pour ID=${id} (${hour}_${team})`);
+      
+      // Récupérer toutes les données de la ligne
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      
+      const produced = parseInt(producedInput?.value) || 0;
+      const compliant = parseInt(compliantInput?.value) || 0;
+      const comment = commentInput?.value || '';
+      
+      // Récupérer l'objectif horaire dynamique
+      const hourlyTargetInput = document.getElementById('hourlyTarget');
+      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
+      
+      const response = await fetch(`/api/production/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          quantity_produced: produced,
+          quantity_compliant: compliant,
+          operator_comment: comment,
+          fabrication_order: this.currentFabricationOrder || '',
+          batch_number: this.currentBatchNumber || '',
+          hourlyTarget: hourlyTarget,
+          downtime_minutes: downtimeMinutes  // 🚨 Nouveau champ
+        })
+      });
+      
+      if (response.ok) {
+        console.log(`✅ [v2.6.2] downtime_minutes=${downtimeMinutes} sauvegardé en base pour ${hour}_${team}`);
+        
+        // Mettre à jour visuellement la cellule d'arrêt
+        const downtimeCell = row.querySelector('td[data-field="downtime_minutes"]');
+        if (downtimeCell) {
+          downtimeCell.textContent = downtimeMinutes;
+          console.log(`✅ [v2.6.2] Cellule d'arrêt mise à jour visuellement: ${downtimeMinutes} min`);
+        }
+      } else {
+        throw new Error('Erreur lors de la sauvegarde');
+      }
+    } catch (error) {
+      console.error('❌ [v2.6.2] Erreur updateDowntimeMinutes:', error);
+      this.showError('Erreur lors de la mise à jour du temps d\'arrêt');
+    }
+  }
   
   updateKPIsFromTable() {
     // 🎯 Lire les KPIs depuis le tableau actif (principal ou détaché)

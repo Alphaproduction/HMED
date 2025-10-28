@@ -783,6 +783,24 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
         console.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
       }
       
+      // 🚨 v2.6.2: METTRE À JOUR downtime_minutes dans production_data
+      console.log('💾 [v2.6.2] Mise à jour downtime_minutes dans production_data...');
+      const totalDowntimeMinutes = this.currentDowntimeData.downtime; // Total des justifications
+      if (typeof window.dashboard?.updateDowntimeMinutes === 'function') {
+        try {
+          await window.dashboard.updateDowntimeMinutes(
+            this.currentDowntimeData.hour,
+            this.currentDowntimeData.team,
+            totalDowntimeMinutes
+          );
+          console.log(`✅ [v2.6.2] downtime_minutes mis à jour: ${totalDowntimeMinutes} min`);
+        } catch (err) {
+          console.error('❌ [v2.6.2] Erreur updateDowntimeMinutes:', err);
+        }
+      } else {
+        console.warn('⚠️ [v2.6.2] window.dashboard.updateDowntimeMinutes non disponible');
+      }
+      
       // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
         // justifiedDowntimes est un Map(), utiliser .set() pas .add()
