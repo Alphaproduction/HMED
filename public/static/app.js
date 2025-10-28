@@ -2197,7 +2197,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced || 0, data.downtime_justified || 0)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : null, data.downtime_justified || 0)}
       </td>
       <td>
         <span class="modern-objective">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
@@ -2363,7 +2363,7 @@ class ProductionDashboard {
         
         const hour = hourCell.textContent.trim();
         const team = teamCell.textContent.trim().replace('Équipe ', '');
-        const quantityProduced = parseFloat(quantityInput.value) || 0;
+        const quantityProduced = quantityInput.value !== '' && quantityInput.value !== null && quantityInput.value !== undefined ? parseFloat(quantityInput.value) : null;
         
         // Recalculer le temps d'arrêt avec le nouvel objectif
         const newDowntime = this.calculateDowntime(quantityProduced, hour);
@@ -4800,11 +4800,11 @@ class ProductionDashboard {
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
     // ✅✅✅ VALIDATION RADICALE: Convertir en nombre et gérer valeurs invalides
-    const producedValue = producedInput ? producedInput.value : '0';
-    const compliantValue = compliantInput ? compliantInput.value : '0';
+    const producedValue = producedInput ? producedInput.value : '';
+    const compliantValue = compliantInput ? compliantInput.value : '';
     
-    const produced = parseInt(producedValue) || 0;
-    const compliant = parseInt(compliantValue) || 0;
+    const produced = (producedValue !== '' && producedValue !== null && producedValue !== undefined) ? parseInt(producedValue) : null;
+    const compliant = (compliantValue !== '' && compliantValue !== null && compliantValue !== undefined) ? parseInt(compliantValue) : null;
     const comment = commentInput ? commentInput.value : '';
     const hour = row.dataset.hour;
     
