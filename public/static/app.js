@@ -1040,7 +1040,12 @@ class ProductionDashboard {
       try {
         const cache = JSON.parse(localStorage.getItem(cacheKey) || '{}');
         
-        if (cache.timestamp && (Date.now() - cache.timestamp < 3600000)) { // 1 heure max
+        // 🔧 v2.6.6: RÉDUCTION TTL 1h → 30s pour éviter écrasement après fermeture navigateur
+        // Le cache doit UNIQUEMENT servir pour la consistency D1 (read-after-write), pas pour persistence
+        if (cache.timestamp && (Date.now() - cache.timestamp < 30000)) { // 30 secondes max
+          const cacheAge = Date.now() - cache.timestamp;
+          console.log(`✅ [Cache] Restauration ${rowId}: cache valide (${cacheAge}ms < 30s)`);
+          
           // Restaurer les valeurs cachées
           Object.entries(cache).forEach(([field, value]) => {
             if (field !== 'timestamp') {
@@ -1052,6 +1057,10 @@ class ProductionDashboard {
               }
             }
           });
+        } else if (cache.timestamp) {
+          const cacheAge = Date.now() - cache.timestamp;
+          console.log(`🚫 [Cache] ${rowId}: cache EXPIRÉ (${cacheAge}ms > 30s) → IGNORÉ, données DB préservées`);
+          localStorage.removeItem(cacheKey); // Nettoyer immédiatement
         }
       } catch (e) {
         console.warn(`⚠️ Erreur restauration cache ${rowId}:`, e);
@@ -1062,6 +1071,8 @@ class ProductionDashboard {
       console.log(`✅ ${restoredCount} valeurs restaurées depuis le cache local`);
       // Sauvegarder immédiatement les données restaurées
       this.saveAllPendingChanges();
+    } else {
+      console.log(`ℹ️ Aucune restauration cache - Données DB préservées`);
     }
   }
   
