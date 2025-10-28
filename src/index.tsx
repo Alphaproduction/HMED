@@ -2230,4 +2230,322 @@ app.post('/api/config/breaks', async (c) => {
 // Utilisation de D1 comme seule source de données
 // ==========================================
 
+// 🧪 v2.6.15: PAGE DE TEST POUR DIAGNOSTIC DES JAUGES (SANS AUTHENTIFICATION)
+app.get('/test-gauges', (c) => {
+  return c.html(`
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>🧪 Test Diagnostic - Jauges TRS/TRG</title>
+      <script src="https://cdn.tailwindcss.com"></script>
+      <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+      <link href="/static/style.css?v=${Date.now()}" rel="stylesheet">
+      <style>
+        body { 
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          min-height: 100vh;
+          padding: 2rem;
+        }
+        .test-container {
+          max-width: 1200px;
+          margin: 0 auto;
+          background: white;
+          border-radius: 1rem;
+          padding: 2rem;
+          box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .controls {
+          display: flex;
+          gap: 1rem;
+          margin-bottom: 2rem;
+          flex-wrap: wrap;
+        }
+        .controls button {
+          padding: 0.75rem 1.5rem;
+          border-radius: 0.5rem;
+          font-weight: bold;
+          transition: all 0.3s;
+          border: none;
+          cursor: pointer;
+        }
+        .controls button:hover {
+          transform: scale(1.05);
+        }
+        .debug-panel {
+          background: #1e293b;
+          color: #10b981;
+          font-family: 'Courier New', monospace;
+          padding: 1rem;
+          border-radius: 0.5rem;
+          margin-top: 2rem;
+          max-height: 300px;
+          overflow-y: auto;
+          font-size: 0.875rem;
+        }
+        .debug-panel .log-entry {
+          margin: 0.25rem 0;
+        }
+        .debug-panel .log-error { color: #ef4444; }
+        .debug-panel .log-success { color: #10b981; }
+        .debug-panel .log-info { color: #3b82f6; }
+        .debug-panel .log-warning { color: #f59e0b; }
+      </style>
+    </head>
+    <body>
+      <div class="test-container">
+        <h1 class="text-3xl font-bold mb-2 text-gray-800">
+          🧪 Diagnostic des Jauges TRS/TRG
+        </h1>
+        <p class="text-gray-600 mb-6">Test des animations sans authentification - Version 2.6.15</p>
+        
+        <!-- Contrôles de test -->
+        <div class="controls">
+          <button onclick="testGauge('trs', 0)" style="background: #3b82f6; color: white;">
+            TRS → 0%
+          </button>
+          <button onclick="testGauge('trs', 25)" style="background: #8b5cf6; color: white;">
+            TRS → 25%
+          </button>
+          <button onclick="testGauge('trs', 50)" style="background: #ec4899; color: white;">
+            TRS → 50%
+          </button>
+          <button onclick="testGauge('trs', 75)" style="background: #f59e0b; color: white;">
+            TRS → 75%
+          </button>
+          <button onclick="testGauge('trs', 95)" style="background: #10b981; color: white;">
+            TRS → 95%
+          </button>
+          
+          <button onclick="testGauge('trg', 0)" style="background: #0ea5e9; color: white;">
+            TRG → 0%
+          </button>
+          <button onclick="testGauge('trg', 30)" style="background: #06b6d4; color: white;">
+            TRG → 30%
+          </button>
+          <button onclick="testGauge('trg', 60)" style="background: #14b8a6; color: white;">
+            TRG → 60%
+          </button>
+          <button onclick="testGauge('trg', 90)" style="background: #22c55e; color: white;">
+            TRG → 90%
+          </button>
+          
+          <button onclick="testRandom()" style="background: #dc2626; color: white;">
+            🎲 Valeurs Aléatoires
+          </button>
+          
+          <button onclick="clearLogs()" style="background: #6b7280; color: white;">
+            🗑️ Vider Console
+          </button>
+        </div>
+        
+        <!-- Jauges -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <!-- TRS -->
+          <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-200">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h4 class="text-lg font-bold text-gray-800">TRS</h4>
+                <p class="text-sm text-gray-600">Taux de Rendement Synthétique</p>
+              </div>
+              <div class="bg-blue-500 p-2 rounded-lg">
+                <i class="fas fa-chart-line text-white text-lg"></i>
+              </div>
+            </div>
+            
+            <div class="relative w-32 h-32 mx-auto mb-4">
+              <div class="trs-gauge-container">
+                <svg class="trs-gauge" width="128" height="128" viewBox="0 0 128 128">
+                  <circle cx="64" cy="64" r="50" fill="none" stroke="#e5e7eb" stroke-width="8" />
+                  <circle cx="64" cy="64" r="50" fill="none" stroke="#3b82f6" stroke-width="8" 
+                          stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" 
+                          transform="rotate(-90 64 64)" class="trs-progress" />
+                  <line x1="64" y1="64" x2="64" y2="20" stroke="#1f2937" stroke-width="2" 
+                        stroke-linecap="round" class="trs-needle" transform-origin="64 64" />
+                  <circle cx="64" cy="64" r="4" fill="#1f2937" />
+                </svg>
+                <div class="gauge-labels">
+                  <span class="gauge-label-0">0</span>
+                  <span class="gauge-label-50">50</span>
+                  <span class="gauge-label-100">100</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="text-center">
+              <div class="text-2xl font-bold text-blue-600" id="trsValue">0.0%</div>
+            </div>
+          </div>
+
+          <!-- TRG -->
+          <div class="bg-gradient-to-br from-emerald-50 to-green-50 p-6 rounded-xl border border-emerald-200">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h4 class="text-lg font-bold text-gray-800">TRG</h4>
+                <p class="text-sm text-gray-600">Taux de Rendement Global</p>
+              </div>
+              <div class="bg-emerald-500 p-2 rounded-lg">
+                <i class="fas fa-globe text-white text-lg"></i>
+              </div>
+            </div>
+            
+            <div class="relative w-32 h-32 mx-auto mb-4">
+              <div class="trg-gauge-container">
+                <svg class="trg-gauge" width="128" height="128" viewBox="0 0 128 128">
+                  <circle cx="64" cy="64" r="50" fill="none" stroke="#e5e7eb" stroke-width="8" />
+                  <circle cx="64" cy="64" r="50" fill="none" stroke="#10b981" stroke-width="8" 
+                          stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" 
+                          transform="rotate(-90 64 64)" class="trg-progress" />
+                  <line x1="64" y1="64" x2="64" y2="20" stroke="#1f2937" stroke-width="2" 
+                        stroke-linecap="round" class="trg-needle" transform-origin="64 64" />
+                  <circle cx="64" cy="64" r="4" fill="#1f2937" />
+                </svg>
+                <div class="gauge-labels">
+                  <span class="gauge-label-0">0</span>
+                  <span class="gauge-label-50">50</span>
+                  <span class="gauge-label-100">100</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="text-center">
+              <div class="text-2xl font-bold text-emerald-600" id="trgValue">0.0%</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Console de debug -->
+        <div class="debug-panel" id="debugPanel">
+          <div class="log-entry log-info">🧪 Console de debug initialisée - Prêt pour les tests</div>
+        </div>
+      </div>
+      
+      <script>
+        // Variables globales
+        let logCounter = 0;
+        
+        // Fonction de logging
+        function addLog(message, type = 'info') {
+          const panel = document.getElementById('debugPanel');
+          const entry = document.createElement('div');
+          entry.className = \`log-entry log-\${type}\`;
+          entry.textContent = \`[\${new Date().toLocaleTimeString()}] \${message}\`;
+          panel.appendChild(entry);
+          panel.scrollTop = panel.scrollHeight;
+          logCounter++;
+          
+          // Limiter à 100 logs
+          if (logCounter > 100) {
+            panel.removeChild(panel.firstChild);
+          }
+        }
+        
+        // Fonction principale d'animation (copie de app.js v2.6.13)
+        function animateGauge(type, value) {
+          addLog(\`🎯 Animation jauge \${type.toUpperCase()}: \${value}%\`, 'info');
+          
+          const progressCircle = document.querySelector(\`.\${type}-progress\`);
+          const needle = document.querySelector(\`.\${type}-needle\`);
+          const valueElement = document.getElementById(\`\${type}Value\`);
+          
+          // Vérification des éléments
+          if (!progressCircle) {
+            addLog(\`❌ ERREUR: Élément .\${type}-progress non trouvé!\`, 'error');
+            return;
+          }
+          if (!needle) {
+            addLog(\`❌ ERREUR: Élément .\${type}-needle non trouvé!\`, 'error');
+            return;
+          }
+          if (!valueElement) {
+            addLog(\`⚠️ WARNING: Élément #\${type}Value non trouvé\`, 'warning');
+          }
+          
+          addLog(\`✅ Éléments trouvés: progress=\${!!progressCircle}, needle=\${!!needle}\`, 'success');
+          
+          // Animation du cercle de progression
+          const circumference = 314; // 2 * π * 50
+          const offset = circumference - (value / 100 * circumference);
+          
+          addLog(\`📐 Calcul: circumference=\${circumference}, offset=\${offset.toFixed(1)}\`, 'info');
+          
+          // 🔥 v2.6.15 FIX: Triple application pour garantir l'animation
+          progressCircle.setAttribute('stroke-dasharray', '314');
+          progressCircle.setAttribute('stroke-dashoffset', String(offset));
+          progressCircle.style.strokeDasharray = '314';
+          progressCircle.style.strokeDashoffset = String(offset);
+          progressCircle.style.transition = 'stroke-dashoffset 1.5s ease-out';
+          
+          addLog(\`🎨 Styles appliqués: dasharray=314, dashoffset=\${offset.toFixed(1)}\`, 'success');
+          
+          // Animation de l'aiguille
+          const rotation = -90 + (value / 100 * 180); // De -90° à +90°
+          
+          needle.style.transform = \`rotate(\${rotation}deg)\`;
+          needle.style.transformOrigin = '64px 64px';
+          needle.style.transition = 'transform 1.5s ease-out';
+          
+          addLog(\`🔄 Aiguille: rotation=\${rotation.toFixed(1)}deg\`, 'success');
+          
+          // Mise à jour de la valeur
+          if (valueElement) {
+            valueElement.textContent = value.toFixed(1) + '%';
+            addLog(\`📊 Valeur mise à jour: \${value.toFixed(1)}%\`, 'success');
+          }
+          
+          addLog(\`✨ Animation \${type.toUpperCase()} TERMINÉE\`, 'success');
+        }
+        
+        // Fonction de test
+        function testGauge(type, value) {
+          addLog(\`\\n🧪 DÉBUT TEST: \${type.toUpperCase()} → \${value}%\`, 'info');
+          animateGauge(type, value);
+        }
+        
+        // Test aléatoire
+        function testRandom() {
+          const trsValue = Math.floor(Math.random() * 101);
+          const trgValue = Math.floor(Math.random() * 101);
+          
+          addLog(\`\\n🎲 TEST ALÉATOIRE\`, 'info');
+          testGauge('trs', trsValue);
+          setTimeout(() => testGauge('trg', trgValue), 100);
+        }
+        
+        // Vider les logs
+        function clearLogs() {
+          const panel = document.getElementById('debugPanel');
+          panel.innerHTML = '<div class="log-entry log-info">🗑️ Console vidée</div>';
+          logCounter = 0;
+        }
+        
+        // Initialisation au chargement
+        document.addEventListener('DOMContentLoaded', () => {
+          addLog('✅ DOMContentLoaded - Page chargée', 'success');
+          addLog('🔍 Vérification des éléments SVG...', 'info');
+          
+          const trsProgress = document.querySelector('.trs-progress');
+          const trsNeedle = document.querySelector('.trs-needle');
+          const trgProgress = document.querySelector('.trg-progress');
+          const trgNeedle = document.querySelector('.trg-needle');
+          
+          addLog(\`TRS Progress: \${!!trsProgress}\`, trsProgress ? 'success' : 'error');
+          addLog(\`TRS Needle: \${!!trsNeedle}\`, trsNeedle ? 'success' : 'error');
+          addLog(\`TRG Progress: \${!!trgProgress}\`, trgProgress ? 'success' : 'error');
+          addLog(\`TRG Needle: \${!!trgNeedle}\`, trgNeedle ? 'success' : 'error');
+          
+          // Test initial
+          setTimeout(() => {
+            addLog('🎬 Initialisation des jauges à 0%...', 'info');
+            animateGauge('trs', 0);
+            animateGauge('trg', 0);
+          }, 500);
+        });
+      </script>
+    </body>
+    </html>
+  `)
+})
+
 export default app

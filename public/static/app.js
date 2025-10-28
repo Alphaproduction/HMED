@@ -626,7 +626,7 @@ class ProductionDashboard {
   }
   
   animateGauge(type, value) {
-    console.log(`🎯 [v2.6.13] Animation jauge ${type}: ${value}%`);
+    console.log(`🎯 [v2.6.16] Animation jauge ${type}: ${value}%`);
     
     const progressCircle = document.querySelector(`.${type}-progress`);
     const needle = document.querySelector(`.${type}-needle`);
@@ -635,14 +635,16 @@ class ProductionDashboard {
       const circumference = 314; // 2 * π * 50
       const offset = circumference - (value / 100 * circumference);
       
-      // 🔥 v2.6.13 FIX: Forcer les styles inline pour garantir l'animation
+      // 🔥 v2.6.16 FIX DÉFINITIF: Utiliser UNIQUEMENT setAttribute pour SVG
+      // Les propriétés SVG (stroke-*) ne sont PAS des propriétés CSS standards
+      // et ne fonctionnent pas via style.property
       progressCircle.setAttribute('stroke-dasharray', '314');
       progressCircle.setAttribute('stroke-dashoffset', String(offset));
-      progressCircle.style.strokeDasharray = '314';
-      progressCircle.style.strokeDashoffset = String(offset);
-      progressCircle.style.transition = 'stroke-dashoffset 1.5s ease-out';
       
-      console.log(`✅ [v2.6.13] Cercle ${type} animé: offset=${offset.toFixed(1)}, value=${value}%`);
+      // Forcer le reflow pour garantir l'application immédiate
+      void progressCircle.offsetWidth;
+      
+      console.log(`✅ [v2.6.16] Cercle ${type} animé: offset=${offset.toFixed(1)}, value=${value}%`);
     } else {
       console.warn(`⚠️ Élément .${type}-progress non trouvé`);
     }
@@ -650,12 +652,11 @@ class ProductionDashboard {
     if (needle) {
       const rotation = -90 + (value / 100 * 180); // De -90° à +90°
       
-      // 🔥 v2.6.13 FIX: Forcer transform avec transformOrigin
+      // 🔥 v2.6.16: Transform fonctionne via style car c'est une propriété CSS
       needle.style.transform = `rotate(${rotation}deg)`;
       needle.style.transformOrigin = '64px 64px';
-      needle.style.transition = 'transform 1.5s ease-out';
       
-      console.log(`✅ [v2.6.13] Aiguille ${type} animée: rotation=${rotation.toFixed(1)}deg, value=${value}%`);
+      console.log(`✅ [v2.6.16] Aiguille ${type} animée: rotation=${rotation.toFixed(1)}deg, value=${value}%`);
     } else {
       console.warn(`⚠️ Élément .${type}-needle non trouvé`);
     }
@@ -12596,6 +12597,18 @@ let dashboard;
 document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
   window.dashboard = dashboard; // Rendre disponible globalement
+  
+  // 🎯 v2.6.13: INITIALISER LES JAUGES TRS/TRG À 0% AU CHARGEMENT
+  setTimeout(() => {
+    console.log('🎯 [v2.6.13] Initialisation jauges TRS/TRG à 0%...');
+    if (dashboard && typeof dashboard.animateGauge === 'function') {
+      dashboard.animateGauge('trs', 0);
+      dashboard.animateGauge('trg', 0);
+      console.log('✅ [v2.6.13] Jauges initialisées');
+    } else {
+      console.error('❌ [v2.6.13] dashboard.animateGauge non disponible');
+    }
+  }, 500);
   
   // 🆕 ATTACHER L'ÉVÉNEMENT DU BOUTON "ACTUALISER DONNÉES" (SI EXISTE)
   setTimeout(() => {
