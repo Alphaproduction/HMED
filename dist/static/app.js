@@ -12943,7 +12943,7 @@ if (window.queueManager) {
     console.log(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
     
     // 📚 v2.6.36.11: HISTORIQUE - Capture automatique du rapport AIC
-    // Déclenché immédiatement après la validation réussie d'une ligne
+    // Vérifie si on est à la fin d'une plage horaire et capture le PDF
     if (window.historyManager && row) {
       // Extraire les métadonnées de la ligne validée
       const hour = row.getAttribute('data-hour');
@@ -12962,15 +12962,16 @@ if (window.queueManager) {
         batch_number: data.item?.batch_number || ''
       };
       
-      console.log(`📚 [Historique] Déclenchement capture automatique pour ${date} ${hour} Équipe ${team}`);
+      console.log(`📚 [Historique] Vérification capture pour ${date} ${hour} Équipe ${team}`);
       
+      // Vérifier si on doit capturer maintenant (fin de plage horaire)
       // Capture asynchrone (non-bloquante)
       setTimeout(() => {
         window.historyManager.captureReport(metadata).then(report => {
           if (report) {
-            console.log(`✅ [Historique] Rapport capturé et archivé: ${report.id}`);
+            console.log(`✅ [Historique] Rapport PDF capturé et téléchargé: ${report.id}`);
           } else {
-            console.warn(`⚠️ [Historique] Échec capture pour ${date} ${hour}`);
+            console.log(`ℹ️ [Historique] Pas encore l'heure de capture pour ${hour}`);
           }
         }).catch(error => {
           console.error(`❌ [Historique] Erreur capture:`, error);

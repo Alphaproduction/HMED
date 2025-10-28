@@ -47,11 +47,24 @@ class HistoryManager {
     console.log('📸 [HistoryManager] Capture du rapport AIC...', metadata);
     
     try {
-      // Générer le rapport HTML complet
-      const reportHTML = await this.generateReportHTML();
+      // Vérifier si cette ligne correspond aux conditions de capture
+      // Équipe 1 : 12h-13h
+      // Équipe 2 : 20h-21h
+      const shouldCapture = this.shouldCaptureNow(metadata.hour, metadata.team);
       
-      if (!reportHTML) {
-        throw new Error('Impossible de générer le contenu du rapport');
+      if (!shouldCapture) {
+        console.log(`ℹ️ [HistoryManager] Ligne ${metadata.hour} Équipe ${metadata.team} ne déclenche pas de capture`);
+        return null;
+      }
+      
+      console.log(`🎯 [HistoryManager] Déclenchement capture PDF pour ${metadata.hour} Équipe ${metadata.team}`);
+
+      
+      // Générer et télécharger le PDF automatiquement
+      const pdfBlob = await this.generateAndDownloadPDF(metadata);
+      
+      if (!pdfBlob) {
+        throw new Error('Impossible de générer le PDF du rapport');
       }
       
       // Créer l'objet rapport
@@ -65,15 +78,16 @@ class HistoryManager {
         compliant: metadata.compliant || 0,
         fabrication_order: metadata.fabrication_order || '',
         batch_number: metadata.batch_number || '',
-        htmlContent: reportHTML,
-        size: new Blob([reportHTML]).size
+        pdfBlob: pdfBlob,
+        pdfUrl: URL.createObjectURL(pdfBlob),
+        size: pdfBlob.size
       };
       
       // Sauvegarder le rapport
       const saved = await this.saveReport(report);
       
       if (saved) {
-        console.log(`✅ [HistoryManager] Rapport capturé: ${report.date} ${report.hour} Équipe ${report.team}`);
+        console.log(`✅ [HistoryManager] Rapport PDF capturé silencieusement: ${report.date} ${report.hour} Équipe ${report.team}`);
         
         // Émettre un événement pour notifier l'UI
         this.emitEvent('report-captured', report);
@@ -90,45 +104,139 @@ class HistoryManager {
   }
   
   /**
-   * 📄 Générer le HTML du rapport AIC
+   * ⏰ Vérifier si on doit capturer maintenant
+   * @param {String} hourRange - Format "12h-13h"
+   * @param {String} team - "1" ou "2"
+   * @returns {Boolean}
    */
-  async generateReportHTML() {
+  shouldCaptureNow(hourRange, team) {
     try {
-      // Utiliser la méthode existante de génération de rapport
-      if (window.dashboard && typeof window.dashboard.generateReportContent === 'function') {
-        const reportContent = window.dashboard.generateReportContent();
-        
-        // Encapsuler dans un document HTML complet
-        const fullHTML = `
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Rapport AIC - ${new Date().toLocaleString('fr-FR')}</title>
-  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { font-family: Arial, sans-serif; padding: 20px; background: white; }
-    @media print { body { padding: 0; } @page { margin: 2cm; } }
-    .print\\:bg-blue-600 { background-color: #2563eb !important; }
-  </style>
-</head>
-<body>
-  ${reportContent}
-</body>
-</html>`;
-        
-        return fullHTML;
-      } else {
-        console.error('❌ [HistoryManager] Fonction generateReportContent non disponible');
-        return null;
+      // Conditions spécifiques :
+      // - Équipe 1 : UNIQUEMENT pour 12h-13h
+      // - Équipe 2 : UNIQUEMENT pour 20h-21h
+      
+      if (team === '1' && hourRange === '12h-13h') {
+        console.log('✅ [HistoryManager] Condition validée: Équipe 1, ligne 12h-13h');
+        return true;
       }
+      
+      if (team === '2' && hourRange === '20h-21h') {
+        console.log('✅ [HistoryManager] Condition validée: Équipe 2, ligne 20h-21h');
+        return true;
+      }
+      
+      console.log(`ℹ️ [HistoryManager] Condition non remplie: Équipe ${team}, ligne ${hourRange}`);
+      return false;
+      
     } catch (error) {
-      console.error('❌ [HistoryManager] Erreur génération HTML:', error);
+      console.error('❌ [HistoryManager] Erreur vérification condition:', error);
+      return false;
+    }
+  }
+  
+  /**
+   * 📄 Générer le PDF du rapport AIC SILENCIEUSEMENT (sans téléchargement)
+   */
+  async generateAndDownloadPDF(metadata) {
+    try {
+      console.log('🔇 [HistoryManager] Génération PDF silencieuse...');
+      
+      // Ouvrir le modal du rapport AIC si pas déjà ouvert
+      const reportModal = document.getElementById('reportModal');
+      const wasHidden = reportModal ? reportModal.classList.contains('hidden') : true;
+      
+      if (wasHidden) {
+        // Générer le rapport
+        if (window.dashboard && typeof window.dashboard.generateAICReport === 'function') {
+          await window.dashboard.generateAICReport();
+          console.log('✅ [HistoryManager] Rapport AIC généré');
+        } else {
+          throw new Error('Fonction generateAICReport non disponible');
+        }
+        
+        // Attendre que le rapport soit complètement généré
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+      
+      // Récupérer le contenu du rapport
+      const reportContent = document.getElementById('reportContent');
+      if (!reportContent) {
+        throw new Error('Contenu du rapport non trouvé');
+      }
+      
+      console.log('📊 [HistoryManager] Capture du graphique...');
+      
+      // Capturer le graphique Chart.js comme image
+      let chartImageDataURL = null;
+      const chartCanvas = document.getElementById('reportProductionChart');
+      
+      if (chartCanvas) {
+        try {
+          chartImageDataURL = chartCanvas.toDataURL('image/png', 1.0);
+          console.log('✅ [HistoryManager] Graphique capturé');
+        } catch (error) {
+          console.warn('⚠️ [HistoryManager] Erreur capture graphique:', error);
+        }
+      }
+      
+      // Cloner le contenu pour ne pas affecter le DOM
+      const contentClone = reportContent.cloneNode(true);
+      
+      // Remplacer le canvas par l'image dans le clone
+      if (chartImageDataURL) {
+        const clonedCanvas = contentClone.querySelector('#reportProductionChart');
+        if (clonedCanvas) {
+          const imgElement = document.createElement('img');
+          imgElement.src = chartImageDataURL;
+          imgElement.style.width = '100%';
+          imgElement.style.height = 'auto';
+          imgElement.alt = 'Graphique Production';
+          clonedCanvas.parentNode.replaceChild(imgElement, clonedCanvas);
+          console.log('✅ [HistoryManager] Canvas remplacé par image');
+        }
+      }
+      
+      console.log('📄 [HistoryManager] Génération PDF avec html2pdf...');
+      
+      // Générer le PDF avec html2pdf (SANS téléchargement automatique)
+      const opt = {
+        margin: 10,
+        filename: `Rapport_AIC_${metadata.date}_${metadata.hour}_Equipe${metadata.team}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { 
+          scale: 2,
+          useCORS: true,
+          logging: false
+        },
+        jsPDF: { 
+          unit: 'mm', 
+          format: 'a4', 
+          orientation: 'portrait' 
+        }
+      };
+      
+      // Générer le PDF comme Blob (SANS déclencher de téléchargement)
+      const pdfBlob = await html2pdf()
+        .from(contentClone)
+        .set(opt)
+        .outputPdf('blob');
+      
+      console.log(`✅ [HistoryManager] PDF généré silencieusement (${(pdfBlob.size / 1024).toFixed(2)} KB)`);
+      
+      // Fermer le modal si on l'avait ouvert
+      if (wasHidden && reportModal) {
+        reportModal.classList.add('hidden');
+        console.log('🔒 [HistoryManager] Modal fermé');
+      }
+      
+      return pdfBlob;
+      
+    } catch (error) {
+      console.error('❌ [HistoryManager] Erreur génération PDF:', error);
       return null;
     }
   }
+  
   
   /**
    * 💾 Sauvegarder un rapport dans localStorage
@@ -137,8 +245,18 @@ class HistoryManager {
     try {
       const reports = this.getAllReports();
       
+      // Convertir le Blob PDF en base64 pour localStorage
+      if (report.pdfBlob) {
+        const pdfBase64 = await this.blobToBase64(report.pdfBlob);
+        report.pdfDataUrl = pdfBase64;
+        delete report.pdfBlob; // Ne pas stocker le Blob directement
+        delete report.pdfUrl; // Ne pas stocker l'URL Object
+      }
+      
       // Vérifier la limite de taille
-      const estimatedSize = this.getStorageSize() + report.size;
+      const reportSize = new Blob([JSON.stringify(report)]).size;
+      const estimatedSize = this.getStorageSize() + reportSize;
+      
       if (estimatedSize > this.maxStorageSize) {
         console.warn('⚠️ [HistoryManager] Limite de stockage atteinte, suppression des plus anciens...');
         this.cleanOldReports(10); // Supprimer les 10 plus anciens
@@ -156,13 +274,43 @@ class HistoryManager {
       // Sauvegarder dans localStorage
       localStorage.setItem(this.storageKey, JSON.stringify(reports));
       
-      console.log(`💾 [HistoryManager] Rapport sauvegardé: ${report.id} (${this.formatBytes(report.size)})`);
+      console.log(`💾 [HistoryManager] Rapport PDF sauvegardé: ${report.id} (${this.formatBytes(report.size)})`);
       
       return true;
     } catch (error) {
       console.error('❌ [HistoryManager] Erreur sauvegarde:', error);
+      
+      // Si erreur de quota dépassé, supprimer des anciens et réessayer
+      if (error.name === 'QuotaExceededError') {
+        console.warn('⚠️ [HistoryManager] Quota localStorage dépassé, suppression forcée...');
+        this.cleanOldReports(20);
+        
+        // Réessayer une fois
+        try {
+          const reports = this.getAllReports();
+          reports.push(report);
+          localStorage.setItem(this.storageKey, JSON.stringify(reports));
+          return true;
+        } catch (retryError) {
+          console.error('❌ [HistoryManager] Échec après nettoyage:', retryError);
+          return false;
+        }
+      }
+      
       return false;
     }
+  }
+  
+  /**
+   * 🔄 Convertir un Blob en base64
+   */
+  async blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
   }
   
   /**
@@ -276,7 +424,7 @@ class HistoryManager {
   }
   
   /**
-   * 📥 Télécharger un rapport en HTML
+   * 📥 Télécharger un rapport PDF
    */
   downloadReport(reportId) {
     const report = this.getReportById(reportId);
@@ -287,17 +435,12 @@ class HistoryManager {
     }
     
     try {
-      const blob = new Blob([report.htmlContent], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      
-      a.href = url;
-      a.download = `Rapport_AIC_${report.date}_${report.hour.replace(':', 'h')}_Equipe${report.team}.html`;
+      a.href = report.pdfUrl || report.pdfDataUrl;
+      a.download = `Rapport_AIC_${report.date}_${report.hour.replace(':', 'h')}_Equipe${report.team}.pdf`;
       a.click();
       
-      URL.revokeObjectURL(url);
-      
-      console.log(`📥 [HistoryManager] Rapport téléchargé: ${report.id}`);
+      console.log(`📥 [HistoryManager] Rapport PDF téléchargé: ${report.id}`);
       return true;
     } catch (error) {
       console.error('❌ [HistoryManager] Erreur téléchargement:', error);
@@ -306,7 +449,7 @@ class HistoryManager {
   }
   
   /**
-   * 👁️ Ouvrir un rapport dans une nouvelle fenêtre
+   * 👁️ Ouvrir un rapport PDF dans une nouvelle fenêtre
    */
   viewReport(reportId) {
     const report = this.getReportById(reportId);
@@ -317,11 +460,10 @@ class HistoryManager {
     }
     
     try {
-      const newWindow = window.open('', '_blank');
-      newWindow.document.write(report.htmlContent);
-      newWindow.document.close();
+      // Ouvrir le PDF dans une nouvelle fenêtre
+      window.open(report.pdfUrl || report.pdfDataUrl, '_blank');
       
-      console.log(`👁️ [HistoryManager] Rapport ouvert: ${report.id}`);
+      console.log(`👁️ [HistoryManager] Rapport PDF ouvert: ${report.id}`);
       return true;
     } catch (error) {
       console.error('❌ [HistoryManager] Erreur ouverture:', error);
