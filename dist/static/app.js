@@ -5016,8 +5016,11 @@ class ProductionDashboard {
         indicator.className = 'save-status text-xs text-orange-500';
         break;
       case 'saving':
-        indicator.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-        indicator.className = 'save-status text-xs text-blue-500';
+        // 🚀 v2.6.36.8: AUCUN SABLIER - Synchronisation silencieuse
+        // Le spinner bleu ne s'affiche JAMAIS
+        // La sauvegarde se fait en arrière-plan sans indicateur visuel
+        indicator.textContent = '';
+        indicator.className = 'save-status text-xs text-gray-500';
         break;
       case 'saved':
         indicator.innerHTML = '<i class="fas fa-check"></i>';
