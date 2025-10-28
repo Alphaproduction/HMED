@@ -22,23 +22,37 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
     
     /**
      * Afficher une modale (enlever hidden et pointer-events-none)
+     * 🔥 v2.6.19: Forcer display:flex pour garantir affichage
      */
     showModal(modalId) {
       const modal = document.getElementById(modalId);
       if (modal) {
+        console.log(`🔥 [v2.6.19] showModal appelé pour ${modalId}`);
         modal.classList.remove('hidden');
         modal.classList.remove('pointer-events-none');
+        // 🔥 v2.6.19: Forcer display:flex car les modals utilisent flexbox
+        modal.style.display = 'flex';
+        console.log(`✅ [v2.6.19] ${modalId} ouvert (display=${modal.style.display})`);
+      } else {
+        console.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
       }
     },
     
     /**
      * Cacher une modale (ajouter hidden et pointer-events-none)
+     * 🔥 v2.6.19: Forcer display:none pour garantir fermeture
      */
     hideModal(modalId) {
       const modal = document.getElementById(modalId);
       if (modal) {
+        console.log(`🔥 [v2.6.19] hideModal appelé pour ${modalId}`);
         modal.classList.add('hidden');
         modal.classList.add('pointer-events-none');
+        // 🔥 v2.6.19: Forcer display:none car hidden peut être surchargé par display:flex
+        modal.style.display = 'none';
+        console.log(`✅ [v2.6.19] ${modalId} fermé (display=${modal.style.display})`);
+      } else {
+        console.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
       }
     },
     
@@ -448,13 +462,10 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Afficher l'input pour la durée
      */
     showDurationInput(equipment, cause) {
-      console.log('🔧 Affichage input durée pour', equipment, cause);
+      console.log('🔧 [v2.6.19] Affichage input durée pour', equipment, cause);
       
-      // Fermer le modal des causes
-      const causeModal = document.getElementById('selectCauseModal');
-      if (causeModal) {
-        causeModal.classList.add('hidden');
-      }
+      // 🔥 v2.6.19: Utiliser hideModal() au lieu de classList directement
+      this.hideModal('selectCauseModal');
       
       // Ouvrir le modal de durée
       const modal = document.getElementById('durationInputModal');
