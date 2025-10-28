@@ -2223,6 +2223,85 @@ app.post('/api/config/breaks', async (c) => {
   return c.json({ success: true })
 })
 
+// 🆕 v2.6.18: API pour les causes d'arrêt personnalisées
+app.post('/api/custom-downtime-causes', async (c) => {
+  const { DB } = c.env
+  const { causeText, category, createdAt } = await c.req.json()
+  
+  try {
+    // Vérifier si la cause existe déjà
+    const existing = await DB.prepare(`
+      SELECT id FROM custom_downtime_causes 
+      WHERE LOWER(cause_text) = LOWER(?) AND category = ? AND is_active = 1
+    `).bind(causeText, category).first()
+    
+    if (existing) {
+      return c.json({ success: false, error: 'Cause déjà existante' }, 400)
+    }
+    
+    // Insérer la nouvelle cause
+    const result = await DB.prepare(`
+      INSERT INTO custom_downtime_causes (cause_text, category, created_at, created_by)
+      VALUES (?, ?, ?, ?)
+    `).bind(causeText, category, createdAt, 'operator').run()
+    
+    return c.json({ 
+      success: true, 
+      id: result.meta.last_row_id,
+      message: 'Cause ajoutée avec succès'
+    })
+  } catch (error) {
+    console.error('❌ Erreur sauvegarde cause personnalisée:', error)
+    return c.json({ success: false, error: error.message }, 500)
+  }
+})
+
+app.get('/api/custom-downtime-causes', async (c) => {
+  const { DB } = c.env
+  const category = c.req.query('category')
+  
+  try {
+    let query = `SELECT * FROM custom_downtime_causes WHERE is_active = 1`
+    const params = []
+    
+    if (category) {
+      query += ` AND category = ?`
+      params.push(category)
+    }
+    
+    query += ` ORDER BY created_at DESC`
+    
+    const result = await DB.prepare(query).bind(...params).all()
+    
+    return c.json({ 
+      success: true, 
+      causes: result.results 
+    })
+  } catch (error) {
+    console.error('❌ Erreur chargement causes personnalisées:', error)
+    return c.json({ success: false, error: error.message }, 500)
+  }
+})
+
+app.delete('/api/custom-downtime-causes/:id', async (c) => {
+  const { DB } = c.env
+  const id = c.req.param('id')
+  
+  try {
+    // Soft delete
+    await DB.prepare(`
+      UPDATE custom_downtime_causes 
+      SET is_active = 0 
+      WHERE id = ?
+    `).bind(id).run()
+    
+    return c.json({ success: true, message: 'Cause supprimée' })
+  } catch (error) {
+    console.error('❌ Erreur suppression cause:', error)
+    return c.json({ success: false, error: error.message }, 500)
+  }
+})
+
 
 
 // ==========================================

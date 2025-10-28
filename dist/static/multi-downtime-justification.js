@@ -428,6 +428,23 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
     },
     
     /**
+     * 🔥 v2.6.18: Sélectionner automatiquement une cause (appelé après ajout personnalisé)
+     */
+    selectCause(causeText, categoryKey) {
+      console.log('🔥 [v2.6.18] selectCause appelé:', { causeText, categoryKey });
+      
+      // Récupérer le nom de la catégorie depuis getDowntimeCauses
+      const causes = window.dashboard?.getDowntimeCauses() || {};
+      const category = causes[categoryKey];
+      const categoryName = category?.name || 'Autres Causes';
+      
+      console.log('📋 [v2.6.18] Catégorie trouvée:', categoryName);
+      
+      // Ouvrir directement le modal de durée avec la nouvelle cause
+      this.showDurationInput(categoryName, causeText);
+    },
+    
+    /**
      * Afficher l'input pour la durée
      */
     showDurationInput(equipment, cause) {

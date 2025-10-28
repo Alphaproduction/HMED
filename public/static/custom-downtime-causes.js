@@ -240,20 +240,42 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
         document.body.appendChild(notification);
         setTimeout(() => notification.remove(), 3000);
 
-        // Fermer le modal
+        // 🔥 v2.6.18: Fermer le modal d'ajout de cause
         document.getElementById('customCauseModal').remove();
 
-        // Rafraîchir la liste des causes si le modal est ouvert
+        // 🔥 v2.6.18: Sélectionner automatiquement la nouvelle cause dans le formulaire de justification
         if (window.multiDowntimeJustifications) {
-          // Recharger les causes dans le modal actuel
+          // Fermer la fenêtre de sélection des causes (selectCauseModal)
           const selectCauseModal = document.getElementById('selectCauseModal');
-          if (selectCauseModal && !selectCauseModal.classList.contains('hidden')) {
-            // Trouver la catégorie et recharger
-            const causes = window.dashboard?.getDowntimeCauses() || {};
-            const mergedCauses = this.mergeCauses(causes);
-            if (mergedCauses[categoryKey]) {
-              window.multiDowntimeJustifications.showCausesModal(categoryKey, mergedCauses[categoryKey]);
-            }
+          if (selectCauseModal) {
+            console.log('🔥 [v2.6.18] Fermeture selectCauseModal après ajout cause');
+            window.multiDowntimeJustifications.hideModal('selectCauseModal');
+          }
+          
+          // Sélectionner automatiquement la nouvelle cause
+          console.log('🔥 [v2.6.18] Sélection automatique de la nouvelle cause:', causeText);
+          window.multiDowntimeJustifications.selectCause(causeText, categoryKey);
+          
+          // 💾 v2.6.18: Sauvegarder la nouvelle cause dans la base de données
+          if (window.dashboard) {
+            console.log('💾 [v2.6.18] Sauvegarde cause personnalisée dans DB');
+            // Appeler l'API pour sauvegarder dans D1
+            fetch('/api/custom-downtime-causes', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                causeText: causeText,
+                category: categoryKey,
+                createdAt: new Date().toISOString()
+              })
+            })
+            .then(res => res.json())
+            .then(data => {
+              console.log('✅ [v2.6.18] Cause sauvegardée dans DB:', data);
+            })
+            .catch(err => {
+              console.error('❌ [v2.6.18] Erreur sauvegarde DB:', err);
+            });
           }
         }
       } else {
