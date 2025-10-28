@@ -5127,30 +5127,19 @@ class ProductionDashboard {
           }
         });
         
-        console.log(`🚀 [v2.6.36.3 saveRowData] Opération 'save' ajoutée à la queue: ID=${id}`);
+        console.log(`🚀 [v2.6.36.6 saveRowData] Opération 'save' ajoutée à la queue: ID=${id}`);
+        
+        // 🚀 v2.6.36.6: ARCHITECTURE CORRECTE
+        // RESPONSABILITÉ UNIQUE: Cette fonction UNIQUEMENT ajoute à la queue
+        // Les calculs UI sont déclenchés par QueueManager APRÈS sauvegarde réussie
         
         // Marquer visuellement comme "en attente de sync"
         row.classList.add('sync-pending');
         this.showSaveIndicator(row, 'saving');
         
-        // 🔥 v2.6.36.3: CORRECTION ORDRE D'EXÉCUTION
-        // STRATÉGIE: Libérer le thread IMMÉDIATEMENT pour que la queue soit traitée
-        // Les calculs lourds sont déplacés APRÈS (asynchrone)
-        
-        // ✅ ÉTAPE 1: Attendre que la queue soit traitée (micro-tâche suivante)
-        setTimeout(() => {
-          // La queue a maintenant eu le temps de traiter l'opération
-          row.classList.remove('sync-pending');
-          this.showSaveIndicator(row, 'saved');
-          
-          // ✅ ÉTAPE 2: MAINTENANT on peut faire les calculs lourds
-          // (après que l'indicateur soit passé à "saved")
-          this.updateKPIsFromTable();
-          this.updateAllDashboardTools();
-          this.scheduleChartUpdate('save_queued', 'normal');
-          
-          console.log(`✅ [v2.6.36.3] Calculs UI terminés pour ID=${id}`);
-        }, 50); // 50ms suffisent pour que la queue traite l'opération
+        // C'EST TOUT ! Retour instantané au clic utilisateur
+        // Le QueueManager traitera la sauvegarde en arrière-plan
+        // et émettra 'save-success' pour déclencher les calculs UI
         
       } else {
         console.error('❌ [saveRowData] QueueManager non disponible!');
@@ -12928,6 +12917,31 @@ document.addEventListener('DOMContentLoaded', () => {
 // Exposer globalement pour les événements onclick et les modules ES6
 window.dashboard = dashboard;
 window.ProductionDashboard = ProductionDashboard;
+
+// 🚀 v2.6.36.6: ARCHITECTURE RÉACTIVE - Listener QueueManager
+// Le QueueManager déclenche les calculs UI APRÈS sauvegarde réussie
+// Flux correct: Clic → Queue → Sauvegarde → Événement → Calculs UI
+if (window.queueManager) {
+  window.queueManager.on('save-success', (data) => {
+    console.log(`🎯 [v2.6.36.6 Event] Save success reçu pour ID=${data.id}, déclenchement calculs UI...`);
+    
+    // Retirer l'indicateur "sync-pending" de la ligne sauvegardée
+    const row = document.querySelector(`tr[data-id="${data.id}"]`);
+    if (row) {
+      row.classList.remove('sync-pending');
+      dashboard.showSaveIndicator(row, 'saved');
+    }
+    
+    // MAINTENANT on peut faire les calculs lourds (en arrière-plan)
+    dashboard.updateKPIsFromTable();
+    dashboard.updateAllDashboardTools();
+    dashboard.scheduleChartUpdate('save_success', 'normal');
+    
+    console.log(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
+  });
+  
+  console.log('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');
+}
 
 // 🔗 OUVERTURE FENÊTRES DÉDIÉES POUR ÉQUIPES 1 ET 2
 function openDedicatedTable() {

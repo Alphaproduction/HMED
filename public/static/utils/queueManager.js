@@ -17,6 +17,37 @@ class QueueManager {
     this.MAX_RETRIES = 3;
     this.isProcessing = false;
     this.syncIntervalId = null;
+    
+    // 🚀 v2.6.36.6: Système d'événements pour architecture réactive
+    this.eventListeners = {};
+  }
+  
+  /**
+   * 🚀 v2.6.36.6: Ajoute un listener pour un événement
+   * @param {string} eventName - Nom de l'événement ('save-success', 'ensure-success', etc.)
+   * @param {Function} callback - Fonction à appeler
+   */
+  on(eventName, callback) {
+    if (!this.eventListeners[eventName]) {
+      this.eventListeners[eventName] = [];
+    }
+    this.eventListeners[eventName].push(callback);
+  }
+  
+  /**
+   * 🚀 v2.6.36.6: Émet un événement
+   * @param {string} eventName - Nom de l'événement
+   * @param {*} data - Données à passer au callback
+   */
+  emitEvent(eventName, data) {
+    const listeners = this.eventListeners[eventName] || [];
+    listeners.forEach(callback => {
+      try {
+        callback(data);
+      } catch (error) {
+        console.error('[QueueManager] Error in event listener:', eventName, error);
+      }
+    });
   }
 
   /**
@@ -261,6 +292,11 @@ class QueueManager {
       }
 
       console.log('[QueueManager] Save success: ID=' + id);
+      
+      // 🚀 v2.6.36.6: Émettre événement pour mise à jour UI
+      // Architecture correcte: QueueManager déclenche les calculs UI APRÈS sauvegarde
+      this.emitEvent('save-success', { id, item });
+      
       return true;
     } catch (error) {
       console.error('[QueueManager] Save error:', error);
