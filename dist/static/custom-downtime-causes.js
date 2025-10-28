@@ -245,11 +245,19 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
 
         // 🔥 v2.6.18: Sélectionner automatiquement la nouvelle cause dans le formulaire de justification
         if (window.multiDowntimeJustifications) {
-          // Fermer la fenêtre de sélection des causes (selectCauseModal)
+          // 🔥 v2.6.22: Fermer TOUS les modals de la chaîne
+          // 1. Fermer la fenêtre de sélection des causes (selectCauseModal)
           const selectCauseModal = document.getElementById('selectCauseModal');
           if (selectCauseModal) {
-            console.log('🔥 [v2.6.18] Fermeture selectCauseModal après ajout cause');
+            console.log('🔥 [v2.6.22] Fermeture selectCauseModal après ajout cause');
             window.multiDowntimeJustifications.hideModal('selectCauseModal');
+          }
+          
+          // 2. Fermer la fenêtre de sélection d'équipement (addCauseModal)
+          const addCauseModal = document.getElementById('addCauseModal');
+          if (addCauseModal) {
+            console.log('🔥 [v2.6.22] Fermeture addCauseModal après ajout cause');
+            window.multiDowntimeJustifications.hideModal('addCauseModal');
           }
           
           // Sélectionner automatiquement la nouvelle cause
