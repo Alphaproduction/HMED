@@ -5149,7 +5149,7 @@ class ProductionDashboard {
           this.updateAllDashboardTools();
           this.scheduleChartUpdate('save_queued', 'normal');
           
-          if (CONFIG.DEBUG) console.log(`✅ [v2.6.36.3] Calculs UI terminés pour ID=${id}`);
+          console.log(`✅ [v2.6.36.3] Calculs UI terminés pour ID=${id}`);
         }, 50); // 50ms suffisent pour que la queue traite l'opération
         
       } else {
@@ -12687,7 +12687,7 @@ function startTableAutoRefresh() {
     const tableContent = document.getElementById('tableContent');
     // Ne rafraîchir QUE si tableau visible (pas minimisé/fermé)
     if (tableContent && tableContent.offsetHeight > 0) {
-      if (CONFIG.DEBUG) console.log('🔄 [v2.6.36.2 Auto-refresh] Mise à jour tableau principal...');
+      console.log('🔄 [v2.6.36.2 Auto-refresh] Mise à jour tableau principal...');
       loadMainTableData();
     }
   }, 5000); // Rafraîchir toutes les 5 secondes
