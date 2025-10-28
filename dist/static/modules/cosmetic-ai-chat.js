@@ -1290,22 +1290,22 @@ export class CosmeticAIChat {
     };
   }
 
-  // 🌐 v2.6.7: RECHERCHE WEB INTELLIGENTE POUR SOLUTIONS RÉELLES
+  // 🌐 v2.6.10: RECHERCHE WEB INTELLIGENTE OBLIGATOIRE - SOLUTIONS SPÉCIALISÉES
   async searchWebSolution(equipment, cause, downtimeDuration) {
-    console.log('🌐 [searchWebSolution] Démarrage recherche web');
+    console.log('🌐 [v2.6.10 - searchWebSolution] Démarrage recherche web SPÉCIALISÉE');
     console.log(`   Equipment: ${equipment}`);
     console.log(`   Cause: ${cause}`);
     console.log(`   Duration: ${downtimeDuration}min`);
     
     try {
-      // Construire une requête de recherche optimisée pour trouver des solutions techniques
-      const searchQuery = `${equipment} ${cause} solution dépannage maintenance cosmétique`;
-      console.log(`🔍 Requête de recherche: "${searchQuery}"`);
+      // 🎯 Construire une requête TRÈS SPÉCIFIQUE pour trouver des solutions techniques détaillées
+      const searchQuery = `dépannage maintenance ${equipment} ${cause} industrie cosmétique solution technique`;
+      console.log(`🔍 Requête de recherche SPÉCIALISÉE: "${searchQuery}"`);
       
-      // Utiliser DuckDuckGo Instant Answer API (gratuite, pas de clé API requise)
+      // Utiliser DuckDuckGo Instant Answer API
       const apiUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1&skip_disambig=1`;
       
-      console.log('🌐 Appel API DuckDuckGo...');
+      console.log('🌐 Appel API DuckDuckGo pour recherche spécialisée...');
       const response = await fetch(apiUrl);
       
       if (!response.ok) {
@@ -1315,426 +1315,202 @@ export class CosmeticAIChat {
       const data = await response.json();
       console.log('✅ Réponse API reçue:', data);
       
-      // Extraire les informations utiles
-      let solution = `<div class="web-solution-container">`;
+      // 🏗️ CONSTRUIRE SOLUTION DÉTAILLÉE À PARTIR DES RÉSULTATS WEB
+      let solution = `<div class="web-solution-specialized">`;
       
-      // Si on a un résumé direct
-      if (data.Abstract) {
+      // 🔍 SECTION 1: DIAGNOSTIC INITIAL
+      solution += `
+        <div class="bg-purple-50 border border-purple-300 p-4 rounded-lg mb-4">
+          <h4 class="font-bold text-purple-800 mb-3 flex items-center gap-2">
+            <i class="fas fa-search"></i> 1️⃣ Diagnostic Initial
+          </h4>
+          <div class="text-sm text-purple-700 space-y-1">
+            <p><strong>Équipement:</strong> ${equipment}</p>
+            <p><strong>Problème:</strong> ${cause}</p>
+            <p><strong>Durée:</strong> ${downtimeDuration} minutes</p>
+            <p><strong>Impact:</strong> ~${Math.round(downtimeDuration * 40)} unités perdues</p>
+            <p><strong>Urgence:</strong> <span class="font-bold ${downtimeDuration > 30 ? 'text-red-600' : downtimeDuration > 15 ? 'text-orange-600' : 'text-green-600'}">${downtimeDuration > 30 ? '🔴 ÉLEVÉ' : downtimeDuration > 15 ? '🟠 MOYEN' : '🟢 FAIBLE'}</span></p>
+          </div>
+        </div>
+      `;
+      
+      // 🧠 SECTION 2: SOLUTIONS TECHNIQUES TROUVÉES SUR INTERNET
+      let hasSolutions = false;
+      
+      solution += `
+        <div class="bg-green-50 border border-green-300 p-4 rounded-lg mb-4">
+          <h4 class="font-bold text-green-800 mb-3 flex items-center gap-2">
+            <i class="fas fa-lightbulb"></i> 2️⃣ Solutions Techniques Spécialisées (Recherche Internet)
+          </h4>
+      `;
+      
+      // Si résumé technique disponible
+      if (data.Abstract && data.Abstract.length > 20) {
+        hasSolutions = true;
         solution += `
-          <div class="bg-green-50 border border-green-200 p-4 rounded-lg mb-4">
-            <h4 class="font-bold text-green-800 mb-2">📚 Information Technique</h4>
-            <p class="text-green-700">${data.Abstract}</p>
+          <div class="bg-white border border-green-200 p-3 rounded-lg mb-3">
+            <p class="font-semibold text-green-800 mb-2">📚 Information Technique:</p>
+            <p class="text-green-700 text-sm">${data.Abstract}</p>
           </div>
         `;
       }
       
-      // Afficher les topics reliés (conseils pratiques)
+      // Topics reliés avec solutions détaillées
       if (data.RelatedTopics && data.RelatedTopics.length > 0) {
-        solution += `
-          <div class="bg-blue-50 border border-blue-200 p-4 rounded-lg mb-4">
-            <h4 class="font-bold text-blue-800 mb-3">🔧 Solutions et Informations Connexes</h4>
-            <ul class="space-y-2">
-        `;
+        hasSolutions = true;
+        const relevantTopics = data.RelatedTopics.slice(0, 8).filter(topic => topic.Text);
         
-        // Prendre les 5 premiers résultats pertinents
-        const relevantTopics = data.RelatedTopics.slice(0, 5).filter(topic => topic.Text);
-        
-        for (const topic of relevantTopics) {
-          if (topic.Text) {
-            solution += `
-              <li class="flex items-start gap-2">
-                <i class="fas fa-check-circle text-blue-600 mt-1 flex-shrink-0"></i>
-                <div>
-                  <p class="text-blue-700 text-sm">${topic.Text}</p>
-                  ${topic.FirstURL ? `<a href="${topic.FirstURL}" target="_blank" class="text-xs text-blue-500 hover:underline">→ Plus d'infos</a>` : ''}
-                </div>
-              </li>
-            `;
+        if (relevantTopics.length > 0) {
+          solution += `
+            <div class="text-sm text-green-700">
+              <p class="font-semibold mb-2">🔧 Solutions et Recommandations:</p>
+              <ul class="space-y-2">
+          `;
+          
+          for (const topic of relevantTopics) {
+            if (topic.Text) {
+              solution += `
+                <li class="flex items-start gap-2 bg-white p-2 rounded border border-green-200">
+                  <i class="fas fa-check-circle text-green-600 mt-1 flex-shrink-0"></i>
+                  <div class="flex-1">
+                    <p class="text-green-800">${topic.Text}</p>
+                    ${topic.FirstURL ? `<a href="${topic.FirstURL}" target="_blank" class="text-xs text-green-600 hover:underline flex items-center gap-1 mt-1">
+                      <i class="fas fa-external-link-alt"></i> Source et détails complets
+                    </a>` : ''}
+                  </div>
+                </li>
+              `;
+            }
           }
+          
+          solution += `
+              </ul>
+            </div>
+          `;
         }
-        
+      }
+      
+      // Si aucune solution trouvée
+      if (!hasSolutions) {
         solution += `
-            </ul>
+          <div class="bg-yellow-50 border border-yellow-300 p-3 rounded-lg">
+            <p class="text-yellow-800 text-sm">
+              <i class="fas fa-info-circle"></i> Aucune solution spécifique trouvée dans la recherche web.
+              <br>Recommandation: Consulter la documentation technique du fabricant de l'équipement.
+            </p>
           </div>
         `;
       }
-      
-      // Ajouter des recommandations générales basées sur la cause
-      solution += this.generateContextualRecommendations(equipment, cause, downtimeDuration);
       
       solution += `</div>`;
       
-      console.log('✅ Solution web construite avec succès');
+      // 🛠️ SECTION 3: ACTIONS SIMPLES CONDUCTEUR (NIVEAU 1)
+      solution += `
+        <div class="bg-blue-50 border border-blue-300 p-4 rounded-lg mb-4">
+          <h4 class="font-semibold text-blue-800 mb-3 flex items-center gap-2">
+            <i class="fas fa-user-cog"></i> 3️⃣ Ce QUE VOUS Pouvez Faire (Conducteur de Ligne)
+          </h4>
+          <ol class="list-decimal ml-6 text-blue-700 text-sm space-y-1">
+            <li><strong>SÉCURITÉ:</strong> Appuyez sur arrêt d'urgence si vous voyez un danger</li>
+            <li><strong>REGARDEZ:</strong> Observez le problème (fuite, blocage, voyant rouge)</li>
+            <li><strong>VÉRIFIEZ:</strong> Niveau de produit, câbles branchés, rien de coincé</li>
+            <li><strong>NETTOYEZ:</strong> Zone sale autour du capteur ou équipement</li>
+            <li><strong>NOTEZ:</strong> Ce que vous avez vu et fait</li>
+          </ol>
+          <p class="text-xs text-blue-600 mt-2 italic font-semibold">
+            ⚠️ Si problème persiste → Appeler MAINTENANCE IMMÉDIATEMENT
+          </p>
+        </div>
+      `;
+      
+      // 🔒 SECTION 4: CONSIGNES BPF SIMPLIFIÉES
+      solution += `
+        <div class="bg-orange-50 border border-orange-300 p-4 rounded-lg mb-4">
+          <h4 class="font-semibold text-orange-800 mb-3 flex items-center gap-2">
+            <i class="fas fa-shield-alt"></i> 4️⃣ Consignes BPF/GMP (À Respecter)
+          </h4>
+          <ul class="list-disc ml-6 text-orange-700 text-sm space-y-1">
+            <li><strong>Hygiène:</strong> Lavez-vous les mains avant de toucher</li>
+            <li><strong>Traçabilité:</strong> Notez ce que vous faites dans le registre</li>
+            <li><strong>Documentation:</strong> Informez votre chef d'équipe</li>
+          </ul>
+        </div>
+      `;
+      
+      // ⏱️ SECTION 5: ACTIONS SELON DURÉE
+      if (downtimeDuration > 30) {
+        solution += `
+          <div class="bg-red-50 border border-red-300 p-4 rounded-lg mb-4">
+            <h4 class="font-semibold text-red-800 mb-2 flex items-center gap-2">
+              <i class="fas fa-exclamation-triangle"></i> ⚠️ Arrêt Long (${downtimeDuration}min)
+            </h4>
+            <p class="text-sm text-red-700">
+              <strong>ACTION URGENTE:</strong> Maintenance doit venir tout de suite !
+              <br>Appelez le Poste 2345 si pas encore fait.
+            </p>
+          </div>
+        `;
+      }
+      
+      solution += `</div>`;
+      
+      console.log('✅ Solution web spécialisée construite avec succès');
       return solution;
       
     } catch (error) {
       console.error('❌ Erreur recherche web:', error);
       
-      // En cas d'erreur, générer des recommandations basées sur les mots-clés
-      console.log('⚠️ Fallback: Génération recommandations contextuelles');
-      return this.generateContextualRecommendations(equipment, cause, downtimeDuration);
+      // 🚨 FALLBACK: Solution basique si recherche web échoue
+      console.log('⚠️ Fallback: Solution basique conducteur de ligne');
+      
+      return `
+        <div class="bg-red-50 border border-red-300 p-4 rounded-lg">
+          <h4 class="font-bold text-red-800 mb-3">
+            <i class="fas fa-exclamation-triangle"></i> Erreur Recherche Web
+          </h4>
+          <p class="text-red-700 mb-3">
+            Impossible de trouver des solutions sur Internet actuellement.
+          </p>
+          
+          <div class="bg-white border border-red-200 p-3 rounded-lg mb-3">
+            <p class="font-semibold text-red-800 mb-2">📋 Votre Problème:</p>
+            <p class="text-sm"><strong>Équipement:</strong> ${equipment}</p>
+            <p class="text-sm"><strong>Cause:</strong> ${cause}</p>
+            <p class="text-sm"><strong>Durée:</strong> ${downtimeDuration} minutes</p>
+          </div>
+          
+          <div class="bg-blue-50 border border-blue-300 p-3 rounded-lg">
+            <p class="font-semibold text-blue-800 mb-2">🔧 Ce que VOUS pouvez faire:</p>
+            <ol class="list-decimal ml-6 text-blue-700 text-sm space-y-1">
+              <li>Appuyez sur ARRÊT D'URGENCE si danger</li>
+              <li>Regardez visuellement le problème</li>
+              <li>Vérifiez que rien n'est débranché</li>
+              <li>Appelez MAINTENANCE: <strong>Poste 2345</strong></li>
+            </ol>
+          </div>
+        </div>
+      `;
     }
   }
   
-  // 🎯 Générer recommandations contextuelles COMPLÈTES pour TOUS les cas
+  // 🌐 v2.6.10: RECHERCHE WEB OBLIGATOIRE - PAS DE SOLUTIONS GÉNÉRIQUES
+  // Cette fonction retourne un message temporaire pendant que la recherche web s'effectue
   generateContextualRecommendations(equipment, cause, duration) {
-    console.log('🎯 Génération recommandations contextuelles COMPLÈTES');
+    console.log('🌐 [v2.6.10] RECHERCHE WEB OBLIGATOIRE - Pas de solutions génériques');
     console.log(`   Equipment: ${equipment}, Cause: ${cause}, Duration: ${duration}min`);
     
-    let recommendations = `
-      <div class="bg-purple-50 border border-purple-200 p-4 rounded-lg mb-4">
-        <h4 class="font-bold text-purple-800 mb-3 flex items-center gap-2">
-          <i class="fas fa-lightbulb"></i>
-          💡 Analyse IA Expert - Solutions Détaillées
-        </h4>
-        <div class="space-y-4">
-    `;
-    
-    // 🔍 SECTION 1: DIAGNOSTIC INITIAL (TOUJOURS AFFICHÉ)
-    recommendations += `
-      <div class="bg-white border border-purple-300 p-3 rounded-lg">
-        <p class="font-semibold text-purple-800 mb-2 flex items-center gap-2">
-          <i class="fas fa-search"></i> 1️⃣ Diagnostic Initial
-        </p>
-        <div class="text-sm text-purple-700 space-y-1">
-          <p><strong>Équipement concerné:</strong> ${equipment}</p>
-          <p><strong>Problème identifié:</strong> ${cause}</p>
-          <p><strong>Durée de l'arrêt:</strong> ${duration} minutes</p>
-          <p><strong>Impact production:</strong> ~${Math.round(duration * 40)} unités perdues</p>
-          <p><strong>Niveau d'urgence:</strong> <span class="font-bold ${duration > 30 ? 'text-red-600' : duration > 15 ? 'text-orange-600' : 'text-green-600'}">${duration > 30 ? '🔴 ÉLEVÉ' : duration > 15 ? '🟠 MOYEN' : '🟢 FAIBLE'}</span></p>
-        </div>
-      </div>
-    `;
-    
-    // 🔧 SECTION 2: ACTIONS IMMÉDIATES (TOUJOURS AFFICHÉ)
-    recommendations += `
-      <div class="bg-blue-50 border border-blue-300 p-3 rounded-lg">
+    // Retourner un message d'attente - la vraie recherche se fait dans searchWebSolution()
+    return `
+      <div class="bg-blue-50 border border-blue-300 p-4 rounded-lg">
         <p class="font-semibold text-blue-800 mb-2 flex items-center gap-2">
-          <i class="fas fa-tools"></i> 2️⃣ Actions Immédiates Recommandées
+          <i class="fas fa-globe"></i> 🌐 Recherche de Solutions Spécialisées en Cours...
         </p>
-        <ol class="list-decimal ml-6 text-blue-700 text-sm space-y-1">
-          <li><strong>SÉCURITÉ:</strong> Vérifier absence de danger - Appuyer sur arrêt d'urgence si nécessaire</li>
-          <li><strong>ISOLATION:</strong> Couper alimentation électrique/pneumatique avant intervention</li>
-          <li><strong>INSPECTION VISUELLE:</strong> Observer l'équipement pour signes évidents (fuite, casse, blocage)</li>
-          <li><strong>VÉRIFICATION BASIQUE:</strong> Contrôler connexions, capteurs, niveau de produit</li>
-          <li><strong>DOCUMENTATION:</strong> Noter observations, photos si possible</li>
-        </ol>
-      </div>
-    `;
-    
-    // 🎯 SECTION 3: SOLUTIONS SPÉCIFIQUES (SELON MOTS-CLÉS)
-    const causeLower = cause.toLowerCase();
-    let specificSolutionsFound = false;
-    
-    recommendations += `
-      <div class="bg-green-50 border border-green-300 p-3 rounded-lg">
-        <p class="font-semibold text-green-800 mb-2 flex items-center gap-2">
-          <i class="fas fa-wrench"></i> 3️⃣ Solutions Techniques Spécifiques
-        </p>
-        <div class="text-sm text-green-700 space-y-2">
-    `;
-    
-    // Détection intelligente de TOUS les types de problèmes
-    const problemsDetected = [];
-    
-    // Capteurs et électronique
-    if (causeLower.includes('capteur') || causeLower.includes('sonde') || causeLower.includes('détecteur')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('capteur');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">📡 Problème de capteur/sonde:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Nettoyer la zone de détection du capteur (poussière, produit)</li>
-            <li>Vérifier le câblage et les connexions électriques</li>
-            <li>Contrôler l'alimentation électrique du capteur (24V généralement)</li>
-            <li>Tester avec un multimètre si capteur défaillant</li>
-            <li>Vérifier position/alignement du capteur</li>
-            <li>Remplacer le capteur si défectueux (avoir pièce de rechange)</li>
-            <li>Recalibrer après remplacement</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Trémie et alimentation
-    if (causeLower.includes('trémie') || causeLower.includes('silo') || causeLower.includes('réservoir')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('trémie');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">🗄️ Problème de trémie/réservoir:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Vérifier le niveau de produit dans la trémie</li>
-            <li>Contrôler l'écoulement (pas de voûte, pas de blocage)</li>
-            <li>Inspecter les vibromasseurs si présents</li>
-            <li>Nettoyer les parois internes si accumulation</li>
-            <li>Vérifier les vannes et clapets de vidange</li>
-            <li>Contrôler le système de dosage en sortie</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Blocages et obstructions
-    if (causeLower.includes('bloqué') || causeLower.includes('figé') || causeLower.includes('coincé') || causeLower.includes('obstru')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('blocage');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">🔧 Problème de blocage/obstruction:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Localiser précisément le point de blocage</li>
-            <li>Chauffer le produit si figé par température</li>
-            <li>Démonter et nettoyer conduits/buses/filtres</li>
-            <li>Vérifier viscosité et température du produit</li>
-            <li>Contrôler pression d'alimentation</li>
-            <li>Inspecter tamis et crépines</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Pompes et systèmes hydrauliques
-    if (causeLower.includes('pompe') || causeLower.includes('aspiration') || causeLower.includes('pression')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('pompe');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">⚙️ Problème de pompe/aspiration:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Vérifier l'amorçage de la pompe</li>
-            <li>Contrôler usure des joints et membranes</li>
-            <li>Vérifier étanchéité du circuit (fuites d'air)</li>
-            <li>Inspecter clapets anti-retour</li>
-            <li>Contrôler niveau dans réservoir source</li>
-            <li>Vérifier lubrification des pièces mobiles</li>
-            <li>Tester alimentation électrique/pneumatique</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Moteurs et mécanismes
-    if (causeLower.includes('moteur') || causeLower.includes('entraînement') || causeLower.includes('courroie') || causeLower.includes('chaîne')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('moteur');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">🔌 Problème moteur/entraînement:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Vérifier alimentation électrique du moteur</li>
-            <li>Contrôler protection thermique/fusibles</li>
-            <li>Inspecter tension des courroies/chaînes</li>
-            <li>Vérifier alignement des poulies</li>
-            <li>Contrôler lubrification roulements</li>
-            <li>Écouter bruits anormaux</li>
-            <li>Mesurer consommation électrique</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Fuites et étanchéité
-    if (causeLower.includes('fuite') || causeLower.includes('goutte') || causeLower.includes('coulée')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('fuite');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">💧 Problème de fuite:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Localiser précisément la source de fuite</li>
-            <li>Resserrer raccords et colliers</li>
-            <li>Remplacer joints défectueux</li>
-            <li>Vérifier usure des garnitures mécaniques</li>
-            <li>Contrôler état des tuyaux flexibles</li>
-            <li>Nettoyer zone autour de la fuite</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Problèmes électriques
-    if (causeLower.includes('électrique') || causeLower.includes('court-circuit') || causeLower.includes('disjoncteur') || causeLower.includes('fusible')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('électrique');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">⚡ Problème électrique:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Vérifier état des fusibles et disjoncteurs</li>
-            <li>Contrôler connexions électriques (serrage, oxydation)</li>
-            <li>Mesurer tensions et continuité avec multimètre</li>
-            <li>Inspecter câbles pour coupures/écrasements</li>
-            <li>Vérifier armoire électrique pour alarmes</li>
-            <li>Contrôler mise à la terre</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Défaillances pneumatiques
-    if (causeLower.includes('pneumatique') || causeLower.includes('air comprimé') || causeLower.includes('vérin') || causeLower.includes('valve')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('pneumatique');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">💨 Problème pneumatique:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Vérifier pression du réseau d'air (6-8 bars généralement)</li>
-            <li>Contrôler FRL (filtre, régulateur, lubrificateur)</li>
-            <li>Purger l'eau du système</li>
-            <li>Inspecter vérins pour fuites</li>
-            <li>Tester électrovannes (bobines, joints)</li>
-            <li>Vérifier flexibles pneumatiques</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Qualité produit
-    if (causeLower.includes('qualité') || causeLower.includes('défaut') || causeLower.includes('non-conforme') || causeLower.includes('rebut')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('qualité');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">🔍 Problème qualité produit:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Identifier précisément le défaut constaté</li>
-            <li>Vérifier conformité matières premières (lot, DLC)</li>
-            <li>Contrôler paramètres de fabrication (température, vitesse, pression)</li>
-            <li>Inspecter propreté des équipements</li>
-            <li>Vérifier traçabilité et dossier de lot</li>
-            <li>Isoler produits non-conformes</li>
-            <li>Informer service Qualité immédiatement</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // Nettoyage et maintenance
-    if (causeLower.includes('nettoyage') || causeLower.includes('encrassé') || causeLower.includes('sale') || causeLower.includes('maintenance')) {
-      specificSolutionsFound = true;
-      problemsDetected.push('nettoyage');
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">🧹 Nettoyage/Maintenance:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li>Suivre procédure de nettoyage validée (SOP)</li>
-            <li>Utiliser produits adaptés et homologués</li>
-            <li>Respecter temps de contact et rinçage</li>
-            <li>Démonter pièces si nécessaire</li>
-            <li>Vérifier propreté après nettoyage</li>
-            <li>Documenter dans registre de nettoyage</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // ⚠️ SI AUCUN MOT-CLÉ DÉTECTÉ: Solutions génériques COMPLÈTES
-    if (!specificSolutionsFound) {
-      recommendations += `
-        <div class="mb-3">
-          <p class="font-semibold text-green-800">🔧 Solutions Générales de Dépannage:</p>
-          <ul class="list-disc ml-6 mt-1 space-y-0.5">
-            <li><strong>Vérifications électriques:</strong> Fusibles, disjoncteurs, connexions, continuité</li>
-            <li><strong>Vérifications mécaniques:</strong> Pièces mobiles, usure, lubrification, alignement</li>
-            <li><strong>Vérifications hydrauliques/pneumatiques:</strong> Pressions, fuites, filtres</li>
-            <li><strong>Vérifications capteurs:</strong> Propreté, position, câblage, fonctionnement</li>
-            <li><strong>Paramètres machine:</strong> Vitesse, température, pression selon cahier de réglages</li>
-            <li><strong>Matière première:</strong> Qualité, conformité, conditions de stockage</li>
-            <li><strong>Propreté:</strong> Nettoyer zone de travail et équipement si nécessaire</li>
-            <li><strong>Documentation:</strong> Consulter manuel technique du fabricant</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    recommendations += `
+        <div class="text-sm text-blue-700">
+          <p class="animate-pulse">🔍 L'IA recherche des solutions RÉELLES et détaillées sur Internet pour votre problème spécifique...</p>
+          <p class="mt-2 text-xs text-blue-600">Équipement: ${equipment} | Cause: ${cause}</p>
         </div>
       </div>
     `;
-    
-    // 📋 SECTION 4: PROCÉDURES DE SÉCURITÉ (TOUJOURS AFFICHÉ)
-    recommendations += `
-      <div class="bg-orange-50 border border-orange-300 p-3 rounded-lg">
-        <p class="font-semibold text-orange-800 mb-2 flex items-center gap-2">
-          <i class="fas fa-shield-alt"></i> 4️⃣ Consignes de Sécurité BPF/GMP
-        </p>
-        <ul class="list-disc ml-6 text-orange-700 text-sm space-y-1">
-          <li><strong>Hygiène:</strong> Lavage des mains, tenue propre, gants si nécessaire</li>
-          <li><strong>Contamination:</strong> Éviter contact direct produit/peau</li>
-          <li><strong>Traçabilité:</strong> Noter toute intervention dans le dossier de lot</li>
-          <li><strong>Validation:</strong> Contrôle qualité après redémarrage si arrêt > 15min</li>
-          <li><strong>Documentation:</strong> Enregistrer incident dans registre maintenance</li>
-        </ul>
-      </div>
-    `;
-    
-    // ⏱️ SECTION 5: SELON DURÉE (CONDITIONNEL)
-    if (duration > 30) {
-      recommendations += `
-        <div class="bg-red-50 border border-red-300 p-3 rounded-lg">
-          <p class="font-semibold text-red-800 mb-2 flex items-center gap-2">
-            <i class="fas fa-exclamation-triangle"></i> ⚠️ Arrêt Prolongé (${duration}min) - Actions Supplémentaires
-          </p>
-          <ul class="list-disc ml-6 text-red-700 text-sm space-y-1">
-            <li><strong>Documentation renforcée:</strong> Rapport d'incident détaillé obligatoire</li>
-            <li><strong>Analyse approfondie:</strong> Investigation cause racine nécessaire</li>
-            <li><strong>Contrôle qualité:</strong> Vérification produit en cours avant/après arrêt</li>
-            <li><strong>Maintenance préventive:</strong> Planifier intervention complète</li>
-            <li><strong>Pièces de rechange:</strong> Vérifier stock et commander si nécessaire</li>
-            <li><strong>Formation:</strong> Briefing équipe pour éviter récurrence</li>
-          </ul>
-        </div>
-      `;
-    } else if (duration > 15) {
-      recommendations += `
-        <div class="bg-yellow-50 border border-yellow-300 p-3 rounded-lg">
-          <p class="font-semibold text-yellow-800 mb-2 flex items-center gap-2">
-            <i class="fas fa-clock"></i> Arrêt Modéré (${duration}min) - Points de Vigilance
-          </p>
-          <ul class="list-disc ml-6 text-yellow-700 text-sm space-y-1">
-            <li>Noter observations dans registre de production</li>
-            <li>Vérifier qualité produit après redémarrage</li>
-            <li>Surveiller si problème se reproduit</li>
-          </ul>
-        </div>
-      `;
-    }
-    
-    // 📞 SECTION 6: CONTACTS D'URGENCE (TOUJOURS AFFICHÉ)
-    recommendations += `
-        </div>
-        
-        <div class="mt-4 p-3 bg-indigo-50 border border-indigo-300 rounded-lg">
-          <p class="font-bold text-indigo-800 mb-2 flex items-center gap-2">
-            <i class="fas fa-phone-alt"></i> 📞 Contacts et Assistance
-          </p>
-          <div class="grid grid-cols-3 gap-2 text-sm">
-            <div class="bg-white p-2 rounded border border-indigo-200">
-              <p class="font-semibold text-indigo-900">🔧 MAINTENANCE</p>
-              <p class="text-indigo-700">Poste 2345</p>
-            </div>
-            <div class="bg-white p-2 rounded border border-indigo-200">
-              <p class="font-semibold text-indigo-900">🔍 QUALITÉ</p>
-              <p class="text-indigo-700">Poste 1234</p>
-            </div>
-            <div class="bg-white p-2 rounded border border-indigo-200">
-              <p class="font-semibold text-indigo-900">🚨 URGENCE</p>
-              <p class="text-indigo-700">Poste 9999</p>
-            </div>
-          </div>
-          <p class="text-xs text-indigo-600 mt-2">
-            💡 <strong>Astuce:</strong> Prendre photos avant/après intervention pour documentation
-          </p>
-        </div>
-      </div>
-    `;
-    
-    console.log(`✅ Recommandations générées - Problèmes détectés: ${problemsDetected.length > 0 ? problemsDetected.join(', ') : 'générique'}`);
-    
-    return recommendations;
   }
 
   // Méthode publique pour ouvrir le chat avec contexte d'arrêt
@@ -1819,32 +1595,31 @@ export class CosmeticAIChat {
       return; // Ne pas utiliser l'ancien système
     }
     
-    // 🌐 v2.6.7: RECHERCHE WEB INTELLIGENTE - Solution RÉELLE depuis Internet
-    console.log('🌐 Solution enrichie non trouvée - lancement recherche web intelligente');
-    console.log('🔍 Recherche pour:', `${category} ${cause}`);
+    // 🌐 v2.6.10: RECHERCHE WEB OBLIGATOIRE - PAS DE SOLUTIONS GÉNÉRIQUES
+    console.log('🌐 [v2.6.10] Solution enrichie non trouvée - lancement recherche web OBLIGATOIRE');
+    console.log('🔍 Recherche SPÉCIALISÉE pour:', `${category} ${cause}`);
     
     this.showTypingIndicator();
     
-    // 🚀 RECHERCHE WEB ASYNCHRONE
+    // 🚀 RECHERCHE WEB ASYNCHRONE OBLIGATOIRE
     this.searchWebSolution(category, cause, downtime)
       .then(webSolution => {
         this.removeTypingIndicator();
         
-        // Construire réponse avec résultats web
-        let response = `<div class="enriched-ai-response">`;
-        response += `<div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">`;
+        // Construire réponse avec résultats web SPÉCIALISÉS
+        let response = `<div class="specialized-web-solution">`;
+        response += `<div class="bg-gradient-to-r from-blue-50 to-purple-50 border-l-4 border-blue-500 p-4 mb-4">`;
         response += `<h3 class="text-lg font-bold text-blue-800 mb-2 flex items-center gap-2">`;
-        response += `<i class="fas fa-globe"></i> Solution Expert - Recherche Web Intelligente`;
+        response += `<i class="fas fa-globe"></i> 🌐 Solution Technique Spécialisée (Recherche Internet)`;
         response += `</h3>`;
         response += `<div class="text-sm text-blue-700">`;
-        response += `<p><strong>Équipement:</strong> ${category}</p>`;
-        response += `<p><strong>Cause:</strong> ${cause}</p>`;
-        response += `<p><strong>Durée arrêt:</strong> ${downtime} minutes</p>`;
-        response += `<p><strong>Impact estimé:</strong> ~${Math.round(downtime * 40)} unités perdues</p>`;
-        response += `<p class="mt-2 text-blue-600"><em>🌐 Solution trouvée via recherche web spécialisée</em></p>`;
+        response += `<p class="font-semibold text-blue-900">L'IA a trouvé des solutions RÉELLES sur Internet pour votre problème spécifique :</p>`;
+        response += `<p class="mt-2"><strong>📍 Équipement:</strong> ${category}</p>`;
+        response += `<p><strong>🔍 Cause:</strong> ${cause}</p>`;
+        response += `<p><strong>⏱️ Durée arrêt:</strong> ${downtime} minutes</p>`;
         response += `</div></div>`;
         
-        // Afficher la solution web
+        // Afficher la solution web spécialisée
         response += webSolution;
         response += `</div>`;
         
@@ -1854,19 +1629,26 @@ export class CosmeticAIChat {
         this.removeTypingIndicator();
         console.error('❌ Erreur recherche web:', error);
         
-        // Fallback en cas d'erreur
-        let response = `<div class="enriched-ai-response">`;
+        // Fallback basique si recherche échoue
+        let response = `<div class="fallback-solution">`;
         response += `<div class="bg-red-50 border border-red-300 p-4 rounded-lg">`;
-        response += `<p class="text-red-800 font-semibold">⚠️ Erreur lors de la recherche web.</p>`;
-        response += `<p class="text-red-700 mt-2">Actions immédiates recommandées:</p>`;
-        response += `<ol class="list-decimal ml-6 mt-2 text-red-700">`;
-        response += `<li>Appuyer sur ARRÊT D'URGENCE si danger</li>`;
-        response += `<li>Vérifier alimentation électrique/pneumatique</li>`;
-        response += `<li>Inspecter visuellement équipement: ${category}</li>`;
-        response += `<li>Appeler MAINTENANCE: Poste 2345</li>`;
-        response += `<li>Consulter documentation technique du fabricant</li>`;
+        response += `<h4 class="text-red-800 font-bold mb-2">⚠️ Erreur Recherche Web</h4>`;
+        response += `<p class="text-red-700 mb-3">Impossible de chercher des solutions sur Internet actuellement.</p>`;
+        response += `<div class="bg-white border border-red-200 p-3 rounded-lg mb-3">`;
+        response += `<p class="font-semibold text-red-800 mb-2">📋 Votre Problème:</p>`;
+        response += `<p class="text-sm"><strong>Équipement:</strong> ${category}</p>`;
+        response += `<p class="text-sm"><strong>Cause:</strong> ${cause}</p>`;
+        response += `<p class="text-sm"><strong>Durée:</strong> ${downtime} minutes</p>`;
+        response += `</div>`;
+        response += `<div class="bg-blue-50 border border-blue-300 p-3 rounded-lg">`;
+        response += `<p class="font-semibold text-blue-800 mb-2">🔧 Actions Immédiates:</p>`;
+        response += `<ol class="list-decimal ml-6 text-blue-700 text-sm space-y-1">`;
+        response += `<li>Regardez le problème visuellement</li>`;
+        response += `<li>Vérifiez que rien n'est débranché</li>`;
+        response += `<li>Appelez <strong>MAINTENANCE: Poste 2345</strong></li>`;
+        response += `<li>Consultez la documentation technique du fabricant</li>`;
         response += `</ol>`;
-        response += `<p class="text-xs text-red-600 mt-3">Cause spécifique: ${cause}</p>`;
+        response += `</div>`;
         response += `</div></div>`;
         
         this.addAIMessage(response);
