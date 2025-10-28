@@ -5108,33 +5108,22 @@
    Indicateurs visuels de synchronisation
    ======================================== */
 
-/* Indicateur de synchronisation en attente */
-.sync-pending {
-  background-color: #fef3c7 !important; /* Jaune léger */
-  border-left: 3px solid #f59e0b; /* Orange */
-  position: relative;
-}
-
-.sync-pending::after {
-  content: '⏳';
-  position: absolute;
-  right: 5px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 14px;
-  opacity: 0.6;
-  animation: sync-pulse 2s infinite;
-}
-
-/* Animation de pulsation pour la synchronisation */
-@keyframes sync-pulse {
-  0%, 100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-}
+/* ================================================================= */
+/* 🗑️ v2.6.36.7: SUPPRESSION ANCIEN INDICATEUR SYNC-PENDING */
+/* ================================================================= */
+/*
+ * L'ancien indicateur .sync-pending créait un layout shift:
+ * - ::after avec position: absolute mal contenu
+ * - Sablier ⏳ apparaissait en haut à droite de la page
+ * - Background jaune causait "bande rouge" (déjà corrigé en v2.6.36.4)
+ * 
+ * Supprimé au profit de la règle minimaliste ligne 5348:
+ * tr.sync-pending { background: transparent !important; }
+ * 
+ * Le feedback visuel est assuré par:
+ * - .save-status (spinner dans la cellule Actions)
+ * - Bordure gauche colorée (performance-indicator.js)
+ */
 
 /* Indicateur de synchronisation réussie */
 .sync-success {
