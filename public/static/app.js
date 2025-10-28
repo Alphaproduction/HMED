@@ -626,7 +626,7 @@ class ProductionDashboard {
   }
   
   animateGauge(type, value) {
-    console.log(`🎯 Animation jauge ${type}: ${value}%`);
+    console.log(`🎯 [v2.6.13] Animation jauge ${type}: ${value}%`);
     
     const progressCircle = document.querySelector(`.${type}-progress`);
     const needle = document.querySelector(`.${type}-needle`);
@@ -634,18 +634,28 @@ class ProductionDashboard {
     if (progressCircle) {
       const circumference = 314; // 2 * π * 50
       const offset = circumference - (value / 100 * circumference);
-      progressCircle.style.strokeDashoffset = offset;
+      
+      // 🔥 v2.6.13 FIX: Forcer les styles inline pour garantir l'animation
+      progressCircle.setAttribute('stroke-dasharray', '314');
+      progressCircle.setAttribute('stroke-dashoffset', String(offset));
+      progressCircle.style.strokeDasharray = '314';
+      progressCircle.style.strokeDashoffset = String(offset);
       progressCircle.style.transition = 'stroke-dashoffset 1.5s ease-out';
-      console.log(`✅ Cercle ${type} animé: offset=${offset}`);
+      
+      console.log(`✅ [v2.6.13] Cercle ${type} animé: offset=${offset.toFixed(1)}, value=${value}%`);
     } else {
       console.warn(`⚠️ Élément .${type}-progress non trouvé`);
     }
     
     if (needle) {
       const rotation = -90 + (value / 100 * 180); // De -90° à +90°
+      
+      // 🔥 v2.6.13 FIX: Forcer transform avec transformOrigin
       needle.style.transform = `rotate(${rotation}deg)`;
+      needle.style.transformOrigin = '64px 64px';
       needle.style.transition = 'transform 1.5s ease-out';
-      console.log(`✅ Aiguille ${type} animée: rotation=${rotation}deg`);
+      
+      console.log(`✅ [v2.6.13] Aiguille ${type} animée: rotation=${rotation.toFixed(1)}deg, value=${value}%`);
     } else {
       console.warn(`⚠️ Élément .${type}-needle non trouvé`);
     }
