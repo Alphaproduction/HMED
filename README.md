@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.6.10-blue)
+![Version](https://img.shields.io/badge/version-2.6.11-blue)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -66,6 +66,43 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (28 Octobre 2025)
+
+#### 🌐 v2.6.11 - RECHERCHE WEB ÉLARGIE (3 REQUÊTES PARALLÈLES) 🔍
+
+**DEMANDE UTILISATEUR** : "elargir le pouvoir de recherche sur internet car l ia est incapable de fournir des reponses"
+
+**PROBLÈME v2.6.10** :
+- ❌ L'API DuckDuckGo Instant Answer retourne souvent des résultats vides
+- ❌ Une seule recherche ne trouve pas assez d'informations techniques
+- ❌ L'IA affiche "Aucune solution spécifique trouvée" trop souvent
+
+**SOLUTION v2.6.11** :
+1. ✅ **3 RECHERCHES PARALLÈLES** : Lancement simultané de 3 requêtes avec formulations différentes
+2. ✅ **AGRÉGATION RÉSULTATS** : Combinaison de tous les résultats (abstracts + topics)
+3. ✅ **DÉDUPLICATION** : Suppression automatique des doublons par texte
+4. ✅ **15 RÉSULTATS MAX** : Affichage jusqu'à 15 solutions au lieu de 8
+5. ✅ **COMPTEUR SOURCES** : Affiche le nombre de sources Internet consultées
+
+**STRATÉGIE RECHERCHE** :
+```javascript
+// 3 formulations différentes pour maximiser résultats
+const searches = [
+  `${equipment} ${cause} dépannage maintenance solution`,
+  `${cause} problème ${equipment} réparer comment faire`,
+  `maintenance industrielle ${equipment} panne ${cause} résolution`
+];
+```
+
+**RÉSULTAT** :
+- ✅ 3x plus de sources consultées (3 au lieu de 1)
+- ✅ Jusqu'à 15 solutions affichées (vs 8 avant)
+- ✅ Meilleure couverture des problèmes techniques
+- ✅ Transparence avec compteur de sources Internet
+
+**Fichiers modifiés** : `public/static/modules/cosmetic-ai-chat.js`  
+**Commit** : `e145396` | **Date** : 2025-10-28
+
+---
 
 #### 🌐 v2.6.10 - RECHERCHE WEB OBLIGATOIRE + SOLUTIONS NIVEAU 1 ⚡
 
