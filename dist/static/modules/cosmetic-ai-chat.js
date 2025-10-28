@@ -1290,32 +1290,75 @@ export class CosmeticAIChat {
     };
   }
 
-  // 🌐 v2.6.10: RECHERCHE WEB INTELLIGENTE OBLIGATOIRE - SOLUTIONS SPÉCIALISÉES
+  // 🌐 v2.6.11: RECHERCHE WEB ÉLARGIE - MULTIPLES REQUÊTES SPÉCIALISÉES
   async searchWebSolution(equipment, cause, downtimeDuration) {
-    console.log('🌐 [v2.6.10 - searchWebSolution] Démarrage recherche web SPÉCIALISÉE');
+    console.log('🌐 [v2.6.11 - searchWebSolution] Démarrage recherche web ÉLARGIE');
     console.log(`   Equipment: ${equipment}`);
     console.log(`   Cause: ${cause}`);
     console.log(`   Duration: ${downtimeDuration}min`);
     
     try {
-      // 🎯 Construire une requête TRÈS SPÉCIFIQUE pour trouver des solutions techniques détaillées
-      const searchQuery = `dépannage maintenance ${equipment} ${cause} industrie cosmétique solution technique`;
-      console.log(`🔍 Requête de recherche SPÉCIALISÉE: "${searchQuery}"`);
+      // 🎯 STRATÉGIE: Faire 3 recherches différentes pour maximiser les résultats
+      const searches = [
+        `${equipment} ${cause} dépannage maintenance solution`,
+        `${cause} problème ${equipment} réparer comment faire`,
+        `maintenance industrielle ${equipment} panne ${cause} résolution`
+      ];
       
-      // Utiliser DuckDuckGo Instant Answer API
-      const apiUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1&skip_disambig=1`;
+      console.log(`🔍 Lancement de ${searches.length} recherches parallèles...`);
       
-      console.log('🌐 Appel API DuckDuckGo pour recherche spécialisée...');
-      const response = await fetch(apiUrl);
+      // Faire les 3 recherches en parallèle
+      const searchPromises = searches.map(async (query, index) => {
+        console.log(`   📡 Recherche ${index + 1}: "${query}"`);
+        const apiUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+        const response = await fetch(apiUrl);
+        
+        if (!response.ok) {
+          console.warn(`   ⚠️ Recherche ${index + 1} échouée: ${response.status}`);
+          return null;
+        }
+        
+        const data = await response.json();
+        console.log(`   ✅ Recherche ${index + 1} terminée:`, {
+          Abstract: data.Abstract?.substring(0, 100),
+          Topics: data.RelatedTopics?.length || 0
+        });
+        
+        return data;
+      });
       
-      if (!response.ok) {
-        throw new Error(`Erreur API: ${response.status}`);
+      // Attendre toutes les recherches
+      const allResults = await Promise.all(searchPromises);
+      const validResults = allResults.filter(r => r !== null);
+      
+      console.log(`✅ ${validResults.length}/${searches.length} recherches réussies`);
+      
+      // 🏗️ AGRÉGATION: Combiner tous les résultats
+      let allAbstracts = [];
+      let allTopics = [];
+      
+      for (const data of validResults) {
+        if (data.Abstract && data.Abstract.length > 20) {
+          allAbstracts.push(data.Abstract);
+        }
+        if (data.RelatedTopics && data.RelatedTopics.length > 0) {
+          allTopics.push(...data.RelatedTopics.filter(t => t.Text));
+        }
       }
       
-      const data = await response.json();
-      console.log('✅ Réponse API reçue:', data);
+      // Dédupliquer les topics par texte
+      const uniqueTopics = [];
+      const seenTexts = new Set();
+      for (const topic of allTopics) {
+        if (topic.Text && !seenTexts.has(topic.Text)) {
+          seenTexts.add(topic.Text);
+          uniqueTopics.push(topic);
+        }
+      }
       
-      // 🏗️ CONSTRUIRE SOLUTION DÉTAILLÉE À PARTIR DES RÉSULTATS WEB
+      console.log(`📊 Résultats agrégés: ${allAbstracts.length} résumés, ${uniqueTopics.length} solutions uniques`);
+      
+      // 🏗️ CONSTRUIRE SOLUTION DÉTAILLÉE
       let solution = `<div class="web-solution-specialized">`;
       
       // 🔍 SECTION 1: DIAGNOSTIC INITIAL
@@ -1335,59 +1378,56 @@ export class CosmeticAIChat {
       `;
       
       // 🧠 SECTION 2: SOLUTIONS TECHNIQUES TROUVÉES SUR INTERNET
-      let hasSolutions = false;
+      const hasSolutions = allAbstracts.length > 0 || uniqueTopics.length > 0;
       
       solution += `
         <div class="bg-green-50 border border-green-300 p-4 rounded-lg mb-4">
           <h4 class="font-bold text-green-800 mb-3 flex items-center gap-2">
-            <i class="fas fa-lightbulb"></i> 2️⃣ Solutions Techniques Spécialisées (Recherche Internet)
+            <i class="fas fa-lightbulb"></i> 2️⃣ Solutions Techniques Spécialisées (${validResults.length} sources Internet)
           </h4>
       `;
       
-      // Si résumé technique disponible
-      if (data.Abstract && data.Abstract.length > 20) {
-        hasSolutions = true;
-        solution += `
-          <div class="bg-white border border-green-200 p-3 rounded-lg mb-3">
-            <p class="font-semibold text-green-800 mb-2">📚 Information Technique:</p>
-            <p class="text-green-700 text-sm">${data.Abstract}</p>
-          </div>
-        `;
-      }
-      
-      // Topics reliés avec solutions détaillées
-      if (data.RelatedTopics && data.RelatedTopics.length > 0) {
-        hasSolutions = true;
-        const relevantTopics = data.RelatedTopics.slice(0, 8).filter(topic => topic.Text);
-        
-        if (relevantTopics.length > 0) {
+      // Afficher TOUS les résumés trouvés
+      if (allAbstracts.length > 0) {
+        solution += `<div class="space-y-2 mb-3">`;
+        for (let i = 0; i < allAbstracts.length; i++) {
           solution += `
-            <div class="text-sm text-green-700">
-              <p class="font-semibold mb-2">🔧 Solutions et Recommandations:</p>
-              <ul class="space-y-2">
-          `;
-          
-          for (const topic of relevantTopics) {
-            if (topic.Text) {
-              solution += `
-                <li class="flex items-start gap-2 bg-white p-2 rounded border border-green-200">
-                  <i class="fas fa-check-circle text-green-600 mt-1 flex-shrink-0"></i>
-                  <div class="flex-1">
-                    <p class="text-green-800">${topic.Text}</p>
-                    ${topic.FirstURL ? `<a href="${topic.FirstURL}" target="_blank" class="text-xs text-green-600 hover:underline flex items-center gap-1 mt-1">
-                      <i class="fas fa-external-link-alt"></i> Source et détails complets
-                    </a>` : ''}
-                  </div>
-                </li>
-              `;
-            }
-          }
-          
-          solution += `
-              </ul>
+            <div class="bg-white border border-green-200 p-3 rounded-lg">
+              <p class="font-semibold text-green-800 mb-2">📚 Information ${i + 1}:</p>
+              <p class="text-green-700 text-sm">${allAbstracts[i]}</p>
             </div>
           `;
         }
+        solution += `</div>`;
+      }
+      
+      // Afficher TOUS les topics uniques (max 15)
+      if (uniqueTopics.length > 0) {
+        const displayTopics = uniqueTopics.slice(0, 15);
+        solution += `
+          <div class="text-sm text-green-700">
+            <p class="font-semibold mb-2">🔧 Solutions et Recommandations (${displayTopics.length} résultats):</p>
+            <ul class="space-y-2">
+        `;
+        
+        for (const topic of displayTopics) {
+          solution += `
+            <li class="flex items-start gap-2 bg-white p-2 rounded border border-green-200">
+              <i class="fas fa-check-circle text-green-600 mt-1 flex-shrink-0"></i>
+              <div class="flex-1">
+                <p class="text-green-800">${topic.Text}</p>
+                ${topic.FirstURL ? `<a href="${topic.FirstURL}" target="_blank" class="text-xs text-green-600 hover:underline flex items-center gap-1 mt-1">
+                  <i class="fas fa-external-link-alt"></i> Source et détails complets
+                </a>` : ''}
+              </div>
+            </li>
+          `;
+        }
+        
+        solution += `
+            </ul>
+          </div>
+        `;
       }
       
       // Si aucune solution trouvée
