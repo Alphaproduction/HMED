@@ -12941,6 +12941,42 @@ if (window.queueManager) {
     dashboard.scheduleChartUpdate('save_success', 'normal');
     
     console.log(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
+    
+    // 📚 v2.6.36.11: HISTORIQUE - Capture automatique du rapport AIC
+    // Déclenché immédiatement après la validation réussie d'une ligne
+    if (window.historyManager && row) {
+      // Extraire les métadonnées de la ligne validée
+      const hour = row.getAttribute('data-hour');
+      const team = row.getAttribute('data-team');
+      const dateInput = document.getElementById('productionDate');
+      const date = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
+      
+      const metadata = {
+        id: data.id,
+        date: date,
+        hour: hour,
+        team: team,
+        produced: data.item?.produced || 0,
+        compliant: data.item?.compliant || 0,
+        fabrication_order: data.item?.fabrication_order || '',
+        batch_number: data.item?.batch_number || ''
+      };
+      
+      console.log(`📚 [Historique] Déclenchement capture automatique pour ${date} ${hour} Équipe ${team}`);
+      
+      // Capture asynchrone (non-bloquante)
+      setTimeout(() => {
+        window.historyManager.captureReport(metadata).then(report => {
+          if (report) {
+            console.log(`✅ [Historique] Rapport capturé et archivé: ${report.id}`);
+          } else {
+            console.warn(`⚠️ [Historique] Échec capture pour ${date} ${hour}`);
+          }
+        }).catch(error => {
+          console.error(`❌ [Historique] Erreur capture:`, error);
+        });
+      }, 500); // Petit délai pour laisser l'UI se mettre à jour
+    }
   });
   
   console.log('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');

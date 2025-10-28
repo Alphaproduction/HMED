@@ -296,7 +296,7 @@ app.get('/', (c) => {
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
                   <span>Actualiser Données</span>
@@ -310,6 +310,11 @@ app.get('/', (c) => {
                 <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-file-chart-line group-hover:scale-110 transition-transform"></i>
                   <span>Rapport AIC</span>
+                </button>
+                
+                <button id="historyBtn" class="group bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
+                  <span>Historique</span>
                 </button>
               </div>
             </div>
@@ -1262,6 +1267,59 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* 📚 Modal Historique des Rapports AIC */}
+        <div id="historyModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-6xl max-h-[90vh] flex flex-col">
+              <div class="p-6 border-b bg-gradient-to-r from-teal-500 to-cyan-600 text-white flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                  <h3 class="text-xl font-semibold flex items-center gap-2">
+                    <i class="fas fa-history"></i>
+                    Historique des Rapports AIC
+                  </h3>
+                  <span id="historyCount" class="bg-white/20 px-3 py-1 rounded-full text-sm font-medium">
+                    0 rapports
+                  </span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <button id="refreshHistoryBtn" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg flex items-center gap-2 text-sm transition-all">
+                    <i class="fas fa-sync"></i>
+                    Actualiser
+                  </button>
+                  <button id="clearHistoryBtn" class="bg-red-500/80 hover:bg-red-600 px-4 py-2 rounded-lg flex items-center gap-2 text-sm transition-all">
+                    <i class="fas fa-trash"></i>
+                    Tout effacer
+                  </button>
+                  <button id="closeHistoryModal" class="text-white hover:text-gray-200 p-1">
+                    <i class="fas fa-times text-xl"></i>
+                  </button>
+                </div>
+              </div>
+              
+              <div class="p-6 flex-1 overflow-y-auto bg-gradient-to-br from-slate-50 to-slate-100">
+                <div id="historyContent" class="space-y-4">
+                  {/* Le contenu sera généré dynamiquement */}
+                  <div class="text-center py-12 text-gray-500">
+                    <i class="fas fa-file-archive text-6xl mb-4 opacity-20"></i>
+                    <p class="text-lg font-medium">Aucun rapport archivé</p>
+                    <p class="text-sm mt-2">Les rapports seront automatiquement capturés lors de la validation des lignes horaires</p>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="p-4 border-t bg-gray-50">
+                <div class="flex items-center justify-between text-sm text-gray-600">
+                  <div class="flex items-center gap-4">
+                    <span><i class="fas fa-info-circle mr-1"></i> Stockage local (localStorage)</span>
+                    <span id="historyStorageSize">Taille: 0 KB</span>
+                  </div>
+                  <span class="text-xs">Limite: 100 rapports ou 50 MB</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
@@ -1275,6 +1333,10 @@ app.get('/', (c) => {
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
         {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
+        {/* 📚 v2.6.36.11: History Manager - Archivage automatique des rapports AIC */}
+        <script src={`/static/utils/history-manager.js?${cacheBuster}`}></script>
+        {/* 🎨 v2.6.36.11: History UI - Interface utilisateur pour l'historique */}
+        <script src={`/static/utils/history-ui.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
         <script>{`
