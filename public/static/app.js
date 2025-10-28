@@ -5127,24 +5127,30 @@ class ProductionDashboard {
           }
         });
         
-        console.log(`🚀 [saveRowData] Opération 'save' ajoutée à la queue: ID=${id}`);
+        console.log(`🚀 [v2.6.36.3 saveRowData] Opération 'save' ajoutée à la queue: ID=${id}`);
         
         // Marquer visuellement comme "en attente de sync"
         row.classList.add('sync-pending');
         this.showSaveIndicator(row, 'saving');
         
-        // 🚀 ACTUALISATION OPTIMISTE : Mise à jour UI immédiate
-        // (Les vraies données seront synchronisées en arrière-plan)
-        this.updateKPIsFromTable();
-        this.updateAllDashboardTools();
-        this.scheduleChartUpdate('save_queued', 'normal');
+        // 🔥 v2.6.36.3: CORRECTION ORDRE D'EXÉCUTION
+        // STRATÉGIE: Libérer le thread IMMÉDIATEMENT pour que la queue soit traitée
+        // Les calculs lourds sont déplacés APRÈS (asynchrone)
         
-        // Retirer l'indicateur "sync-pending" après 2 secondes
-        // (Le synchroniseur s'occupe de l'envoi réel)
+        // ✅ ÉTAPE 1: Attendre que la queue soit traitée (micro-tâche suivante)
         setTimeout(() => {
+          // La queue a maintenant eu le temps de traiter l'opération
           row.classList.remove('sync-pending');
           this.showSaveIndicator(row, 'saved');
-        }, 2000);
+          
+          // ✅ ÉTAPE 2: MAINTENANT on peut faire les calculs lourds
+          // (après que l'indicateur soit passé à "saved")
+          this.updateKPIsFromTable();
+          this.updateAllDashboardTools();
+          this.scheduleChartUpdate('save_queued', 'normal');
+          
+          if (CONFIG.DEBUG) console.log(`✅ [v2.6.36.3] Calculs UI terminés pour ID=${id}`);
+        }, 50); // 50ms suffisent pour que la queue traite l'opération
         
       } else {
         console.error('❌ [saveRowData] QueueManager non disponible!');
