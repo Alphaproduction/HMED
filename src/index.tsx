@@ -1001,8 +1001,8 @@ app.get('/', (c) => {
         </div>
 
         {/* Modal Ajout Cause - Sélection Catégorie Équipement */}
-        <div id="addCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60] pointer-events-none">
-          <div class="flex items-center justify-center min-h-screen p-4 pointer-events-none">
+        <div id="addCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60] flex items-center justify-center p-4 pointer-events-none">
+          <div class="pointer-events-none">
             <div class="bg-white rounded-lg w-full max-w-4xl max-h-[85vh] overflow-y-auto pointer-events-auto">
               <div class="p-4 border-b bg-gradient-to-r from-blue-500 to-indigo-500 text-white flex items-center justify-between sticky top-0 z-10">
                 <div>
