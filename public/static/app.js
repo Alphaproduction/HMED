@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-26 - MIGRATION MODULAIRE PROGRESSIVE (Phase 2)
-// VERSION: v2.1.0 - Architecture modulaire avec fonctions pures extraites
+// MISE À JOUR: 2025-10-28 - FIX CRITIQUE JUSTIFICATIONS RÉSIDUELLES
+// VERSION: v2.6.34 - Nettoyage Map justifications avant rechargement DB
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -3205,6 +3205,11 @@ class ProductionDashboard {
     try {
       console.log('📥 [v2.4.1] Chargement justifications depuis DB...');
       console.log(`🔍 [v2.4.1] Paramètres: Date=${this.currentDate}, Team=${this.currentTeam}`);
+      
+      // 🔥 v2.6.34: VIDER COMPLÈTEMENT la Map avant chargement pour éviter justifications résiduelles
+      console.log(`🗑️ [v2.6.34] Nettoyage Map: ${this.justifiedDowntimes.size} entrées résiduelles avant nettoyage`);
+      this.justifiedDowntimes.clear();
+      console.log(`✅ [v2.6.34] Map vidée, size=${this.justifiedDowntimes.size}`);
       
       // 🚨 FIX v2.4.1: Ne PAS filtrer par équipe si currentTeam='all'
       // Charger TOUTES les justifications et les filtrer côté client
@@ -7725,9 +7730,16 @@ class ProductionDashboard {
   // 🕒 NOUVELLE FONCTION: Affichage intelligent du temps d'arrêt avec clignotement
   getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced = null, isJustified = 0) {
     const downtimeKey = `${hour}_${team}`;
-    const isJustifiedBool = Boolean(parseInt(isJustified));
     
-    // 🔧 v2.6.5: PRIORITÉ #1 - Si JUSTIFIÉ, afficher TOUJOURS comme justifié
+    // 🔥 v2.6.34: VÉRIFICATION DE SOURCE DE VÉRITÉ - Vérifier d'abord this.justifiedDowntimes
+    // C'est la SEULE source fiable (chargée depuis downtime_justifications)
+    const hasRealJustification = this.justifiedDowntimes.has(downtimeKey);
+    
+    // 🚨 CORRECTION CRITIQUE: Utiliser hasRealJustification comme source de vérité
+    // Le flag isJustified de production_data peut être corrompu
+    const isJustifiedBool = hasRealJustification;
+    
+    // 🔧 v2.6.34: PRIORITÉ #1 - Si JUSTIFIÉ (vérifié dans source de vérité), afficher comme justifié
     if (isJustifiedBool) {
       // 🔥 v2.6.32: Si quantité NON SAISIE (null), afficher SEULEMENT "✓ Justifié" SANS durée
       if (quantityProduced === null) {
