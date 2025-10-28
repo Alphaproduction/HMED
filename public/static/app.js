@@ -1819,6 +1819,10 @@ class ProductionDashboard {
           // Cela restaure l'affichage EXACT de la colonne d'arrêt
           await this.loadDowntimeColumnStates();
           
+          // 🚨 v2.6.2: RESTAURER LES CERVEAUX IA après chargement complet
+          console.log('🧠 [v2.6.2] Restauration des cerveaux IA...');
+          this.restoreAllAIBrainIcons();
+          
           // 🚨 NOUVEAU: Scanner et faire clignoter les arrêts non justifiés
           // Maintenant exécuté APRÈS le chargement complet des justifications
           this.scanAndBlinkDowntimes();
@@ -3338,6 +3342,34 @@ class ProductionDashboard {
     }
   }
   
+  // 🧠 v2.6.2: RESTAURER TOUS LES CERVEAUX IA après rechargement
+  restoreAllAIBrainIcons() {
+    console.log(`🧠 [v2.6.2] restoreAllAIBrainIcons - Nombre de justifications: ${this.justifiedDowntimes.size}`);
+    
+    if (this.justifiedDowntimes.size === 0) {
+      console.log('ℹ️ [v2.6.2] Aucune justification à restaurer');
+      return;
+    }
+    
+    let restored = 0;
+    this.justifiedDowntimes.forEach((justification, key) => {
+      console.log(`🧠 [v2.6.2] Restauration cerveau pour: ${key}`, justification);
+      
+      try {
+        if (typeof this.showAIBrainIcon === 'function') {
+          this.showAIBrainIcon(justification);
+          restored++;
+        } else {
+          console.warn(`⚠️ [v2.6.2] showAIBrainIcon non disponible`);
+        }
+      } catch (err) {
+        console.error(`❌ [v2.6.2] Erreur showAIBrainIcon pour ${key}:`, err);
+      }
+    });
+    
+    console.log(`✅ [v2.6.2] ${restored} cerveaux IA restaurés`);
+  }
+
   // ✅ NOUVEAU v1.4.12: Sauvegarder les justifications dans la base de données
   async saveJustificationToDatabase(justification) {
     try {
