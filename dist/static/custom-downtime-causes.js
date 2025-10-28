@@ -136,7 +136,7 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
       }
 
       const modalHTML = `
-        <div id="customCauseModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div id="customCauseModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[80] p-4">
           <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full animate-fadeIn">
             <!-- Header -->
             <div class="bg-gradient-to-r from-purple-500 to-indigo-600 text-white px-6 py-4 rounded-t-2xl">
