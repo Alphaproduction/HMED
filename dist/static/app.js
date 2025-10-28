@@ -1024,6 +1024,14 @@ class ProductionDashboard {
       cache = {};
     }
     
+    // 🔥 v2.6.30: NE PAS mettre en cache les valeurs "0" pour quantity_produced/quantity_compliant
+    // Car "0" peut être une valeur vide (champ non saisi) qui doit rester null en base
+    if ((field === 'quantity_produced' || field === 'quantity_compliant') && (value === '' || value === '0' || value === 0)) {
+      console.log(`🚫 [v2.6.30] Cache ignoré pour ${field}="${value}" (valeur vide ou zéro non significatif)`);
+      // NE PAS mettre en cache - laisser la DB décider
+      return;
+    }
+    
     // Mettre à jour la valeur
     cache[field] = value;
     cache.timestamp = Date.now();
@@ -1090,18 +1098,35 @@ class ProductionDashboard {
   // 🧹 NOUVEAU: Nettoyer le cache local ancien
   cleanLocalCache() {
     const keys = Object.keys(localStorage);
+    let cleanedCount = 0;
+    
     keys.forEach(key => {
       if (key.startsWith('production_cache_')) {
         try {
           const cache = JSON.parse(localStorage.getItem(key));
-          if (cache.timestamp && (Date.now() - cache.timestamp > 86400000)) { // 24 heures
+          
+          // 🔥 v2.6.30: NETTOYER TOUS les caches contenant quantity_produced="0" ou "0" (bug ancien)
+          const hasInvalidZero = cache.quantity_produced === "0" || cache.quantity_produced === 0 ||
+                                 cache.quantity_compliant === "0" || cache.quantity_compliant === 0;
+          
+          if (hasInvalidZero) {
+            console.log(`🧹 [v2.6.30] Suppression cache corrompu (contient "0"):`, key);
             localStorage.removeItem(key);
+            cleanedCount++;
+          } else if (cache.timestamp && (Date.now() - cache.timestamp > 86400000)) { // 24 heures
+            localStorage.removeItem(key);
+            cleanedCount++;
           }
         } catch (e) {
           localStorage.removeItem(key); // Supprimer si corrompu
+          cleanedCount++;
         }
       }
     });
+    
+    if (cleanedCount > 0) {
+      console.log(`✅ [v2.6.30] ${cleanedCount} caches nettoyés (dont ceux avec "0" invalides)`);
+    }
   }
 
   // 💾 Fonction pour sauvegarder toutes les modifications en attente
