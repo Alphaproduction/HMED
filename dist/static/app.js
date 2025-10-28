@@ -5961,7 +5961,7 @@ class ProductionDashboard {
           <div class="flex items-center justify-between">
             <div>
               <h1 class="text-2xl font-bold">RAPPORT AIC</h1>
-              <p class="text-blue-100">Amélioration Continue Industrielle</p>
+              <p class="text-blue-100">Animation à Intervalle Court</p>
             </div>
             <div class="text-right">
               <p class="text-lg font-semibold">${dateFormatted}</p>
@@ -6472,7 +6472,7 @@ class ProductionDashboard {
         <!-- Pied de page -->
         <div class="mt-8 pt-6 border-t border-gray-300 text-center text-gray-600">
           <p class="font-medium">Rapport généré automatiquement le ${new Date().toLocaleString('fr-FR')}</p>
-          <p class="text-sm">Système AIC - Amélioration Continue Industrielle</p>
+          <p class="text-sm">Système AIC - Animation à Intervalle Court</p>
         </div>
       </div>
     `;

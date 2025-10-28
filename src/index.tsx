@@ -1231,7 +1231,7 @@ app.get('/', (c) => {
               <div class="p-6 border-b bg-gradient-to-r from-purple-500 to-blue-500 text-white flex items-center justify-between">
                 <h3 class="text-xl font-semibold flex items-center gap-2">
                   <i class="fas fa-file-pdf"></i>
-                  Rapport AIC - Amélioration Continue Industrielle
+                  Rapport AIC - Animation à Intervalle Court
                 </h3>
                 <button id="closeReportModal" class="text-white hover:text-gray-200 p-1">
                   <i class="fas fa-times"></i>

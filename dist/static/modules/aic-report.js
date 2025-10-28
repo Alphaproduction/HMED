@@ -781,7 +781,7 @@ export const state = {
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
               <h1 style="font-size: 28px; font-weight: bold; margin: 0 0 8px 0;">
-                📊 Rapport AIC - Amélioration Continue Industrielle
+                📊 Rapport AIC - Animation à Intervalle Court
               </h1>
               <p style="opacity: 0.9; margin: 0;">Date: ${this.currentDate}</p>
             </div>
