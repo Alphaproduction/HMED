@@ -7307,7 +7307,7 @@ class ProductionDashboard {
       const expectedProduction = 60 * theoreticalRate;
       const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
       
-      console.log(`📊 [v1.4.25 updatePriorityAlerts] ${hour}h Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
+      console.log(`📊 [v2.6.36 updatePriorityAlerts] ${hour} Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
       
       totalDowntime += downtime;
       
@@ -7318,11 +7318,24 @@ class ProductionDashboard {
         const isJustified = dbJustifications.has(downtimeKey);
         const justificationDetails = dbJustifications.get(downtimeKey) || [];
         
-        if (!isJustified) {
+        // 🔥 v2.6.36: VALIDATION JUSTIFICATIONS OBSOLÈTES (même logique que loadJustificationsFromDatabase)
+        let isValidJustification = isJustified;
+        if (isJustified && justificationDetails.length > 0) {
+          const tolerance = 10;
+          const justifiedDuration = justificationDetails[0].duration || 0;
+          const downtimeDiff = Math.abs(downtime - justifiedDuration);
+          
+          if (downtimeDiff > tolerance) {
+            console.warn(`⚠️ [v2.6.36 updatePriorityAlerts] ${downtimeKey}: Justification obsolète (diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min) → ALERTE CRITIQUE`);
+            isValidJustification = false; // ❌ Justification obsolète, traiter comme non justifié
+          }
+        }
+        
+        if (!isValidJustification) {
           alerts.push({
             type: 'critical',
             icon: 'fas fa-exclamation-triangle',
-            message: `Arrêt non justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
+            message: `Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
             isJustified: false,
             hour: hour,
@@ -7335,7 +7348,7 @@ class ProductionDashboard {
           alerts.push({
             type: 'success',
             icon: 'fas fa-check-circle',
-            message: `Arrêt justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
+            message: `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
             isJustified: true,
             hour: hour,

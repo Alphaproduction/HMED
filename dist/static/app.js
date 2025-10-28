@@ -3276,6 +3276,36 @@ class ProductionDashboard {
           if (justs.length > 0) {
             const first = justs[0];
             
+            // 🔥 v2.6.35: VALIDATION CRITIQUE - Vérifier que la justification correspond à un arrêt RÉEL
+            // Trouver la ligne correspondante dans le tableau
+            const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+            if (row) {
+              const producedInput = row.querySelector('[data-field="quantity_produced"]');
+              const producedValue = producedInput ? producedInput.value : '';
+              const produced = (producedValue !== '' && producedValue !== null && producedValue !== undefined) ? parseInt(producedValue) : null;
+              
+              // Calculer le downtime actuel
+              const currentDowntime = this.calculateDowntime(produced, hour);
+              
+              console.log(`🔍 [v2.6.35] Validation justification ${key}: produced=${produced}, currentDowntime=${currentDowntime.toFixed(2)}min, justifiedDowntime=${first.duration}min`);
+              
+              // Si pas d'arrêt réel (downtime <= 5 min ou production non saisie avec downtime faible)
+              if (currentDowntime <= 5) {
+                console.warn(`⚠️ [v2.6.35] JUSTIFICATION OBSOLÈTE ${key}: downtime actuel ${currentDowntime.toFixed(1)}min < 5min → IGNORÉE`);
+                // NE PAS ajouter cette justification dans la Map
+                return; // Skip cette justification
+              }
+              
+              // Vérifier que le downtime justifié est cohérent avec le downtime actuel (tolérance 10 min)
+              const tolerance = 10;
+              const downtimeDiff = Math.abs(currentDowntime - first.duration);
+              if (downtimeDiff > tolerance) {
+                console.warn(`⚠️ [v2.6.35] JUSTIFICATION INCOHÉRENTE ${key}: diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min → IGNORÉE`);
+                // NE PAS ajouter cette justification dans la Map
+                return; // Skip cette justification
+              }
+            }
+            
             const justificationData = {
               hour: hour,
               team: parseInt(team),
@@ -3287,7 +3317,7 @@ class ProductionDashboard {
             
             this.justifiedDowntimes.set(key, justificationData);
             
-            console.log(`✅ [v2.4.1] Justification restaurée pour ${key}:`, justificationData);
+            console.log(`✅ [v2.6.35] Justification VALIDÉE et restaurée pour ${key}:`, justificationData);
           }
         });
         
@@ -3408,19 +3438,17 @@ class ProductionDashboard {
         text: state.justification_text
       });
       
-      // Si justifiée, restaurer dans la Map
-      if (state.is_justified && state.justification_text) {
-        this.justifiedDowntimes.set(key, {
-          hour: hour,
-          team: team,
-          downtime: state.downtime_minutes,
-          equipmentKey: state.justification_category || 'Non spécifié',
-          cause: state.justification_text,
-          urgencyLevel: state.justification_priority || 'medium'
-        });
-        
-        console.log(`✅ [v2.5.0] Justification restaurée dans Map pour ${key}`);
-      }
+      // 🔥 v2.6.34: NE PLUS ajouter de justifications ici
+      // Les justifications doivent venir UNIQUEMENT de loadJustificationsFromDatabase()
+      // qui lit la table downtime_justifications (source de vérité)
+      // Le flag state.is_justified peut être corrompu et ne doit pas être utilisé
+      
+      // 🚨 DÉSACTIVÉ: Ne plus polluer this.justifiedDowntimes avec des flags corrompus
+      // if (state.is_justified && state.justification_text) {
+      //   this.justifiedDowntimes.set(key, {...});
+      // }
+      
+      console.log(`ℹ️ [v2.6.34] Cellule ${key}: Justifications chargées depuis downtime_justifications uniquement`);
       
       // Forcer la mise à jour visuelle de la cellule
       this.updateDowntimeCell(hour, team);
@@ -7279,7 +7307,7 @@ class ProductionDashboard {
       const expectedProduction = 60 * theoreticalRate;
       const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
       
-      console.log(`📊 [v1.4.25 updatePriorityAlerts] ${hour}h Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
+      console.log(`📊 [v2.6.36 updatePriorityAlerts] ${hour} Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
       
       totalDowntime += downtime;
       
@@ -7290,11 +7318,24 @@ class ProductionDashboard {
         const isJustified = dbJustifications.has(downtimeKey);
         const justificationDetails = dbJustifications.get(downtimeKey) || [];
         
-        if (!isJustified) {
+        // 🔥 v2.6.36: VALIDATION JUSTIFICATIONS OBSOLÈTES (même logique que loadJustificationsFromDatabase)
+        let isValidJustification = isJustified;
+        if (isJustified && justificationDetails.length > 0) {
+          const tolerance = 10;
+          const justifiedDuration = justificationDetails[0].duration || 0;
+          const downtimeDiff = Math.abs(downtime - justifiedDuration);
+          
+          if (downtimeDiff > tolerance) {
+            console.warn(`⚠️ [v2.6.36 updatePriorityAlerts] ${downtimeKey}: Justification obsolète (diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min) → ALERTE CRITIQUE`);
+            isValidJustification = false; // ❌ Justification obsolète, traiter comme non justifié
+          }
+        }
+        
+        if (!isValidJustification) {
           alerts.push({
             type: 'critical',
             icon: 'fas fa-exclamation-triangle',
-            message: `Arrêt non justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
+            message: `Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
             isJustified: false,
             hour: hour,
@@ -7307,7 +7348,7 @@ class ProductionDashboard {
           alerts.push({
             type: 'success',
             icon: 'fas fa-check-circle',
-            message: `Arrêt justifié - ${hour}h Équipe ${team} (${Math.round(downtime)}min)`,
+            message: `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
             isJustified: true,
             hour: hour,
