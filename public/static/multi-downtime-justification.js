@@ -183,8 +183,13 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
             this.addJustification(equipment, cause, duration);
             console.log('🔵 [v1.4.42] Après addJustification, taille array:', this.justifications.length);
             
+            // 🔥 v2.6.25: Fermer TOUS les modals après confirmation
             this.hideModal('durationInputModal');
-            console.log('🔵 [v1.4.42] Modal durée fermé');
+            console.log('🔵 [v2.6.25] Modal durée fermé');
+            
+            // Fermer aussi le modal de sélection d'équipement
+            this.hideModal('addCauseModal');
+            console.log('🔵 [v2.6.25] Modal sélection équipement fermé');
             
             // 🐛 FIX v1.4.42: Forcer mise à jour avec this capturé
             const self = this;
