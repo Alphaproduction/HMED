@@ -1,6 +1,6 @@
 /**
  * 🔧 HOURLY REMINDER SETTINGS - Interface de Configuration
- * Version: 2.6.1
+ * Version: 2.7.11
  * 
  * Interface de réglage pour le système d'alerte horaire
  * Permet de configurer en temps réel:
@@ -8,6 +8,7 @@
  * - Durée du snooze
  * - Heures de production des équipes
  * - Activation/désactivation du son
+ * - 🆕 Activation/désactivation des animations intelligentes (v2.7.11)
  * - Tests et diagnostics
  */
 
@@ -155,6 +156,54 @@ window.showHourlyReminderSettings = function() {
             <div class="hourly-settings-info">
               <i class="fas fa-lightbulb"></i>
               Son de 800Hz pendant 0.5s + vibration mobile
+            </div>
+          </div>
+          
+          <!-- Section Animations (v2.7.11) -->
+          <div class="hourly-settings-section">
+            <div class="hourly-settings-section-title">
+              <i class="fas fa-magic"></i> Animations Intelligentes <span class="hourly-new-badge">v2.7.11</span>
+            </div>
+            <div class="hourly-settings-row">
+              <label for="settings-animations-enabled">Animations d'alerte:</label>
+              <label class="hourly-settings-switch">
+                <input type="checkbox" id="settings-animations-enabled" />
+                <span class="hourly-settings-slider"></span>
+              </label>
+            </div>
+            <div class="hourly-settings-animation-list">
+              <div class="hourly-animation-item">
+                <i class="fas fa-check-circle text-green-500"></i>
+                <span>Pulsation du modal</span>
+              </div>
+              <div class="hourly-animation-item">
+                <i class="fas fa-check-circle text-green-500"></i>
+                <span>Flash de l'overlay</span>
+              </div>
+              <div class="hourly-animation-item">
+                <i class="fas fa-check-circle text-green-500"></i>
+                <span>Glow pulsant doré</span>
+              </div>
+              <div class="hourly-animation-item">
+                <i class="fas fa-check-circle text-green-500"></i>
+                <span>Shake léger</span>
+              </div>
+              <div class="hourly-animation-item">
+                <i class="fas fa-check-circle text-green-500"></i>
+                <span>Flash du titre</span>
+              </div>
+              <div class="hourly-animation-item">
+                <i class="fas fa-check-circle text-green-500"></i>
+                <span>Icône horloge pulsante</span>
+              </div>
+              <div class="hourly-animation-item">
+                <i class="fas fa-check-circle text-green-500"></i>
+                <span>Bouton principal animé</span>
+              </div>
+            </div>
+            <div class="hourly-settings-info">
+              <i class="fas fa-lightbulb"></i>
+              7 animations synchronisées pour maximiser l'attention des opérateurs
             </div>
           </div>
           
@@ -507,6 +556,51 @@ window.showHourlyReminderSettings = function() {
       #hourly-reminder-settings-modal.show {
         display: block;
       }
+      
+      /* 🆕 Styles pour section Animations v2.7.11 */
+      .hourly-new-badge {
+        display: inline-block;
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 10px;
+        font-weight: 700;
+        margin-left: 8px;
+        vertical-align: middle;
+      }
+      
+      .hourly-settings-animation-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 8px;
+        margin: 12px 0;
+      }
+      
+      .hourly-animation-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        background: white;
+        border-radius: 8px;
+        font-size: 13px;
+        color: #333;
+      }
+      
+      .hourly-animation-item i {
+        font-size: 14px;
+      }
+      
+      .text-green-500 {
+        color: #10b981;
+      }
+      
+      @media (max-width: 640px) {
+        .hourly-settings-animation-list {
+          grid-template-columns: 1fr;
+        }
+      }
     `
     
     document.head.appendChild(styles)
@@ -521,6 +615,7 @@ window.showHourlyReminderSettings = function() {
   document.getElementById('settings-team2-start').value = config.productionHours.team2.start
   document.getElementById('settings-team2-end').value = config.productionHours.team2.end
   document.getElementById('settings-sound-enabled').checked = config.soundEnabled
+  document.getElementById('settings-animations-enabled').checked = config.animationsEnabled !== false // Par défaut true
   
   // Mettre à jour le status
   const now = new Date()
@@ -554,6 +649,7 @@ window.saveHourlyReminderSettings = function() {
   const newTeam2Start = parseInt(document.getElementById('settings-team2-start').value)
   const newTeam2End = parseInt(document.getElementById('settings-team2-end').value)
   const newSoundEnabled = document.getElementById('settings-sound-enabled').checked
+  const newAnimationsEnabled = document.getElementById('settings-animations-enabled').checked
   
   // Valider
   if (newTriggerMinute < 0 || newTriggerMinute > 59) {
@@ -580,6 +676,7 @@ window.saveHourlyReminderSettings = function() {
   config.productionHours.team2.start = newTeam2Start
   config.productionHours.team2.end = newTeam2End
   config.soundEnabled = newSoundEnabled
+  config.animationsEnabled = newAnimationsEnabled
   
   // Sauvegarder dans localStorage
   try {
@@ -612,6 +709,7 @@ window.resetHourlyReminderSettings = function() {
   config.productionHours.team2.start = 13
   config.productionHours.team2.end = 21
   config.soundEnabled = true
+  config.animationsEnabled = true
   
   // Supprimer localStorage
   localStorage.removeItem('hourlyReminderConfig')

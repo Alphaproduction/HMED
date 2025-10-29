@@ -41,6 +41,7 @@ class HourlyReminder {
         team2: { start: 13, end: 21 }   // 13h-21h
       },
       soundEnabled: true,          // Son d'alerte activé
+      animationsEnabled: true,     // Animations intelligentes activées (v2.7.11)
       animationDuration: 600       // Durée animation (ms)
     }
     
@@ -175,10 +176,15 @@ class HourlyReminder {
           display: flex;
           align-items: center;
           justify-content: center;
+          animation: fadeIn 0.3s ease-out;
+        }
+        
+        /* Animations du modal (uniquement si activées) */
+        .hourly-reminder-modal.animations-enabled {
           animation: fadeIn 0.3s ease-out, modalPulse 2s ease-in-out infinite;
         }
         
-        /* Overlay sombre avec pulsation */
+        /* Overlay sombre */
         .hourly-reminder-overlay {
           position: absolute;
           top: 0;
@@ -187,10 +193,14 @@ class HourlyReminder {
           height: 100%;
           background: rgba(0, 0, 0, 0.7);
           backdrop-filter: blur(4px);
+        }
+        
+        /* Overlay avec flash (uniquement si animations activées) */
+        .hourly-reminder-modal.animations-enabled .hourly-reminder-overlay {
           animation: overlayFlash 3s ease-in-out infinite;
         }
         
-        /* Contenu de la modale avec animations intelligentes */
+        /* Contenu de la modale */
         .hourly-reminder-content {
           position: relative;
           background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -198,10 +208,16 @@ class HourlyReminder {
           padding: 40px;
           max-width: 500px;
           width: 90%;
-          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 0 0 4px rgba(251, 191, 36, 0.4);
-          animation: slideUp 0.4s ease-out, contentPulseGlow 2s ease-in-out infinite, gentleShake 3s ease-in-out infinite;
+          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+          animation: slideUp 0.4s ease-out;
           color: white;
           text-align: center;
+        }
+        
+        /* Contenu avec animations intelligentes (uniquement si activées) */
+        .hourly-reminder-modal.animations-enabled .hourly-reminder-content {
+          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 0 0 4px rgba(251, 191, 36, 0.4);
+          animation: slideUp 0.4s ease-out, contentPulseGlow 2s ease-in-out infinite, gentleShake 3s ease-in-out infinite;
           border: 3px solid rgba(251, 191, 36, 0.6);
         }
         
@@ -218,6 +234,11 @@ class HourlyReminder {
           color: #fbbf24;
           position: relative;
           z-index: 2;
+          animation: bounce 2s infinite;
+        }
+        
+        /* Icône avec animation intense (uniquement si animations activées) */
+        .hourly-reminder-modal.animations-enabled .reminder-icon {
           animation: bounce 2s infinite, iconPulseIntense 2s ease-in-out infinite;
         }
         
@@ -233,12 +254,16 @@ class HourlyReminder {
           animation: pulse 2s infinite;
         }
         
-        /* Titre avec flash */
+        /* Titre */
         .reminder-title {
           font-size: 28px;
           font-weight: 800;
           margin-bottom: 16px;
           text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* Titre avec flash (uniquement si animations activées) */
+        .hourly-reminder-modal.animations-enabled .reminder-title {
           animation: titleFlash 2s ease-in-out infinite;
         }
         
@@ -335,6 +360,10 @@ class HourlyReminder {
         .reminder-btn-primary {
           background: linear-gradient(135deg, #10b981 0%, #059669 100%);
           color: white;
+        }
+        
+        /* Bouton principal avec animation (uniquement si animations activées) */
+        .hourly-reminder-modal.animations-enabled .reminder-btn-primary {
           animation: buttonBreathe 2.5s ease-in-out infinite;
         }
         
@@ -663,6 +692,15 @@ class HourlyReminder {
     const modal = document.getElementById('hourly-reminder-modal')
     modal.style.display = 'flex'
     this.modalVisible = true
+    
+    // Appliquer ou retirer les animations selon le réglage (v2.7.11)
+    if (this.config.animationsEnabled) {
+      modal.classList.add('animations-enabled')
+      console.log('✨ [HourlyReminder] Animations intelligentes ACTIVÉES')
+    } else {
+      modal.classList.remove('animations-enabled')
+      console.log('🔇 [HourlyReminder] Animations intelligentes DÉSACTIVÉES')
+    }
     
     // Jouer un son d'alerte si activé
     if (this.config.soundEnabled) {
