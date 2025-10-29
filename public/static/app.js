@@ -677,7 +677,7 @@ class ProductionDashboard {
       
       logger.info(`✅ [v2.6.16] Cercle ${type} animé: offset=${offset.toFixed(1)}, value=${value}%`);
     } else {
-      logger.warn(`⚠️ Élément .${type}-progress non trouvé`);
+      logger.debug(`🔍 Élément .${type}-progress non trouvé (jauge optionnelle)`);
     }
     
     if (needle) {
@@ -689,7 +689,7 @@ class ProductionDashboard {
       
       logger.info(`✅ [v2.6.16] Aiguille ${type} animée: rotation=${rotation.toFixed(1)}deg, value=${value}%`);
     } else {
-      logger.warn(`⚠️ Élément .${type}-needle non trouvé`);
+      logger.debug(`🔍 Élément .${type}-needle non trouvé (jauge optionnelle)`);
     }
   }
   
@@ -842,7 +842,7 @@ class ProductionDashboard {
     
     // Vérifier que le tableau principal a des données
     if (tableBody && tableBody.children.length === 0) {
-      logger.warn('⚠️ Tableau vide détecté, rechargement des données...');
+      logger.info('🔄 Tableau vide détecté, rechargement automatique des données...');
       this.loadProductionData();
     }
     
@@ -1689,7 +1689,7 @@ class ProductionDashboard {
           logger.info('🔄 [5a/6] Appel window.updateChartObjectiveDataset()...');
           window.updateChartObjectiveDataset(newTarget);
         } else {
-          logger.warn('⚠️ [5a/6] Fonction window.updateChartObjectiveDataset non trouvée (production-chart.js chargé ?)');
+          logger.debug('🔍 [5a/6] window.updateChartObjectiveDataset non disponible (graphique optionnel)');
         }
         
         // 📌 ÉTAPE 6: Mettre à jour tous les outils du dashboard (alertes, etc.)
@@ -2912,7 +2912,7 @@ class ProductionDashboard {
       if (retryCount < 10) {
         setTimeout(() => this.startBlinking(elementId, retryCount + 1), 200);
       } else {
-        logger.warn(`Élément ${elementId} introuvable après 10 tentatives`);
+        logger.debug(`🔍 Élément ${elementId} introuvable après 10 tentatives (2s), animation ignorée`);
       }
       return;
     }
@@ -3760,7 +3760,7 @@ class ProductionDashboard {
           this.showAIBrainIcon(justification);
           restored++;
         } else {
-          logger.warn(`⚠️ [v2.6.17] showAIBrainIcon non disponible`);
+          logger.debug(`🔍 [v2.6.17] showAIBrainIcon non disponible (fonctionnalité optionnelle)`);
         }
       } catch (err) {
         logger.error(`❌ [v2.6.17] Erreur showAIBrainIcon pour ${key}:`, err);
@@ -4863,7 +4863,7 @@ class ProductionDashboard {
           logger.info(`🔄 Jauges TRS/TRG synchronisées (fallback): TRS=${avgTRS.toFixed(1)}%, TRG=${avgTRG.toFixed(1)}%`);
         }
       } else {
-        logger.warn('⚠️ window.trsManager non disponible');
+        logger.debug('🔍 window.trsManager non disponible (fonctionnalité optionnelle)');
       }
       
     } catch (error) {
@@ -9518,7 +9518,7 @@ class ProductionDashboard {
           if (window.dashboard && window.dashboard.sendChatMessage) {
             window.dashboard.sendChatMessage();
           } else {
-            logger.warn('Dashboard ou sendChatMessage non trouvé (utilisation fallback)');
+            logger.debug('🔍 Dashboard non chargé, utilisation fallback sendChatTest');
             window.sendChatTest();
           }
         };
@@ -9533,7 +9533,7 @@ class ProductionDashboard {
             if (window.dashboard && window.dashboard.sendChatMessage) {
               window.dashboard.sendChatMessage();
             } else {
-              logger.warn('⚠️ Dashboard ou sendChatMessage non trouvé, utilisation fallback');
+              logger.debug('🔍 Dashboard non chargé, utilisation fallback sendChatTest');
               window.sendChatTest();
             }
           }
@@ -13083,7 +13083,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dashboard.animateGauge('trg', 0);
       logger.info('✅ [v2.6.13] Jauges initialisées');
     } else {
-      logger.warn('⚠️ [v2.6.13] dashboard.animateGauge non disponible, jauges non initialisées');
+      logger.debug('🔍 [v2.6.13] dashboard.animateGauge non disponible (jauges optionnelles)');
     }
   }, 500);
   
@@ -13149,7 +13149,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dashboard.loadProductionData();
       logger.info('✅ loadProductionData() appelé au démarrage');
     } else {
-      logger.warn('⚠️ dashboard.loadProductionData non disponible, chargement manuel requis');
+      logger.debug('🔍 dashboard.loadProductionData non disponible (initialisation en cours)');
     }
   }, 1500); // 1.5 secondes après l'initialisation
 });
