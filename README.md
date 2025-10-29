@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.4-blue)
+![Version](https://img.shields.io/badge/version-2.7.5-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
 ![HistoryModal](https://img.shields.io/badge/History_Modal-✅_Complete-success)
@@ -70,6 +70,87 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎯 v2.7.5 - CORRECTION AFFICHAGE POPUPS CALENDRIER ET SUGGESTIONS
+
+**PROBLÈME IDENTIFIÉ** :
+- Les boutons "Calendrier" 📅 et "Suggestions" 💡 dans le modal cliquaient mais n'affichaient rien
+- Les conteneurs popup (`miniCalendarContainer`, `smartSuggestionsContainer`) étaient créés avec `position: absolute` et attachés au parent du date input de la page principale
+- Quand on cliquait sur les boutons du modal, les conteneurs étaient trouvés mais positionnés sur la page principale, pas près des boutons du modal
+
+**SOLUTION v2.7.5** : Popups globaux avec positionnement dynamique
+
+**Modifications Apportées** :
+
+**1. ✅ Conteneurs Popup Attachés au Body (Global)**
+```javascript
+// AVANT (v2.7.4):
+const dateInputParent = this.productionDateInput?.parentElement;
+dateInputParent.appendChild(calendarContainer);  // ❌ Attaché localement
+dateInputParent.appendChild(suggestionsContainer);
+
+// APRÈS (v2.7.5):
+document.body.appendChild(calendarContainer);  // ✅ Global
+document.body.appendChild(suggestionsContainer);
+```
+
+**2. ✅ Position Fixed au Lieu de Absolute**
+```javascript
+// AVANT:
+calendarContainer.className = '...absolute...';  // ❌ Relatif au parent
+
+// APRÈS:
+calendarContainer.className = '...fixed...';  // ✅ Relatif à la viewport
+```
+
+**3. ✅ Positionnement Dynamique Basé sur le Bouton**
+```javascript
+// Nouvelle fonction avec paramètre triggerElement
+toggleMiniCalendar(triggerElement = null) {
+  if (triggerElement) {
+    const rect = triggerElement.getBoundingClientRect();
+    container.style.top = `${rect.bottom + 8}px`;  // 8px sous le bouton
+    container.style.left = `${rect.left}px`;
+  } else {
+    // Position par défaut au centre
+    container.style.top = '50%';
+    container.style.left = '50%';
+    container.style.transform = 'translate(-50%, -50%)';
+  }
+}
+```
+
+**4. ✅ Événements Modal Passent l'Élément Déclencheur**
+```javascript
+// Passer e.currentTarget pour positionner correctement
+this.historyModalToggleCalendar?.addEventListener('click', (e) => {
+  this.toggleMiniCalendar(e.currentTarget);  // ✅ Bouton modal
+});
+
+this.historyModalToggleSuggestions?.addEventListener('click', (e) => {
+  this.toggleSmartSuggestions(e.currentTarget);  // ✅ Bouton modal
+});
+```
+
+**5. ✅ Détection de Clic en Dehors Améliorée**
+```javascript
+// Vérifier aussi les boutons du modal
+const modalCalBtn = document.getElementById('historyModalToggleCalendar');
+const modalSuggBtn = document.getElementById('historyModalToggleSuggestions');
+
+if (miniCal && !miniCal.contains(e.target) && 
+    e.target !== toggleBtn && !toggleBtn?.contains(e.target) &&
+    e.target !== modalCalBtn && !modalCalBtn?.contains(e.target)) {
+  miniCal.classList.add('hidden');  // Fermer si clic en dehors
+}
+```
+
+**Résultat** :
+- ✅ Les popups s'affichent depuis la page principale ET depuis le modal
+- ✅ Positionnement intelligent près du bouton qui les ouvre
+- ✅ Fermeture correcte au clic en dehors (détecte tous les boutons)
+
+---
 
 #### 🎯 v2.7.4 - MODAL HISTORIQUE COMPLET AVEC NAVIGATION INTÉGRÉE
 
