@@ -12942,12 +12942,21 @@ if (window.queueManager) {
     
     console.log(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
     
-    // 📚 v2.6.36.11: HISTORIQUE - Capture automatique du rapport AIC
-    // Vérifie si on est à la fin d'une plage horaire et capture le PDF
+    // 📚 v2.6.36.14: HISTORIQUE - Capture automatique du rapport AIC
+    // UNIQUEMENT pour lignes 12h-13h (Équipe 1) et 20h-21h (Équipe 2)
     if (window.historyManager && row) {
       // Extraire les métadonnées de la ligne validée
       const hour = row.getAttribute('data-hour');
       const team = row.getAttribute('data-team');
+      
+      // PRÉ-FILTRAGE: Ne continuer QUE si c'est une ligne de fin de poste
+      const shouldCapture = (team === '1' && hour === '12h-13h') || (team === '2' && hour === '20h-21h');
+      
+      if (!shouldCapture) {
+        // Pas une ligne de capture, ignorer silencieusement
+        return;
+      }
+      
       const dateInput = document.getElementById('productionDate');
       const date = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
       
@@ -12962,7 +12971,7 @@ if (window.queueManager) {
         batch_number: data.item?.batch_number || ''
       };
       
-      console.log(`📚 [Historique] Vérification capture pour ${date} ${hour} Équipe ${team}`);
+      console.log(`📚 [Historique] ✅ Ligne de fin de poste détectée: ${date} ${hour} Équipe ${team}`);
       
       // Vérifier si on doit capturer maintenant (fin de plage horaire)
       // Capture asynchrone (non-bloquante)
@@ -12971,7 +12980,7 @@ if (window.queueManager) {
           if (report) {
             console.log(`✅ [Historique] Rapport PDF capturé et téléchargé: ${report.id}`);
           } else {
-            console.log(`ℹ️ [Historique] Pas encore l'heure de capture pour ${hour}`);
+            console.log(`ℹ️ [Historique] Capture annulée (doublon ou erreur)`);
           }
         }).catch(error => {
           console.error(`❌ [Historique] Erreur capture:`, error);

@@ -136,17 +136,23 @@ class HistoryManager {
       // - Équipe 1 : UNIQUEMENT pour 12h-13h
       // - Équipe 2 : UNIQUEMENT pour 20h-21h
       
-      if (team === '1' && hourRange === '12h-13h') {
+      console.log(`🔍 [HistoryManager] Vérification: hourRange="${hourRange}" (type: ${typeof hourRange}), team="${team}" (type: ${typeof team})`);
+      
+      // Convertir en string pour comparaison sûre
+      const hourStr = String(hourRange || '');
+      const teamStr = String(team || '');
+      
+      if (teamStr === '1' && hourStr === '12h-13h') {
         console.log('✅ [HistoryManager] Condition validée: Équipe 1, ligne 12h-13h');
         return true;
       }
       
-      if (team === '2' && hourRange === '20h-21h') {
+      if (teamStr === '2' && hourStr === '20h-21h') {
         console.log('✅ [HistoryManager] Condition validée: Équipe 2, ligne 20h-21h');
         return true;
       }
       
-      console.log(`ℹ️ [HistoryManager] Condition non remplie: Équipe ${team}, ligne ${hourRange}`);
+      console.log(`ℹ️ [HistoryManager] Condition non remplie: Équipe ${teamStr}, ligne ${hourStr}`);
       return false;
       
     } catch (error) {
