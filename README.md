@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.11-blue)
+![Version](https://img.shields.io/badge/version-2.7.11d-blue)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -83,6 +83,31 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🐛 v2.7.11d - CORRECTION ERREUR SYNTAXE (Unexpected token '&')
+
+**PROBLÈME IDENTIFIÉ** : Erreur de syntaxe avec caractère `&` non encodé dans le JSX
+
+**SOLUTION v2.7.11d** : Correction de l'encodage HTML du caractère `&` en `&amp;`
+
+**Détails de la Correction** :
+- **Fichier** : `src/index.tsx` (ligne 1279)
+- **Problème** : `Centre Historique & Navigation` (caractère `&` isolé en JSX)
+- **Solution** : `Centre Historique &amp; Navigation` (encodage HTML correct)
+
+**Impact** :
+- ✅ Aucun impact fonctionnel visible
+- ✅ Code conforme aux standards HTML/JSX
+- ✅ Build sans warnings ni erreurs
+- ✅ Meilleure maintenabilité du code
+- ✅ Prévention de problèmes futurs de parsing
+
+**Tests Effectués** :
+- Build : ✅ SUCCESS (0 errors, 0 warnings)
+- Serveur : ✅ Redémarré sans erreurs
+- Affichage : ✅ Texte correct dans le modal historique
+
+---
 
 #### 🎆 v2.7.11 - ANIMATIONS INTELLIGENTES POUR ALERTE HORAIRE + RÉGLAGES
 
