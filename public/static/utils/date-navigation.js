@@ -16,8 +16,6 @@
 class DateNavigationManager {
   constructor() {
     this.productionDateInput = document.getElementById('productionDate');
-    this.prevDayBtn = document.getElementById('prevDayBtn');
-    this.nextDayBtn = document.getElementById('nextDayBtn');
     this.todayBtn = document.getElementById('todayBtn');
     this.historyDaysBtn = document.getElementById('historyDaysBtn');
     this.historyDaysModal = document.getElementById('historyDaysModal');
@@ -50,9 +48,7 @@ class DateNavigationManager {
     // 🚨 ÉTAPE 1: Créer les nouveaux éléments UI
     this.createSmartUI();
     
-    // 🚨 ÉTAPE 2: Événements de navigation classique
-    this.prevDayBtn?.addEventListener('click', () => this.navigateToPreviousDay());
-    this.nextDayBtn?.addEventListener('click', () => this.navigateToNextDay());
+    // 🚨 ÉTAPE 2: Événements de navigation classique (page principale)
     this.todayBtn?.addEventListener('click', () => this.navigateToToday());
     
     // 🚨 ÉTAPE 3: Événements du modal d'historique
@@ -134,31 +130,9 @@ class DateNavigationManager {
     `;
     
     // 🆕 v2.7.5: Insérer les conteneurs dans le body (globalement accessibles)
+    // Les popups ne seront accessibles que depuis le modal "Centre Historique & Navigation"
     document.body.appendChild(calendarContainer);
     document.body.appendChild(suggestionsContainer);
-    
-    // Créer l'icône de calendrier cliquable pour la page principale
-    const calendarIcon = document.createElement('button');
-    calendarIcon.id = 'toggleMiniCalendar';
-    calendarIcon.className = 'bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded transition-all';
-    calendarIcon.innerHTML = '<i class="fas fa-calendar-alt"></i>';
-    calendarIcon.title = 'Ouvrir le calendrier intelligent';
-    calendarIcon.onclick = (e) => this.toggleMiniCalendar(e.target);
-    
-    // Créer le bouton de suggestions intelligentes pour la page principale
-    const smartBtn = document.createElement('button');
-    smartBtn.id = 'toggleSmartSuggestions';
-    smartBtn.className = 'bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded transition-all';
-    smartBtn.innerHTML = '<i class="fas fa-lightbulb"></i>';
-    smartBtn.title = 'Suggestions intelligentes';
-    smartBtn.onclick = (e) => this.toggleSmartSuggestions(e.target);
-    
-    // Insérer les boutons près du champ de date sur la page principale
-    const dateInputParent = this.productionDateInput?.parentElement;
-    if (dateInputParent) {
-      this.productionDateInput.insertAdjacentElement('afterend', calendarIcon);
-      calendarIcon.insertAdjacentElement('afterend', smartBtn);
-    }
     
     // Événements du mini-calendrier
     document.getElementById('miniCalPrevMonth')?.addEventListener('click', () => this.changeMiniCalMonth(-1));
@@ -167,17 +141,14 @@ class DateNavigationManager {
     // Fermer les popups au clic en dehors
     document.addEventListener('click', (e) => {
       const miniCal = document.getElementById('miniCalendarContainer');
-      const toggleBtn = document.getElementById('toggleMiniCalendar');
       const smartSugg = document.getElementById('smartSuggestionsContainer');
-      const smartBtn = document.getElementById('toggleSmartSuggestions');
       
-      // 🆕 v2.7.5: Vérifier aussi les boutons du modal
+      // 🆕 v2.7.6: Vérifier uniquement les boutons du modal (plus de boutons sur page principale)
       const modalCalBtn = document.getElementById('historyModalToggleCalendar');
       const modalSuggBtn = document.getElementById('historyModalToggleSuggestions');
       
       // Fermer le calendrier si clic en dehors
       if (miniCal && !miniCal.contains(e.target) && 
-          e.target !== toggleBtn && !toggleBtn?.contains(e.target) &&
           e.target !== modalCalBtn && !modalCalBtn?.contains(e.target)) {
         miniCal.classList.add('hidden');
         this.miniCalendarVisible = false;
@@ -185,7 +156,6 @@ class DateNavigationManager {
       
       // Fermer les suggestions si clic en dehors
       if (smartSugg && !smartSugg.contains(e.target) && 
-          e.target !== smartBtn && !smartBtn?.contains(e.target) &&
           e.target !== modalSuggBtn && !modalSuggBtn?.contains(e.target)) {
         smartSugg.classList.add('hidden');
         this.smartSuggestionsVisible = false;

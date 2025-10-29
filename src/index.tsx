@@ -201,15 +201,7 @@ app.get('/', (c) => {
                   </div>
                   <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Date de Production</label>
-                    <div class="flex items-center gap-2 mt-1">
-                      <button id="prevDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour précédent (←)">
-                        <i class="fas fa-chevron-left text-xs"></i>
-                      </button>
-                      <input type="date" id="productionDate" class="flex-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
-                      <button id="nextDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour suivant (→)">
-                        <i class="fas fa-chevron-right text-xs"></i>
-                      </button>
-                    </div>
+                    <input type="date" id="productionDate" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
                   </div>
                 </div>
                 

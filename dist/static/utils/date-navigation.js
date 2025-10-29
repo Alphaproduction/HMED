@@ -16,8 +16,6 @@
 class DateNavigationManager {
   constructor() {
     this.productionDateInput = document.getElementById('productionDate');
-    this.prevDayBtn = document.getElementById('prevDayBtn');
-    this.nextDayBtn = document.getElementById('nextDayBtn');
     this.todayBtn = document.getElementById('todayBtn');
     this.historyDaysBtn = document.getElementById('historyDaysBtn');
     this.historyDaysModal = document.getElementById('historyDaysModal');
@@ -50,9 +48,7 @@ class DateNavigationManager {
     // 🚨 ÉTAPE 1: Créer les nouveaux éléments UI
     this.createSmartUI();
     
-    // 🚨 ÉTAPE 2: Événements de navigation classique
-    this.prevDayBtn?.addEventListener('click', () => this.navigateToPreviousDay());
-    this.nextDayBtn?.addEventListener('click', () => this.navigateToNextDay());
+    // 🚨 ÉTAPE 2: Événements de navigation classique (page principale)
     this.todayBtn?.addEventListener('click', () => this.navigateToToday());
     
     // 🚨 ÉTAPE 3: Événements du modal d'historique
@@ -91,7 +87,8 @@ class DateNavigationManager {
     // Créer le conteneur de mini-calendrier
     const calendarContainer = document.createElement('div');
     calendarContainer.id = 'miniCalendarContainer';
-    calendarContainer.className = 'hidden absolute z-50 bg-white rounded-lg shadow-2xl border border-gray-200 p-4 mt-2';
+    // 🆕 v2.7.5: Utiliser position fixed pour un positionnement global
+    calendarContainer.className = 'hidden fixed z-50 bg-white rounded-lg shadow-2xl border border-gray-200 p-4';
     calendarContainer.style.width = '320px';
     calendarContainer.innerHTML = `
       <div class="mini-calendar">
@@ -121,7 +118,8 @@ class DateNavigationManager {
     // Créer le conteneur de suggestions intelligentes
     const suggestionsContainer = document.createElement('div');
     suggestionsContainer.id = 'smartSuggestionsContainer';
-    suggestionsContainer.className = 'hidden absolute z-50 bg-white rounded-lg shadow-2xl border border-purple-200 p-4 mt-2';
+    // 🆕 v2.7.5: Utiliser position fixed pour un positionnement global
+    suggestionsContainer.className = 'hidden fixed z-50 bg-white rounded-lg shadow-2xl border border-purple-200 p-4';
     suggestionsContainer.style.width = '350px';
     suggestionsContainer.innerHTML = `
       <div class="text-sm font-bold text-purple-700 mb-3 flex items-center gap-2">
@@ -131,52 +129,34 @@ class DateNavigationManager {
       <div id="smartSuggestionsList"></div>
     `;
     
-    // Créer l'icône de calendrier cliquable
-    const calendarIcon = document.createElement('button');
-    calendarIcon.id = 'toggleMiniCalendar';
-    calendarIcon.className = 'bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded transition-all';
-    calendarIcon.innerHTML = '<i class="fas fa-calendar-alt"></i>';
-    calendarIcon.title = 'Ouvrir le calendrier intelligent';
-    calendarIcon.onclick = () => this.toggleMiniCalendar();
-    
-    // Créer le bouton de suggestions intelligentes
-    const smartBtn = document.createElement('button');
-    smartBtn.id = 'toggleSmartSuggestions';
-    smartBtn.className = 'bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded transition-all';
-    smartBtn.innerHTML = '<i class="fas fa-lightbulb"></i>';
-    smartBtn.title = 'Suggestions intelligentes';
-    smartBtn.onclick = () => this.toggleSmartSuggestions();
-    
-    // Insérer les éléments dans le DOM
-    const dateInputParent = this.productionDateInput?.parentElement;
-    if (dateInputParent) {
-      // Wrapper relatif pour positionnement absolu
-      dateInputParent.style.position = 'relative';
-      dateInputParent.appendChild(calendarContainer);
-      dateInputParent.appendChild(suggestionsContainer);
-      
-      // Ajouter les boutons après le champ de date
-      this.productionDateInput.insertAdjacentElement('afterend', calendarIcon);
-      calendarIcon.insertAdjacentElement('afterend', smartBtn);
-    }
+    // 🆕 v2.7.5: Insérer les conteneurs dans le body (globalement accessibles)
+    // Les popups ne seront accessibles que depuis le modal "Centre Historique & Navigation"
+    document.body.appendChild(calendarContainer);
+    document.body.appendChild(suggestionsContainer);
     
     // Événements du mini-calendrier
     document.getElementById('miniCalPrevMonth')?.addEventListener('click', () => this.changeMiniCalMonth(-1));
     document.getElementById('miniCalNextMonth')?.addEventListener('click', () => this.changeMiniCalMonth(1));
     
-    // Fermer le calendrier au clic en dehors
+    // Fermer les popups au clic en dehors
     document.addEventListener('click', (e) => {
       const miniCal = document.getElementById('miniCalendarContainer');
-      const toggleBtn = document.getElementById('toggleMiniCalendar');
       const smartSugg = document.getElementById('smartSuggestionsContainer');
-      const smartBtn = document.getElementById('toggleSmartSuggestions');
       
-      if (miniCal && !miniCal.contains(e.target) && e.target !== toggleBtn && !toggleBtn?.contains(e.target)) {
+      // 🆕 v2.7.6: Vérifier uniquement les boutons du modal (plus de boutons sur page principale)
+      const modalCalBtn = document.getElementById('historyModalToggleCalendar');
+      const modalSuggBtn = document.getElementById('historyModalToggleSuggestions');
+      
+      // Fermer le calendrier si clic en dehors
+      if (miniCal && !miniCal.contains(e.target) && 
+          e.target !== modalCalBtn && !modalCalBtn?.contains(e.target)) {
         miniCal.classList.add('hidden');
         this.miniCalendarVisible = false;
       }
       
-      if (smartSugg && !smartSugg.contains(e.target) && e.target !== smartBtn && !smartBtn?.contains(e.target)) {
+      // Fermer les suggestions si clic en dehors
+      if (smartSugg && !smartSugg.contains(e.target) && 
+          e.target !== modalSuggBtn && !modalSuggBtn?.contains(e.target)) {
         smartSugg.classList.add('hidden');
         this.smartSuggestionsVisible = false;
       }
@@ -299,7 +279,7 @@ class DateNavigationManager {
   /**
    * 🎨 NOUVEAU: Toggle du mini-calendrier
    */
-  toggleMiniCalendar() {
+  toggleMiniCalendar(triggerElement = null) {
     const container = document.getElementById('miniCalendarContainer');
     if (!container) return;
     
@@ -307,6 +287,19 @@ class DateNavigationManager {
     
     if (this.miniCalendarVisible) {
       container.classList.remove('hidden');
+      
+      // 🆕 v2.7.5: Positionner dynamiquement près de l'élément déclencheur
+      if (triggerElement) {
+        const rect = triggerElement.getBoundingClientRect();
+        container.style.top = `${rect.bottom + 8}px`;
+        container.style.left = `${rect.left}px`;
+      } else {
+        // Position par défaut au centre de l'écran
+        container.style.top = '50%';
+        container.style.left = '50%';
+        container.style.transform = 'translate(-50%, -50%)';
+      }
+      
       // Fermer les suggestions si ouvertes
       document.getElementById('smartSuggestionsContainer')?.classList.add('hidden');
       this.smartSuggestionsVisible = false;
@@ -451,7 +444,7 @@ class DateNavigationManager {
   /**
    * 💡 NOUVEAU: Toggle des suggestions intelligentes
    */
-  toggleSmartSuggestions() {
+  toggleSmartSuggestions(triggerElement = null) {
     const container = document.getElementById('smartSuggestionsContainer');
     if (!container) return;
     
@@ -459,6 +452,19 @@ class DateNavigationManager {
     
     if (this.smartSuggestionsVisible) {
       container.classList.remove('hidden');
+      
+      // 🆕 v2.7.5: Positionner dynamiquement près de l'élément déclencheur
+      if (triggerElement) {
+        const rect = triggerElement.getBoundingClientRect();
+        container.style.top = `${rect.bottom + 8}px`;
+        container.style.left = `${rect.left}px`;
+      } else {
+        // Position par défaut au centre de l'écran
+        container.style.top = '50%';
+        container.style.left = '50%';
+        container.style.transform = 'translate(-50%, -50%)';
+      }
+      
       // Fermer le calendrier si ouvert
       document.getElementById('miniCalendarContainer')?.classList.add('hidden');
       this.miniCalendarVisible = false;
@@ -778,14 +784,14 @@ class DateNavigationManager {
       this.navigateToDate(e.target.value);
     });
     
-    // Calendrier et suggestions
-    this.historyModalToggleCalendar?.addEventListener('click', () => {
+    // Calendrier et suggestions - passer l'élément déclencheur pour le positionnement
+    this.historyModalToggleCalendar?.addEventListener('click', (e) => {
       console.log('📅 Clic bouton Calendrier');
-      this.toggleMiniCalendar();
+      this.toggleMiniCalendar(e.currentTarget);
     });
-    this.historyModalToggleSuggestions?.addEventListener('click', () => {
+    this.historyModalToggleSuggestions?.addEventListener('click', (e) => {
       console.log('💡 Clic bouton Suggestions');
-      this.toggleSmartSuggestions();
+      this.toggleSmartSuggestions(e.currentTarget);
     });
     
     this.modalEventsAttached = true;
