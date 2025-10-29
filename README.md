@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.5-blue)
+![Version](https://img.shields.io/badge/version-2.7.6-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
 ![HistoryModal](https://img.shields.io/badge/History_Modal-✅_Complete-success)
@@ -70,6 +70,89 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎯 v2.7.6 - CENTRALISATION NAVIGATION DANS MODAL HISTORIQUE
+
+**DEMANDE UTILISATEUR** : "REMPLACE LES FONCTION CAPTURER DANS LA 1 PHOTO EXISTANT DANS Centre Historique & Navigation PAR L OPTION QUI EST DANS LA 2 EME PHOTO qui existe dans la photo 2 de la page d acceuil ET DOIT ETRE SUPPRIMER DE LA PAGE D ACCEUIL"
+
+**CLARIFICATION** : L'utilisateur souhaitait :
+1. **SUPPRIMER** les contrôles de navigation (◀️ ▶️ 📅 💡) de la page d'accueil
+2. **GARDER** uniquement un champ date simple sur la page d'accueil
+3. **CENTRALISER** toute la navigation avancée dans le modal "Centre Historique & Navigation"
+
+**SOLUTION v2.7.6** : Navigation uniquement dans le modal
+
+**Modifications Apportées** :
+
+**1. ✅ Page d'Accueil Simplifiée**
+```tsx
+// AVANT (v2.7.5):
+<button id="prevDayBtn">◀️</button>
+<input type="date" id="productionDate" />
+<button id="nextDayBtn">▶️</button>
+// + Icônes calendrier et suggestions après le champ
+
+// APRÈS (v2.7.6):
+<input type="date" id="productionDate" />
+// C'est tout ! Aucun bouton de navigation
+```
+
+**2. ✅ JavaScript Nettoyé**
+```javascript
+// SUPPRIMÉ:
+this.prevDayBtn = document.getElementById('prevDayBtn');
+this.nextDayBtn = document.getElementById('nextDayBtn');
+this.prevDayBtn?.addEventListener('click', ...);
+this.nextDayBtn?.addEventListener('click', ...);
+
+// SUPPRIMÉ: Création des icônes calendrier/suggestions sur page principale
+const calendarIcon = document.createElement('button');
+const smartBtn = document.createElement('button');
+dateInputParent.appendChild(calendarIcon);
+dateInputParent.appendChild(smartBtn);
+
+// GARDÉ: Uniquement les popups globaux (accessibles depuis modal)
+document.body.appendChild(calendarContainer);
+document.body.appendChild(suggestionsContainer);
+```
+
+**3. ✅ Modal Historique Complet (Inchangé)**
+Le modal conserve TOUTES les fonctionnalités :
+- Navigation avec flèches ◀️ ▶️
+- Date picker avec badge qualité
+- Bouton Calendrier 📅
+- Bouton Suggestions 💡
+- Liste historique complète
+
+**Architecture Finale** :
+```
+PAGE D'ACCUEIL
+├─ Paramètres Production
+│  ├─ 📅 Date de Production (simple input)
+│  ├─ 👥 Équipe Active
+│  ├─ 📋 N° OF
+│  └─ 🏷️ N° Lot
+└─ Actions Principales
+   └─ 📜 Historique (ouvre modal)
+
+MODAL "CENTRE HISTORIQUE & NAVIGATION"
+├─ 🎯 Navigation de Date
+│  ├─ ◀️ Jour précédent
+│  ├─ 📅 Date picker + badge qualité
+│  ├─ ▶️ Jour suivant
+│  ├─ 📅 Calendrier (popup mini-calendrier)
+│  └─ 💡 Suggestions (popup suggestions)
+└─ 📋 Liste Historique
+   └─ Tous les jours avec données
+```
+
+**Avantages** :
+- ✅ Page d'accueil épurée et simple
+- ✅ Navigation avancée centralisée en un seul endroit
+- ✅ Moins de confusion pour l'utilisateur
+- ✅ Workflow clair : date simple → modal historique pour navigation avancée
+
+---
 
 #### 🎯 v2.7.5 - CORRECTION AFFICHAGE POPUPS CALENDRIER ET SUGGESTIONS
 
