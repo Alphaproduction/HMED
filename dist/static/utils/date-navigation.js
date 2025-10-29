@@ -60,16 +60,9 @@ class DateNavigationManager {
     this.closeHistoryDaysModal?.addEventListener('click', () => this.closeHistoryModal());
     this.refreshHistoryDays?.addEventListener('click', () => this.loadHistoryDays());
     
-    // 🆕 v2.7.4: Événements navigation dans le modal
-    this.historyModalPrevDay?.addEventListener('click', () => this.navigateToPreviousDay());
-    this.historyModalNextDay?.addEventListener('click', () => this.navigateToNextDay());
-    this.historyModalDatePicker?.addEventListener('change', (e) => {
-      this.navigateToDate(e.target.value);
-    });
-    
-    // 🆕 v2.7.4: Boutons calendrier et suggestions dans le modal
-    this.historyModalToggleCalendar?.addEventListener('click', () => this.toggleMiniCalendar());
-    this.historyModalToggleSuggestions?.addEventListener('click', () => this.toggleSmartSuggestions());
+    // 🆕 v2.7.4: Les événements du modal seront attachés dynamiquement dans openHistoryModal()
+    // Car les éléments n'existent pas encore au chargement de la page
+    this.modalEventsAttached = false;
     
     // Fermeture modal au clic en dehors
     this.historyDaysModal?.addEventListener('click', (e) => {
@@ -739,6 +732,17 @@ class DateNavigationManager {
   async openHistoryModal() {
     this.historyDaysModal.classList.remove('hidden');
     
+    // 🆕 v2.7.4: Récupérer les références aux éléments du modal (ils existent maintenant)
+    this.historyModalDatePicker = document.getElementById('historyModalDatePicker');
+    this.historyModalPrevDay = document.getElementById('historyModalPrevDay');
+    this.historyModalNextDay = document.getElementById('historyModalNextDay');
+    this.historyModalToggleCalendar = document.getElementById('historyModalToggleCalendar');
+    this.historyModalToggleSuggestions = document.getElementById('historyModalToggleSuggestions');
+    this.historyModalDateQualityBadge = document.getElementById('historyModalDateQualityBadge');
+    
+    // 🆕 v2.7.4: Attacher les événements maintenant que les éléments existent
+    this.attachModalEvents();
+    
     // 🆕 v2.7.4: Synchroniser le date picker du modal avec la date actuelle
     const currentDate = this.productionDateInput?.value || new Date().toISOString().split('T')[0];
     if (this.historyModalDatePicker) {
@@ -750,6 +754,42 @@ class DateNavigationManager {
     
     await this.loadHistoryDays();
     console.log('📖 [DateNavigationManager] Modal historique ouvert');
+  }
+  
+  /**
+   * 🆕 v2.7.4: Attacher les événements du modal
+   * Appelé à chaque ouverture du modal
+   */
+  attachModalEvents() {
+    // Éviter d'attacher plusieurs fois les mêmes événements
+    if (this.modalEventsAttached) return;
+    
+    // Navigation
+    this.historyModalPrevDay?.addEventListener('click', () => {
+      console.log('🔙 Clic flèche précédent');
+      this.navigateToPreviousDay();
+    });
+    this.historyModalNextDay?.addEventListener('click', () => {
+      console.log('🔜 Clic flèche suivant');
+      this.navigateToNextDay();
+    });
+    this.historyModalDatePicker?.addEventListener('change', (e) => {
+      console.log('📅 Changement date picker modal:', e.target.value);
+      this.navigateToDate(e.target.value);
+    });
+    
+    // Calendrier et suggestions
+    this.historyModalToggleCalendar?.addEventListener('click', () => {
+      console.log('📅 Clic bouton Calendrier');
+      this.toggleMiniCalendar();
+    });
+    this.historyModalToggleSuggestions?.addEventListener('click', () => {
+      console.log('💡 Clic bouton Suggestions');
+      this.toggleSmartSuggestions();
+    });
+    
+    this.modalEventsAttached = true;
+    console.log('✅ Événements modal attachés');
   }
   
   /**
