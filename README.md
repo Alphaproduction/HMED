@@ -47,7 +47,18 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v1.4.40 (Justifications Persistence Fix) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.40-justifications-fix.tar.gz  
+**🆕 Version v2.7.11c (Animations Intelligentes + Réglages Complets) :** https://page.gensparksite.com/project_backups/tableau-production-v2.7.11c-animations-intelligentes.tar.gz  
+**Taille :** ~59.3 MB  
+**Inclut :** 
+- ✅ **NOUVEAU** : 7 animations intelligentes synchronisées pour alerte horaire
+- ✅ **NOUVEAU** : Panneau de réglages complet avec toggle ON/OFF animations
+- ✅ **NOUVEAU** : Bouton Test Alerte amélioré avec mode test intelligent
+- ✅ Suppression complète du sélecteur de date modal historique (v2.7.10)
+- ✅ Suppression boutons "Calendrier" et "Suggestions" (v2.7.9)
+- ✅ Suppression bouton "Aujourd'hui" (v2.7.8)
+- ✅ Toutes les corrections précédentes incluses
+
+**Version v1.4.40 (Justifications Persistence Fix) :** https://page.gensparksite.com/project_backups/tableau-production-v1.4.40-justifications-fix.tar.gz  
 **Taille :** ~37.6 MB  
 **Inclut :** 
 - ✅ **FIX CRITIQUE** : Persistence justifications après actualisation page
