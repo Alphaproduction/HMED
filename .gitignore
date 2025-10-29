@@ -9,6 +9,7 @@ pids
 
 # Compiled binary addons (https://nodejs.org/api/addons.html)
 build
+dist
 
 # dotenv environment variables file
 .env
