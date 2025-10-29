@@ -28,13 +28,21 @@ class DateNavigationManager {
     this.historyDaysCount = document.getElementById('historyDaysCount');
     this.refreshHistoryDays = document.getElementById('refreshHistoryDays');
     
+    // 🆕 v2.7.4: Nouveaux éléments du modal historique
+    this.historyModalDatePicker = document.getElementById('historyModalDatePicker');
+    this.historyModalPrevDay = document.getElementById('historyModalPrevDay');
+    this.historyModalNextDay = document.getElementById('historyModalNextDay');
+    this.historyModalToggleCalendar = document.getElementById('historyModalToggleCalendar');
+    this.historyModalToggleSuggestions = document.getElementById('historyModalToggleSuggestions');
+    this.historyModalDateQualityBadge = document.getElementById('historyModalDateQualityBadge');
+    
     this.daysWithData = []; // Liste des jours avec données
     this.daysDataCache = {}; // Cache des statistiques par jour
     this.currentMonth = new Date(); // Mois actuellement affiché dans le calendrier
     this.miniCalendarVisible = false;
     this.smartSuggestionsVisible = false;
     
-    console.log('📅 [SMART DateNavigationManager v2.0.0] Initialisation...');
+    console.log('📅 [SMART DateNavigationManager v2.7.4] Initialisation...');
     this.init();
   }
   
@@ -51,6 +59,17 @@ class DateNavigationManager {
     this.historyDaysBtn?.addEventListener('click', () => this.openHistoryModal());
     this.closeHistoryDaysModal?.addEventListener('click', () => this.closeHistoryModal());
     this.refreshHistoryDays?.addEventListener('click', () => this.loadHistoryDays());
+    
+    // 🆕 v2.7.4: Événements navigation dans le modal
+    this.historyModalPrevDay?.addEventListener('click', () => this.navigateToPreviousDay());
+    this.historyModalNextDay?.addEventListener('click', () => this.navigateToNextDay());
+    this.historyModalDatePicker?.addEventListener('change', (e) => {
+      this.navigateToDate(e.target.value);
+    });
+    
+    // 🆕 v2.7.4: Boutons calendrier et suggestions dans le modal
+    this.historyModalToggleCalendar?.addEventListener('click', () => this.toggleMiniCalendar());
+    this.historyModalToggleSuggestions?.addEventListener('click', () => this.toggleSmartSuggestions());
     
     // Fermeture modal au clic en dehors
     this.historyDaysModal?.addEventListener('click', (e) => {
@@ -719,6 +738,16 @@ class DateNavigationManager {
    */
   async openHistoryModal() {
     this.historyDaysModal.classList.remove('hidden');
+    
+    // 🆕 v2.7.4: Synchroniser le date picker du modal avec la date actuelle
+    const currentDate = this.productionDateInput?.value || new Date().toISOString().split('T')[0];
+    if (this.historyModalDatePicker) {
+      this.historyModalDatePicker.value = currentDate;
+    }
+    
+    // 🆕 v2.7.4: Mettre à jour le badge de qualité
+    this.updateModalQualityBadge(currentDate);
+    
     await this.loadHistoryDays();
     console.log('📖 [DateNavigationManager] Modal historique ouvert');
   }
@@ -983,6 +1012,85 @@ class DateNavigationManager {
   
   getMonthYear(date) {
     return date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  }
+  
+  /**
+   * 🆕 v2.7.4: Navigation vers le jour précédent
+   */
+  navigateToPreviousDay() {
+    const currentDate = new Date(this.productionDateInput.value || new Date());
+    currentDate.setDate(currentDate.getDate() - 1);
+    this.navigateToDate(currentDate.toISOString().split('T')[0]);
+  }
+  
+  /**
+   * 🆕 v2.7.4: Navigation vers le jour suivant
+   */
+  navigateToNextDay() {
+    const currentDate = new Date(this.productionDateInput.value || new Date());
+    currentDate.setDate(currentDate.getDate() + 1);
+    this.navigateToDate(currentDate.toISOString().split('T')[0]);
+  }
+  
+  /**
+   * 🆕 v2.7.4: Navigation vers aujourd'hui
+   */
+  navigateToToday() {
+    const today = new Date().toISOString().split('T')[0];
+    this.navigateToDate(today);
+  }
+  
+  /**
+   * 🆕 v2.7.4: Navigation vers une date spécifique
+   */
+  navigateToDate(dateString) {
+    // Mettre à jour l'input principal
+    if (this.productionDateInput) {
+      this.productionDateInput.value = dateString;
+      
+      // Déclencher l'événement change pour recharger les données
+      this.productionDateInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    
+    // 🆕 Synchroniser avec le date picker du modal
+    if (this.historyModalDatePicker) {
+      this.historyModalDatePicker.value = dateString;
+    }
+    
+    // 🆕 Mettre à jour le badge de qualité dans le modal
+    this.updateModalQualityBadge(dateString);
+    
+    console.log(`📅 [DateNavigationManager] Navigation vers ${dateString}`);
+  }
+  
+  /**
+   * 🆕 v2.7.4: Mettre à jour le badge de qualité dans le modal
+   */
+  updateModalQualityBadge(dateString) {
+    if (!this.historyModalDateQualityBadge) return;
+    
+    const dayData = this.daysDataCache[dateString];
+    
+    if (!dayData) {
+      this.historyModalDateQualityBadge.textContent = '--';
+      this.historyModalDateQualityBadge.className = 'text-xs font-medium px-2 py-1 rounded-full bg-gray-200 text-gray-700';
+      return;
+    }
+    
+    const qualityRate = dayData.quality_rate || 0;
+    let badgeClass = '';
+    let badgeText = `${qualityRate.toFixed(1)}%`;
+    
+    if (qualityRate >= 95) {
+      badgeClass = 'text-xs font-medium px-2 py-1 rounded-full bg-green-500 text-white';
+    } else if (qualityRate >= 85) {
+      badgeClass = 'text-xs font-medium px-2 py-1 rounded-full bg-yellow-500 text-white';
+    } else {
+      badgeClass = 'text-xs font-medium px-2 py-1 rounded-full bg-red-500 text-white';
+    }
+    
+    this.historyModalDateQualityBadge.textContent = badgeText;
+    this.historyModalDateQualityBadge.className = badgeClass;
   }
 }
 

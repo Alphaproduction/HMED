@@ -304,7 +304,7 @@ app.get('/', (c) => {
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
                   <span>Actualiser Données</span>
@@ -323,6 +323,11 @@ app.get('/', (c) => {
                 <button id="todayBtn" class="group bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Retour à aujourd'hui (Home)">
                   <i class="fas fa-calendar-day group-hover:scale-110 transition-transform"></i>
                   <span>Aujourd'hui</span>
+                </button>
+                
+                <button id="historyBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Ouvrir l'historique complet (Ctrl+H)">
+                  <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
+                  <span>Historique</span>
                 </button>
               </div>
             </div>
@@ -701,38 +706,7 @@ app.get('/', (c) => {
               </div>
             </div>
             
-            {/* 🆕 CARTE HISTORIQUE avec Mini-Calendrier & Suggestions */}
-            <div class="group bg-gradient-to-br from-indigo-500 to-indigo-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 cursor-pointer" id="historyCardContainer">
-              <div class="flex items-center justify-between">
-                <div class="flex-1">
-                  <p class="text-indigo-100 text-sm font-medium uppercase tracking-wide">Historique</p>
-                  <p class="text-2xl font-bold mt-2" id="historyDaysTotal">0 jours</p>
-                  <div class="flex items-center mt-2 text-indigo-200">
-                    <i class="fas fa-calendar-check mr-1 text-xs"></i>
-                    <span class="text-xs">données disponibles</span>
-                  </div>
-                </div>
-                <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
-                  <i class="fas fa-history text-2xl"></i>
-                </div>
-              </div>
-              
-              {/* 🆕 Boutons d'actions intégrés */}
-              <div class="mt-4 pt-4 border-t border-indigo-400/30 flex items-center gap-2">
-                <button id="toggleMiniCalendar" class="flex-1 bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg transition-all flex items-center justify-center gap-2" title="Calendrier interactif">
-                  <i class="fas fa-calendar-alt text-sm"></i>
-                  <span class="text-xs font-medium">Calendrier</span>
-                </button>
-                <button id="toggleSmartSuggestions" class="flex-1 bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg transition-all flex items-center justify-center gap-2" title="Suggestions intelligentes">
-                  <i class="fas fa-lightbulb text-sm"></i>
-                  <span class="text-xs font-medium">Suggestions</span>
-                </button>
-                <button id="historyDaysBtn" class="flex-1 bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg transition-all flex items-center justify-center gap-2" title="Voir l'historique complet (Ctrl+H)">
-                  <i class="fas fa-list text-sm"></i>
-                  <span class="text-xs font-medium">Tout voir</span>
-                </button>
-              </div>
-            </div>
+
           </div>
 
 
@@ -1311,17 +1285,58 @@ app.get('/', (c) => {
         {/* 📅 Modal Historique des Jours avec Données */}
         <div id="historyDaysModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
           <div class="flex items-center justify-center min-h-screen p-4">
-            <div class="bg-white rounded-lg w-full max-w-4xl max-h-[80vh] flex flex-col">
+            <div class="bg-white rounded-lg w-full max-w-6xl max-h-[90vh] flex flex-col">
               <div class="p-6 border-b bg-gradient-to-r from-purple-500 to-indigo-600 text-white flex items-center justify-between">
-                <h3 class="text-xl font-semibold flex items-center gap-2">
-                  <i class="fas fa-calendar-alt"></i>
-                  Historique des Jours de Production
+                <h3 class="text-2xl font-bold flex items-center gap-3">
+                  <i class="fas fa-history"></i>
+                  Centre Historique & Navigation
                 </h3>
                 <button id="closeHistoryDaysModal" class="text-white hover:text-gray-200 p-1">
-                  <i class="fas fa-times text-xl"></i>
+                  <i class="fas fa-times text-2xl"></i>
                 </button>
               </div>
               
+              {/* 🆕 SECTION NAVIGATION DE DATE avec flèches */}
+              <div class="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border-b">
+                <div class="flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-2">
+                    <i class="fas fa-calendar-day text-indigo-600 text-xl"></i>
+                    <span class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Date de Production</span>
+                  </div>
+                  
+                  {/* Navigation avec flèches */}
+                  <div class="flex items-center gap-3 bg-white px-4 py-3 rounded-xl shadow-md">
+                    <button id="historyModalPrevDay" class="bg-indigo-500 hover:bg-indigo-600 text-white p-2 rounded-lg transition-all flex items-center justify-center" title="Jour précédent (←)">
+                      <i class="fas fa-chevron-left"></i>
+                    </button>
+                    
+                    <div class="flex items-center gap-3 px-3">
+                      <input type="date" id="historyModalDatePicker" class="text-lg font-bold text-gray-800 border-2 border-indigo-200 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <span id="historyModalDateQualityBadge" class="text-xs font-medium px-2 py-1 rounded-full bg-gray-200 text-gray-700">
+                        --
+                      </span>
+                    </div>
+                    
+                    <button id="historyModalNextDay" class="bg-indigo-500 hover:bg-indigo-600 text-white p-2 rounded-lg transition-all flex items-center justify-center" title="Jour suivant (→)">
+                      <i class="fas fa-chevron-right"></i>
+                    </button>
+                  </div>
+                  
+                  {/* Boutons calendrier et suggestions */}
+                  <div class="flex items-center gap-2">
+                    <button id="historyModalToggleCalendar" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg transition-all flex items-center gap-2" title="Ouvrir mini-calendrier">
+                      <i class="fas fa-calendar-alt"></i>
+                      <span class="hidden md:inline">Calendrier</span>
+                    </button>
+                    <button id="historyModalToggleSuggestions" class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg transition-all flex items-center gap-2" title="Suggestions intelligentes">
+                      <i class="fas fa-lightbulb"></i>
+                      <span class="hidden md:inline">Suggestions</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              
+              {/* SECTION HISTORIQUE */}
               <div class="p-6 flex-1 overflow-y-auto">
                 <div class="mb-4 flex items-center gap-4">
                   <div class="flex-1">
