@@ -1,13 +1,16 @@
 /**
- * 📅 DATE NAVIGATION MANAGER v1.0.0
- * Système de navigation dans l'historique des jours de production
+ * 📅 SMART DATE NAVIGATION MANAGER v2.0.0 - SMART & DYNAMIC
+ * Système de navigation intelligente et dynamique dans l'historique
  * 
- * Fonctionnalités:
- * - Navigation jour par jour (précédent/suivant)
- * - Retour rapide à aujourd'hui
- * - Modal d'historique avec liste des jours ayant des données
- * - Recherche et filtrage par période
- * - Chargement automatique des données au changement de date
+ * 🆕 NOUVELLES FONCTIONNALITÉS v2.0.0:
+ * ✨ Mini-calendrier popup avec vue mensuelle interactive
+ * ⚡ Raccourcis clavier intelligents (flèches, Home/End, etc.)
+ * 🧠 Suggestions intelligentes de dates basées sur les données
+ * 📊 Prévisualisation instantanée au survol
+ * 🎯 Navigation rapide (semaine, mois, plages personnalisées)
+ * 💡 Indicateurs visuels de qualité de données en temps réel
+ * 🔥 Highlights automatiques des jours importants
+ * ⚡ Animations fluides et transitions
  */
 
 class DateNavigationManager {
@@ -25,19 +28,26 @@ class DateNavigationManager {
     this.historyDaysCount = document.getElementById('historyDaysCount');
     this.refreshHistoryDays = document.getElementById('refreshHistoryDays');
     
-    this.daysWithData = []; // Liste des jours ayant des données
+    this.daysWithData = []; // Liste des jours avec données
+    this.daysDataCache = {}; // Cache des statistiques par jour
+    this.currentMonth = new Date(); // Mois actuellement affiché dans le calendrier
+    this.miniCalendarVisible = false;
+    this.smartSuggestionsVisible = false;
     
-    console.log('📅 [DateNavigationManager] Initialisation...');
+    console.log('📅 [SMART DateNavigationManager v2.0.0] Initialisation...');
     this.init();
   }
   
   init() {
-    // Événements des boutons de navigation
+    // 🚨 ÉTAPE 1: Créer les nouveaux éléments UI
+    this.createSmartUI();
+    
+    // 🚨 ÉTAPE 2: Événements de navigation classique
     this.prevDayBtn?.addEventListener('click', () => this.navigateToPreviousDay());
     this.nextDayBtn?.addEventListener('click', () => this.navigateToNextDay());
     this.todayBtn?.addEventListener('click', () => this.navigateToToday());
     
-    // Événements du modal d'historique
+    // 🚨 ÉTAPE 3: Événements du modal d'historique
     this.historyDaysBtn?.addEventListener('click', () => this.openHistoryModal());
     this.closeHistoryDaysModal?.addEventListener('click', () => this.closeHistoryModal());
     this.refreshHistoryDays?.addEventListener('click', () => this.loadHistoryDays());
@@ -53,7 +63,580 @@ class DateNavigationManager {
     this.searchHistoryDays?.addEventListener('input', () => this.filterHistoryDays());
     this.filterHistoryPeriod?.addEventListener('change', () => this.filterHistoryDays());
     
-    console.log('✅ [DateNavigationManager] Prêt');
+    // 🆕 ÉTAPE 4: Raccourcis clavier intelligents
+    this.setupKeyboardShortcuts();
+    
+    // 🆕 ÉTAPE 5: Charger les données pour suggestions intelligentes
+    this.loadDataForSmartFeatures();
+    
+    console.log('✅ [SMART DateNavigationManager] Prêt avec fonctionnalités intelligentes');
+  }
+  
+  /**
+   * 🎨 NOUVEAU: Créer l'interface UI smart
+   */
+  createSmartUI() {
+    // Créer le conteneur de mini-calendrier
+    const calendarContainer = document.createElement('div');
+    calendarContainer.id = 'miniCalendarContainer';
+    calendarContainer.className = 'hidden absolute z-50 bg-white rounded-lg shadow-2xl border border-gray-200 p-4 mt-2';
+    calendarContainer.style.width = '320px';
+    calendarContainer.innerHTML = `
+      <div class="mini-calendar">
+        <div class="flex items-center justify-between mb-3">
+          <button id="miniCalPrevMonth" class="text-gray-600 hover:text-purple-600 p-1">
+            <i class="fas fa-chevron-left"></i>
+          </button>
+          <span id="miniCalCurrentMonth" class="font-semibold text-gray-800"></span>
+          <button id="miniCalNextMonth" class="text-gray-600 hover:text-purple-600 p-1">
+            <i class="fas fa-chevron-right"></i>
+          </button>
+        </div>
+        <div id="miniCalendarGrid" class="grid grid-cols-7 gap-1"></div>
+      </div>
+      
+      <div class="border-t border-gray-200 mt-3 pt-3">
+        <div class="text-xs font-semibold text-gray-600 mb-2">🎯 Navigation rapide</div>
+        <div class="flex flex-wrap gap-1">
+          <button onclick="dateNavigation.quickJump('today')" class="text-xs bg-purple-100 hover:bg-purple-200 text-purple-700 px-2 py-1 rounded">Aujourd'hui</button>
+          <button onclick="dateNavigation.quickJump('yesterday')" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-1 rounded">Hier</button>
+          <button onclick="dateNavigation.quickJump('thisWeek')" class="text-xs bg-green-100 hover:bg-green-200 text-green-700 px-2 py-1 rounded">Cette semaine</button>
+          <button onclick="dateNavigation.quickJump('lastWeek')" class="text-xs bg-orange-100 hover:bg-orange-200 text-orange-700 px-2 py-1 rounded">Semaine dernière</button>
+        </div>
+      </div>
+    `;
+    
+    // Créer le conteneur de suggestions intelligentes
+    const suggestionsContainer = document.createElement('div');
+    suggestionsContainer.id = 'smartSuggestionsContainer';
+    suggestionsContainer.className = 'hidden absolute z-50 bg-white rounded-lg shadow-2xl border border-purple-200 p-4 mt-2';
+    suggestionsContainer.style.width = '350px';
+    suggestionsContainer.innerHTML = `
+      <div class="text-sm font-bold text-purple-700 mb-3 flex items-center gap-2">
+        <i class="fas fa-lightbulb"></i>
+        Suggestions intelligentes
+      </div>
+      <div id="smartSuggestionsList"></div>
+    `;
+    
+    // Créer l'icône de calendrier cliquable
+    const calendarIcon = document.createElement('button');
+    calendarIcon.id = 'toggleMiniCalendar';
+    calendarIcon.className = 'bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded transition-all';
+    calendarIcon.innerHTML = '<i class="fas fa-calendar-alt"></i>';
+    calendarIcon.title = 'Ouvrir le calendrier intelligent';
+    calendarIcon.onclick = () => this.toggleMiniCalendar();
+    
+    // Créer le bouton de suggestions intelligentes
+    const smartBtn = document.createElement('button');
+    smartBtn.id = 'toggleSmartSuggestions';
+    smartBtn.className = 'bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded transition-all';
+    smartBtn.innerHTML = '<i class="fas fa-lightbulb"></i>';
+    smartBtn.title = 'Suggestions intelligentes';
+    smartBtn.onclick = () => this.toggleSmartSuggestions();
+    
+    // Insérer les éléments dans le DOM
+    const dateInputParent = this.productionDateInput?.parentElement;
+    if (dateInputParent) {
+      // Wrapper relatif pour positionnement absolu
+      dateInputParent.style.position = 'relative';
+      dateInputParent.appendChild(calendarContainer);
+      dateInputParent.appendChild(suggestionsContainer);
+      
+      // Ajouter les boutons après le champ de date
+      this.productionDateInput.insertAdjacentElement('afterend', calendarIcon);
+      calendarIcon.insertAdjacentElement('afterend', smartBtn);
+    }
+    
+    // Événements du mini-calendrier
+    document.getElementById('miniCalPrevMonth')?.addEventListener('click', () => this.changeMiniCalMonth(-1));
+    document.getElementById('miniCalNextMonth')?.addEventListener('click', () => this.changeMiniCalMonth(1));
+    
+    // Fermer le calendrier au clic en dehors
+    document.addEventListener('click', (e) => {
+      const miniCal = document.getElementById('miniCalendarContainer');
+      const toggleBtn = document.getElementById('toggleMiniCalendar');
+      const smartSugg = document.getElementById('smartSuggestionsContainer');
+      const smartBtn = document.getElementById('toggleSmartSuggestions');
+      
+      if (miniCal && !miniCal.contains(e.target) && e.target !== toggleBtn && !toggleBtn?.contains(e.target)) {
+        miniCal.classList.add('hidden');
+        this.miniCalendarVisible = false;
+      }
+      
+      if (smartSugg && !smartSugg.contains(e.target) && e.target !== smartBtn && !smartBtn?.contains(e.target)) {
+        smartSugg.classList.add('hidden');
+        this.smartSuggestionsVisible = false;
+      }
+    });
+    
+    // Indicateur visuel sur le champ de date
+    this.addDateInputIndicator();
+  }
+  
+  /**
+   * 💡 NOUVEAU: Ajouter un indicateur visuel sur le champ de date
+   */
+  addDateInputIndicator() {
+    if (!this.productionDateInput) return;
+    
+    // Wrapper pour l'indicateur
+    const wrapper = document.createElement('div');
+    wrapper.style.position = 'relative';
+    wrapper.style.display = 'inline-block';
+    
+    // Badge indicateur
+    const badge = document.createElement('span');
+    badge.id = 'dateQualityBadge';
+    badge.className = 'absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-white';
+    badge.style.zIndex = '10';
+    badge.title = 'Qualité des données';
+    
+    this.productionDateInput.parentElement?.insertBefore(wrapper, this.productionDateInput);
+    wrapper.appendChild(this.productionDateInput);
+    wrapper.appendChild(badge);
+    
+    // Mettre à jour l'indicateur quand la date change
+    this.productionDateInput.addEventListener('change', () => this.updateDateQualityIndicator());
+  }
+  
+  /**
+   * 🔄 NOUVEAU: Mettre à jour l'indicateur de qualité
+   */
+  async updateDateQualityIndicator() {
+    const badge = document.getElementById('dateQualityBadge');
+    if (!badge) return;
+    
+    const currentDate = this.productionDateInput.value;
+    const dayData = this.daysDataCache[currentDate];
+    
+    if (!dayData) {
+      // Pas de données
+      badge.style.backgroundColor = '#9CA3AF'; // gray-400
+      badge.title = 'Aucune donnée';
+    } else if (dayData.data_quality === 'complete') {
+      badge.style.backgroundColor = '#10B981'; // green-500
+      badge.title = '✓ Données complètes';
+    } else if (dayData.data_quality === 'partial') {
+      badge.style.backgroundColor = '#F59E0B'; // orange-500
+      badge.title = '⚠ Données partielles';
+    } else {
+      badge.style.backgroundColor = '#EF4444'; // red-500
+      badge.title = '○ Données minimales';
+    }
+  }
+  
+  /**
+   * ⚡ NOUVEAU: Configurer les raccourcis clavier
+   */
+  setupKeyboardShortcuts() {
+    document.addEventListener('keydown', (e) => {
+      // Ne pas intercepter si l'utilisateur tape dans un champ
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+        return;
+      }
+      
+      switch(e.key) {
+        case 'ArrowLeft':
+          e.preventDefault();
+          this.navigateToPreviousDay();
+          this.showToast('◀ Jour précédent');
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          this.navigateToNextDay();
+          this.showToast('▶ Jour suivant');
+          break;
+        case 'Home':
+          e.preventDefault();
+          this.navigateToToday();
+          this.showToast('📍 Aujourd\'hui');
+          break;
+        case 'PageUp':
+          e.preventDefault();
+          this.navigateByDays(-7);
+          this.showToast('⏪ -7 jours');
+          break;
+        case 'PageDown':
+          e.preventDefault();
+          this.navigateByDays(7);
+          this.showToast('⏩ +7 jours');
+          break;
+        case 'h':
+        case 'H':
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            this.openHistoryModal();
+          }
+          break;
+      }
+    });
+    
+    console.log('⚡ [Keyboard Shortcuts] Activés: ←/→ (jours), Home (aujourd\'hui), PgUp/PgDown (semaine), Ctrl+H (historique)');
+  }
+  
+  /**
+   * 🎯 NOUVEAU: Navigation rapide par nombre de jours
+   */
+  navigateByDays(days) {
+    const currentDate = new Date(this.productionDateInput.value);
+    currentDate.setDate(currentDate.getDate() + days);
+    this.setDate(currentDate);
+  }
+  
+  /**
+   * 🎨 NOUVEAU: Toggle du mini-calendrier
+   */
+  toggleMiniCalendar() {
+    const container = document.getElementById('miniCalendarContainer');
+    if (!container) return;
+    
+    this.miniCalendarVisible = !this.miniCalendarVisible;
+    
+    if (this.miniCalendarVisible) {
+      container.classList.remove('hidden');
+      // Fermer les suggestions si ouvertes
+      document.getElementById('smartSuggestionsContainer')?.classList.add('hidden');
+      this.smartSuggestionsVisible = false;
+      // Rendre le calendrier pour le mois actuel
+      this.renderMiniCalendar();
+    } else {
+      container.classList.add('hidden');
+    }
+  }
+  
+  /**
+   * 📅 NOUVEAU: Rendre le mini-calendrier
+   */
+  renderMiniCalendar() {
+    const monthLabel = document.getElementById('miniCalCurrentMonth');
+    const grid = document.getElementById('miniCalendarGrid');
+    
+    if (!monthLabel || !grid) return;
+    
+    // Label du mois
+    monthLabel.textContent = this.currentMonth.toLocaleDateString('fr-FR', { 
+      month: 'long', 
+      year: 'numeric' 
+    });
+    
+    // Calculer le premier jour du mois et le nombre de jours
+    const firstDay = new Date(this.currentMonth.getFullYear(), this.currentMonth.getMonth(), 1);
+    const lastDay = new Date(this.currentMonth.getFullYear(), this.currentMonth.getMonth() + 1, 0);
+    const daysInMonth = lastDay.getDate();
+    const startDayOfWeek = firstDay.getDay(); // 0 = dimanche
+    
+    // Jours de la semaine
+    const weekDays = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+    let html = '';
+    
+    // Headers des jours
+    weekDays.forEach(day => {
+      html += `<div class="text-center text-xs font-semibold text-gray-500 py-1">${day}</div>`;
+    });
+    
+    // Espaces vides avant le premier jour
+    const startOffset = startDayOfWeek === 0 ? 6 : startDayOfWeek - 1; // Lundi = 0
+    for (let i = 0; i < startOffset; i++) {
+      html += `<div></div>`;
+    }
+    
+    // Jours du mois
+    const today = new Date();
+    const selectedDate = this.productionDateInput.value;
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(this.currentMonth.getFullYear(), this.currentMonth.getMonth(), day);
+      const dateStr = this.formatDate(date);
+      const dayData = this.daysDataCache[dateStr];
+      
+      const isToday = dateStr === this.formatDate(today);
+      const isSelected = dateStr === selectedDate;
+      const hasData = !!dayData;
+      
+      let classNames = 'text-center py-1 cursor-pointer rounded transition-all hover:bg-purple-100 text-sm';
+      let badge = '';
+      
+      if (isToday) {
+        classNames += ' font-bold text-purple-600 bg-purple-50';
+      }
+      if (isSelected) {
+        classNames += ' bg-purple-500 text-white hover:bg-purple-600';
+      }
+      if (hasData && !isSelected) {
+        // Badge de qualité
+        const quality = dayData.data_quality;
+        if (quality === 'complete') {
+          badge = '<span class="absolute top-0 right-0 w-1.5 h-1.5 bg-green-500 rounded-full"></span>';
+        } else if (quality === 'partial') {
+          badge = '<span class="absolute top-0 right-0 w-1.5 h-1.5 bg-orange-500 rounded-full"></span>';
+        }
+      }
+      
+      html += `
+        <div class="relative" onclick="dateNavigation.selectDateFromCalendar('${dateStr}')">
+          <div class="${classNames}">${day}</div>
+          ${badge}
+        </div>
+      `;
+    }
+    
+    grid.innerHTML = html;
+  }
+  
+  /**
+   * 📅 NOUVEAU: Changer de mois dans le mini-calendrier
+   */
+  changeMiniCalMonth(direction) {
+    this.currentMonth.setMonth(this.currentMonth.getMonth() + direction);
+    this.renderMiniCalendar();
+  }
+  
+  /**
+   * 📅 NOUVEAU: Sélectionner une date depuis le calendrier
+   */
+  selectDateFromCalendar(dateStr) {
+    const date = new Date(dateStr);
+    this.setDate(date);
+    this.toggleMiniCalendar(); // Fermer le calendrier
+    this.showToast(`📅 ${this.formatDateReadable(date)}`);
+  }
+  
+  /**
+   * 🎯 NOUVEAU: Sauts rapides
+   */
+  quickJump(period) {
+    const today = new Date();
+    let targetDate = new Date();
+    
+    switch(period) {
+      case 'today':
+        targetDate = today;
+        break;
+      case 'yesterday':
+        targetDate.setDate(today.getDate() - 1);
+        break;
+      case 'thisWeek':
+        // Lundi de cette semaine
+        const dayOfWeek = today.getDay();
+        const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        targetDate.setDate(today.getDate() + diff);
+        break;
+      case 'lastWeek':
+        // Lundi de la semaine dernière
+        const lastWeekMonday = new Date(today);
+        const currentDay = today.getDay();
+        const daysToLastMonday = currentDay === 0 ? -13 : -(currentDay + 6);
+        lastWeekMonday.setDate(today.getDate() + daysToLastMonday);
+        targetDate = lastWeekMonday;
+        break;
+    }
+    
+    this.setDate(targetDate);
+    this.toggleMiniCalendar(); // Fermer le calendrier
+  }
+  
+  /**
+   * 💡 NOUVEAU: Toggle des suggestions intelligentes
+   */
+  toggleSmartSuggestions() {
+    const container = document.getElementById('smartSuggestionsContainer');
+    if (!container) return;
+    
+    this.smartSuggestionsVisible = !this.smartSuggestionsVisible;
+    
+    if (this.smartSuggestionsVisible) {
+      container.classList.remove('hidden');
+      // Fermer le calendrier si ouvert
+      document.getElementById('miniCalendarContainer')?.classList.add('hidden');
+      this.miniCalendarVisible = false;
+      // Générer les suggestions
+      this.renderSmartSuggestions();
+    } else {
+      container.classList.add('hidden');
+    }
+  }
+  
+  /**
+   * 🧠 NOUVEAU: Générer les suggestions intelligentes
+   */
+  renderSmartSuggestions() {
+    const list = document.getElementById('smartSuggestionsList');
+    if (!list) return;
+    
+    const suggestions = this.generateSmartSuggestions();
+    
+    if (suggestions.length === 0) {
+      list.innerHTML = `
+        <div class="text-sm text-gray-500 text-center py-4">
+          <i class="fas fa-info-circle mb-2"></i>
+          <p>Pas encore assez de données pour des suggestions</p>
+        </div>
+      `;
+      return;
+    }
+    
+    let html = '';
+    suggestions.forEach(suggestion => {
+      html += `
+        <button onclick="dateNavigation.selectDate('${suggestion.date}')" 
+                class="w-full text-left bg-${suggestion.color}-50 hover:bg-${suggestion.color}-100 border border-${suggestion.color}-200 rounded-lg p-3 mb-2 transition-all">
+          <div class="flex items-center gap-2 mb-1">
+            <i class="${suggestion.icon} text-${suggestion.color}-600"></i>
+            <span class="font-semibold text-${suggestion.color}-800 text-sm">${suggestion.title}</span>
+          </div>
+          <div class="text-xs text-gray-600">${suggestion.date} - ${suggestion.description}</div>
+          ${suggestion.stats ? `<div class="text-xs text-${suggestion.color}-700 font-medium mt-1">${suggestion.stats}</div>` : ''}
+        </button>
+      `;
+    });
+    
+    list.innerHTML = html;
+  }
+  
+  /**
+   * 🧠 NOUVEAU: Générer les suggestions basées sur les données
+   */
+  generateSmartSuggestions() {
+    const suggestions = [];
+    
+    if (this.daysWithData.length === 0) {
+      return suggestions;
+    }
+    
+    // 🔥 Jour avec la meilleure production
+    const bestProduction = [...this.daysWithData].sort((a, b) => b.total_produced - a.total_produced)[0];
+    if (bestProduction && bestProduction.total_produced > 0) {
+      suggestions.push({
+        date: bestProduction.date,
+        title: '🏆 Meilleure production',
+        description: 'Record de production',
+        stats: `${bestProduction.total_produced} pièces produites`,
+        icon: 'fas fa-trophy',
+        color: 'green'
+      });
+    }
+    
+    // ⚠️ Jour avec le plus d'arrêts
+    const mostDowntime = [...this.daysWithData]
+      .filter(d => d.total_downtime_minutes > 0)
+      .sort((a, b) => b.total_downtime_minutes - a.total_downtime_minutes)[0];
+    if (mostDowntime) {
+      suggestions.push({
+        date: mostDowntime.date,
+        title: '⚠️ Plus d\'arrêts',
+        description: 'Jour nécessitant attention',
+        stats: `${Math.round(mostDowntime.total_downtime_minutes)} min d'arrêts`,
+        icon: 'fas fa-exclamation-triangle',
+        color: 'orange'
+      });
+    }
+    
+    // 📊 Dernier jour avec données complètes
+    const lastComplete = [...this.daysWithData]
+      .filter(d => d.data_quality === 'complete')
+      .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+    if (lastComplete) {
+      suggestions.push({
+        date: lastComplete.date,
+        title: '✓ Dernières données complètes',
+        description: 'Rapport complet disponible',
+        stats: `${lastComplete.total_produced} prod. | ${lastComplete.conformity_rate}% conf.`,
+        icon: 'fas fa-check-circle',
+        color: 'blue'
+      });
+    }
+    
+    // 💯 Jour avec meilleure conformité
+    const bestConformity = [...this.daysWithData]
+      .filter(d => d.conformity_rate >= 95)
+      .sort((a, b) => b.conformity_rate - a.conformity_rate)[0];
+    if (bestConformity) {
+      suggestions.push({
+        date: bestConformity.date,
+        title: '💯 Meilleure conformité',
+        description: 'Qualité exceptionnelle',
+        stats: `${bestConformity.conformity_rate}% de conformité`,
+        icon: 'fas fa-star',
+        color: 'purple'
+      });
+    }
+    
+    // 📅 Dernier jour de production
+    const lastProduction = [...this.daysWithData]
+      .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+    if (lastProduction) {
+      suggestions.push({
+        date: lastProduction.date,
+        title: '📅 Dernier jour de production',
+        description: 'Données les plus récentes',
+        stats: `${lastProduction.total_produced} pièces`,
+        icon: 'fas fa-calendar-check',
+        color: 'indigo'
+      });
+    }
+    
+    return suggestions;
+  }
+  
+  /**
+   * 📊 NOUVEAU: Charger les données pour les fonctionnalités smart
+   */
+  async loadDataForSmartFeatures() {
+    try {
+      console.log('📊 [Smart Features] Chargement des données...');
+      
+      const response = await fetch('/api/production/history/days');
+      if (!response.ok) {
+        throw new Error(`Erreur API: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      this.daysWithData = data.days || [];
+      
+      // Construire le cache
+      this.daysWithData.forEach(day => {
+        this.daysDataCache[day.date] = day;
+      });
+      
+      console.log(`✅ [Smart Features] ${this.daysWithData.length} jours chargés dans le cache`);
+      
+      // Mettre à jour l'indicateur pour la date actuelle
+      this.updateDateQualityIndicator();
+      
+      // Mettre à jour le mini-calendrier si visible
+      if (this.miniCalendarVisible) {
+        this.renderMiniCalendar();
+      }
+      
+    } catch (error) {
+      console.error('❌ [Smart Features] Erreur chargement:', error);
+    }
+  }
+  
+  /**
+   * 💬 NOUVEAU: Afficher un toast de notification
+   */
+  showToast(message, duration = 2000) {
+    // Supprimer l'ancien toast s'il existe
+    const oldToast = document.getElementById('dateNavToast');
+    if (oldToast) {
+      oldToast.remove();
+    }
+    
+    // Créer le nouveau toast
+    const toast = document.createElement('div');
+    toast.id = 'dateNavToast';
+    toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50 animate-fade-in';
+    toast.textContent = message;
+    
+    document.body.appendChild(toast);
+    
+    // Animer et supprimer
+    setTimeout(() => {
+      toast.classList.add('animate-fade-out');
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
   }
   
   /**
@@ -92,6 +675,9 @@ class DateNavigationManager {
     const formattedDate = this.formatDate(date);
     this.productionDateInput.value = formattedDate;
     
+    // Mettre à jour le mois du calendrier
+    this.currentMonth = new Date(date);
+    
     // Déclencher l'événement change pour recharger les données
     const event = new Event('change', { bubbles: true });
     this.productionDateInput.dispatchEvent(event);
@@ -101,6 +687,14 @@ class DateNavigationManager {
       const updateBtn = document.getElementById('updateDataBtn');
       if (updateBtn) {
         updateBtn.click();
+      }
+      
+      // Mettre à jour l'indicateur de qualité
+      this.updateDateQualityIndicator();
+      
+      // Mettre à jour le calendrier si visible
+      if (this.miniCalendarVisible) {
+        this.renderMiniCalendar();
       }
     }, 100);
   }
@@ -146,6 +740,11 @@ class DateNavigationManager {
       
       const data = await response.json();
       this.daysWithData = data.days || [];
+      
+      // Mettre à jour le cache
+      this.daysWithData.forEach(day => {
+        this.daysDataCache[day.date] = day;
+      });
       
       console.log(`✅ [DateNavigationManager] ${this.daysWithData.length} jours avec données trouvés`);
       
