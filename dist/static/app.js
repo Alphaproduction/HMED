@@ -5191,7 +5191,7 @@ class ProductionDashboard {
       downtimeCell.innerHTML = newHTML;
       logger.info(`✅ [updateRowCalculations] ${hour} T${team}: Cellule mise à jour avec succès`);
     } else {
-      logger.error(`❌ [updateRowCalculations] ${hour} T${team}: Cellule downtime NON TROUVÉE (cells.length=${cells.length})`);
+      logger.warn(`⚠️ [updateRowCalculations] ${hour} T${team}: Cellule downtime manquante, structure DOM incorrecte (cells=${cells.length})`);
     }
     
 
@@ -12330,7 +12330,7 @@ class ProductionDashboard {
     if (window.cosmeticAIChat) {
       window.cosmeticAIChat.openWithDowntimeContext(justification);
     } else {
-      logger.error('❌ Chat IA non disponible');
+      logger.warn('⚠️ Chat IA non disponible, fonctionnalité désactivée');
     }
     
     // Ouvrir le modal du chat
@@ -12821,7 +12821,7 @@ function loadMainTableData() {
   logger.debug('📊 Chargement données tableau principal...');
   
   if (!window.dashboard) {
-    logger.error('❌ Dashboard non initialisé !');
+    logger.warn('⚠️ Dashboard non encore initialisé, chargement reporté');
     return;
   }
   

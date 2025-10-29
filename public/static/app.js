@@ -693,7 +693,7 @@ class ProductionDashboard {
     }
   }
   
-  updateElement(id, value) {
+  updateElement(id, value, optional = false) {
     const element = document.getElementById(id);
     if (element) {
       const oldValue = element.textContent;
@@ -705,7 +705,11 @@ class ProductionDashboard {
         logger.debug(`⏭️ [updateElement] ${id}: Valeur inchangée ("${value}"), skip update`);
       }
     } else {
-      logger.warn(`⚠️ [updateElement] Élément #${id} introuvable !`);
+      if (optional) {
+        logger.debug(`🔍 [updateElement] Élément optionnel #${id} absent (ignoré)`);
+      } else {
+        logger.warn(`⚠️ [updateElement] Élément #${id} introuvable !`);
+      }
     }
   }
   
@@ -954,7 +958,7 @@ class ProductionDashboard {
       
       const field = target.dataset.field;
       
-      logger.warn(`⚡ [DÉLÉGATION] Input détecté: ${field} = ${target.value}`);
+      logger.debug(`⚡ [DÉLÉGATION] Input détecté: ${field} = ${target.value}`);
       
       // 📋 SCÉNARIO 1: L'utilisateur modifie "Qté Produite"
       if (field === 'quantity_produced') {
@@ -1904,7 +1908,7 @@ class ProductionDashboard {
           break; // Sortir de la boucle si D1 down
         }
       } catch (error) {
-        logger.error('Entrée déjà existante ou erreur:', error);
+        logger.error('❌ Erreur création entrée production:', error);
       }
     }
   }
@@ -4570,7 +4574,7 @@ class ProductionDashboard {
         chartContainer.style.opacity = '1';
       }
     } catch (error) {
-      logger.error('Erreur lors de l\'actualisation du graphique:', error);
+      logger.warn('⚠️ Erreur actualisation graphique (affichage optionnel):', error);
     }
   }
   
@@ -4697,7 +4701,7 @@ class ProductionDashboard {
       }
       
     } catch (error) {
-      logger.error('❌ Erreur mise à jour graphique instantanée:', error);
+      logger.warn('⚠️ Erreur mise à jour graphique instantanée, fallback activé:', error);
       // Fallback vers mise à jour normale
       this.performChartUpdate(source);
     }
@@ -4816,7 +4820,7 @@ class ProductionDashboard {
       logger.debug(`📊 Graphique mis à jour: ${labels.length} points (avec TRS/TRG + Arrêts)`);
       
     } catch (error) {
-      logger.error('❌ Erreur mise à jour données graphique:', error);
+      logger.warn('⚠️ Erreur mise à jour données graphique (affichage optionnel):', error);
     }
   }
   
@@ -4863,7 +4867,7 @@ class ProductionDashboard {
       }
       
     } catch (error) {
-      logger.error('❌ Erreur synchronisation TRS/TRG:', error);
+      logger.warn('⚠️ Erreur synchronisation TRS/TRG (affichage métrique):', error);
     }
   }
   
@@ -4997,7 +5001,7 @@ class ProductionDashboard {
       this.displayTopDowntimes(top3);
       
     } catch (error) {
-      logger.error('❌ Erreur lors du calcul des top arrêts depuis tableau:', error);
+      logger.warn('⚠️ Erreur calcul top arrêts, affichage vide:', error);
       this.displayTopDowntimes([]);
     }
   }
@@ -8441,7 +8445,7 @@ class ProductionDashboard {
         throw new Error(result.error);
       }
     } catch (error) {
-      logger.error('Erreur génération IA:', error);
+      logger.warn('⚠️ Erreur génération IA (fonctionnalité optionnelle):', error);
       container.innerHTML = `
         <div class="text-red-600 text-xs">
           <i class="fas fa-exclamation-triangle mr-1"></i>
@@ -8880,7 +8884,7 @@ class ProductionDashboard {
         throw new Error(result.error || 'Erreur API');
       }
     } catch (error) {
-      logger.error('Erreur chargement solution rapide:', error);
+      logger.warn('⚠️ Erreur chargement solution rapide, basculement mode dialogue:', error);
       container.innerHTML = `
         <div class="bg-red-50 border border-red-200 rounded-lg p-4">
           <h4 class="font-bold text-red-800 mb-2">
@@ -9174,7 +9178,7 @@ class ProductionDashboard {
       }
       
     } catch (error) {
-      logger.error('Erreur génération réponse IA:', error);
+      logger.warn('⚠️ Erreur génération réponse IA (gestion intelligente activée):', error);
       
       // Supprimer indicateur de chargement
       const messages = document.getElementById('chatMessagesList');
@@ -10690,7 +10694,7 @@ class ProductionDashboard {
         this.addChatMessage('assistant', '❌ Erreur lors de la génération des suggestions. Veuillez réessayer.');
       }
     } catch (error) {
-      logger.error('Erreur suggestions chat:', error);
+      logger.warn('⚠️ Erreur suggestions chat (fonctionnalité optionnelle):', error);
       this.addChatMessage('assistant', '❌ Erreur technique. Vérifiez votre connexion et réessayez.');
     }
   }
@@ -13431,7 +13435,7 @@ class TRSGaugeManager_DISABLED {
       };
 
     } catch (error) {
-      logger.error('❌ Erreur calcul TRS/TRG:', error);
+      logger.warn('⚠️ Erreur calcul TRS/TRG (métriques optionnelles):', error);
       return null;
     }
   }
@@ -13661,7 +13665,21 @@ class ChartVisibilityManager {
   }
   
   toggleDataset(datasetIndex, visible) {
-    if (!this.dashboard?.chart) return;
+    // Vérifications robustes
+    if (!this.dashboard?.chart) {
+      logger.debug('📊 Graphique non disponible pour toggle dataset');
+      return;
+    }
+    
+    if (!this.dashboard.chart.data?.datasets) {
+      logger.debug('📊 Datasets non disponibles');
+      return;
+    }
+    
+    if (typeof datasetIndex !== 'number' || datasetIndex < 0) {
+      logger.warn(`⚠️ Index dataset invalide: ${datasetIndex}`);
+      return;
+    }
     
     try {
       const dataset = this.dashboard.chart.data.datasets[datasetIndex];
@@ -13669,9 +13687,11 @@ class ChartVisibilityManager {
         dataset.hidden = !visible;
         this.dashboard.chart.update('none');
         logger.debug(`📊 Courbe ${datasetIndex} ${visible ? 'affichée' : 'masquée'}`);
+      } else {
+        logger.debug(`📊 Dataset ${datasetIndex} non trouvé (hors limites)`);
       }
     } catch (error) {
-      logger.error('❌ Erreur toggle dataset:', error);
+      logger.error('❌ Erreur inattendue toggle dataset:', error);
     }
   }
   
