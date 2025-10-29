@@ -10750,7 +10750,7 @@ class ProductionDashboard {
       // Nettoyer la suggestion temporaire
       delete window.tempSuggestions[modalId];
     } else {
-      logger.error('Suggestion non trouvée:', modalId);
+      logger.warn('⚠️ Suggestion non trouvée:', modalId);
     }
   }
   
@@ -12275,8 +12275,8 @@ class ProductionDashboard {
     // Trouver le conteneur du cerveau dans la ligne correspondante
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     if (!row) {
-      logger.error('❌ Ligne non trouvée pour', hour, 'Équipe', team);
-      logger.error('❌ Sélecteur utilisé:', `tr[data-hour="${hour}"][data-team="${team}"]`);
+      logger.warn('⚠️ Ligne non trouvée pour', hour, 'Équipe', team);
+      logger.debug('🔍 Sélecteur utilisé:', `tr[data-hour="${hour}"][data-team="${team}"]`);
       return;
     }
     
@@ -12284,8 +12284,8 @@ class ProductionDashboard {
     
     const brainContainer = row.querySelector('.ai-brain-container');
     if (!brainContainer) {
-      logger.error('❌ Conteneur cerveau non trouvé dans la ligne');
-      logger.error('❌ Contenu de la ligne:', row.innerHTML);
+      logger.warn('⚠️ Conteneur cerveau non trouvé dans la ligne');
+      logger.debug('🔍 Contenu de la ligne:', row.innerHTML);
       return;
     }
     
@@ -12692,7 +12692,7 @@ class ProductionDashboard {
 function forceShowTable() {
   const tableWrapper = document.querySelector('.modern-table-wrapper');
   if (tableWrapper) {
-    logger.error('🚨 FORCE AFFICHAGE TABLEAU');
+    logger.info('🔧 Force affichage tableau (intervention manuelle)');
     tableWrapper.style.display = 'block !important';
     tableWrapper.style.visibility = 'visible !important';
     tableWrapper.style.opacity = '1 !important';
@@ -12710,7 +12710,7 @@ function toggleTableVisibility() {
   const toggleText = document.getElementById('toggleTableText');
   
   if (!tableSection) {
-    logger.error('❌ Section tableau non trouvée !');
+    logger.warn('⚠️ Section tableau non trouvée, fonctionnalité toggle désactivée');
     return;
   }
   
@@ -12970,7 +12970,7 @@ function toggleTableMinimize() {
   const tableHeader = document.getElementById('tableHeader');
   
   if (!tableContent || !toggleIcon) {
-    logger.error('❌ Éléments de contrôle non trouvés !');
+    logger.warn('⚠️ Éléments de contrôle non trouvés, fonctionnalité désactivée');
     return;
   }
   
@@ -13079,7 +13079,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dashboard.animateGauge('trg', 0);
       logger.info('✅ [v2.6.13] Jauges initialisées');
     } else {
-      logger.error('❌ [v2.6.13] dashboard.animateGauge non disponible');
+      logger.warn('⚠️ [v2.6.13] dashboard.animateGauge non disponible, jauges non initialisées');
     }
   }, 500);
   
@@ -13145,7 +13145,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dashboard.loadProductionData();
       logger.info('✅ loadProductionData() appelé au démarrage');
     } else {
-      logger.error('❌ dashboard.loadProductionData non disponible');
+      logger.warn('⚠️ dashboard.loadProductionData non disponible, chargement manuel requis');
     }
   }, 1500); // 1.5 secondes après l'initialisation
 });
@@ -13755,7 +13755,7 @@ class ChartVisibilityManager {
       logger.debug('🔍 DEBUG: Test avec données statiques', testData);
       this.dashboard.updateChart(testData);
     } else {
-      logger.error('🔍 DEBUG: Dashboard non disponible');
+      logger.debug('🔍 Dashboard non disponible pour test graphique');
     }
   }
 }
@@ -13802,7 +13802,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           document.exitFullscreen();
         } catch (err) {
-          logger.error('Erreur lors de la sortie du plein écran:', err);
+          logger.warn('⚠️ Erreur sortie plein écran (non-bloquant):', err);
         }
       }
       
@@ -13885,6 +13885,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
   } else {
-    logger.error('❌ Éléments vidéo d\'introduction non trouvés');
+    logger.warn('⚠️ Éléments vidéo d\'introduction non trouvés, fonctionnalité optionnelle désactivée');
   }
 });
