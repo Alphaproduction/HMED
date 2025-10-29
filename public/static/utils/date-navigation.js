@@ -601,6 +601,9 @@ class DateNavigationManager {
       
       console.log(`✅ [Smart Features] ${this.daysWithData.length} jours chargés dans le cache`);
       
+      // 🆕 Mettre à jour le compteur dans la carte historique
+      this.updateHistoryCardCounter();
+      
       // Mettre à jour l'indicateur pour la date actuelle
       this.updateDateQualityIndicator();
       
@@ -611,6 +614,18 @@ class DateNavigationManager {
       
     } catch (error) {
       console.error('❌ [Smart Features] Erreur chargement:', error);
+    }
+  }
+  
+  /**
+   * 🆕 NOUVEAU: Mettre à jour le compteur de la carte historique
+   */
+  updateHistoryCardCounter() {
+    const counterElement = document.getElementById('historyDaysTotal');
+    if (counterElement && this.daysWithData) {
+      const count = this.daysWithData.length;
+      counterElement.textContent = `${count} jour${count > 1 ? 's' : ''}`;
+      console.log(`📊 [History Card] Compteur mis à jour: ${count} jours`);
     }
   }
   
@@ -747,6 +762,9 @@ class DateNavigationManager {
       });
       
       console.log(`✅ [DateNavigationManager] ${this.daysWithData.length} jours avec données trouvés`);
+      
+      // 🆕 Mettre à jour le compteur de la carte historique
+      this.updateHistoryCardCounter();
       
       this.renderHistoryDays();
       

@@ -304,7 +304,7 @@ app.get('/', (c) => {
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
                   <span>Actualiser Données</span>
@@ -323,11 +323,6 @@ app.get('/', (c) => {
                 <button id="todayBtn" class="group bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Retour à aujourd'hui (Home)">
                   <i class="fas fa-calendar-day group-hover:scale-110 transition-transform"></i>
                   <span>Aujourd'hui</span>
-                </button>
-                
-                <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Voir l'historique complet (Ctrl+H)">
-                  <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
-                  <span>Historique</span>
                 </button>
               </div>
             </div>
@@ -703,6 +698,39 @@ app.get('/', (c) => {
                 <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
                   <i class="fas fa-tachometer-alt text-2xl"></i>
                 </div>
+              </div>
+            </div>
+            
+            {/* 🆕 CARTE HISTORIQUE avec Mini-Calendrier & Suggestions */}
+            <div class="group bg-gradient-to-br from-indigo-500 to-indigo-600 text-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 cursor-pointer" id="historyCardContainer">
+              <div class="flex items-center justify-between">
+                <div class="flex-1">
+                  <p class="text-indigo-100 text-sm font-medium uppercase tracking-wide">Historique</p>
+                  <p class="text-2xl font-bold mt-2" id="historyDaysTotal">0 jours</p>
+                  <div class="flex items-center mt-2 text-indigo-200">
+                    <i class="fas fa-calendar-check mr-1 text-xs"></i>
+                    <span class="text-xs">données disponibles</span>
+                  </div>
+                </div>
+                <div class="bg-white/20 p-4 rounded-xl backdrop-blur-sm">
+                  <i class="fas fa-history text-2xl"></i>
+                </div>
+              </div>
+              
+              {/* 🆕 Boutons d'actions intégrés */}
+              <div class="mt-4 pt-4 border-t border-indigo-400/30 flex items-center gap-2">
+                <button id="toggleMiniCalendar" class="flex-1 bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg transition-all flex items-center justify-center gap-2" title="Calendrier interactif">
+                  <i class="fas fa-calendar-alt text-sm"></i>
+                  <span class="text-xs font-medium">Calendrier</span>
+                </button>
+                <button id="toggleSmartSuggestions" class="flex-1 bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg transition-all flex items-center justify-center gap-2" title="Suggestions intelligentes">
+                  <i class="fas fa-lightbulb text-sm"></i>
+                  <span class="text-xs font-medium">Suggestions</span>
+                </button>
+                <button id="historyDaysBtn" class="flex-1 bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg transition-all flex items-center justify-center gap-2" title="Voir l'historique complet (Ctrl+H)">
+                  <i class="fas fa-list text-sm"></i>
+                  <span class="text-xs font-medium">Tout voir</span>
+                </button>
               </div>
             </div>
           </div>
