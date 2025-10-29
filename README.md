@@ -2,10 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.3-blue)
+![Version](https://img.shields.io/badge/version-2.7.4-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
-![HistoryCard](https://img.shields.io/badge/History_Card-✅_Integrated-success)
+![HistoryModal](https://img.shields.io/badge/History_Modal-✅_Complete-success)
 ![InputPreservation](https://img.shields.io/badge/Input_Preservation-✅_CRITICAL_FIX-critical)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
@@ -71,7 +71,125 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
 
-#### 🎯 v2.7.3 - INTÉGRATION CARTE HISTORIQUE
+#### 🎯 v2.7.4 - MODAL HISTORIQUE COMPLET AVEC NAVIGATION INTÉGRÉE
+
+**DEMANDE UTILISATEUR** : "tu n a pas compris l fonction que j té montrer dans la photo devais rentrer dans l option historique que ta supprimer l operateur clique sur l option historique que ta supprimer et trouve l option qui est dans la photos plus les autres option de l historique"
+
+**CLARIFICATION** : L'utilisateur souhaitait que TOUS les contrôles (navigation de dates avec flèches ◀️▶️, calendrier 📅, suggestions 💡, et liste historique 📋) soient accessibles en UN SEUL ENDROIT : le modal qui s'ouvre en cliquant sur le bouton "Historique".
+
+**PROBLÈME IDENTIFIÉ** : 
+- v2.7.3 avait créé une carte KPI "Historique" séparée
+- Les contrôles étaient encore dispersés entre la carte et le modal
+- L'utilisateur voulait UN SEUL bouton → UN SEUL modal → TOUTES les fonctionnalités
+
+**SOLUTION v2.7.4** : Modal historique unifié et complet
+
+**Modifications Apportées** :
+
+**1. ✅ Bouton "Historique" Remis dans Actions Principales**
+```tsx
+// Section "Actions Principales" - 5 colonnes
+<button id="historyBtn" class="...indigo-500...">
+  <i class="fas fa-history"></i>
+  <span>Historique</span>
+</button>
+```
+
+**2. ✅ Suppression de la Carte KPI "Historique"**
+- Carte KPI retirée complètement (v2.7.3 → v2.7.4)
+- Retour aux 4 cartes KPI originales
+
+**3. ✅ Modal Historique Enrichi avec Section Navigation**
+```tsx
+{/* 🆕 SECTION NAVIGATION DE DATE avec flèches */}
+<div class="p-4 bg-gradient-to-br from-blue-50 to-indigo-50">
+  {/* Navigation avec flèches ◀️ [Date] ▶️ */}
+  <button id="historyModalPrevDay">◀️</button>
+  <input type="date" id="historyModalDatePicker" />
+  <span id="historyModalDateQualityBadge">98.5%</span>
+  <button id="historyModalNextDay">▶️</button>
+  
+  {/* Boutons calendrier et suggestions */}
+  <button id="historyModalToggleCalendar">📅 Calendrier</button>
+  <button id="historyModalToggleSuggestions">💡 Suggestions</button>
+</div>
+
+{/* SECTION HISTORIQUE (existante) */}
+<div class="p-6">
+  {/* Liste complète des jours avec données */}
+</div>
+```
+
+**4. ✅ Logique JavaScript Connectée**
+```javascript
+// date-navigation.js - Nouveaux éléments
+this.historyModalDatePicker = document.getElementById('historyModalDatePicker');
+this.historyModalPrevDay = document.getElementById('historyModalPrevDay');
+this.historyModalNextDay = document.getElementById('historyModalNextDay');
+this.historyModalToggleCalendar = document.getElementById('historyModalToggleCalendar');
+this.historyModalToggleSuggestions = document.getElementById('historyModalToggleSuggestions');
+
+// Événements
+this.historyModalPrevDay?.addEventListener('click', () => this.navigateToPreviousDay());
+this.historyModalNextDay?.addEventListener('click', () => this.navigateToNextDay());
+this.historyModalDatePicker?.addEventListener('change', (e) => {
+  this.navigateToDate(e.target.value);
+});
+this.historyModalToggleCalendar?.addEventListener('click', () => this.toggleMiniCalendar());
+this.historyModalToggleSuggestions?.addEventListener('click', () => this.toggleSmartSuggestions());
+```
+
+**5. ✅ Fonctions de Navigation Créées**
+```javascript
+navigateToPreviousDay() { /* Jour -1 */ }
+navigateToNextDay() { /* Jour +1 */ }
+navigateToToday() { /* Aujourd'hui */ }
+navigateToDate(dateString) { 
+  // Synchronise date principale ↔️ date modal
+  this.productionDateInput.value = dateString;
+  this.historyModalDatePicker.value = dateString;
+  this.updateModalQualityBadge(dateString);
+}
+updateModalQualityBadge(dateString) {
+  // Affiche 98.5% vert / 87.3% jaune / 75.2% rouge
+}
+```
+
+**Workflow Utilisateur Final** :
+```
+1. Clic sur "Historique" (Actions Principales)
+   ↓
+2. Modal s'ouvre avec TOUT :
+   ┌─────────────────────────────────────┐
+   │ ◀️  [29/10/2025] 98.5% ▶️           │
+   │ [📅 Calendrier] [💡 Suggestions]    │
+   ├─────────────────────────────────────┤
+   │ 📋 Liste complète historique        │
+   │ - 28/10/2025: 2450u, 97.8%          │
+   │ - 27/10/2025: 2380u, 96.5%          │
+   │ ...                                  │
+   └─────────────────────────────────────┘
+3. Navigation fluide DANS le modal
+4. Accès direct calendrier/suggestions
+5. Fermeture modal → retour interface
+```
+
+**Bénéfices** :
+- ✅ **UN SEUL bouton** : "Historique" centralise TOUT
+- ✅ **UN SEUL modal** : Toutes les fonctionnalités au même endroit
+- ✅ **Navigation intégrée** : Pas besoin de fermer le modal
+- ✅ **Workflow optimisé** : Moins de clics, plus efficace
+- ✅ **Badge qualité** : Info instantanée sur la date sélectionnée
+
+**Fichiers Modifiés** :
+- ✅ `src/index.tsx` : Suppression carte Historique, ajout bouton, modal enrichi
+- ✅ `public/static/utils/date-navigation.js` : 6 nouvelles fonctions, événements modal
+- ✅ Build : 200.69 kB
+- ✅ Services PM2 : ✅ Online
+
+---
+
+#### 🎯 v2.7.3 - INTÉGRATION CARTE HISTORIQUE (OBSOLÈTE → v2.7.4)
 
 **DEMANDE UTILISATEUR** : "cette option existante dans la page d acceuil doit rentrer dans l option historique" (calendrier 📅 et suggestions 💡 vers carte Historique)
 
