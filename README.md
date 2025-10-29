@@ -72,11 +72,13 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
 
-#### 🎆 v2.7.11 - ANIMATIONS INTELLIGENTES POUR ALERTE HORAIRE
+#### 🎆 v2.7.11 - ANIMATIONS INTELLIGENTES POUR ALERTE HORAIRE + RÉGLAGES
 
-**DEMANDE UTILISATEUR** : "La fenêtre doit faire un style de batement ou de flash intelligent pour interpeller plus les opérateurs" (modal d'alerte "Fin d'Heure Approche!")
+**DEMANDE UTILISATEUR** : 
+1. "La fenêtre doit faire un style de batement ou de flash intelligent pour interpeller plus les opérateurs" (modal d'alerte "Fin d'Heure Approche!")
+2. "Les nouvelles mise à jour de fenêtre d'alerte doivent avoir leur réglage avec le bouton réglages alerte déjà existant"
 
-**SOLUTION v2.7.11** : Ajout d'animations intelligentes multi-couches pour attirer l'attention des opérateurs sur le modal d'alerte horaire
+**SOLUTION v2.7.11** : Ajout d'animations intelligentes multi-couches + panneau de réglages complet pour contrôler les animations
 
 **7 Animations Intelligentes Appliquées** :
 
@@ -110,6 +112,22 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ Effets subtils mais efficaces pour ne pas agacer
 - ✅ Responsive mobile maintenu
 - ✅ Son d'alerte + vibration mobile conservés
+- ✅ **Contrôle complet via panneau Réglages Alerte**
+
+**Panneau de Réglages (v2.7.11c)** :
+- **Section "Animations Intelligentes"** avec badge vert v2.7.11
+- **Toggle ON/OFF** pour activer/désactiver toutes les animations
+- **Liste visuelle** des 7 animations disponibles avec icônes
+- **Sauvegarde automatique** dans localStorage
+- **Valeur par défaut** : Animations ACTIVÉES
+- **Réinitialisation** : Restaure animations à ON
+
+**Comment Accéder aux Réglages** :
+1. Cliquez sur le bouton **"Réglages Alerte"** (indigo) en haut de la page
+2. Scrollez jusqu'à la section **"Animations Intelligentes"**
+3. Activez/désactivez le toggle selon préférence
+4. Cliquez sur **"Enregistrer"** pour sauvegarder
+5. Testez avec le bouton **"Tester Alerte"** dans le panneau
 
 ---
 
