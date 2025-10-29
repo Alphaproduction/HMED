@@ -2,8 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.0-blue)
+![Version](https://img.shields.io/badge/version-2.7.1-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
+![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
@@ -67,6 +68,57 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎯 v2.7.1 - AMÉLIORATION UX : BOUTONS DÉPLACÉS DANS ACTIONS PRINCIPALES
+
+**DEMANDE UTILISATEUR** : "DEPLACE CETTE OPTION ACOTé du rapport aic"
+
+**SOLUTION v2.7.1** : Déplacement des boutons de navigation **"Aujourd'hui"** et **"Historique"** vers la section "Actions Principales" à côté du bouton "Rapport AIC"
+
+**Modifications** :
+- ✅ **Section "Paramètres Production"** : Simplifiée avec seulement les flèches ←/→ et le champ date
+- ✅ **Section "Actions Principales"** : Élargie de 4 à 5 colonnes pour inclure :
+  - Actualiser Données (Bleu)
+  - Sauver Objectifs (Orange)
+  - Rapport AIC (Violet)
+  - **Aujourd'hui** (Vert) ← NOUVEAU
+  - **Historique** (Indigo) ← NOUVEAU
+- ✅ **Tooltips informatifs** : 
+  - "Retour à aujourd'hui (Home)" sur bouton Aujourd'hui
+  - "Voir l'historique complet (Ctrl+H)" sur bouton Historique
+  - "Jour précédent (←)" et "Jour suivant (→)" sur les flèches
+
+**Bénéfices** :
+- 🎯 **Meilleure organisation visuelle** : Actions principales regroupées
+- 🚀 **Workflow optimisé** : Navigation temporelle à côté des rapports
+- 👁️ **Interface épurée** : Section paramètres plus claire
+- ⚡ **Accès rapide** : Boutons importants au même endroit
+
+**Layout Avant/Après** :
+```
+AVANT (v2.7.0):
+┌─ Paramètres Production ───────────────┐
+│ Date: [←][📅 2025-10-29][→]           │
+│       [Aujourd'hui] [Historique]      │ ← ICI
+└───────────────────────────────────────┘
+┌─ Actions Principales ─────────────────┐
+│ [Actualiser] [Sauver] [Rapport AIC]   │
+└───────────────────────────────────────┘
+
+APRÈS (v2.7.1):
+┌─ Paramètres Production ───────────────┐
+│ Date: [←][📅 2025-10-29][→]           │ ← Simplifié
+└───────────────────────────────────────┘
+┌─ Actions Principales ─────────────────┐
+│ [Actualiser] [Sauver] [Rapport AIC]   │
+│ [Aujourd'hui] [Historique]            │ ← Déplacé ICI
+└───────────────────────────────────────┘
+```
+
+**Commit** : `874c402`  
+**Résultat** : ✅ Organisation UI améliorée | Workflow optimisé ✅
+
+---
 
 #### 🎨 v2.7.0 - NAVIGATION DE DATES SMART & DYNAMIQUE ⚡🧠
 

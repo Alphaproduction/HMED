@@ -1024,22 +1024,31 @@ class ProductionDashboard {
       cache = {};
     }
     
-    // 🔥 v2.6.30: NE PAS mettre en cache les valeurs "0" pour quantity_produced/quantity_compliant
-    // Car "0" peut être une valeur vide (champ non saisi) qui doit rester null en base
-    if ((field === 'quantity_produced' || field === 'quantity_compliant') && (value === '' || value === '0' || value === 0)) {
-      console.log(`🚫 [v2.6.30] Cache ignoré pour ${field}="${value}" (valeur vide ou zéro non significatif)`);
-      // NE PAS mettre en cache - laisser la DB décider
-      return;
-    }
+    // 🆕 v2.7.2: TOUJOURS mettre en cache les valeurs saisies par l'utilisateur
+    // Même les valeurs vides ou zéro, car c'est la DERNIÈRE SAISIE de l'utilisateur
+    // Le système doit respecter la volonté de l'utilisateur, pas deviner son intention
     
     // Mettre à jour la valeur
     cache[field] = value;
     cache.timestamp = Date.now();
+    cache.hour = row.dataset.hour; // Ajouter pour faciliter la fusion
+    cache.team_number = parseInt(row.dataset.team || '1');
+    cache.id = row.dataset.id;
+    
+    // 🆕 v2.7.2: Sauvegarder TOUTES les valeurs actuelles de la ligne
+    // Cela garantit que lors de la fusion, on a l'état complet et cohérent
+    const producedInput = row.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+    const commentInput = row.querySelector('[data-field="operator_comment"]');
+    
+    if (producedInput) cache.quantity_produced = parseInt(producedInput.value) || 0;
+    if (compliantInput) cache.quantity_compliant = parseInt(compliantInput.value) || 0;
+    if (commentInput) cache.operator_comment = commentInput.value || '';
     
     // Sauvegarder dans localStorage
     try {
       localStorage.setItem(cacheKey, JSON.stringify(cache));
-      console.log(`💾 Cache local: ${field} = ${value} (Ligne ${rowId})`);
+      console.log(`💾 [v2.7.2 Cache] ${field} = "${value}" | Ligne ${rowId} | État complet sauvegardé`);
     } catch (e) {
       console.warn('⚠️ Impossible de sauvegarder en cache local:', e);
     }
@@ -1763,11 +1772,49 @@ class ProductionDashboard {
    * @returns {Array} - Données fusionnées (priorité au cache si récent)
    */
   mergeWithRecentlySavedData(dbData) {
-    const CACHE_VALIDITY_MS = 5000; // 5 secondes
+    const CACHE_VALIDITY_MS = 30000; // 🆕 30 secondes au lieu de 5 (garantir fusion même si sauvegarde lente)
     const now = Date.now();
     
     // Cloner les données DB pour ne pas les modifier
     const mergedData = [...dbData];
+    
+    console.log('🔄 [v2.7.2 Merge] Fusion des données DB avec cache local...');
+    
+    // 🆕 v2.7.2: PRIORITÉ ABSOLUE aux saisies utilisateur actuelles
+    // Avant de fusionner avec le cache, capturer les valeurs actuelles des inputs
+    const currentInputValues = new Map();
+    document.querySelectorAll('tr[data-hour][data-team]').forEach(row => {
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      const id = row.dataset.id;
+      
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      
+      // Ne capturer que si l'input a été modifié récemment (focus ou modifié)
+      const isFocused = document.activeElement === producedInput || 
+                        document.activeElement === compliantInput || 
+                        document.activeElement === commentInput;
+      
+      const hasModifiedClass = row.classList.contains('modified') || 
+                               row.classList.contains('sync-pending');
+      
+      if (isFocused || hasModifiedClass) {
+        const key = `${hour}_${team}`;
+        currentInputValues.set(key, {
+          id: id,
+          hour: hour,
+          team_number: parseInt(team),
+          quantity_produced: producedInput ? parseInt(producedInput.value) || 0 : 0,
+          quantity_compliant: compliantInput ? parseInt(compliantInput.value) || 0 : 0,
+          operator_comment: commentInput ? commentInput.value : '',
+          _isUserInput: true, // Flag spécial pour indiquer priorité absolue
+          _captureTime: now
+        });
+        console.log(`📝 [User Input Capture] ${key}: Valeurs utilisateur capturées (focus=${isFocused}, modified=${hasModifiedClass})`);
+      }
+    });
     
     // Parcourir le cache localStorage pour trouver les sauvegardes récentes
     for (let i = 0; i < localStorage.length; i++) {
@@ -1778,7 +1825,7 @@ class ProductionDashboard {
         try {
           const cache = JSON.parse(localStorage.getItem(key));
           
-          // Vérifier si le cache est récent (< 5 secondes)
+          // Vérifier si le cache est récent (< 30 secondes)
           if (cache.timestamp && (now - cache.timestamp) < CACHE_VALIDITY_MS) {
             // Extraire l'ID de la ligne depuis la clé (format: production_cache_DATE_ROWID)
             const parts = key.split('_');
@@ -1796,7 +1843,7 @@ class ProductionDashboard {
               Object.assign(mergedData[dbIndex], cache);
             }
           } else if (cache.timestamp) {
-            // Nettoyer les vieux caches (> 5 secondes)
+            // Nettoyer les vieux caches (> 30 secondes)
             console.log(`🧹 [Cache Cleanup] Suppression cache expiré: ${key} (age: ${now - cache.timestamp}ms)`);
             localStorage.removeItem(key);
           }
@@ -1805,6 +1852,27 @@ class ProductionDashboard {
         }
       }
     }
+    
+    // 🆕 v2.7.2: FUSION FINALE avec les saisies utilisateur actuelles
+    // Ces valeurs ont la PRIORITÉ ABSOLUE sur tout (DB + cache)
+    currentInputValues.forEach((userValues, key) => {
+      const dbIndex = mergedData.findIndex(row => {
+        const rowKey = `${row.hour}_${row.team_number}`;
+        return rowKey === key;
+      });
+      
+      if (dbIndex !== -1) {
+        // Écraser avec les valeurs utilisateur
+        Object.assign(mergedData[dbIndex], userValues);
+        console.log(`✅ [User Input Priority] ${key}: Valeurs utilisateur appliquées (PRIORITÉ ABSOLUE)`);
+      } else {
+        // Créer une nouvelle entrée si elle n'existe pas dans la DB
+        mergedData.push(userValues);
+        console.log(`✅ [User Input Priority] ${key}: Nouvelle entrée créée depuis saisie utilisateur`);
+      }
+    });
+    
+    console.log(`✅ [v2.7.2 Merge] Fusion terminée: ${mergedData.length} lignes | ${currentInputValues.size} saisies utilisateur préservées`);
     
     return mergedData;
   }
