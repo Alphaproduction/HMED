@@ -629,6 +629,18 @@ class HourlyReminder {
   showReminder(date, hour, team) {
     if (this.modalVisible) return
     
+    // Valeurs par défaut pour le mode test (si appelé sans paramètres)
+    const now = new Date()
+    const currentHour = now.getHours()
+    const isTestMode = !date || !hour || !team
+    
+    if (isTestMode) {
+      date = now.toISOString().split('T')[0]
+      hour = `${String(currentHour).padStart(2, '0')}h-${String(currentHour + 1).padStart(2, '0')}h`
+      team = currentHour >= 6 && currentHour < 13 ? 1 : 2
+      console.log(`🧪 [HourlyReminder] MODE TEST activé avec valeurs par défaut`)
+    }
+    
     console.log(`🔔 [HourlyReminder] ALERTE: ${hour} Équipe ${team}`)
     
     // Mettre à jour les informations contextuelles
@@ -637,7 +649,6 @@ class HourlyReminder {
     document.getElementById('reminder-team').textContent = `Équipe ${team}`
     
     // Calculer temps restant
-    const now = new Date()
     const nextHour = new Date(now)
     nextHour.setMinutes(60)
     nextHour.setSeconds(0)

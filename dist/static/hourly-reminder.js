@@ -1,6 +1,6 @@
 /**
  * 🔔 HOURLY REMINDER - Alerte Intelligente de Saisie Horaire
- * Version: 2.6.1
+ * Version: 2.7.11
  * 
  * Rappelle automatiquement à l'opérateur de saisir les quantités
  * à la fin de chaque heure de production.
@@ -8,9 +8,19 @@
  * Fonctionnalités:
  * - ⏰ Déclenchement à 55 minutes (ex: 10h55, 13h55)
  * - 🧠 Intelligence: vérifie si données déjà saisies
- * - 🎨 Design moderne avec animations
+ * - 🎨 Design moderne avec animations intelligentes
+ * - 💫 Animations interpellantes: pulsation, flash, shake, glow
  * - 🔊 Son d'alerte optionnel
  * - ⏭️ Report possible (snooze 5min)
+ * 
+ * v2.7.11: Ajout animations intelligentes pour mieux interpeller les opérateurs
+ *   - Pulsation du modal entier
+ *   - Flash de l'overlay
+ *   - Glow pulsant autour du contenu
+ *   - Shake léger pour attirer l'attention
+ *   - Flash du titre
+ *   - Pulsation intensifiée de l'icône
+ *   - Animation du bouton d'action principal
  */
 
 class HourlyReminder {
@@ -48,7 +58,7 @@ class HourlyReminder {
       this.config = defaultConfig
     }
     
-    console.log('🔔 [HourlyReminder v2.6.1] Initialisation...')
+    console.log('🔔 [HourlyReminder v2.7.11] Initialisation avec animations intelligentes...')
     this.init()
   }
   
@@ -165,10 +175,10 @@ class HourlyReminder {
           display: flex;
           align-items: center;
           justify-content: center;
-          animation: fadeIn 0.3s ease-out;
+          animation: fadeIn 0.3s ease-out, modalPulse 2s ease-in-out infinite;
         }
         
-        /* Overlay sombre */
+        /* Overlay sombre avec pulsation */
         .hourly-reminder-overlay {
           position: absolute;
           top: 0;
@@ -177,9 +187,10 @@ class HourlyReminder {
           height: 100%;
           background: rgba(0, 0, 0, 0.7);
           backdrop-filter: blur(4px);
+          animation: overlayFlash 3s ease-in-out infinite;
         }
         
-        /* Contenu de la modale */
+        /* Contenu de la modale avec animations intelligentes */
         .hourly-reminder-content {
           position: relative;
           background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -187,10 +198,11 @@ class HourlyReminder {
           padding: 40px;
           max-width: 500px;
           width: 90%;
-          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
-          animation: slideUp 0.4s ease-out;
+          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 0 0 4px rgba(251, 191, 36, 0.4);
+          animation: slideUp 0.4s ease-out, contentPulseGlow 2s ease-in-out infinite, gentleShake 3s ease-in-out infinite;
           color: white;
           text-align: center;
+          border: 3px solid rgba(251, 191, 36, 0.6);
         }
         
         /* Icône principale */
@@ -206,7 +218,7 @@ class HourlyReminder {
           color: #fbbf24;
           position: relative;
           z-index: 2;
-          animation: bounce 2s infinite;
+          animation: bounce 2s infinite, iconPulseIntense 2s ease-in-out infinite;
         }
         
         .reminder-icon-pulse {
@@ -221,12 +233,13 @@ class HourlyReminder {
           animation: pulse 2s infinite;
         }
         
-        /* Titre */
+        /* Titre avec flash */
         .reminder-title {
           font-size: 28px;
           font-weight: 800;
           margin-bottom: 16px;
           text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+          animation: titleFlash 2s ease-in-out infinite;
         }
         
         /* Message */
@@ -322,6 +335,7 @@ class HourlyReminder {
         .reminder-btn-primary {
           background: linear-gradient(135deg, #10b981 0%, #059669 100%);
           color: white;
+          animation: buttonBreathe 2.5s ease-in-out infinite;
         }
         
         .reminder-btn-secondary {
@@ -342,7 +356,7 @@ class HourlyReminder {
           font-style: italic;
         }
         
-        /* Animations */
+        /* Animations de base */
         @keyframes fadeIn {
           from { opacity: 0; }
           to { opacity: 1; }
@@ -376,6 +390,119 @@ class HourlyReminder {
           100% {
             transform: translate(-50%, -50%) scale(0.8);
             opacity: 0.8;
+          }
+        }
+        
+        /* 🆕 ANIMATIONS INTELLIGENTES D'ALERTE */
+        
+        /* Pulsation du modal entier */
+        @keyframes modalPulse {
+          0%, 100% { 
+            transform: scale(1);
+            opacity: 1;
+          }
+          50% { 
+            transform: scale(1.02);
+            opacity: 0.95;
+          }
+        }
+        
+        /* Flash de l'overlay pour attirer l'attention */
+        @keyframes overlayFlash {
+          0%, 100% { 
+            background: rgba(0, 0, 0, 0.7);
+          }
+          50% { 
+            background: rgba(0, 0, 0, 0.85);
+          }
+        }
+        
+        /* Pulsation avec glow du contenu */
+        @keyframes contentPulseGlow {
+          0%, 100% { 
+            box-shadow: 
+              0 20px 60px rgba(0, 0, 0, 0.4),
+              0 0 0 4px rgba(251, 191, 36, 0.4),
+              0 0 20px rgba(251, 191, 36, 0.3);
+            transform: scale(1);
+          }
+          50% { 
+            box-shadow: 
+              0 25px 70px rgba(0, 0, 0, 0.5),
+              0 0 0 6px rgba(251, 191, 36, 0.6),
+              0 0 40px rgba(251, 191, 36, 0.6);
+            transform: scale(1.03);
+          }
+        }
+        
+        /* Léger shake pour interpeller */
+        @keyframes gentleShake {
+          0%, 100% { 
+            transform: translateX(0) rotate(0deg);
+          }
+          10% { 
+            transform: translateX(-3px) rotate(-0.5deg);
+          }
+          20% { 
+            transform: translateX(3px) rotate(0.5deg);
+          }
+          30% { 
+            transform: translateX(-3px) rotate(-0.5deg);
+          }
+          40% { 
+            transform: translateX(3px) rotate(0.5deg);
+          }
+          50% { 
+            transform: translateX(0) rotate(0deg);
+          }
+        }
+        
+        /* Flash du titre pour maximum d'attention */
+        @keyframes titleFlash {
+          0%, 100% { 
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+          }
+          50% { 
+            color: #fbbf24;
+            text-shadow: 
+              2px 2px 4px rgba(0, 0, 0, 0.2),
+              0 0 15px rgba(251, 191, 36, 0.8),
+              0 0 30px rgba(251, 191, 36, 0.6);
+          }
+        }
+        
+        /* Pulsation intensifiée de l'icône */
+        @keyframes iconPulseIntense {
+          0%, 100% { 
+            transform: scale(1);
+            filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.6));
+          }
+          25% { 
+            transform: scale(1.15);
+            filter: drop-shadow(0 0 15px rgba(251, 191, 36, 0.9));
+          }
+          50% { 
+            transform: scale(1.3);
+            filter: drop-shadow(0 0 20px rgba(251, 191, 36, 1));
+          }
+          75% { 
+            transform: scale(1.15);
+            filter: drop-shadow(0 0 15px rgba(251, 191, 36, 0.9));
+          }
+        }
+        
+        /* Animation du bouton d'action principal */
+        @keyframes buttonBreathe {
+          0%, 100% { 
+            transform: scale(1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+          }
+          50% { 
+            transform: scale(1.05);
+            box-shadow: 
+              0 6px 20px rgba(16, 185, 129, 0.5),
+              0 0 15px rgba(16, 185, 129, 0.4);
           }
         }
         
@@ -502,6 +629,18 @@ class HourlyReminder {
   showReminder(date, hour, team) {
     if (this.modalVisible) return
     
+    // Valeurs par défaut pour le mode test (si appelé sans paramètres)
+    const now = new Date()
+    const currentHour = now.getHours()
+    const isTestMode = !date || !hour || !team
+    
+    if (isTestMode) {
+      date = now.toISOString().split('T')[0]
+      hour = `${String(currentHour).padStart(2, '0')}h-${String(currentHour + 1).padStart(2, '0')}h`
+      team = currentHour >= 6 && currentHour < 13 ? 1 : 2
+      console.log(`🧪 [HourlyReminder] MODE TEST activé avec valeurs par défaut`)
+    }
+    
     console.log(`🔔 [HourlyReminder] ALERTE: ${hour} Équipe ${team}`)
     
     // Mettre à jour les informations contextuelles
@@ -510,7 +649,6 @@ class HourlyReminder {
     document.getElementById('reminder-team').textContent = `Équipe ${team}`
     
     // Calculer temps restant
-    const now = new Date()
     const nextHour = new Date(now)
     nextHour.setMinutes(60)
     nextHour.setSeconds(0)
