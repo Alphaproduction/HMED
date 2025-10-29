@@ -1607,6 +1607,16 @@ app.post('/api/production/ensure', async (c) => {
     
     const { date, hour, team_number } = await c.req.json()
     
+    // 🔒 VALIDATION: Paramètres requis
+    if (!date || !hour || !team_number) {
+      console.error('❌ Missing required parameters:', { date, hour, team_number })
+      return c.json({
+        success: false,
+        error: 'Invalid Request',
+        message: 'Les paramètres date, hour et team_number sont requis.'
+      }, 400)
+    }
+    
     // Vérifier si l'entrée existe
     const existing = await DB.prepare(`
       SELECT id FROM production_data 
