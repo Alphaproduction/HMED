@@ -14,6 +14,7 @@ class HistoryManager {
     this.storageKey = 'aic_reports_history';
     this.maxReportsInMemory = 100; // Limite pour éviter de saturer localStorage
     this.maxStorageSize = 50 * 1024 * 1024; // 50MB maximum
+    this.captureInProgress = new Set(); // Protection contre les doublons
     
     console.log('📚 [HistoryManager] Initialisation...');
     this.init();
@@ -57,6 +58,17 @@ class HistoryManager {
         return null;
       }
       
+      // Protection contre les doublons : créer une clé unique
+      const captureKey = `${metadata.date}_${metadata.hour}_${metadata.team}`;
+      
+      // Vérifier si une capture est déjà en cours pour cette clé
+      if (this.captureInProgress.has(captureKey)) {
+        console.warn(`⚠️ [HistoryManager] Capture déjà en cours pour ${captureKey}, ignoré`);
+        return null;
+      }
+      
+      // Marquer cette capture comme en cours
+      this.captureInProgress.add(captureKey);
       console.log(`🎯 [HistoryManager] Déclenchement capture PDF pour ${metadata.hour} Équipe ${metadata.team}`);
 
       
@@ -95,6 +107,9 @@ class HistoryManager {
         // Émettre un événement pour notifier l'UI
         this.emitEvent('report-captured', report);
         
+        // Retirer la clé de captureInProgress
+        this.captureInProgress.delete(captureKey);
+        
         return report;
       } else {
         throw new Error('Échec de la sauvegarde du rapport');
@@ -102,6 +117,9 @@ class HistoryManager {
       
     } catch (error) {
       console.error('❌ [HistoryManager] Erreur capture:', error);
+      // Retirer la clé même en cas d'erreur
+      const captureKey = `${metadata.date}_${metadata.hour}_${metadata.team}`;
+      this.captureInProgress.delete(captureKey);
       return null;
     }
   }
@@ -219,12 +237,11 @@ class HistoryManager {
       };
       
       // Générer le PDF comme Blob (SANS déclencher de téléchargement)
-      const pdfBlob = await html2pdf()
-        .from(contentClone)
-        .set(opt)
-        .outputPdf('blob');
+      // Utiliser .output('blob') au lieu de .outputPdf('blob') pour éviter téléchargement automatique
+      const worker = html2pdf().from(contentClone).set(opt);
+      const pdfBlob = await worker.output('blob');
       
-      console.log(`✅ [HistoryManager] PDF généré silencieusement (${(pdfBlob.size / 1024).toFixed(2)} KB)`);
+      console.log(`✅ [HistoryManager] PDF généré en mémoire (${(pdfBlob.size / 1024).toFixed(2)} KB)`);
       
       // Fermer le modal si on l'avait ouvert
       if (wasHidden && reportModal) {
