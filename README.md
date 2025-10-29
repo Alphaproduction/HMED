@@ -93,9 +93,16 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - Version mise à jour : 2.6.1 → 2.7.11
 
 **Test en Direct** :
-- Page de test créée : `/static/test-hourly-reminder.html`
-- URL Test : https://3000-ihl2g62dl557t2id062yl-18e660f9.sandbox.novita.ai/static/test-hourly-reminder.html
-- Permet de visualiser toutes les animations sans attendre l'heure :55
+1. **Bouton "Test Alerte" dans la page principale** ⭐ **RECOMMANDÉ**
+   - Cliquez sur le bouton violet "Test Alerte" en haut de la page
+   - Le modal s'affiche immédiatement avec toutes les 7 animations
+   - Valeurs par défaut intelligentes basées sur l'heure actuelle
+   - Mode test détecté automatiquement (log: 🧪 MODE TEST)
+
+2. **Page de test dédiée**
+   - URL : `/static/test-hourly-reminder.html`
+   - Page standalone avec contrôles dédiés
+   - Documentation visuelle des animations
 
 **Améliorations UX** :
 - ✅ Animations synchronisées pour cohérence visuelle
