@@ -423,21 +423,21 @@ class DateNavigationManager {
     
     // 🆕 v2.7.7: Attacher les événements de survol après le rendu
     const dayCells = grid.querySelectorAll('.calendar-day-cell');
+    console.log('📅 Attacher événements survol à', dayCells.length, 'cellules de date');
+    
     dayCells.forEach(cell => {
       const dateStr = cell.getAttribute('data-date');
-      const hasData = cell.getAttribute('data-has-data') === 'true';
       
-      if (hasData) {
-        cell.addEventListener('mouseenter', (e) => {
-          console.log('🖱️ Survol date:', dateStr);
-          this.showProductionPreview(dateStr, e);
-        });
-        
-        cell.addEventListener('mouseleave', () => {
-          console.log('🖱️ Sortie date:', dateStr);
-          this.hideProductionPreview();
-        });
-      }
+      // Attacher à TOUTES les dates (la fonction showProductionPreview gérera si données ou non)
+      cell.addEventListener('mouseenter', (e) => {
+        console.log('🖱️ Survol date:', dateStr);
+        this.showProductionPreview(dateStr, e);
+      });
+      
+      cell.addEventListener('mouseleave', () => {
+        console.log('🖱️ Sortie date:', dateStr);
+        this.hideProductionPreview();
+      });
     });
   }
   
@@ -464,11 +464,18 @@ class DateNavigationManager {
    * 🆕 v2.7.7: Afficher la prévisualisation du tableau de production
    */
   async showProductionPreview(dateStr, event) {
+    console.log('📊 showProductionPreview appelée pour:', dateStr);
+    
     const container = document.getElementById('productionPreviewContainer');
     const titleEl = document.getElementById('previewDateTitle');
     const contentEl = document.getElementById('productionPreviewContent');
     
-    if (!container || !contentEl) return;
+    console.log('📦 Conteneur trouvé:', !!container, 'Titre:', !!titleEl, 'Contenu:', !!contentEl);
+    
+    if (!container || !contentEl) {
+      console.error('❌ Conteneur non trouvé!');
+      return;
+    }
     
     // Vérifier si la date a des données
     const dayData = this.daysDataCache[dateStr];
