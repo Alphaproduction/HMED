@@ -412,9 +412,7 @@ class DateNavigationManager {
         <div class="relative calendar-day-cell" 
              data-date="${dateStr}"
              data-has-data="${hasData}"
-             onclick="dateNavigation.selectDateFromCalendar('${dateStr}')"
-             onmouseenter="dateNavigation.showProductionPreview('${dateStr}', event)"
-             onmouseleave="dateNavigation.hideProductionPreview()">
+             onclick="dateNavigation.selectDateFromCalendar('${dateStr}')">
           <div class="${classNames}">${day}</div>
           ${badge}
         </div>
@@ -422,6 +420,25 @@ class DateNavigationManager {
     }
     
     grid.innerHTML = html;
+    
+    // 🆕 v2.7.7: Attacher les événements de survol après le rendu
+    const dayCells = grid.querySelectorAll('.calendar-day-cell');
+    dayCells.forEach(cell => {
+      const dateStr = cell.getAttribute('data-date');
+      const hasData = cell.getAttribute('data-has-data') === 'true';
+      
+      if (hasData) {
+        cell.addEventListener('mouseenter', (e) => {
+          console.log('🖱️ Survol date:', dateStr);
+          this.showProductionPreview(dateStr, e);
+        });
+        
+        cell.addEventListener('mouseleave', () => {
+          console.log('🖱️ Sortie date:', dateStr);
+          this.hideProductionPreview();
+        });
+      }
+    });
   }
   
   /**
