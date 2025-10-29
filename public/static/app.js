@@ -1181,9 +1181,18 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
-    if (producedInput) cache.quantity_produced = parseInt(producedInput.value) || 0;
-    if (compliantInput) cache.quantity_compliant = parseInt(compliantInput.value) || 0;
-    if (commentInput) cache.operator_comment = commentInput.value || '';
+    // 🚀 FIX v2.7.15: Distinguer input vide (null) vs 0 saisi explicitement
+    if (producedInput) {
+      const val = producedInput.value.trim();
+      cache.quantity_produced = val === '' ? null : parseInt(val) || 0;
+    }
+    if (compliantInput) {
+      const val = compliantInput.value.trim();
+      cache.quantity_compliant = val === '' ? null : parseInt(val) || 0;
+    }
+    if (commentInput) {
+      cache.operator_comment = commentInput.value || '';
+    }
     
     // Sauvegarder dans localStorage
     try {
@@ -1254,27 +1263,35 @@ class ProductionDashboard {
         try {
           const cache = JSON.parse(localStorage.getItem(key));
           
-          // 🔥 v2.6.30: NETTOYER TOUS les caches contenant quantity_produced="0" ou "0" (bug ancien)
-          const hasInvalidZero = cache.quantity_produced === "0" || cache.quantity_produced === 0 ||
-                                 cache.quantity_compliant === "0" || cache.quantity_compliant === 0;
+          // 🚀 FIX v2.7.15: Ne supprimer que les caches VRAIMENT corrompus
+          // La valeur "0" (string) est invalide, mais 0 (number) ou null sont valides
+          const hasStringZero = cache.quantity_produced === "0" || cache.quantity_compliant === "0";
           
-          if (hasInvalidZero) {
-            console.log(`🧹 [v2.6.30] Suppression cache corrompu (contient "0"):`, key);
+          // Cache ancien (> 24h) ou corrompu (contient string "0" au lieu de number 0 ou null)
+          if (hasStringZero) {
+            console.log(`🧹 [v2.7.15] Suppression cache corrompu (string "0"):`, key);
             localStorage.removeItem(key);
             cleanedCount++;
           } else if (cache.timestamp && (Date.now() - cache.timestamp > 86400000)) { // 24 heures
+            console.log(`🧹 [v2.7.15] Suppression cache expiré (>24h):`, key);
+            localStorage.removeItem(key);
+            cleanedCount++;
+          } else if (!cache.timestamp) {
+            // Cache sans timestamp = format ancien, supprimer
+            console.log(`🧹 [v2.7.15] Suppression cache sans timestamp:`, key);
             localStorage.removeItem(key);
             cleanedCount++;
           }
         } catch (e) {
-          localStorage.removeItem(key); // Supprimer si corrompu
+          console.log(`🧹 [v2.7.15] Suppression cache JSON invalide:`, key);
+          localStorage.removeItem(key); // Supprimer si JSON corrompu
           cleanedCount++;
         }
       }
     });
     
     if (cleanedCount > 0) {
-      console.log(`✅ [v2.6.30] ${cleanedCount} caches nettoyés (dont ceux avec "0" invalides)`);
+      console.log(`✅ [v2.7.15] ${cleanedCount} caches nettoyés`);
     }
   }
 
@@ -1942,12 +1959,16 @@ class ProductionDashboard {
       
       if (isFocused || hasModifiedClass) {
         const key = `${hour}_${team}`;
+        // 🚀 FIX v2.7.15: Distinguer input vide (null) vs 0 saisi
+        const producedVal = producedInput ? producedInput.value.trim() : '';
+        const compliantVal = compliantInput ? compliantInput.value.trim() : '';
+        
         currentInputValues.set(key, {
           id: id,
           hour: hour,
           team_number: parseInt(team),
-          quantity_produced: producedInput ? parseInt(producedInput.value) || 0 : 0,
-          quantity_compliant: compliantInput ? parseInt(compliantInput.value) || 0 : 0,
+          quantity_produced: producedVal === '' ? null : parseInt(producedVal) || 0,
+          quantity_compliant: compliantVal === '' ? null : parseInt(compliantVal) || 0,
           operator_comment: commentInput ? commentInput.value : '',
           _isUserInput: true, // Flag spécial pour indiquer priorité absolue
           _captureTime: now
