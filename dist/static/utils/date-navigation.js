@@ -26,11 +26,7 @@ class DateNavigationManager {
     this.refreshHistoryDays = document.getElementById('refreshHistoryDays');
     
     // 🆕 v2.7.4: Nouveaux éléments du modal historique
-    this.historyModalDatePicker = document.getElementById('historyModalDatePicker');
-    this.historyModalPrevDay = document.getElementById('historyModalPrevDay');
-    this.historyModalNextDay = document.getElementById('historyModalNextDay');
-
-    this.historyModalDateQualityBadge = document.getElementById('historyModalDateQualityBadge');
+    // (Éléments de navigation de date supprimés en v2.7.10)
     
     this.daysWithData = []; // Liste des jours avec données
     this.daysDataCache = {}; // Cache des statistiques par jour
@@ -966,50 +962,20 @@ class DateNavigationManager {
     this.historyModalPrevDay = document.getElementById('historyModalPrevDay');
     this.historyModalNextDay = document.getElementById('historyModalNextDay');
 
-    this.historyModalDateQualityBadge = document.getElementById('historyModalDateQualityBadge');
-    
-    // 🆕 v2.7.4: Attacher les événements maintenant que les éléments existent
-    this.attachModalEvents();
-    
-    // 🆕 v2.7.4: Synchroniser le date picker du modal avec la date actuelle
-    const currentDate = this.productionDateInput?.value || new Date().toISOString().split('T')[0];
-    if (this.historyModalDatePicker) {
-      this.historyModalDatePicker.value = currentDate;
-    }
-    
-    // 🆕 v2.7.4: Mettre à jour le badge de qualité
-    this.updateModalQualityBadge(currentDate);
+    // Éléments de navigation de date supprimés en v2.7.10
     
     await this.loadHistoryDays();
     console.log('📖 [DateNavigationManager] Modal historique ouvert');
   }
   
   /**
-   * 🆕 v2.7.4: Attacher les événements du modal
-   * Appelé à chaque ouverture du modal
+   * 🆕 v2.7.4: Attacher les événements du modal (désactivé en v2.7.10)
+   * Navigation de date supprimée du modal
    */
   attachModalEvents() {
-    // Éviter d'attacher plusieurs fois les mêmes événements
-    if (this.modalEventsAttached) return;
-    
-    // Navigation
-    this.historyModalPrevDay?.addEventListener('click', () => {
-      console.log('🔙 Clic flèche précédent');
-      this.navigateToPreviousDay();
-    });
-    this.historyModalNextDay?.addEventListener('click', () => {
-      console.log('🔜 Clic flèche suivant');
-      this.navigateToNextDay();
-    });
-    this.historyModalDatePicker?.addEventListener('change', (e) => {
-      console.log('📅 Changement date picker modal:', e.target.value);
-      this.navigateToDate(e.target.value);
-    });
-    
-
-    
+    // Navigation de date supprimée en v2.7.10
     this.modalEventsAttached = true;
-    console.log('✅ Événements modal attachés');
+    console.log('✅ Événements modal (simplifié v2.7.10)');
   }
   
   /**
@@ -1312,45 +1278,17 @@ class DateNavigationManager {
       this.productionDateInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
     
-    // 🆕 Synchroniser avec le date picker du modal
-    if (this.historyModalDatePicker) {
-      this.historyModalDatePicker.value = dateString;
-    }
-    
-    // 🆕 Mettre à jour le badge de qualité dans le modal
-    this.updateModalQualityBadge(dateString);
+    // Date picker et badge supprimés en v2.7.10
     
     console.log(`📅 [DateNavigationManager] Navigation vers ${dateString}`);
   }
   
   /**
-   * 🆕 v2.7.4: Mettre à jour le badge de qualité dans le modal
+   * 🆕 v2.7.4: Mettre à jour le badge de qualité dans le modal (désactivé v2.7.10)
    */
   updateModalQualityBadge(dateString) {
-    if (!this.historyModalDateQualityBadge) return;
-    
-    const dayData = this.daysDataCache[dateString];
-    
-    if (!dayData) {
-      this.historyModalDateQualityBadge.textContent = '--';
-      this.historyModalDateQualityBadge.className = 'text-xs font-medium px-2 py-1 rounded-full bg-gray-200 text-gray-700';
-      return;
-    }
-    
-    const qualityRate = dayData.quality_rate || 0;
-    let badgeClass = '';
-    let badgeText = `${qualityRate.toFixed(1)}%`;
-    
-    if (qualityRate >= 95) {
-      badgeClass = 'text-xs font-medium px-2 py-1 rounded-full bg-green-500 text-white';
-    } else if (qualityRate >= 85) {
-      badgeClass = 'text-xs font-medium px-2 py-1 rounded-full bg-yellow-500 text-white';
-    } else {
-      badgeClass = 'text-xs font-medium px-2 py-1 rounded-full bg-red-500 text-white';
-    }
-    
-    this.historyModalDateQualityBadge.textContent = badgeText;
-    this.historyModalDateQualityBadge.className = badgeClass;
+    // Badge de qualité supprimé en v2.7.10
+    return;
   }
 }
 

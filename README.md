@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.9-blue)
+![Version](https://img.shields.io/badge/version-2.7.10-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
 ![HistoryModal](https://img.shields.io/badge/History_Modal-✅_Complete-success)
@@ -70,6 +70,70 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎯 v2.7.10 - SUPPRESSION COMPLÈTE DU SÉLECTEUR DE DATE DU MODAL
+
+**DEMANDE UTILISATEUR** : "SUPPRIME MM LE CALENDRIER" (toute la section de navigation de date dans le modal d'historique)
+
+**SOLUTION v2.7.10** : Suppression complète de la section de navigation de date du modal d'historique (input date, flèches de navigation, badge de qualité)
+
+**Modifications Apportées** :
+
+**1. ✅ Suppression Complète de la Section Navigation**
+```tsx
+// SUPPRIMÉ de src/index.tsx (lignes 1286-1312):
+{/* SECTION NAVIGATION DE DATE avec flèches */}
+<div class="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border-b">
+  <div class="flex items-center justify-between gap-4">
+    <div class="flex items-center gap-2">
+      <i class="fas fa-calendar-day text-indigo-600 text-xl"></i>
+      <span class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Date de Production</span>
+    </div>
+    
+    {/* Navigation avec flèches */}
+    <div class="flex items-center gap-3 bg-white px-4 py-3 rounded-xl shadow-md">
+      <button id="historyModalPrevDay" class="bg-indigo-500...">
+        <i class="fas fa-chevron-left"></i>
+      </button>
+      
+      <div class="flex items-center gap-3 px-3">
+        <input type="date" id="historyModalDatePicker" class="text-lg font-bold..." />
+        <span id="historyModalDateQualityBadge" class="text-xs font-medium...">--</span>
+      </div>
+      
+      <button id="historyModalNextDay" class="bg-indigo-500...">
+        <i class="fas fa-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+</div>
+```
+
+**2. ✅ Nettoyage Complet du JavaScript**
+```javascript
+// SUPPRIMÉ/DÉSACTIVÉ dans public/static/utils/date-navigation.js:
+// - Déclarations des éléments (historyModalDatePicker, historyModalPrevDay, historyModalNextDay, historyModalDateQualityBadge)
+// - Fonction attachModalEvents() simplifiée
+// - Fonction updateModalQualityBadge() désactivée
+// - Synchronisation du date picker dans navigateToDate() supprimée
+```
+
+**3. ✅ Modal d'Historique Simplifié**
+Le modal d'historique ne contient désormais plus que :
+- Le titre "Centre Historique & Navigation"
+- La barre de recherche et les filtres de période
+- La liste des jours avec données historiques
+- Les boutons de fermeture et d'actualisation
+
+**Résultat** :
+- ✅ Section de navigation de date entièrement supprimée du modal
+- ✅ Interface ultra-simplifiée et épurée
+- ✅ Focus sur la liste d'historique uniquement
+- ✅ Aucune erreur JavaScript
+- ✅ Build réussi et application testée
+- ✅ Changement de date toujours possible depuis la page principale
+
+---
 
 #### 🎯 v2.7.9 - SUPPRESSION DES BOUTONS "CALENDRIER" ET "SUGGESTIONS" DU MODAL
 

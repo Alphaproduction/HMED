@@ -1283,34 +1283,7 @@ app.get('/', (c) => {
                 </button>
               </div>
               
-              {/* 🆕 SECTION NAVIGATION DE DATE avec flèches */}
-              <div class="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border-b">
-                <div class="flex items-center justify-between gap-4">
-                  <div class="flex items-center gap-2">
-                    <i class="fas fa-calendar-day text-indigo-600 text-xl"></i>
-                    <span class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Date de Production</span>
-                  </div>
-                  
-                  {/* Navigation avec flèches */}
-                  <div class="flex items-center gap-3 bg-white px-4 py-3 rounded-xl shadow-md">
-                    <button id="historyModalPrevDay" class="bg-indigo-500 hover:bg-indigo-600 text-white p-2 rounded-lg transition-all flex items-center justify-center" title="Jour précédent (←)">
-                      <i class="fas fa-chevron-left"></i>
-                    </button>
-                    
-                    <div class="flex items-center gap-3 px-3">
-                      <input type="date" id="historyModalDatePicker" class="text-lg font-bold text-gray-800 border-2 border-indigo-200 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                      <span id="historyModalDateQualityBadge" class="text-xs font-medium px-2 py-1 rounded-full bg-gray-200 text-gray-700">
-                        --
-                      </span>
-                    </div>
-                    
-                    <button id="historyModalNextDay" class="bg-indigo-500 hover:bg-indigo-600 text-white p-2 rounded-lg transition-all flex items-center justify-center" title="Jour suivant (→)">
-                      <i class="fas fa-chevron-right"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-              
+
               {/* SECTION HISTORIQUE */}
               <div class="p-6 flex-1 overflow-y-auto">
                 <div class="mb-4 flex items-center gap-4">
