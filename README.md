@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.6-blue)
+![Version](https://img.shields.io/badge/version-2.7.7-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
 ![HistoryModal](https://img.shields.io/badge/History_Modal-✅_Complete-success)
@@ -70,6 +70,99 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎯 v2.7.7 - PRÉVISUALISATION TABLEAU AU SURVOL DES DATES
+
+**DEMANDE UTILISATEUR** : "le calendrier dans Centre Historique & Navigation doit afficher par glissement une version miniature lisible du tableau de production de la datte souhaiter"
+
+**NOUVELLE FONCTIONNALITÉ** : Aperçu instantané du tableau de production au survol d'une date dans le calendrier
+
+**Comment Utiliser** :
+1. Ouvrir le modal **"Centre Historique & Navigation"**
+2. Cliquer sur le bouton **📅 Calendrier**
+3. **Survoler une date** avec la souris dans le mini-calendrier
+4. Un popup s'affiche avec l'**aperçu du tableau de production** de cette date
+
+**Contenu du Popup** :
+```
+┌─────────────────────────────────────────┐
+│ 📊 Production du 28/10/2025        [×]  │
+├─────────────────────────────────────────┤
+│ Heure     Qté    Conf.    Arrêts        │
+│ ─────────────────────────────────────── │
+│ 06h-07h   2450   98.2%    5min          │
+│ 07h-08h   2380   97.5%    8min          │
+│ 08h-09h   2420   98.8%    3min          │
+│ ...                                     │
+├─────────────────────────────────────────┤
+│ Total:  [19520] [98.1%] [45min]        │
+└─────────────────────────────────────────┘
+```
+
+**Détails Techniques** :
+
+**1. ✅ Tableau Miniature Lisible**
+- 4 colonnes essentielles : Heure / Qté Produite / Conformité / Arrêts
+- Code couleur pour la conformité :
+  - 🟢 Vert : ≥ 98%
+  - 🟡 Jaune : 95-98%
+  - 🔴 Rouge : < 95%
+- Taille compacte : 500px largeur, 400px hauteur max
+- Scroll automatique si beaucoup d'entrées
+
+**2. ✅ Statistiques Totales**
+- Total produit (somme de toutes les heures)
+- Taux de conformité global
+- Total des arrêts en minutes
+
+**3. ✅ Positionnement Intelligent**
+```javascript
+// Popup à droite du calendrier par défaut
+container.style.left = `${calRect.right + 10}px`;
+
+// Si déborde l'écran → affichage à gauche
+if (calRect.right + 510 > window.innerWidth) {
+  container.style.left = `${calRect.left - 510}px`;
+}
+```
+
+**4. ✅ Comportement UX**
+- **Loader** pendant le chargement des données (spinner animé)
+- **Message vide** si aucune donnée pour la date
+- **Message d'erreur** en cas de problème API
+- **Popup reste ouvert** si souris dessus
+- **Fermeture auto** 200ms après sortie souris
+- **Fermeture immédiate** au clic sur date (sélection)
+
+**5. ✅ API Utilisée**
+```
+GET /api/production/entries?date=2025-10-28
+```
+Retourne toutes les entrées de production pour la date spécifiée.
+
+**Architecture Code** :
+```javascript
+// Nouveau conteneur popup
+productionPreviewContainer (z-index: 60)
+
+// Fonctions principales
+showProductionPreview(dateStr, event)  // Afficher
+hideProductionPreview()                // Cacher avec délai
+closeProductionPreview()               // Fermer immédiat
+positionPreviewPopup(container, event) // Positionner
+
+// Événements
+onmouseenter → showProductionPreview()
+onmouseleave → hideProductionPreview()
+```
+
+**Avantages** :
+- ✅ **Consultation rapide** sans changer de date
+- ✅ **Comparaison facile** entre différentes dates
+- ✅ **Aperçu visuel** avant sélection
+- ✅ **Gain de temps** pour l'opérateur
+
+---
 
 #### 🎯 v2.7.6 - CENTRALISATION NAVIGATION DANS MODAL HISTORIQUE
 
