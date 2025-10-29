@@ -87,7 +87,10 @@ class HistoryManager {
       const saved = await this.saveReport(report);
       
       if (saved) {
-        console.log(`✅ [HistoryManager] Rapport PDF capturé silencieusement: ${report.date} ${report.hour} Équipe ${report.team}`);
+        console.log(`✅ [HistoryManager] Rapport PDF capturé: ${report.date} ${report.hour} Équipe ${report.team}`);
+        
+        // Déclencher le téléchargement automatique vers le PC
+        this.autoDownloadPDF(report);
         
         // Émettre un événement pour notifier l'UI
         this.emitEvent('report-captured', report);
@@ -237,6 +240,24 @@ class HistoryManager {
     }
   }
   
+  /**
+   * 📥 Télécharger automatiquement le PDF vers le PC
+   */
+  autoDownloadPDF(report) {
+    try {
+      // Créer un lien de téléchargement
+      const a = document.createElement('a');
+      a.href = report.pdfUrl;
+      a.download = `Rapport_AIC_${report.date}_${report.hour.replace(/:/g, 'h')}_Equipe${report.team}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      console.log('📥 [HistoryManager] PDF téléchargé automatiquement vers le PC');
+    } catch (error) {
+      console.error('❌ [HistoryManager] Erreur téléchargement auto:', error);
+    }
+  }
   
   /**
    * 💾 Sauvegarder un rapport dans localStorage
