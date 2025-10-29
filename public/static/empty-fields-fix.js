@@ -40,6 +40,9 @@ class EmptyFieldsFixer {
       row.dataset.hour = data.hour;
       row.dataset.team = data.team_number;
       
+      // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
+      const hourlyTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
+      
       const isBreakTime = window.dashboard.isBreakTime(data.hour);
       
       // 🆕 DÉTECTION HEURES SUPPLÉMENTAIRES (05h-06h et 20h-21h)
@@ -109,7 +112,7 @@ class EmptyFieldsFixer {
           ${window.dashboard.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number)}
         </td>
         <td class="text-center" ${overtimeTdStyle}>
-          <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round((window.dashboard?.getCurrentHourlyTarget() || 2400) / 2) : (window.dashboard?.getCurrentHourlyTarget() || 2400)}</span>
+          <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round(hourlyTarget / 2) : hourlyTarget}</span>
         </td>
         <td ${overtimeTdStyle}>
           <input type="text" 

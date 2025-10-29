@@ -463,6 +463,9 @@ class ProductionDashboard {
   updateKPIsFromTableData(tableData) {
     console.log(`\n🔄 [updateKPIsFromTableData] Début - ${tableData.length} lignes`);
     
+    // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
+    const hourlyTarget = this.getCurrentHourlyTarget();
+    
     // Calculer les totaux
     const totals = tableData.reduce((acc, row) => {
       acc.totalProduced += row.quantityProduced;
@@ -474,9 +477,9 @@ class ProductionDashboard {
     
     console.log(`📊 [updateKPIsFromTableData] Totaux calculés:`, totals);
     
-    // Calculer les taux
+    // Calculer les taux (passer hourlyTarget pour éviter re-lecture DOM)
     const conformityRate = totals.totalProduced > 0 ? (totals.totalCompliant / totals.totalProduced * 100) : 0;
-    const efficiency = this.calculateEfficiency(tableData);
+    const efficiency = this.calculateEfficiency(tableData, hourlyTarget);  // 🚀 Passer en paramètre
     
     // Mettre à jour les éléments dans le DOM
     console.log(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min`);
@@ -491,6 +494,9 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les compteurs TRS/TRG
   updateTRSGauges(tableData) {
+    // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
+    const hourlyTarget = this.getCurrentHourlyTarget();
+    
     // 🔥 FIX: Filtrer les lignes NON SAISIES avant calcul TRS/TRG
     const filteredData = tableData.filter(row => 
       row.quantityProduced !== null && 
@@ -499,7 +505,7 @@ class ProductionDashboard {
     
     console.log(`📊 [updateTRSGauges] Lignes totales: ${tableData.length}, Lignes saisies: ${filteredData.length}`);
     
-    const metrics = this.calculateTRSMetrics(filteredData);
+    const metrics = this.calculateTRSMetrics(filteredData, hourlyTarget);  // 🚀 Passer en paramètre
     
     // Mettre à jour les valeurs
     this.updateElement('trsValue', metrics.trs.toFixed(1) + '%');
@@ -561,11 +567,11 @@ class ProductionDashboard {
   
   // 🔧 FONCTIONS UTILITAIRES POUR LES CALCULS
   
-  calculateEfficiency(tableData) {
+  calculateEfficiency(tableData, hourlyTarget = null) {
     const totalProduced = tableData.reduce((sum, row) => sum + row.quantityProduced, 0);
     
-    // 🎯 CORRECTION BUG #1: Utiliser la fonction source de vérité pour l'objectif
-    const theoreticalHourlyTarget = this.getCurrentHourlyTarget();
+    // 🚀 OPTIMISATION v2.7.12: Accepter hourlyTarget en paramètre pour éviter lecture DOM multiple
+    const theoreticalHourlyTarget = hourlyTarget !== null ? hourlyTarget : this.getCurrentHourlyTarget();
     const theoreticalRate = theoreticalHourlyTarget / 60; // Taux par minute depuis l'objectif horaire
     
     console.log(`📊 [calculateEfficiency] Objectif horaire: ${theoreticalHourlyTarget}, Taux/min: ${theoreticalRate.toFixed(2)}`);
@@ -602,14 +608,14 @@ class ProductionDashboard {
     };
   }
   
-  calculateTRSMetrics(tableData) {
-    // 🚀 PHASE 2: Utilisation du module production-calculations
-    const hourlyTarget = this.getCurrentHourlyTarget();
+  calculateTRSMetrics(tableData, hourlyTarget = null) {
+    // 🚀 OPTIMISATION v2.7.12: Accepter hourlyTarget en paramètre pour éviter lecture DOM multiple
+    const targetValue = hourlyTarget !== null ? hourlyTarget : this.getCurrentHourlyTarget();
     
     console.log(`\n📊 === CALCUL TRS/TRG (module production-calculations) ===`);
-    console.log(`   Objectif horaire utilisé: ${hourlyTarget} unités/h`);
+    console.log(`   Objectif horaire utilisé: ${targetValue} unités/h`);
     
-    const metrics = ProductionCalc.calculateTRSMetrics(tableData, hourlyTarget);
+    const metrics = ProductionCalc.calculateTRSMetrics(tableData, targetValue);
     
     console.log(`   TRS: ${metrics.trs.toFixed(1)}%, TRG: ${metrics.trg.toFixed(1)}%`);
     console.log(`   Disponibilité: ${metrics.availability.toFixed(1)}%, Performance: ${metrics.performance.toFixed(1)}%, Qualité: ${metrics.quality.toFixed(1)}%`);
@@ -2089,6 +2095,9 @@ class ProductionDashboard {
     row.dataset.hour = data.hour;
     row.dataset.team = data.team_number;
     
+    // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
+    const hourlyTarget = this.getCurrentHourlyTarget();
+    
     // 🔍 v2.6.31: DIAGNOSTIC COMPLET pour comprendre le problème
     console.log(`🔍 [createTableRow] ${data.hour} T${data.team_number}:`, {
       qp_raw: data.quantity_produced,
@@ -2115,7 +2124,7 @@ class ProductionDashboard {
     const performanceAnalysis = window.performanceIndicatorLoaded ? 
       window.analyzePerformance({
         quantityProduced: quantityProduced !== null ? quantityProduced : 0,
-        theoreticalTarget: this.getCurrentHourlyTarget(),
+        theoreticalTarget: hourlyTarget,  // 🚀 OPTIMISATION: Variable locale
         isBreakTime: isBreakTime,
         hour: data.hour
       }) : null;
@@ -2147,7 +2156,7 @@ class ProductionDashboard {
     
     // 🚀 v2.3.5: Calculer si performance faible (remplace isOvertimeHour)
     const isOvertimeHour = window.performanceIndicatorLoaded ?
-      window.isPerformanceLow(data.hour, data.quantity_produced || 0, this.getCurrentHourlyTarget(), isBreakTime) :
+      window.isPerformanceLow(data.hour, data.quantity_produced || 0, hourlyTarget, isBreakTime) :  // 🚀 OPTIMISATION: Variable locale
       false;
     
     // 🎨 v2.3.0: Styles simplifiés sans agressivité
@@ -6663,10 +6672,10 @@ class ProductionDashboard {
     // 💰 ANALYSE ÉCONOMIQUE ET ROI
     const productionValue = data.kpis.totalProduced * 2.5; // Estimation 2.5€ par produit cosmétique
     const lossFromRejects = data.kpis.totalRejected * 2.5;
-    // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
-    const lossFromDowntime = (totalDowntime / 60) * this.getCurrentHourlyTarget() * 2.5; // Perte théorique
-    console.log(`📊 [Rapport AIC - Économique] Utilisation de l'objectif actuel : ${this.getCurrentHourlyTarget()}`);
-    // ⬆️ FIN CORRECTION
+    // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
+    const currentHourlyTarget = this.getCurrentHourlyTarget();
+    const lossFromDowntime = (totalDowntime / 60) * currentHourlyTarget * 2.5; // Perte théorique
+    console.log(`📊 [Rapport AIC - Économique] Utilisation de l'objectif actuel : ${currentHourlyTarget}`);
     
     suggestions.push(`
       <div class="bg-white p-4 rounded-lg shadow border-l-4 border-purple-500">
