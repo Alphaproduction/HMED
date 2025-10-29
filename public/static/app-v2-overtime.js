@@ -11718,7 +11718,7 @@ class ProductionDashboard {
 function forceShowTable() {
   const tableWrapper = document.querySelector('.modern-table-wrapper');
   if (tableWrapper) {
-    logger.error('🚨 FORCE AFFICHAGE TABLEAU');
+    logger.info('🔧 Force affichage tableau (intervention manuelle)');
     tableWrapper.style.display = 'block !important';
     tableWrapper.style.visibility = 'visible !important';
     tableWrapper.style.opacity = '1 !important';

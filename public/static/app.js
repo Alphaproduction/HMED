@@ -130,7 +130,7 @@ class ProductionDashboard {
       logger.error(`🚨 Erreur API ${response.status} - ${context}`);
       
       if (response.status === 503) {
-        logger.error('❌ Base de données D1 inaccessible');
+        logger.warn('⚠️ Base de données D1 inaccessible, données locales préservées');
         
         // Afficher une seule fois pour éviter spam
         if (!this.apiErrorDisplayed) {
@@ -12834,7 +12834,7 @@ function loadMainTableData() {
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!response.ok) {
         if (response.status === 503) {
-          logger.error('❌ Service D1 inaccessible - Données existantes préservées');
+          logger.warn('⚠️ Service D1 inaccessible, données locales utilisées');
         }
         throw new Error(`HTTP ${response.status}`);
       }
