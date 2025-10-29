@@ -202,19 +202,12 @@ app.get('/', (c) => {
                   <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Date de Production</label>
                     <div class="flex items-center gap-2 mt-1">
-                      <button id="prevDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour précédent">
+                      <button id="prevDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour précédent (←)">
                         <i class="fas fa-chevron-left text-xs"></i>
                       </button>
                       <input type="date" id="productionDate" class="flex-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
-                      <button id="nextDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour suivant">
+                      <button id="nextDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour suivant (→)">
                         <i class="fas fa-chevron-right text-xs"></i>
-                      </button>
-                      <button id="todayBtn" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-xs font-medium transition-colors" title="Aujourd'hui">
-                        Aujourd'hui
-                      </button>
-                      <button id="historyDaysBtn" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1" title="Voir les jours avec données">
-                        <i class="fas fa-history text-xs"></i>
-                        <span class="hidden sm:inline">Historique</span>
                       </button>
                     </div>
                   </div>
@@ -311,7 +304,7 @@ app.get('/', (c) => {
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
                   <span>Actualiser Données</span>
@@ -325,6 +318,16 @@ app.get('/', (c) => {
                 <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-file-chart-line group-hover:scale-110 transition-transform"></i>
                   <span>Rapport AIC</span>
+                </button>
+                
+                <button id="todayBtn" class="group bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Retour à aujourd'hui (Home)">
+                  <i class="fas fa-calendar-day group-hover:scale-110 transition-transform"></i>
+                  <span>Aujourd'hui</span>
+                </button>
+                
+                <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Voir l'historique complet (Ctrl+H)">
+                  <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
+                  <span>Historique</span>
                 </button>
               </div>
             </div>
