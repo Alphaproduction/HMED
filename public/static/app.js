@@ -30,6 +30,11 @@ class ProductionDashboard {
     this.productionChartTimeout = null; // 📈 NOUVEAU: Pour évolution production ultra-réactive
     this.globalStatusTimeout = null;
     
+    // 🚀 OPTIMISATION v2.7.13: Debounce pour mises à jour UI
+    this.updateKPIsDebounceTimer = null;
+    this.updateTRSDebounceTimer = null;
+    this.updateAllToolsDebounceTimer = null;
+    
     // 🛑 NOUVEAU: Anti-oscillation pour graphique
     this.chartUpdateQueue = null;
     this.lastChartUpdate = 0;
@@ -90,6 +95,26 @@ class ProductionDashboard {
     
     // 🎯 Délégation d'événements pour les boutons dynamiques
     this.setupEventDelegation();
+    
+    // 🚀 OPTIMISATION v2.7.13: Créer versions debounced des fonctions de mise à jour UI
+    // Debounce de 150ms pour regrouper plusieurs mises à jour rapprochées
+    this.updateKPIsFromTableDataDebounced = this.debounce(
+      this.updateKPIsFromTableData.bind(this), 
+      150, 
+      'updateKPIsDebounceTimer'
+    );
+    
+    this.updateTRSGaugesDebounced = this.debounce(
+      this.updateTRSGauges.bind(this), 
+      150, 
+      'updateTRSDebounceTimer'
+    );
+    
+    this.updateAllDashboardToolsDebounced = this.debounce(
+      this.updateAllDashboardTools.bind(this), 
+      200, 
+      'updateAllToolsDebounceTimer'
+    );
     
     this.init();
   }
@@ -672,11 +697,32 @@ class ProductionDashboard {
     const element = document.getElementById(id);
     if (element) {
       const oldValue = element.textContent;
-      element.textContent = value;
-      console.log(`🔄 [updateElement] ${id}: "${oldValue}" → "${value}"`);
+      // 🚀 OPTIMISATION v2.7.13: Ne mettre à jour que si la valeur a changé
+      if (oldValue !== value) {
+        element.textContent = value;
+        console.log(`🔄 [updateElement] ${id}: "${oldValue}" → "${value}"`);
+      } else {
+        console.log(`⏭️ [updateElement] ${id}: Valeur inchangée ("${value}"), skip update`);
+      }
     } else {
       console.warn(`⚠️ [updateElement] Élément #${id} introuvable !`);
     }
+  }
+  
+  // 🚀 OPTIMISATION v2.7.13: Fonction utilitaire debounce
+  debounce(func, delay, timerKey) {
+    return (...args) => {
+      // Annuler le timer précédent
+      if (this[timerKey]) {
+        clearTimeout(this[timerKey]);
+      }
+      
+      // Créer un nouveau timer
+      this[timerKey] = setTimeout(() => {
+        func.apply(this, args);
+        this[timerKey] = null;
+      }, delay);
+    };
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour KPIs depuis le tableau (fonction de compatibilité)
@@ -885,7 +931,8 @@ class ProductionDashboard {
     this.updateDynamicHourCell(row, hour);
     
     // ⚡ Mise à jour des outils dashboard
-    this.updateAllDashboardTools();
+    // 🚀 OPTIMISATION v2.7.13: Debounce pour input events fréquents
+    this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
   }
   
@@ -909,7 +956,8 @@ class ProductionDashboard {
     this.updateDynamicHourCell(row, hour);
     
     // ⚡ Mise à jour des outils dashboard
-    this.updateAllDashboardTools();
+    // 🚀 OPTIMISATION v2.7.13: Debounce pour input events fréquents
+    this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
   }
   
@@ -4891,7 +4939,8 @@ class ProductionDashboard {
           this.updateDynamicHourCell(row, hour);
         }
         
-        this.updateAllDashboardTools();
+        // 🚀 OPTIMISATION v2.7.13: Debounce pour input events fréquents
+        this.updateAllDashboardToolsDebounced();
         this.scheduleChartUpdate('input_event', 'high');
       });
       
@@ -13013,8 +13062,9 @@ if (window.queueManager) {
     }
     
     // MAINTENANT on peut faire les calculs lourds (en arrière-plan)
+    // 🚀 OPTIMISATION v2.7.13: Utiliser versions debounced pour regrouper mises à jour rapides
     dashboard.updateKPIsFromTable();
-    dashboard.updateAllDashboardTools();
+    dashboard.updateAllDashboardToolsDebounced();
     dashboard.scheduleChartUpdate('save_success', 'normal');
     
     console.log(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
