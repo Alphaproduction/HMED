@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.10-blue)
+![Version](https://img.shields.io/badge/version-2.7.11-blue)
+![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
 ![HistoryModal](https://img.shields.io/badge/History_Modal-✅_Complete-success)
@@ -70,6 +71,40 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎆 v2.7.11 - ANIMATIONS INTELLIGENTES POUR ALERTE HORAIRE
+
+**DEMANDE UTILISATEUR** : "La fenêtre doit faire un style de batement ou de flash intelligent pour interpeller plus les opérateurs" (modal d'alerte "Fin d'Heure Approche!")
+
+**SOLUTION v2.7.11** : Ajout d'animations intelligentes multi-couches pour attirer l'attention des opérateurs sur le modal d'alerte horaire
+
+**7 Animations Intelligentes Appliquées** :
+
+1. **🌊 Pulsation du modal entier** - Le modal pulse légèrement (scale 1.0 → 1.02) pour créer un effet de "respiration"
+2. **💫 Flash de l'overlay** - L'arrière-plan s'intensifie périodiquement (opacity 0.7 → 0.85) pour créer un contraste dynamique
+3. **✨ Glow pulsant** - Bordure dorée brillante qui pulse avec shadow box intensifié pour un effet "aura"
+4. **🔔 Shake léger** - Léger tremblement horizontal et rotation subtile (-0.5° à +0.5°) pour interpeller sans agacer
+5. **⚡ Flash du titre** - Le titre clignote entre blanc et doré avec effet de glow pour maximiser l'attention
+6. **🕐 Pulsation intensifiée de l'icône** - L'horloge pulse avec scale 1.0 → 1.3 et drop-shadow intensifié
+7. **💚 Bouton principal animé** - "Saisir Maintenant" respire avec glow vert pour guider l'action
+
+**Fichiers Modifiés** :
+- `public/static/hourly-reminder.js` : Ajout de 7 keyframes CSS + application aux éléments
+- Version mise à jour : 2.6.1 → 2.7.11
+
+**Test en Direct** :
+- Page de test créée : `/static/test-hourly-reminder.html`
+- URL Test : https://3000-ihl2g62dl557t2id062yl-18e660f9.sandbox.novita.ai/static/test-hourly-reminder.html
+- Permet de visualiser toutes les animations sans attendre l'heure :55
+
+**Améliorations UX** :
+- ✅ Animations synchronisées pour cohérence visuelle
+- ✅ Timings différents (2s, 2.5s, 3s) pour éviter monotonie
+- ✅ Effets subtils mais efficaces pour ne pas agacer
+- ✅ Responsive mobile maintenu
+- ✅ Son d'alerte + vibration mobile conservés
+
+---
 
 #### 🎯 v2.7.10 - SUPPRESSION COMPLÈTE DU SÉLECTEUR DE DATE DU MODAL
 
