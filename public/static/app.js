@@ -709,6 +709,92 @@ class ProductionDashboard {
     }
   }
   
+  // 🚀 OPTIMISATION v2.7.14: Mise à jour ciblée d'une ligne existante sans recréation
+  updateTableRowData(row, data) {
+    if (!row || !data) return false;
+    
+    // Vérifier si les données ont changé
+    const currentProduced = row.querySelector('[data-field="quantity_produced"]')?.value || '';
+    const currentCompliant = row.querySelector('[data-field="quantity_compliant"]')?.value || '';
+    const currentComment = row.querySelector('[data-field="operator_comment"]')?.value || '';
+    
+    const newProduced = data.quantity_produced !== null && data.quantity_produced !== undefined ? String(data.quantity_produced) : '';
+    const newCompliant = data.quantity_compliant !== null && data.quantity_compliant !== undefined ? String(data.quantity_compliant) : '';
+    const newComment = data.operator_comment || '';
+    
+    let hasChanges = false;
+    
+    // Mise à jour Qté Produite
+    if (currentProduced !== newProduced) {
+      const input = row.querySelector('[data-field="quantity_produced"]');
+      if (input) {
+        input.value = newProduced;
+        hasChanges = true;
+      }
+    }
+    
+    // Mise à jour Qté Conforme
+    if (currentCompliant !== newCompliant) {
+      const input = row.querySelector('[data-field="quantity_compliant"]');
+      if (input) {
+        input.value = newCompliant;
+        hasChanges = true;
+      }
+    }
+    
+    // Mise à jour Commentaire
+    if (currentComment !== newComment) {
+      const input = row.querySelector('[data-field="operator_comment"]');
+      if (input) {
+        input.value = newComment;
+        hasChanges = true;
+      }
+    }
+    
+    // Recalculer rebuts si nécessaire
+    if (hasChanges) {
+      const produced = parseInt(newProduced) || 0;
+      const compliant = parseInt(newCompliant) || 0;
+      const rejects = produced - compliant;
+      const rejectsSpan = row.querySelector('.modern-rejects');
+      if (rejectsSpan) {
+        rejectsSpan.textContent = rejects;
+      }
+      
+      // Mettre à jour dataset
+      row.dataset.id = data.id || '';
+      
+      // Recalculer arrêt
+      const hour = row.dataset.hour;
+      if (hour) {
+        const downtime = this.calculateDowntime(produced, hour);
+        this.updateRowDowntimeDisplay(row, downtime, data.operator_comment, hour, data.team_number, produced, data.downtime_justified);
+      }
+      
+      console.log(`✅ [updateTableRowData] Ligne ${data.hour} T${data.team_number} mise à jour (ciblée)`);
+      return true;
+    }
+    
+    return false;
+  }
+  
+  // 🚀 OPTIMISATION v2.7.14: Mise à jour du display d'arrêt seulement
+  updateRowDowntimeDisplay(row, downtime, comment, hour, team, produced, downtimeJustified) {
+    const downtimeCell = row.querySelector('td:nth-child(6)'); // Colonne Arrêts
+    if (downtimeCell && this.getSmartDowntimeDisplay) {
+      const isBreakTime = this.isBreakTime(hour);
+      downtimeCell.innerHTML = this.getSmartDowntimeDisplay(
+        downtime, 
+        comment, 
+        isBreakTime, 
+        hour, 
+        team, 
+        produced, 
+        downtimeJustified || 0
+      );
+    }
+  }
+  
   // 🚀 OPTIMISATION v2.7.13: Fonction utilitaire debounce
   debounce(func, delay, timerKey) {
     return (...args) => {
@@ -2033,11 +2119,56 @@ class ProductionDashboard {
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
     
-    // ✅ VIDER LE TABLEAU - Maintenant sécurisé car l'appelant garantit que data est un tableau
-    tbody.innerHTML = '';
+    // 🚀 OPTIMISATION v2.7.14: Mise à jour ciblée au lieu de recréation complète
+    const existingRows = tbody.querySelectorAll('tr[data-hour][data-team]');
+    const useTargetedUpdate = existingRows.length > 0;
     
-    // Créer toutes les heures de production même si pas de données
-    const allHours = this.generateAllHours();
+    if (useTargetedUpdate) {
+      console.log('🎯 [displayProductionData] Mise à jour ciblée des lignes existantes');
+      let updatedCount = 0;
+      
+      // Mettre à jour les lignes existantes
+      existingRows.forEach(row => {
+        const hour = row.dataset.hour;
+        const team = parseInt(row.dataset.team);
+        
+        // Trouver les données correspondantes
+        const rowData = data.find(d => d.hour === hour && d.team_number === team);
+        
+        if (rowData) {
+          // Mise à jour ciblée
+          if (this.updateTableRowData(row, rowData)) {
+            updatedCount++;
+          }
+        } else {
+          // Aucune donnée pour cette ligne, s'assurer que les inputs sont vides
+          const producedInput = row.querySelector('[data-field="quantity_produced"]');
+          const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+          const commentInput = row.querySelector('[data-field="operator_comment"]');
+          
+          if (producedInput && producedInput.value) {
+            producedInput.value = '';
+            updatedCount++;
+          }
+          if (compliantInput && compliantInput.value) {
+            compliantInput.value = '';
+            updatedCount++;
+          }
+          if (commentInput && commentInput.value) {
+            commentInput.value = '';
+            updatedCount++;
+          }
+        }
+      });
+      
+      console.log(`✅ [displayProductionData] ${updatedCount} lignes mises à jour (ciblé)`);
+    } else {
+      console.log('🔄 [displayProductionData] Création initiale du tableau complet');
+      // ✅ VIDER LE TABLEAU - Seulement lors de la création initiale
+      tbody.innerHTML = '';
+      
+      // Créer toutes les heures de production même si pas de données
+      const allHours = this.generateAllHours();
     
     allHours.forEach(hourInfo => {
       // Utiliser data directement - Si data est [], .find() retourne undefined (comportement correct)
@@ -2076,8 +2207,9 @@ class ProductionDashboard {
       });
       tbody.appendChild(row);
     });
+    } // Fin du else (création initiale)
     
-    // 🚨 NOUVEAU: Scanner et faire clignoter après création du tableau
+    // 🚨 NOUVEAU: Scanner et faire clignoter après création/mise à jour du tableau
     setTimeout(() => {
       this.scanAndBlinkDowntimes();
       // ✅ CORRECTION: Mettre à jour les statistiques en bas du tableau
