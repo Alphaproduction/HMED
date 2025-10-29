@@ -1,32 +1,20 @@
--- Base de données initialisée sans données de test
--- Le tableau sera vierge pour permettre la saisie par les opérateurs
+-- Données de test pour la production
+INSERT OR IGNORE INTO production_data (
+  id, production_date, hour, team_number,
+  quantity_produced, quantity_compliant,
+  fabrication_order, batch_number,
+  operator_comment
+) VALUES 
+  (1, '2025-10-29', '06h-07h', 1, 2350, 2300, 'OF-2025-001', 'LOT-251029-A', 'Production normale'),
+  (2, '2025-10-29', '07h-08h', 1, 2400, 2380, 'OF-2025-001', 'LOT-251029-A', 'Excellent rendement'),
+  (3, '2025-10-29', '08h-09h', 1, 2200, 2150, 'OF-2025-001', 'LOT-251029-A', 'Ralentissement technique'),
+  (4, '2025-10-29', '09h-10h', 1, 2500, 2480, 'OF-2025-001', 'LOT-251029-A', 'Retour à la normale'),
+  (5, '2025-10-29', '10h-11h', 1, 2400, 2390, 'OF-2025-001', 'LOT-251029-A', 'Performance stable');
 
--- Optionnel : Créer des lignes vierges pour la date du jour si nécessaire
--- Cette section peut être décommentée si vous souhaitez pré-créer les lignes horaires vides
-
-/*
--- Créer des entrées vides pour la journée courante
-INSERT OR IGNORE INTO production_data 
-  (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment) 
-VALUES 
-  -- Équipe 1 (05:00 - 12:00)
-  (date('now'), '05:00', 1, 0, 0, ''),
-  (date('now'), '06:00', 1, 0, 0, ''),
-  (date('now'), '07:00', 1, 0, 0, ''),
-  (date('now'), '08:00', 1, 0, 0, ''),
-  (date('now'), '09:00', 1, 0, 0, ''),
-  (date('now'), '10:00', 1, 0, 0, ''),
-  (date('now'), '11:00', 1, 0, 0, ''),
-  (date('now'), '12:00', 1, 0, 0, ''),
-  
-  -- Équipe 2 (13:00 - 20:00)
-  (date('now'), '13:00', 2, 0, 0, ''),
-  (date('now'), '14:00', 2, 0, 0, ''),
-  (date('now'), '15:00', 2, 0, 0, ''),
-  (date('now'), '16:00', 2, 0, 0, ''),
-  (date('now'), '17:00', 2, 0, 0, ''),
-  (date('now'), '17:30', 2, 0, 0, ''),
-  (date('now'), '18:00', 2, 0, 0, ''),
-  (date('now'), '19:00', 2, 0, 0, ''),
-  (date('now'), '20:00', 2, 0, 0, '');
-*/
+-- Quelques arrêts de production
+INSERT OR IGNORE INTO downtime_justifications (
+  production_date, hour, team_number,
+  duration_minutes, category, reason
+) VALUES
+  ('2025-10-29', '08h-09h', 1, 15, 'Problème technique', 'Ajustement vitesse convoyeur'),
+  ('2025-10-29', '09h-10h', 1, 8, 'Changement format', 'Passage format 50ml à 100ml');
