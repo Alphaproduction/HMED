@@ -129,10 +129,40 @@ class DateNavigationManager {
       <div id="smartSuggestionsList"></div>
     `;
     
+    // 🆕 v2.7.7: Créer le conteneur de prévisualisation tableau production
+    const productionPreviewContainer = document.createElement('div');
+    productionPreviewContainer.id = 'productionPreviewContainer';
+    productionPreviewContainer.className = 'hidden fixed z-[60] bg-white rounded-lg shadow-2xl border-2 border-indigo-300 p-4';
+    productionPreviewContainer.style.width = '500px';
+    productionPreviewContainer.style.maxHeight = '400px';
+    productionPreviewContainer.innerHTML = `
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-gray-200">
+        <div class="flex items-center gap-2">
+          <i class="fas fa-table text-indigo-600"></i>
+          <span class="font-bold text-gray-800" id="previewDateTitle">Aperçu Production</span>
+        </div>
+        <button onclick="dateNavigation.closeProductionPreview()" class="text-gray-400 hover:text-gray-600">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div id="productionPreviewContent" class="overflow-y-auto max-h-[320px]">
+        <!-- Contenu dynamique -->
+      </div>
+    `;
+    
     // 🆕 v2.7.5: Insérer les conteneurs dans le body (globalement accessibles)
     // Les popups ne seront accessibles que depuis le modal "Centre Historique & Navigation"
     document.body.appendChild(calendarContainer);
     document.body.appendChild(suggestionsContainer);
+    document.body.appendChild(productionPreviewContainer);
+    
+    // 🆕 v2.7.7: Événements pour le popup de prévisualisation
+    productionPreviewContainer.addEventListener('mouseenter', () => {
+      clearTimeout(this.previewHideTimeout);
+    });
+    productionPreviewContainer.addEventListener('mouseleave', () => {
+      this.closeProductionPreview();
+    });
     
     // Événements du mini-calendrier
     document.getElementById('miniCalPrevMonth')?.addEventListener('click', () => this.changeMiniCalMonth(-1));
@@ -379,7 +409,12 @@ class DateNavigationManager {
       }
       
       html += `
-        <div class="relative" onclick="dateNavigation.selectDateFromCalendar('${dateStr}')">
+        <div class="relative calendar-day-cell" 
+             data-date="${dateStr}"
+             data-has-data="${hasData}"
+             onclick="dateNavigation.selectDateFromCalendar('${dateStr}')"
+             onmouseenter="dateNavigation.showProductionPreview('${dateStr}', event)"
+             onmouseleave="dateNavigation.hideProductionPreview()">
           <div class="${classNames}">${day}</div>
           ${badge}
         </div>
@@ -404,7 +439,182 @@ class DateNavigationManager {
     const date = new Date(dateStr);
     this.setDate(date);
     this.toggleMiniCalendar(); // Fermer le calendrier
+    this.closeProductionPreview(); // Fermer la prévisualisation
     this.showToast(`📅 ${this.formatDateReadable(date)}`);
+  }
+  
+  /**
+   * 🆕 v2.7.7: Afficher la prévisualisation du tableau de production
+   */
+  async showProductionPreview(dateStr, event) {
+    const container = document.getElementById('productionPreviewContainer');
+    const titleEl = document.getElementById('previewDateTitle');
+    const contentEl = document.getElementById('productionPreviewContent');
+    
+    if (!container || !contentEl) return;
+    
+    // Vérifier si la date a des données
+    const dayData = this.daysDataCache[dateStr];
+    if (!dayData) {
+      contentEl.innerHTML = `
+        <div class="text-center py-8 text-gray-500">
+          <i class="fas fa-info-circle text-3xl mb-2"></i>
+          <p class="text-sm">Aucune donnée pour cette date</p>
+        </div>
+      `;
+      this.positionPreviewPopup(container, event);
+      container.classList.remove('hidden');
+      return;
+    }
+    
+    // Mettre à jour le titre
+    const date = new Date(dateStr);
+    titleEl.textContent = `Production du ${date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+    
+    // Afficher un loader pendant le chargement
+    contentEl.innerHTML = `
+      <div class="text-center py-8">
+        <i class="fas fa-spinner fa-spin text-2xl text-indigo-600 mb-2"></i>
+        <p class="text-sm text-gray-600">Chargement...</p>
+      </div>
+    `;
+    
+    // Positionner et afficher le popup
+    this.positionPreviewPopup(container, event);
+    container.classList.remove('hidden');
+    
+    // Charger les données de production
+    try {
+      const response = await fetch(`/api/production/entries?date=${dateStr}`);
+      if (!response.ok) throw new Error('Erreur chargement données');
+      
+      const data = await response.json();
+      const entries = data.entries || [];
+      
+      if (entries.length === 0) {
+        contentEl.innerHTML = `
+          <div class="text-center py-8 text-gray-500">
+            <i class="fas fa-inbox text-3xl mb-2"></i>
+            <p class="text-sm">Aucune entrée de production</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // Générer le tableau miniature
+      let html = `
+        <div class="space-y-2">
+          <div class="grid grid-cols-4 gap-2 text-xs font-semibold text-gray-600 bg-gray-50 p-2 rounded">
+            <div>Heure</div>
+            <div>Qté Produite</div>
+            <div>Conforme</div>
+            <div>Arrêts</div>
+          </div>
+      `;
+      
+      entries.forEach(entry => {
+        const conformRate = entry.produced_quantity > 0 
+          ? ((entry.conforming_quantity / entry.produced_quantity) * 100).toFixed(1)
+          : 0;
+        
+        const conformColor = conformRate >= 98 ? 'text-green-600' : conformRate >= 95 ? 'text-yellow-600' : 'text-red-600';
+        
+        html += `
+          <div class="grid grid-cols-4 gap-2 text-xs p-2 hover:bg-indigo-50 rounded transition-colors">
+            <div class="font-mono font-medium">${entry.time_slot}</div>
+            <div class="font-semibold text-blue-600">${entry.produced_quantity || 0}</div>
+            <div class="${conformColor} font-semibold">${conformRate}%</div>
+            <div class="text-orange-600">${entry.downtime_minutes || 0}min</div>
+          </div>
+        `;
+      });
+      
+      // Statistiques totales
+      const totalProduced = entries.reduce((sum, e) => sum + (e.produced_quantity || 0), 0);
+      const totalConforming = entries.reduce((sum, e) => sum + (e.conforming_quantity || 0), 0);
+      const totalDowntime = entries.reduce((sum, e) => sum + (e.downtime_minutes || 0), 0);
+      const overallRate = totalProduced > 0 ? ((totalConforming / totalProduced) * 100).toFixed(1) : 0;
+      
+      html += `
+        </div>
+        <div class="mt-3 pt-3 border-t border-gray-200">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-blue-50 p-2 rounded">
+              <div class="text-lg font-bold text-blue-600">${totalProduced}</div>
+              <div class="text-xs text-gray-600">Produit</div>
+            </div>
+            <div class="bg-green-50 p-2 rounded">
+              <div class="text-lg font-bold text-green-600">${overallRate}%</div>
+              <div class="text-xs text-gray-600">Conformité</div>
+            </div>
+            <div class="bg-orange-50 p-2 rounded">
+              <div class="text-lg font-bold text-orange-600">${totalDowntime}min</div>
+              <div class="text-xs text-gray-600">Arrêts</div>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      contentEl.innerHTML = html;
+      
+    } catch (error) {
+      console.error('Erreur chargement prévisualisation:', error);
+      contentEl.innerHTML = `
+        <div class="text-center py-8 text-red-500">
+          <i class="fas fa-exclamation-triangle text-3xl mb-2"></i>
+          <p class="text-sm">Erreur de chargement</p>
+        </div>
+      `;
+    }
+  }
+  
+  /**
+   * 🆕 v2.7.7: Positionner le popup de prévisualisation
+   */
+  positionPreviewPopup(container, event) {
+    if (!event || !event.target) return;
+    
+    const cellRect = event.target.closest('.calendar-day-cell').getBoundingClientRect();
+    const calendarContainer = document.getElementById('miniCalendarContainer');
+    
+    if (calendarContainer) {
+      const calRect = calendarContainer.getBoundingClientRect();
+      
+      // Positionner à droite du calendrier
+      container.style.top = `${calRect.top}px`;
+      container.style.left = `${calRect.right + 10}px`;
+      
+      // Vérifier si ça dépasse l'écran à droite
+      const containerWidth = 500; // Largeur définie dans createSmartUI
+      if (calRect.right + 10 + containerWidth > window.innerWidth) {
+        // Afficher à gauche du calendrier
+        container.style.left = `${calRect.left - containerWidth - 10}px`;
+      }
+    }
+  }
+  
+  /**
+   * 🆕 v2.7.7: Cacher la prévisualisation du tableau
+   */
+  hideProductionPreview() {
+    // Délai pour permettre de passer la souris sur le popup
+    this.previewHideTimeout = setTimeout(() => {
+      const container = document.getElementById('productionPreviewContainer');
+      if (container) {
+        container.classList.add('hidden');
+      }
+    }, 200);
+  }
+  
+  /**
+   * 🆕 v2.7.7: Fermer immédiatement la prévisualisation
+   */
+  closeProductionPreview() {
+    clearTimeout(this.previewHideTimeout);
+    const container = document.getElementById('productionPreviewContainer');
+    if (container) {
+      container.classList.add('hidden');
+    }
   }
   
   /**
