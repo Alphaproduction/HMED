@@ -90,7 +90,7 @@ class ProductionDashboard {
         }
       }, 30000);
     } else {
-      logger.error('❌ [ProductionDashboard] QueueManager not found! Queue-based architecture disabled.');
+      logger.warn('⚠️ [ProductionDashboard] QueueManager not found, using fallback mode');
     }
     
     // 🎯 Délégation d'événements pour les boutons dynamiques
@@ -157,7 +157,7 @@ class ProductionDashboard {
   getCurrentHourlyTarget() {
     const input = document.getElementById('hourlyTarget');
     if (!input) {
-      logger.error('❌ [getCurrentHourlyTarget] Impossible de trouver #hourlyTarget!');
+      logger.warn('⚠️ [getCurrentHourlyTarget] Élément #hourlyTarget non encore chargé, utilisation valeur par défaut');
       return 2400; // Valeur de secours
     }
     const value = parseFloat(input.value) || 2400;
@@ -1505,19 +1505,6 @@ class ProductionDashboard {
     });
   }
   
-  // 🆕 FONCTION UTILITAIRE: Obtenir le tableau principal (système unifié)
-  getActiveTable() {
-    // Système unifié - toujours utiliser le tableau principal
-    const mainTable = document.querySelector('#productionTable');
-    if (mainTable) {
-      logger.info('🎯 Utilisation du tableau principal unifié pour les mises à jour');
-      return mainTable;
-    }
-    
-    logger.error('❌ Tableau principal non trouvé');
-    return null;
-  }
-  
   // 🆕 FONCTION UTILITAIRE SIMPLIFIÉE: Obtenir le tbody du tableau principal unifié
   getActiveTableBody() {
     // Système unifié - toujours utiliser le tableau principal
@@ -1537,7 +1524,7 @@ class ProductionDashboard {
       }
     }
     
-    logger.error('❌ Aucun tbody de tableau trouvé!');
+    logger.warn('⚠️ [getActiveTableBody] Aucun tbody de tableau trouvé, DOM pas encore chargé');
     return null;
   }
   
@@ -1720,7 +1707,7 @@ class ProductionDashboard {
       
       logger.info('✅ [setupEventListeners] Listeners ajoutés avec succès');
     } else {
-      logger.error('❌ [setupEventListeners] Élément #hourlyTarget INTROUVABLE !');
+      logger.warn('⚠️ [setupEventListeners] Élément #hourlyTarget non trouvé dans le DOM, fonctionnalité objectif désactivée');
     }
     
     if (resetBtn) {
@@ -2665,7 +2652,7 @@ class ProductionDashboard {
     // Utiliser le même sélecteur que le reste du code
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
-      logger.error('❌ Tableau de production introuvable (ID: productionTableBody)');
+      logger.warn('⚠️ [recalculateAllDowntimes] productionTableBody non trouvé dans le DOM');
       logger.debug('🔍 Éléments disponibles:', document.querySelectorAll('[id*="Table"]'));
       return;
     }
@@ -2735,7 +2722,7 @@ class ProductionDashboard {
     
     // Vérifier que le système multi-justifications est chargé
     if (!window.multiDowntimeJustifications || typeof window.multiDowntimeJustifications.open !== 'function') {
-      logger.error('❌ ERREUR: Système multi-justifications non chargé !');
+      logger.warn('⚠️ Système multi-justifications non chargé, fonctionnalité indisponible');
       alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
       return;
     }
@@ -3053,7 +3040,7 @@ class ProductionDashboard {
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      logger.error(`❌ [updateDowntimeCell v2.6.17] ÉCHEC: activeTableBody introuvable`);
+      logger.debug(`🔍 [updateDowntimeCell] activeTableBody introuvable (déjà logué par getActiveTableBody)`);
       return;
     }
     logger.info(`✅ [updateDowntimeCell v2.6.17] activeTableBody trouvé`);
@@ -3129,7 +3116,7 @@ class ProductionDashboard {
       }
     }
     
-    logger.error(`❌ [updateDowntimeCell v2.6.17] ÉCHEC: Aucune ligne trouvée pour ${hour} T${teamNumber} (normal si équipe différente)`);
+    logger.debug(`🔍 [updateDowntimeCell] Aucune ligne trouvée pour ${hour} T${teamNumber} (normal si équipe différente)`);
   }
   
   // 🔄 NOUVEAU: Valider si la justification est encore valide après changement de downtime

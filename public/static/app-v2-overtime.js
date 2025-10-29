@@ -1157,19 +1157,6 @@ class ProductionDashboard {
     });
   }
   
-  // 🆕 FONCTION UTILITAIRE: Obtenir le tableau principal (système unifié)
-  getActiveTable() {
-    // Système unifié - toujours utiliser le tableau principal
-    const mainTable = document.querySelector('#productionTable');
-    if (mainTable) {
-      logger.info('🎯 Utilisation du tableau principal unifié pour les mises à jour');
-      return mainTable;
-    }
-    
-    logger.error('❌ Tableau principal non trouvé');
-    return null;
-  }
-  
   // 🆕 FONCTION UTILITAIRE SIMPLIFIÉE: Obtenir le tbody du tableau principal unifié
   getActiveTableBody() {
     // Système unifié - toujours utiliser le tableau principal
@@ -1189,7 +1176,7 @@ class ProductionDashboard {
       }
     }
     
-    logger.error('❌ Aucun tbody de tableau trouvé!');
+    logger.warn('⚠️ [getActiveTableBody] Aucun tbody de tableau trouvé, DOM pas encore chargé');
     return null;
   }
   
