@@ -201,7 +201,22 @@ app.get('/', (c) => {
                   </div>
                   <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Date de Production</label>
-                    <input type="date" id="productionDate" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                    <div class="flex items-center gap-2 mt-1">
+                      <button id="prevDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour précédent">
+                        <i class="fas fa-chevron-left text-xs"></i>
+                      </button>
+                      <input type="date" id="productionDate" class="flex-1 border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                      <button id="nextDayBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors" title="Jour suivant">
+                        <i class="fas fa-chevron-right text-xs"></i>
+                      </button>
+                      <button id="todayBtn" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-xs font-medium transition-colors" title="Aujourd'hui">
+                        Aujourd'hui
+                      </button>
+                      <button id="historyDaysBtn" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1" title="Voir les jours avec données">
+                        <i class="fas fa-history text-xs"></i>
+                        <span class="hidden sm:inline">Historique</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
                 
@@ -1262,6 +1277,54 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* 📅 Modal Historique des Jours avec Données */}
+        <div id="historyDaysModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-4xl max-h-[80vh] flex flex-col">
+              <div class="p-6 border-b bg-gradient-to-r from-purple-500 to-indigo-600 text-white flex items-center justify-between">
+                <h3 class="text-xl font-semibold flex items-center gap-2">
+                  <i class="fas fa-calendar-alt"></i>
+                  Historique des Jours de Production
+                </h3>
+                <button id="closeHistoryDaysModal" class="text-white hover:text-gray-200 p-1">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+              
+              <div class="p-6 flex-1 overflow-y-auto">
+                <div class="mb-4 flex items-center gap-4">
+                  <div class="flex-1">
+                    <input type="text" id="searchHistoryDays" placeholder="Rechercher par date (ex: 2025-10-28)..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" />
+                  </div>
+                  <select id="filterHistoryPeriod" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    <option value="all">Toutes les périodes</option>
+                    <option value="7">7 derniers jours</option>
+                    <option value="30">30 derniers jours</option>
+                    <option value="90">3 derniers mois</option>
+                  </select>
+                </div>
+                
+                <div id="historyDaysList" class="space-y-2">
+                  {/* Le contenu sera généré dynamiquement */}
+                  <div class="text-center py-12 text-gray-500">
+                    <i class="fas fa-spinner fa-spin text-4xl mb-4"></i>
+                    <p class="text-lg font-medium">Chargement de l'historique...</p>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="p-4 border-t bg-gray-50">
+                <div class="flex items-center justify-between text-sm text-gray-600">
+                  <span id="historyDaysCount">0 jours trouvés</span>
+                  <button id="refreshHistoryDays" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 text-sm transition-all">
+                    <i class="fas fa-sync"></i>
+                    Actualiser
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
@@ -1276,6 +1339,8 @@ app.get('/', (c) => {
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
         {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
+        {/* 📅 v2.6.38: Gestionnaire de navigation dans l'historique des dates */}
+        <script src={`/static/utils/date-navigation.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
         <script>{`
@@ -2627,6 +2692,48 @@ app.get('/test-gauges', (c) => {
     </body>
     </html>
   `)
+})
+
+// 📅 API: Récupérer l'historique des jours avec données de production
+app.get('/api/production/history/days', async (c) => {
+  try {
+    const { env } = c
+    
+    console.log('📅 [API] Récupération historique des jours avec données...')
+    
+    // Requête pour récupérer les jours distincts avec statistiques
+    const query = `
+      SELECT 
+        production_date as date,
+        COUNT(DISTINCT id) as lines_count,
+        COUNT(DISTINCT team_number) as teams_count,
+        SUM(quantity_produced) as total_produced,
+        SUM(quantity_compliant) as total_compliant
+      FROM production_data
+      WHERE quantity_produced IS NOT NULL
+      GROUP BY production_date
+      ORDER BY production_date DESC
+      LIMIT 365
+    `
+    
+    const result = await env.DB.prepare(query).all()
+    
+    console.log(`✅ [API] ${result.results?.length || 0} jours avec données trouvés`)
+    
+    return c.json({
+      success: true,
+      days: result.results || [],
+      count: result.results?.length || 0
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur récupération historique jours:', error)
+    return c.json({
+      success: false,
+      error: 'Database Error',
+      message: error.message
+    }, 500)
+  }
 })
 
 export default app
