@@ -1,19 +1,19 @@
-console.log('='.repeat(60));
-console.log('DIAGNOSTIC SYSTÈME JUSTIFICATIONS MULTIPLES');
-console.log('='.repeat(60));
+logger.debug('='.repeat(60));
+logger.debug('DIAGNOSTIC SYSTÈME JUSTIFICATIONS MULTIPLES');
+logger.debug('='.repeat(60));
 
 // 1. Vérifier que le module existe
-console.log('\n1️⃣ MODULE CHARGÉ:');
-console.log('  window.multiDowntimeJustifications:', typeof window.multiDowntimeJustifications);
+logger.info('\n1️⃣ MODULE CHARGÉ:');
+logger.debug('  window.multiDowntimeJustifications:', typeof window.multiDowntimeJustifications);
 if (window.multiDowntimeJustifications) {
-  console.log('  ✅ Module chargé correctement');
-  console.log('  Méthodes disponibles:', Object.keys(window.multiDowntimeJustifications));
+  logger.info('  ✅ Module chargé correctement');
+  logger.debug('  Méthodes disponibles:', Object.keys(window.multiDowntimeJustifications));
 } else {
-  console.error('  ❌ Module NON chargé !');
+  logger.error('  ❌ Module NON chargé !');
 }
 
 // 2. Vérifier les modales HTML
-console.log('\n2️⃣ MODALES HTML:');
+logger.debug('\n2️⃣ MODALES HTML:');
 const modals = [
   'multiDowntimeJustificationModal',
   'addCauseModal',
@@ -25,15 +25,15 @@ const modals = [
 
 modals.forEach(id => {
   const el = document.getElementById(id);
-  console.log(`  ${id}:`, el ? '✅ Existe' : '❌ Manquant');
+  logger.error(`  ${id}:`, el ? '✅ Existe' : '❌ Manquant');
 });
 
 // 3. Vérifier causesList
-console.log('\n3️⃣ ÉLÉMENT CAUSESL IST:');
+logger.debug('\n3️⃣ ÉLÉMENT CAUSESL IST:');
 const causesLists = document.querySelectorAll('[id="causesList"]');
-console.log('  Nombre de causesList trouvés:', causesLists.length);
+logger.debug('  Nombre de causesList trouvés:', causesLists.length);
 causesLists.forEach((el, idx) => {
-  console.log(`  causesList ${idx + 1}:`, {
+  logger.debug(`  causesList ${idx + 1}:`, {
     parent: el.parentElement.parentElement.parentElement?.id || 'unknown',
     innerHTML: el.innerHTML.substring(0, 50) + '...',
     children: el.children.length
@@ -41,13 +41,13 @@ causesLists.forEach((el, idx) => {
 });
 
 // 4. Vérifier dashboard
-console.log('\n4️⃣ DASHBOARD:');
-console.log('  window.dashboard:', typeof window.dashboard);
-console.log('  getDowntimeCauses:', typeof window.dashboard?.getDowntimeCauses);
+logger.debug('\n4️⃣ DASHBOARD:');
+logger.debug('  window.dashboard:', typeof window.dashboard);
+logger.debug('  getDowntimeCauses:', typeof window.dashboard?.getDowntimeCauses);
 
 // 5. Test manuel
-console.log('\n5️⃣ TEST MANUEL:');
-console.log('Pour tester manuellement, exécutez:');
-console.log('  window.multiDowntimeJustifications.open(45, "importante", "08:00", 1);');
+logger.debug('\n5️⃣ TEST MANUEL:');
+logger.debug('Pour tester manuellement, exécutez:');
+logger.debug('  window.multiDowntimeJustifications.open(45, "importante", "08:00", 1);');
 
-console.log('\n' + '='.repeat(60));
+logger.debug('\n' + '='.repeat(60));

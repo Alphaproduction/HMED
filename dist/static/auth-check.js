@@ -7,11 +7,11 @@
 (function() {
     'use strict';
     
-    console.log('🔐 [Auth Check] Vérification de l\'authentification...');
+    logger.debug('🔐 [Auth Check] Vérification de l\'authentification...');
     
     // Vérifier si on est sur la page de login
     if (window.location.pathname === '/static/login.html' || window.location.pathname === '/login') {
-        console.log('✅ [Auth Check] Page de login - Pas de vérification nécessaire');
+        logger.info('✅ [Auth Check] Page de login - Pas de vérification nécessaire');
         return;
     }
     
@@ -21,7 +21,7 @@
     const role = sessionStorage.getItem('role');
     
     if (!isAuthenticated) {
-        console.warn('⚠️ [Auth Check] Utilisateur NON authentifié - Redirection vers login');
+        logger.warn('⚠️ [Auth Check] Utilisateur NON authentifié - Redirection vers login');
         
         // Sauvegarder l'URL de destination
         sessionStorage.setItem('returnUrl', window.location.href);
@@ -31,7 +31,7 @@
         return;
     }
     
-    console.log('✅ [Auth Check] Utilisateur authentifié:', username, '-', role);
+    logger.info('✅ [Auth Check] Utilisateur authentifié:', username, '-', role);
     
     // Ajouter un indicateur visuel de l'utilisateur connecté
     window.addEventListener('load', () => {
@@ -65,7 +65,7 @@
     // Fonction de déconnexion globale
     window.logout = function() {
         if (confirm('Voulez-vous vraiment vous déconnecter ?')) {
-            console.log('🔓 [Auth Check] Déconnexion de l\'utilisateur:', username);
+            logger.debug('🔓 [Auth Check] Déconnexion de l\'utilisateur:', username);
             
             // Effacer la session
             sessionStorage.removeItem('authenticated');
@@ -84,7 +84,7 @@
             // Page chargée depuis le cache (bouton retour)
             const isStillAuthenticated = sessionStorage.getItem('authenticated') === 'true';
             if (!isStillAuthenticated) {
-                console.warn('⚠️ [Auth Check] Session expirée - Redirection');
+                logger.warn('⚠️ [Auth Check] Session expirée - Redirection');
                 window.location.reload();
             }
         }
@@ -92,5 +92,5 @@
     
     // Auto-déconnexion DÉSACTIVÉE pour production H-MED
     // La session reste active indéfiniment
-    console.log('✅ [Auth Check] Protection activée - Session persistante (pas de timeout)');
+    logger.info('✅ [Auth Check] Protection activée - Session persistante (pas de timeout)');
 })();

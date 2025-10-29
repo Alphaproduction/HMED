@@ -4,11 +4,11 @@
 // 🚀 v2.3.5: Wrapped in DOMContentLoaded pour éviter erreurs de timing
 // ====================================================================
 
-console.log('🔧 Chargement des correctifs KPI (v2.3.5)...');
+logger.debug('🔧 Chargement des correctifs KPI (v2.3.5)...');
 
 // 🚀 v2.3.5: Attendre que le DOM et app.js soient chargés
 document.addEventListener('DOMContentLoaded', function() {
-  console.log('📄 [kpi-fixes] DOM ready, initialisation...');
+  logger.debug('📄 [kpi-fixes] DOM ready, initialisation...');
 
 // OVERRIDE: Extension de la classe ProductionDashboard
 if (typeof ProductionDashboard !== 'undefined') {
@@ -16,14 +16,14 @@ if (typeof ProductionDashboard !== 'undefined') {
   // 🔥 CORRECTIF PRINCIPAL: Mise à jour complète des afficheurs
   // ⚠️ DÉSACTIVÉ - Utilisation des méthodes natives de app.js
   ProductionDashboard.prototype.updateAllDisplays = function() {
-    console.log('🔄 [kpi-fixes] updateAllDisplays appelé - REDIRECTION vers méthodes natives');
+    logger.info('🔄 [kpi-fixes] updateAllDisplays appelé - REDIRECTION vers méthodes natives');
     
     try {
       // 🎯 UTILISER LES MÉTHODES NATIVES qui utilisent this.theoreticalHourlyTarget
       const tableData = this.getTableData(); // Méthode native
       
-      console.log('📊 [kpi-fixes] Objectif horaire actuel:', this.theoreticalHourlyTarget);
-      console.log('📊 [kpi-fixes] Données tableau:', tableData.length, 'lignes');
+      logger.debug('📊 [kpi-fixes] Objectif horaire actuel:', this.theoreticalHourlyTarget);
+      logger.debug('📊 [kpi-fixes] Données tableau:', tableData.length, 'lignes');
       
       // Appeler les méthodes natives qui utilisent this.theoreticalHourlyTarget
       this.updateKPIsFromTableData(tableData);
@@ -39,13 +39,13 @@ if (typeof ProductionDashboard !== 'undefined') {
           downtime_minutes: row.downtime
         }));
         updateMainTableStats(dataForStats);
-        console.log('✅ [kpi-fixes] Statistiques du tableau mises à jour');
+        logger.info('✅ [kpi-fixes] Statistiques du tableau mises à jour');
       }
       
-      console.log('✅ [kpi-fixes] Tous les afficheurs mis à jour via méthodes natives');
+      logger.info('✅ [kpi-fixes] Tous les afficheurs mis à jour via méthodes natives');
       
     } catch (error) {
-      console.error('❌ [kpi-fixes] Erreur mise à jour afficheurs:', error);
+      logger.error('❌ [kpi-fixes] Erreur mise à jour afficheurs:', error);
     }
   };
   
@@ -54,7 +54,7 @@ if (typeof ProductionDashboard !== 'undefined') {
   ProductionDashboard.prototype.getTableDataFromDOM_DISABLED = function() {
     const tableBody = document.getElementById('productionTableBody');
     if (!tableBody) {
-      console.warn('⚠️ Tableau non trouvé');
+      logger.warn('⚠️ Tableau non trouvé');
       return [];
     }
     
@@ -152,7 +152,7 @@ if (typeof ProductionDashboard !== 'undefined') {
     this.updateElementWithAnimation('totalDowntime', Math.round(totals.totalDowntime) + ' min');
     this.updateElementWithAnimation('efficiency', totals.efficiency.toFixed(1) + '%');
     
-    console.log('✅ Afficheurs principaux mis à jour');
+    logger.info('✅ Afficheurs principaux mis à jour');
   };
   
   // 🔥 CORRECTIF: Mise à jour des stats du tableau (4 cases en bas)
@@ -164,21 +164,21 @@ if (typeof ProductionDashboard !== 'undefined') {
     this.updateElementWithAnimation('tableStatRebuts', totals.totalRejected.toLocaleString());
     this.updateElementWithAnimation('tableStatDowntime', Math.round(totals.totalDowntime));
     
-    console.log('✅ Statistiques du tableau mises à jour');
+    logger.info('✅ Statistiques du tableau mises à jour');
   };
   
   // 🔥 CORRECTIF: Mise à jour des afficheurs TRS/TRG
   // ⚠️ DÉSACTIVÉ - Cette fonction est remplacée par updateTRSGauges natif
   // qui utilise correctement this.theoreticalHourlyTarget
   ProductionDashboard.prototype.updateTRSDisplays_DISABLED = function(totals, data) {
-    console.log('⚠️ [kpi-fixes] updateTRSDisplays_DISABLED appelé - ignorer');
+    logger.warn('⚠️ [kpi-fixes] updateTRSDisplays_DISABLED appelé - ignorer');
   };
   
   // 🔥 FONCTION OPTIMISÉE: Mise à jour SEULEMENT si changement réel
   ProductionDashboard.prototype.updateElementWithAnimation = function(elementId, value) {
     const element = document.getElementById(elementId);
     if (!element) {
-      console.warn(`⚠️ Élément ${elementId} non trouvé`);
+      logger.warn(`⚠️ Élément ${elementId} non trouvé`);
       return;
     }
     
@@ -190,7 +190,7 @@ if (typeof ProductionDashboard !== 'undefined') {
       return; // Pas de changement, pas de mise à jour
     }
     
-    console.log(`🔄 ${elementId}: "${currentValue}" → "${newValue}"`);
+    logger.info(`🔄 ${elementId}: "${currentValue}" → "${newValue}"`);
     
     // Animation de changement SEULEMENT si valeur différente
     element.style.transform = 'scale(1.05)';
@@ -248,7 +248,7 @@ if (typeof ProductionDashboard !== 'undefined') {
   
   // 🔥 CORRECTIF: Démarrer mise à jour automatique
   ProductionDashboard.prototype.startRealTimeDisplayUpdates = function() {
-    console.log('⚡ Démarrage mise à jour OPTIMISÉE des afficheurs...');
+    logger.warn('⚡ Démarrage mise à jour OPTIMISÉE des afficheurs...');
     
     // Mise à jour immédiate
     this.updateAllDisplays();
@@ -260,13 +260,13 @@ if (typeof ProductionDashboard !== 'undefined') {
     }
     
     // ✨ NOUVEAU: Mise à jour manuelle uniquement
-    console.log('✅ Mode mise à jour MANUELLE activé (plus de fluctuations)');
-    console.log('📝 Les indicateurs se mettront à jour lors des saisies uniquement');
+    logger.info('✅ Mode mise à jour MANUELLE activé (plus de fluctuations)');
+    logger.debug('📝 Les indicateurs se mettront à jour lors des saisies uniquement');
   };
   
   // 🔥 CORRECTIF CRITIQUE: Persistence des temps d'arrêt 
   ProductionDashboard.prototype.fixDowntimePersistence = function() {
-    console.log('🔧 Application du correctif de persistence des temps d\'arrêt...');
+    logger.debug('🔧 Application du correctif de persistence des temps d\'arrêt...');
     
     // Sauvegarder les temps d'arrêt dans localStorage
     const saveDowntimesToLocal = () => {
@@ -285,7 +285,7 @@ if (typeof ProductionDashboard !== 'undefined') {
       });
       
       localStorage.setItem('persistent_downtimes', JSON.stringify(downtimes));
-      console.log('💾 Temps d\'arrêt sauvegardés:', Object.keys(downtimes).length);
+      logger.info('💾 Temps d\'arrêt sauvegardés:', Object.keys(downtimes).length);
     };
     
     // Restaurer les temps d'arrêt depuis localStorage
@@ -314,11 +314,11 @@ if (typeof ProductionDashboard !== 'undefined') {
         });
         
         if (restored > 0) {
-          console.log(`✅ ${restored} valeurs restaurées depuis localStorage`);
+          logger.info(`✅ ${restored} valeurs restaurées depuis localStorage`);
           this.updateAllDisplays();
         }
       } catch (error) {
-        console.warn('⚠️ Erreur restauration localStorage:', error);
+        logger.error('⚠️ Erreur restauration localStorage:', error);
       }
     };
     
@@ -328,23 +328,23 @@ if (typeof ProductionDashboard !== 'undefined') {
     }, 1000);
     
     // 🚫 DÉSACTIVÉ: Sauvegarder automatiquement pour éviter fluctuations
-    console.log('🚫 TIMER DÉSACTIVÉ: saveDowntimesToLocal périodique');
+    logger.info('🚫 TIMER DÉSACTIVÉ: saveDowntimesToLocal périodique');
     // setInterval(saveDowntimesToLocal, 10000);
     
     // Sauvegarder avant fermeture
     window.addEventListener('beforeunload', saveDowntimesToLocal);
   };
   
-  console.log('✅ Extensions ProductionDashboard chargées');
+  logger.info('✅ Extensions ProductionDashboard chargées');
   
 } else {
-  console.warn('⚠️ ProductionDashboard non trouvé, correctifs en attente...');
+  logger.warn('⚠️ ProductionDashboard non trouvé, correctifs en attente...');
 }
 
 // 🔥 AUTO-ACTIVATION: Lancer les correctifs dès que le dashboard est prêt
 const activateKPIFixes = () => {
   if (window.dashboard && typeof window.dashboard.updateAllDisplays === 'function') {
-    console.log('🚀 Activation des correctifs KPI...');
+    logger.info('🚀 Activation des correctifs KPI...');
     
     // Démarrer les mises à jour temps réel
     window.dashboard.startRealTimeDisplayUpdates();
@@ -357,7 +357,7 @@ const activateKPIFixes = () => {
       window.dashboard.updateAllDisplays();
     }, 500);
     
-    console.log('✅ Correctifs KPI activés avec succès');
+    logger.info('✅ Correctifs KPI activés avec succès');
     return true;
   }
   return false;
@@ -372,7 +372,7 @@ if (!activateKPIFixes()) {
     if (activateKPIFixes() || attempts > 20) {
       clearInterval(waitForDashboard);
       if (attempts > 20) {
-        console.error('❌ Impossible d\'activer les correctifs KPI après 20 tentatives');
+        logger.error('❌ Impossible d\'activer les correctifs KPI après 20 tentatives');
       }
     }
   }, 500);
@@ -382,9 +382,9 @@ if (!activateKPIFixes()) {
 window.forceUpdateDisplays = function() {
   if (window.dashboard && typeof window.dashboard.updateAllDisplays === 'function') {
     window.dashboard.updateAllDisplays();
-    console.log('🔄 Mise à jour forcée des afficheurs');
+    logger.info('🔄 Mise à jour forcée des afficheurs');
   } else {
-    console.error('❌ Dashboard non disponible');
+    logger.error('❌ Dashboard non disponible');
   }
 };
 
@@ -401,9 +401,9 @@ window.enableAutoUpdates = function(intervalSeconds = 5) {
       window.dashboard.updateAllDisplays();
     }, intervalSeconds * 1000);
     
-    console.log(`✨ Mises à jour automatiques réactivées (${intervalSeconds}s)`);
+    logger.info(`✨ Mises à jour automatiques réactivées (${intervalSeconds}s)`);
   } else {
-    console.error('❌ Dashboard non disponible');
+    logger.error('❌ Dashboard non disponible');
   }
 };
 
@@ -430,17 +430,17 @@ window.disableAutoUpdates = function() {
       }
     });
     
-    console.log(`✅ ${stopped} timers automatiques arrêtés`);
-    console.log('🚫 Toutes les mises à jour automatiques désactivées');
+    logger.info(`✅ ${stopped} timers automatiques arrêtés`);
+    logger.info('🚫 Toutes les mises à jour automatiques désactivées');
   } else {
-    console.error('❌ Dashboard non disponible');
+    logger.error('❌ Dashboard non disponible');
   }
 };
 
 // 🔍 NOUVELLE: Afficher l'état actuel des timers
 window.showTimersStatus = function() {
   if (window.dashboard) {
-    console.log('🔍 ÉTAT DES TIMERS:');
+    logger.debug('🔍 ÉTAT DES TIMERS:');
     const intervals = {
       'displayUpdateInterval': 'KPI Updates',
       'kpiUpdateInterval': 'Main KPI Updates', 
@@ -453,10 +453,10 @@ window.showTimersStatus = function() {
     
     Object.entries(intervals).forEach(([key, desc]) => {
       const status = window.dashboard[key] ? '✅ ACTIF' : '❌ INACTIF';
-      console.log(`  ${desc}: ${status}`);
+      logger.debug(`  ${desc}: ${status}`);
     });
   } else {
-    console.error('❌ Dashboard non disponible');
+    logger.error('❌ Dashboard non disponible');
   }
 };
 
@@ -468,18 +468,18 @@ window.disableAllUpdates = function() {
   if (window.dashboard && window.dashboard.clockUpdateInterval) {
     clearInterval(window.dashboard.clockUpdateInterval);
     window.dashboard.clockUpdateInterval = null;
-    console.log('🕰️ Horloge aussi désactivée');
+    logger.info('🕰️ Horloge aussi désactivée');
   }
   
-  console.log('🚫 TOUS les timers désactivés (interface 100% statique)');
+  logger.info('🚫 TOUS les timers désactivés (interface 100% statique)');
 };
 
-console.log('🔧 Correctifs KPI chargés - INDICATEURS STABLES');
-console.log('📝 Commandes console disponibles (F12):');
-console.log('  - forceUpdateDisplays()  : Mise à jour manuelle');
-console.log('  - disableAutoUpdates()   : Arrêter timers automatiques');
-console.log('  - disableAllUpdates()    : Arrêter TOUS les timers (même horloge)');
-console.log('  - enableAutoUpdates(5)   : Réactiver auto (5s)');
-console.log('  - showTimersStatus()     : Voir état des timers');
+logger.info('🔧 Correctifs KPI chargés - INDICATEURS STABLES');
+logger.debug('📝 Commandes console disponibles (F12):');
+logger.debug('  - forceUpdateDisplays()  : Mise à jour manuelle');
+logger.debug('  - disableAutoUpdates()   : Arrêter timers automatiques');
+logger.debug('  - disableAllUpdates()    : Arrêter TOUS les timers (même horloge)');
+logger.debug('  - enableAutoUpdates(5)   : Réactiver auto (5s)');
+logger.debug('  - showTimersStatus()     : Voir état des timers');
 // 🚀 v2.3.5: Fin du DOMContentLoaded wrapper
 }); // Fin document.addEventListener('DOMContentLoaded')

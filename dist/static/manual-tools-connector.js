@@ -3,7 +3,7 @@
 // Créé le 2025-10-08 pour éliminer définitivement les oscillations
 // ====================================================================
 
-console.log('🔧 Chargement du Connecteur Manuel (ZERO auto-sync)...');
+logger.debug('🔧 Chargement du Connecteur Manuel (ZERO auto-sync)...');
 
 // CLASSE CONNECTEUR MANUEL UNIQUEMENT
 class ManualToolsConnector {
@@ -21,7 +21,7 @@ class ManualToolsConnector {
       trg: '0.0%'
     };
     
-    console.log('✅ Connecteur Manuel initialisé (AUCUNE synchronisation automatique)');
+    logger.info('✅ Connecteur Manuel initialisé (AUCUNE synchronisation automatique)');
     this.init();
   }
 
@@ -32,7 +32,7 @@ class ManualToolsConnector {
     this.loadSavedData();
     
     // IMPORTANT: Aucun setInterval, aucun timer automatique
-    console.log('📍 Mode Manuel Pur: Aucune synchronisation automatique active');
+    logger.debug('📍 Mode Manuel Pur: Aucune synchronisation automatique active');
   }
 
   // 🔗 LIAISON DES ÉVÉNEMENTS MANUELS UNIQUEMENT
@@ -52,12 +52,12 @@ class ManualToolsConnector {
     // Sauvegarde des objectifs
     this.bindTargetFields();
 
-    console.log('🔗 Événements manuels liés (pas de sync auto)');
+    logger.debug('🔗 Événements manuels liés (pas de sync auto)');
   }
 
   // 🔄 SYNCHRONISATION MANUELLE UNIQUEMENT
   manualSync() {
-    console.log('🔄 Synchronisation MANUELLE déclenchée par utilisateur');
+    logger.info('🔄 Synchronisation MANUELLE déclenchée par utilisateur');
     
     try {
       // Récupérer les données du tableau
@@ -67,13 +67,13 @@ class ManualToolsConnector {
       if (this.hasRealChange(tableData)) {
         this.updateStaticValues(tableData);
         this.lastData = tableData;
-        console.log('📊 Mise à jour manuelle appliquée:', tableData);
+        logger.debug('📊 Mise à jour manuelle appliquée:', tableData);
       } else {
-        console.log('📊 Aucun changement significatif détecté');
+        logger.debug('📊 Aucun changement significatif détecté');
       }
       
     } catch (error) {
-      console.error('❌ Erreur sync manuelle:', error);
+      logger.error('❌ Erreur sync manuelle:', error);
     }
   }
 
@@ -115,7 +115,7 @@ class ManualToolsConnector {
       }
       
     } catch (error) {
-      console.error('❌ Erreur lecture données:', error);
+      logger.error('❌ Erreur lecture données:', error);
     }
 
     return data;
@@ -143,7 +143,7 @@ class ManualToolsConnector {
     const hasChange = Object.values(changes).some(changed => changed);
     
     if (hasChange) {
-      console.log('📊 CHANGEMENT RÉEL détecté:', changes);
+      logger.debug('📊 CHANGEMENT RÉEL détecté:', changes);
     }
     
     return hasChange;
@@ -176,7 +176,7 @@ class ManualToolsConnector {
       const newValueStr = newValue.toString();
       if (element.textContent !== newValueStr) {
         element.textContent = newValue;
-        console.log(`📊 ${elementId}: mis à jour → ${newValue}`);
+        logger.debug(`📊 ${elementId}: mis à jour → ${newValue}`);
       }
     }
   }
@@ -274,7 +274,7 @@ class ManualToolsConnector {
     };
 
     localStorage.setItem('manualProductionTargets', JSON.stringify(targets));
-    console.log('💾 Objectifs sauvegardés (manuel)');
+    logger.info('💾 Objectifs sauvegardés (manuel)');
   }
 
   // 📥 CHARGEMENT DES OBJECTIFS
@@ -293,10 +293,10 @@ class ManualToolsConnector {
           }
         });
         
-        console.log('📥 Objectifs restaurés (manuel)');
+        logger.debug('📥 Objectifs restaurés (manuel)');
       }
     } catch (error) {
-      console.error('❌ Erreur chargement objectifs:', error);
+      logger.error('❌ Erreur chargement objectifs:', error);
     }
   }
 
@@ -334,14 +334,14 @@ class ManualToolsConnector {
           }
         }
       } catch (error) {
-        console.error('❌ Erreur chargement traçabilité:', error);
+        logger.error('❌ Erreur chargement traçabilité:', error);
       }
     }, 1000);
   }
 
   // 📢 NOTIFICATION UTILISATEUR
   showNotification(message) {
-    console.log('📢', message);
+    logger.debug('📢', message);
     
     // Créer une notification visuelle temporaire
     const notification = document.createElement('div');
@@ -371,10 +371,10 @@ document.addEventListener('DOMContentLoaded', function() {
   setTimeout(() => {
     if (typeof window.manualConnector === 'undefined') {
       window.manualConnector = new ManualToolsConnector();
-      console.log('🚀 Connecteur Manuel initialisé (ZERO oscillation garantie)');
+      logger.info('🚀 Connecteur Manuel initialisé (ZERO oscillation garantie)');
       
       // Message d'information
-      console.log('📍 MODE MANUEL: Cliquez sur "Actualiser Données" pour synchroniser');
+      logger.debug('📍 MODE MANUEL: Cliquez sur "Actualiser Données" pour synchroniser');
     }
   }, 2000);
 });
@@ -382,4 +382,4 @@ document.addEventListener('DOMContentLoaded', function() {
 // Export global
 window.ManualToolsConnector = ManualToolsConnector;
 
-console.log('📦 Module Connecteur Manuel chargé (Anti-oscillation total)');
+logger.info('📦 Module Connecteur Manuel chargé (Anti-oscillation total)');

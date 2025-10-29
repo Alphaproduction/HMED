@@ -8,7 +8,7 @@
  * DATE: 2025-10-27
  */
 
-console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
+logger.debug('🆕 [CUSTOM-CAUSES] Chargement du module...');
 
 (function() {
   'use strict';
@@ -25,11 +25,11 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
           const parsed = JSON.parse(stored);
-          console.log('📂 [CUSTOM-CAUSES] Chargées:', parsed.length, 'causes personnalisées');
+          logger.info('📂 [CUSTOM-CAUSES] Chargées:', parsed.length, 'causes personnalisées');
           return parsed;
         }
       } catch (e) {
-        console.error('❌ [CUSTOM-CAUSES] Erreur chargement:', e);
+        logger.error('❌ [CUSTOM-CAUSES] Erreur chargement:', e);
       }
       return [];
     },
@@ -43,7 +43,7 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
         
         // Éviter les doublons
         if (causes.some(c => c.text.toLowerCase() === causeText.toLowerCase())) {
-          console.warn('⚠️ [CUSTOM-CAUSES] Cause déjà existante');
+          logger.warn('⚠️ [CUSTOM-CAUSES] Cause déjà existante');
           return false;
         }
 
@@ -57,10 +57,10 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
         causes.push(newCause);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(causes));
         
-        console.log('✅ [CUSTOM-CAUSES] Nouvelle cause sauvegardée:', newCause);
+        logger.info('✅ [CUSTOM-CAUSES] Nouvelle cause sauvegardée:', newCause);
         return true;
       } catch (e) {
-        console.error('❌ [CUSTOM-CAUSES] Erreur sauvegarde:', e);
+        logger.error('❌ [CUSTOM-CAUSES] Erreur sauvegarde:', e);
         return false;
       }
     },
@@ -73,10 +73,10 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
         let causes = this.getCustomCauses();
         causes = causes.filter(c => c.id !== causeId);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(causes));
-        console.log('✅ [CUSTOM-CAUSES] Cause supprimée:', causeId);
+        logger.info('✅ [CUSTOM-CAUSES] Cause supprimée:', causeId);
         return true;
       } catch (e) {
-        console.error('❌ [CUSTOM-CAUSES] Erreur suppression:', e);
+        logger.error('❌ [CUSTOM-CAUSES] Erreur suppression:', e);
         return false;
       }
     },
@@ -122,7 +122,7 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
         }
       });
 
-      console.log('🔄 [CUSTOM-CAUSES] Fusion terminée, catégories:', Object.keys(merged).length);
+      logger.info('🔄 [CUSTOM-CAUSES] Fusion terminée, catégories:', Object.keys(merged).length);
       return merged;
     },
 
@@ -249,24 +249,24 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
           // 1. Fermer la fenêtre de sélection des causes (selectCauseModal)
           const selectCauseModal = document.getElementById('selectCauseModal');
           if (selectCauseModal) {
-            console.log('🔥 [v2.6.22] Fermeture selectCauseModal après ajout cause');
+            logger.debug('🔥 [v2.6.22] Fermeture selectCauseModal après ajout cause');
             window.multiDowntimeJustifications.hideModal('selectCauseModal');
           }
           
           // 2. Fermer la fenêtre de sélection d'équipement (addCauseModal)
           const addCauseModal = document.getElementById('addCauseModal');
           if (addCauseModal) {
-            console.log('🔥 [v2.6.22] Fermeture addCauseModal après ajout cause');
+            logger.debug('🔥 [v2.6.22] Fermeture addCauseModal après ajout cause');
             window.multiDowntimeJustifications.hideModal('addCauseModal');
           }
           
           // Sélectionner automatiquement la nouvelle cause
-          console.log('🔥 [v2.6.18] Sélection automatique de la nouvelle cause:', causeText);
+          logger.debug('🔥 [v2.6.18] Sélection automatique de la nouvelle cause:', causeText);
           window.multiDowntimeJustifications.selectCause(causeText, categoryKey);
           
           // 💾 v2.6.18: Sauvegarder la nouvelle cause dans la base de données
           if (window.dashboard) {
-            console.log('💾 [v2.6.18] Sauvegarde cause personnalisée dans DB');
+            logger.info('💾 [v2.6.18] Sauvegarde cause personnalisée dans DB');
             // Appeler l'API pour sauvegarder dans D1
             fetch('/api/custom-downtime-causes', {
               method: 'POST',
@@ -279,10 +279,10 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
             })
             .then(res => res.json())
             .then(data => {
-              console.log('✅ [v2.6.18] Cause sauvegardée dans DB:', data);
+              logger.info('✅ [v2.6.18] Cause sauvegardée dans DB:', data);
             })
             .catch(err => {
-              console.error('❌ [v2.6.18] Erreur sauvegarde DB:', err);
+              logger.error('❌ [v2.6.18] Erreur sauvegarde DB:', err);
             });
           }
         }
@@ -295,7 +295,7 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
      * Initialiser le système
      */
     init() {
-      console.log('✅ [CUSTOM-CAUSES] Module initialisé');
+      logger.info('✅ [CUSTOM-CAUSES] Module initialisé');
       
       // Surcharger getDowntimeCauses pour inclure les causes personnalisées
       if (window.dashboard) {
@@ -304,7 +304,7 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
           const predefined = originalGetCauses();
           return this.mergeCauses(predefined);
         };
-        console.log('✅ [CUSTOM-CAUSES] getDowntimeCauses surchargé');
+        logger.info('✅ [CUSTOM-CAUSES] getDowntimeCauses surchargé');
       }
     }
   };
@@ -320,4 +320,4 @@ console.log('🆕 [CUSTOM-CAUSES] Chargement du module...');
 
 })();
 
-console.log('✅ [CUSTOM-CAUSES] Module chargé');
+logger.info('✅ [CUSTOM-CAUSES] Module chargé');

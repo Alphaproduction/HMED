@@ -12,7 +12,7 @@
 (function() {
   'use strict';
 
-  console.log('🔄 [SYNC-V2] Initialisation synchronisation automatique simplifiée...');
+  logger.info('🔄 [SYNC-V2] Initialisation synchronisation automatique simplifiée...');
 
   // ========================================
   // CONFIGURATION
@@ -33,7 +33,7 @@
       // Vérifier que le dashboard est prêt
       if (!window.dashboard || typeof window.dashboard.loadProductionData !== 'function') {
         if (CONFIG.DEBUG) {
-          console.log('⏳ [SYNC-V2] Dashboard pas encore prêt, attente...');
+          logger.debug('⏳ [SYNC-V2] Dashboard pas encore prêt, attente...');
         }
         return;
       }
@@ -42,13 +42,13 @@
       const dateInput = document.getElementById('productionDate');
       if (!dateInput || !dateInput.value) {
         if (CONFIG.DEBUG) {
-          console.log('⏸️ [SYNC-V2] Aucune date sélectionnée, skip sync');
+          logger.debug('⏸️ [SYNC-V2] Aucune date sélectionnée, skip sync');
         }
         return;
       }
 
       if (CONFIG.DEBUG) {
-        console.log(`🔄 [SYNC-V2] Synchronisation pour ${dateInput.value}...`);
+        logger.info(`🔄 [SYNC-V2] Synchronisation pour ${dateInput.value}...`);
       }
 
       // Appeler la fonction globale du dashboard
@@ -57,11 +57,11 @@
       lastSyncTimestamp = Date.now();
       
       if (CONFIG.DEBUG) {
-        console.log('✅ [SYNC-V2] Synchronisation réussie');
+        logger.info('✅ [SYNC-V2] Synchronisation réussie');
       }
 
     } catch (error) {
-      console.error('❌ [SYNC-V2] Erreur synchronisation:', error);
+      logger.error('❌ [SYNC-V2] Erreur synchronisation:', error);
     }
   }
 
@@ -69,7 +69,7 @@
   // FONCTION: DÉMARRAGE AUTO-SYNC
   // ========================================
   function startAutoSync() {
-    console.log('🚀 [SYNC-V2] Démarrage synchronisation automatique (90s)');
+    logger.info('🚀 [SYNC-V2] Démarrage synchronisation automatique (90s)');
 
     // Lancer la synchronisation toutes les 90 secondes
     syncTimer = setInterval(() => {
@@ -89,7 +89,7 @@
     if (syncTimer) {
       clearInterval(syncTimer);
       syncTimer = null;
-      console.log('⏹️ [SYNC-V2] Synchronisation automatique arrêtée');
+      logger.debug('⏹️ [SYNC-V2] Synchronisation automatique arrêtée');
     }
   }
 
@@ -97,7 +97,7 @@
   // FONCTION: INITIALISATION
   // ========================================
   function init() {
-    console.log('🔄 [SYNC-V2] Initialisation système de synchronisation');
+    logger.info('🔄 [SYNC-V2] Initialisation système de synchronisation');
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
@@ -115,7 +115,7 @@
       getLastSync: () => lastSyncTimestamp ? new Date(lastSyncTimestamp).toLocaleTimeString() : 'Jamais'
     };
 
-    console.log('✅ [SYNC-V2] Système initialisé - window.syncV2 disponible');
+    logger.info('✅ [SYNC-V2] Système initialisé - window.syncV2 disponible');
   }
 
   // Démarrer

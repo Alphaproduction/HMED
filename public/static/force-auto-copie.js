@@ -9,7 +9,7 @@
 // ====================================================================
 
 (function() {
-  console.log('🔥 FORCE AUTO-COPIE v4.1 - Solution ultra robuste avec MutationObserver');
+  logger.debug('🔥 FORCE AUTO-COPIE v4.1 - Solution ultra robuste avec MutationObserver');
   
   // État global
   let isListenerAttached = false;
@@ -23,23 +23,23 @@
     tbody = document.getElementById('productionTableBody');
     
     if (!tbody) {
-      console.log('⏳ tbody pas encore disponible');
+      logger.debug('⏳ tbody pas encore disponible');
       return false;
     }
     
     const rows = tbody.querySelectorAll('tr[data-hour]');
     if (rows.length === 0) {
-      console.log('⏳ Aucune ligne trouvée encore');
+      logger.debug('⏳ Aucune ligne trouvée encore');
       return false;
     }
     
     // Supprimer ancien listener si existe
     if (tbody._v4AutoHandler) {
       tbody.removeEventListener('input', tbody._v4AutoHandler);
-      console.log('🗑️ Ancien listener v4 supprimé');
+      logger.debug('🗑️ Ancien listener v4 supprimé');
     }
     
-    console.log(`🔥 Attachement listener sur ${rows.length} lignes`);
+    logger.debug(`🔥 Attachement listener sur ${rows.length} lignes`);
     
     // ============================================
     // HANDLER PRINCIPAL avec délégation
@@ -78,22 +78,22 @@
         // Qté Produite modifiée
         const produced = parseInt(quantityInput.value) || 0;
         
-        console.log(`✏️ Qté Produite: ${produced} (${hour} T${team})`);
+        logger.debug(`✏️ Qté Produite: ${produced} (${hour} T${team})`);
         
         // AUTO-COPIE dans Conforme
         compliantInput.value = produced;
-        console.log(`   ✅ Auto-copie → Conforme: ${produced}`);
+        logger.info(`   ✅ Auto-copie → Conforme: ${produced}`);
         
         // AUTO-CALCUL Rebuts
         const compliant = parseInt(compliantInput.value) || 0;
         const rejects = Math.max(0, produced - compliant);
         rejectedInput.value = rejects;
-        console.log(`   ✅ Auto-calcul → Rebuts: ${rejects}`);
+        logger.info(`   ✅ Auto-calcul → Rebuts: ${rejects}`);
         
         // 🆕 CRITIQUE: Valider si justification doit être invalidée
         if (window.dashboard && typeof window.dashboard.validateJustificationOnDowntimeChange === 'function') {
           window.dashboard.validateJustificationOnDowntimeChange(hour, parseInt(team), quantityInput);
-          console.log(`   🔄 Validation justification déclenchée pour ${hour} T${team}`);
+          logger.info(`   🔄 Validation justification déclenchée pour ${hour} T${team}`);
         }
         
         // MISE À JOUR CELLULE HEURE
@@ -110,12 +110,12 @@
         const produced = parseInt(quantityInput.value) || 0;
         const compliant = parseInt(compliantInput.value) || 0;
         
-        console.log(`✏️ Qté Conforme: ${compliant} (${hour} T${team})`);
+        logger.debug(`✏️ Qté Conforme: ${compliant} (${hour} T${team})`);
         
         // AUTO-CALCUL Rebuts
         const rejects = Math.max(0, produced - compliant);
         rejectedInput.value = rejects;
-        console.log(`   ✅ Auto-calcul → Rebuts: ${rejects}`);
+        logger.info(`   ✅ Auto-calcul → Rebuts: ${rejects}`);
         
         // MISE À JOUR CELLULE HEURE
         updateHourCell(row, hour);
@@ -125,7 +125,7 @@
       }
       else if (field === 'quantity_rejected') {
         // Rebuts modifiés manuellement
-        console.log(`✏️ Rebuts modifiés manuellement (${hour} T${team})`);
+        logger.debug(`✏️ Rebuts modifiés manuellement (${hour} T${team})`);
         
         // MISE À JOUR OUTILS PAGE ACCUEIL
         updateHomeTools();
@@ -136,7 +136,7 @@
     tbody.addEventListener('input', tbody._v4AutoHandler);
     isListenerAttached = true;
     
-    console.log('✅ Listener v4 attaché avec succès');
+    logger.info('✅ Listener v4 attaché avec succès');
     
     // Convertir les rebuts en inputs si nécessaire
     convertRejectsToInputs(rows);
@@ -156,10 +156,10 @@
     try {
       if (window.dashboard && typeof window.dashboard.updateDynamicHourCell === 'function') {
         window.dashboard.updateDynamicHourCell(row, hour);
-        console.log(`   🔔 Cellule heure mise à jour`);
+        logger.debug(`   🔔 Cellule heure mise à jour`);
       }
     } catch (e) {
-      console.warn('⚠️ Erreur updateDynamicHourCell:', e.message);
+      logger.error('⚠️ Erreur updateDynamicHourCell:', e.message);
     }
   }
   
@@ -180,12 +180,12 @@
       // Appeler directement la fonction du dashboard (kpi-fixes.js)
       if (window.dashboard && typeof window.dashboard.updateAllDisplays === 'function') {
         window.dashboard.updateAllDisplays();
-        console.log(`   📊 Dashboard mis à jour (TRS/TRG/KPIs)`);
+        logger.debug(`   📊 Dashboard mis à jour (TRS/TRG/KPIs)`);
       } else {
-        console.warn('⚠️ Dashboard non disponible, mise à jour en attente...');
+        logger.warn('⚠️ Dashboard non disponible, mise à jour en attente...');
       }
     } catch (e) {
-      console.warn('⚠️ Erreur updateHomeTools:', e.message);
+      logger.error('⚠️ Erreur updateHomeTools:', e.message);
     }
   }
   
@@ -218,7 +218,7 @@
     });
     
     if (convertedCount > 0) {
-      console.log(`🔧 ${convertedCount} colonnes Rebuts converties en inputs`);
+      logger.debug(`🔧 ${convertedCount} colonnes Rebuts converties en inputs`);
     }
   }
   
@@ -234,18 +234,18 @@
       const currentTbody = document.getElementById('productionTableBody');
       
       if (currentTbody && currentTbody !== tbody) {
-        console.log('🔄 Tableau recréé détecté, réattachement...');
+        logger.info('🔄 Tableau recréé détecté, réattachement...');
         tbody = null;
         isListenerAttached = false;
         
         setTimeout(() => {
           if (attachAutoListeners()) {
-            console.log('✅ Listeners réattachés après recréation');
+            logger.info('✅ Listeners réattachés après recréation');
           }
         }, 500);
       }
       else if (!isListenerAttached && currentTbody) {
-        console.log('🔄 tbody disponible, tentative attachement...');
+        logger.info('🔄 tbody disponible, tentative attachement...');
         setTimeout(() => {
           attachAutoListeners();
         }, 500);
@@ -257,7 +257,7 @@
       subtree: true
     });
     
-    console.log('👁️ MutationObserver activé');
+    logger.info('👁️ MutationObserver activé');
   }
   
   // ============================================
@@ -273,19 +273,19 @@
         }
         
         dateInput._v4DateHandler = function() {
-          console.log('📅 Date changée, réinitialisation...');
+          logger.debug('📅 Date changée, réinitialisation...');
           isListenerAttached = false;
           tbody = null;
           
           setTimeout(() => {
             if (attachAutoListeners()) {
-              console.log('✅ Réinitialisé après changement date');
+              logger.info('✅ Réinitialisé après changement date');
             }
           }, 2000);
         };
         
         dateInput.addEventListener('change', dateInput._v4DateHandler);
-        console.log('📅 Listener date configuré');
+        logger.debug('📅 Listener date configuré');
       } else {
         setTimeout(checkDateInput, 500);
       }
@@ -305,14 +305,14 @@
       attempts++;
       
       if (attachAutoListeners()) {
-        console.log(`✅ Attachement réussi après ${attempts} tentative(s)`);
+        logger.info(`✅ Attachement réussi après ${attempts} tentative(s)`);
         return;
       }
       
       if (attempts < maxAttempts) {
         setTimeout(tryAttach, 500);
       } else {
-        console.warn('⚠️ Impossible d\'attacher après 20 tentatives');
+        logger.error('⚠️ Impossible d\'attacher après 20 tentatives');
       }
     };
     
@@ -326,20 +326,20 @@
     version: '4.0',
     
     reinit: function() {
-      console.log('🔄 Réinitialisation manuelle v4.0');
+      logger.info('🔄 Réinitialisation manuelle v4.0');
       isListenerAttached = false;
       tbody = null;
       
       if (attachAutoListeners()) {
-        console.log('✅ Réinitialisé avec succès');
+        logger.info('✅ Réinitialisé avec succès');
       } else {
-        console.warn('⚠️ Échec réinitialisation, retry...');
+        logger.warn('⚠️ Échec réinitialisation, retry...');
         tryAttachRepeatedly();
       }
     },
     
     status: function() {
-      console.log('📊 Status v4.0:', {
+      logger.debug('📊 Status v4.0:', {
         version: '4.0',
         listenerAttached: isListenerAttached,
         tbodyExists: !!tbody,
@@ -349,18 +349,18 @@
     },
     
     test: function() {
-      console.log('🧪 Test v4.0');
+      logger.debug('🧪 Test v4.0');
       const tbody = document.getElementById('productionTableBody');
       if (!tbody) {
-        console.error('❌ tbody non trouvé');
+        logger.error('❌ tbody non trouvé');
         return;
       }
       
       const rows = tbody.querySelectorAll('tr[data-hour]');
-      console.log(`✅ ${rows.length} lignes trouvées`);
+      logger.info(`✅ ${rows.length} lignes trouvées`);
       
       const hasListener = !!tbody._v4AutoHandler;
-      console.log(`Listener attaché: ${hasListener ? '✅' : '❌'}`);
+      logger.error(`Listener attaché: ${hasListener ? '✅' : '❌'}`);
     }
   };
   
@@ -368,7 +368,7 @@
   // DÉMARRAGE DU SYSTÈME v4.0
   // ============================================
   function startSystem() {
-    console.log('🚀 Démarrage système v4.0...');
+    logger.info('🚀 Démarrage système v4.0...');
     
     // 1. Setup MutationObserver
     setupMutationObserver();
@@ -385,8 +385,8 @@
       setTimeout(tryAttachRepeatedly, 2000);
     }
     
-    console.log('✅ Système v4.0 démarré');
-    console.log('💡 API: window.forceAutoCopieSolution');
+    logger.info('✅ Système v4.0 démarré');
+    logger.debug('💡 API: window.forceAutoCopieSolution');
   }
   
   // Démarrer

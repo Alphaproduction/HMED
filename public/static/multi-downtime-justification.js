@@ -8,12 +8,12 @@
  * TIMESTAMP: 1761506100
  */
 
-console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
+logger.info('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
 
 (function() {
   'use strict';
 
-  console.log('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
+  logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
   // État global pour les justifications multiples
   window.multiDowntimeJustifications = {
@@ -27,14 +27,14 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
     showModal(modalId) {
       const modal = document.getElementById(modalId);
       if (modal) {
-        console.log(`🔥 [v2.6.19] showModal appelé pour ${modalId}`);
+        logger.debug(`🔥 [v2.6.19] showModal appelé pour ${modalId}`);
         modal.classList.remove('hidden');
         modal.classList.remove('pointer-events-none');
         // 🔥 v2.6.19: Forcer display:flex car les modals utilisent flexbox
         modal.style.display = 'flex';
-        console.log(`✅ [v2.6.19] ${modalId} ouvert (display=${modal.style.display})`);
+        logger.info(`✅ [v2.6.19] ${modalId} ouvert (display=${modal.style.display})`);
       } else {
-        console.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
+        logger.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
       }
     },
     
@@ -45,14 +45,14 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
     hideModal(modalId) {
       const modal = document.getElementById(modalId);
       if (modal) {
-        console.log(`🔥 [v2.6.19] hideModal appelé pour ${modalId}`);
+        logger.debug(`🔥 [v2.6.19] hideModal appelé pour ${modalId}`);
         modal.classList.add('hidden');
         modal.classList.add('pointer-events-none');
         // 🔥 v2.6.19: Forcer display:none car hidden peut être surchargé par display:flex
         modal.style.display = 'none';
-        console.log(`✅ [v2.6.19] ${modalId} fermé (display=${modal.style.display})`);
+        logger.info(`✅ [v2.6.19] ${modalId} fermé (display=${modal.style.display})`);
       } else {
-        console.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
+        logger.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
       }
     },
     
@@ -60,7 +60,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Initialiser le système
      */
     init() {
-      console.log('🔧 Initialisation système justifications multiples...');
+      logger.info('🔧 Initialisation système justifications multiples...');
       
       // Attendre que le DOM soit prêt
       if (document.readyState === 'loading') {
@@ -76,25 +76,25 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Configuration des événements
      */
     setupEventListeners() {
-      console.log('🔧 Configuration des event listeners...');
+      logger.debug('🔧 Configuration des event listeners...');
       
       // Bouton "Ajouter une cause"
       const addCauseBtn = document.getElementById('addDowntimeCauseBtn');
       if (addCauseBtn) {
         addCauseBtn.addEventListener('click', () => {
-          console.log('🔘 Clic sur Ajouter une cause');
+          logger.debug('🔘 Clic sur Ajouter une cause');
           this.showAddCauseModal();
         });
-        console.log('✅ Event listener addDowntimeCauseBtn configuré');
+        logger.info('✅ Event listener addDowntimeCauseBtn configuré');
       } else {
-        console.warn('⚠️ addDowntimeCauseBtn non trouvé');
+        logger.warn('⚠️ addDowntimeCauseBtn non trouvé');
       }
       
       // Bouton "Valider les justifications"
       const validateBtn = document.getElementById('validateMultiDowntimeBtn');
       if (validateBtn) {
         // Log des styles CSS pour diagnostic
-        console.log('🔧 Diagnostic validateMultiDowntimeBtn:', {
+        logger.debug('🔧 Diagnostic validateMultiDowntimeBtn:', {
           id: validateBtn.id,
           pointerEvents: window.getComputedStyle(validateBtn).pointerEvents,
           parentPointerEvents: window.getComputedStyle(validateBtn.parentElement).pointerEvents,
@@ -104,14 +104,14 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
         });
         
         validateBtn.addEventListener('click', (e) => {
-          console.log('🔘 Clic sur Valider les justifications');
+          logger.debug('🔘 Clic sur Valider les justifications');
           e.preventDefault();
           e.stopPropagation();
           this.validateAndSave();
         });
-        console.log('✅ Event listener validateMultiDowntimeBtn configuré');
+        logger.info('✅ Event listener validateMultiDowntimeBtn configuré');
       } else {
-        console.warn('⚠️ validateMultiDowntimeBtn non trouvé');
+        logger.warn('⚠️ validateMultiDowntimeBtn non trouvé');
       }
       
       // Boutons de fermeture des modales
@@ -125,14 +125,14 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       const closeSelectCauseBtn = document.getElementById('closeSelectCauseModalBtn');
       if (closeSelectCauseBtn) {
         closeSelectCauseBtn.addEventListener('click', (e) => {
-          console.log('🔘 Clic sur fermer selectCauseModal');
+          logger.debug('🔘 Clic sur fermer selectCauseModal');
           e.preventDefault();
           e.stopPropagation();
           this.hideModal('selectCauseModal');
         });
-        console.log('✅ Event listener closeSelectCauseModalBtn configuré');
+        logger.info('✅ Event listener closeSelectCauseModalBtn configuré');
       } else {
-        console.warn('⚠️ closeSelectCauseModalBtn non trouvé');
+        logger.warn('⚠️ closeSelectCauseModalBtn non trouvé');
       }
       
       // Fermer le modal en cliquant sur le fond noir
@@ -141,7 +141,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
         selectCauseModal.addEventListener('click', (e) => {
           // Fermer seulement si on clique sur le fond noir (pas sur le contenu)
           if (e.target === selectCauseModal) {
-            console.log('🔘 Clic sur fond noir - fermeture modal');
+            logger.debug('🔘 Clic sur fond noir - fermeture modal');
             this.hideModal('selectCauseModal');
           }
         });
@@ -157,15 +157,15 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       const backToEquipmentBtn = document.getElementById('backToEquipmentBtn');
       if (backToEquipmentBtn) {
         backToEquipmentBtn.addEventListener('click', (e) => {
-          console.log('🔘 Clic sur retour à sélection équipement');
+          logger.debug('🔘 Clic sur retour à sélection équipement');
           e.preventDefault();
           e.stopPropagation();
           this.hideModal('selectCauseModal');
           this.showAddCauseModal();
         });
-        console.log('✅ Event listener backToEquipmentBtn configuré');
+        logger.info('✅ Event listener backToEquipmentBtn configuré');
       } else {
-        console.warn('⚠️ backToEquipmentBtn non trouvé');
+        logger.warn('⚠️ backToEquipmentBtn non trouvé');
       }
       
       const confirmDurationBtn = document.getElementById('confirmDurationBtn');
@@ -176,25 +176,25 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
           const cause = document.getElementById('durationCauseName').textContent;
           const duration = parseInt(input.value) || 0;
           
-          console.log('🔵 [v1.4.42] Click Confirmer - equipment:', equipment, 'cause:', cause, 'duration:', duration);
+          logger.debug('🔵 [v1.4.42] Click Confirmer - equipment:', equipment, 'cause:', cause, 'duration:', duration);
           
           if (duration > 0) {
-            console.log('🔵 [v1.4.42] Durée valide, ajout justification...');
+            logger.debug('🔵 [v1.4.42] Durée valide, ajout justification...');
             this.addJustification(equipment, cause, duration);
-            console.log('🔵 [v1.4.42] Après addJustification, taille array:', this.justifications.length);
+            logger.debug('🔵 [v1.4.42] Après addJustification, taille array:', this.justifications.length);
             
             // 🔥 v2.6.25: Fermer TOUS les modals après confirmation
             this.hideModal('durationInputModal');
-            console.log('🔵 [v2.6.25] Modal durée fermé');
+            logger.debug('🔵 [v2.6.25] Modal durée fermé');
             
             // Fermer aussi le modal de sélection d'équipement
             this.hideModal('addCauseModal');
-            console.log('🔵 [v2.6.25] Modal sélection équipement fermé');
+            logger.debug('🔵 [v2.6.25] Modal sélection équipement fermé');
             
             // 🐛 FIX v1.4.42: Forcer mise à jour avec this capturé
             const self = this;
             setTimeout(() => {
-              console.log('🔵 [v1.4.42] setTimeout exécuté, taille array:', self.justifications.length);
+              logger.debug('🔵 [v1.4.42] setTimeout exécuté, taille array:', self.justifications.length);
               self.updateJustificationsList();
             }, 200);
           } else {
@@ -212,17 +212,17 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
           this.justifications = [];
           this.currentDowntimeData = null;
         });
-        console.log('✅ Event listener closeMultiDowntimeBtn configuré');
+        logger.info('✅ Event listener closeMultiDowntimeBtn configuré');
       }
       
-      console.log('✅ Tous les event listeners configurés');
+      logger.info('✅ Tous les event listeners configurés');
     },
     
     /**
      * Ouvrir le modal de justifications multiples
      */
     open(downtime, severity, hour, team) {
-      console.log(`🔧 Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
+      logger.debug(`🔧 Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
       
       // Sauvegarder les données de l'arrêt (conversion explicite en nombre)
       this.currentDowntimeData = { 
@@ -262,22 +262,22 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Afficher le modal d'ajout de cause
      */
     showAddCauseModal() {
-      console.log('🔧 Affichage modal ajout cause');
+      logger.debug('🔧 Affichage modal ajout cause');
       
       const modal = document.getElementById('addCauseModal');
       const categoriesContainer = document.getElementById('equipmentCategoriesGrid');
       
       if (!categoriesContainer) {
-        console.error('❌ equipmentCategoriesGrid non trouvé');
+        logger.error('❌ equipmentCategoriesGrid non trouvé');
         return;
       }
       
-      console.log('✅ equipmentCategoriesGrid trouvé');
+      logger.info('✅ equipmentCategoriesGrid trouvé');
       
       // Récupérer les catégories depuis le dashboard
       const causes = window.dashboard?.getDowntimeCauses() || {};
       
-      console.log('📊 Causes disponibles:', Object.keys(causes).length, 'catégories');
+      logger.debug('📊 Causes disponibles:', Object.keys(causes).length, 'catégories');
       
       // Remplir les catégories
       categoriesContainer.innerHTML = '';
@@ -287,7 +287,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       
       Object.keys(causes).forEach(key => {
         const category = causes[key];
-        console.log('  📁 Catégorie:', key, category.name, 'causes:', category.causes?.length);
+        logger.debug('  📁 Catégorie:', key, category.name, 'causes:', category.causes?.length);
         
         const btn = document.createElement('button');
         btn.className = 'category-btn bg-white hover:bg-blue-50 p-4 rounded-lg border-2 border-blue-200 hover:border-blue-400 transition-all flex flex-col items-center gap-2';
@@ -296,13 +296,13 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
           <span class="font-medium text-gray-800">${category.name}</span>
         `;
         btn.onclick = () => {
-          console.log('🔸 Clic sur catégorie:', key, category.name);
+          logger.debug('🔸 Clic sur catégorie:', key, category.name);
           self.selectCategory(key, category);
         };
         categoriesContainer.appendChild(btn);
       });
       
-      console.log('✅ Modal addCauseModal prêt avec', Object.keys(causes).length, 'catégories');
+      logger.info('✅ Modal addCauseModal prêt avec', Object.keys(causes).length, 'catégories');
       
       // Afficher le modal
       this.showModal('addCauseModal');
@@ -326,24 +326,24 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Afficher le modal des causes spécifiques
      */
     showCausesModal(categoryKey, category) {
-      console.log('🔧 Affichage modal causes pour', category?.name || 'UNDEFINED');
-      console.log('📊 Category data:', category);
-      console.log('📋 Nombre de causes:', category?.causes?.length || 0);
+      logger.info('🔧 Affichage modal causes pour', category?.name || 'UNDEFINED');
+      logger.debug('📊 Category data:', category);
+      logger.debug('📋 Nombre de causes:', category?.causes?.length || 0);
       
       const modal = document.getElementById('selectCauseModal');
       const titleEl = document.getElementById('selectCauseEquipmentName');
       const causesContainer = document.getElementById('causesList');
       
       if (!causesContainer) {
-        console.error('❌ causesList non trouvé dans le DOM');
+        logger.error('❌ causesList non trouvé dans le DOM');
         return;
       }
       
-      console.log('✅ causesList trouvé');
+      logger.info('✅ causesList trouvé');
       
       // Vérifier que category existe
       if (!category) {
-        console.error('❌ category est undefined ou null');
+        logger.error('❌ category est undefined ou null');
         causesContainer.innerHTML = `
           <div class="p-4 text-center text-red-600">
             <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
@@ -357,14 +357,14 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       // Mettre à jour le titre
       if (titleEl) {
         titleEl.textContent = category.name || 'Catégorie inconnue';
-        console.log('✅ Titre mis à jour:', category.name);
+        logger.info('✅ Titre mis à jour:', category.name);
       } else {
-        console.warn('⚠️ selectCauseEquipmentName non trouvé');
+        logger.warn('⚠️ selectCauseEquipmentName non trouvé');
       }
       
       // Vérifier que causes existe et est un tableau
       if (!category.causes || !Array.isArray(category.causes)) {
-        console.error('❌ category.causes invalide:', typeof category.causes, category.causes);
+        logger.error('❌ category.causes invalide:', typeof category.causes, category.causes);
         causesContainer.innerHTML = `
           <div class="p-4 text-center text-red-600">
             <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
@@ -377,7 +377,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       }
       
       if (category.causes.length === 0) {
-        console.warn('⚠️ category.causes est vide');
+        logger.warn('⚠️ category.causes est vide');
         causesContainer.innerHTML = `
           <div class="p-4 text-center text-orange-600">
             <i class="fas fa-info-circle text-2xl mb-2"></i>
@@ -389,17 +389,17 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       }
       
       // Remplir les causes
-      console.log('🧹 Vidage de causesList avant ajout...');
-      console.log('   Contenu actuel innerHTML:', causesContainer.innerHTML.substring(0, 100));
+      logger.debug('🧹 Vidage de causesList avant ajout...');
+      logger.debug('   Contenu actuel innerHTML:', causesContainer.innerHTML.substring(0, 100));
       causesContainer.innerHTML = '';
-      console.log('✅ causesList vidé, innerHTML maintenant:', causesContainer.innerHTML);
-      console.log('🔄 Création de', category.causes.length, 'éléments...');
+      logger.info('✅ causesList vidé, innerHTML maintenant:', causesContainer.innerHTML);
+      logger.info('🔄 Création de', category.causes.length, 'éléments...');
       
       // Référence stable à this
       const self = this;
       
       category.causes.forEach((cause, index) => {
-        console.log(`  ➕ Cause ${index + 1}:`, cause);
+        logger.debug(`  ➕ Cause ${index + 1}:`, cause);
         
         const causeDiv = document.createElement('div');
         causeDiv.className = 'cause-item bg-white hover:bg-green-50 p-3 rounded-lg border border-gray-200 hover:border-green-400 cursor-pointer transition-all';
@@ -410,16 +410,16 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
           </div>
         `;
         causeDiv.onclick = (e) => {
-          console.log('🔸 Clic sur cause:', cause);
+          logger.debug('🔸 Clic sur cause:', cause);
           e.preventDefault();
           e.stopPropagation();
           self.showDurationInput(category.name, cause);
         };
         causesContainer.appendChild(causeDiv);
-        console.log(`    ✅ Cause ${index + 1} ajoutée`);
+        logger.info(`    ✅ Cause ${index + 1} ajoutée`);
       });
       
-      console.log(`✅ ${category.causes.length} causes ajoutées au DOM`);
+      logger.info(`✅ ${category.causes.length} causes ajoutées au DOM`);
       
       // Ajouter le bouton "Ajouter une cause personnalisée"
       const addCustomBtn = document.createElement('div');
@@ -433,31 +433,31 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       addCustomBtn.querySelector('button').onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        console.log('🆕 Clic sur Ajouter une nouvelle cause');
+        logger.debug('🆕 Clic sur Ajouter une nouvelle cause');
         if (window.customDowntimeCauses) {
           window.customDowntimeCauses.showAddCustomCauseModal(categoryKey, category.name);
         }
       };
       causesContainer.appendChild(addCustomBtn);
-      console.log('✅ Bouton "Ajouter cause personnalisée" ajouté');
+      logger.info('✅ Bouton "Ajouter cause personnalisée" ajouté');
       
       // Afficher le modal
       this.showModal('selectCauseModal');
-      console.log('✅ Modal selectCauseModal affiché avec', category.causes.length, 'causes');
+      logger.info('✅ Modal selectCauseModal affiché avec', category.causes.length, 'causes');
     },
     
     /**
      * 🔥 v2.6.18: Sélectionner automatiquement une cause (appelé après ajout personnalisé)
      */
     selectCause(causeText, categoryKey) {
-      console.log('🔥 [v2.6.18] selectCause appelé:', { causeText, categoryKey });
+      logger.debug('🔥 [v2.6.18] selectCause appelé:', { causeText, categoryKey });
       
       // Récupérer le nom de la catégorie depuis getDowntimeCauses
       const causes = window.dashboard?.getDowntimeCauses() || {};
       const category = causes[categoryKey];
       const categoryName = category?.name || 'Autres Causes';
       
-      console.log('📋 [v2.6.18] Catégorie trouvée:', categoryName);
+      logger.debug('📋 [v2.6.18] Catégorie trouvée:', categoryName);
       
       // Ouvrir directement le modal de durée avec la nouvelle cause
       this.showDurationInput(categoryName, causeText);
@@ -467,7 +467,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Afficher l'input pour la durée
      */
     showDurationInput(equipment, cause) {
-      console.log('🔧 [v2.6.19] Affichage input durée pour', equipment, cause);
+      logger.debug('🔧 [v2.6.19] Affichage input durée pour', equipment, cause);
       
       // 🔥 v2.6.19: Utiliser hideModal() au lieu de classList directement
       this.hideModal('selectCauseModal');
@@ -507,7 +507,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Ajouter une justification à la liste
      */
     addJustification(equipment, cause, duration) {
-      console.log('🔵 [v1.4.42] addJustification APPELÉE avec:', { equipment, cause, duration });
+      logger.debug('🔵 [v1.4.42] addJustification APPELÉE avec:', { equipment, cause, duration });
       
       const justification = {
         id: Date.now(),
@@ -516,19 +516,19 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
         duration: duration
       };
       
-      console.log('➕ [v1.4.42] AVANT push - Taille array:', this.justifications.length);
-      console.log('➕ [v1.4.42] Array avant:', JSON.stringify(this.justifications));
+      logger.debug('➕ [v1.4.42] AVANT push - Taille array:', this.justifications.length);
+      logger.debug('➕ [v1.4.42] Array avant:', JSON.stringify(this.justifications));
       
       this.justifications.push(justification);
       
-      console.log('➕ [v1.4.42] APRÈS push - Taille array:', this.justifications.length);
-      console.log('➕ [v1.4.42] Array après:', JSON.stringify(this.justifications));
-      console.log('➕ [v1.4.42] Justification ajoutée:', justification);
+      logger.debug('➕ [v1.4.42] APRÈS push - Taille array:', this.justifications.length);
+      logger.debug('➕ [v1.4.42] Array après:', JSON.stringify(this.justifications));
+      logger.debug('➕ [v1.4.42] Justification ajoutée:', justification);
       
       // Mettre à jour l'affichage
-      console.log('➕ [v1.4.42] Appel updateJustificationsList depuis addJustification');
+      logger.debug('➕ [v1.4.42] Appel updateJustificationsList depuis addJustification');
       this.updateJustificationsList();
-      console.log('➕ [v1.4.42] Retour de updateJustificationsList');
+      logger.debug('➕ [v1.4.42] Retour de updateJustificationsList');
     },
     
     /**
@@ -536,7 +536,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      */
     removeJustification(id) {
       this.justifications = this.justifications.filter(j => j.id !== id);
-      console.log('➖ Justification supprimée:', id);
+      logger.debug('➖ Justification supprimée:', id);
       this.updateJustificationsList();
     },
     
@@ -546,11 +546,11 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
     editJustification(id) {
       const justification = this.justifications.find(j => j.id === id);
       if (!justification) {
-        console.error('❌ Justification non trouvée:', id);
+        logger.error('❌ Justification non trouvée:', id);
         return;
       }
       
-      console.log('✏️ Modification justification:', justification);
+      logger.debug('✏️ Modification justification:', justification);
       
       // Ouvrir le modal de durée avec les valeurs actuelles
       const modal = document.getElementById('durationInputModal');
@@ -575,7 +575,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
           if (newDuration > 0) {
             // Mettre à jour la justification existante
             justification.duration = newDuration;
-            console.log('✅ Justification modifiée:', justification);
+            logger.info('✅ Justification modifiée:', justification);
             
             // Fermer le modal et mettre à jour
             modal.classList.add('hidden');
@@ -594,19 +594,19 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Mettre à jour l'affichage de la liste des justifications
      */
     updateJustificationsList() {
-      console.log(`🔵 [v1.4.42] updateJustificationsList APPELÉE - Justifications:`, this.justifications);
+      logger.debug(`🔵 [v1.4.42] updateJustificationsList APPELÉE - Justifications:`, this.justifications);
       
       const container = document.getElementById('justificationsList');
-      console.log('🔵 [v1.4.42] Container trouvé?', !!container);
+      logger.debug('🔵 [v1.4.42] Container trouvé?', !!container);
       
       if (!container) {
-        console.error('❌ [v1.4.42] Conteneur justificationsList introuvable!');
-        console.error('❌ [v1.4.42] Tous les éléments avec ID:', 
+        logger.error('❌ [v1.4.42] Conteneur justificationsList introuvable!');
+        logger.error('❌ [v1.4.42] Tous les éléments avec ID:', 
           Array.from(document.querySelectorAll('[id]')).map(el => el.id));
         return;
       }
       
-      console.log(`🔄 [v1.4.42] Mise à jour liste: ${this.justifications.length} justification(s)`);
+      logger.info(`🔄 [v1.4.42] Mise à jour liste: ${this.justifications.length} justification(s)`);
       
       // Calculer le total (avec conversion explicite en nombres)
       const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
@@ -696,7 +696,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       const totalRequired = parseInt(this.currentDowntimeData.downtime);
       
       // Logs de debug
-      console.log('🔍 Validation:', {
+      logger.debug('🔍 Validation:', {
         totalJustified,
         totalRequired,
         typeJustified: typeof totalJustified,
@@ -725,7 +725,7 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
         return;
       }
       
-      console.log('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
+      logger.info('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
       
       // Sauvegarder dans le système (async)
       await this.saveToSystem();
@@ -741,9 +741,9 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
      * Sauvegarder dans le système principal
      */
     async saveToSystem() {
-      console.log('🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
-      console.log('   - currentDowntimeData:', this.currentDowntimeData);
-      console.log('   - justifications:', this.justifications);
+      logger.info('🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
+      logger.debug('   - currentDowntimeData:', this.currentDowntimeData);
+      logger.debug('   - justifications:', this.justifications);
       
       const key = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
       const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
@@ -768,11 +768,11 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       }
       window.downtimeJustifications.set(key, downtimeData);
       
-      console.log('💾 Données sauvegardées:', downtimeData);
+      logger.info('💾 Données sauvegardées:', downtimeData);
       
       // 🚨 v2.3.20: DÉPLACER LA SAUVEGARDE DES DÉTAILS EN DEHORS DU BLOC CONDITIONNEL
       // Cela garantit que les détails sont TOUJOURS sauvegardés, même si window.dashboard n'est pas prêt
-      console.log('💾 [v2.3.20] Sauvegarde INCONDITIONNELLE des détails justification...');
+      logger.info('💾 [v2.3.20] Sauvegarde INCONDITIONNELLE des détails justification...');
       if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
         try {
           // Pour chaque justification du formulaire multi-downtime
@@ -788,19 +788,19 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
             };
             
             await window.dashboard.saveJustificationToDatabase(justificationData);
-            console.log('✅ [v2.3.20] Détails justification sauvegardés:', justif.equipment, justif.cause);
+            logger.info('✅ [v2.3.20] Détails justification sauvegardés:', justif.equipment, justif.cause);
           }
         } catch (err) {
-          console.error('❌ [v2.3.20] Erreur saveJustificationToDatabase:', err);
+          logger.error('❌ [v2.3.20] Erreur saveJustificationToDatabase:', err);
         }
       } else {
-        console.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
-        console.log('   - window.dashboard existe?', !!window.dashboard);
-        console.log('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
+        logger.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
+        logger.debug('   - window.dashboard existe?', !!window.dashboard);
+        logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
       }
       
       // 💾 SAUVEGARDER LE STATUT DE JUSTIFICATION EN BASE DE DONNÉES
-      console.log('💾 [v2.3.20] Sauvegarde du statut justifié en base D1...');
+      logger.info('💾 [v2.3.20] Sauvegarde du statut justifié en base D1...');
       if (typeof window.dashboard?.saveDowntimeJustifiedToDB === 'function') {
         try {
           await window.dashboard.saveDowntimeJustifiedToDB(
@@ -808,30 +808,30 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
             this.currentDowntimeData.team,
             1  // 1 = justifié
           );
-          console.log('✅ [v2.3.20] Statut justifié sauvegardé en base D1');
+          logger.info('✅ [v2.3.20] Statut justifié sauvegardé en base D1');
         } catch (err) {
-          console.error('❌ [v2.3.20] Erreur saveDowntimeJustifiedToDB:', err);
+          logger.error('❌ [v2.3.20] Erreur saveDowntimeJustifiedToDB:', err);
         }
       } else {
-        console.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
+        logger.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
       }
       
       // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
         // justifiedDowntimes est un Map(), utiliser .set() pas .add()
         window.dashboard.justifiedDowntimes.set(downtimeKey, downtimeData);
-        console.log('✅ Arrêt marqué comme justifié:', downtimeKey, downtimeData);
+        logger.info('✅ Arrêt marqué comme justifié:', downtimeKey, downtimeData);
         
         // DIAGNOSTIC: Vérifier immédiatement après l'ajout
-        console.log('🔍 Vérification immédiate:');
-        console.log('  - Map.has():', window.dashboard.justifiedDowntimes.has(downtimeKey));
-        console.log('  - Map.get():', window.dashboard.justifiedDowntimes.get(downtimeKey));
-        console.log('  - Map.size:', window.dashboard.justifiedDowntimes.size);
-        console.log('  - Toutes les clés:', Array.from(window.dashboard.justifiedDowntimes.keys()));
+        logger.debug('🔍 Vérification immédiate:');
+        logger.debug('  - Map.has():', window.dashboard.justifiedDowntimes.has(downtimeKey));
+        logger.debug('  - Map.get():', window.dashboard.justifiedDowntimes.get(downtimeKey));
+        logger.debug('  - Map.size:', window.dashboard.justifiedDowntimes.size);
+        logger.debug('  - Toutes les clés:', Array.from(window.dashboard.justifiedDowntimes.keys()));
         
         // 🎯 MISE À JOUR VISUELLE IMMÉDIATE DE LA CELLULE D'ARRÊT
-        console.log('🔧 Mise à jour visuelle de la cellule d\'arrêt...');
-        console.log('   - updateDowntimeCell existe?', typeof window.dashboard.updateDowntimeCell);
+        logger.debug('🔧 Mise à jour visuelle de la cellule d\'arrêt...');
+        logger.debug('   - updateDowntimeCell existe?', typeof window.dashboard.updateDowntimeCell);
         
         if (typeof window.dashboard.updateDowntimeCell === 'function') {
           try {
@@ -839,49 +839,49 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
               this.currentDowntimeData.hour,
               this.currentDowntimeData.team
             );
-            console.log('✅ Cellule d\'arrêt mise à jour visuellement');
+            logger.info('✅ Cellule d\'arrêt mise à jour visuellement');
           } catch (err) {
-            console.error('❌ Erreur updateDowntimeCell:', err);
+            logger.error('❌ Erreur updateDowntimeCell:', err);
           }
         } else {
-          console.warn('⚠️ updateDowntimeCell n\'existe pas');
+          logger.warn('⚠️ updateDowntimeCell n\'existe pas');
         }
         
         // Arrêter le clignotement immédiatement
         const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
-        console.log('🔧 Tentative stopBlinking pour:', elementId);
-        console.log('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
-        console.log('   - Element existe?', !!document.getElementById(elementId));
+        logger.debug('🔧 Tentative stopBlinking pour:', elementId);
+        logger.debug('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
+        logger.debug('   - Element existe?', !!document.getElementById(elementId));
         
         if (typeof window.dashboard.stopBlinking === 'function') {
           try {
             window.dashboard.stopBlinking(elementId);
-            console.log('✅ Clignotement arrêté pour:', elementId);
+            logger.info('✅ Clignotement arrêté pour:', elementId);
           } catch (err) {
-            console.error('❌ Erreur stopBlinking:', err);
+            logger.error('❌ Erreur stopBlinking:', err);
           }
         }
         
         // Scanner pour mettre à jour tous les autres clignotements
-        console.log('🔧 Tentative scanAndBlinkDowntimes...');
-        console.log('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);
+        logger.debug('🔧 Tentative scanAndBlinkDowntimes...');
+        logger.debug('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);
         
         if (typeof window.dashboard.scanAndBlinkDowntimes === 'function') {
           try {
             window.dashboard.scanAndBlinkDowntimes();
-            console.log('✅ Tableau re-scanné et clignotements mis à jour');
+            logger.info('✅ Tableau re-scanné et clignotements mis à jour');
           } catch (err) {
-            console.error('❌ Erreur scanAndBlinkDowntimes:', err);
+            logger.error('❌ Erreur scanAndBlinkDowntimes:', err);
           }
         } else {
-          console.warn('⚠️ scanAndBlinkDowntimes n\'est pas une fonction');
+          logger.warn('⚠️ scanAndBlinkDowntimes n\'est pas une fonction');
         }
       } else {
-        console.warn('⚠️ [v2.3.20] window.dashboard ou justifiedDowntimes n\'existe pas - skip mise à jour visuelle');
+        logger.warn('⚠️ [v2.3.20] window.dashboard ou justifiedDowntimes n\'existe pas - skip mise à jour visuelle');
       }
       
       // 🎯 MISE À JOUR DU BOUTON "JUSTIFIER" DANS LES ALERTES PRIORITAIRES
-      console.log(`✅ Justification pour ${this.currentDowntimeData.hour}_${this.currentDowntimeData.team} validée. Mise à jour de l'alerte...`);
+      logger.info(`✅ Justification pour ${this.currentDowntimeData.hour}_${this.currentDowntimeData.team} validée. Mise à jour de l'alerte...`);
       try {
         const alertKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
         const alertElement = document.querySelector(`#priorityAlertsContainer [data-key="${alertKey}"]`);
@@ -894,26 +894,26 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
             justifyButton.disabled = true;
             justifyButton.classList.remove('bg-blue-500', 'hover:bg-blue-600');
             justifyButton.classList.add('bg-green-500', 'opacity-75', 'cursor-not-allowed');
-            console.log(`✅ Bouton Justifier pour ${alertKey} mis à jour.`);
+            logger.info(`✅ Bouton Justifier pour ${alertKey} mis à jour.`);
           } else {
-            console.warn(`Bouton Justifier (.justify-alert-button) non trouvé dans l'alerte ${alertKey}`);
+            logger.warn(`Bouton Justifier (.justify-alert-button) non trouvé dans l'alerte ${alertKey}`);
           }
         } else {
-          console.log(`Aucune alerte prioritaire affichée pour ${alertKey}`);
+          logger.debug(`Aucune alerte prioritaire affichée pour ${alertKey}`);
         }
       } catch (error) {
-        console.error("Erreur lors de la mise à jour du bouton d'alerte:", error);
+        logger.error("Erreur lors de la mise à jour du bouton d'alerte:", error);
       }
       
       // 🧠 AFFICHER LE CERVEAU IA PULSANT dans la colonne Actions
-      console.log('🧠 Tentative affichage cerveau IA...');
+      logger.debug('🧠 Tentative affichage cerveau IA...');
       if (window.dashboard && typeof window.dashboard.showAIBrainIcon === 'function') {
         setTimeout(() => {
-          console.log('🧠 Appel showAIBrainIcon pour:', this.currentDowntimeData.hour, 'Équipe', this.currentDowntimeData.team);
+          logger.debug('🧠 Appel showAIBrainIcon pour:', this.currentDowntimeData.hour, 'Équipe', this.currentDowntimeData.team);
           window.dashboard.showAIBrainIcon(downtimeData);
         }, 500);
       } else {
-        console.warn('⚠️ window.dashboard.showAIBrainIcon n\'existe pas');
+        logger.warn('⚠️ window.dashboard.showAIBrainIcon n\'existe pas');
       }
       
       // Déclencher sauvegarde KV
@@ -983,10 +983,10 @@ console.log('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
   };
   
   // Initialiser
-  console.log('🔧 [MULTI-DOWNTIME] Appel de init()...');
+  logger.debug('🔧 [MULTI-DOWNTIME] Appel de init()...');
   window.multiDowntimeJustifications.init();
   
-  console.log('✅ [MULTI-DOWNTIME] Module justifications multiples chargé et initialisé');
-  console.log('✅ [MULTI-DOWNTIME] window.multiDowntimeJustifications.open disponible:', typeof window.multiDowntimeJustifications.open);
+  logger.info('✅ [MULTI-DOWNTIME] Module justifications multiples chargé et initialisé');
+  logger.info('✅ [MULTI-DOWNTIME] window.multiDowntimeJustifications.open disponible:', typeof window.multiDowntimeJustifications.open);
 
 })();

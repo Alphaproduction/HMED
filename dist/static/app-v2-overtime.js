@@ -4,7 +4,7 @@
 // VERSION: app-v2-overtime.js - HEURES SUPPLÉMENTAIRES INLINE
 // ====================================================================
 
-console.log('🚀🚀🚀 [app-v2-overtime.js] CHARGÉ - Version avec styles heures supplémentaires intégrés dans HTML');
+logger.info('🚀🚀🚀 [app-v2-overtime.js] CHARGÉ - Version avec styles heures supplémentaires intégrés dans HTML');
 
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
@@ -73,10 +73,10 @@ class ProductionDashboard {
    */
   handleApiError(response, context = '') {
     if (!response.ok) {
-      console.error(`🚨 Erreur API ${response.status} - ${context}`);
+      logger.error(`🚨 Erreur API ${response.status} - ${context}`);
       
       if (response.status === 503) {
-        console.error('❌ Base de données D1 inaccessible');
+        logger.error('❌ Base de données D1 inaccessible');
         
         // Afficher une seule fois pour éviter spam
         if (!this.apiErrorDisplayed) {
@@ -103,11 +103,11 @@ class ProductionDashboard {
   getCurrentHourlyTarget() {
     const input = document.getElementById('hourlyTarget');
     if (!input) {
-      console.error('❌ [getCurrentHourlyTarget] Impossible de trouver #hourlyTarget!');
+      logger.error('❌ [getCurrentHourlyTarget] Impossible de trouver #hourlyTarget!');
       return 2400; // Valeur de secours
     }
     const value = parseFloat(input.value) || 2400;
-    console.log(`🎯 [getCurrentHourlyTarget] Objectif lu depuis input: ${value}`);
+    logger.info(`🎯 [getCurrentHourlyTarget] Objectif lu depuis input: ${value}`);
     return value;
   }
 
@@ -131,7 +131,7 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Système de mise à jour automatique
   setupAutoRefreshSystem() {
-    console.log('🔄 Démarrage système mise à jour automatique temps réel...');
+    logger.info('🔄 Démarrage système mise à jour automatique temps réel...');
     
     // 🚫 DÉSACTIVÉ: Mise à jour ultra-fréquente pour éviter fluctuations constantes
     // Les indicateurs se mettront à jour uniquement lors des saisies utilisateur
@@ -169,10 +169,10 @@ class ProductionDashboard {
     //   this.updateCurrentTimeDisplay();
     // }, 1000); // DÉSACTIVÉ POUR STABILITÉ TOTALE
     
-    console.log('✅ Système de mise à jour MANUEL activé');
-    console.log('   - KPIs: DÉSACTIVÉ (mise à jour manuelle uniquement)');
-    console.log('   - Complet: DÉSACTIVÉ (mise à jour manuelle uniquement)');
-    console.log('   - Horloge: toutes les 1s (seule fonction automatique)');
+    logger.info('✅ Système de mise à jour MANUEL activé');
+    logger.info('   - KPIs: DÉSACTIVÉ (mise à jour manuelle uniquement)');
+    logger.info('   - Complet: DÉSACTIVÉ (mise à jour manuelle uniquement)');
+    logger.debug('   - Horloge: toutes les 1s (seule fonction automatique)');
   }
   
   // 🆕 NOUVELLE FONCTION: Vérifier si l'utilisateur est en train de taper
@@ -210,13 +210,13 @@ class ProductionDashboard {
       });
       
     } catch (error) {
-      console.error('❌ Erreur mise à jour horloge:', error);
+      logger.error('❌ Erreur mise à jour horloge:', error);
     }
   }
 
   // 🆕 NOUVELLE FONCTION: Mettre à jour tous les outils du dashboard
   updateAllDashboardTools() {
-    console.log('🔄 Mise à jour de tous les outils du dashboard...');
+    logger.info('🔄 Mise à jour de tous les outils du dashboard...');
     try {
       // 1. Récupérer les données du tableau (y compris tableau détaché)
       const tableData = this.getTableData();
@@ -235,9 +235,9 @@ class ProductionDashboard {
       
       // 6. Mettre à jour l'état de la ligne
       
-      console.log('✅ Tous les outils du dashboard mis à jour');
+      logger.info('✅ Tous les outils du dashboard mis à jour');
     } catch (error) {
-      console.error('❌ Erreur mise à jour dashboard:', error);
+      logger.error('❌ Erreur mise à jour dashboard:', error);
     }
   }
   
@@ -292,7 +292,7 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les KPIs à partir des données du tableau
   updateKPIsFromTableData(tableData) {
-    console.log(`\n🔄 [updateKPIsFromTableData] Début - ${tableData.length} lignes`);
+    logger.info(`\n🔄 [updateKPIsFromTableData] Début - ${tableData.length} lignes`);
     
     // Calculer les totaux
     const totals = tableData.reduce((acc, row) => {
@@ -303,20 +303,20 @@ class ProductionDashboard {
       return acc;
     }, { totalProduced: 0, totalCompliant: 0, totalRejected: 0, totalDowntime: 0 });
     
-    console.log(`📊 [updateKPIsFromTableData] Totaux calculés:`, totals);
+    logger.debug(`📊 [updateKPIsFromTableData] Totaux calculés:`, totals);
     
     // Calculer les taux
     const conformityRate = totals.totalProduced > 0 ? (totals.totalCompliant / totals.totalProduced * 100) : 0;
     const efficiency = this.calculateEfficiency(tableData);
     
     // Mettre à jour les éléments dans le DOM
-    console.log(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min`);
+    logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min`);
     this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
     this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0));
     this.updateElement('efficiency', efficiency.toFixed(1) + '%');
     
-    console.log('✅ KPIs mis à jour:', { totals, conformityRate, efficiency });
+    logger.info('✅ KPIs mis à jour:', { totals, conformityRate, efficiency });
   }
 
   
@@ -391,7 +391,7 @@ class ProductionDashboard {
     const theoreticalHourlyTarget = this.getCurrentHourlyTarget();
     const theoreticalRate = theoreticalHourlyTarget / 60; // Taux par minute depuis l'objectif horaire
     
-    console.log(`📊 [calculateEfficiency] Objectif horaire: ${theoreticalHourlyTarget}, Taux/min: ${theoreticalRate.toFixed(2)}`);
+    logger.debug(`📊 [calculateEfficiency] Objectif horaire: ${theoreticalHourlyTarget}, Taux/min: ${theoreticalRate.toFixed(2)}`);
     
     // Calculer le max théorique en tenant compte des pauses
     let theoreticalMax = 0;
@@ -402,7 +402,7 @@ class ProductionDashboard {
     });
     
     const efficiency = theoreticalMax > 0 ? (totalProduced / theoreticalMax * 100) : 0;
-    console.log(`📊 [calculateEfficiency] Produit: ${totalProduced}, Théorique max: ${theoreticalMax.toFixed(0)}, Performance: ${efficiency.toFixed(1)}%`);
+    logger.debug(`📊 [calculateEfficiency] Produit: ${totalProduced}, Théorique max: ${theoreticalMax.toFixed(0)}, Performance: ${efficiency.toFixed(1)}%`);
     
     return efficiency;
   }
@@ -429,8 +429,8 @@ class ProductionDashboard {
     // 🎯 CORRECTION BUG #1: Utiliser la fonction source de vérité pour l'objectif
     const hourlyTarget = this.getCurrentHourlyTarget();
     
-    console.log(`\n📊 === CALCUL TRS/TRG (app.js natif) ===`);
-    console.log(`   Objectif horaire utilisé: ${hourlyTarget} unités/h`);
+    logger.debug(`\n📊 === CALCUL TRS/TRG (app.js natif) ===`);
+    logger.debug(`   Objectif horaire utilisé: ${hourlyTarget} unités/h`);
     
     // Calculs TRS standard
     const workingHours = tableData.length;
@@ -438,19 +438,19 @@ class ProductionDashboard {
     const totalProduced = tableData.reduce((sum, row) => sum + row.quantityProduced, 0);
     const totalCompliant = tableData.reduce((sum, row) => sum + row.quantityCompliant, 0);
     
-    console.log(`   Lignes: ${workingHours}, Arrêts: ${totalDowntime.toFixed(1)}min, Produit: ${totalProduced}, Conforme: ${totalCompliant}`);
+    logger.debug(`   Lignes: ${workingHours}, Arrêts: ${totalDowntime.toFixed(1)}min, Produit: ${totalProduced}, Conforme: ${totalCompliant}`);
     
     const availability = workingHours > 0 ? ((workingHours * 60 - totalDowntime) / (workingHours * 60) * 100) : 0;
     const performance = this.calculateEfficiency(tableData);
     const quality = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     
-    console.log(`   Disponibilité: ${availability.toFixed(1)}%, Performance: ${performance.toFixed(1)}%, Qualité: ${quality.toFixed(1)}%`);
+    logger.debug(`   Disponibilité: ${availability.toFixed(1)}%, Performance: ${performance.toFixed(1)}%, Qualité: ${quality.toFixed(1)}%`);
     
     const trs = (availability * performance * quality) / 10000; // Diviser par 100²
     const trg = trs; // Pour simplification, on peut ajuster selon les besoins
     
-    console.log(`   TRS final: ${trs.toFixed(1)}%, TRG final: ${trg.toFixed(1)}%`);
-    console.log(`📊 === FIN CALCUL TRS/TRG ===\n`);
+    logger.info(`   TRS final: ${trs.toFixed(1)}%, TRG final: ${trg.toFixed(1)}%`);
+    logger.info(`📊 === FIN CALCUL TRS/TRG ===\n`);
     
     return {
       trs: Math.max(0, Math.min(100, trs)),
@@ -493,7 +493,7 @@ class ProductionDashboard {
   }
   
   animateGauge(type, value) {
-    console.log(`🎯 Animation jauge ${type}: ${value}%`);
+    logger.info(`🎯 Animation jauge ${type}: ${value}%`);
     
     const progressCircle = document.querySelector(`.${type}-progress`);
     const needle = document.querySelector(`.${type}-needle`);
@@ -503,18 +503,18 @@ class ProductionDashboard {
       const offset = circumference - (value / 100 * circumference);
       progressCircle.style.strokeDashoffset = offset;
       progressCircle.style.transition = 'stroke-dashoffset 1.5s ease-out';
-      console.log(`✅ Cercle ${type} animé: offset=${offset}`);
+      logger.info(`✅ Cercle ${type} animé: offset=${offset}`);
     } else {
-      console.warn(`⚠️ Élément .${type}-progress non trouvé`);
+      logger.warn(`⚠️ Élément .${type}-progress non trouvé`);
     }
     
     if (needle) {
       const rotation = -90 + (value / 100 * 180); // De -90° à +90°
       needle.style.transform = `rotate(${rotation}deg)`;
       needle.style.transition = 'transform 1.5s ease-out';
-      console.log(`✅ Aiguille ${type} animée: rotation=${rotation}deg`);
+      logger.info(`✅ Aiguille ${type} animée: rotation=${rotation}deg`);
     } else {
-      console.warn(`⚠️ Élément .${type}-needle non trouvé`);
+      logger.warn(`⚠️ Élément .${type}-needle non trouvé`);
     }
   }
   
@@ -523,20 +523,20 @@ class ProductionDashboard {
     if (element) {
       const oldValue = element.textContent;
       element.textContent = value;
-      console.log(`🔄 [updateElement] ${id}: "${oldValue}" → "${value}"`);
+      logger.info(`🔄 [updateElement] ${id}: "${oldValue}" → "${value}"`);
     } else {
-      console.warn(`⚠️ [updateElement] Élément #${id} introuvable !`);
+      logger.warn(`⚠️ [updateElement] Élément #${id} introuvable !`);
     }
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour KPIs depuis le tableau (fonction de compatibilité)
   updateKPIsFromTable() {
-    console.log('🔄 Mise à jour KPIs depuis le tableau...');
+    logger.info('🔄 Mise à jour KPIs depuis le tableau...');
     try {
       const tableData = this.getTableData();
       this.updateKPIsFromTableData(tableData);
     } catch (error) {
-      console.error('❌ Erreur updateKPIsFromTable:', error);
+      logger.error('❌ Erreur updateKPIsFromTable:', error);
     }
   }
   
@@ -548,7 +548,7 @@ class ProductionDashboard {
     
     // 🆕 FORCER L'AFFICHAGE DU TABLEAU (système unifié)
     if (tableWrapper) {
-      console.log('👁️ Affichage forcé du tableau principal unifié');
+      logger.debug('👁️ Affichage forcé du tableau principal unifié');
       tableWrapper.style.display = 'block';
       tableWrapper.style.visibility = 'visible';
       tableWrapper.style.opacity = '1';
@@ -556,7 +556,7 @@ class ProductionDashboard {
     
     // Vérifier que le tableau principal a des données
     if (tableBody && tableBody.children.length === 0) {
-      console.log('⚠️ Tableau vide détecté, rechargement des données...');
+      logger.warn('⚠️ Tableau vide détecté, rechargement des données...');
       this.loadProductionData();
     }
     
@@ -603,7 +603,7 @@ class ProductionDashboard {
       this.syncInterval = null;
     }
     
-    console.log('🛑 Système de mise à jour automatique arrêté');
+    logger.info('🛑 Système de mise à jour automatique arrêté');
   }
 
   // 📋 NOUVEAU: Mettre à jour l'affichage des informations de traçabilité
@@ -672,11 +672,11 @@ class ProductionDashboard {
       
       const field = target.dataset.field;
       
-      console.log(`⚡ [DÉLÉGATION] Input détecté: ${field} = ${target.value}`);
+      logger.warn(`⚡ [DÉLÉGATION] Input détecté: ${field} = ${target.value}`);
       
       // 📋 SCÉNARIO 1: L'utilisateur modifie "Qté Produite"
       if (field === 'quantity_produced') {
-        console.log(`📋 [AUTO-COPIE] Début: Qté Produite = ${target.value}`);
+        logger.info(`📋 [AUTO-COPIE] Début: Qté Produite = ${target.value}`);
         
         // Trouver l'input "Qté Conforme" dans la même ligne
         const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
@@ -684,33 +684,33 @@ class ProductionDashboard {
         if (compliantInput) {
           // ✅ COPIE INSTANTANÉE
           compliantInput.value = target.value;
-          console.log(`✅ [AUTO-COPIE] Qté Produite (${target.value}) → Qté Conforme (${compliantInput.value})`);
+          logger.info(`✅ [AUTO-COPIE] Qté Produite (${target.value}) → Qté Conforme (${compliantInput.value})`);
         } else {
-          console.error(`❌ [AUTO-COPIE] Input "quantity_compliant" introuvable dans la ligne`);
+          logger.error(`❌ [AUTO-COPIE] Input "quantity_compliant" introuvable dans la ligne`);
         }
         
         // ⚡ CALCULS IMMÉDIATS
-        console.log(`🔄 [AUTO-COPIE] Appel updateRowCalculations...`);
+        logger.info(`🔄 [AUTO-COPIE] Appel updateRowCalculations...`);
         this.handleProduiteChange(row, target, compliantInput);
       }
       
       // 📋 SCÉNARIO 2: L'utilisateur modifie "Qté Conforme"
       if (field === 'quantity_compliant') {
-        console.log(`📋 [CONFORME] Modification: Qté Conforme = ${target.value}`);
+        logger.debug(`📋 [CONFORME] Modification: Qté Conforme = ${target.value}`);
         
         const producedInput = row.querySelector('[data-field="quantity_produced"]');
         
         // ⚡ CALCULS IMMÉDIATS
-        console.log(`🔄 [CONFORME] Appel handleConformeChange...`);
+        logger.info(`🔄 [CONFORME] Appel handleConformeChange...`);
         this.handleConformeChange(row, producedInput, target);
       }
       
       // 📊 MISE À JOUR GLOBALE DES TOTAUX
-      console.log(`📊 [DÉLÉGATION] Appel updateGlobalTableStatistics...`);
+      logger.debug(`📊 [DÉLÉGATION] Appel updateGlobalTableStatistics...`);
       this.updateGlobalTableStatistics();
       
       // 🆕 MISE À JOUR TEMPS RÉEL: Alertes Prioritaires
-      console.log(`🚨 [DÉLÉGATION] Appel updateCriticalAlerts...`);
+      logger.error(`🚨 [DÉLÉGATION] Appel updateCriticalAlerts...`);
       this.updateCriticalAlerts();
     });
   }
@@ -724,7 +724,7 @@ class ProductionDashboard {
     const hour = row.dataset.hour;
     const team = row.dataset.team;
     
-    console.log(`🔄 [handleProduiteChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
+    logger.info(`🔄 [handleProduiteChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
     
     // ⚡ Mise à jour complète de la ligne (calcule rebuts + arrêts + affichage)
     this.updateRowCalculations(row);
@@ -748,7 +748,7 @@ class ProductionDashboard {
     const hour = row.dataset.hour;
     const team = row.dataset.team;
     
-    console.log(`🔄 [handleConformeChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
+    logger.info(`🔄 [handleConformeChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
     
     // ⚡ Mise à jour complète de la ligne (recalcule rebuts, garde les arrêts)
     this.updateRowCalculations(row);
@@ -767,7 +767,7 @@ class ProductionDashboard {
   updateGlobalTableStatistics() {
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ [updateGlobalTableStatistics] Aucun tableau actif trouvé');
+      logger.warn('⚠️ [updateGlobalTableStatistics] Aucun tableau actif trouvé');
       return;
     }
     
@@ -778,7 +778,7 @@ class ProductionDashboard {
     let totalRejects = 0;
     let totalDowntime = 0;
     
-    console.log(`📊 [updateGlobalTableStatistics] Calcul depuis ${rows.length} lignes...`);
+    logger.debug(`📊 [updateGlobalTableStatistics] Calcul depuis ${rows.length} lignes...`);
     
     rows.forEach(row => {
       const producedInput = row.querySelector('[data-field="quantity_produced"]');
@@ -793,13 +793,13 @@ class ProductionDashboard {
         totalCompliant += compliant;
         totalDowntime += this.calculateDowntime(produced, hour);
         
-        console.log(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}`);
+        logger.debug(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}`);
       }
     });
     
     totalRejects = totalProduced - totalCompliant;
     
-    console.log(`📊 [updateGlobalTableStatistics] TOTAUX: Produite=${totalProduced}, Conforme=${totalCompliant}, Rebuts=${totalRejects}, Arrêts=${totalDowntime}`);
+    logger.debug(`📊 [updateGlobalTableStatistics] TOTAUX: Produite=${totalProduced}, Conforme=${totalCompliant}, Rebuts=${totalRejects}, Arrêts=${totalDowntime}`);
     
     // Mise à jour des éléments HTML
     const statProducts = document.getElementById('tableStatProducts');
@@ -812,14 +812,14 @@ class ProductionDashboard {
     if (statRebuts) statRebuts.textContent = totalRejects;
     if (statDowntime) statDowntime.textContent = Math.round(totalDowntime);
     
-    console.log(`✅ [updateGlobalTableStatistics] Affichage mis à jour`);
+    logger.info(`✅ [updateGlobalTableStatistics] Affichage mis à jour`);
   }
   
   // 💾 NOUVEAU: Sauvegarde automatique ULTRA-ROBUSTE avant fermeture/actualisation
   setupBeforeUnloadHandler() {
     // 🚨 SAUVEGARDE D'URGENCE avant de quitter la page
     window.addEventListener('beforeunload', (e) => {
-      console.log('🚨 SAUVEGARDE D\'URGENCE: beforeunload déclenché');
+      logger.error('🚨 SAUVEGARDE D\'URGENCE: beforeunload déclenché');
       this.saveAllPendingChanges();
       // Forcer la sauvegarde synchrone si possible
       this.forceSynchronousSave();
@@ -827,14 +827,14 @@ class ProductionDashboard {
     
     // 🚨 SAUVEGARDE quand la page perd le focus
     window.addEventListener('blur', (e) => {
-      console.log('🚨 SAUVEGARDE: page perd le focus');
+      logger.error('🚨 SAUVEGARDE: page perd le focus');
       this.saveAllPendingChanges();
     });
     
     // 🚨 SAUVEGARDE sur visibilité cachée
     document.addEventListener('visibilitychange', (e) => {
       if (document.visibilityState === 'hidden') {
-        console.log('🚨 SAUVEGARDE: page devient cachée');
+        logger.error('🚨 SAUVEGARDE: page devient cachée');
         this.saveAllPendingChanges();
         this.forceSynchronousSave();
       }
@@ -842,12 +842,12 @@ class ProductionDashboard {
     
     // 🚨 SAUVEGARDE sur pause/résumé
     window.addEventListener('pagehide', (e) => {
-      console.log('🚨 SAUVEGARDE: pagehide déclenché');
+      logger.error('🚨 SAUVEGARDE: pagehide déclenché');
       this.forceSynchronousSave();
     });
     
     // 🚫 DÉSACTIVÉ: SAUVEGARDE périodique pour éviter fluctuations KPI
-    console.log('🚫 TIMER DÉSACTIVÉ: sauvegarde périodique');
+    logger.info('🚫 TIMER DÉSACTIVÉ: sauvegarde périodique');
     // setInterval(() => {
     //   this.saveAllPendingChanges();
     // }, 15000); // 15 secondes
@@ -856,12 +856,12 @@ class ProductionDashboard {
     document.addEventListener('keydown', (e) => {
       // Ctrl+R (actualiser), F5, Ctrl+F5
       if ((e.ctrlKey && e.key === 'r') || e.key === 'F5' || (e.ctrlKey && e.key === 'F5')) {
-        console.log('🚨 SAUVEGARDE: actualisation détectée');
+        logger.error('🚨 SAUVEGARDE: actualisation détectée');
         this.forceSynchronousSave();
       }
       // Ctrl+W (fermer onglet)
       if (e.ctrlKey && e.key === 'w') {
-        console.log('🚨 SAUVEGARDE: fermeture onglet détectée');
+        logger.error('🚨 SAUVEGARDE: fermeture onglet détectée');
         this.forceSynchronousSave();
       }
     });
@@ -887,15 +887,15 @@ class ProductionDashboard {
     // Sauvegarder dans localStorage
     try {
       localStorage.setItem(cacheKey, JSON.stringify(cache));
-      console.log(`💾 Cache local: ${field} = ${value} (Ligne ${rowId})`);
+      logger.info(`💾 Cache local: ${field} = ${value} (Ligne ${rowId})`);
     } catch (e) {
-      console.warn('⚠️ Impossible de sauvegarder en cache local:', e);
+      logger.error('⚠️ Impossible de sauvegarder en cache local:', e);
     }
   }
   
   // 🔄 NOUVEAU: Restaurer depuis le cache local
   restoreFromLocalCache() {
-    console.log('🔄 Restauration depuis le cache local...');
+    logger.info('🔄 Restauration depuis le cache local...');
     
     const rows = document.querySelectorAll('tbody tr[data-id], tbody tr[data-hour]');
     let restoredCount = 0;
@@ -921,12 +921,12 @@ class ProductionDashboard {
           });
         }
       } catch (e) {
-        console.warn(`⚠️ Erreur restauration cache ${rowId}:`, e);
+        logger.error(`⚠️ Erreur restauration cache ${rowId}:`, e);
       }
     });
     
     if (restoredCount > 0) {
-      console.log(`✅ ${restoredCount} valeurs restaurées depuis le cache local`);
+      logger.info(`✅ ${restoredCount} valeurs restaurées depuis le cache local`);
       // Sauvegarder immédiatement les données restaurées
       this.saveAllPendingChanges();
     }
@@ -951,7 +951,7 @@ class ProductionDashboard {
 
   // 💾 Fonction pour sauvegarder toutes les modifications en attente
   async saveAllPendingChanges() {
-    console.log('💾 Sauvegarde de toutes les modifications en attente...');
+    logger.info('💾 Sauvegarde de toutes les modifications en attente...');
     
     // Trouver tous les inputs modifiés (ceux avec l'indicateur "modified")
     const modifiedRows = document.querySelectorAll('tr .save-status:not(.text-gray-400)');
@@ -961,19 +961,19 @@ class ProductionDashboard {
       if (row) {
         try {
           await this.autoSaveRow(row);
-          console.log(`✅ Ligne sauvegardée: ${row.dataset.hour || 'inconnue'}`);
+          logger.info(`✅ Ligne sauvegardée: ${row.dataset.hour || 'inconnue'}`);
         } catch (error) {
-          console.error('❌ Erreur sauvegarde ligne:', error);
+          logger.error('❌ Erreur sauvegarde ligne:', error);
         }
       }
     }
     
-    console.log('✅ Sauvegarde complète terminée');
+    logger.info('✅ Sauvegarde complète terminée');
   }
   
   // 🚨 SAUVEGARDE SYNCHRONE D'URGENCE (pour beforeunload)
   forceSynchronousSave() {
-    console.log('🚨 SAUVEGARDE SYNCHRONE D\'URGENCE...');
+    logger.error('🚨 SAUVEGARDE SYNCHRONE D\'URGENCE...');
     
     // Trouver tous les inputs modifiés
     const modifiedInputs = document.querySelectorAll('input[data-field]:not([value=""])');
@@ -993,7 +993,7 @@ class ProductionDashboard {
       }
     });
     
-    console.log('✅ Sauvegarde synchrone d\'urgence terminée');
+    logger.info('✅ Sauvegarde synchrone d\'urgence terminée');
   }
   
   // 🚨 Sauvegarde via navigator.sendBeacon (fonctionne même si page se ferme)
@@ -1038,7 +1038,7 @@ class ProductionDashboard {
         // Créer un Blob avec le bon content-type pour que le backend puisse parser
         const blob = new Blob([data], { type: 'application/json' });
         const sent = navigator.sendBeacon('/api/production/emergency-save', blob);
-        console.log(`🚨 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
+        logger.error(`🚨 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
       } else {
         // Fallback si sendBeacon n'est pas disponible
         fetch('/api/production/emergency-save', {
@@ -1046,10 +1046,10 @@ class ProductionDashboard {
           headers: { 'Content-Type': 'application/json' },
           body: data,
           keepalive: true
-        }).catch(err => console.warn('⚠️ Emergency save failed:', err));
+        }).catch(err => logger.error('⚠️ Emergency save failed:', err));
       }
     } catch (error) {
-      console.warn('⚠️ Erreur sendBeacon:', error);
+      logger.error('⚠️ Erreur sendBeacon:', error);
     }
   }
   
@@ -1162,11 +1162,11 @@ class ProductionDashboard {
     // Système unifié - toujours utiliser le tableau principal
     const mainTable = document.querySelector('#productionTable');
     if (mainTable) {
-      console.log('🎯 Utilisation du tableau principal unifié pour les mises à jour');
+      logger.info('🎯 Utilisation du tableau principal unifié pour les mises à jour');
       return mainTable;
     }
     
-    console.log('❌ Tableau principal non trouvé');
+    logger.error('❌ Tableau principal non trouvé');
     return null;
   }
   
@@ -1175,7 +1175,7 @@ class ProductionDashboard {
     // Système unifié - toujours utiliser le tableau principal
     const mainTbody = document.querySelector('#productionTableBody');
     if (mainTbody) {
-      console.log('📊 Utilisation du tableau principal unifié pour la collecte de données');
+      logger.debug('📊 Utilisation du tableau principal unifié pour la collecte de données');
       return mainTbody;
     }
     
@@ -1184,12 +1184,12 @@ class ProductionDashboard {
     if (wrapper) {
       const tbody = wrapper.querySelector('tbody');
       if (tbody) {
-        console.log('📊 Utilisation du tbody trouvé dans le wrapper');
+        logger.debug('📊 Utilisation du tbody trouvé dans le wrapper');
         return tbody;
       }
     }
     
-    console.error('❌ Aucun tbody de tableau trouvé!');
+    logger.error('❌ Aucun tbody de tableau trouvé!');
     return null;
   }
   
@@ -1211,12 +1211,12 @@ class ProductionDashboard {
     
     if (teamFilter) {
       teamFilter.addEventListener('change', async (e) => {
-        console.log('🔄 [teamFilter] Filtre équipe modifié, forçage de la sauvegarde avant rechargement...');
+        logger.info('🔄 [teamFilter] Filtre équipe modifié, forçage de la sauvegarde avant rechargement...');
         
         // 💾 CRITIQUE: Forcer la sauvegarde avec fusion AVANT de changer de vue
         if (window.kvSync && typeof window.kvSync.saveToKV === 'function') {
           await window.kvSync.saveToKV(true); // true = forçage (log spécial)
-          console.log('✅ [teamFilter] Sauvegarde avec fusion terminée');
+          logger.info('✅ [teamFilter] Sauvegarde avec fusion terminée');
         }
         
         // Maintenant changer l'équipe et recharger les données
@@ -1226,11 +1226,11 @@ class ProductionDashboard {
         // 🎯 CORRECTION CRITIQUE: Forcer la mise à jour des KPIs TRS/TRG après le filtrage
         // Utiliser un court délai pour s'assurer que loadProductionData() a terminé
         setTimeout(() => {
-          console.log('🔄 [teamFilter] Mise à jour KPIs TRS/TRG après filtrage...');
+          logger.info('🔄 [teamFilter] Mise à jour KPIs TRS/TRG après filtrage...');
           if (typeof this.updateKPIsFromTableData === 'function') {
             const tableData = this.getProductionDataForReport();
             this.updateKPIsFromTableData(tableData);
-            console.log('✅ [teamFilter] KPIs mis à jour avec', tableData.length, 'lignes');
+            logger.info('✅ [teamFilter] KPIs mis à jour avec', tableData.length, 'lignes');
           }
         }, 600); // Délai légèrement supérieur au timeout de loadProductionData (500ms)
       });
@@ -1254,7 +1254,7 @@ class ProductionDashboard {
         fabricationOrderInput.value = this.currentFabricationOrder; // Forcer majuscules
         localStorage.setItem('fabricationOrder', this.currentFabricationOrder);
         this.updateTraceabilityDisplay(); // 🔄 Mettre à jour l'affichage
-        console.log(`📋 OF sauvegardé: ${this.currentFabricationOrder}`);
+        logger.debug(`📋 OF sauvegardé: ${this.currentFabricationOrder}`);
       });
     }
     
@@ -1272,87 +1272,87 @@ class ProductionDashboard {
         batchNumberInput.value = this.currentBatchNumber; // Forcer majuscules
         localStorage.setItem('batchNumber', this.currentBatchNumber);
         this.updateTraceabilityDisplay(); // 🔄 Mettre à jour l'affichage
-        console.log(`🏷️ Lot sauvegardé: ${this.currentBatchNumber}`);
+        logger.debug(`🏷️ Lot sauvegardé: ${this.currentBatchNumber}`);
       });
     }
 
     // 🎯 NOUVEAU: Gestion de l'objectif horaire dynamique
     const hourlyTargetInput = document.getElementById('hourlyTarget');
-    console.log('🔍 [setupEventListeners] hourlyTargetInput:', hourlyTargetInput);
+    logger.debug('🔍 [setupEventListeners] hourlyTargetInput:', hourlyTargetInput);
     
     if (hourlyTargetInput) {
-      console.log('✅ [setupEventListeners] Élément #hourlyTarget trouvé, ajout du listener...');
+      logger.info('✅ [setupEventListeners] Élément #hourlyTarget trouvé, ajout du listener...');
       
       // Restaurer depuis localStorage
       const savedTarget = localStorage.getItem('hourlyTarget');
-      console.log(`🔍 [INIT] localStorage 'hourlyTarget':`, savedTarget);
-      console.log(`🔍 [INIT] Input actuel:`, hourlyTargetInput.value);
-      console.log(`🔍 [INIT] theoreticalHourlyTarget avant restauration:`, this.theoreticalHourlyTarget);
+      logger.debug(`🔍 [INIT] localStorage 'hourlyTarget':`, savedTarget);
+      logger.debug(`🔍 [INIT] Input actuel:`, hourlyTargetInput.value);
+      logger.debug(`🔍 [INIT] theoreticalHourlyTarget avant restauration:`, this.theoreticalHourlyTarget);
       
       if (savedTarget) {
         hourlyTargetInput.value = savedTarget;
         this.theoreticalHourlyTarget = parseFloat(savedTarget);
-        console.log(`📦 Objectif restauré depuis localStorage: ${savedTarget} → theoreticalHourlyTarget=${this.theoreticalHourlyTarget}`);
+        logger.info(`📦 Objectif restauré depuis localStorage: ${savedTarget} → theoreticalHourlyTarget=${this.theoreticalHourlyTarget}`);
       } else {
-        console.log(`📦 Aucun objectif sauvé, utilisation de la valeur par défaut: ${this.theoreticalHourlyTarget}`);
+        logger.info(`📦 Aucun objectif sauvé, utilisation de la valeur par défaut: ${this.theoreticalHourlyTarget}`);
       }
       
       // Mise à jour automatique quand l'objectif change
       hourlyTargetInput.addEventListener('input', (e) => {
         const newTarget = parseFloat(e.target.value) || 2400;
-        console.log(`\n🎯🎯🎯 NOUVEL OBJECTIF GLOBAL DÉTECTÉ: ${this.theoreticalHourlyTarget} → ${newTarget}`);
+        logger.info(`\n🎯🎯🎯 NOUVEL OBJECTIF GLOBAL DÉTECTÉ: ${this.theoreticalHourlyTarget} → ${newTarget}`);
         
         // 📌 ÉTAPE 1: Mettre à jour la variable interne ET localStorage
         this.theoreticalHourlyTarget = newTarget;
         localStorage.setItem('hourlyTarget', newTarget);
-        console.log(`✅ [1/5] Variable interne mise à jour: theoreticalHourlyTarget = ${newTarget}`);
+        logger.info(`✅ [1/5] Variable interne mise à jour: theoreticalHourlyTarget = ${newTarget}`);
         
         // 📌 ÉTAPE 2: Mettre à jour la COLONNE "Objectif" du tableau HTML
         this.updateTableObjectivesColumn();
-        console.log(`✅ [2/5] Colonne "Objectif" du tableau mise à jour`);
+        logger.info(`✅ [2/5] Colonne "Objectif" du tableau mise à jour`);
         
         // 📌 ÉTAPE 3: Recalculer TOUS les temps d'arrêt avec le nouvel objectif
         this.recalculateAllDowntimes();
-        console.log(`✅ [3/5] Temps d'arrêt recalculés`);
+        logger.info(`✅ [3/5] Temps d'arrêt recalculés`);
         
         // 📌 ÉTAPE 4: FORCER le recalcul des KPIs (TRS/TRG/Efficacité) avec les données du tableau
-        console.log(`🔄 [4/5] Force le recalcul des KPIs (TRS/TRG/Efficacité)...`);
+        logger.info(`🔄 [4/5] Force le recalcul des KPIs (TRS/TRG/Efficacité)...`);
         const tableData = this.getTableData(); // Lire les données actuelles du tableau
         if (tableData && tableData.length > 0) {
           this.updateKPIsFromTableData(tableData);
-          console.log(`✅ [4/5] KPIs recalculés avec ${tableData.length} lignes`);
+          logger.info(`✅ [4/5] KPIs recalculés avec ${tableData.length} lignes`);
         } else {
-          console.warn(`⚠️ [4/5] Aucune donnée tableau disponible pour recalculer les KPIs`);
+          logger.warn(`⚠️ [4/5] Aucune donnée tableau disponible pour recalculer les KPIs`);
         }
         
         // 📌 ÉTAPE 5: Mettre à jour le graphique avec la nouvelle fonction globale
         if (typeof window.updateChartObjectiveDataset === 'function') {
-          console.log('🔄 [5a/6] Appel window.updateChartObjectiveDataset()...');
+          logger.info('🔄 [5a/6] Appel window.updateChartObjectiveDataset()...');
           window.updateChartObjectiveDataset(newTarget);
         } else {
-          console.warn('⚠️ [5a/6] Fonction window.updateChartObjectiveDataset non trouvée (production-chart.js chargé ?)');
+          logger.warn('⚠️ [5a/6] Fonction window.updateChartObjectiveDataset non trouvée (production-chart.js chargé ?)');
         }
         
         // 📌 ÉTAPE 6: Mettre à jour tous les outils du dashboard (alertes, etc.)
         if (typeof this.updateAllDisplays === 'function') {
-          console.log('🔄 [6/6] Appel updateAllDisplays() avec objectif:', this.theoreticalHourlyTarget);
+          logger.info('🔄 [6/6] Appel updateAllDisplays() avec objectif:', this.theoreticalHourlyTarget);
           this.updateAllDisplays();
         } else {
-          console.log('🔄 [6/6] Appel updateAllDashboardTools() (fallback)');
+          logger.info('🔄 [6/6] Appel updateAllDashboardTools() (fallback)');
           this.updateAllDashboardTools();
         }
         
-        console.log(`✅✅✅ Objectif horaire complètement mis à jour: ${newTarget} unités/heure\n`);
+        logger.info(`✅✅✅ Objectif horaire complètement mis à jour: ${newTarget} unités/heure\n`);
       });
       
       // Test immédiat
       hourlyTargetInput.addEventListener('change', (e) => {
-        console.log('🔔 Événement CHANGE détecté sur #hourlyTarget:', e.target.value);
+        logger.debug('🔔 Événement CHANGE détecté sur #hourlyTarget:', e.target.value);
       });
       
-      console.log('✅ [setupEventListeners] Listeners ajoutés avec succès');
+      logger.info('✅ [setupEventListeners] Listeners ajoutés avec succès');
     } else {
-      console.error('❌ [setupEventListeners] Élément #hourlyTarget INTROUVABLE !');
+      logger.error('❌ [setupEventListeners] Élément #hourlyTarget INTROUVABLE !');
     }
     
     if (resetBtn) {
@@ -1363,7 +1363,7 @@ class ProductionDashboard {
     
     if (reportBtn) {
       reportBtn.addEventListener('click', () => {
-        console.log('📊 BOUTON RAPPORT → Génération avec données tableau masquable connecté');
+        logger.debug('📊 BOUTON RAPPORT → Génération avec données tableau masquable connecté');
         
         // Animation bouton
         const icon = reportBtn.querySelector('i');
@@ -1448,16 +1448,16 @@ class ProductionDashboard {
           const team = clickedRow.dataset.team;
           
           if (hour && team) {
-            console.log(`👁️ Clic sur ligne justifiée détectée: ${hour} - Équipe ${team}`);
+            logger.debug(`👁️ Clic sur ligne justifiée détectée: ${hour} - Équipe ${team}`);
             this.displayJustificationDetails(hour, team);
           } else {
-            console.warn('⚠️ Données hour/team manquantes sur la ligne cliquée');
+            logger.warn('⚠️ Données hour/team manquantes sur la ligne cliquée');
           }
         }
       });
-      console.log('✅ Event listener pour lignes justifiées ajouté');
+      logger.info('✅ Event listener pour lignes justifiées ajouté');
     } else {
-      console.warn('⚠️ priorityAlertsContainer non trouvé pour event listener');
+      logger.warn('⚠️ priorityAlertsContainer non trouvé pour event listener');
     }
   }
   
@@ -1478,11 +1478,11 @@ class ProductionDashboard {
       const checkResult = await checkResponse.json();
       
       if (!checkResult.data || checkResult.data.length === 0) {
-        console.log('📝 Aucune donnée existante, création des entrées par défaut...');
+        logger.debug('📝 Aucune donnée existante, création des entrées par défaut...');
         // Créer les données par défaut SEULEMENT si aucune donnée n'existe
         await this.createDefaultHourlyData();
       } else {
-        console.log(`✅ ${checkResult.data.length} lignes existantes trouvées, création ignorée`);
+        logger.info(`✅ ${checkResult.data.length} lignes existantes trouvées, création ignorée`);
       }
       
       // Charger les données de production
@@ -1494,7 +1494,7 @@ class ProductionDashboard {
       }, 500); // Petit délai pour que le DOM soit prêt
       
     } catch (error) {
-      console.error('Erreur lors du chargement initial:', error);
+      logger.error('Erreur lors du chargement initial:', error);
       this.showError('Erreur lors du chargement des données');
     }
   }
@@ -1540,23 +1540,23 @@ class ProductionDashboard {
         
         // ⚠️ Vérifier erreur 503 - mais continuer pour les autres heures
         if (!response.ok && response.status === 503) {
-          console.warn('⚠️ Service D1 inaccessible, création d\'entrées impossible');
+          logger.error('⚠️ Service D1 inaccessible, création d\'entrées impossible');
           break; // Sortir de la boucle si D1 down
         }
       } catch (error) {
-        console.log('Entrée déjà existante ou erreur:', error);
+        logger.error('Entrée déjà existante ou erreur:', error);
       }
     }
   }
   
   async loadProductionData() {
     try {
-      console.log('🔄 Chargement des données de production...');
+      logger.info('🔄 Chargement des données de production...');
       const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
       
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
-        console.warn('⚠️ Impossible de charger depuis D1, données existantes préservées');
+        logger.error('⚠️ Impossible de charger depuis D1, données existantes préservées');
         return; // Arrêter sans effacer les données affichées
       }
       
@@ -1565,7 +1565,7 @@ class ProductionDashboard {
       // ✅ VÉRIFICATION DÉFINITIVE: S'assurer que data est un tableau valide
       if (result.success && Array.isArray(result.data)) {
         // Cas 1: Succès, et 'data' est un VRAI tableau (peut être vide ou plein)
-        console.log('✅ Données reçues:', result.data.length, 'lignes');
+        logger.info('✅ Données reçues:', result.data.length, 'lignes');
         this.displayProductionData(result.data);
         // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
         // this.updateKPIs(result.data);
@@ -1575,7 +1575,7 @@ class ProductionDashboard {
         const tableWrapper = document.querySelector('.modern-table-wrapper');
         if (tableWrapper) {
           tableWrapper.style.display = 'block';
-          console.log('📊 Tableau rendu visible');
+          logger.debug('📊 Tableau rendu visible');
         }
         
         // Actualiser l'état global après chargement des données
@@ -1583,7 +1583,7 @@ class ProductionDashboard {
           // 🆕 CRITIQUE: Mettre à jour les KPIs après chargement des données
           if (typeof this.updateAllDisplays === 'function') {
             this.updateAllDisplays();
-            console.log('✅ KPIs mis à jour après chargement initial');
+            logger.info('✅ KPIs mis à jour après chargement initial');
           }
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
@@ -1606,24 +1606,24 @@ class ProductionDashboard {
         
       } else if (result.success && result.fallback) {
         // Cas 2: Mode Fallback (ancienne logique D1), 'data' est un tableau
-        console.log('⚠️ Mode fallback, données:', result.data?.length || 0, 'lignes');
+        logger.warn('⚠️ Mode fallback, données:', result.data?.length || 0, 'lignes');
         this.displayProductionData(result.data || []);
         this.updateChart(result.data || []);
         
       } else {
         // Cas 3: Échec, ou 'data' est null, undefined, ou corrompu
-        console.warn('⚠️ Données de production reçues mais invalides. Affichage du tableau vide.');
+        logger.warn('⚠️ Données de production reçues mais invalides. Affichage du tableau vide.');
         
         // On appelle avec un tableau vide pour forcer l'affichage des lignes d'heures
         this.displayProductionData([]);
       }
       
     } catch (error) {
-      console.error('Erreur lors du chargement des données:', error);
+      logger.error('Erreur lors du chargement des données:', error);
       this.showError('Erreur lors du chargement des données de production');
       
       // ✅ CORRECTION CHIRURGICALE: Garantit que même en cas d'erreur réseau, le tableau s'affiche
-      console.warn('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
+      logger.error('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
       this.displayProductionData([]);
     }
   }
@@ -1686,19 +1686,19 @@ class ProductionDashboard {
       this.updateTableObjectivesColumn();
       
       // 🆕 MISE À JOUR INITIALE: Top 3 Arrêts et Alertes Prioritaires
-      console.log("🚨 [INIT] Appel updateCriticalAlerts...");
+      logger.error("🚨 [INIT] Appel updateCriticalAlerts...");
       this.updateCriticalAlerts();
       
       // 📈 CORRECTION: Forcer la mise à jour du graphique avec les données initiales du tableau
-      console.log("✅ Tableau initial rempli. Forçage de la mise à jour du graphique...");
+      logger.info("✅ Tableau initial rempli. Forçage de la mise à jour du graphique...");
       if (window.productionChart && typeof window.productionChart.loadDataFromTable === 'function') {
         // Délai supplémentaire pour s'assurer que Chart.js est complètement initialisé
         setTimeout(() => {
           window.productionChart.loadDataFromTable();
-          console.log("✅ Appel initial de productionChart.loadDataFromTable() effectué.");
+          logger.info("✅ Appel initial de productionChart.loadDataFromTable() effectué.");
         }, 100);
       } else {
-        console.warn("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
+        logger.error("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
       }
     }, 500);
   }
@@ -1745,7 +1745,7 @@ class ProductionDashboard {
     
     // 🆕 Détection heures supplémentaires pour coloration de TOUTE LA LIGNE
     const isOvertimeHour = data.hour.startsWith('05h-') || data.hour.startsWith('20h-');
-    console.log(`🔍🔍🔍 [app-v2-overtime.js VERSION FINALE] Création ligne ${data.hour} → isOvertimeHour=${isOvertimeHour}`);
+    logger.info(`🔍🔍🔍 [app-v2-overtime.js VERSION FINALE] Création ligne ${data.hour} → isOvertimeHour=${isOvertimeHour}`);
     
     // 🚦 NOUVEAU: Calcul du statut temporel avec conformité pour case horaire dynamique
     const timeStatus = this.calculateTimeStatus(data.quantity_produced || 0, data.quantity_compliant || 0);
@@ -1839,7 +1839,7 @@ class ProductionDashboard {
     
     // ✅ Styles heures supplémentaires déjà appliqués DIRECTEMENT dans le HTML ci-dessus
     if (isOvertimeHour) {
-      console.log(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
+      logger.info(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
       // Ajouter animation clignotante à la ligne
       row.style.animation = 'overtimeBlink 3s infinite';
     }
@@ -1958,7 +1958,7 @@ class ProductionDashboard {
     
     // ✅ Styles heures supplémentaires déjà appliqués DIRECTEMENT dans le HTML ci-dessus
     if (isOvertimeHour) {
-      console.log(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
+      logger.info(`✅ HEURE SUPPLÉMENTAIRE: ${data.hour} - Styles inline INTÉGRÉS dans HTML`);
       // Ajouter animation clignotante à la ligne
       row.style.animation = 'overtimeBlink 3s infinite';
     }
@@ -1994,7 +1994,7 @@ class ProductionDashboard {
     
     if (isNaN(qty) || qty === 0 || qty === null || qty === undefined) {
       // Log de debug pour traçabilité
-      console.log(`🚫 [calculateDowntime] ${hour || 'N/A'}: Qté=${quantityProduced} → DOWNTIME=0 (ligne vide)`);
+      logger.debug(`🚫 [calculateDowntime] ${hour || 'N/A'}: Qté=${quantityProduced} → DOWNTIME=0 (ligne vide)`);
       return 0; // ✅ PAS D'ARRÊT pour lignes vides
     }
     
@@ -2011,7 +2011,7 @@ class ProductionDashboard {
     
     // DEBUG: Log détaillé du calcul uniquement si downtime > 0
     if (downtime > 0 && (hour === '06:00' || hour === '08:00')) {
-      console.log(`🧮 [calculateDowntime] ${hour}:`, {
+      logger.debug(`🧮 [calculateDowntime] ${hour}:`, {
         quantityProduced: qty,
         theoreticalHourlyTarget: theoreticalHourlyTarget,
         theoreticalRate: theoreticalRate.toFixed(2),
@@ -2033,30 +2033,30 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mise à jour de la colonne "Objectif" uniquement
   updateTableObjectivesColumn() {
-    console.log(`\n🎯 [updateTableObjectivesColumn] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
+    logger.info(`\n🎯 [updateTableObjectivesColumn] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
     
     // a. Lire la valeur actuelle de l'input principal
     const hourlyTargetInput = document.getElementById('hourlyTarget');
     if (!hourlyTargetInput) {
-      console.warn('⚠️ [updateTableObjectivesColumn] Input #hourlyTarget introuvable');
+      logger.warn('⚠️ [updateTableObjectivesColumn] Input #hourlyTarget introuvable');
       return;
     }
     
     const newTarget = parseFloat(hourlyTargetInput.value) || 2400;
-    console.log(`📊 [updateTableObjectivesColumn] Valeur lue: ${newTarget}`);
+    logger.debug(`📊 [updateTableObjectivesColumn] Valeur lue: ${newTarget}`);
     
     // Mettre à jour la variable interne si différente
     if (this.theoreticalHourlyTarget !== newTarget) {
-      console.log(`🔄 [updateTableObjectivesColumn] Mise à jour theoreticalHourlyTarget: ${this.theoreticalHourlyTarget} → ${newTarget}`);
+      logger.info(`🔄 [updateTableObjectivesColumn] Mise à jour theoreticalHourlyTarget: ${this.theoreticalHourlyTarget} → ${newTarget}`);
       this.theoreticalHourlyTarget = newTarget;
     }
     
     // b. Sélectionner toutes les lignes du tableau
     const rows = document.querySelectorAll('#productionTableBody tr');
-    console.log(`📋 [updateTableObjectivesColumn] ${rows.length} lignes détectées`);
+    logger.debug(`📋 [updateTableObjectivesColumn] ${rows.length} lignes détectées`);
     
     if (rows.length === 0) {
-      console.warn('⚠️ [updateTableObjectivesColumn] Aucune ligne dans le tableau');
+      logger.warn('⚠️ [updateTableObjectivesColumn] Aucune ligne dans le tableau');
       return;
     }
     
@@ -2068,7 +2068,7 @@ class ProductionDashboard {
         // Récupérer l'heure de la ligne pour savoir si c'est une pause
         const hour = row.dataset.hour;
         if (!hour) {
-          console.warn('⚠️ [updateTableObjectivesColumn] Ligne sans attribut data-hour');
+          logger.warn('⚠️ [updateTableObjectivesColumn] Ligne sans attribut data-hour');
           return;
         }
         
@@ -2082,33 +2082,33 @@ class ProductionDashboard {
           const currentValue = parseInt(objectiveSpan.textContent);
           if (currentValue !== targetForHour) {
             objectiveSpan.textContent = targetForHour;
-            console.log(`✅ [updateTableObjectivesColumn] ${hour}: ${currentValue} → ${targetForHour}`);
+            logger.info(`✅ [updateTableObjectivesColumn] ${hour}: ${currentValue} → ${targetForHour}`);
             updatedCount++;
           }
         } else {
-          console.warn(`⚠️ [updateTableObjectivesColumn] Span .modern-objective introuvable pour ${hour}`);
+          logger.warn(`⚠️ [updateTableObjectivesColumn] Span .modern-objective introuvable pour ${hour}`);
         }
       } catch (error) {
-        console.error('❌ [updateTableObjectivesColumn] Erreur lors de la mise à jour d\'une ligne:', error);
+        logger.error('❌ [updateTableObjectivesColumn] Erreur lors de la mise à jour d\'une ligne:', error);
       }
     });
     
-    console.log(`✅ [updateTableObjectivesColumn] FIN - ${updatedCount} cellules mises à jour`);
+    logger.info(`✅ [updateTableObjectivesColumn] FIN - ${updatedCount} cellules mises à jour`);
   }
   
   // 🎯 NOUVEAU: Recalculer tous les temps d'arrêt après changement d'objectif
   recalculateAllDowntimes() {
-    console.log(`\n🔄 [recalculateAllDowntimes] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
+    logger.info(`\n🔄 [recalculateAllDowntimes] DÉBUT - Objectif: ${this.theoreticalHourlyTarget} unités/heure`);
     
     // Utiliser le même sélecteur que le reste du code
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
-      console.error('❌ Tableau de production introuvable (ID: productionTableBody)');
-      console.log('🔍 Éléments disponibles:', document.querySelectorAll('[id*="Table"]'));
+      logger.error('❌ Tableau de production introuvable (ID: productionTableBody)');
+      logger.debug('🔍 Éléments disponibles:', document.querySelectorAll('[id*="Table"]'));
       return;
     }
     
-    console.log(`✅ Tableau trouvé - ${tbody.querySelectorAll('tr').length} lignes détectées`);
+    logger.info(`✅ Tableau trouvé - ${tbody.querySelectorAll('tr').length} lignes détectées`);
     
     const rows = tbody.querySelectorAll('tr');
     let updatedCount = 0;
@@ -2148,20 +2148,20 @@ class ProductionDashboard {
         if (objectiveSpan) {
           const targetForHour = this.getTheoreticalTargetForHour(hour);
           objectiveSpan.textContent = targetForHour;
-          console.log(`🎯 Objectif mis à jour pour ${hour}: ${targetForHour}`);
+          logger.info(`🎯 Objectif mis à jour pour ${hour}: ${targetForHour}`);
         } else {
-          console.warn(`⚠️ Span objectif introuvable pour ${hour}`);
+          logger.warn(`⚠️ Span objectif introuvable pour ${hour}`);
         }
         
         updatedCount++;
         
-        console.log(`✅ Ligne ${hour} T${team}: ${quantityProduced} unités → ${newDowntime.toFixed(1)} min d'arrêt`);
+        logger.info(`✅ Ligne ${hour} T${team}: ${quantityProduced} unités → ${newDowntime.toFixed(1)} min d'arrêt`);
       } catch (error) {
-        console.error('❌ Erreur lors du recalcul d\'une ligne:', error);
+        logger.error('❌ Erreur lors du recalcul d\'une ligne:', error);
       }
     });
     
-    console.log(`✅ [recalculateAllDowntimes] FIN - ${updatedCount} lignes mises à jour`);
+    logger.info(`✅ [recalculateAllDowntimes] FIN - ${updatedCount} lignes mises à jour`);
   }
   
   // 🏭 NOUVEAU: Ouverture du modal de justification d'arrêt
@@ -2171,12 +2171,12 @@ class ProductionDashboard {
     
     // Vérifier que le système multi-justifications est chargé
     if (!window.multiDowntimeJustifications || typeof window.multiDowntimeJustifications.open !== 'function') {
-      console.error('❌ ERREUR: Système multi-justifications non chargé !');
+      logger.error('❌ ERREUR: Système multi-justifications non chargé !');
       alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
       return;
     }
     
-    console.log('✅ Ouverture système justifications multiples:', { downtime, severity, hour, team });
+    logger.info('✅ Ouverture système justifications multiples:', { downtime, severity, hour, team });
     window.multiDowntimeJustifications.open(downtime, severity, hour, team);
   }
 
@@ -2197,18 +2197,18 @@ class ProductionDashboard {
   // 👁️ NOUVEAU: Afficher les détails d'une justification existante
   displayJustificationDetails(hour, team) {
     const downtimeKey = `${hour}_${team}`;
-    console.log(`👁️ Affichage détails justification pour ${downtimeKey}`);
+    logger.debug(`👁️ Affichage détails justification pour ${downtimeKey}`);
     
     // Récupérer les données de justification
     const justificationData = this.justifiedDowntimes.get(downtimeKey);
     
     if (!justificationData) {
-      console.warn(`⚠️ Aucune justification trouvée pour ${downtimeKey}`);
+      logger.warn(`⚠️ Aucune justification trouvée pour ${downtimeKey}`);
       alert('Aucune justification trouvée pour cet arrêt.');
       return;
     }
     
-    console.log('📊 Données de justification:', justificationData);
+    logger.debug('📊 Données de justification:', justificationData);
     
     // Créer le contenu HTML des détails
     let justificationsHTML = '';
@@ -2334,7 +2334,7 @@ class ProductionDashboard {
     }
     document.body.insertAdjacentHTML('beforeend', modalHTML);
     
-    console.log('✅ Modale de détails affichée');
+    logger.info('✅ Modale de détails affichée');
   }
 
   // 🔒 NOUVEAU: Fermer la modale des détails de justification
@@ -2342,7 +2342,7 @@ class ProductionDashboard {
     const modal = document.getElementById('justificationDetailsModal');
     if (modal) {
       modal.remove();
-      console.log('✅ Modale de détails fermée');
+      logger.info('✅ Modale de détails fermée');
     }
   }
   
@@ -2357,7 +2357,7 @@ class ProductionDashboard {
       if (retryCount < 10) {
         setTimeout(() => this.startBlinking(elementId, retryCount + 1), 200);
       } else {
-        console.warn(`Élément ${elementId} introuvable après 10 tentatives`);
+        logger.warn(`Élément ${elementId} introuvable après 10 tentatives`);
       }
       return;
     }
@@ -2402,13 +2402,13 @@ class ProductionDashboard {
       row.classList.add('row-blinking-unjustified');
     }
     
-    console.log(`✅ Clignotement démarré pour ${elementId}`);
+    logger.info(`✅ Clignotement démarré pour ${elementId}`);
   }
   
   // 🆕 NOUVEAU: Mettre à jour les justifications depuis KV
   updateJustifiedDowntimes(justifiedDowntimesArray) {
     if (!justifiedDowntimesArray || !Array.isArray(justifiedDowntimesArray)) {
-      console.warn('⚠️ justifiedDowntimesArray invalide');
+      logger.warn('⚠️ justifiedDowntimesArray invalide');
       return;
     }
     
@@ -2425,7 +2425,7 @@ class ProductionDashboard {
       return;
     }
     
-    console.log('🔄 Justifications changées, mise à jour nécessaire:', {
+    logger.info('🔄 Justifications changées, mise à jour nécessaire:', {
       avant: Array.from(currentKeys),
       après: Array.from(newKeys)
     });
@@ -2438,7 +2438,7 @@ class ProductionDashboard {
       }
     });
     
-    console.log('✅ justifiedDowntimes Map mise à jour:', {
+    logger.info('✅ justifiedDowntimes Map mise à jour:', {
       size: this.justifiedDowntimes.size,
       keys: Array.from(this.justifiedDowntimes.keys())
     });
@@ -2450,41 +2450,41 @@ class ProductionDashboard {
     
     // Scanner pour mettre à jour le clignotement et l'état visuel global
     if (typeof this.scanAndBlinkDowntimes === 'function') {
-      console.log('🔄 Lancement scan global après restauration justifications');
+      logger.info('🔄 Lancement scan global après restauration justifications');
       this.scanAndBlinkDowntimes();
     }
     
     // 🧠 AFFICHER LES CERVEAUX IA POUR TOUTES LES JUSTIFICATIONS RESTAURÉES
-    console.log('🧠 Affichage cerveaux IA pour justifications restaurées...');
+    logger.debug('🧠 Affichage cerveaux IA pour justifications restaurées...');
     setTimeout(() => {
       this.justifiedDowntimes.forEach((justification, key) => {
-        console.log(`🧠 Affichage cerveau pour: ${key}`, justification);
+        logger.debug(`🧠 Affichage cerveau pour: ${key}`, justification);
         if (typeof this.showAIBrainIcon === 'function') {
           this.showAIBrainIcon(justification);
         }
       });
-      console.log('✅ Cerveaux IA restaurés');
+      logger.info('✅ Cerveaux IA restaurés');
     }, 800);
   }
   
   // 🆕 NOUVEAU: Mettre à jour visuellement une cellule d'arrêt spécifique
   updateDowntimeCell(hour, team) {
-    console.log(`🔧 [updateDowntimeCell] DÉBUT - hour=${hour}, team=${team}`);
+    logger.info(`🔧 [updateDowntimeCell] DÉBUT - hour=${hour}, team=${team}`);
     
     // 🔢 CRITICAL: Convertir team en nombre pour éviter problème de type
     const teamNumber = parseInt(team);
-    console.log(`🔧 [updateDowntimeCell] teamNumber converti: ${teamNumber}`);
+    logger.debug(`🔧 [updateDowntimeCell] teamNumber converti: ${teamNumber}`);
     
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn(`❌ [updateDowntimeCell] ÉCHEC: activeTableBody introuvable`);
+      logger.error(`❌ [updateDowntimeCell] ÉCHEC: activeTableBody introuvable`);
       return;
     }
-    console.log(`✅ [updateDowntimeCell] activeTableBody trouvé`);
+    logger.info(`✅ [updateDowntimeCell] activeTableBody trouvé`);
     
     const rows = activeTableBody.querySelectorAll('tr');
-    console.log(`🔧 [updateDowntimeCell] Nombre de lignes: ${rows.length}`);
+    logger.debug(`🔧 [updateDowntimeCell] Nombre de lignes: ${rows.length}`);
     
     for (const row of rows) {
       // Utiliser row.dataset au lieu de data-field
@@ -2496,17 +2496,17 @@ class ProductionDashboard {
       }
       
       if (rowHour === hour && rowTeam === teamNumber) {
-        console.log(`✅ [updateDowntimeCell] Ligne trouvée: ${rowHour} T${rowTeam}`);
+        logger.info(`✅ [updateDowntimeCell] Ligne trouvée: ${rowHour} T${rowTeam}`);
         
         // Récupérer les données actuelles de la ligne
         const cells = row.querySelectorAll('td');
         const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
         
         if (!downtimeCell) {
-          console.warn(`❌ [updateDowntimeCell] ÉCHEC: downtimeCell introuvable (cells[5])`);
+          logger.error(`❌ [updateDowntimeCell] ÉCHEC: downtimeCell introuvable (cells[5])`);
           return;
         }
-        console.log(`✅ [updateDowntimeCell] downtimeCell trouvée`);
+        logger.info(`✅ [updateDowntimeCell] downtimeCell trouvée`);
         
         // Récupérer le downtime depuis l'input de la ligne ou calculer
         const quantityProducedInput = row.querySelector('[data-field="quantity_produced"]');
@@ -2515,7 +2515,7 @@ class ProductionDashboard {
         const theoreticalRate = this.theoreticalHourlyTarget / 60; // taux par minute
         const downtime = quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / theoreticalRate) : 60;
         
-        console.log(`🔧 [updateDowntimeCell] Calcul: qtyProd=${quantityProduced}, downtime=${downtime.toFixed(2)}min`);
+        logger.debug(`🔧 [updateDowntimeCell] Calcul: qtyProd=${quantityProduced}, downtime=${downtime.toFixed(2)}min`);
         
         // Récupérer le commentaire
         const commentInput = row.querySelector('[data-field="operator_comment"]');
@@ -2527,45 +2527,45 @@ class ProductionDashboard {
         // Vérifier si justifié
         const downtimeKey = `${hour}_${teamNumber}`;
         const isJustified = this.justifiedDowntimes.has(downtimeKey);
-        console.log(`🔧 [updateDowntimeCell] isBreakTime=${isBreakTime}, isJustified=${isJustified}`);
+        logger.debug(`🔧 [updateDowntimeCell] isBreakTime=${isBreakTime}, isJustified=${isJustified}`);
         
         // Re-render la cellule avec getSmartDowntimeDisplay
         // 🆕 Passer quantityProduced pour éviter le clignotement si production = 0
         const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, quantityProduced);
-        console.log(`🔧 [updateDowntimeCell] HTML généré (length=${newHTML.length}):`, newHTML.substring(0, 100) + '...');
+        logger.debug(`🔧 [updateDowntimeCell] HTML généré (length=${newHTML.length}):`, newHTML.substring(0, 100) + '...');
         
         downtimeCell.innerHTML = newHTML;
-        console.log(`✅ [updateDowntimeCell] HTML injecté dans cellule`);
+        logger.info(`✅ [updateDowntimeCell] HTML injecté dans cellule`);
         
         // Arrêter le clignotement si justifié
         if (isJustified) {
           const elementId = `downtime_${hour}_${teamNumber}`;
-          console.log(`🛑 [updateDowntimeCell] Arrêt clignotement pour: ${elementId}`);
+          logger.debug(`🛑 [updateDowntimeCell] Arrêt clignotement pour: ${elementId}`);
           this.stopBlinking(elementId);
         }
         
-        console.log(`✅ [updateDowntimeCell] FIN avec succès`);
+        logger.info(`✅ [updateDowntimeCell] FIN avec succès`);
         return;
       }
     }
     
-    console.warn(`❌ [updateDowntimeCell] ÉCHEC: Aucune ligne correspondante trouvée pour ${hour} T${teamNumber}`);
+    logger.error(`❌ [updateDowntimeCell] ÉCHEC: Aucune ligne correspondante trouvée pour ${hour} T${teamNumber}`);
   }
   
   // 🔄 NOUVEAU: Valider si la justification est encore valide après changement de downtime
   validateJustificationOnDowntimeChange(hour, team, quantityInput) {
-    console.log(`\n🔄 [validateJustification] DÉBUT - hour=${hour}, team=${team}`);
+    logger.info(`\n🔄 [validateJustification] DÉBUT - hour=${hour}, team=${team}`);
     
     const downtimeKey = `${hour}_${team}`;
     
     // Calculer le nouveau downtime basé sur la nouvelle quantité
     const newQuantity = parseFloat(quantityInput.value) || 0;
     const newDowntime = this.calculateDowntime(newQuantity, hour);
-    console.log(`🔄 [validateJustification] newQuantity=${newQuantity}, newDowntime=${newDowntime.toFixed(2)}min`);
+    logger.info(`🔄 [validateJustification] newQuantity=${newQuantity}, newDowntime=${newDowntime.toFixed(2)}min`);
     
     // Vérifier si cet arrêt a une justification existante
     const hasJustification = this.justifiedDowntimes.has(downtimeKey);
-    console.log(`🔄 [validateJustification] hasJustification=${hasJustification}`);
+    logger.info(`🔄 [validateJustification] hasJustification=${hasJustification}`);
     
     if (hasJustification) {
       // Récupérer le downtime justifié
@@ -2576,7 +2576,7 @@ class ProductionDashboard {
       const tolerance = 0.5;
       const downtimeDiff = Math.abs(newDowntime - justifiedDowntime);
       
-      console.log(`🔍 Validation justification ${hour} T${team}:`, {
+      logger.debug(`🔍 Validation justification ${hour} T${team}:`, {
         newDowntime: newDowntime.toFixed(2),
         justifiedDowntime: justifiedDowntime.toFixed(2),
         diff: downtimeDiff.toFixed(2),
@@ -2585,7 +2585,7 @@ class ProductionDashboard {
       
       // Si le downtime a changé significativement → INVALIDER
       if (downtimeDiff > tolerance) {
-        console.warn(`⚠️ INVALIDATION justification ${hour} T${team}: downtime changé de ${justifiedDowntime.toFixed(1)} à ${newDowntime.toFixed(1)} min`);
+        logger.warn(`⚠️ INVALIDATION justification ${hour} T${team}: downtime changé de ${justifiedDowntime.toFixed(1)} à ${newDowntime.toFixed(1)} min`);
         
         // Supprimer la justification
         this.justifiedDowntimes.delete(downtimeKey);
@@ -2602,9 +2602,9 @@ class ProductionDashboard {
     
     // 🆕 TOUJOURS mettre à jour la cellule d'arrêt après modification de quantité
     // Cela recalcule le HTML avec le nouveau downtime et affiche/cache le bouton de justification
-    console.log(`🔄 [validateJustification] Appel updateDowntimeCell(${hour}, ${team})...`);
+    logger.info(`🔄 [validateJustification] Appel updateDowntimeCell(${hour}, ${team})...`);
     this.updateDowntimeCell(hour, team);
-    console.log(`✅ [validateJustification] updateDowntimeCell terminé`);
+    logger.info(`✅ [validateJustification] updateDowntimeCell terminé`);
     
     // 🆕 TOUJOURS scanner après changement de quantité pour détecter nouveaux arrêts
     // ou arrêts qui n'ont plus besoin de justification
@@ -2612,7 +2612,7 @@ class ProductionDashboard {
     this._lastScanTime = 0; // Reset throttling pour forcer le scan
     
     setTimeout(() => {
-      console.log(`🔄 Scan forcé après modification quantité ${hour} T${team}`);
+      logger.info(`🔄 Scan forcé après modification quantité ${hour} T${team}`);
       this.scanAndBlinkDowntimes();
     }, 200);
   }
@@ -2705,7 +2705,7 @@ class ProductionDashboard {
       }
     });
     
-    console.log(`✅ Scan: ${blinkCount} clignotant(s), ${updateCount} justifié(s) sur ${this.justifiedDowntimes.size} total`);
+    logger.info(`✅ Scan: ${blinkCount} clignotant(s), ${updateCount} justifié(s) sur ${this.justifiedDowntimes.size} total`);
   }
   
   // 🔍 ANCIEN SYSTÈME SUPPRIMÉ - Utilise maintenant le système IA unifié
@@ -2715,7 +2715,7 @@ class ProductionDashboard {
     // 🎯 Chercher dans le tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ findRowByHourTeam: Aucun tableau actif trouvé');
+      logger.warn('⚠️ findRowByHourTeam: Aucun tableau actif trouvé');
       return null;
     }
     
@@ -2773,7 +2773,7 @@ class ProductionDashboard {
                    this.currentDowntimeData.downtime > 15 ? 'high' : 'medium'
     };
     
-    console.log('Justification d\'arrêt sauvegardée:', justification);
+    logger.debug('Justification d\'arrêt sauvegardée:', justification);
     
     // 🚨 ARRÊTER LE CLIGNOTEMENT - Marquer comme justifié
     const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
@@ -2800,7 +2800,7 @@ class ProductionDashboard {
     
     // 🚨 SCANNER IMMÉDIATEMENT APRÈS JUSTIFICATION pour arrêter le clignotement
     setTimeout(() => {
-      console.log('🔄 Re-scan après justification...');
+      logger.info('🔄 Re-scan après justification...');
       this.scanAndBlinkDowntimes();
     }, 300);
     
@@ -2828,12 +2828,12 @@ class ProductionDashboard {
   // 💾 NOUVEAU: Sauvegarder la justification dans le tableau et la base de données
   async saveJustificationToTable(justification) {
     try {
-      console.log('💾 Sauvegarde justification dans tableau...', justification);
+      logger.info('💾 Sauvegarde justification dans tableau...', justification);
       
       // 1️⃣ Trouver la ligne correspondante dans le tableau actif
       const row = this.findRowByHourTeam(justification.hour, justification.team);
       if (!row) {
-        console.warn('⚠️ Ligne tableau non trouvée pour justification:', justification);
+        logger.warn('⚠️ Ligne tableau non trouvée pour justification:', justification);
         return;
       }
       
@@ -2855,7 +2855,7 @@ class ProductionDashboard {
         commentInput.dispatchEvent(new Event('input', { bubbles: true }));
         commentInput.dispatchEvent(new Event('blur', { bubbles: true }));
         
-        console.log(`✅ Commentaire mis à jour: "${newComment}"`);
+        logger.info(`✅ Commentaire mis à jour: "${newComment}"`);
       }
       
       // 4️⃣ Sauvegarder aussi dans le tableau détaché si actif
@@ -2865,7 +2865,7 @@ class ProductionDashboard {
           const detachedCommentInput = detachedRow.querySelector('input[data-field="operator_comment"]');
           if (detachedCommentInput && commentInput) {
             detachedCommentInput.value = commentInput.value;
-            console.log('🔄 Commentaire synchronisé dans tableau détaché');
+            logger.info('🔄 Commentaire synchronisé dans tableau détaché');
           }
         }
       }
@@ -2876,23 +2876,23 @@ class ProductionDashboard {
       // 6️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
       setTimeout(() => {
         this.updatePriorityAlerts();
-        console.log('🔄 Alertes prioritaires mises à jour après justification');
+        logger.info('🔄 Alertes prioritaires mises à jour après justification');
       }, 500);
       
     } catch (error) {
-      console.error('❌ Erreur sauvegarde justification dans tableau:', error);
+      logger.error('❌ Erreur sauvegarde justification dans tableau:', error);
     }
   }
   
   // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la base de données
   async loadJustificationsFromDatabase() {
     try {
-      console.log('📥 [v1.4.12] Chargement justifications depuis DB...');
+      logger.debug('📥 [v1.4.12] Chargement justifications depuis DB...');
       
       const response = await fetch(`/api/downtime-justifications/${this.currentDate}?team=${this.currentTeam}`);
       
       if (!response.ok) {
-        console.warn('⚠️ Impossible de charger les justifications');
+        logger.error('⚠️ Impossible de charger les justifications');
         return;
       }
       
@@ -2902,7 +2902,7 @@ class ProductionDashboard {
       const justifications = result.justifications || result.data || [];
       
       if (result.success && Array.isArray(justifications)) {
-        console.log(`✅ ${justifications.length} justifications chargées depuis DB`);
+        logger.info(`✅ ${justifications.length} justifications chargées depuis DB`);
         
         // Regrouper par hour_team
         const justificationsByKey = new Map();
@@ -2940,35 +2940,35 @@ class ProductionDashboard {
               urgencyLevel: first.priority
             });
             
-            console.log(`✅ Justification restaurée pour ${key}:`, first.reason);
+            logger.info(`✅ Justification restaurée pour ${key}:`, first.reason);
           }
         });
         
-        console.log(`✅ [v1.4.12] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+        logger.info(`✅ [v1.4.12] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
         
         // 🚨 CORRECTION v2.3.24: FORCER LE RE-RENDU DE TOUTES LES CELLULES
         // Après avoir chargé les justifications, on doit forcer la mise à jour visuelle
-        console.log('🔄 [v2.3.24] Forçage du re-rendu des cellules justifiées...');
+        logger.info('🔄 [v2.3.24] Forçage du re-rendu des cellules justifiées...');
         this.justifiedDowntimes.forEach((justification, key) => {
           const [hour, team] = key.split('_');
-          console.log(`🎨 Re-rendu cellule ${key}:`, justification.cause);
+          logger.debug(`🎨 Re-rendu cellule ${key}:`, justification.cause);
           this.updateDowntimeCell(hour, parseInt(team));
         });
-        console.log(`✅ [v2.3.24] ${this.justifiedDowntimes.size} cellules re-rendues`);
+        logger.info(`✅ [v2.3.24] ${this.justifiedDowntimes.size} cellules re-rendues`);
         
       } else {
-        console.log('ℹ️ Aucune justification trouvée pour cette date');
+        logger.debug('ℹ️ Aucune justification trouvée pour cette date');
       }
       
     } catch (error) {
-      console.error('❌ Erreur chargement justifications DB:', error);
+      logger.error('❌ Erreur chargement justifications DB:', error);
     }
   }
   
   // ✅ NOUVEAU v1.4.12: Sauvegarder les justifications dans la base de données
   async saveJustificationToDatabase(justification) {
     try {
-      console.log('💾 [v1.4.40] Sauvegarde justification en DB...', justification);
+      logger.info('💾 [v1.4.40] Sauvegarde justification en DB...', justification);
       
       // 🐛 FIX v1.4.40: Utiliser DIRECTEMENT le paramètre justification au lieu de la Map
       // Le bug était que le code ignorait le paramètre et allait chercher dans la Map vide
@@ -2982,7 +2982,7 @@ class ProductionDashboard {
         status: 'justified'
       }];
       
-      console.log('📦 [v1.4.40] Payload à envoyer:', { 
+      logger.info('📦 [v1.4.40] Payload à envoyer:', { 
         date: this.currentDate, 
         hour: justification.hour, 
         team: justification.team, 
@@ -3004,14 +3004,14 @@ class ProductionDashboard {
       
       if (response.ok) {
         const result = await response.json();
-        console.log('✅ [v1.4.22] Justification sauvegardée en DB:', result);
+        logger.info('✅ [v1.4.22] Justification sauvegardée en DB:', result);
       } else {
         const errorText = await response.text();
-        console.error('❌ [v1.4.22] Erreur sauvegarde justification DB:', response.status, errorText);
+        logger.error('❌ [v1.4.22] Erreur sauvegarde justification DB:', response.status, errorText);
       }
       
     } catch (error) {
-      console.error('❌ Erreur sauvegarde justification DB:', error);
+      logger.error('❌ Erreur sauvegarde justification DB:', error);
     }
   }
 
@@ -3226,7 +3226,7 @@ class ProductionDashboard {
     
     // 🔥🔥🔥 RÉAPPLIQUER STYLES ULTRA-VISIBLES pour heures supplémentaires (PRIORITÉ ABSOLUE)
     if (isOvertimeHour) {
-      console.log(`🔴 RÉAPPLICATION STYLES ULTRA-VISIBLES H.SUP après update performance: ${hour}`);
+      logger.debug(`🔴 RÉAPPLICATION STYLES ULTRA-VISIBLES H.SUP après update performance: ${hour}`);
       
       // Bordure rouge ultra-épaisse + fond rose
       row.style.cssText = 'border: 10px solid #dc2626 !important; background: #fef2f2 !important; box-shadow: 0 0 20px rgba(220, 38, 38, 0.5) !important; animation: overtimeBlink 3s infinite !important;';
@@ -3260,7 +3260,7 @@ class ProductionDashboard {
         teamBadge.textContent = `⚠️ Éq. ${teamNum} [H.SUP.]`;
       }
       
-      console.log(`   ✅ Styles ULTRA-VISIBLES H.SUP réappliqués avec succès`);
+      logger.info(`   ✅ Styles ULTRA-VISIBLES H.SUP réappliqués avec succès`);
     }
     
     // ✅✅✅ CORRECTION RADICALE: Mise à jour temps d'arrêt via updateRowCalculations
@@ -3271,7 +3271,7 @@ class ProductionDashboard {
     
     // SUPPRESSION de la mise à jour directe qui causait des problèmes
     // L'affichage sera géré par updateRowCalculations() avec getSmartDowntimeDisplay()
-    console.log(`⚠️ [updateRowPerformance] ${hour}: Downtime=${Math.round(downtime)}m - Mise à jour déléguée à updateRowCalculations()`);
+    logger.warn(`⚠️ [updateRowPerformance] ${hour}: Downtime=${Math.round(downtime)}m - Mise à jour déléguée à updateRowCalculations()`);
   }
   
   isBreakTime(hour) {
@@ -3386,9 +3386,9 @@ class ProductionDashboard {
       return;
     }
     
-    console.log('📊 updateChart: Données reçues:', data.length, 'éléments');
-    console.log('📊 Premier élément:', data[0]);
-    console.log('📊 Dernier élément:', data[data.length - 1]);
+    logger.debug('📊 updateChart: Données reçues:', data.length, 'éléments');
+    logger.debug('📊 Premier élément:', data[0]);
+    logger.debug('📊 Dernier élément:', data[data.length - 1]);
     
     // 🔍 DÉBOGAGE DÉTAILLÉ: Vérifier toutes les données
     const debugSummary = {
@@ -3398,7 +3398,7 @@ class ProductionDashboard {
       avgProduction: data.length > 0 ? data.reduce((sum, d) => sum + (d.quantity_produced || 0), 0) / data.length : 0,
       hoursWithData: data.filter(d => d.quantity_produced > 0).length
     };
-    console.log('📊 Résumé données graphique:', debugSummary);
+    logger.debug('📊 Résumé données graphique:', debugSummary);
     
     // 🔍 DÉBOGAGE: Mettre à jour l'indicateur visuel
     const debugInfo = document.getElementById('chartDebugInfo');
@@ -3418,8 +3418,8 @@ class ProductionDashboard {
     
     // 🆕 NOUVELLES DONNÉES: Temps d'arrêt, TRS et TRG
     const downtimeData = data.map(d => d.downtime_minutes || 0);
-    console.log('🟠 Données temps d\'arrêt:', downtimeData);
-    console.log('🟠 Downtime min:', Math.min(...downtimeData).toFixed(1), 'max:', Math.max(...downtimeData).toFixed(1));
+    logger.debug('🟠 Données temps d\'arrêt:', downtimeData);
+    logger.debug('🟠 Downtime min:', Math.min(...downtimeData).toFixed(1), 'max:', Math.max(...downtimeData).toFixed(1));
     
     // Calculer TRS et TRG pour chaque heure
     const trsData = data.map((d, index) => {
@@ -3433,7 +3433,7 @@ class ProductionDashboard {
       const trs = (availability * performance * quality) / 10000;
       
       if (index === 0) {
-        console.log(`🟣 TRS[${d.hour}]: Disp=${availability.toFixed(1)}%, Perf=${performance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRS=${trs.toFixed(1)}%`);
+        logger.debug(`🟣 TRS[${d.hour}]: Disp=${availability.toFixed(1)}%, Perf=${performance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRS=${trs.toFixed(1)}%`);
       }
       
       return Math.max(0, Math.min(100, trs));
@@ -3448,21 +3448,21 @@ class ProductionDashboard {
       const trg = (globalPerformance * quality) / 100;
       
       if (index === 0) {
-        console.log(`🔴 TRG[${d.hour}]: Perf=${globalPerformance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRG=${trg.toFixed(1)}%`);
+        logger.debug(`🔴 TRG[${d.hour}]: Perf=${globalPerformance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRG=${trg.toFixed(1)}%`);
       }
       
       return Math.max(0, Math.min(100, trg));
     });
     
-    console.log('🟣 Données TRS (moyenne):', (trsData.reduce((s, v) => s + v, 0) / trsData.length).toFixed(1) + '%');
-    console.log('🔴 Données TRG (moyenne):', (trgData.reduce((s, v) => s + v, 0) / trgData.length).toFixed(1) + '%');
+    logger.debug('🟣 Données TRS (moyenne):', (trsData.reduce((s, v) => s + v, 0) / trsData.length).toFixed(1) + '%');
+    logger.debug('🔴 Données TRG (moyenne):', (trgData.reduce((s, v) => s + v, 0) / trgData.length).toFixed(1) + '%');
     
     // 🎯 ANTI-OSCILLATION: Appliquer le lissage uniquement aux données de production
     const producedData = this.smoothData(rawProducedData, 0.6);
     const compliantData = this.smoothData(rawCompliantData, 0.6);
     
     // 🚫 IMPORTANT: NE PAS lisser les temps d'arrêt (événements discrets)
-    console.log('🟠 Temps d\'arrêt BRUTS (sans lissage):', downtimeData);
+    logger.debug('🟠 Temps d\'arrêt BRUTS (sans lissage):', downtimeData);
     
     // S'assurer que le canvas existe
     const container = ctx.parentElement;
@@ -3481,7 +3481,7 @@ class ProductionDashboard {
       this.chart.data.datasets[4].data = trsData;           // TRS
       this.chart.data.datasets[5].data = trgData;           // TRG
       
-      console.log('📊 Mise à jour graphique avec 6 courbes');
+      logger.debug('📊 Mise à jour graphique avec 6 courbes');
       
       // Animation fluide
       this.chart.update('none'); // Pas d'animation pour éviter les oscillations
@@ -3727,7 +3727,7 @@ class ProductionDashboard {
         }
       });
       
-      console.log('📊 Graphique créé avec 6 courbes');
+      logger.debug('📊 Graphique créé avec 6 courbes');
       
       // 🔄 SYNCHRONISATION: Mettre à jour les jauges TRS/TRG avec les données du graphique
       this.syncTRSGaugesWithChart(trsData, trgData, labels);
@@ -3770,7 +3770,7 @@ class ProductionDashboard {
         chartContainer.style.opacity = '1';
       }
     } catch (error) {
-      console.error('Erreur lors de l\'actualisation du graphique:', error);
+      logger.error('Erreur lors de l\'actualisation du graphique:', error);
     }
   }
   
@@ -3834,7 +3834,7 @@ class ProductionDashboard {
     
     // 🆕 PRIORITÉ ABSOLUE pour synchronisation tableau détaché
     if (source === 'detached_table' || priority === 'detached_sync') {
-      console.log(`🚀 PRIORITÉ ABSOLUE: Mise à jour graphique tableau détaché`);
+      logger.info(`🚀 PRIORITÉ ABSOLUE: Mise à jour graphique tableau détaché`);
       this.performChartUpdateInstant(source);
       return;
     }
@@ -3849,13 +3849,13 @@ class ProductionDashboard {
     let effectiveInterval = minInterval;
     if (window.detachedTableManager && window.detachedTableManager.isDetached) {
       effectiveInterval = Math.floor(minInterval / 2);
-      console.log(`📋 Tableau détaché actif → Intervalle réduit: ${effectiveInterval}ms`);
+      logger.debug(`📋 Tableau détaché actif → Intervalle réduit: ${effectiveInterval}ms`);
     }
     
     // Si une mise à jour est en cours, programmer selon priorité
     if (this.chartUpdateInProgress) {
       const queueDelay = priority === 'ultra_high' ? 20 : 30; // Réduit
-      console.log(`📊 Graphique en cours, attente ${queueDelay}ms (${source})`);
+      logger.debug(`📊 Graphique en cours, attente ${queueDelay}ms (${source})`);
       this.chartUpdateQueue = setTimeout(() => {
         this.scheduleChartUpdate(source, priority);
       }, queueDelay);
@@ -3865,7 +3865,7 @@ class ProductionDashboard {
     // Si dernière mise à jour trop récente, attendre (intervalle réduit)
     if (timeSinceLastUpdate < effectiveInterval) {
       const delay = effectiveInterval - timeSinceLastUpdate;
-      console.log(`📊 Anti-oscillation optimisée: ${delay}ms pour ${source} (${priority})`);
+      logger.debug(`📊 Anti-oscillation optimisée: ${delay}ms pour ${source} (${priority})`);
       this.chartUpdateQueue = setTimeout(() => {
         this.performChartUpdate(source);
       }, delay);
@@ -3878,7 +3878,7 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mise à jour graphique instantanée (tableau détaché)
   performChartUpdateInstant(source = 'instant') {
-    console.log(`⚡ MISE À JOUR GRAPHIQUE INSTANTANÉE (${source})`);
+    logger.warn(`⚡ MISE À JOUR GRAPHIQUE INSTANTANÉE (${source})`);
     
     try {
       // Forcer la synchronisation des données avant mise à jour
@@ -3893,11 +3893,11 @@ class ProductionDashboard {
       if (this.chart && data && data.length > 0) {
         this.updateChartData(data);
         this.lastChartUpdate = Date.now();
-        console.log(`✅ Graphique mis à jour INSTANTANÉMENT (${data.length} points)`);
+        logger.info(`✅ Graphique mis à jour INSTANTANÉMENT (${data.length} points)`);
       }
       
     } catch (error) {
-      console.error('❌ Erreur mise à jour graphique instantanée:', error);
+      logger.error('❌ Erreur mise à jour graphique instantanée:', error);
       // Fallback vers mise à jour normale
       this.performChartUpdate(source);
     }
@@ -3924,7 +3924,7 @@ class ProductionDashboard {
         // Le downtime n'est PAS un champ input, il doit être calculé
         const downtime = this.calculateDowntime(produced, hour);
         
-        console.log(`📊 [${hour}] Produit=${produced}, Conforme=${compliant}, Arrêt=${downtime.toFixed(1)}min`);
+        logger.debug(`📊 [${hour}] Produit=${produced}, Conforme=${compliant}, Arrêt=${downtime.toFixed(1)}min`);
         
         data.push({
           hour,
@@ -3949,7 +3949,7 @@ class ProductionDashboard {
   // 🆕 NOUVELLE FONCTION: Mise à jour directe des données du graphique
   updateChartData(data) {
     if (!this.chart || !data || data.length === 0) {
-      console.warn('⚠️ Pas de graphique ou données pour mise à jour');
+      logger.warn('⚠️ Pas de graphique ou données pour mise à jour');
       return;
     }
     
@@ -4013,10 +4013,10 @@ class ProductionDashboard {
         this.syncTRSGaugesWithChart(trsData, trgData, labels);
       }
       
-      console.log(`📊 Graphique mis à jour: ${labels.length} points (avec TRS/TRG + Arrêts)`);
+      logger.debug(`📊 Graphique mis à jour: ${labels.length} points (avec TRS/TRG + Arrêts)`);
       
     } catch (error) {
-      console.error('❌ Erreur mise à jour données graphique:', error);
+      logger.error('❌ Erreur mise à jour données graphique:', error);
     }
   }
   
@@ -4038,14 +4038,14 @@ class ProductionDashboard {
           // window.trsManager.quality = metrics.quality;
           // window.trsManager.updateGauges();
           
-          console.log(`🔄 Jauges TRS/TRG synchronisées depuis tableau:
+          logger.info(`🔄 Jauges TRS/TRG synchronisées depuis tableau:
             - TRS: ${metrics.trs.toFixed(1)}%
             - TRG: ${metrics.trg.toFixed(1)}%
             - Disponibilité: ${metrics.availability.toFixed(1)}%
             - Performance: ${metrics.performance.toFixed(1)}%
             - Qualité: ${metrics.quality.toFixed(1)}%`);
         } else {
-          console.warn('⚠️ Impossible de calculer les métriques TRS/TRG depuis le tableau');
+          logger.error('⚠️ Impossible de calculer les métriques TRS/TRG depuis le tableau');
           
           // Fallback: utiliser les moyennes du graphique
           const avgTRS = trsData.length > 0 ? trsData.reduce((sum, val) => sum + val, 0) / trsData.length : 0;
@@ -4056,28 +4056,28 @@ class ProductionDashboard {
           // window.trsManager.trgValue = avgTRG;
           // window.trsManager.updateGauges();
           
-          console.log(`🔄 Jauges TRS/TRG synchronisées (fallback): TRS=${avgTRS.toFixed(1)}%, TRG=${avgTRG.toFixed(1)}%`);
+          logger.info(`🔄 Jauges TRS/TRG synchronisées (fallback): TRS=${avgTRS.toFixed(1)}%, TRG=${avgTRG.toFixed(1)}%`);
         }
       } else {
-        console.warn('⚠️ window.trsManager non disponible');
+        logger.warn('⚠️ window.trsManager non disponible');
       }
       
     } catch (error) {
-      console.error('❌ Erreur synchronisation TRS/TRG:', error);
+      logger.error('❌ Erreur synchronisation TRS/TRG:', error);
     }
   }
   
   // 🔄 NOUVELLE MÉTHODE: Exécuter la mise à jour du graphique
   performChartUpdate(source = 'unknown') {
     if (this.chartUpdateInProgress) {
-      console.log(`⚠️ Mise à jour graphique déjà en cours, ignorée (${source})`);
+      logger.warn(`⚠️ Mise à jour graphique déjà en cours, ignorée (${source})`);
       return;
     }
     
     this.chartUpdateInProgress = true;
     this.lastChartUpdate = Date.now();
     
-    console.log(`📈 Mise à jour graphique stabilisée (${source})`);
+    logger.debug(`📈 Mise à jour graphique stabilisée (${source})`);
     
     try {
       this.updateChartFromTableDirect();
@@ -4094,7 +4094,7 @@ class ProductionDashboard {
     // 🎯 Lire les données depuis le tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ updateChartFromTable: Aucun tableau actif trouvé');
+      logger.warn('⚠️ updateChartFromTable: Aucun tableau actif trouvé');
       return;
     }
     
@@ -4127,7 +4127,7 @@ class ProductionDashboard {
     // Trier par heure
     data.sort((a, b) => a.hour.localeCompare(b.hour));
     
-    console.log(`📊 updateChartFromTableDirect: ${data.length} lignes extraites du tableau`);
+    logger.debug(`📊 updateChartFromTableDirect: ${data.length} lignes extraites du tableau`);
     this.updateChart(data);
   }
   
@@ -4142,7 +4142,7 @@ class ProductionDashboard {
       // 🎯 Lire les données depuis le tableau actif (principal ou détaché)
       const activeTableBody = this.getActiveTableBody();
       if (!activeTableBody) {
-        console.warn('⚠️ loadTopDowntimesFromTable: Aucun tableau actif trouvé');
+        logger.warn('⚠️ loadTopDowntimesFromTable: Aucun tableau actif trouvé');
         this.displayTopDowntimes([]);
         return;
       }
@@ -4162,7 +4162,7 @@ class ProductionDashboard {
           
           // 🚫 FILTRE CRITIQUE: Ignorer les lignes sans production
           if (produced <= 0) {
-            console.log(`🚫 [Top3] Ligne ${hour} T${team} ignorée (Qté=${produced})`);
+            logger.debug(`🚫 [Top3] Ligne ${hour} T${team} ignorée (Qté=${produced})`);
             return; // Passer à la ligne suivante
           }
           
@@ -4192,12 +4192,12 @@ class ProductionDashboard {
       downtimes.sort((a, b) => b.downtime_minutes - a.downtime_minutes);
       const top3 = downtimes.slice(0, 3);
       
-      console.log(`📊 Top 3 arrêts calculés depuis tableau: ${top3.length} arrêts significatifs trouvés`);
+      logger.debug(`📊 Top 3 arrêts calculés depuis tableau: ${top3.length} arrêts significatifs trouvés`);
       
       this.displayTopDowntimes(top3);
       
     } catch (error) {
-      console.error('❌ Erreur lors du calcul des top arrêts depuis tableau:', error);
+      logger.error('❌ Erreur lors du calcul des top arrêts depuis tableau:', error);
       this.displayTopDowntimes([]);
     }
   }
@@ -4213,7 +4213,7 @@ class ProductionDashboard {
       const result = await response.json();
       
       if (result.success && result.data && result.data.length > 0) {
-        console.log('📡 Données top arrêts reçues depuis API (fallback)');
+        logger.debug('📡 Données top arrêts reçues depuis API (fallback)');
         // Utiliser API seulement si tableau vide
         const currentContainer = document.getElementById('topDowntimes');
         if (currentContainer && currentContainer.innerHTML.includes('Aucun arrêt significatif')) {
@@ -4221,7 +4221,7 @@ class ProductionDashboard {
         }
       }
     } catch (error) {
-      console.log('ℹ️ API top arrêts non disponible, utilisation données tableau uniquement');
+      logger.debug('ℹ️ API top arrêts non disponible, utilisation données tableau uniquement');
     }
   }
   
@@ -4359,7 +4359,7 @@ class ProductionDashboard {
     const team = teamBadge ? (teamBadge.textContent.includes('1') ? '1' : '2') : '1';
     
     // Log de debug pour traçabilité
-    console.log(`🔄 [updateRowCalculations] ${hour} T${team}: Qté=${produced}, Conforme=${compliant}`);
+    logger.info(`🔄 [updateRowCalculations] ${hour} T${team}: Qté=${produced}, Conforme=${compliant}`);
     
     // Calcul des rebuts
     const rejects = Math.max(0, produced - compliant);
@@ -4373,7 +4373,7 @@ class ProductionDashboard {
     const downtime = this.calculateDowntime(produced, hour);
     
     // Log critique pour debug
-    console.log(`🕒 [updateRowCalculations] ${hour} T${team}: Downtime calculé=${downtime}`);
+    logger.debug(`🕒 [updateRowCalculations] ${hour} T${team}: Downtime calculé=${downtime}`);
     
     // Trouver la cellule de temps d'arrêt (5ème td)
     const cells = row.querySelectorAll('td');
@@ -4382,11 +4382,11 @@ class ProductionDashboard {
     if (downtimeCell) {
       // ✅✅✅ RÉGÉNÉRATION COMPLÈTE de l'affichage avec validation
       const newHTML = this.getSmartDowntimeDisplay(downtime, comment, isBreakTime, hour, team, produced);
-      console.log(`🎨 [updateRowCalculations] ${hour} T${team}: HTML généré (longueur=${newHTML.length})`);
+      logger.debug(`🎨 [updateRowCalculations] ${hour} T${team}: HTML généré (longueur=${newHTML.length})`);
       downtimeCell.innerHTML = newHTML;
-      console.log(`✅ [updateRowCalculations] ${hour} T${team}: Cellule mise à jour avec succès`);
+      logger.info(`✅ [updateRowCalculations] ${hour} T${team}: Cellule mise à jour avec succès`);
     } else {
-      console.error(`❌ [updateRowCalculations] ${hour} T${team}: Cellule downtime NON TROUVÉE (cells.length=${cells.length})`);
+      logger.error(`❌ [updateRowCalculations] ${hour} T${team}: Cellule downtime NON TROUVÉE (cells.length=${cells.length})`);
     }
     
 
@@ -4521,7 +4521,7 @@ class ProductionDashboard {
       const currentCompliant = parseInt(compliantInput?.value) || 0;
       const currentComment = commentInput?.value || '';
       
-      console.log(`💾 [createNewEntry] Sauvegarde données: Produite=${currentProduced}, Conforme=${currentCompliant}`);
+      logger.info(`💾 [createNewEntry] Sauvegarde données: Produite=${currentProduced}, Conforme=${currentCompliant}`);
       
       // Créer l'entrée dans la base de données
       const response = await fetch('/api/production/ensure', {
@@ -4557,11 +4557,11 @@ class ProductionDashboard {
         if (newEntry && newEntry.id) {
           // ✅ METTRE À JOUR L'ID DE LA LIGNE SANS RECHARGER LE TABLEAU
           row.dataset.id = newEntry.id;
-          console.log(`✅ [createNewEntry] ID récupéré: ${newEntry.id} pour ${hour} T${team}`);
+          logger.info(`✅ [createNewEntry] ID récupéré: ${newEntry.id} pour ${hour} T${team}`);
           
           // ✅ SI L'UTILISATEUR A SAISI DES DONNÉES, LES SAUVEGARDER IMMÉDIATEMENT
           if (currentProduced > 0 || currentCompliant > 0 || currentComment) {
-            console.log(`💾 [createNewEntry] Sauvegarde des données utilisateur...`);
+            logger.info(`💾 [createNewEntry] Sauvegarde des données utilisateur...`);
             await this.saveRowData(newEntry.id, hour, team, true);
           } else {
             this.showSaveIndicator(row, 'saved');
@@ -4570,7 +4570,7 @@ class ProductionDashboard {
       }
       
     } catch (error) {
-      console.error('Erreur création entrée:', error);
+      logger.error('Erreur création entrée:', error);
       this.showSaveIndicator(row, 'error');
     }
   }
@@ -4637,7 +4637,7 @@ class ProductionDashboard {
         throw new Error('Erreur lors de la sauvegarde');
       }
     } catch (error) {
-      console.error('Erreur sauvegarde:', error);
+      logger.error('Erreur sauvegarde:', error);
       this.showSaveIndicator(row, 'error');
       
       if (!isAutoSave) {
@@ -4651,14 +4651,14 @@ class ProductionDashboard {
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     
     if (!row || !row.dataset.id) {
-      console.error(`❌ Ligne introuvable pour ${hour}_${team}`);
+      logger.error(`❌ Ligne introuvable pour ${hour}_${team}`);
       return;
     }
     
     const id = row.dataset.id;
     
     try {
-      console.log(`💾 Sauvegarde downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
+      logger.info(`💾 Sauvegarde downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
       
       // Récupérer toutes les données de la ligne pour envoyer une mise à jour complète
       const producedInput = row.querySelector('[data-field="quantity_produced"]');
@@ -4690,12 +4690,12 @@ class ProductionDashboard {
       });
       
       if (response.ok) {
-        console.log(`✅ downtime_justified=${justified} sauvegardé en base pour ${hour}_${team}`);
+        logger.info(`✅ downtime_justified=${justified} sauvegardé en base pour ${hour}_${team}`);
       } else {
         throw new Error('Erreur lors de la sauvegarde');
       }
     } catch (error) {
-      console.error('❌ Erreur sauvegarde downtime_justified:', error);
+      logger.error('❌ Erreur sauvegarde downtime_justified:', error);
       this.showError('Erreur lors de la sauvegarde de la justification');
     }
   }
@@ -4704,12 +4704,12 @@ class ProductionDashboard {
     // 🎯 Lire les KPIs depuis le tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ updateKPIsFromTable: Aucun tableau actif trouvé');
+      logger.warn('⚠️ updateKPIsFromTable: Aucun tableau actif trouvé');
       return;
     }
     
     const rows = activeTableBody.querySelectorAll('tr');
-    console.log(`📊 updateKPIsFromTable: Calcul KPIs depuis ${rows.length} lignes du tableau actif`);
+    logger.debug(`📊 updateKPIsFromTable: Calcul KPIs depuis ${rows.length} lignes du tableau actif`);
     
     let totalProduced = 0;
     let totalCompliant = 0;
@@ -4750,7 +4750,7 @@ class ProductionDashboard {
   
   // 🚀 NOUVELLE FONCTION: Mise à jour instantanée de tous les outils du tableau de bord
   updateAllDashboardTools() {
-    console.log('🔄 MISE À JOUR INSTANTANÉE TOUS OUTILS → TABLEAU MASQUABLE CONNECTÉ');
+    logger.info('🔄 MISE À JOUR INSTANTANÉE TOUS OUTILS → TABLEAU MASQUABLE CONNECTÉ');
     
     try {
       // ⚡ SYSTÈME UNIFIÉ - DONNÉES TOUJOURS SYNCHRONISÉES
@@ -4763,7 +4763,7 @@ class ProductionDashboard {
       // 🏍️ PRIORITÉ 1.5: ✅ AJOUT CRITIQUE - Compteurs TRS/TRG - TEMPS RÉEL
       const tableData = this.getTableData();
       this.updateTRSGauges(tableData);
-      console.log('✅ [updateAllDashboardTools] TRS/TRG mis à jour en temps réel');
+      logger.info('✅ [updateAllDashboardTools] TRS/TRG mis à jour en temps réel');
       
       // 📊 PRIORITÉ 2: Graphiques temps réel - STABILISÉ MAIS RÉACTIF
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
@@ -4800,10 +4800,10 @@ class ProductionDashboard {
       this.updateButtonStates(); // 🆕 ÉTATS BOUTONS DYNAMIQUES
       this.updateTableVisibility(); // 🆕 GESTION VISIBILITÉ TABLEAU
       
-      console.log('✅ TOUS OUTILS CONNECTÉS AU TABLEAU MASQUABLE - RÉACTIVITÉ INSTANTANÉE ACTIVE');
+      logger.info('✅ TOUS OUTILS CONNECTÉS AU TABLEAU MASQUABLE - RÉACTIVITÉ INSTANTANÉE ACTIVE');
       
     } catch (error) {
-      console.error('❌ Erreur mise à jour outils connectés:', error);
+      logger.error('❌ Erreur mise à jour outils connectés:', error);
       // 🆕 Fallback de sécurité
       this.fallbackUpdate();
     }
@@ -4811,7 +4811,7 @@ class ProductionDashboard {
   
   // 🆕 ALIAS POUR COMPATIBILITÉ: Actualisation complète des données
   refreshAllData() {
-    console.log('🔄 Actualisation complète des données - système unifié');
+    logger.info('🔄 Actualisation complète des données - système unifié');
     this.updateAllDashboardTools();
   }
 
@@ -4847,7 +4847,7 @@ class ProductionDashboard {
       this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * this.theoreticalHourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
       
     } catch (error) {
-      console.error('❌ Erreur mise à jour cartes principales:', error);
+      logger.error('❌ Erreur mise à jour cartes principales:', error);
     }
   }
   
@@ -4911,7 +4911,7 @@ class ProductionDashboard {
       if (statDowntime) statDowntime.textContent = Math.round(totalDowntime);
       
     } catch (error) {
-      console.error('❌ Erreur mise à jour stats tableau:', error);
+      logger.error('❌ Erreur mise à jour stats tableau:', error);
     }
   }
   
@@ -4920,7 +4920,7 @@ class ProductionDashboard {
     try {
       const activeTableBody = this.getActiveTableBody();
       if (!activeTableBody) {
-        console.warn('⚠️ [updateCriticalAlerts] Aucun tableau actif trouvé');
+        logger.warn('⚠️ [updateCriticalAlerts] Aucun tableau actif trouvé');
         return;
       }
       
@@ -4938,7 +4938,7 @@ class ProductionDashboard {
           
           if (downtime > 30) {
             criticalDowntimes++; // Arrêts > 30 min
-            console.log(`🚨 [Alertes] ${hour}: Arrêt critique détecté (${downtime.toFixed(1)} min)`);
+            logger.error(`🚨 [Alertes] ${hour}: Arrêt critique détecté (${downtime.toFixed(1)} min)`);
           }
         } else {
           // Compter les heures sans production uniquement
@@ -4946,44 +4946,44 @@ class ProductionDashboard {
         }
       });
       
-      console.log(`📊 [Alertes] Arrêts critiques: ${criticalDowntimes}, Heures vides: ${productionGaps}`);
+      logger.debug(`📊 [Alertes] Arrêts critiques: ${criticalDowntimes}, Heures vides: ${productionGaps}`);
       
       // Afficher alertes critiques si nécessaire
       if (criticalDowntimes > 0 || productionGaps > 2) {
         this.showCriticalAlert(criticalDowntimes, productionGaps);
       }
     } catch (error) {
-      console.error('❌ Erreur alertes critiques:', error);
+      logger.error('❌ Erreur alertes critiques:', error);
     }
   }
   
   // 🆕 NOUVELLE FONCTION: Afficher alerte critique
   showCriticalAlert(criticalDowntimes, productionGaps) {
-    console.log(`🚨 Alerte: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
+    logger.error(`🚨 Alerte: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
     // Fonction pour afficher les alertes critiques
   }
   
   // 🆕 NOUVELLE FONCTION: Indicateurs de performance horaires
   updateHourlyPerformanceIndicators() {
-    console.log('📈 Mise à jour indicateurs performance horaires');
+    logger.debug('📈 Mise à jour indicateurs performance horaires');
     // Fonction pour mettre à jour les indicateurs de performance par heure
   }
   
   // 🆕 NOUVELLE FONCTION: Statut de production global
   updateProductionStatus() {
-    console.log('🏭 Mise à jour statut production global');
+    logger.debug('🏭 Mise à jour statut production global');
     // Fonction pour mettre à jour le statut global de production
   }
   
   // 🆕 NOUVELLE FONCTION: Indicateur de progression temporelle
   updateTimeProgressIndicator() {
-    console.log('⏰ Mise à jour indicateur progression temporelle');
+    logger.debug('⏰ Mise à jour indicateur progression temporelle');
     // Fonction pour mettre à jour l'indicateur de progression temporelle
   }
   
   // 🆕 NOUVELLE FONCTION: Visibilité du tableau
   updateTableVisibility() {
-    console.log('👁️ Mise à jour visibilité tableau');
+    logger.debug('👁️ Mise à jour visibilité tableau');
     // Fonction pour mettre à jour la visibilité du tableau
     this.ensureTableVisibility();
   }
@@ -5011,21 +5011,21 @@ class ProductionDashboard {
       }
       
     } catch (error) {
-      console.error('❌ Erreur états boutons:', error);
+      logger.error('❌ Erreur états boutons:', error);
     }
   }
   
   // 🆕 NOUVELLE FONCTION: Fallback de sécurité
   fallbackUpdate() {
     try {
-      console.log('🚨 Mode fallback - mise à jour minimale...');
+      logger.error('🚨 Mode fallback - mise à jour minimale...');
       this.updateKPIsFromTable();
       // ❌ DÉSACTIVÉ: trsManager causait des NaN%
       // if (window.trsManager) {
       //   window.trsManager.updateFromTable();
       // }
     } catch (error) {
-      console.error('❌ Même le fallback a échoué:', error);
+      logger.error('❌ Même le fallback a échoué:', error);
     }
   }
   
@@ -5042,7 +5042,7 @@ class ProductionDashboard {
     if (!confirmed) return;
     
     try {
-      console.log('🔄 Début de la réinitialisation des données...');
+      logger.info('🔄 Début de la réinitialisation des données...');
       
       // 1️⃣ Réinitialiser visuellement le tableau
       this.clearTableVisually();
@@ -5059,10 +5059,10 @@ class ProductionDashboard {
       // 5️⃣ Notification de succès
       this.showSuccessMessage('✅ Toutes les données ont été réinitialisées avec succès');
       
-      console.log('✅ Réinitialisation terminée avec succès');
+      logger.info('✅ Réinitialisation terminée avec succès');
       
     } catch (error) {
-      console.error('❌ Erreur lors de la réinitialisation:', error);
+      logger.error('❌ Erreur lors de la réinitialisation:', error);
       this.showError('❌ Erreur lors de la réinitialisation des données');
     }
   }
@@ -5107,7 +5107,7 @@ class ProductionDashboard {
   
   // 📊 FONCTION CORRIGÉE: Collecter TOUTES les données directement du tableau
   collectReportData() {
-    console.log('📊 Collecte des données AIC directement du tableau...');
+    logger.debug('📊 Collecte des données AIC directement du tableau...');
     
     const data = {
       date: this.currentDate,
@@ -5129,12 +5129,12 @@ class ProductionDashboard {
     // 🎯 Lire DIRECTEMENT du tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ Aucun tableau actif trouvé pour le rapport AIC');
+      logger.warn('⚠️ Aucun tableau actif trouvé pour le rapport AIC');
       throw new Error('Impossible de trouver le tableau de production. Assurez-vous que le tableau est chargé.');
     }
     
     const rows = activeTableBody.querySelectorAll('tr');
-    console.log(`📊 Lecture de ${rows.length} lignes du tableau pour rapport AIC`);
+    logger.debug(`📊 Lecture de ${rows.length} lignes du tableau pour rapport AIC`);
     
     rows.forEach(row => {
       const hour = row.dataset.hour;
@@ -5163,7 +5163,7 @@ class ProductionDashboard {
       // Calculs directs sans appel de fonction
       // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
       const theoreticalTarget = this.getCurrentHourlyTarget(); // Objectif horaire ACTUEL depuis input
-      console.log(`📊 [Rapport AIC] Utilisation de l'objectif actuel : ${theoreticalTarget}`);
+      logger.debug(`📊 [Rapport AIC] Utilisation de l'objectif actuel : ${theoreticalTarget}`);
       // ⬆️ FIN CORRECTION
       const efficiency = produced > 0 ? (produced / theoreticalTarget * 100) : 0;
       let performance = 'poor';
@@ -5198,7 +5198,7 @@ class ProductionDashboard {
         const downtimeKey = `${hour}_${team}`;
         const justificationData = this.justifiedDowntimes.get(downtimeKey);
         
-        console.log(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (produced=${produced}, pause=${isBreakTime})`);
+        logger.debug(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (produced=${produced}, pause=${isBreakTime})`);
         
         data.downtimes.push({
           ...hourData,
@@ -5207,7 +5207,7 @@ class ProductionDashboard {
         });
       } else if (downtime > 5 && produced === 0 && !isBreakTime) {
         // 🚫 Log explicite pour les lignes vides ignorées
-        console.log(`🚫 [Top3] Ligne ${hour} Équipe ${team} ignorée (Qté=0, downtime=${downtime}min calculé)`);
+        logger.debug(`🚫 [Top3] Ligne ${hour} Équipe ${team} ignorée (Qté=0, downtime=${downtime}min calculé)`);
       }
       
       // Collecter les problèmes qualité
@@ -5266,13 +5266,13 @@ class ProductionDashboard {
     // Trier les arrêts par durée décroissante
     data.downtimes.sort((a, b) => b.downtime_minutes - a.downtime_minutes);
     
-    console.log(`🔍 [AIC] AVANT TRI - Arrêts collectés:`, data.downtimes.map(d => `${d.hour} T${d.team_number}: ${d.downtime_minutes}min`));
+    logger.debug(`🔍 [AIC] AVANT TRI - Arrêts collectés:`, data.downtimes.map(d => `${d.hour} T${d.team_number}: ${d.downtime_minutes}min`));
     
     // Calculer les KPIs détaillés
     data.kpis = this.calculateDetailedKPIs(data);
     
-    console.log(`✅ Données AIC collectées: ${data.productionData.length} heures, ${data.downtimes.length} arrêts, ${data.qualityIssues.length} problèmes qualité`);
-    console.log('🔍 Top 3 arrêts détectés:', data.downtimes.slice(0, 3).map(d => ({
+    logger.info(`✅ Données AIC collectées: ${data.productionData.length} heures, ${data.downtimes.length} arrêts, ${data.qualityIssues.length} problèmes qualité`);
+    logger.debug('🔍 Top 3 arrêts détectés:', data.downtimes.slice(0, 3).map(d => ({
       hour: d.hour,
       team: d.team_number,
       downtime: d.downtime_minutes,
@@ -5299,13 +5299,13 @@ class ProductionDashboard {
     // Efficacité théorique (40 produits/min * 60 min/heure)
     // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
     const theoreticalHourlyTarget = this.getCurrentHourlyTarget(); // Objectif horaire ACTUEL depuis input
-    console.log(`📊 [Rapport AIC - KPIs] Utilisation de l'objectif actuel : ${theoreticalHourlyTarget}`);
+    logger.debug(`📊 [Rapport AIC - KPIs] Utilisation de l'objectif actuel : ${theoreticalHourlyTarget}`);
     // ⬆️ FIN CORRECTION
     const theoreticalTotal = productionData.filter(d => !d.isBreakTime).length * theoreticalHourlyTarget;
     const globalEfficiency = theoreticalTotal > 0 ? (totalProduced / theoreticalTotal * 100) : 0;
     
     // 🔍 DEBUG - Afficher les valeurs calculées
-    console.log(`📊 [Rapport AIC - KPIs Calculés]:`, {
+    logger.debug(`📊 [Rapport AIC - KPIs Calculés]:`, {
       hourlyTarget: theoreticalHourlyTarget,
       heuresProduction: productionData.filter(d => !d.isBreakTime).length,
       theoreticalTotal: theoreticalTotal,
@@ -5394,7 +5394,7 @@ class ProductionDashboard {
   // 🎨 Générer le HTML du rapport
   generateReportHTML(data) {
     // 🔍 DEBUG - Vérifier les valeurs KPIs avant génération HTML
-    console.log('🎨 [generateReportHTML] Valeurs KPIs reçues:', {
+    logger.debug('🎨 [generateReportHTML] Valeurs KPIs reçues:', {
       theoreticalTotal: data.kpis.theoreticalTotal,
       hourlyTargetUsed: data.kpis.hourlyTargetUsed,
       totalProduced: data.kpis.totalProduced,
@@ -5782,10 +5782,10 @@ class ProductionDashboard {
               Top 3 Arrêts les Plus Impactants
             </h3>
             ${(() => {
-              console.log('🎨 [HTML] Génération section Top 3 - Nombre d\'arrêts:', data.downtimes.length);
-              console.log('🎨 [HTML] Liste des arrêts:', data.downtimes);
+              logger.debug('🎨 [HTML] Génération section Top 3 - Nombre d\'arrêts:', data.downtimes.length);
+              logger.debug('🎨 [HTML] Liste des arrêts:', data.downtimes);
               if (data.downtimes.length === 0) {
-                console.warn('⚠️ [HTML] AUCUN ARRÊT DANS data.downtimes - La section sera masquée !');
+                logger.warn('⚠️ [HTML] AUCUN ARRÊT DANS data.downtimes - La section sera masquée !');
               }
               return data.downtimes.length > 0;
             })() ? 
@@ -6051,7 +6051,7 @@ class ProductionDashboard {
     const lossFromRejects = data.kpis.totalRejected * 2.5;
     // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser l'objectif actuel de l'input
     const lossFromDowntime = (totalDowntime / 60) * this.getCurrentHourlyTarget() * 2.5; // Perte théorique
-    console.log(`📊 [Rapport AIC - Économique] Utilisation de l'objectif actuel : ${this.getCurrentHourlyTarget()}`);
+    logger.debug(`📊 [Rapport AIC - Économique] Utilisation de l'objectif actuel : ${this.getCurrentHourlyTarget()}`);
     // ⬆️ FIN CORRECTION
     
     suggestions.push(`
@@ -6731,7 +6731,7 @@ class ProductionDashboard {
       const expectedProduction = 60 * theoreticalRate;
       const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
       
-      console.log(`📊 [v1.4.25 updatePriorityAlerts] ${hour}h Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
+      logger.debug(`📊 [v1.4.25 updatePriorityAlerts] ${hour}h Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
       
       totalDowntime += downtime;
       
@@ -6897,7 +6897,7 @@ class ProductionDashboard {
   generateAutoAINotification(hour, team, downtime) {
     const notificationKey = `${hour}_${team}`;
     
-    console.log(`🔔 APPEL generateAutoAINotification:`, {
+    logger.debug(`🔔 APPEL generateAutoAINotification:`, {
       hour, team, downtime, notificationKey,
       timestamp: new Date().toISOString(),
       stack: new Error().stack?.split('\n')[1]
@@ -6917,7 +6917,7 @@ class ProductionDashboard {
     
     // Vider complètement les notifications pour cette heure/équipe avant d'en créer une nouvelle
     if (this.aiNotifications[notificationKey].length > 0) {
-      console.log(`🧹 Suppression ${this.aiNotifications[notificationKey].length} notification(s) existante(s) pour ${notificationKey}`);
+      logger.debug(`🧹 Suppression ${this.aiNotifications[notificationKey].length} notification(s) existante(s) pour ${notificationKey}`);
       this.aiNotifications[notificationKey] = [];
     }
     
@@ -6965,7 +6965,7 @@ class ProductionDashboard {
     // 🔔 NOTIFICATION VISUELLE IMMÉDIATE
     this.showAIAlert(notification);
     
-    console.log('🤖 IA: Notification générée automatiquement:', notification);
+    logger.debug('🤖 IA: Notification générée automatiquement:', notification);
   }
 
   // 🎯 GÉNÉRATION DE SOLUTIONS IA PERTINENTES
@@ -6975,7 +6975,7 @@ class ProductionDashboard {
     const existingJustification = this.justifiedDowntimes.get(downtimeKey);
     
     if (existingJustification) {
-      console.log('🤖 Utilisation justification existante:', existingJustification);
+      logger.debug('🤖 Utilisation justification existante:', existingJustification);
       // Utiliser les solutions spécialisées basées sur la cause identifiée
       return {
         type: 'specialized',
@@ -6993,7 +6993,7 @@ class ProductionDashboard {
     let problemType = 'generic';
     let solution = '';
     
-    console.log('🤖 Aucune justification trouvée, analyse des commentaires...');
+    logger.debug('🤖 Aucune justification trouvée, analyse des commentaires...');
     
     // ANALYSE PAR MOTS-CLÉS OPÉRATEUR
     if (commentLower.includes('bec') || commentLower.includes('buse') || commentLower.includes('bouché')) {
@@ -7151,7 +7151,7 @@ class ProductionDashboard {
     if (quantityProduced !== null && quantityProduced === 0) {
       // Si justifié, afficher en vert même si prod=0
       if (isJustified) {
-        console.log(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: Prod=0 mais JUSTIFIÉ`);
+        logger.info(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: Prod=0 mais JUSTIFIÉ`);
         const justif = this.justifiedDowntimes.get(downtimeKey);
         return `
           <div class="downtime-display" style="background: #dcfce7; color: #166534; border: 2px solid #22c55e; padding: 8px; border-radius: 6px; text-align: center;">
@@ -7163,7 +7163,7 @@ class ProductionDashboard {
           </div>
         `;
       }
-      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-"`);
+      logger.debug(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Production=0 → Affichage "-"`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
           <span class="font-medium" style="font-size: 18px;">-</span>
@@ -7173,7 +7173,7 @@ class ProductionDashboard {
     
     // Si downtime invalide, NaN, null, undefined, ou <= 0, TOUJOURS afficher "-"
     if (isNaN(downtimeNum) || downtimeNum === null || downtimeNum === undefined || downtimeNum <= 0) {
-      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${downtime} → Affichage "-" (ligne vide ou OK)`);
+      logger.debug(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${downtime} → Affichage "-" (ligne vide ou OK)`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
           <span class="font-medium" style="font-size: 18px;">-</span>
@@ -7187,7 +7187,7 @@ class ProductionDashboard {
     
     // ✅ DOUBLE VÉRIFICATION: Après arrondi, si toujours 0, afficher "-"
     if (roundedDowntime <= 0) {
-      console.log(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Arrondi=${roundedDowntime} → Affichage "-" (après arrondi)`);
+      logger.debug(`🟢 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Arrondi=${roundedDowntime} → Affichage "-" (après arrondi)`);
       return `
         <div class="downtime-display" style="background: #f3f4f6; color: #9ca3af; border-color: #d1d5db; padding: 8px; border-radius: 6px; text-align: center; border: 2px solid;">
           <span class="font-medium" style="font-size: 18px;">-</span>
@@ -7196,11 +7196,11 @@ class ProductionDashboard {
     }
     
     // Log pour traçabilité (downtime > 0)
-    console.log(`🔴 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${roundedDowntime}m (ARRÊT DÉTECTÉ)`);
+    logger.debug(`🔴 [getSmartDowntimeDisplay] ${hour || 'N/A'} T${team}: Downtime=${roundedDowntime}m (ARRÊT DÉTECTÉ)`);
     
     // DEBUG: Log de la vérification
     if (roundedDowntime >= 5) {
-      console.log(`🔍 Vérif justification ${hour} T${team}:`, {
+      logger.debug(`🔍 Vérif justification ${hour} T${team}:`, {
         downtimeKey,
         isJustified,
         hasInMap: this.justifiedDowntimes.has(downtimeKey),
@@ -7535,7 +7535,7 @@ class ProductionDashboard {
         throw new Error(result.error);
       }
     } catch (error) {
-      console.error('Erreur génération IA:', error);
+      logger.error('Erreur génération IA:', error);
       container.innerHTML = `
         <div class="text-red-600 text-xs">
           <i class="fas fa-exclamation-triangle mr-1"></i>
@@ -7835,12 +7835,12 @@ class ProductionDashboard {
   
   // NOUVEAU: Analyse intelligente pour déterminer si dialogue nécessaire
   analyzeInitialProblem(id, hour, team) {
-    console.log('analyzeInitialProblem:', { id, hour, team }); // Debug
+    logger.debug('analyzeInitialProblem:', { id, hour, team }); // Debug
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
-    console.log('Ligne trouvée:', row); // Debug
+    logger.debug('Ligne trouvée:', row); // Debug
     
     if (!row) {
-      console.warn('Aucune ligne trouvée pour hour:', hour, 'team:', team);
+      logger.warn('Aucune ligne trouvée pour hour:', hour, 'team:', team);
       // Retourner une analyse par défaut
       return {
         canQuickSolve: false,
@@ -7974,7 +7974,7 @@ class ProductionDashboard {
         throw new Error(result.error || 'Erreur API');
       }
     } catch (error) {
-      console.error('Erreur chargement solution rapide:', error);
+      logger.error('Erreur chargement solution rapide:', error);
       container.innerHTML = `
         <div class="bg-red-50 border border-red-200 rounded-lg p-4">
           <h4 class="font-bold text-red-800 mb-2">
@@ -8120,7 +8120,7 @@ class ProductionDashboard {
   }
   
   selectQuickAnswer(answer) {
-    console.log('selectQuickAnswer appelée avec:', answer); // Debug
+    logger.debug('selectQuickAnswer appelée avec:', answer); // Debug
     
     // 🛠️ GESTION DES ACTIONS SPÉCIALES
     if (answer.includes('Forcer réponse IA')) {
@@ -8145,7 +8145,7 @@ class ProductionDashboard {
     this.addChatMessage('user', answer);
     
     // 🔄 GÉNÉRER RÉPONSE AVEC DEBUG
-    console.log('Génération réponse pour:', answer);
+    logger.debug('Génération réponse pour:', answer);
     
     // Effacer les boutons rapides d'abord
     document.getElementById('quickAnswers').innerHTML = '';
@@ -8155,18 +8155,18 @@ class ProductionDashboard {
   }
   
   sendChatMessage() {
-    console.log('=== sendChatMessage appelée! ==='); // Debug
-    console.log('Contexte this:', this); // Debug
+    logger.debug('=== sendChatMessage appelée! ==='); // Debug
+    logger.debug('Contexte this:', this); // Debug
     
     const chatInput = document.getElementById('chatInput');
-    console.log('ChatInput trouvé:', chatInput); // Debug
+    logger.debug('ChatInput trouvé:', chatInput); // Debug
     
     const message = chatInput?.value?.trim();
-    console.log('Message extrait:', message); // Debug
+    logger.debug('Message extrait:', message); // Debug
     
     // Test de fonction de base
     if (!this.addChatMessage) {
-      console.error('ERREUR: addChatMessage not found on this context!');
+      logger.error('ERREUR: addChatMessage not found on this context!');
       alert('Erreur: Contexte perdu dans sendChatMessage');
       return;
     }
@@ -8196,8 +8196,8 @@ class ProductionDashboard {
   }
   
   async generateIntelligentResponse(userMessage) {
-    console.log('generateIntelligentResponse appelée avec:', userMessage); // Debug
-    console.log('Variables diagnostiques:', {
+    logger.debug('generateIntelligentResponse appelée avec:', userMessage); // Debug
+    logger.debug('Variables diagnostiques:', {
       id: this.currentDiagnosticId,
       hour: this.currentDiagnosticHour,
       team: this.currentDiagnosticTeam
@@ -8221,7 +8221,7 @@ class ProductionDashboard {
       
       // Récupérer les informations du problème
       const analysis = this.analyzeInitialProblem(this.currentDiagnosticId, this.currentDiagnosticHour, this.currentDiagnosticTeam);
-      console.log('Analysis:', analysis); // Debug
+      logger.debug('Analysis:', analysis); // Debug
       
       // 🛡️ VÉRIFICATION DE L'ANALYSE
       if (!analysis) {
@@ -8230,7 +8230,7 @@ class ProductionDashboard {
       
       // Créer un contexte enrichi avec le message utilisateur
       const enrichedComment = `${analysis.comment} | DIALOGUE: ${userMessage}`;
-      console.log('Enriched comment:', enrichedComment); // Debug
+      logger.debug('Enriched comment:', enrichedComment); // Debug
       
       // 🚀 APPEL API AVEC GESTION TIMEOUT
       const apiPromise = fetch('/api/ai-suggestions', {
@@ -8268,7 +8268,7 @@ class ProductionDashboard {
       }
       
     } catch (error) {
-      console.error('Erreur génération réponse IA:', error);
+      logger.error('Erreur génération réponse IA:', error);
       
       // Supprimer indicateur de chargement
       const messages = document.getElementById('chatMessagesList');
@@ -8507,7 +8507,7 @@ class ProductionDashboard {
       team: this.currentDiagnosticTeam
     };
     
-    console.log('Message non traité:', logEntry);
+    logger.debug('Message non traité:', logEntry);
     
     // Stocker en localStorage pour analyse
     const logs = JSON.parse(localStorage.getItem('unprocessedMessages') || '[]');
@@ -8582,19 +8582,19 @@ class ProductionDashboard {
     
     // APPROCHE SIMPLE ET DIRECTE - FONCTIONNE À COUP SÛR
     setTimeout(() => {
-      console.log('=== Configuration des listeners de chat ===');
+      logger.debug('=== Configuration des listeners de chat ===');
       
       // Créer une fonction globale de test accessible
       window.sendChatTest = () => {
-        console.log('Test chat global appelé');
+        logger.debug('Test chat global appelé');
         const input = document.getElementById('chatInput');
         if (input && input.value.trim()) {
-          console.log('Envoi message:', input.value);
+          logger.debug('Envoi message:', input.value);
           dashboard.addChatMessage('user', input.value);
           dashboard.addChatMessage('assistant', '✅ **Test réussi!** Le chat IA fonctionne correctement.');
           input.value = '';
         } else {
-          console.log('Pas de message ou input non trouvé');
+          logger.debug('Pas de message ou input non trouvé');
         }
       };
       
@@ -8604,26 +8604,26 @@ class ProductionDashboard {
       
       if (sendBtn) {
         sendBtn.onclick = () => {
-          console.log('Click sur send - appel dashboard.sendChatMessage');
+          logger.debug('Click sur send - appel dashboard.sendChatMessage');
           if (window.dashboard && window.dashboard.sendChatMessage) {
             window.dashboard.sendChatMessage();
           } else {
-            console.error('Dashboard ou sendChatMessage non trouvé');
+            logger.error('Dashboard ou sendChatMessage non trouvé');
             window.sendChatTest();
           }
         };
-        console.log('Listener onclick ajouté au bouton send');
+        logger.debug('Listener onclick ajouté au bouton send');
       }
       
       if (chatInput) {
         chatInput.onkeypress = (e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            console.log('Enter pressé - appel dashboard.sendChatMessage');
+            logger.debug('Enter pressé - appel dashboard.sendChatMessage');
             if (window.dashboard && window.dashboard.sendChatMessage) {
               window.dashboard.sendChatMessage();
             } else {
-              console.error('Dashboard ou sendChatMessage non trouvé');
+              logger.error('Dashboard ou sendChatMessage non trouvé');
               window.sendChatTest();
             }
           }
@@ -8636,12 +8636,12 @@ class ProductionDashboard {
             charCountElement.textContent = count;
           }
         };
-        console.log('Listeners ajoutés au chat input');
+        logger.debug('Listeners ajoutés au chat input');
       }
       
       // Rendre dashboard globalement accessible  
       window.dashboard = this;
-      console.log('Dashboard rendu global:', window.dashboard);
+      logger.debug('Dashboard rendu global:', window.dashboard);
       
     }, 200);
     
@@ -8701,7 +8701,7 @@ class ProductionDashboard {
         this.resetAITimer();
       }
       
-      console.log('🚪 Diagnostic IA fermé et réinitialisé');
+      logger.info('🚪 Diagnostic IA fermé et réinitialisé');
     }, 300);
   }
   
@@ -9056,7 +9056,7 @@ class ProductionDashboard {
     let autoCloseTimeout = setTimeout(() => {
       if (modal && modal.parentElement) {
         modal.remove();
-        console.log('🤖 Modal IA fermé automatiquement après 30s');
+        logger.debug('🤖 Modal IA fermé automatiquement après 30s');
       }
     }, 30000);
     
@@ -9067,7 +9067,7 @@ class ProductionDashboard {
       autoCloseTimeout = setTimeout(() => {
         if (modal && modal.parentElement) {
           modal.remove();
-          console.log('🤖 Modal IA fermé automatiquement après interaction');
+          logger.debug('🤖 Modal IA fermé automatiquement après interaction');
         }
       }, 30000);
     });
@@ -9163,40 +9163,40 @@ class ProductionDashboard {
   
   // 👁️ AFFICHAGE SOLUTIONS DÉTAILLÉES 
   showDetailedSolutions(hour, team, notificationId) {
-    console.log('🔍 DÉBUT showDetailedSolutions pour:', { hour, team, notificationId });
+    logger.info('🔍 DÉBUT showDetailedSolutions pour:', { hour, team, notificationId });
     
     const notificationKey = `${hour}_${team}`;
-    console.log('🔍 Recherche notification avec clé:', notificationKey);
-    console.log('🔍 Notifications disponibles:', this.aiNotifications);
+    logger.debug('🔍 Recherche notification avec clé:', notificationKey);
+    logger.debug('🔍 Notifications disponibles:', this.aiNotifications);
     
     const notification = this.aiNotifications?.[notificationKey]?.find(n => n.id == notificationId);
-    console.log('🔍 Notification trouvée:', notification);
+    logger.debug('🔍 Notification trouvée:', notification);
     
     if (!notification || !notification.solution?.specializedSolutions) {
-      console.log('❌ Notification ou solutions spécialisées non trouvées');
-      console.log('❌ notification:', !!notification);
-      console.log('❌ solution:', notification?.solution);
-      console.log('❌ specializedSolutions:', notification?.solution?.specializedSolutions);
+      logger.error('❌ Notification ou solutions spécialisées non trouvées');
+      logger.error('❌ notification:', !!notification);
+      logger.error('❌ solution:', notification?.solution);
+      logger.error('❌ specializedSolutions:', notification?.solution?.specializedSolutions);
       this.showQuickMessage('Solutions détaillées non disponibles');
       return;
     }
     
-    console.log('✅ Notification trouvée avec', notification.solution.specializedSolutions.length, 'solutions');
-    console.log('✅ Justification:', notification.justification);
+    logger.info('✅ Notification trouvée avec', notification.solution.specializedSolutions.length, 'solutions');
+    logger.info('✅ Justification:', notification.justification);
     
     // Fermer d'abord le modal de notifications IA
     const notificationsModal = document.getElementById('aiNotificationsModal');
     if (notificationsModal) {
       notificationsModal.remove();
-      console.log('🗂️ Modal notifications fermé');
+      logger.debug('🗂️ Modal notifications fermé');
     }
     
     // Attendre un petit délai pour une transition fluide
     setTimeout(() => {
-      console.log('🤖 Appel showAIModalWithSolutions...');
+      logger.debug('🤖 Appel showAIModalWithSolutions...');
       // Ouvrir le modal de solutions spécialisées avec le contexte de justification
       this.showAIModalWithSolutions(notification.justification, notification.solution.specializedSolutions);
-      console.log('🤖 Modal solutions détaillées ouvert');
+      logger.debug('🤖 Modal solutions détaillées ouvert');
     }, 200);
   }
 
@@ -9236,7 +9236,7 @@ class ProductionDashboard {
         modal.style.opacity = '0.5';
         setTimeout(() => {
           modal.remove();
-          console.log('📖 Toutes notifications marquées lues et modal fermé');
+          logger.debug('📖 Toutes notifications marquées lues et modal fermé');
         }, 500);
       }
     }
@@ -9254,7 +9254,7 @@ class ProductionDashboard {
         setTimeout(() => {
           if (modal.parentElement) {
             modal.remove();
-            console.log(`🚪 Modal ${modalId} supprimé proprement`);
+            logger.debug(`🚪 Modal ${modalId} supprimé proprement`);
           }
         }, 300);
       } else {
@@ -9265,7 +9265,7 @@ class ProductionDashboard {
         setTimeout(() => {
           modal.classList.add('hidden');
           modal.style.opacity = ''; // Reset opacity
-          console.log(`🚪 Modal ${modalId} masqué proprement`);
+          logger.debug(`🚪 Modal ${modalId} masqué proprement`);
         }, 300);
       }
     }
@@ -9278,7 +9278,7 @@ class ProductionDashboard {
       const modal = document.getElementById(modalId);
       if (modal && !modal.classList.contains('hidden')) {
         modal.classList.add('hidden');
-        console.log(`🧹 Modal ${modalId} masqué`);
+        logger.debug(`🧹 Modal ${modalId} masqué`);
       }
     });
   }
@@ -9789,7 +9789,7 @@ class ProductionDashboard {
         this.addChatMessage('assistant', '❌ Erreur lors de la génération des suggestions. Veuillez réessayer.');
       }
     } catch (error) {
-      console.error('Erreur suggestions chat:', error);
+      logger.error('Erreur suggestions chat:', error);
       this.addChatMessage('assistant', '❌ Erreur technique. Vérifiez votre connexion et réessayez.');
     }
   }
@@ -9816,7 +9816,7 @@ class ProductionDashboard {
   
   showError(message) {
     // Afficher une notification d'erreur
-    console.error(message);
+    logger.error(message);
     
     // Créer une notification temporaire
     const notification = document.createElement('div');
@@ -9849,7 +9849,7 @@ class ProductionDashboard {
       // Nettoyer la suggestion temporaire
       delete window.tempSuggestions[modalId];
     } else {
-      console.error('Suggestion non trouvée:', modalId);
+      logger.error('Suggestion non trouvée:', modalId);
     }
   }
   
@@ -10157,7 +10157,7 @@ class ProductionDashboard {
 
   setupTimeProgressIndicator() {
     // 🚫 DÉSACTIVÉ: Indicateur de progression du temps pour éviter fluctuations
-    console.log('🚫 TIMER DÉSACTIVÉ: setupTimeProgressIndicator');
+    logger.info('🚫 TIMER DÉSACTIVÉ: setupTimeProgressIndicator');
     // this.updateTimeProgress();
     
     // 🚫 DÉSACTIVÉ: Mettre à jour toutes les 10 secondes
@@ -10312,13 +10312,13 @@ class ProductionDashboard {
       // Activer l'heure cible
       this.activateCurrentHour(targetCell, minute);
       
-      console.log(`🕐 Debug: Affichage forcé sur ${hour}:${minute.toString().padStart(2, '0')}`);
+      logger.debug(`🕐 Debug: Affichage forcé sur ${hour}:${minute.toString().padStart(2, '0')}`);
     }
   }
 
   // Démonstration automatique de l'indicateur (pour tests)
   demonstrateTimeProgress() {
-    console.log('🎮 DÉMONSTRATION STYLE STREET FIGHTER - Indicateur de temps');
+    logger.debug('🎮 DÉMONSTRATION STYLE STREET FIGHTER - Indicateur de temps');
     
     const hours = [8, 9, 10, 14, 15, 16]; // Heures à démontrer
     let currentIndex = 0;
@@ -10344,7 +10344,7 @@ class ProductionDashboard {
         
         progressDemo();
       } else {
-        console.log('✅ Démonstration terminée');
+        logger.info('✅ Démonstration terminée');
         // Revenir à l'heure réelle
         this.updateTimeProgress();
       }
@@ -10362,12 +10362,12 @@ class ProductionDashboard {
     // 🎯 Utiliser le tableau actif (principal ou détaché)
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      console.warn('⚠️ Aucun tableau actif trouvé');
+      logger.warn('⚠️ Aucun tableau actif trouvé');
       return;
     }
     
     const tableRows = activeTableBody.querySelectorAll('tr[data-hour]');
-    console.log(`📊 Mise à jour performances: ${tableRows.length} lignes trouvées dans le tableau actif`);
+    logger.debug(`📊 Mise à jour performances: ${tableRows.length} lignes trouvées dans le tableau actif`);
     
     tableRows.forEach(row => {
       const hourData = this.extractRowData(row);
@@ -10834,7 +10834,7 @@ class ProductionDashboard {
 
   // 🤖 INTÉGRATION AI-JUSTIFICATION - OUVERTURE IA AVEC CONTEXTE DE CAUSE D'ARRÊT
   openAIWithCauseContext(justification) {
-    console.log('🤖 Ouverture IA avec contexte de cause:', justification);
+    logger.debug('🤖 Ouverture IA avec contexte de cause:', justification);
     
     // Définir le contexte pour l'IA
     this.currentDiagnosticId = `justified_${justification.hour}_${justification.team}`;
@@ -10853,7 +10853,7 @@ class ProductionDashboard {
         (current.duration > prev.duration) ? current : prev
       );
       
-      console.log('🔄 Adaptation format justifications multiples:', {
+      logger.info('🔄 Adaptation format justifications multiples:', {
         original: justification.justifications,
         mainJustification: mainJustification
       });
@@ -10866,9 +10866,9 @@ class ProductionDashboard {
         downtime: justification.downtime || mainJustification.duration
       };
       
-      console.log('✅ Contexte IA adapté:', aiContext);
+      logger.info('✅ Contexte IA adapté:', aiContext);
     } else {
-      console.warn('⚠️ Format justification ancien ou invalide, utilisation directe');
+      logger.warn('⚠️ Format justification ancien ou invalide, utilisation directe');
     }
     
     // Générer des solutions spécialisées selon la cause
@@ -10890,7 +10890,7 @@ class ProductionDashboard {
     const rejects = justification.rejects || 0;
     const urgencyLevel = justification.urgencyLevel || 'medium';
     
-    console.log('🤖 Génération de solutions pour:', { 
+    logger.debug('🤖 Génération de solutions pour:', { 
       category, 
       cause, 
       downtime, 
@@ -10922,7 +10922,7 @@ class ProductionDashboard {
     
     // Mapper vers catégorie générale si nécessaire
     const generalCategory = equipmentMapping[category] || category;
-    console.log('🤖 Mapping:', category, '→', generalCategory);
+    logger.debug('🤖 Mapping:', category, '→', generalCategory);
 
     let solutions = [];
 
@@ -11082,7 +11082,7 @@ class ProductionDashboard {
     const rejects = context.rejects || 0;
     const urgencyLevel = context.urgencyLevel || 'medium';
     
-    console.log(`🎯 Solutions Qualité avec contexte: cause="${cause}", commentaire="${operatorComment}", rebuts=${rejects}`);
+    logger.info(`🎯 Solutions Qualité avec contexte: cause="${cause}", commentaire="${operatorComment}", rebuts=${rejects}`);
     
     // 🔍 ANALYSE CONTEXTE TRIEUSE PONDÉRALE
     let qualityInsights = [];
@@ -11200,7 +11200,7 @@ class ProductionDashboard {
     const rejects = context.rejects || 0;
     const urgencyLevel = context.urgencyLevel || 'medium';
     
-    console.log(`🎯 Solutions Emballage avec contexte: cause="${cause}", commentaire="${operatorComment}", rebuts=${rejects}`);
+    logger.info(`🎯 Solutions Emballage avec contexte: cause="${cause}", commentaire="${operatorComment}", rebuts=${rejects}`);
     
     // 🔍 ANALYSE CONTEXTE OPÉRATEUR POUR SOLUTIONS PERTINENTES
     let contextualInsights = [];
@@ -11301,34 +11301,34 @@ class ProductionDashboard {
     const hour = justification.hour;
     const team = justification.team;
     
-    console.log('🧠 showAIBrainIcon appelé pour', hour, 'Équipe', team);
-    console.log('🧠 Justification complète:', justification);
+    logger.debug('🧠 showAIBrainIcon appelé pour', hour, 'Équipe', team);
+    logger.debug('🧠 Justification complète:', justification);
     
     // DEBUG: Lister toutes les lignes
     const allRows = document.querySelectorAll('tr[data-hour][data-team]');
-    console.log('🧠 Nombre de lignes trouvées:', allRows.length);
+    logger.debug('🧠 Nombre de lignes trouvées:', allRows.length);
     allRows.forEach(r => {
-      console.log('  Ligne:', r.dataset.hour, 'Équipe:', r.dataset.team);
+      logger.debug('  Ligne:', r.dataset.hour, 'Équipe:', r.dataset.team);
     });
     
     // Trouver le conteneur du cerveau dans la ligne correspondante
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     if (!row) {
-      console.error('❌ Ligne non trouvée pour', hour, 'Équipe', team);
-      console.error('❌ Sélecteur utilisé:', `tr[data-hour="${hour}"][data-team="${team}"]`);
+      logger.error('❌ Ligne non trouvée pour', hour, 'Équipe', team);
+      logger.error('❌ Sélecteur utilisé:', `tr[data-hour="${hour}"][data-team="${team}"]`);
       return;
     }
     
-    console.log('✅ Ligne trouvée:', row);
+    logger.info('✅ Ligne trouvée:', row);
     
     const brainContainer = row.querySelector('.ai-brain-container');
     if (!brainContainer) {
-      console.error('❌ Conteneur cerveau non trouvé dans la ligne');
-      console.error('❌ Contenu de la ligne:', row.innerHTML);
+      logger.error('❌ Conteneur cerveau non trouvé dans la ligne');
+      logger.error('❌ Contenu de la ligne:', row.innerHTML);
       return;
     }
     
-    console.log('✅ Conteneur cerveau trouvé:', brainContainer);
+    logger.info('✅ Conteneur cerveau trouvé:', brainContainer);
     
     // Stocker la justification dans un attribut data
     const justKey = `${hour}_${team}`;
@@ -11350,26 +11350,26 @@ class ProductionDashboard {
       btn.addEventListener('click', () => {
         const justKey = `${hour}_${team}`;
         const storedJustification = this.justifiedDowntimes.get(justKey);
-        console.log('🧠 Clic cerveau, justification:', storedJustification);
+        logger.debug('🧠 Clic cerveau, justification:', storedJustification);
         if (storedJustification) {
           this.openAIWithCauseContext(storedJustification);
         }
       });
     }
     
-    console.log('✅ Cerveau IA affiché pour', hour, 'Équipe', team);
+    logger.info('✅ Cerveau IA affiché pour', hour, 'Équipe', team);
   }
 
   // 🤖 AFFICHAGE MODAL IA AVEC SOLUTIONS PRÉ-GÉNÉRÉES
   showAIModalWithSolutions(justification, solutions) {
-    console.log('🤖 Redirection vers Chat IA Expert');
-    console.log('🤖 justification:', justification);
+    logger.debug('🤖 Redirection vers Chat IA Expert');
+    logger.debug('🤖 justification:', justification);
     
     // Appeler le Chat IA Expert avec le contexte
     if (window.cosmeticAIChat) {
       window.cosmeticAIChat.openWithDowntimeContext(justification);
     } else {
-      console.error('❌ Chat IA non disponible');
+      logger.error('❌ Chat IA non disponible');
     }
     
     // Ouvrir le modal du chat
@@ -11530,7 +11530,7 @@ class ProductionDashboard {
   enrichAINotificationsWithContext(justification) {
     const notificationKey = `${justification.hour}_${justification.team}`;
     
-    console.log('🤖 Enrichissement des notifications IA avec justification:', justification);
+    logger.debug('🤖 Enrichissement des notifications IA avec justification:', justification);
     
     // Initialiser le système de notifications si nécessaire
     if (!this.aiNotifications) {
@@ -11595,7 +11595,7 @@ class ProductionDashboard {
       }
     });
     
-    console.log(`🤖 Notifications enrichies pour ${notificationKey}:`, this.aiNotifications[notificationKey]);
+    logger.debug(`🤖 Notifications enrichies pour ${notificationKey}:`, this.aiNotifications[notificationKey]);
     
     // Rafraîchir l'affichage de la colonne IA pour cette cellule
 
@@ -11621,7 +11621,7 @@ class ProductionDashboard {
       }
     }, 1000);
     
-    console.log('⏰ Timer IA démarré');
+    logger.debug('⏰ Timer IA démarré');
   }
 
   pauseAITimer() {
@@ -11631,7 +11631,7 @@ class ProductionDashboard {
     this.aiTimerInterval = null;
     this.aiPausedTime += Date.now() - this.aiStartTime;
     
-    console.log('⏸️ Timer IA mis en pause');
+    logger.debug('⏸️ Timer IA mis en pause');
   }
 
   resetAITimer() {
@@ -11648,7 +11648,7 @@ class ProductionDashboard {
       timerElement.textContent = '00:00';
     }
     
-    console.log('🔄 Timer IA remis à zéro');
+    logger.info('🔄 Timer IA remis à zéro');
   }
 
   // 🤖 GESTION SOLUTIONS INDIVIDUELLES
@@ -11681,7 +11681,7 @@ class ProductionDashboard {
       }
     }
     
-    console.log(`✅ Solution ${solutionId} marquée comme terminée`);
+    logger.info(`✅ Solution ${solutionId} marquée comme terminée`);
   }
 
   markAllSolutionsCompleted() {
@@ -11697,7 +11697,7 @@ class ProductionDashboard {
     // Afficher notification de succès
     this.showQuickSuccess('🎉 Toutes les solutions ont été appliquées avec succès !');
     
-    console.log('🎯 Toutes les solutions marquées comme terminées');
+    logger.info('🎯 Toutes les solutions marquées comme terminées');
   }
 
   requestAdditionalHelp() {
@@ -11723,7 +11723,7 @@ class ProductionDashboard {
     
     content.appendChild(additionalHelp);
     
-    console.log('📞 Aide supplémentaire demandée');
+    logger.debug('📞 Aide supplémentaire demandée');
   }
 }
 
@@ -11731,7 +11731,7 @@ class ProductionDashboard {
 function forceShowTable() {
   const tableWrapper = document.querySelector('.modern-table-wrapper');
   if (tableWrapper) {
-    console.log('🚨 FORCE AFFICHAGE TABLEAU');
+    logger.error('🚨 FORCE AFFICHAGE TABLEAU');
     tableWrapper.style.display = 'block !important';
     tableWrapper.style.visibility = 'visible !important';
     tableWrapper.style.opacity = '1 !important';
@@ -11742,14 +11742,14 @@ function forceShowTable() {
 // Initialiser l'application
 // 🚀 FONCTION GLOBALE POUR AFFICHER/MASQUER LE TABLEAU SOUS LE BOUTON
 function toggleTableVisibility() {
-  console.log('🎯 toggleTableVisibility() appelée - Tableau sous le bouton !');
+  logger.info('🎯 toggleTableVisibility() appelée - Tableau sous le bouton !');
   
   const tableSection = document.getElementById('tableSection');
   const toggleBtn = document.getElementById('toggleTableBtn');
   const toggleText = document.getElementById('toggleTableText');
   
   if (!tableSection) {
-    console.error('❌ Section tableau non trouvée !');
+    logger.error('❌ Section tableau non trouvée !');
     return;
   }
   
@@ -11758,7 +11758,7 @@ function toggleTableVisibility() {
   
   if (isVisible) {
     // 🔒 FERMER LE TABLEAU
-    console.log('🔒 Fermeture du tableau...');
+    logger.debug('🔒 Fermeture du tableau...');
     
     // Animation de fermeture
     tableSection.style.transition = 'all 0.4s ease-out';
@@ -11787,11 +11787,11 @@ function toggleTableVisibility() {
       toggleText.textContent = 'Afficher Tableau';
     }
     
-    console.log('✅ Tableau fermé !');
+    logger.info('✅ Tableau fermé !');
     
   } else {
     // 🔓 AFFICHER LE TABLEAU
-    console.log('🔓 Affichage du tableau...');
+    logger.debug('🔓 Affichage du tableau...');
     
     // Afficher la section
     tableSection.classList.remove('hidden');
@@ -11838,7 +11838,7 @@ function toggleTableVisibility() {
       });
     }, 500);
     
-    console.log('✅ Tableau affiché !');
+    logger.info('✅ Tableau affiché !');
     
     // Notification de succès
     if (window.dashboard && window.dashboard.showQuickSuccess) {
@@ -11854,10 +11854,10 @@ function showTableDirectly() {
 
 // 📊 FONCTION POUR CHARGER LES DONNÉES DANS LE TABLEAU PRINCIPAL
 function loadMainTableData() {
-  console.log('📊 Chargement données tableau principal...');
+  logger.debug('📊 Chargement données tableau principal...');
   
   if (!window.dashboard) {
-    console.error('❌ Dashboard non initialisé !');
+    logger.error('❌ Dashboard non initialisé !');
     return;
   }
   
@@ -11867,7 +11867,7 @@ function loadMainTableData() {
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!response.ok) {
         if (response.status === 503) {
-          console.error('❌ Service D1 inaccessible - Données existantes préservées');
+          logger.error('❌ Service D1 inaccessible - Données existantes préservées');
         }
         throw new Error(`HTTP ${response.status}`);
       }
@@ -11875,7 +11875,7 @@ function loadMainTableData() {
     })
     .then(data => {
       if (data.success) {
-        console.log('✅ Données reçues pour tableau principal:', data.data.length, 'lignes');
+        logger.info('✅ Données reçues pour tableau principal:', data.data.length, 'lignes');
         renderMainTableData(data.data);
         updateMainTableStats(data.data);
         
@@ -11885,7 +11885,7 @@ function loadMainTableData() {
       }
     })
     .catch(error => {
-      console.error('❌ Erreur chargement données tableau:', error);
+      logger.error('❌ Erreur chargement données tableau:', error);
     });
 }
 
@@ -11936,14 +11936,14 @@ function updateMainTableStats(data) {
 
 // 🔄 FONCTION POUR RÉDUIRE/AGRANDIR LE TABLEAU
 function toggleTableMinimize() {
-  console.log('🔄 toggleTableMinimize() appelée !');
+  logger.info('🔄 toggleTableMinimize() appelée !');
   
   const tableContent = document.getElementById('tableContent');
   const toggleIcon = document.getElementById('minimizeTableIcon');
   const tableHeader = document.getElementById('tableHeader');
   
   if (!tableContent || !toggleIcon) {
-    console.error('❌ Éléments de contrôle non trouvés !');
+    logger.error('❌ Éléments de contrôle non trouvés !');
     return;
   }
   
@@ -11954,7 +11954,7 @@ function toggleTableMinimize() {
   
   if (isMinimized) {
     // 📈 AGRANDIR
-    console.log('📈 Agrandissement du tableau...');
+    logger.debug('📈 Agrandissement du tableau...');
     
     tableContent.style.display = 'block';
     tableContent.classList.remove('minimized');
@@ -11978,7 +11978,7 @@ function toggleTableMinimize() {
     
   } else {
     // 📉 RÉDUIRE
-    console.log('📉 Réduction du tableau...');
+    logger.debug('📉 Réduction du tableau...');
     
     // Animation de réduction
     tableContent.style.transition = 'all 0.3s ease-out';
@@ -12002,7 +12002,7 @@ function toggleTableMinimize() {
 
 // 🚪 FONCTION POUR FERMER LE TABLEAU
 function closeTableSection() {
-  console.log('🚪 Fermeture du tableau...');
+  logger.debug('🚪 Fermeture du tableau...');
   
   const tableSection = document.getElementById('tableSection');
   const toggleBtn = document.getElementById('toggleTableBtn');
@@ -12044,23 +12044,23 @@ document.addEventListener('DOMContentLoaded', () => {
   // 🆕 ATTACHER L'ÉVÉNEMENT DU BOUTON "ACTUALISER DONNÉES" (SI EXISTE)
   setTimeout(() => {
     const toggleTableBtn = document.getElementById('toggleTableBtn');
-    console.log('🔍 Recherche toggleTableBtn dans DOMContentLoaded:', toggleTableBtn);
+    logger.debug('🔍 Recherche toggleTableBtn dans DOMContentLoaded:', toggleTableBtn);
     
     if (toggleTableBtn) {
       // Le bouton existe (legacy code), on attache l'écouteur
-      console.log('✅ Bouton toggleTableBtn trouvé, attachement événement global...');
+      logger.info('✅ Bouton toggleTableBtn trouvé, attachement événement global...');
       toggleTableBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        console.log('🎯 ÉVÉNEMENT CLIC ACTUALISER DONNÉES - GLOBAL !');
+        logger.info('🎯 ÉVÉNEMENT CLIC ACTUALISER DONNÉES - GLOBAL !');
         
         // Affichage immédiat du tableau
         const tableWrapper = document.querySelector('.modern-table-wrapper');
         if (tableWrapper) {
-          console.log('👁️ Forçage affichage tableau global...');
+          logger.debug('👁️ Forçage affichage tableau global...');
           tableWrapper.style.display = 'block';
           tableWrapper.style.visibility = 'visible';
           tableWrapper.style.opacity = '1';
-          console.log('✅ Tableau affiché !');
+          logger.info('✅ Tableau affiché !');
         }
         
         // Actualiser les données
@@ -12069,10 +12069,10 @@ document.addEventListener('DOMContentLoaded', () => {
           dashboard.showSuccessMessage('✅ Tableau affiché et données actualisées');
         }
       });
-      console.log('✅ Événement global attaché au bouton toggleTableBtn');
+      logger.info('✅ Événement global attaché au bouton toggleTableBtn');
     } else {
       // Le bouton n'existe pas dans le nouveau HTML, on l'ignore sans crasher
-      console.warn('ℹ️ Bouton legacy #toggleTableBtn non trouvé. Ignoré (normal pour nouveau design).');
+      logger.warn('ℹ️ Bouton legacy #toggleTableBtn non trouvé. Ignoré (normal pour nouveau design).');
     }
   }, 1000);
   
@@ -12082,14 +12082,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const minimizeTableBtn = document.getElementById('minimizeTableBtn');
     if (minimizeTableBtn) {
       minimizeTableBtn.addEventListener('click', toggleTableMinimize);
-      console.log('✅ Événement minimizeTableBtn attaché');
+      logger.info('✅ Événement minimizeTableBtn attaché');
     }
     
     // Bouton fermer le tableau
     const closeTableBtn = document.getElementById('closeTableBtn');
     if (closeTableBtn) {
       closeTableBtn.addEventListener('click', closeTableSection);
-      console.log('✅ Événement closeTableBtn attaché');
+      logger.info('✅ Événement closeTableBtn attaché');
     }
     
     // Click sur l'en-tête pour réduire/agrandir
@@ -12101,7 +12101,7 @@ document.addEventListener('DOMContentLoaded', () => {
           toggleTableMinimize();
         }
       });
-      console.log('✅ Événement tableHeader attaché');
+      logger.info('✅ Événement tableHeader attaché');
     }
     
     // Filtre date du tableau uniquement
@@ -12109,7 +12109,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     if (dateFilter) {
       dateFilter.addEventListener('change', loadMainTableData);
-      console.log('✅ Filtre date tableau attaché');
+      logger.info('✅ Filtre date tableau attaché');
     }
     
   }, 1200);
@@ -12120,7 +12120,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setTimeout(forceShowTable, 3000);
   
   // 🚀 TABLEAU PRINCIPAL AVEC TOUTES LES FONCTIONNALITÉS
-  console.log('⏰ Tableau principal activé avec toutes les fonctionnalités...');
+  logger.info('⏰ Tableau principal activé avec toutes les fonctionnalités...');
   
   // 🏍️ Initialiser les compteurs TRS/TRG après un court délai
   setTimeout(() => {
@@ -12131,12 +12131,12 @@ document.addEventListener('DOMContentLoaded', () => {
   
   // 🚀 CHARGEMENT INITIAL DES DONNÉES DE PRODUCTION
   setTimeout(() => {
-    console.log('🚀 Lancement du chargement initial des données...');
+    logger.info('🚀 Lancement du chargement initial des données...');
     if (dashboard && typeof dashboard.loadProductionData === 'function') {
       dashboard.loadProductionData();
-      console.log('✅ loadProductionData() appelé au démarrage');
+      logger.info('✅ loadProductionData() appelé au démarrage');
     } else {
-      console.error('❌ dashboard.loadProductionData non disponible');
+      logger.error('❌ dashboard.loadProductionData non disponible');
     }
   }, 1500); // 1.5 secondes après l'initialisation
 });
@@ -12202,7 +12202,7 @@ function openDedicatedTable() {
     // Vérifications et messages
     if (team1Window && team2Window) {
       team1Window.focus();
-      console.log('📊 Tableaux équipes ouverts:', { team1: team1Url, team2: team2Url });
+      logger.debug('📊 Tableaux équipes ouverts:', { team1: team1Url, team2: team2Url });
       showQuickMessage('📊 Tableaux Équipe 1 et 2 ouverts simultanément', 'success');
     } else if (team1Window || team2Window) {
       showQuickMessage('⚠️ Une seule fenêtre a pu s\'ouvrir - Autorisez les popups', 'warning');
@@ -12281,7 +12281,7 @@ class TRSGaugeManager_DISABLED {
     this.performance = 0;
     this.quality = 0;
     
-    console.log('🏍️ TRS/TRG Gauge Manager initialisé');
+    logger.info('🏍️ TRS/TRG Gauge Manager initialisé');
   }
 
   // 📊 Calcul des métriques depuis le tableau actif
@@ -12290,11 +12290,11 @@ class TRSGaugeManager_DISABLED {
       // Utiliser la même fonction que les autres outils pour détecter le tableau actif
       const activeTable = this.getActiveTable();
       if (!activeTable) {
-        console.log('⚠️ TRS/TRG: Aucun tableau actif trouvé');
+        logger.warn('⚠️ TRS/TRG: Aucun tableau actif trouvé');
         return null;
       }
 
-      console.log('📊 TRS/TRG: Calcul depuis tableau actif');
+      logger.debug('📊 TRS/TRG: Calcul depuis tableau actif');
       
       const rows = activeTable.querySelectorAll('tbody tr[data-hour]');
       let totalProduced = 0;
@@ -12380,7 +12380,7 @@ class TRSGaugeManager_DISABLED {
       
       const trg = (globalPerformance * quality) / 100; // TRG simplifié
 
-      console.log(`📊 TRS/TRG calculé:
+      logger.debug(`📊 TRS/TRG calculé:
         - Disponibilité: ${availability.toFixed(1)}%
         - Performance: ${performance.toFixed(1)}%  
         - Qualité: ${quality.toFixed(1)}%
@@ -12396,7 +12396,7 @@ class TRSGaugeManager_DISABLED {
       };
 
     } catch (error) {
-      console.error('❌ Erreur calcul TRS/TRG:', error);
+      logger.error('❌ Erreur calcul TRS/TRG:', error);
       return null;
     }
   }
@@ -12410,17 +12410,17 @@ class TRSGaugeManager_DISABLED {
     if (isDetachedVisible) {
       const detachedTable = detachedModal.querySelector('table.modern-production-table');
       if (detachedTable) {
-        console.log('🎯 TRS/TRG: Utilisation du tableau détaché');
+        logger.info('🎯 TRS/TRG: Utilisation du tableau détaché');
         return detachedTable;
       }
     } else if (detachedModal) {
-      console.log('🎯 TRS/TRG: Tableau détaché réduit → Basculement vers tableau principal');
+      logger.info('🎯 TRS/TRG: Tableau détaché réduit → Basculement vers tableau principal');
     }
     
     // Utiliser le tableau principal (cas normal ou tableau détaché réduit)
     const mainTable = document.querySelector('.modern-production-table');
     if (mainTable) {
-      console.log('🎯 TRS/TRG: Utilisation du tableau principal');
+      logger.info('🎯 TRS/TRG: Utilisation du tableau principal');
     }
     return mainTable;
   }
@@ -12520,7 +12520,7 @@ class TRSGaugeManager_DISABLED {
     // Calculer et afficher les métriques initiales
     this.updateFromTable();
     
-    console.log('✅ TRS/TRG Compteurs initialisés');
+    logger.info('✅ TRS/TRG Compteurs initialisés');
   }
 }
 
@@ -12573,7 +12573,7 @@ class ChartVisibilityManager {
       if (window.dashboard) {
         this.dashboard = window.dashboard;
         this.setupEventListeners();
-        console.log('🎛️ Contrôles de visibilité du graphique initialisés');
+        logger.info('🎛️ Contrôles de visibilité du graphique initialisés');
       } else {
         setTimeout(waitForDashboard, 500);
       }
@@ -12633,10 +12633,10 @@ class ChartVisibilityManager {
       if (dataset) {
         dataset.hidden = !visible;
         this.dashboard.chart.update('none');
-        console.log(`📊 Courbe ${datasetIndex} ${visible ? 'affichée' : 'masquée'}`);
+        logger.debug(`📊 Courbe ${datasetIndex} ${visible ? 'affichée' : 'masquée'}`);
       }
     } catch (error) {
-      console.error('❌ Erreur toggle dataset:', error);
+      logger.error('❌ Erreur toggle dataset:', error);
     }
   }
   
@@ -12646,7 +12646,7 @@ class ChartVisibilityManager {
       const datasetIndex = parseInt(checkbox.dataset.dataset);
       this.toggleDataset(datasetIndex, true);
     });
-    console.log('👁️ Toutes les courbes affichées');
+    logger.debug('👁️ Toutes les courbes affichées');
   }
   
   hideAllDatasets() {
@@ -12655,7 +12655,7 @@ class ChartVisibilityManager {
       const datasetIndex = parseInt(checkbox.dataset.dataset);
       this.toggleDataset(datasetIndex, false);
     });
-    console.log('👁️‍🗨️ Toutes les courbes masquées');
+    logger.debug('👁️‍🗨️ Toutes les courbes masquées');
   }
   
   showProductionOnly() {
@@ -12669,7 +12669,7 @@ class ChartVisibilityManager {
       checkbox.checked = shouldShow;
       this.toggleDataset(datasetIndex, shouldShow);
     });
-    console.log('🏭 Mode Production Seule activé');
+    logger.info('🏭 Mode Production Seule activé');
   }
   
   showTRSOnly() {
@@ -12683,7 +12683,7 @@ class ChartVisibilityManager {
       checkbox.checked = shouldShow;
       this.toggleDataset(datasetIndex, shouldShow);
     });
-    console.log('📊 Mode TRS/TRG Seuls activé');
+    logger.info('📊 Mode TRS/TRG Seuls activé');
   }
   
   // Fonction utilitaire pour synchroniser l'état des checkboxes avec le graphique
@@ -12702,7 +12702,7 @@ class ChartVisibilityManager {
   
   // 🔍 DÉBOGAGE: Forcer le rechargement du graphique
   debugRefreshChart() {
-    console.log('🔍 DEBUG: Rechargement forcé du graphique');
+    logger.debug('🔍 DEBUG: Rechargement forcé du graphique');
     
     if (this.dashboard) {
       // Forcer une mise à jour du dashboard
@@ -12717,10 +12717,10 @@ class ChartVisibilityManager {
         {hour: '15:00', quantity_produced: 2300, quantity_compliant: 2280, downtime_minutes: 2}
       ];
       
-      console.log('🔍 DEBUG: Test avec données statiques', testData);
+      logger.debug('🔍 DEBUG: Test avec données statiques', testData);
       this.dashboard.updateChart(testData);
     } else {
-      console.error('🔍 DEBUG: Dashboard non disponible');
+      logger.error('🔍 DEBUG: Dashboard non disponible');
     }
   }
 }
@@ -12741,7 +12741,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const playButton = document.getElementById('play-intro-button');
 
   if (videoContainer && video) {
-    console.log('🎬 Initialisation de la vidéo d\'introduction');
+    logger.debug('🎬 Initialisation de la vidéo d\'introduction');
 
     // Fonction pour tenter le plein écran
     const requestFullScreen = (element) => {
@@ -12758,7 +12758,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Fonction pour cacher l'intro
     const hideIntro = () => {
-      console.log('🎬 Masquage de la vidéo d\'introduction');
+      logger.debug('🎬 Masquage de la vidéo d\'introduction');
       videoContainer.style.transition = 'opacity 0.5s ease-out';
       videoContainer.style.opacity = '0';
       
@@ -12767,25 +12767,25 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           document.exitFullscreen();
         } catch (err) {
-          console.warn('Erreur lors de la sortie du plein écran:', err);
+          logger.error('Erreur lors de la sortie du plein écran:', err);
         }
       }
       
       setTimeout(() => {
         videoContainer.remove(); // Supprime complètement l'élément après la transition
-        console.log('✅ Vidéo d\'introduction terminée et masquée');
+        logger.info('✅ Vidéo d\'introduction terminée et masquée');
       }, 500); // Attend la fin de la transition d'opacité
     };
 
     // Écouteur pour la fin de la vidéo
     video.addEventListener('ended', () => {
-      console.log('🎬 Fin de la vidéo détectée');
+      logger.info('🎬 Fin de la vidéo détectée');
       hideIntro();
     });
 
     // Tentative de lecture automatique
     video.play().then(() => {
-      console.log('✅ Lecture automatique de l\'intro démarrée');
+      logger.info('✅ Lecture automatique de l\'intro démarrée');
       
       // ❌ DÉSACTIVÉ: Tentative de mise en plein écran (bloque l'exécution JavaScript)
       // Le plein écran automatique ne peut pas être appelé sans interaction utilisateur
@@ -12799,14 +12799,14 @@ document.addEventListener('DOMContentLoaded', () => {
       //   // Le navigateur a probablement bloqué sans interaction utilisateur
       //   // La vidéo jouera mais pas en plein écran initialement
       // }
-      console.log('ℹ️ Plein écran automatique désactivé (nécessite interaction utilisateur)');
+      logger.info('ℹ️ Plein écran automatique désactivé (nécessite interaction utilisateur)');
     }).catch(error => {
       // L'autoplay a échoué (souvent à cause du son ou des permissions)
-      console.warn('⚠️ Échec de la lecture automatique:', error);
+      logger.warn('⚠️ Échec de la lecture automatique:', error);
       
       // Affiche un bouton pour lancer manuellement
       if (playButton) {
-        console.log('🎮 Affichage du bouton de lecture manuel');
+        logger.debug('🎮 Affichage du bouton de lecture manuel');
         playButton.style.display = 'block';
         
         // Effet hover sur le bouton
@@ -12818,14 +12818,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         
         playButton.onclick = () => {
-          console.log('🎮 Clic sur le bouton de lecture');
+          logger.debug('🎮 Clic sur le bouton de lecture');
           video.play();
           requestFullScreen(videoContainer); // Tente le plein écran au clic
           playButton.style.display = 'none'; // Cache le bouton une fois cliqué
         };
       } else {
         // Si pas de bouton, masquer direct pour ne pas bloquer l'app
-        console.warn('⚠️ Autoplay échoué et bouton play non trouvé. Masquage de l\'intro.');
+        logger.error('⚠️ Autoplay échoué et bouton play non trouvé. Masquage de l\'intro.');
         hideIntro();
       }
     });
@@ -12834,22 +12834,22 @@ document.addEventListener('DOMContentLoaded', () => {
     video.addEventListener('click', (e) => {
       if (video.paused) {
         video.play();
-        console.log('▶️ Vidéo relancée');
+        logger.debug('▶️ Vidéo relancée');
       } else {
         video.pause();
-        console.log('⏸️ Vidéo mise en pause');
+        logger.debug('⏸️ Vidéo mise en pause');
       }
     });
 
     // Écouteur pour la touche Echap pour quitter
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && videoContainer.style.opacity !== '0') {
-        console.log('⏹️ Échap pressé, arrêt de la vidéo');
+        logger.debug('⏹️ Échap pressé, arrêt de la vidéo');
         hideIntro();
       }
     });
 
   } else {
-    console.error('❌ Éléments vidéo d\'introduction non trouvés');
+    logger.error('❌ Éléments vidéo d\'introduction non trouvés');
   }
 });

@@ -28,7 +28,7 @@ function waitForChartJS() {
 async function initDetachedChart() {
   await waitForChartJS();
   
-  console.log('📊 Initialisation graphique détaché...');
+  logger.debug('📊 Initialisation graphique détaché...');
   
   // Créer l'instance du graphique
   chartInstance = new ProductionChart('productionChartDetached');
@@ -41,7 +41,7 @@ async function initDetachedChart() {
     // Démarrer la synchronisation
     startSync();
     
-    console.log('✅ Graphique détaché initialisé et synchronisé');
+    logger.info('✅ Graphique détaché initialisé et synchronisé');
   }, 500);
   
   // Event listeners pour les checkboxes
@@ -58,13 +58,13 @@ function loadDataFromStorage() {
       const data = JSON.parse(storedData);
       if (chartInstance && chartInstance.chart) {
         chartInstance.updateChartData(data);
-        console.log('✅ Données chargées depuis storage', data.length, 'points');
+        logger.info('✅ Données chargées depuis storage', data.length, 'points');
       }
     } else {
-      console.log('⚠️ Aucune donnée trouvée dans localStorage');
+      logger.warn('⚠️ Aucune donnée trouvée dans localStorage');
     }
   } catch (error) {
-    console.error('❌ Erreur chargement données:', error);
+    logger.error('❌ Erreur chargement données:', error);
   }
 }
 
@@ -75,7 +75,7 @@ function startSync() {
     updateSyncStatus();
   }, 500);
   
-  console.log('🔄 Synchronisation temps réel activée');
+  logger.info('🔄 Synchronisation temps réel activée');
 }
 
 function updateSyncStatus() {
@@ -118,15 +118,15 @@ function setupReattachButton() {
       // Ramener le focus sur la fenêtre principale au lieu de fermer
       if (window.opener && !window.opener.closed) {
         window.opener.focus();
-        console.log('✅ Focus retourné à la fenêtre principale');
+        logger.info('✅ Focus retourné à la fenêtre principale');
       } else {
-        console.warn('⚠️ Fenêtre principale non accessible');
+        logger.warn('⚠️ Fenêtre principale non accessible');
         alert('La fenêtre principale n\'est plus disponible');
       }
     });
-    console.log('✅ Bouton Rattacher configuré');
+    logger.info('✅ Bouton Rattacher configuré');
   } else {
-    console.warn('⚠️ Bouton reattachBtn non trouvé');
+    logger.warn('⚠️ Bouton reattachBtn non trouvé');
   }
 }
 
@@ -139,5 +139,5 @@ window.addEventListener('beforeunload', () => {
 
 // Démarrage
 initDetachedChart().catch(error => {
-  console.error('❌ Erreur initialisation graphique détaché:', error);
+  logger.error('❌ Erreur initialisation graphique détaché:', error);
 });

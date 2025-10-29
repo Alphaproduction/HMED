@@ -1323,6 +1323,9 @@ app.get('/', (c) => {
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
+        {/* 🔍 v2.8.0: LOGGER SYSTEM - Système de logging structuré (DOIT être chargé EN PREMIER) */}
+        <script src={`/static/logger.js?${cacheBuster}`}></script>
+        
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* Système d'authentification */}
         <script src={`/static/auth-check.js?${cacheBuster}`}></script>
@@ -1345,9 +1348,9 @@ app.get('/', (c) => {
             window.analyzePerformance = module.analyzePerformance;
             window.PERFORMANCE_LEVELS = module.PERFORMANCE_LEVELS;
             window.performanceIndicatorLoaded = true;
-            console.log('✅ [v2.3.0] Performance Indicator chargé et disponible globalement');
+            logger.info('✅ [v2.3.0] Performance Indicator chargé et disponible globalement');
           }).catch(err => {
-            console.error('❌ Erreur chargement performance-indicator:', err);
+            logger.error('❌ Erreur chargement performance-indicator:', err);
             window.performanceIndicatorLoaded = false;
           });
         `}</script>

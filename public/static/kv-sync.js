@@ -18,7 +18,7 @@
   let lastSyncDate = null;
   let isSyncing = false;
 
-  console.log('🔄 Module KV Sync chargé - Synchronisation multi-PC activée');
+  logger.info('🔄 Module KV Sync chargé - Synchronisation multi-PC activée');
 
   /**
    * 🔄 NOUVELLE FONCTION: Lire les données de production directement depuis le tableau HTML
@@ -60,7 +60,7 @@
    */
   async function saveToKV(forceSave = false) {
     if (isSyncing) {
-      console.log('⏳ Synchronisation déjà en cours, skip...');
+      logger.debug('⏳ Synchronisation déjà en cours, skip...');
       return;
     }
 
@@ -70,7 +70,7 @@
       // Récupérer la date actuelle
       const dateInput = document.getElementById('productionDate');
       if (!dateInput || !dateInput.value) {
-        console.warn('⚠️ Aucune date sélectionnée, impossible de sauvegarder');
+        logger.error('⚠️ Aucune date sélectionnée, impossible de sauvegarder');
         isSyncing = false;
         return;
       }
@@ -78,17 +78,17 @@
       const currentDate = dateInput.value;
       
       // 🔄 ÉTAPE 1: CHARGER les données complètes existantes depuis KV
-      console.log(`📥 [Fusion] Chargement données KV existantes pour ${currentDate}...`);
+      logger.debug(`📥 [Fusion] Chargement données KV existantes pour ${currentDate}...`);
       const loadResponse = await fetch(`${KV_API_BASE}/load/${currentDate}`);
       const kvResult = await loadResponse.json();
       
       let fullData = kvResult.data || {};
       let existingProductionData = fullData.productionData || [];
-      console.log(`💾 [Fusion] ${existingProductionData.length} lignes existantes dans KV`);
+      logger.info(`💾 [Fusion] ${existingProductionData.length} lignes existantes dans KV`);
       
       // 🔄 ÉTAPE 2: LIRE les lignes actuellement visibles dans le tableau HTML
       const currentTableLines = getProductionDataFromTable();
-      console.log(`📋 [Fusion] ${currentTableLines.length} lignes lues depuis le tableau HTML`);
+      logger.debug(`📋 [Fusion] ${currentTableLines.length} lignes lues depuis le tableau HTML`);
       
       // 🔄 ÉTAPE 3: 🆕 FUSION "FILTRER & CONCATÉNER" (Sécurisée contre doublons)
       // 3a. Créer une liste des clés pour les lignes visibles
@@ -97,7 +97,7 @@
         const team = line.team_number || line.team;
         return `${line.hour}_${team}`;
       }));
-      console.log(`🔑 [Fusion] ${visibleKeys.size} clés visibles:`, Array.from(visibleKeys).join(', '));
+      logger.debug(`🔑 [Fusion] ${visibleKeys.size} clés visibles:`, Array.from(visibleKeys).join(', '));
       
       // 3b. Filtrer les données KV pour EXCLURE les lignes que nous allons mettre à jour
       const filteredKVData = existingProductionData.filter(item => {
@@ -105,15 +105,15 @@
         const itemKey = `${item.hour}_${team}`;
         const shouldKeep = !visibleKeys.has(itemKey);
         if (!shouldKeep) {
-          console.log(`❌ [Fusion] Exclusion de ${itemKey} (sera remplacée)`);
+          logger.error(`❌ [Fusion] Exclusion de ${itemKey} (sera remplacée)`);
         }
         return shouldKeep;
       });
-      console.log(`📦 [Fusion] ${filteredKVData.length} lignes KV préservées (non-visibles)`);
+      logger.info(`📦 [Fusion] ${filteredKVData.length} lignes KV préservées (non-visibles)`);
       
       // 3c. Fusionner: données KV filtrées + nouvelles données visibles
       const mergedProductionData = [...filteredKVData, ...currentTableLines];
-      console.log(`🔀 [Fusion] ${mergedProductionData.length} lignes après fusion (${filteredKVData.length} KV + ${currentTableLines.length} visibles)`);
+      logger.debug(`🔀 [Fusion] ${mergedProductionData.length} lignes après fusion (${filteredKVData.length} KV + ${currentTableLines.length} visibles)`);
       
       // Vérification anti-doublon
       const uniqueKeys = new Set(mergedProductionData.map(item => {
@@ -121,9 +121,9 @@
         return `${item.hour}_${team}`;
       }));
       if (uniqueKeys.size !== mergedProductionData.length) {
-        console.error(`⚠️ [Fusion] DOUBLON DÉTECTÉ! ${mergedProductionData.length} lignes mais ${uniqueKeys.size} clés uniques`);
+        logger.error(`⚠️ [Fusion] DOUBLON DÉTECTÉ! ${mergedProductionData.length} lignes mais ${uniqueKeys.size} clés uniques`);
       } else {
-        console.log(`✅ [Fusion] Vérification OK: Aucun doublon (${uniqueKeys.size} clés uniques)`);
+        logger.info(`✅ [Fusion] Vérification OK: Aucun doublon (${uniqueKeys.size} clés uniques)`);
       }
       
       // 🔄 ÉTAPE 4: Collecter les autres données (justifications, rapports, etc.)
@@ -139,7 +139,7 @@
         }));
       }
 
-      console.log(`💾 [Fusion] Sauvegarde KV pour ${currentDate}:`, {
+      logger.info(`💾 [Fusion] Sauvegarde KV pour ${currentDate}:`, {
         productionLines: mergedProductionData.length,
         securityReports: securityReports.length,
         reworkDetails: reworkDetails.length,
@@ -168,7 +168,7 @@
       const result = await response.json();
 
       if (result.success) {
-        console.log(`✅ Données fusionnées et sauvegardées (via ${forceSave ? 'Filtre' : 'Auto'}):`, result.timestamp);
+        logger.info(`✅ Données fusionnées et sauvegardées (via ${forceSave ? 'Filtre' : 'Auto'}):`, result.timestamp);
         lastSyncDate = currentDate;
         
         // Indiquer synchronisation réussie
@@ -177,13 +177,13 @@
         // Afficher notification succès discrète
         showSyncNotification('✅ Sauvegardé', 'success');
       } else {
-        console.error('❌ Erreur sauvegarde KV:', result.error);
+        logger.error('❌ Erreur sauvegarde KV:', result.error);
         updateSyncIndicator('error');
         showSyncNotification('❌ Erreur sauvegarde', 'error');
       }
 
     } catch (error) {
-      console.error('❌ Erreur lors de la sauvegarde avec fusion KV:', error);
+      logger.error('❌ Erreur lors de la sauvegarde avec fusion KV:', error);
       showSyncNotification('❌ Erreur réseau', 'error');
     } finally {
       isSyncing = false;
@@ -195,18 +195,18 @@
    */
   async function loadFromKV(date) {
     if (!date) {
-      console.warn('⚠️ Aucune date fournie pour charger');
+      logger.warn('⚠️ Aucune date fournie pour charger');
       return null;
     }
 
     try {
-      console.log(`📥 Chargement données KV pour ${date}...`);
+      logger.debug(`📥 Chargement données KV pour ${date}...`);
 
       const response = await fetch(`${KV_API_BASE}/load/${date}`);
       const result = await response.json();
 
       if (result.success && result.data) {
-        console.log('✅ Données chargées depuis KV:', {
+        logger.info('✅ Données chargées depuis KV:', {
           fromCache: result.fromCache,
           productionLines: result.data.productionData?.length || 0,
           securityReports: result.data.securityReports?.length || 0,
@@ -220,16 +220,16 @@
           // Les données seront injectées par le dashboard
           return result.data;
         } else {
-          console.log('ℹ️ Aucune donnée sauvegardée pour cette date');
+          logger.debug('ℹ️ Aucune donnée sauvegardée pour cette date');
           return null;
         }
       } else {
-        console.warn('⚠️ Échec chargement KV:', result.error);
+        logger.warn('⚠️ Échec chargement KV:', result.error);
         return null;
       }
 
     } catch (error) {
-      console.error('❌ Erreur lors du chargement KV:', error);
+      logger.error('❌ Erreur lors du chargement KV:', error);
       return null;
     }
   }
@@ -245,7 +245,7 @@
 
     // Programmer la sauvegarde
     autoSaveTimer = setTimeout(() => {
-      console.log('⏰ Sauvegarde automatique déclenchée');
+      logger.debug('⏰ Sauvegarde automatique déclenchée');
       saveToKV();
     }, AUTO_SAVE_DELAY);
   }
@@ -360,7 +360,7 @@
     setInterval(async () => {
       const dateInput = document.getElementById('productionDate');
       if (dateInput && dateInput.value) {
-        console.log('🔄 [Temps Réel] Sauvegarde automatique...');
+        logger.info('🔄 [Temps Réel] Sauvegarde automatique...');
         await saveToKV();
       }
     }, SYNC_INTERVAL);
@@ -395,7 +395,7 @@
           
           // 🆕 Restaurer les justifications d'arrêts même si pas de production
           if (result.data.justifiedDowntimes && result.data.justifiedDowntimes.length > 0) {
-            console.log('🔄 Restauration justifications depuis KV:', result.data.justifiedDowntimes.length);
+            logger.info('🔄 Restauration justifications depuis KV:', result.data.justifiedDowntimes.length);
             if (window.dashboard && typeof window.dashboard.updateJustifiedDowntimes === 'function') {
               window.dashboard.updateJustifiedDowntimes(result.data.justifiedDowntimes);
             }
@@ -411,11 +411,11 @@
           }
         }
       } catch (error) {
-        console.error('❌ Erreur rafraîchissement:', error);
+        logger.error('❌ Erreur rafraîchissement:', error);
         updateSyncIndicator('error');
       }
       } catch (error) {
-        console.error('❌ Erreur rafraîchissement:', error);
+        logger.error('❌ Erreur rafraîchissement:', error);
       }
     }, REFRESH_INTERVAL); // ⚡ Rafraîchir toutes les 3 secondes pour temps réel
   }
@@ -468,7 +468,7 @@
     
     // 🆕 Log uniquement si des données ont été réellement modifiées
     if (updatedCount > 0) {
-      console.log(`✅ [restoreDataToTable] ${updatedCount} champs mis à jour`);
+      logger.info(`✅ [restoreDataToTable] ${updatedCount} champs mis à jour`);
     }
 
     // Restaurer les rapports de sécurité
@@ -483,7 +483,7 @@
     
     // 🆕 Restaurer les justifications d'arrêts
     if (data.justifiedDowntimes && data.justifiedDowntimes.length > 0) {
-      console.log('✅ Restauration justifications:', data.justifiedDowntimes.length);
+      logger.info('✅ Restauration justifications:', data.justifiedDowntimes.length);
       if (window.dashboard && typeof window.dashboard.updateJustifiedDowntimes === 'function') {
         window.dashboard.updateJustifiedDowntimes(data.justifiedDowntimes);
       }
@@ -505,7 +505,7 @@
     const dateInput = document.getElementById('productionDate');
     if (dateInput) {
       dateInput.addEventListener('change', async () => {
-        console.log('📅 Changement de date détecté, chargement immédiat...');
+        logger.debug('📅 Changement de date détecté, chargement immédiat...');
         
         // 🆕 Charger immédiatement les données pour la nouvelle date
         await loadInitialData();
@@ -515,7 +515,7 @@
     // Observer les changements d'input directement
     document.addEventListener('input', (e) => {
       if (e.target.matches('#mainProductionTable input, #mainProductionTable textarea')) {
-        console.log('📝 Modification détectée, sauvegarde programmée');
+        logger.debug('📝 Modification détectée, sauvegarde programmée');
         triggerAutoSave();
       }
     });
@@ -527,19 +527,19 @@
   async function loadInitialData() {
     const dateInput = document.getElementById('productionDate');
     if (!dateInput || !dateInput.value) {
-      console.log('⏳ Attente de la date pour chargement initial...');
+      logger.debug('⏳ Attente de la date pour chargement initial...');
       return;
     }
 
     const currentDate = dateInput.value;
-    console.log(`📥 Chargement initial KV pour ${currentDate}...`);
+    logger.debug(`📥 Chargement initial KV pour ${currentDate}...`);
     
     try {
       const response = await fetch(`${KV_API_BASE}/load/${currentDate}`);
       const result = await response.json();
 
       if (result.success && result.data) {
-        console.log('✅ Données initiales chargées depuis KV');
+        logger.info('✅ Données initiales chargées depuis KV');
         
         // Restaurer les données dans le tableau
         if (result.data.productionData && result.data.productionData.length > 0) {
@@ -548,14 +548,14 @@
         
         // 🆕 Restaurer les justifications d'arrêts IMMÉDIATEMENT
         if (result.data.justifiedDowntimes) {
-          console.log('✅ Restauration justifications initiales:', result.data.justifiedDowntimes.length);
+          logger.info('✅ Restauration justifications initiales:', result.data.justifiedDowntimes.length);
           if (window.dashboard && typeof window.dashboard.updateJustifiedDowntimes === 'function') {
             window.dashboard.updateJustifiedDowntimes(result.data.justifiedDowntimes);
           }
         }
       }
     } catch (error) {
-      console.error('❌ Erreur chargement initial:', error);
+      logger.error('❌ Erreur chargement initial:', error);
     }
   }
 
@@ -563,7 +563,7 @@
    * Initialisation du module
    */
   function init() {
-    console.log('🚀 Initialisation KV Sync TEMPS RÉEL...');
+    logger.info('🚀 Initialisation KV Sync TEMPS RÉEL...');
 
     // Attendre que le DOM soit prêt
     if (document.readyState === 'loading') {
@@ -599,7 +599,7 @@
       updateSyncIndicator: updateSyncIndicator  // ⚡ Exposer l'indicateur
     };
 
-    console.log('✅ KV Sync TEMPS RÉEL initialisé - Synchronisation toutes les 3-5s');
+    logger.info('✅ KV Sync TEMPS RÉEL initialisé - Synchronisation toutes les 3-5s');
   }
 
   // Démarrer

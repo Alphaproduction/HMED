@@ -3,7 +3,7 @@
 // Créé le 2025-10-08 pour connexion stable page d'accueil <-> tableau
 // ====================================================================
 
-console.log('🔗 Chargement du Connecteur d\'Outils Stable...');
+logger.debug('🔗 Chargement du Connecteur d\'Outils Stable...');
 
 // CLASSE PRINCIPALE POUR LA CONNEXION STABLE
 class StableToolsConnector {
@@ -27,7 +27,7 @@ class StableToolsConnector {
       trg: null
     };
     
-    console.log('✅ Connecteur d\'Outils Stable initialisé');
+    logger.info('✅ Connecteur d\'Outils Stable initialisé');
     this.init();
   }
 
@@ -56,7 +56,7 @@ class StableToolsConnector {
       this.stableSync();
     }, this.updateInterval);
     
-    console.log(`🔄 Synchronisation ultra-stable démarrée (${this.updateInterval}ms avec seuils élevés)`);
+    logger.info(`🔄 Synchronisation ultra-stable démarrée (${this.updateInterval}ms avec seuils élevés)`);
   }
 
   // 🔄 SYNCHRONISATION STABLE PRINCIPALE
@@ -77,10 +77,10 @@ class StableToolsConnector {
       this.lastData = tableData;
       this.saveDataToCache();
       
-      console.log('🔄 Sync stable:', tableData);
+      logger.info('🔄 Sync stable:', tableData);
       
     } catch (error) {
-      console.error('❌ Erreur sync stable:', error);
+      logger.error('❌ Erreur sync stable:', error);
     }
   }
 
@@ -123,7 +123,7 @@ class StableToolsConnector {
       }
       
     } catch (error) {
-      console.error('❌ Erreur lecture données:', error);
+      logger.error('❌ Erreur lecture données:', error);
     }
 
     return data;
@@ -152,15 +152,15 @@ class StableToolsConnector {
     const hasChange = Object.values(changes).some(changed => changed);
     
     if (hasChange) {
-      console.log('📊 Changements SIGNIFICATIFS détectés:', changes);
+      logger.debug('📊 Changements SIGNIFICATIFS détectés:', changes);
       this.stableCounter = 0; // Reset compteur
     } else {
       this.stableCounter++;
-      console.log(`📊 Données stables (${this.stableCounter}/${this.maxStableUpdates})`);
+      logger.debug(`📊 Données stables (${this.stableCounter}/${this.maxStableUpdates})`);
       
       // Si données stables pendant longtemps, ralentir encore plus
       if (this.stableCounter >= this.maxStableUpdates) {
-        console.log('💤 Données très stables - synchronisation en pause');
+        logger.debug('💤 Données très stables - synchronisation en pause');
         return false;
       }
     }
@@ -224,7 +224,7 @@ class StableToolsConnector {
           // Animation subtile UNE SEULE FOIS
           this.smoothAnimation(element);
           
-          console.log(`📊 ${elementId}: ${oldValue} → ${newValue}`);
+          logger.debug(`📊 ${elementId}: ${oldValue} → ${newValue}`);
         }
       }
     }
@@ -416,7 +416,7 @@ class StableToolsConnector {
 
   // 🔄 SYNCHRONISATION FORCÉE STABLE
   forceStableSync() {
-    console.log('🔄 Synchronisation forcée stable');
+    logger.info('🔄 Synchronisation forcée stable');
     
     // Réinitialiser complètement le système
     this.cachedValues = {
@@ -435,12 +435,12 @@ class StableToolsConnector {
   
   // 🛑 PAUSE TEMPORAIRE DE LA SYNCHRONISATION
   pauseSync() {
-    console.log('⏸️ Synchronisation en pause');
+    logger.debug('⏸️ Synchronisation en pause');
     this.stop();
     
     // Redémarrer après 30 secondes
     setTimeout(() => {
-      console.log('▶️ Reprise de la synchronisation');
+      logger.debug('▶️ Reprise de la synchronisation');
       this.startStableSync();
     }, 30000);
   }
@@ -455,7 +455,7 @@ class StableToolsConnector {
     };
 
     localStorage.setItem('stableProductionTargets', JSON.stringify(targets));
-    console.log('💾 Objectifs sauvegardés (stable)');
+    logger.info('💾 Objectifs sauvegardés (stable)');
   }
 
   // 📥 CHARGEMENT DES OBJECTIFS
@@ -475,10 +475,10 @@ class StableToolsConnector {
           }
         });
         
-        console.log('📥 Objectifs restaurés (stable)');
+        logger.debug('📥 Objectifs restaurés (stable)');
       }
     } catch (error) {
-      console.error('❌ Erreur chargement objectifs:', error);
+      logger.error('❌ Erreur chargement objectifs:', error);
     }
   }
 
@@ -516,7 +516,7 @@ class StableToolsConnector {
           }
         }
       } catch (error) {
-        console.error('❌ Erreur chargement traçabilité:', error);
+        logger.error('❌ Erreur chargement traçabilité:', error);
       }
     }, 1000);
   }
@@ -533,7 +533,7 @@ class StableToolsConnector {
 
   // 📢 NOTIFICATION UTILISATEUR SIMPLE
   showNotification(message) {
-    console.log('📢', message);
+    logger.debug('📢', message);
   }
 
   // 🛑 ARRÊT PROPRE
@@ -546,7 +546,7 @@ class StableToolsConnector {
       this.debounceTimers.forEach(timer => clearTimeout(timer));
       this.debounceTimers.clear();
       
-      console.log('⏹️ Connecteur stable arrêté');
+      logger.debug('⏹️ Connecteur stable arrêté');
     }
   }
 
@@ -569,12 +569,12 @@ document.addEventListener('DOMContentLoaded', function() {
   setTimeout(() => {
     if (typeof window.stableConnector === 'undefined') {
       window.stableConnector = new StableToolsConnector();
-      console.log('🚀 Connecteur Stable initialisé automatiquement');
+      logger.info('🚀 Connecteur Stable initialisé automatiquement');
       
       // Après 60 secondes, passer en mode lecture seule si très stable
       setTimeout(() => {
         if (window.stableConnector.stableCounter >= 5) {
-          console.log('📖 Mode lecture seule activé - données très stables');
+          logger.info('📖 Mode lecture seule activé - données très stables');
           window.stableConnector.stop();
         }
       }, 60000);
@@ -585,4 +585,4 @@ document.addEventListener('DOMContentLoaded', function() {
 // Export global
 window.StableToolsConnector = StableToolsConnector;
 
-console.log('📦 Module Connecteur Stable chargé');
+logger.info('📦 Module Connecteur Stable chargé');

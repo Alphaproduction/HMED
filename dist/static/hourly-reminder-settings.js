@@ -681,9 +681,9 @@ window.saveHourlyReminderSettings = function() {
   // Sauvegarder dans localStorage
   try {
     localStorage.setItem('hourlyReminderConfig', JSON.stringify(config))
-    console.log('✅ Configuration sauvegardée:', config)
+    logger.info('✅ Configuration sauvegardée:', config)
   } catch (e) {
-    console.error('❌ Erreur sauvegarde:', e)
+    logger.error('❌ Erreur sauvegarde:', e)
   }
   
   alert('✅ Réglages enregistrés avec succès !\n\nLes changements sont appliqués immédiatement.')
@@ -796,11 +796,11 @@ window.showHourlyReminderDiagnostics = function() {
   `
   
   alert(diagnostics)
-  console.log('🔍 [Diagnostics]', {
+  logger.debug('🔍 [Diagnostics]', {
     reminder,
     config: reminder.config,
     now: now.toString()
   })
 }
 
-console.log('✅ [Settings] Module de configuration chargé')
+logger.info('✅ [Settings] Module de configuration chargé')

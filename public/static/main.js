@@ -20,8 +20,8 @@ import { initProductionChart, productionChartAPI } from './modules/production-ch
 import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
 import { initAICReport, aicReportAPI } from './modules/aic-report.js';
 
-console.log('🚀 [Main Module v1.4.44] Initialisation de l\'application modulaire...');
-console.log('✅ [v1.4.44] multi-downtime.js MODULE SUPPRIMÉ - Utilise standalone uniquement');
+logger.info('🚀 [Main Module v1.4.44] Initialisation de l\'application modulaire...');
+logger.info('✅ [v1.4.44] multi-downtime.js MODULE SUPPRIMÉ - Utilise standalone uniquement');
 
 // ==================================================================
 // PHASE 1: Attendre que le code legacy soit chargé
@@ -39,7 +39,7 @@ function waitForLegacyApp() {
     setTimeout(() => {
       clearInterval(checkInterval);
       if (!window.dashboard) {
-        console.warn('⚠️ [Main Module] Dashboard legacy non trouvé, initialisation autonome');
+        logger.warn('⚠️ [Main Module] Dashboard legacy non trouvé, initialisation autonome');
       }
       resolve();
     }, 5000);
@@ -50,10 +50,10 @@ function waitForLegacyApp() {
 // PHASE 2: Appliquer les patches modulaires
 // ==================================================================
 async function initializeModules() {
-  console.log('⏳ [Main Module] Attente du dashboard legacy...');
+  logger.debug('⏳ [Main Module] Attente du dashboard legacy...');
   await waitForLegacyApp();
   
-  console.log('✅ [Main Module] Dashboard legacy détecté');
+  logger.info('✅ [Main Module] Dashboard legacy détecté');
   
   // Appliquer les correctifs modulaires
   const kpiPatch = applyKpiPatches(window.dashboard);
@@ -67,9 +67,9 @@ async function initializeModules() {
   
   // Initialiser le graphique de production (async)
   initProductionChart().then(() => {
-    console.log('✅ [Main Module] Production Chart initialisé');
+    logger.info('✅ [Main Module] Production Chart initialisé');
   }).catch(error => {
-    console.error('❌ [Main Module] Erreur init Production Chart:', error);
+    logger.error('❌ [Main Module] Erreur init Production Chart:', error);
   });
   
   // ❌ SUPPRIMÉ: initMultiDowntime() - Le système est maintenant chargé via multi-downtime-justification.js
@@ -80,7 +80,7 @@ async function initializeModules() {
   initCosmeticChat();
   initAICReport();
   
-  console.log('📦 [Main Module] Modules chargés:', {
+  logger.info('📦 [Main Module] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
     realtimeSync: true,
@@ -109,14 +109,14 @@ async function initializeModules() {
     version: '1.7.0'
   };
   
-  console.log('✅ [Main Module] API modulaire exposée: window.modules');
+  logger.info('✅ [Main Module] API modulaire exposée: window.modules');
   
   // ==================================================================
   // PHASE 4: Event listeners modulaires
   // ==================================================================
   setupModularEventListeners();
   
-  console.log('🎉 [Main Module] Initialisation complète !');
+  logger.debug('🎉 [Main Module] Initialisation complète !');
 }
 
 // ==================================================================
@@ -127,7 +127,7 @@ function setupModularEventListeners() {
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && e.key === 'K') {
       e.preventDefault();
-      console.log('⌨️ Raccourci: Forcer mise à jour KPIs');
+      logger.debug('⌨️ Raccourci: Forcer mise à jour KPIs');
       kpiAPI.forceUpdate();
       utils.showToast('KPIs mis à jour', 'success');
     }
@@ -137,24 +137,24 @@ function setupModularEventListeners() {
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && e.key === 'F') {
       e.preventDefault();
-      console.log('⌨️ Raccourci: Corriger cases vides');
+      logger.debug('⌨️ Raccourci: Corriger cases vides');
       const count = emptyFieldsAPI.fix();
       utils.showToast(`${count} cases corrigées`, 'success');
     }
   });
   
-  console.log('⌨️ [Main Module] Raccourcis clavier activés:');
-  console.log('   - Ctrl+Shift+K: Forcer update KPIs');
-  console.log('   - Ctrl+Shift+F: Corriger cases vides');
+  logger.info('⌨️ [Main Module] Raccourcis clavier activés:');
+  logger.debug('   - Ctrl+Shift+K: Forcer update KPIs');
+  logger.debug('   - Ctrl+Shift+F: Corriger cases vides');
 }
 
 // ==================================================================
 // Démarrage de l'application modulaire
 // ==================================================================
 utils.onDOMReady(() => {
-  console.log('📄 [Main Module] DOM ready, démarrage...');
+  logger.info('📄 [Main Module] DOM ready, démarrage...');
   initializeModules().catch(error => {
-    console.error('❌ [Main Module] Erreur initialisation:', error);
+    logger.error('❌ [Main Module] Erreur initialisation:', error);
   });
 });
 
@@ -163,26 +163,26 @@ utils.onDOMReady(() => {
 // ==================================================================
 window.appModules = {
   reload: () => window.location.reload(),
-  version: () => console.log('Version: 1.4.2 - Modules ES6'),
+  version: () => logger.debug('Version: 1.4.2 - Modules ES6'),
   status: () => {
-    console.log('📊 État des modules:');
-    console.log('- Dashboard:', window.dashboard ? '✅' : '❌');
-    console.log('- Modules API:', window.modules ? '✅' : '❌');
-    console.log('- KPI Patches:', window.modules?.kpi ? '✅' : '❌');
-    console.log('- Empty Fields:', window.modules?.emptyFields ? '✅' : '❌');
-    console.log('- Realtime Sync:', window.modules?.realtimeSync ? '✅' : '❌');
-    console.log('- Sync V2 Global:', window.syncV2 ? '✅' : '❌');
-    console.log('- Auto-Copy:', window.modules?.autoCopy ? '✅' : '❌');
-    console.log('- Auto-Copy Global:', window.forceAutoCopieSolution ? '✅' : '❌');
-    console.log('- Production Chart:', window.modules?.productionChart ? '✅' : '❌');
-    console.log('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
-    console.log('- Multi Downtime (Module):', '❌ SUPPRIMÉ');
-    console.log('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
-    console.log('- AI Solutions:', '❌ SUPPRIMÉ v2.6.7');
-    console.log('- AIC Report:', window.modules?.aicReport ? '✅' : '❌');
-    console.log('- AIC Report Global:', window.generateAICReport ? '✅' : '❌');
-    console.log('- Cosmetic Chat:', '❌ SUPPRIMÉ v2.6.7');
+    logger.debug('📊 État des modules:');
+    logger.error('- Dashboard:', window.dashboard ? '✅' : '❌');
+    logger.error('- Modules API:', window.modules ? '✅' : '❌');
+    logger.error('- KPI Patches:', window.modules?.kpi ? '✅' : '❌');
+    logger.error('- Empty Fields:', window.modules?.emptyFields ? '✅' : '❌');
+    logger.error('- Realtime Sync:', window.modules?.realtimeSync ? '✅' : '❌');
+    logger.error('- Sync V2 Global:', window.syncV2 ? '✅' : '❌');
+    logger.error('- Auto-Copy:', window.modules?.autoCopy ? '✅' : '❌');
+    logger.error('- Auto-Copy Global:', window.forceAutoCopieSolution ? '✅' : '❌');
+    logger.error('- Production Chart:', window.modules?.productionChart ? '✅' : '❌');
+    logger.error('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
+    logger.error('- Multi Downtime (Module):', '❌ SUPPRIMÉ');
+    logger.error('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
+    logger.error('- AI Solutions:', '❌ SUPPRIMÉ v2.6.7');
+    logger.error('- AIC Report:', window.modules?.aicReport ? '✅' : '❌');
+    logger.error('- AIC Report Global:', window.generateAICReport ? '✅' : '❌');
+    logger.error('- Cosmetic Chat:', '❌ SUPPRIMÉ v2.6.7');
   }
 };
 
-console.log('💡 Console API disponible: window.appModules.status()');
+logger.debug('💡 Console API disponible: window.appModules.status()');

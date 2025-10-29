@@ -3,7 +3,7 @@
 // Fix pour éviter le déclenchement incorrect du compteur d'arrêt
 // ====================================================================
 
-console.log('🛠️ Chargement correction cases vides...');
+logger.debug('🛠️ Chargement correction cases vides...');
 
 class EmptyFieldsFixer {
   constructor() {
@@ -13,7 +13,7 @@ class EmptyFieldsFixer {
   }
 
   init() {
-    console.log('🛠️ Initialisation correcteur de cases vides');
+    logger.debug('🛠️ Initialisation correcteur de cases vides');
     
     // Attendre que le dashboard soit prêt
     if (typeof window.dashboard !== 'undefined' && window.dashboard.createTableRow) {
@@ -21,7 +21,7 @@ class EmptyFieldsFixer {
       this.patchDowntimeLogic();
       this.fixExistingTable();
       this.isActive = true;
-      console.log('✅ Correction cases vides ACTIVE');
+      logger.info('✅ Correction cases vides ACTIVE');
     } else {
       // Réessayer dans 500ms
       setTimeout(() => this.init(), 500);
@@ -141,7 +141,7 @@ class EmptyFieldsFixer {
       return row;
     };
     
-    console.log('🔧 Fonction createTableRow patchée');
+    logger.debug('🔧 Fonction createTableRow patchée');
   }
 
   hasRealProductionData(data) {
@@ -170,13 +170,13 @@ class EmptyFieldsFixer {
         // Marquer comme ayant des données réelles dès qu'on saisit quelque chose
         if (value && value !== '0' && value.trim() !== '') {
           e.target.setAttribute('data-has-real-data', 'true');
-          console.log(`✅ Donnée réelle détectée dans ${e.target.dataset.field}: ${value}`);
+          logger.info(`✅ Donnée réelle détectée dans ${e.target.dataset.field}: ${value}`);
           
           // Déclencher recalcul du downtime
           this.recalculateDowntimeForRow(row);
         } else if (value === '' || value === '0') {
           e.target.setAttribute('data-has-real-data', 'false');
-          console.log(`❌ Case vidée pour ${e.target.dataset.field}`);
+          logger.error(`❌ Case vidée pour ${e.target.dataset.field}`);
           
           // Supprimer le downtime si plus de données
           this.clearDowntimeForRow(row);
@@ -207,7 +207,7 @@ class EmptyFieldsFixer {
         );
       }
       
-      console.log(`🔄 Downtime recalculé pour ${hour}: ${downtime}min`);
+      logger.info(`🔄 Downtime recalculé pour ${hour}: ${downtime}min`);
     }
   }
 
@@ -228,7 +228,7 @@ class EmptyFieldsFixer {
         downtimeCell.innerHTML = '<span class="text-gray-400 text-sm">-</span>';
       }
       
-      console.log(`🗑️ Downtime supprimé pour ${hour} (case vide)`);
+      logger.debug(`🗑️ Downtime supprimé pour ${hour} (case vide)`);
     }
   }
 
@@ -246,7 +246,7 @@ class EmptyFieldsFixer {
         return originalCalculateDowntime(quantityProduced, hour);
       };
       
-      console.log('🔧 Fonction calculateDowntime patchée');
+      logger.debug('🔧 Fonction calculateDowntime patchée');
     }
   }
 
@@ -265,13 +265,13 @@ class EmptyFieldsFixer {
       }
     });
     
-    console.log(`🔧 ${inputs.length} cases corrigées dans le tableau existant`);
+    logger.debug(`🔧 ${inputs.length} cases corrigées dans le tableau existant`);
   }
 
   // Méthode publique pour forcer la correction
   refreshTable() {
     this.fixExistingTable();
-    console.log('🔄 Tableau actualisé avec correction des cases vides');
+    logger.info('🔄 Tableau actualisé avec correction des cases vides');
   }
 }
 
@@ -279,7 +279,7 @@ class EmptyFieldsFixer {
 let emptyFieldsFixer;
 
 document.addEventListener('DOMContentLoaded', () => {
-  console.log('🚀 DOM chargé - Initialisation correcteur cases vides');
+  logger.info('🚀 DOM chargé - Initialisation correcteur cases vides');
   
   setTimeout(() => {
     emptyFieldsFixer = new EmptyFieldsFixer();
@@ -290,4 +290,4 @@ document.addEventListener('DOMContentLoaded', () => {
 // Exposer pour accès global
 window.EmptyFieldsFixer = EmptyFieldsFixer;
 
-console.log('🛠️ Module correction cases vides chargé');
+logger.info('🛠️ Module correction cases vides chargé');

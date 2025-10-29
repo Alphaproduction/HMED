@@ -50,16 +50,16 @@ class HourlyReminder {
       const savedConfig = localStorage.getItem('hourlyReminderConfig')
       if (savedConfig) {
         this.config = { ...defaultConfig, ...JSON.parse(savedConfig) }
-        console.log('📂 [HourlyReminder] Configuration chargée depuis localStorage')
+        logger.info('📂 [HourlyReminder] Configuration chargée depuis localStorage')
       } else {
         this.config = defaultConfig
       }
     } catch (e) {
-      console.warn('⚠️ [HourlyReminder] Erreur chargement config, utilisation valeurs par défaut', e)
+      logger.error('⚠️ [HourlyReminder] Erreur chargement config, utilisation valeurs par défaut', e)
       this.config = defaultConfig
     }
     
-    console.log('🔔 [HourlyReminder v2.7.11] Initialisation avec animations intelligentes...')
+    logger.debug('🔔 [HourlyReminder v2.7.11] Initialisation avec animations intelligentes...')
     this.init()
   }
   
@@ -73,8 +73,8 @@ class HourlyReminder {
     // Écouter les événements de saisie de données
     this.listenToDataEntry()
     
-    console.log('✅ [HourlyReminder] Système d\'alerte activé')
-    console.log(`⏰ Déclenchement: à :${this.config.triggerMinute} minutes`)
+    logger.info('✅ [HourlyReminder] Système d\'alerte activé')
+    logger.debug(`⏰ Déclenchement: à :${this.config.triggerMinute} minutes`)
   }
   
   createModal() {
@@ -565,7 +565,7 @@ class HourlyReminder {
       this.checkTime()
     }, this.config.checkIntervalMs)
     
-    console.log(`⏰ [HourlyReminder] Vérification toutes les ${this.config.checkIntervalMs / 1000}s`)
+    logger.debug(`⏰ [HourlyReminder] Vérification toutes les ${this.config.checkIntervalMs / 1000}s`)
   }
   
   checkTime() {
@@ -630,10 +630,10 @@ class HourlyReminder {
         // Aucune donnée → Afficher l'alerte
         this.showReminder(date, hourStr, team)
       } else {
-        console.log(`✅ [HourlyReminder] Données déjà saisies pour ${hourStr} Équipe ${team}`)
+        logger.info(`✅ [HourlyReminder] Données déjà saisies pour ${hourStr} Équipe ${team}`)
       }
     } catch (error) {
-      console.error('❌ [HourlyReminder] Erreur vérification données:', error)
+      logger.error('❌ [HourlyReminder] Erreur vérification données:', error)
     }
   }
   
@@ -650,7 +650,7 @@ class HourlyReminder {
       
       return false
     } catch (error) {
-      console.error('❌ Erreur vérification API:', error)
+      logger.error('❌ Erreur vérification API:', error)
       return false
     }
   }
@@ -667,10 +667,10 @@ class HourlyReminder {
       date = now.toISOString().split('T')[0]
       hour = `${String(currentHour).padStart(2, '0')}h-${String(currentHour + 1).padStart(2, '0')}h`
       team = currentHour >= 6 && currentHour < 13 ? 1 : 2
-      console.log(`🧪 [HourlyReminder] MODE TEST activé avec valeurs par défaut`)
+      logger.info(`🧪 [HourlyReminder] MODE TEST activé avec valeurs par défaut`)
     }
     
-    console.log(`🔔 [HourlyReminder] ALERTE: ${hour} Équipe ${team}`)
+    logger.debug(`🔔 [HourlyReminder] ALERTE: ${hour} Équipe ${team}`)
     
     // Mettre à jour les informations contextuelles
     document.getElementById('reminder-date').textContent = new Date(date).toLocaleDateString('fr-FR')
@@ -696,10 +696,10 @@ class HourlyReminder {
     // Appliquer ou retirer les animations selon le réglage (v2.7.11)
     if (this.config.animationsEnabled) {
       modal.classList.add('animations-enabled')
-      console.log('✨ [HourlyReminder] Animations intelligentes ACTIVÉES')
+      logger.info('✨ [HourlyReminder] Animations intelligentes ACTIVÉES')
     } else {
       modal.classList.remove('animations-enabled')
-      console.log('🔇 [HourlyReminder] Animations intelligentes DÉSACTIVÉES')
+      logger.info('🔇 [HourlyReminder] Animations intelligentes DÉSACTIVÉES')
     }
     
     // Jouer un son d'alerte si activé
@@ -732,12 +732,12 @@ class HourlyReminder {
       oscillator.start(audioContext.currentTime)
       oscillator.stop(audioContext.currentTime + 0.5)
     } catch (error) {
-      console.warn('⚠️ Son d\'alerte non disponible:', error)
+      logger.warn('⚠️ Son d\'alerte non disponible:', error)
     }
   }
   
   openProductionTable() {
-    console.log('📝 [HourlyReminder] Ouverture tableau de production')
+    logger.debug('📝 [HourlyReminder] Ouverture tableau de production')
     
     // Fermer la modale
     this.dismiss()
@@ -761,7 +761,7 @@ class HourlyReminder {
   }
   
   snooze() {
-    console.log(`⏰ [HourlyReminder] Report de ${this.config.snoozeMinutes} minutes`)
+    logger.debug(`⏰ [HourlyReminder] Report de ${this.config.snoozeMinutes} minutes`)
     
     // Définir l'heure de fin de snooze
     this.snoozedUntil = new Date(Date.now() + this.config.snoozeMinutes * 60000)
@@ -774,7 +774,7 @@ class HourlyReminder {
   }
   
   dismiss() {
-    console.log('✖️ [HourlyReminder] Fermeture alerte')
+    logger.debug('✖️ [HourlyReminder] Fermeture alerte')
     
     const modal = document.getElementById('hourly-reminder-modal')
     if (modal) {
@@ -812,7 +812,7 @@ class HourlyReminder {
   listenToDataEntry() {
     // Écouter les événements de sauvegarde de données
     document.addEventListener('productionDataSaved', (event) => {
-      console.log('✅ [HourlyReminder] Données saisies détectées', event.detail)
+      logger.info('✅ [HourlyReminder] Données saisies détectées', event.detail)
       
       // Fermer la modale si ouverte
       if (this.modalVisible) {
@@ -834,7 +834,7 @@ class HourlyReminder {
       modal.remove()
     }
     
-    console.log('🗑️ [HourlyReminder] Système désactivé')
+    logger.info('🗑️ [HourlyReminder] Système désactivé')
   }
 }
 
@@ -842,7 +842,7 @@ class HourlyReminder {
 let hourlyReminder = null
 
 document.addEventListener('DOMContentLoaded', () => {
-  console.log('🚀 [HourlyReminder] Démarrage système d\'alerte')
+  logger.info('🚀 [HourlyReminder] Démarrage système d\'alerte')
   
   // Attendre que le dashboard soit prêt
   setTimeout(() => {
@@ -851,4 +851,4 @@ document.addEventListener('DOMContentLoaded', () => {
   }, 2000)
 })
 
-console.log('✅ [HourlyReminder] Module chargé')
+logger.info('✅ [HourlyReminder] Module chargé')
