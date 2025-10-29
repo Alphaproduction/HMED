@@ -1199,7 +1199,7 @@ class ProductionDashboard {
       localStorage.setItem(cacheKey, JSON.stringify(cache));
       logger.info(`💾 [v2.7.2 Cache] ${field} = "${value}" | Ligne ${rowId} | État complet sauvegardé`);
     } catch (e) {
-      logger.error('⚠️ Impossible de sauvegarder en cache local:', e);
+      logger.warn('⚠️ Impossible de sauvegarder en cache local:', e);
     }
   }
   
@@ -1240,7 +1240,7 @@ class ProductionDashboard {
           localStorage.removeItem(cacheKey); // Nettoyer immédiatement
         }
       } catch (e) {
-        logger.error(`⚠️ Erreur restauration cache ${rowId}:`, e);
+        logger.warn(`⚠️ Erreur restauration cache ${rowId}:`, e);
       }
     });
     
@@ -1394,10 +1394,10 @@ class ProductionDashboard {
           headers: { 'Content-Type': 'application/json' },
           body: data,
           keepalive: true
-        }).catch(err => logger.error('⚠️ Emergency save failed:', err));
+        }).catch(err => logger.warn('⚠️ Emergency save failed:', err));
       }
     } catch (error) {
-      logger.error('⚠️ Erreur sendBeacon:', error);
+      logger.warn('⚠️ Erreur sendBeacon (fallback disponible):', error);
     }
   }
   
@@ -1913,7 +1913,7 @@ class ProductionDashboard {
         
         // ⚠️ Vérifier erreur 503 - mais continuer pour les autres heures
         if (!response.ok && response.status === 503) {
-          logger.error('⚠️ Service D1 inaccessible, création d\'entrées impossible');
+          logger.warn('⚠️ Service D1 inaccessible, création d\'entrées impossible');
           break; // Sortir de la boucle si D1 down
         }
       } catch (error) {
@@ -2009,7 +2009,7 @@ class ProductionDashboard {
             localStorage.removeItem(key);
           }
         } catch (e) {
-          logger.error(`⚠️ [Cache] Erreur parsing cache ${key}:`, e);
+          logger.warn(`⚠️ [Cache] Erreur parsing cache ${key}:`, e);
         }
       }
     }
@@ -2047,7 +2047,7 @@ class ProductionDashboard {
       
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
-        logger.error('⚠️ Impossible de charger depuis D1, données existantes préservées');
+        logger.warn('⚠️ Impossible de charger depuis D1, données existantes préservées');
         return; // Arrêter sans effacer les données affichées
       }
       
@@ -2130,7 +2130,7 @@ class ProductionDashboard {
       this.showError('Erreur lors du chargement des données de production');
       
       // ✅ CORRECTION CHIRURGICALE: Garantit que même en cas d'erreur réseau, le tableau s'affiche
-      logger.error('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
+      logger.warn('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
       this.displayProductionData([]);
     }
   }
@@ -2252,7 +2252,7 @@ class ProductionDashboard {
           logger.info("✅ Appel initial de productionChart.loadDataFromTable() effectué.");
         }, 100);
       } else {
-        logger.error("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
+        logger.warn("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
       }
     }, 500);
   }
@@ -3497,7 +3497,7 @@ class ProductionDashboard {
       const response = await fetch(url);
       
       if (!response.ok) {
-        logger.error('⚠️ [v2.4.0] Impossible de charger les justifications:', response.status, response.statusText);
+        logger.warn('⚠️ [v2.4.0] Impossible de charger les justifications:', response.status, response.statusText);
         return;
       }
       
@@ -3678,7 +3678,7 @@ class ProductionDashboard {
       const response = await fetch(url);
       
       if (!response.ok) {
-        logger.error(`⚠️ [v2.5.0] Impossible de charger les états cellules`);
+        logger.warn(`⚠️ [v2.5.0] Impossible de charger les états cellules`);
         return;
       }
       
@@ -4858,7 +4858,7 @@ class ProductionDashboard {
             - Performance: ${metrics.performance.toFixed(1)}%
             - Qualité: ${metrics.quality.toFixed(1)}%`);
         } else {
-          logger.error('⚠️ Impossible de calculer les métriques TRS/TRG depuis le tableau');
+          logger.warn('⚠️ Impossible de calculer les métriques TRS/TRG depuis le tableau');
           
           // Fallback: utiliser les moyennes du graphique
           const avgTRS = trsData.length > 0 ? trsData.reduce((sum, val) => sum + val, 0) / trsData.length : 0;
@@ -5734,7 +5734,7 @@ class ProductionDashboard {
           
           if (downtime > 30) {
             criticalDowntimes++; // Arrêts > 30 min
-            logger.error(`🚨 [Alertes] ${hour}: Arrêt critique détecté (${downtime.toFixed(1)} min)`);
+            logger.warn(`🚨 [Alertes] ${hour}: Arrêt critique détecté (${downtime.toFixed(1)} min)`);
           }
         } else {
           // Compter les heures sans production uniquement
@@ -5814,7 +5814,7 @@ class ProductionDashboard {
   // 🆕 NOUVELLE FONCTION: Fallback de sécurité
   fallbackUpdate() {
     try {
-      logger.error('🚨 Mode fallback - mise à jour minimale...');
+      logger.warn('🚨 Mode fallback - mise à jour minimale...');
       this.updateKPIsFromTable();
       // ❌ DÉSACTIVÉ: trsManager causait des NaN%
       // if (window.trsManager) {
@@ -9527,7 +9527,7 @@ class ProductionDashboard {
           if (window.dashboard && window.dashboard.sendChatMessage) {
             window.dashboard.sendChatMessage();
           } else {
-            logger.error('Dashboard ou sendChatMessage non trouvé');
+            logger.warn('Dashboard ou sendChatMessage non trouvé (utilisation fallback)');
             window.sendChatTest();
           }
         };
@@ -13873,7 +13873,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
       } else {
         // Si pas de bouton, masquer direct pour ne pas bloquer l'app
-        logger.error('⚠️ Autoplay échoué et bouton play non trouvé. Masquage de l\'intro.');
+        logger.warn('⚠️ Autoplay échoué et bouton play non trouvé. Masquage de l\'intro.');
         hideIntro();
       }
     });
