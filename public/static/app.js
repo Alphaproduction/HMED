@@ -992,7 +992,7 @@ class ProductionDashboard {
       this.updateGlobalTableStatistics();
       
       // 🆕 MISE À JOUR TEMPS RÉEL: Alertes Prioritaires
-      logger.error(`🚨 [DÉLÉGATION] Appel updateCriticalAlerts...`);
+      logger.debug(`🔍 [DÉLÉGATION] Appel updateCriticalAlerts...`);
       this.updateCriticalAlerts();
     });
   }
@@ -1103,7 +1103,7 @@ class ProductionDashboard {
   setupBeforeUnloadHandler() {
     // 🚨 SAUVEGARDE D'URGENCE avant de quitter la page
     window.addEventListener('beforeunload', (e) => {
-      logger.error('🚨 SAUVEGARDE D\'URGENCE: beforeunload déclenché');
+      logger.info('💾 SAUVEGARDE D\'URGENCE: beforeunload déclenché');
       this.saveAllPendingChanges();
       // Forcer la sauvegarde synchrone si possible
       this.forceSynchronousSave();
@@ -1111,14 +1111,14 @@ class ProductionDashboard {
     
     // 🚨 SAUVEGARDE quand la page perd le focus
     window.addEventListener('blur', (e) => {
-      logger.error('🚨 SAUVEGARDE: page perd le focus');
+      logger.info('💾 SAUVEGARDE: page perd le focus');
       this.saveAllPendingChanges();
     });
     
     // 🚨 SAUVEGARDE sur visibilité cachée
     document.addEventListener('visibilitychange', (e) => {
       if (document.visibilityState === 'hidden') {
-        logger.error('🚨 SAUVEGARDE: page devient cachée');
+        logger.info('💾 SAUVEGARDE: page devient cachée');
         this.saveAllPendingChanges();
         this.forceSynchronousSave();
       }
@@ -1126,7 +1126,7 @@ class ProductionDashboard {
     
     // 🚨 SAUVEGARDE sur pause/résumé
     window.addEventListener('pagehide', (e) => {
-      logger.error('🚨 SAUVEGARDE: pagehide déclenché');
+      logger.info('💾 SAUVEGARDE: pagehide déclenché');
       this.forceSynchronousSave();
     });
     
@@ -1140,12 +1140,12 @@ class ProductionDashboard {
     document.addEventListener('keydown', (e) => {
       // Ctrl+R (actualiser), F5, Ctrl+F5
       if ((e.ctrlKey && e.key === 'r') || e.key === 'F5' || (e.ctrlKey && e.key === 'F5')) {
-        logger.error('🚨 SAUVEGARDE: actualisation détectée');
+        logger.info('💾 SAUVEGARDE: actualisation détectée');
         this.forceSynchronousSave();
       }
       // Ctrl+W (fermer onglet)
       if (e.ctrlKey && e.key === 'w') {
-        logger.error('🚨 SAUVEGARDE: fermeture onglet détectée');
+        logger.info('💾 SAUVEGARDE: fermeture onglet détectée');
         this.forceSynchronousSave();
       }
     });
@@ -1319,7 +1319,7 @@ class ProductionDashboard {
   
   // 🚨 SAUVEGARDE SYNCHRONE D'URGENCE (pour beforeunload)
   forceSynchronousSave() {
-    logger.error('🚨 SAUVEGARDE SYNCHRONE D\'URGENCE...');
+    logger.info('💾 SAUVEGARDE SYNCHRONE D\'URGENCE...');
     
     // Trouver tous les inputs modifiés
     const modifiedInputs = document.querySelectorAll('input[data-field]:not([value=""])');
@@ -1386,7 +1386,7 @@ class ProductionDashboard {
         // Créer un Blob avec le bon content-type pour que le backend puisse parser
         const blob = new Blob([data], { type: 'application/json' });
         const sent = navigator.sendBeacon('/api/production/emergency-save', blob);
-        logger.error(`🚨 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
+        logger.debug(`📡 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
       } else {
         // Fallback si sendBeacon n'est pas disponible
         fetch('/api/production/emergency-save', {
@@ -2240,7 +2240,7 @@ class ProductionDashboard {
       this.updateTableObjectivesColumn();
       
       // 🆕 MISE À JOUR INITIALE: Top 3 Arrêts et Alertes Prioritaires
-      logger.error("🚨 [INIT] Appel updateCriticalAlerts...");
+      logger.debug("🔍 [INIT] Appel updateCriticalAlerts...");
       this.updateCriticalAlerts();
       
       // 📈 CORRECTION: Forcer la mise à jour du graphique avec les données initiales du tableau
@@ -5755,7 +5755,7 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Afficher alerte critique
   showCriticalAlert(criticalDowntimes, productionGaps) {
-    logger.error(`🚨 Alerte: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
+    logger.warn(`🚨 Alerte métier: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
     // Fonction pour afficher les alertes critiques
   }
   
