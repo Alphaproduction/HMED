@@ -1308,18 +1308,6 @@ app.get('/', (c) => {
                       <i class="fas fa-chevron-right"></i>
                     </button>
                   </div>
-                  
-                  {/* Boutons calendrier et suggestions */}
-                  <div class="flex items-center gap-2">
-                    <button id="historyModalToggleCalendar" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg transition-all flex items-center gap-2" title="Ouvrir mini-calendrier">
-                      <i class="fas fa-calendar-alt"></i>
-                      <span class="hidden md:inline">Calendrier</span>
-                    </button>
-                    <button id="historyModalToggleSuggestions" class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg transition-all flex items-center gap-2" title="Suggestions intelligentes">
-                      <i class="fas fa-lightbulb"></i>
-                      <span class="hidden md:inline">Suggestions</span>
-                    </button>
-                  </div>
                 </div>
               </div>
               

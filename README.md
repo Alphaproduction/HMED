@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.7-blue)
+![Version](https://img.shields.io/badge/version-2.7.9-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
 ![HistoryModal](https://img.shields.io/badge/History_Modal-✅_Complete-success)
@@ -70,6 +70,52 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎯 v2.7.9 - SUPPRESSION DES BOUTONS "CALENDRIER" ET "SUGGESTIONS" DU MODAL
+
+**DEMANDE UTILISATEUR** : "SUPPRIME CETTE OPTION" (boutons "Calendrier" et "Suggestions" du modal d'historique)
+
+**SOLUTION v2.7.9** : Suppression complète des boutons "Calendrier" et "Suggestions" du modal d'historique et nettoyage des références JavaScript
+
+**Modifications Apportées** :
+
+**1. ✅ Suppression des Boutons du Modal HTML**
+```tsx
+// SUPPRIMÉ de src/index.tsx (lignes 1312-1322):
+{/* Boutons calendrier et suggestions */}
+<div class="flex items-center gap-2">
+  <button id="historyModalToggleCalendar" class="bg-purple-500...">
+    <i class="fas fa-calendar-alt"></i>
+    <span class="hidden md:inline">Calendrier</span>
+  </button>
+  <button id="historyModalToggleSuggestions" class="bg-yellow-500...">
+    <i class="fas fa-lightbulb"></i>
+    <span class="hidden md:inline">Suggestions</span>
+  </button>
+</div>
+```
+
+**2. ✅ Nettoyage des Références JavaScript**
+```javascript
+// SUPPRIMÉ de public/static/utils/date-navigation.js:
+// - Déclarations des boutons dans le constructeur (lignes 32-33)
+// - Event listeners pour les boutons (lignes 1017-1025)
+// - Références dans le code de fermeture des popups (lignes 172-174)
+```
+
+**3. ✅ Simplification du Code**
+- Les fonctions `toggleMiniCalendar()` et `toggleSmartSuggestions()` sont **conservées** car elles peuvent être appelées par d'autres mécanismes (raccourcis clavier, etc.)
+- Le code de fermeture des popups a été simplifié pour ne plus vérifier les boutons inexistants
+- L'interface utilisateur est désormais plus épurée dans le modal d'historique
+
+**Résultat** :
+- ✅ Boutons "Calendrier" et "Suggestions" retirés du modal d'historique
+- ✅ Interface simplifiée et plus claire
+- ✅ Aucune erreur JavaScript
+- ✅ Fonctionnalité de navigation par date toujours opérationnelle
+- ✅ Build réussi et application testée
+
+---
 
 #### 🎯 v2.7.8 - SUPPRESSION BOUTON "AUJOURD'HUI" DE LA SOURCE
 

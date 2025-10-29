@@ -29,8 +29,7 @@ class DateNavigationManager {
     this.historyModalDatePicker = document.getElementById('historyModalDatePicker');
     this.historyModalPrevDay = document.getElementById('historyModalPrevDay');
     this.historyModalNextDay = document.getElementById('historyModalNextDay');
-    this.historyModalToggleCalendar = document.getElementById('historyModalToggleCalendar');
-    this.historyModalToggleSuggestions = document.getElementById('historyModalToggleSuggestions');
+
     this.historyModalDateQualityBadge = document.getElementById('historyModalDateQualityBadge');
     
     this.daysWithData = []; // Liste des jours avec données
@@ -169,20 +168,14 @@ class DateNavigationManager {
       const miniCal = document.getElementById('miniCalendarContainer');
       const smartSugg = document.getElementById('smartSuggestionsContainer');
       
-      // 🆕 v2.7.6: Vérifier uniquement les boutons du modal (plus de boutons sur page principale)
-      const modalCalBtn = document.getElementById('historyModalToggleCalendar');
-      const modalSuggBtn = document.getElementById('historyModalToggleSuggestions');
-      
       // Fermer le calendrier si clic en dehors
-      if (miniCal && !miniCal.contains(e.target) && 
-          e.target !== modalCalBtn && !modalCalBtn?.contains(e.target)) {
+      if (miniCal && !miniCal.contains(e.target)) {
         miniCal.classList.add('hidden');
         this.miniCalendarVisible = false;
       }
       
       // Fermer les suggestions si clic en dehors
-      if (smartSugg && !smartSugg.contains(e.target) && 
-          e.target !== modalSuggBtn && !modalSuggBtn?.contains(e.target)) {
+      if (smartSugg && !smartSugg.contains(e.target)) {
         smartSugg.classList.add('hidden');
         this.smartSuggestionsVisible = false;
       }
@@ -972,8 +965,7 @@ class DateNavigationManager {
     this.historyModalDatePicker = document.getElementById('historyModalDatePicker');
     this.historyModalPrevDay = document.getElementById('historyModalPrevDay');
     this.historyModalNextDay = document.getElementById('historyModalNextDay');
-    this.historyModalToggleCalendar = document.getElementById('historyModalToggleCalendar');
-    this.historyModalToggleSuggestions = document.getElementById('historyModalToggleSuggestions');
+
     this.historyModalDateQualityBadge = document.getElementById('historyModalDateQualityBadge');
     
     // 🆕 v2.7.4: Attacher les événements maintenant que les éléments existent
@@ -1014,15 +1006,7 @@ class DateNavigationManager {
       this.navigateToDate(e.target.value);
     });
     
-    // Calendrier et suggestions - passer l'élément déclencheur pour le positionnement
-    this.historyModalToggleCalendar?.addEventListener('click', (e) => {
-      console.log('📅 Clic bouton Calendrier');
-      this.toggleMiniCalendar(e.currentTarget);
-    });
-    this.historyModalToggleSuggestions?.addEventListener('click', (e) => {
-      console.log('💡 Clic bouton Suggestions');
-      this.toggleSmartSuggestions(e.currentTarget);
-    });
+
     
     this.modalEventsAttached = true;
     console.log('✅ Événements modal attachés');
