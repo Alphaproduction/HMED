@@ -2,9 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.2-blue)
+![Version](https://img.shields.io/badge/version-2.7.3-blue)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
+![HistoryCard](https://img.shields.io/badge/History_Card-✅_Integrated-success)
 ![InputPreservation](https://img.shields.io/badge/Input_Preservation-✅_CRITICAL_FIX-critical)
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
@@ -69,6 +70,81 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+
+#### 🎯 v2.7.3 - INTÉGRATION CARTE HISTORIQUE
+
+**DEMANDE UTILISATEUR** : "cette option existante dans la page d acceuil doit rentrer dans l option historique" (calendrier 📅 et suggestions 💡 vers carte Historique)
+
+**PROBLÈME IDENTIFIÉ** : Les boutons calendrier et suggestions intelligentes étaient dispersés dans l'interface (zone de saisie date), et le bouton "Historique" était dans la section Actions. Navigation fragmentée et peu intuitive.
+
+**SOLUTION v2.7.3** : Création d'une **carte KPI unifiée "Historique"** regroupant tous les contrôles
+
+**Modifications Apportées** :
+
+**1. ✅ Nouvelle Carte KPI "Historique"**
+```tsx
+// 5ème carte KPI ajoutée après "Efficacité"
+<div class="group bg-gradient-to-br from-indigo-500 to-indigo-600">
+  <p>Historique</p>
+  <p id="historyDaysTotal">0 jours</p> {/* Compteur dynamique */}
+  
+  {/* 3 boutons intégrés */}
+  <button id="toggleMiniCalendar">📅 Calendrier</button>
+  <button id="toggleSmartSuggestions">💡 Suggestions</button>
+  <button id="historyDaysBtn">📋 Tout voir</button>
+</div>
+```
+
+**2. ✅ Mise à Jour Automatique du Compteur**
+```javascript
+// date-navigation.js - Fonction ajoutée
+updateHistoryCardCounter() {
+  const counterElement = document.getElementById('historyDaysTotal');
+  if (counterElement && this.daysWithData) {
+    const count = this.daysWithData.length;
+    counterElement.textContent = `${count} jour${count > 1 ? 's' : ''}`;
+    console.log(`📊 Compteur mis à jour: ${count} jours`);
+  }
+}
+
+// Appels automatiques lors du chargement des données
+loadDataForSmartFeatures() {
+  // ... chargement des données ...
+  this.updateHistoryCardCounter(); // ✅ MAJ compteur
+}
+```
+
+**3. ✅ Retrait du Bouton "Historique" de la Section Actions**
+```tsx
+// AVANT v2.7.2 ❌
+<div class="grid grid-cols-5 gap-4"> {/* 5 colonnes */}
+  <button>Rapport AIC</button>
+  <button>Aujourd'hui</button>
+  <button>Historique</button> {/* ❌ Dispersé */}
+</div>
+
+// APRÈS v2.7.3 ✅
+<div class="grid grid-cols-4 gap-4"> {/* 4 colonnes */}
+  <button>Rapport AIC</button>
+  <button>Aujourd'hui</button>
+  {/* Historique maintenant dans carte KPI dédiée */}
+</div>
+```
+
+**Bénéfices** :
+- ✅ **Centralisation** : Tous les outils d'historique en un seul endroit
+- ✅ **UX améliorée** : Navigation intuitive et cohérente
+- ✅ **Visibilité** : Compteur dynamique montre immédiatement le nombre de jours
+- ✅ **Esthétique** : Design cohérent avec les autres cartes KPI
+- ✅ **Accessibilité** : Groupe logique de fonctionnalités liées
+
+**Fichiers Modifiés** :
+- ✅ `src/index.tsx` : Ajout carte Historique (lignes 696-720+), retrait bouton Actions
+- ✅ `public/static/utils/date-navigation.js` : Fonction `updateHistoryCardCounter()`
+- ✅ Build : 200.16 kB
+- ✅ Services PM2 : ✅ Online (tableau-production + local-backup)
+
+---
 
 #### 🔥 v2.7.2 - FIX CRITIQUE : PRÉSERVATION DES SAISIES UTILISATEUR
 
