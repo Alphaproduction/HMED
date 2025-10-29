@@ -2490,7 +2490,7 @@ class ProductionDashboard {
         const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
         
         if (!downtimeCell) {
-          logger.error(`❌ [updateDowntimeCell] ÉCHEC: downtimeCell introuvable (cells[5])`);
+          logger.warn(`⚠️ [updateDowntimeCell] downtimeCell introuvable (cells[5]), structure DOM incorrecte`);
           return;
         }
         logger.info(`✅ [updateDowntimeCell] downtimeCell trouvée`);
@@ -11718,7 +11718,7 @@ class ProductionDashboard {
 function forceShowTable() {
   const tableWrapper = document.querySelector('.modern-table-wrapper');
   if (tableWrapper) {
-    logger.error('🚨 FORCE AFFICHAGE TABLEAU');
+    logger.info('🔧 Force affichage tableau (intervention manuelle)');
     tableWrapper.style.display = 'block !important';
     tableWrapper.style.visibility = 'visible !important';
     tableWrapper.style.opacity = '1 !important';

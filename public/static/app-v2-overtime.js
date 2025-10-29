@@ -2490,7 +2490,7 @@ class ProductionDashboard {
         const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
         
         if (!downtimeCell) {
-          logger.error(`❌ [updateDowntimeCell] ÉCHEC: downtimeCell introuvable (cells[5])`);
+          logger.warn(`⚠️ [updateDowntimeCell] downtimeCell introuvable (cells[5]), structure DOM incorrecte`);
           return;
         }
         logger.info(`✅ [updateDowntimeCell] downtimeCell trouvée`);
@@ -4638,7 +4638,7 @@ class ProductionDashboard {
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     
     if (!row || !row.dataset.id) {
-      logger.error(`❌ Ligne introuvable pour ${hour}_${team}`);
+      logger.warn(`⚠️ Ligne introuvable pour ${hour}_${team}, donnée non sauvegardée`);
       return;
     }
     
@@ -9160,10 +9160,10 @@ class ProductionDashboard {
     logger.debug('🔍 Notification trouvée:', notification);
     
     if (!notification || !notification.solution?.specializedSolutions) {
-      logger.error('❌ Notification ou solutions spécialisées non trouvées');
-      logger.error('❌ notification:', !!notification);
-      logger.error('❌ solution:', notification?.solution);
-      logger.error('❌ specializedSolutions:', notification?.solution?.specializedSolutions);
+      logger.warn('⚠️ Notification ou solutions spécialisées non trouvées');
+      logger.debug('🔍 notification:', !!notification);
+      logger.debug('🔍 solution:', notification?.solution);
+      logger.debug('🔍 specializedSolutions:', notification?.solution?.specializedSolutions);
       this.showQuickMessage('Solutions détaillées non disponibles');
       return;
     }
@@ -9836,7 +9836,7 @@ class ProductionDashboard {
       // Nettoyer la suggestion temporaire
       delete window.tempSuggestions[modalId];
     } else {
-      logger.error('Suggestion non trouvée:', modalId);
+      logger.warn('⚠️ Suggestion non trouvée:', modalId);
     }
   }
   
@@ -11301,8 +11301,8 @@ class ProductionDashboard {
     // Trouver le conteneur du cerveau dans la ligne correspondante
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     if (!row) {
-      logger.error('❌ Ligne non trouvée pour', hour, 'Équipe', team);
-      logger.error('❌ Sélecteur utilisé:', `tr[data-hour="${hour}"][data-team="${team}"]`);
+      logger.warn('⚠️ Ligne non trouvée pour', hour, 'Équipe', team);
+      logger.debug('🔍 Sélecteur utilisé:', `tr[data-hour="${hour}"][data-team="${team}"]`);
       return;
     }
     
@@ -11310,8 +11310,8 @@ class ProductionDashboard {
     
     const brainContainer = row.querySelector('.ai-brain-container');
     if (!brainContainer) {
-      logger.error('❌ Conteneur cerveau non trouvé dans la ligne');
-      logger.error('❌ Contenu de la ligne:', row.innerHTML);
+      logger.warn('⚠️ Conteneur cerveau non trouvé dans la ligne');
+      logger.debug('🔍 Contenu de la ligne:', row.innerHTML);
       return;
     }
     
@@ -11736,7 +11736,7 @@ function toggleTableVisibility() {
   const toggleText = document.getElementById('toggleTableText');
   
   if (!tableSection) {
-    logger.error('❌ Section tableau non trouvée !');
+    logger.warn('⚠️ Section tableau non trouvée, fonctionnalité toggle désactivée');
     return;
   }
   
@@ -11930,7 +11930,7 @@ function toggleTableMinimize() {
   const tableHeader = document.getElementById('tableHeader');
   
   if (!tableContent || !toggleIcon) {
-    logger.error('❌ Éléments de contrôle non trouvés !');
+    logger.warn('⚠️ Éléments de contrôle non trouvés, fonctionnalité désactivée');
     return;
   }
   
@@ -12804,6 +12804,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
   } else {
-    logger.error('❌ Éléments vidéo d\'introduction non trouvés');
+    logger.debug('🔍 Éléments vidéo d\'introduction non trouvés (fonctionnalité optionnelle)');
   }
 });
