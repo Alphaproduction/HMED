@@ -1276,7 +1276,7 @@ app.get('/', (c) => {
               <div class="p-6 border-b bg-gradient-to-r from-purple-500 to-indigo-600 text-white flex items-center justify-between">
                 <h3 class="text-2xl font-bold flex items-center gap-3">
                   <i class="fas fa-history"></i>
-                  Centre Historique & Navigation
+                  Centre Historique &amp; Navigation
                 </h3>
                 <button id="closeHistoryDaysModal" class="text-white hover:text-gray-200 p-1">
                   <i class="fas fa-times text-2xl"></i>
