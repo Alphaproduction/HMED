@@ -16,7 +16,6 @@
 class DateNavigationManager {
   constructor() {
     this.productionDateInput = document.getElementById('productionDate');
-    this.todayBtn = document.getElementById('todayBtn');
     this.historyDaysBtn = document.getElementById('historyDaysBtn');
     this.historyDaysModal = document.getElementById('historyDaysModal');
     this.closeHistoryDaysModal = document.getElementById('closeHistoryDaysModal');
@@ -48,10 +47,7 @@ class DateNavigationManager {
     // 🚨 ÉTAPE 1: Créer les nouveaux éléments UI
     this.createSmartUI();
     
-    // 🚨 ÉTAPE 2: Événements de navigation classique (page principale)
-    this.todayBtn?.addEventListener('click', () => this.navigateToToday());
-    
-    // 🚨 ÉTAPE 3: Événements du modal d'historique
+    // 🚨 ÉTAPE 2: Événements du modal d'historique
     this.historyDaysBtn?.addEventListener('click', () => this.openHistoryModal());
     this.closeHistoryDaysModal?.addEventListener('click', () => this.closeHistoryModal());
     this.refreshHistoryDays?.addEventListener('click', () => this.loadHistoryDays());

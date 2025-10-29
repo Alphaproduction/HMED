@@ -312,11 +312,6 @@ app.get('/', (c) => {
                   <span>Rapport AIC</span>
                 </button>
                 
-                <button id="todayBtn" class="group bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Retour à aujourd'hui (Home)">
-                  <i class="fas fa-calendar-day group-hover:scale-110 transition-transform"></i>
-                  <span>Aujourd'hui</span>
-                </button>
-                
                 <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Ouvrir l'historique complet (Ctrl+H)">
                   <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
                   <span>Historique</span>

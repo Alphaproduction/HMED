@@ -71,6 +71,69 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
 
+#### 🎯 v2.7.8 - SUPPRESSION BOUTON "AUJOURD'HUI" DE LA SOURCE
+
+**DEMANDE UTILISATEUR** : "SUPPRIMER C EST FONCTION DE LA SOURCE" (bouton "Aujourd'hui")
+
+**SOLUTION v2.7.8** : Suppression complète du bouton "Aujourd'hui" et de toutes ses références dans le code source
+
+**Modifications Apportées** :
+
+**1. ✅ Suppression du Bouton HTML**
+```tsx
+// SUPPRIMÉ de src/index.tsx (ligne 315-318):
+<button id="todayBtn" class="...">
+  <i class="fas fa-calendar-day"></i>
+  <span>Aujourd'hui</span>
+</button>
+```
+
+**2. ✅ Nettoyage du JavaScript**
+```javascript
+// SUPPRIMÉ de public/static/utils/date-navigation.js:
+this.todayBtn = document.getElementById('todayBtn');  // Ligne 19
+this.todayBtn?.addEventListener('click', ...);         // Ligne 52
+```
+
+**3. ✅ Fonctionnalité Conservée**
+La fonction `navigateToToday()` est **conservée** car elle est utilisée par :
+- Raccourcis clavier (`Home` key)
+- Mini-calendrier (bouton "Aujourd'hui" dans le popup)
+- Navigation dans le modal Historique
+
+**Interface Finale (Actions Principales)** :
+```
+┌─────────────────────────────────────────┐
+│ [Actualiser Données]                     │
+│ [Sauver Objectifs]                       │
+│ [Rapport AIC]                            │
+│ [Historique] ← Accès à toute navigation │
+└─────────────────────────────────────────┘
+```
+
+**Accès à "Aujourd'hui" Maintenant** :
+- Via **raccourci clavier** : Touche `Home`
+- Via **modal Historique** : Bouton "Calendrier" → "Aujourd'hui"
+- Via **mini-calendrier** : Navigation rapide
+
+**Avantages** :
+- ✅ Interface épurée et simplifiée
+- ✅ Moins de boutons sur la page principale
+- ✅ Navigation centralisée dans le modal Historique
+- ✅ Fonctionnalité toujours accessible via raccourcis
+
+**Fichiers Modifiés** :
+- ✅ `src/index.tsx` : Suppression bouton HTML (ligne 315-318)
+- ✅ `public/static/utils/date-navigation.js` : Suppression références (lignes 19, 52)
+
+**Build** : ✅ Réussi (199.84 kB)  
+**Services PM2** : ✅ Online  
+**Tests** : ✅ Application fonctionne correctement sans le bouton
+
+**Résultat** : ✅ Bouton "Aujourd'hui" supprimé de la source | Interface simplifiée | Navigation via modal/raccourcis ✅
+
+---
+
 #### 🎯 v2.7.7 - PRÉVISUALISATION TABLEAU AU SURVOL DES DATES
 
 **DEMANDE UTILISATEUR** : "le calendrier dans Centre Historique & Navigation doit afficher par glissement une version miniature lisible du tableau de production de la datte souhaiter"
