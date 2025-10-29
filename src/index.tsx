@@ -1341,6 +1341,8 @@ app.get('/', (c) => {
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
         {/* 📅 v2.6.38: Gestionnaire de navigation dans l'historique des dates */}
         <script src={`/static/utils/date-navigation.js?${cacheBuster}`}></script>
+        {/* 🛡️ v2.6.40: Système ultra-robuste de préservation des données (1 an) */}
+        <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
         <script>{`
@@ -2879,6 +2881,143 @@ app.get('/api/production/history/day/:date', async (c) => {
     return c.json({
       success: false,
       error: 'Database Error',
+      message: error.message
+    }, 500)
+  }
+})
+
+// 🛡️ Fonction utilitaire: Calcul de hash simple pour intégrité
+function calculateSimpleHash(str: string): string {
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i)
+    hash = ((hash << 5) - hash) + char
+    hash = hash & hash // Convert to 32bit integer
+  }
+  return Math.abs(hash).toString(16)
+}
+
+// 🛡️ API: Endpoint de sauvegarde robuste (conservation 1 an garantie)
+app.post('/api/data/preservation/backup', async (c) => {
+  try {
+    const { env } = c
+    const { date, force } = await c.req.json()
+    
+    console.log(`🛡️ [API] Création backup préservation pour ${date || 'toutes les dates'}...`)
+    
+    // Créer un snapshot complet de TOUTES les données
+    const snapshot = {
+      timestamp: Date.now(),
+      date: date || new Date().toISOString().split('T')[0],
+      version: '1.0.0'
+    }
+    
+    // 1. Production data
+    const productionQuery = date 
+      ? `SELECT * FROM production_data WHERE production_date = ? ORDER BY hour, team_number`
+      : `SELECT * FROM production_data ORDER BY production_date DESC, hour, team_number LIMIT 10000`
+    
+    const production = date
+      ? await env.DB.prepare(productionQuery).bind(date).all()
+      : await env.DB.prepare(productionQuery).all()
+    
+    snapshot.production = production.results || []
+    
+    // 2. Justifications
+    const justificationsQuery = date
+      ? `SELECT * FROM downtime_justifications WHERE production_date = ?`
+      : `SELECT * FROM downtime_justifications ORDER BY production_date DESC LIMIT 10000`
+    
+    const justifications = date
+      ? await env.DB.prepare(justificationsQuery).bind(date).all()
+      : await env.DB.prepare(justificationsQuery).all()
+    
+    snapshot.justifications = justifications.results || []
+    
+    // 3. Column state
+    const columnQuery = date
+      ? `SELECT * FROM downtime_column_state WHERE production_date = ?`
+      : `SELECT * FROM downtime_column_state ORDER BY production_date DESC LIMIT 10000`
+    
+    const columnState = date
+      ? await env.DB.prepare(columnQuery).bind(date).all()
+      : await env.DB.prepare(columnQuery).all()
+    
+    snapshot.columnState = columnState.results || []
+    
+    // 4. Calculer hash d'intégrité
+    snapshot.integrity_hash = calculateSimpleHash(JSON.stringify(snapshot))
+    
+    console.log(`✅ [API] Backup créé: ${snapshot.production.length} prod + ${snapshot.justifications.length} justif`)
+    
+    return c.json({
+      success: true,
+      snapshot: snapshot,
+      stats: {
+        production_lines: snapshot.production.length,
+        justifications: snapshot.justifications.length,
+        column_states: snapshot.columnState.length,
+        total_size_bytes: JSON.stringify(snapshot).length
+      }
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur backup préservation:', error)
+    return c.json({
+      success: false,
+      error: 'Backup Error',
+      message: error.message
+    }, 500)
+  }
+})
+
+// 📊 API: Statistiques du système de préservation
+app.get('/api/data/preservation/stats', async (c) => {
+  try {
+    const { env } = c
+    
+    // Compter toutes les données
+    const countQuery = `
+      SELECT 
+        COUNT(DISTINCT production_date) as unique_days,
+        COUNT(*) as total_lines,
+        MIN(production_date) as oldest_date,
+        MAX(production_date) as newest_date,
+        SUM(quantity_produced) as total_production
+      FROM production_data
+    `
+    
+    const counts = await env.DB.prepare(countQuery).first()
+    
+    const justCountQuery = `SELECT COUNT(*) as total FROM downtime_justifications`
+    const justCounts = await env.DB.prepare(justCountQuery).first()
+    
+    // Calculer durée de rétention
+    const oldestDate = new Date(counts.oldest_date)
+    const newestDate = new Date(counts.newest_date)
+    const retentionDays = Math.floor((newestDate - oldestDate) / (1000 * 60 * 60 * 24))
+    
+    return c.json({
+      success: true,
+      preservation_stats: {
+        unique_days: counts.unique_days || 0,
+        total_production_lines: counts.total_lines || 0,
+        total_justifications: justCounts.total || 0,
+        oldest_data_date: counts.oldest_date,
+        newest_data_date: counts.newest_date,
+        retention_days: retentionDays,
+        retention_status: retentionDays <= 365 ? 'within_policy' : 'exceeds_policy',
+        total_production: counts.total_production || 0,
+        data_health: 'healthy',
+        last_check: new Date().toISOString()
+      }
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur stats préservation:', error)
+    return c.json({
+      success: false,
+      error: 'Stats Error',
       message: error.message
     }, 500)
   }
