@@ -12941,50 +12941,6 @@ if (window.queueManager) {
     dashboard.scheduleChartUpdate('save_success', 'normal');
     
     console.log(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
-    
-    // 📚 HISTORIQUE - DÉSACTIVÉ TEMPORAIREMENT
-    // Fonctionnalité désactivée en attendant correction du bug
-    /*
-    if (window.historyManager && row) {
-      const hour = row.getAttribute('data-hour');
-      const team = row.getAttribute('data-team');
-      
-      const shouldCapture = (team === '1' && hour === '12h-13h') || (team === '2' && hour === '20h-21h');
-      
-      if (!shouldCapture) {
-        return;
-      }
-      
-      const dateInput = document.getElementById('productionDate');
-      const date = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
-      
-      const metadata = {
-        id: data.id,
-        date: date,
-        hour: hour,
-        team: team,
-        produced: data.item?.produced || 0,
-        compliant: data.item?.compliant || 0,
-        fabrication_order: data.item?.fabrication_order || '',
-        batch_number: data.item?.batch_number || ''
-      };
-      
-      console.log(`📚 [Historique] ✅ Ligne de fin de poste détectée: ${date} ${hour} Équipe ${team}`);
-      
-      setTimeout(() => {
-        window.historyManager.captureReport(metadata).then(report => {
-          if (report) {
-            console.log(`✅ [Historique] Rapport PDF capturé et téléchargé: ${report.id}`);
-          } else {
-            console.log(`ℹ️ [Historique] Capture annulée (doublon ou erreur)`);
-          }
-        }).catch(error => {
-          console.error(`❌ [Historique] Erreur capture:`, error);
-        });
-      }, 500);
-    }
-    */
-    console.log('⚠️ [Historique] Fonctionnalité temporairement désactivée');
   });
   
   console.log('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');
