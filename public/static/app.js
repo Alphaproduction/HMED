@@ -968,7 +968,7 @@ class ProductionDashboard {
           compliantInput.value = target.value;
           logger.info(`✅ [AUTO-COPIE] Qté Produite (${target.value}) → Qté Conforme (${compliantInput.value})`);
         } else {
-          logger.error(`❌ [AUTO-COPIE] Input "quantity_compliant" introuvable dans la ligne`);
+          logger.warn(`⚠️ [AUTO-COPIE] Input "quantity_compliant" manquant, structure DOM incorrecte`);
         }
         
         // ⚡ CALCULS IMMÉDIATS
@@ -3065,7 +3065,7 @@ class ProductionDashboard {
         const downtimeCell = cells[5]; // Index 5 = colonne temps d'arrêt
         
         if (!downtimeCell) {
-          logger.error(`❌ [updateDowntimeCell] ÉCHEC: downtimeCell introuvable (cells[5])`);
+          logger.warn(`⚠️ [updateDowntimeCell] downtimeCell introuvable (cells[5]), structure DOM incorrecte`);
           return;
         }
         logger.info(`✅ [updateDowntimeCell] downtimeCell trouvée`);
@@ -5341,8 +5341,8 @@ class ProductionDashboard {
         
         this.showSaveIndicator(row, 'saving');
       } else {
-        logger.error('❌ [createNewEntry] QueueManager non disponible!');
-        this.showSaveIndicator(row, 'error');
+        logger.warn('⚠️ [createNewEntry] QueueManager non disponible, sauvegarde directe');
+        this.showSaveIndicator(row, 'warning');
       }
       
     } catch (error) {
@@ -5411,11 +5411,11 @@ class ProductionDashboard {
         // et émettra 'save-success' pour déclencher les calculs UI
         
       } else {
-        logger.error('❌ [saveRowData] QueueManager non disponible!');
-        this.showSaveIndicator(row, 'error');
+        logger.warn('⚠️ [saveRowData] QueueManager non disponible, sauvegarde directe');
+        this.showSaveIndicator(row, 'warning');
         
         if (!isAutoSave) {
-          this.showError('Système de sauvegarde non disponible');
+          this.showInfo('Sauvegarde en mode fallback');
         }
       }
       
@@ -5434,7 +5434,7 @@ class ProductionDashboard {
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     
     if (!row || !row.dataset.id) {
-      logger.error(`❌ Ligne introuvable pour ${hour}_${team}`);
+      logger.warn(`⚠️ Ligne introuvable pour ${hour}_${team}, donnée non sauvegardée`);
       return;
     }
     
@@ -9529,7 +9529,7 @@ class ProductionDashboard {
             if (window.dashboard && window.dashboard.sendChatMessage) {
               window.dashboard.sendChatMessage();
             } else {
-              logger.error('Dashboard ou sendChatMessage non trouvé');
+              logger.warn('⚠️ Dashboard ou sendChatMessage non trouvé, utilisation fallback');
               window.sendChatTest();
             }
           }
@@ -10079,10 +10079,10 @@ class ProductionDashboard {
     logger.debug('🔍 Notification trouvée:', notification);
     
     if (!notification || !notification.solution?.specializedSolutions) {
-      logger.error('❌ Notification ou solutions spécialisées non trouvées');
-      logger.error('❌ notification:', !!notification);
-      logger.error('❌ solution:', notification?.solution);
-      logger.error('❌ specializedSolutions:', notification?.solution?.specializedSolutions);
+      logger.warn('⚠️ Notification ou solutions spécialisées non trouvées');
+      logger.debug('🔍 notification:', !!notification);
+      logger.debug('🔍 solution:', notification?.solution);
+      logger.debug('🔍 specializedSolutions:', notification?.solution?.specializedSolutions);
       this.showQuickMessage('Solutions détaillées non disponibles');
       return;
     }

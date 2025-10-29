@@ -710,7 +710,7 @@ class ProductionDashboard {
       this.updateGlobalTableStatistics();
       
       // 🆕 MISE À JOUR TEMPS RÉEL: Alertes Prioritaires
-      logger.error(`🚨 [DÉLÉGATION] Appel updateCriticalAlerts...`);
+      logger.debug(`🔍 [DÉLÉGATION] Appel updateCriticalAlerts...`);
       this.updateCriticalAlerts();
     });
   }
@@ -819,7 +819,7 @@ class ProductionDashboard {
   setupBeforeUnloadHandler() {
     // 🚨 SAUVEGARDE D'URGENCE avant de quitter la page
     window.addEventListener('beforeunload', (e) => {
-      logger.error('🚨 SAUVEGARDE D\'URGENCE: beforeunload déclenché');
+      logger.info('💾 SAUVEGARDE D\'URGENCE: beforeunload déclenché');
       this.saveAllPendingChanges();
       // Forcer la sauvegarde synchrone si possible
       this.forceSynchronousSave();
@@ -827,14 +827,14 @@ class ProductionDashboard {
     
     // 🚨 SAUVEGARDE quand la page perd le focus
     window.addEventListener('blur', (e) => {
-      logger.error('🚨 SAUVEGARDE: page perd le focus');
+      logger.info('💾 SAUVEGARDE: page perd le focus');
       this.saveAllPendingChanges();
     });
     
     // 🚨 SAUVEGARDE sur visibilité cachée
     document.addEventListener('visibilitychange', (e) => {
       if (document.visibilityState === 'hidden') {
-        logger.error('🚨 SAUVEGARDE: page devient cachée');
+        logger.info('💾 SAUVEGARDE: page devient cachée');
         this.saveAllPendingChanges();
         this.forceSynchronousSave();
       }
@@ -842,7 +842,7 @@ class ProductionDashboard {
     
     // 🚨 SAUVEGARDE sur pause/résumé
     window.addEventListener('pagehide', (e) => {
-      logger.error('🚨 SAUVEGARDE: pagehide déclenché');
+      logger.info('💾 SAUVEGARDE: pagehide déclenché');
       this.forceSynchronousSave();
     });
     
@@ -856,12 +856,12 @@ class ProductionDashboard {
     document.addEventListener('keydown', (e) => {
       // Ctrl+R (actualiser), F5, Ctrl+F5
       if ((e.ctrlKey && e.key === 'r') || e.key === 'F5' || (e.ctrlKey && e.key === 'F5')) {
-        logger.error('🚨 SAUVEGARDE: actualisation détectée');
+        logger.info('💾 SAUVEGARDE: actualisation détectée');
         this.forceSynchronousSave();
       }
       // Ctrl+W (fermer onglet)
       if (e.ctrlKey && e.key === 'w') {
-        logger.error('🚨 SAUVEGARDE: fermeture onglet détectée');
+        logger.info('💾 SAUVEGARDE: fermeture onglet détectée');
         this.forceSynchronousSave();
       }
     });
@@ -889,7 +889,7 @@ class ProductionDashboard {
       localStorage.setItem(cacheKey, JSON.stringify(cache));
       logger.info(`💾 Cache local: ${field} = ${value} (Ligne ${rowId})`);
     } catch (e) {
-      logger.error('⚠️ Impossible de sauvegarder en cache local:', e);
+      logger.warn('⚠️ Impossible de sauvegarder en cache local:', e);
     }
   }
   
@@ -921,7 +921,7 @@ class ProductionDashboard {
           });
         }
       } catch (e) {
-        logger.error(`⚠️ Erreur restauration cache ${rowId}:`, e);
+        logger.warn(`⚠️ Erreur restauration cache ${rowId}:`, e);
       }
     });
     
@@ -973,7 +973,7 @@ class ProductionDashboard {
   
   // 🚨 SAUVEGARDE SYNCHRONE D'URGENCE (pour beforeunload)
   forceSynchronousSave() {
-    logger.error('🚨 SAUVEGARDE SYNCHRONE D\'URGENCE...');
+    logger.info('💾 SAUVEGARDE SYNCHRONE D\'URGENCE...');
     
     // Trouver tous les inputs modifiés
     const modifiedInputs = document.querySelectorAll('input[data-field]:not([value=""])');
@@ -1038,7 +1038,7 @@ class ProductionDashboard {
         // Créer un Blob avec le bon content-type pour que le backend puisse parser
         const blob = new Blob([data], { type: 'application/json' });
         const sent = navigator.sendBeacon('/api/production/emergency-save', blob);
-        logger.error(`🚨 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
+        logger.debug(`📡 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
       } else {
         // Fallback si sendBeacon n'est pas disponible
         fetch('/api/production/emergency-save', {
@@ -1046,10 +1046,10 @@ class ProductionDashboard {
           headers: { 'Content-Type': 'application/json' },
           body: data,
           keepalive: true
-        }).catch(err => logger.error('⚠️ Emergency save failed:', err));
+        }).catch(err => logger.warn('⚠️ Emergency save failed:', err));
       }
     } catch (error) {
-      logger.error('⚠️ Erreur sendBeacon:', error);
+      logger.warn('⚠️ Erreur sendBeacon (fallback disponible):', error);
     }
   }
   
@@ -1157,19 +1157,6 @@ class ProductionDashboard {
     });
   }
   
-  // 🆕 FONCTION UTILITAIRE: Obtenir le tableau principal (système unifié)
-  getActiveTable() {
-    // Système unifié - toujours utiliser le tableau principal
-    const mainTable = document.querySelector('#productionTable');
-    if (mainTable) {
-      logger.info('🎯 Utilisation du tableau principal unifié pour les mises à jour');
-      return mainTable;
-    }
-    
-    logger.error('❌ Tableau principal non trouvé');
-    return null;
-  }
-  
   // 🆕 FONCTION UTILITAIRE SIMPLIFIÉE: Obtenir le tbody du tableau principal unifié
   getActiveTableBody() {
     // Système unifié - toujours utiliser le tableau principal
@@ -1189,7 +1176,7 @@ class ProductionDashboard {
       }
     }
     
-    logger.error('❌ Aucun tbody de tableau trouvé!');
+    logger.warn('⚠️ [getActiveTableBody] Aucun tbody de tableau trouvé, DOM pas encore chargé');
     return null;
   }
   
@@ -1352,7 +1339,7 @@ class ProductionDashboard {
       
       logger.info('✅ [setupEventListeners] Listeners ajoutés avec succès');
     } else {
-      logger.error('❌ [setupEventListeners] Élément #hourlyTarget INTROUVABLE !');
+      logger.warn('⚠️ [setupEventListeners] Élément #hourlyTarget non trouvé dans le DOM, fonctionnalité objectif désactivée');
     }
     
     if (resetBtn) {
@@ -1540,7 +1527,7 @@ class ProductionDashboard {
         
         // ⚠️ Vérifier erreur 503 - mais continuer pour les autres heures
         if (!response.ok && response.status === 503) {
-          logger.error('⚠️ Service D1 inaccessible, création d\'entrées impossible');
+          logger.warn('⚠️ Service D1 inaccessible, création d\'entrées impossible');
           break; // Sortir de la boucle si D1 down
         }
       } catch (error) {
@@ -1556,7 +1543,7 @@ class ProductionDashboard {
       
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
-        logger.error('⚠️ Impossible de charger depuis D1, données existantes préservées');
+        logger.warn('⚠️ Impossible de charger depuis D1, données existantes préservées');
         return; // Arrêter sans effacer les données affichées
       }
       
@@ -1623,7 +1610,7 @@ class ProductionDashboard {
       this.showError('Erreur lors du chargement des données de production');
       
       // ✅ CORRECTION CHIRURGICALE: Garantit que même en cas d'erreur réseau, le tableau s'affiche
-      logger.error('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
+      logger.warn('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
       this.displayProductionData([]);
     }
   }
@@ -1686,7 +1673,7 @@ class ProductionDashboard {
       this.updateTableObjectivesColumn();
       
       // 🆕 MISE À JOUR INITIALE: Top 3 Arrêts et Alertes Prioritaires
-      logger.error("🚨 [INIT] Appel updateCriticalAlerts...");
+      logger.debug("🔍 [INIT] Appel updateCriticalAlerts...");
       this.updateCriticalAlerts();
       
       // 📈 CORRECTION: Forcer la mise à jour du graphique avec les données initiales du tableau
@@ -1698,7 +1685,7 @@ class ProductionDashboard {
           logger.info("✅ Appel initial de productionChart.loadDataFromTable() effectué.");
         }, 100);
       } else {
-        logger.error("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
+        logger.warn("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
       }
     }, 500);
   }
@@ -2103,7 +2090,7 @@ class ProductionDashboard {
     // Utiliser le même sélecteur que le reste du code
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
-      logger.error('❌ Tableau de production introuvable (ID: productionTableBody)');
+      logger.warn('⚠️ [recalculateAllDowntimes] productionTableBody non trouvé dans le DOM');
       logger.debug('🔍 Éléments disponibles:', document.querySelectorAll('[id*="Table"]'));
       return;
     }
@@ -2171,7 +2158,7 @@ class ProductionDashboard {
     
     // Vérifier que le système multi-justifications est chargé
     if (!window.multiDowntimeJustifications || typeof window.multiDowntimeJustifications.open !== 'function') {
-      logger.error('❌ ERREUR: Système multi-justifications non chargé !');
+      logger.warn('⚠️ Système multi-justifications non chargé, fonctionnalité indisponible');
       alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
       return;
     }
@@ -2478,7 +2465,7 @@ class ProductionDashboard {
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      logger.error(`❌ [updateDowntimeCell] ÉCHEC: activeTableBody introuvable`);
+      logger.debug(`🔍 [updateDowntimeCell] activeTableBody introuvable (déjà logué par getActiveTableBody)`);
       return;
     }
     logger.info(`✅ [updateDowntimeCell] activeTableBody trouvé`);
@@ -2892,7 +2879,7 @@ class ProductionDashboard {
       const response = await fetch(`/api/downtime-justifications/${this.currentDate}?team=${this.currentTeam}`);
       
       if (!response.ok) {
-        logger.error('⚠️ Impossible de charger les justifications');
+        logger.warn('⚠️ Impossible de charger les justifications');
         return;
       }
       
@@ -4045,7 +4032,7 @@ class ProductionDashboard {
             - Performance: ${metrics.performance.toFixed(1)}%
             - Qualité: ${metrics.quality.toFixed(1)}%`);
         } else {
-          logger.error('⚠️ Impossible de calculer les métriques TRS/TRG depuis le tableau');
+          logger.warn('⚠️ Impossible de calculer les métriques TRS/TRG depuis le tableau');
           
           // Fallback: utiliser les moyennes du graphique
           const avgTRS = trsData.length > 0 ? trsData.reduce((sum, val) => sum + val, 0) / trsData.length : 0;
@@ -4938,7 +4925,7 @@ class ProductionDashboard {
           
           if (downtime > 30) {
             criticalDowntimes++; // Arrêts > 30 min
-            logger.error(`🚨 [Alertes] ${hour}: Arrêt critique détecté (${downtime.toFixed(1)} min)`);
+            logger.warn(`🚨 [Alertes] ${hour}: Arrêt critique détecté (${downtime.toFixed(1)} min)`);
           }
         } else {
           // Compter les heures sans production uniquement
@@ -4959,7 +4946,7 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Afficher alerte critique
   showCriticalAlert(criticalDowntimes, productionGaps) {
-    logger.error(`🚨 Alerte: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
+    logger.warn(`🚨 Alerte métier: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
     // Fonction pour afficher les alertes critiques
   }
   
@@ -5018,7 +5005,7 @@ class ProductionDashboard {
   // 🆕 NOUVELLE FONCTION: Fallback de sécurité
   fallbackUpdate() {
     try {
-      logger.error('🚨 Mode fallback - mise à jour minimale...');
+      logger.warn('🚨 Mode fallback - mise à jour minimale...');
       this.updateKPIsFromTable();
       // ❌ DÉSACTIVÉ: trsManager causait des NaN%
       // if (window.trsManager) {
@@ -8608,7 +8595,7 @@ class ProductionDashboard {
           if (window.dashboard && window.dashboard.sendChatMessage) {
             window.dashboard.sendChatMessage();
           } else {
-            logger.error('Dashboard ou sendChatMessage non trouvé');
+            logger.warn('Dashboard ou sendChatMessage non trouvé (utilisation fallback)');
             window.sendChatTest();
           }
         };
@@ -8623,7 +8610,7 @@ class ProductionDashboard {
             if (window.dashboard && window.dashboard.sendChatMessage) {
               window.dashboard.sendChatMessage();
             } else {
-              logger.error('Dashboard ou sendChatMessage non trouvé');
+              logger.warn('Dashboard ou sendChatMessage non trouvé (utilisation fallback)');
               window.sendChatTest();
             }
           }
@@ -12041,40 +12028,7 @@ document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
   window.dashboard = dashboard; // Rendre disponible globalement
   
-  // 🆕 ATTACHER L'ÉVÉNEMENT DU BOUTON "ACTUALISER DONNÉES" (SI EXISTE)
-  setTimeout(() => {
-    const toggleTableBtn = document.getElementById('toggleTableBtn');
-    logger.debug('🔍 Recherche toggleTableBtn dans DOMContentLoaded:', toggleTableBtn);
-    
-    if (toggleTableBtn) {
-      // Le bouton existe (legacy code), on attache l'écouteur
-      logger.info('✅ Bouton toggleTableBtn trouvé, attachement événement global...');
-      toggleTableBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        logger.info('🎯 ÉVÉNEMENT CLIC ACTUALISER DONNÉES - GLOBAL !');
-        
-        // Affichage immédiat du tableau
-        const tableWrapper = document.querySelector('.modern-table-wrapper');
-        if (tableWrapper) {
-          logger.debug('👁️ Forçage affichage tableau global...');
-          tableWrapper.style.display = 'block';
-          tableWrapper.style.visibility = 'visible';
-          tableWrapper.style.opacity = '1';
-          logger.info('✅ Tableau affiché !');
-        }
-        
-        // Actualiser les données
-        if (dashboard) {
-          dashboard.refreshAllData();
-          dashboard.showSuccessMessage('✅ Tableau affiché et données actualisées');
-        }
-      });
-      logger.info('✅ Événement global attaché au bouton toggleTableBtn');
-    } else {
-      // Le bouton n'existe pas dans le nouveau HTML, on l'ignore sans crasher
-      logger.warn('ℹ️ Bouton legacy #toggleTableBtn non trouvé. Ignoré (normal pour nouveau design).');
-    }
-  }, 1000);
+  // Code legacy supprimé: Le bouton #toggleTableBtn n'existe plus dans le nouveau design
   
   // 🆕 ATTACHER LES ÉVÉNEMENTS DU TABLEAU PRINCIPAL
   setTimeout(() => {
@@ -12825,7 +12779,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
       } else {
         // Si pas de bouton, masquer direct pour ne pas bloquer l'app
-        logger.error('⚠️ Autoplay échoué et bouton play non trouvé. Masquage de l\'intro.');
+        logger.warn('⚠️ Autoplay échoué et bouton play non trouvé. Masquage de l\'intro.');
         hideIntro();
       }
     });

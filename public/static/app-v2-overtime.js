@@ -1339,7 +1339,7 @@ class ProductionDashboard {
       
       logger.info('✅ [setupEventListeners] Listeners ajoutés avec succès');
     } else {
-      logger.error('❌ [setupEventListeners] Élément #hourlyTarget INTROUVABLE !');
+      logger.warn('⚠️ [setupEventListeners] Élément #hourlyTarget non trouvé dans le DOM, fonctionnalité objectif désactivée');
     }
     
     if (resetBtn) {
@@ -2090,7 +2090,7 @@ class ProductionDashboard {
     // Utiliser le même sélecteur que le reste du code
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
-      logger.error('❌ Tableau de production introuvable (ID: productionTableBody)');
+      logger.warn('⚠️ [recalculateAllDowntimes] productionTableBody non trouvé dans le DOM');
       logger.debug('🔍 Éléments disponibles:', document.querySelectorAll('[id*="Table"]'));
       return;
     }
@@ -2158,7 +2158,7 @@ class ProductionDashboard {
     
     // Vérifier que le système multi-justifications est chargé
     if (!window.multiDowntimeJustifications || typeof window.multiDowntimeJustifications.open !== 'function') {
-      logger.error('❌ ERREUR: Système multi-justifications non chargé !');
+      logger.warn('⚠️ Système multi-justifications non chargé, fonctionnalité indisponible');
       alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
       return;
     }
@@ -2465,7 +2465,7 @@ class ProductionDashboard {
     // Trouver la ligne correspondante dans le tableau actif
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
-      logger.error(`❌ [updateDowntimeCell] ÉCHEC: activeTableBody introuvable`);
+      logger.debug(`🔍 [updateDowntimeCell] activeTableBody introuvable (déjà logué par getActiveTableBody)`);
       return;
     }
     logger.info(`✅ [updateDowntimeCell] activeTableBody trouvé`);
