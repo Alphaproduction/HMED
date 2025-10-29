@@ -2694,40 +2694,188 @@ app.get('/test-gauges', (c) => {
   `)
 })
 
-// 📅 API: Récupérer l'historique des jours avec données de production
+// 📅 API: Récupérer l'historique COMPLET des jours avec TOUTES les données
 app.get('/api/production/history/days', async (c) => {
   try {
     const { env } = c
     
-    console.log('📅 [API] Récupération historique des jours avec données...')
+    console.log('📅 [API] Récupération historique COMPLET des jours...')
     
-    // Requête pour récupérer les jours distincts avec statistiques
+    // Requête pour récupérer les jours distincts avec statistiques complètes
     const query = `
       SELECT 
-        production_date as date,
-        COUNT(DISTINCT id) as lines_count,
-        COUNT(DISTINCT team_number) as teams_count,
-        SUM(quantity_produced) as total_produced,
-        SUM(quantity_compliant) as total_compliant
-      FROM production_data
-      WHERE quantity_produced IS NOT NULL
-      GROUP BY production_date
-      ORDER BY production_date DESC
+        p.production_date as date,
+        COUNT(DISTINCT p.id) as lines_count,
+        COUNT(DISTINCT p.team_number) as teams_count,
+        SUM(p.quantity_produced) as total_produced,
+        SUM(p.quantity_compliant) as total_compliant,
+        SUM(CASE WHEN p.quantity_produced > 0 THEN p.quantity_produced - p.quantity_compliant ELSE 0 END) as total_non_compliant,
+        COUNT(DISTINCT j.id) as justifications_count,
+        SUM(j.duration_minutes) as total_downtime_minutes,
+        GROUP_CONCAT(DISTINCT p.team_number) as teams,
+        MAX(p.updated_at) as last_update
+      FROM production_data p
+      LEFT JOIN downtime_justifications j ON p.production_date = j.production_date 
+        AND p.hour = j.hour 
+        AND p.team_number = j.team_number
+      WHERE p.quantity_produced IS NOT NULL
+      GROUP BY p.production_date
+      ORDER BY p.production_date DESC
       LIMIT 365
     `
     
     const result = await env.DB.prepare(query).all()
     
-    console.log(`✅ [API] ${result.results?.length || 0} jours avec données trouvés`)
+    // Pour chaque jour, calculer les KPIs (TRG, TRS, etc.)
+    const daysWithKPIs = (result.results || []).map(day => {
+      const dayData = {
+        ...day,
+        // Calculer le taux de conformité
+        conformity_rate: day.total_produced > 0 
+          ? ((day.total_compliant / day.total_produced) * 100).toFixed(2) 
+          : 0,
+        
+        // Calculer le temps de production disponible (en minutes)
+        // Estimation: nombre de lignes * 60 minutes
+        available_time_minutes: day.lines_count * 60,
+        
+        // Calculer le temps d'arrêt en %
+        downtime_percentage: day.lines_count > 0
+          ? ((day.total_downtime_minutes || 0) / (day.lines_count * 60) * 100).toFixed(2)
+          : 0,
+        
+        // Estimation TRG (Taux de Rendement Global)
+        // TRG = (Production Conforme / Production Théorique) * 100
+        estimated_trg: 0, // Sera calculé avec objectif horaire
+        
+        // Indicateur de complétude
+        has_justifications: (day.justifications_count || 0) > 0,
+        data_quality: 'complete' // complete, partial, minimal
+      }
+      
+      // Évaluer la qualité des données
+      if (dayData.has_justifications && dayData.total_produced > 0) {
+        dayData.data_quality = 'complete'
+      } else if (dayData.total_produced > 0) {
+        dayData.data_quality = 'partial'
+      } else {
+        dayData.data_quality = 'minimal'
+      }
+      
+      return dayData
+    })
+    
+    console.log(`✅ [API] ${daysWithKPIs.length} jours avec données complètes trouvés`)
     
     return c.json({
       success: true,
-      days: result.results || [],
-      count: result.results?.length || 0
+      days: daysWithKPIs,
+      count: daysWithKPIs.length,
+      summary: {
+        total_days: daysWithKPIs.length,
+        complete_days: daysWithKPIs.filter(d => d.data_quality === 'complete').length,
+        partial_days: daysWithKPIs.filter(d => d.data_quality === 'partial').length,
+        total_production: daysWithKPIs.reduce((sum, d) => sum + (d.total_produced || 0), 0),
+        total_compliant: daysWithKPIs.reduce((sum, d) => sum + (d.total_compliant || 0), 0)
+      }
     })
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération historique jours:', error)
+    return c.json({
+      success: false,
+      error: 'Database Error',
+      message: error.message
+    }, 500)
+  }
+})
+
+// 📊 API: Récupérer les détails COMPLETS d'un jour spécifique
+app.get('/api/production/history/day/:date', async (c) => {
+  try {
+    const { env } = c
+    const date = c.req.param('date')
+    
+    console.log(`📊 [API] Récupération détails complets pour ${date}...`)
+    
+    // 1. Données de production
+    const productionQuery = `
+      SELECT * FROM production_data
+      WHERE production_date = ?
+      ORDER BY team_number, hour
+    `
+    const production = await env.DB.prepare(productionQuery).bind(date).all()
+    
+    // 2. Justifications d'arrêts
+    const justificationsQuery = `
+      SELECT * FROM downtime_justifications
+      WHERE production_date = ?
+      ORDER BY team_number, hour
+    `
+    const justifications = await env.DB.prepare(justificationsQuery).bind(date).all()
+    
+    // 3. État des colonnes d'arrêt
+    const columnStateQuery = `
+      SELECT * FROM downtime_column_state
+      WHERE production_date = ?
+      ORDER BY team_number, hour
+    `
+    const columnState = await env.DB.prepare(columnStateQuery).bind(date).all()
+    
+    // 4. Calculer les KPIs du jour
+    const stats = {
+      total_produced: 0,
+      total_compliant: 0,
+      total_non_compliant: 0,
+      total_downtime_minutes: 0,
+      conformity_rate: 0,
+      teams: new Set(),
+      lines_with_data: 0,
+      lines_total: production.results?.length || 0
+    }
+    
+    production.results?.forEach(line => {
+      if (line.quantity_produced !== null) {
+        stats.total_produced += line.quantity_produced || 0
+        stats.total_compliant += line.quantity_compliant || 0
+        stats.total_non_compliant += (line.quantity_produced - line.quantity_compliant) || 0
+        stats.lines_with_data++
+        stats.teams.add(line.team_number)
+      }
+    })
+    
+    justifications.results?.forEach(j => {
+      stats.total_downtime_minutes += j.duration_minutes || 0
+    })
+    
+    stats.conformity_rate = stats.total_produced > 0
+      ? ((stats.total_compliant / stats.total_produced) * 100).toFixed(2)
+      : 0
+    
+    stats.teams = Array.from(stats.teams)
+    
+    console.log(`✅ [API] Détails chargés: ${stats.lines_with_data} lignes, ${justifications.results?.length || 0} justifications`)
+    
+    return c.json({
+      success: true,
+      date: date,
+      production: production.results || [],
+      justifications: justifications.results || [],
+      columnState: columnState.results || [],
+      stats: stats,
+      tools: {
+        rapport_aic: true,
+        justifications_arrets: (justifications.results?.length || 0) > 0,
+        kpis: {
+          trs: stats.conformity_rate,
+          trg: 0, // Calculé dynamiquement
+          taux_conformite: stats.conformity_rate
+        }
+      }
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur récupération détails jour:', error)
     return c.json({
       success: false,
       error: 'Database Error',

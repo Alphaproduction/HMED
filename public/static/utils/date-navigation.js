@@ -202,34 +202,80 @@ class DateNavigationManager {
   }
   
   /**
-   * 🃏 Générer une carte pour un jour
+   * 🃏 Générer une carte pour un jour avec TOUTES les données
    */
   renderDayCard(day) {
     const date = new Date(day.date);
     const dayName = this.getDayName(date);
     const isToday = this.formatDate(date) === this.formatDate(new Date());
     
+    // Badge de qualité des données
+    const qualityBadge = {
+      'complete': '<span class="text-xs bg-green-500 text-white px-2 py-1 rounded-full">✓ Complet</span>',
+      'partial': '<span class="text-xs bg-orange-500 text-white px-2 py-1 rounded-full">⚠ Partiel</span>',
+      'minimal': '<span class="text-xs bg-gray-400 text-white px-2 py-1 rounded-full">○ Minimal</span>'
+    };
+    
     return `
       <button onclick="dateNavigation.selectDate('${day.date}')" 
               class="bg-white hover:bg-purple-50 border ${isToday ? 'border-purple-500 border-2' : 'border-gray-200'} rounded-lg p-4 text-left transition-all hover:shadow-md group">
         <div class="flex items-center justify-between mb-2">
           <span class="text-sm font-medium text-gray-500">${dayName}</span>
-          ${isToday ? '<span class="text-xs bg-purple-500 text-white px-2 py-1 rounded-full">Aujourd\'hui</span>' : ''}
+          <div class="flex items-center gap-2">
+            ${isToday ? '<span class="text-xs bg-purple-500 text-white px-2 py-1 rounded-full">Aujourd\'hui</span>' : ''}
+            ${qualityBadge[day.data_quality] || ''}
+          </div>
         </div>
-        <div class="text-lg font-bold text-gray-800 mb-2">${this.formatDateReadable(date)}</div>
-        <div class="flex items-center gap-4 text-xs text-gray-600">
-          <span title="Nombre de lignes de production">
-            <i class="fas fa-list text-blue-500"></i> ${day.lines_count || 0} lignes
-          </span>
-          <span title="Équipes ayant saisi des données">
-            <i class="fas fa-users text-green-500"></i> ${day.teams_count || 0} équipe${day.teams_count > 1 ? 's' : ''}
-          </span>
+        <div class="text-lg font-bold text-gray-800 mb-3">${this.formatDateReadable(date)}</div>
+        
+        <!-- Statistiques de production -->
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <div class="bg-blue-50 rounded px-2 py-1">
+            <div class="text-xs text-blue-600 font-medium">Production</div>
+            <div class="text-sm font-bold text-blue-800">${day.total_produced || 0}</div>
+          </div>
+          <div class="bg-green-50 rounded px-2 py-1">
+            <div class="text-xs text-green-600 font-medium">Conforme</div>
+            <div class="text-sm font-bold text-green-800">${day.total_compliant || 0}</div>
+          </div>
         </div>
-        ${day.total_produced ? `
-          <div class="mt-2 pt-2 border-t border-gray-100 text-xs text-gray-500">
-            Production: ${day.total_produced} unités
+        
+        <!-- Indicateurs -->
+        <div class="flex items-center gap-3 text-xs text-gray-600 mb-2">
+          <span title="Lignes de production">
+            <i class="fas fa-list text-blue-500"></i> ${day.lines_count || 0}
+          </span>
+          <span title="Équipes">
+            <i class="fas fa-users text-green-500"></i> ${day.teams_count || 0}
+          </span>
+          ${day.justifications_count > 0 ? `
+            <span title="Justifications d'arrêts">
+              <i class="fas fa-exclamation-triangle text-orange-500"></i> ${day.justifications_count}
+            </span>
+          ` : ''}
+        </div>
+        
+        <!-- KPIs -->
+        ${day.conformity_rate > 0 ? `
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-medium text-gray-600">Conformité:</span>
+            <span class="font-bold ${day.conformity_rate >= 95 ? 'text-green-600' : day.conformity_rate >= 90 ? 'text-orange-600' : 'text-red-600'}">
+              ${day.conformity_rate}%
+            </span>
+            ${day.total_downtime_minutes > 0 ? `
+              <span class="ml-2 font-medium text-gray-600">Arrêts:</span>
+              <span class="font-bold text-orange-600">${Math.round(day.total_downtime_minutes)} min</span>
+            ` : ''}
           </div>
         ` : ''}
+        
+        <!-- Outils disponibles -->
+        <div class="mt-2 pt-2 border-t border-gray-100 flex items-center gap-2 text-xs text-gray-500">
+          <i class="fas fa-tools"></i>
+          ${day.lines_count > 0 ? '<i class="fas fa-chart-bar text-blue-500" title="Rapport AIC"></i>' : ''}
+          ${day.justifications_count > 0 ? '<i class="fas fa-clipboard-list text-orange-500" title="Justifications"></i>' : ''}
+          ${day.total_produced > 0 ? '<i class="fas fa-tachometer-alt text-green-500" title="KPIs (TRG/TRS)"></i>' : ''}
+        </div>
       </button>
     `;
   }
