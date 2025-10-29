@@ -12041,40 +12041,7 @@ document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
   window.dashboard = dashboard; // Rendre disponible globalement
   
-  // 🆕 ATTACHER L'ÉVÉNEMENT DU BOUTON "ACTUALISER DONNÉES" (SI EXISTE)
-  setTimeout(() => {
-    const toggleTableBtn = document.getElementById('toggleTableBtn');
-    logger.debug('🔍 Recherche toggleTableBtn dans DOMContentLoaded:', toggleTableBtn);
-    
-    if (toggleTableBtn) {
-      // Le bouton existe (legacy code), on attache l'écouteur
-      logger.info('✅ Bouton toggleTableBtn trouvé, attachement événement global...');
-      toggleTableBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        logger.info('🎯 ÉVÉNEMENT CLIC ACTUALISER DONNÉES - GLOBAL !');
-        
-        // Affichage immédiat du tableau
-        const tableWrapper = document.querySelector('.modern-table-wrapper');
-        if (tableWrapper) {
-          logger.debug('👁️ Forçage affichage tableau global...');
-          tableWrapper.style.display = 'block';
-          tableWrapper.style.visibility = 'visible';
-          tableWrapper.style.opacity = '1';
-          logger.info('✅ Tableau affiché !');
-        }
-        
-        // Actualiser les données
-        if (dashboard) {
-          dashboard.refreshAllData();
-          dashboard.showSuccessMessage('✅ Tableau affiché et données actualisées');
-        }
-      });
-      logger.info('✅ Événement global attaché au bouton toggleTableBtn');
-    } else {
-      // Le bouton n'existe pas dans le nouveau HTML, on l'ignore sans crasher
-      logger.warn('ℹ️ Bouton legacy #toggleTableBtn non trouvé. Ignoré (normal pour nouveau design).');
-    }
-  }, 1000);
+  // Code legacy supprimé: Le bouton #toggleTableBtn n'existe plus dans le nouveau design
   
   // 🆕 ATTACHER LES ÉVÉNEMENTS DU TABLEAU PRINCIPAL
   setTimeout(() => {

@@ -248,7 +248,7 @@ if (typeof ProductionDashboard !== 'undefined') {
   
   // 🔥 CORRECTIF: Démarrer mise à jour automatique
   ProductionDashboard.prototype.startRealTimeDisplayUpdates = function() {
-    logger.warn('⚡ Démarrage mise à jour OPTIMISÉE des afficheurs...');
+    logger.info('⚡ Démarrage mise à jour OPTIMISÉE des afficheurs...');
     
     // Mise à jour immédiate
     this.updateAllDisplays();

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Logger v2.8.0</title>
+  <style>
+    body { font-family: system-ui; max-width: 900px; margin: 50px auto; padding: 20px; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+    button { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+    .btn-debug { background: #6c757d; color: white; }
+    .btn-info { background: #0d6efd; color: white; }
+    .btn-warn { background: #ffc107; color: #333; }
+    .btn-error { background: #dc3545; color: white; }
+    .btn-level { background: #17a2b8; color: white; }
+    .btn-stats { background: #6f42c1; color: white; }
+    button:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .info { background: #e7f3ff; padding: 15px; border-radius: 8px; margin: 20px 0; }
+  </style>
+</head>
+<body>
+  <h1>🔍 Test Logger v2.8.0</h1>
+  
+  <div class="info">
+    <strong>Instructions:</strong> Ouvrez la console du navigateur (F12) et cliquez sur les boutons ci-dessous pour tester les différents niveaux de log.
+  </div>
+  
+  <h3>📝 Tester les niveaux de log</h3>
+  <div class="controls">
+    <button class="btn-debug" onclick="logger.debug('Message DEBUG détaillé', { data: 123 })">🔍 DEBUG</button>
+    <button class="btn-info" onclick="logger.info('Message INFO important', { status: 'ok' })">ℹ️ INFO</button>
+    <button class="btn-warn" onclick="logger.warn('Message WARN attention', { value: 456 })">⚠️ WARN</button>
+    <button class="btn-error" onclick="logger.error('Message ERROR critique', new Error('Test error'))">❌ ERROR</button>
+  </div>
+  
+  <h3>⚙️ Changer le niveau minimum</h3>
+  <div class="controls">
+    <button class="btn-level" onclick="logger.setLevel('DEBUG')">Niveau DEBUG</button>
+    <button class="btn-level" onclick="logger.setLevel('INFO')">Niveau INFO</button>
+    <button class="btn-level" onclick="logger.setLevel('WARN')">Niveau WARN</button>
+    <button class="btn-level" onclick="logger.setLevel('ERROR')">Niveau ERROR</button>
+    <button class="btn-level" onclick="logger.setLevel('SILENT')">SILENT (désactivé)</button>
+  </div>
+  
+  <h3>📊 Statistiques</h3>
+  <div class="controls">
+    <button class="btn-stats" onclick="logger.showStats()">Voir Stats</button>
+    <button class="btn-stats" onclick="logger.resetStats()">Reset Stats</button>
+  </div>
+  
+  <h3>🎯 Tests avancés</h3>
+  <div class="controls">
+    <button class="btn-info" onclick="testGroup()">Test Group</button>
+    <button class="btn-info" onclick="testMeasure()">Test Measure</button>
+    <button class="btn-info" onclick="testMassive()">Test Massif (100 logs)</button>
+  </div>
+  
+  <script src="/static/logger.js"></script>
+  <script>
+    function testGroup() {
+      logger.group('Groupe de logs', () => {
+        logger.info('Message 1 dans le groupe');
+        logger.debug('Message 2 dans le groupe');
+        logger.warn('Message 3 dans le groupe');
+      });
+    }
+    
+    async function testMeasure() {
+      await logger.measure('Opération lente', async () => {
+        await new Promise(resolve => setTimeout(resolve, 150));
+      });
+      
+      await logger.measure('Opération rapide', async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+    }
+    
+    function testMassive() {
+      for (let i = 0; i < 100; i++) {
+        if (i % 4 === 0) logger.debug(`Debug ${i}`);
+        else if (i % 4 === 1) logger.info(`Info ${i}`);
+        else if (i % 4 === 2) logger.warn(`Warn ${i}`);
+        else logger.error(`Error ${i}`);
+      }
+      logger.showStats();
+    }
+  </script>
+</body>
+</html>
