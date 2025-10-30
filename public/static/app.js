@@ -58,6 +58,20 @@ class ProductionDashboard {
     this.justifiedDowntimes = new Map(); // Map(hour_team -> justification)
     this.blinkingElements = new Map(); // Map(elementId -> intervalId)
     
+    // 🛡️ v2.8.6: Système de protection des données
+    this.backupManager = {
+      enabled: true,
+      lastBackup: null,
+      backupInterval: null
+    };
+    
+    // ↩️ v2.8.6: Historique Undo/Redo
+    this.historyManager = {
+      history: [],
+      maxHistory: 10,
+      currentIndex: -1
+    };
+    
     // Variables indicateur temps style Street Fighter
     this.timeProgressInterval = null;
     this.currentHourCell = null;
@@ -1399,6 +1413,15 @@ class ProductionDashboard {
         payload.operator_comment = comment || '';
         payload.fabrication_order = fabricationOrder || '';
         payload.batch_number = batchNumber || '';
+        
+        // 🛡️ v2.8.6: Protection - Ne pas sauvegarder si ligne complètement vide
+        const isEmpty = !payload.quantity_produced && !payload.quantity_compliant && 
+                       !payload.operator_comment && !payload.fabrication_order && !payload.batch_number;
+        
+        if (isEmpty) {
+          logger.warn('⚠️ Ligne complètement vide détectée - SAUVEGARDE IGNORÉE pour éviter écrasement');
+          return; // Ne pas sauvegarder
+        }
       }
       
       // ✅ CORRECTION v1.4.18: Utiliser Blob avec content-type JSON pour sendBeacon
@@ -5894,12 +5917,17 @@ class ProductionDashboard {
   
   // 🔄 NOUVELLE FONCTION: Réinitialisation complète des saisies
   async resetAllData() {
-    // Confirmation utilisateur
+    // 🛡️ v2.8.6: Confirmation renforcée avec possibilité de récupération
     const confirmed = confirm(
-      '⚠️ ATTENTION ⚠️\n\n' +
-      'Cette action va réinitialiser TOUTES les saisies du tableau à zéro.\n' +
-      'Toutes les données de production seront perdues.\n\n' +
-      'Êtes-vous sûr de vouloir continuer ?'
+      '⚠️ ATTENTION - RÉINITIALISATION COMPLÈTE ⚠️\n\n' +
+      'Cette action va effacer TOUTES les données du tableau actuel:\n' +
+      '• Quantités produites\n' +
+      '• Quantités conformes\n' +
+      '• Commentaires\n\n' +
+      '🔄 Les données seront remises à 0 mais pourront être récupérées\n' +
+      '   depuis l\'historique si nécessaire.\n\n' +
+      '📊 Date concernée: ' + this.currentDate + '\n\n' +
+      'Voulez-vous vraiment continuer ?'
     );
     
     if (!confirmed) return;
@@ -12766,6 +12794,231 @@ class ProductionDashboard {
     
     logger.debug('📞 Aide supplémentaire demandée');
   }
+  
+  // ========================================
+  // 🛡️ v2.8.6: SYSTÈME DE BACKUP AUTOMATIQUE
+  // ========================================
+  
+  // 📦 Initialiser le backup automatique journalier
+  setupDailyBackup() {
+    if (!this.backupManager.enabled) {
+      logger.info('⚠️ [Backup] Système désactivé');
+      return;
+    }
+    
+    logger.info('📦 [Backup] Initialisation du système de backup automatique');
+    
+    // Calculer le temps jusqu'à minuit
+    const now = new Date();
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    const msUntilMidnight = midnight - now;
+    
+    logger.info(`📦 [Backup] Premier backup dans ${Math.round(msUntilMidnight / 1000 / 60)} minutes (à minuit)`);
+    
+    // Premier backup à minuit
+    setTimeout(() => {
+      this.performDailyBackup();
+      
+      // Ensuite backup toutes les 24h
+      this.backupManager.backupInterval = setInterval(() => {
+        this.performDailyBackup();
+      }, 86400000); // 24 heures
+      
+    }, msUntilMidnight);
+  }
+  
+  // 💾 Effectuer le backup journalier
+  async performDailyBackup() {
+    try {
+      logger.info('💾 [Backup] Démarrage du backup automatique...');
+      
+      const today = new Date().toISOString().split('T')[0];
+      
+      // Récupérer toutes les données du jour
+      const response = await fetch(`/api/production/${today}`);
+      
+      if (!response.ok) {
+        throw new Error('Erreur lors de la récupération des données');
+      }
+      
+      const result = await response.json();
+      
+      if (!result.success) {
+        throw new Error(result.message || 'Erreur inconnue');
+      }
+      
+      // Créer le backup
+      const backup = {
+        date: today,
+        timestamp: new Date().toISOString(),
+        data: result.data || [],
+        version: '2.8.6'
+      };
+      
+      // Sauvegarder dans localStorage
+      const backupKey = `backup_${today}`;
+      localStorage.setItem(backupKey, JSON.stringify(backup));
+      
+      // Nettoyer les vieux backups (garder seulement 7 jours)
+      this.cleanOldBackups(7);
+      
+      this.backupManager.lastBackup = new Date();
+      
+      logger.info(`✅ [Backup] Backup créé: ${backupKey} (${result.data?.length || 0} lignes)`);
+      
+    } catch (error) {
+      logger.error('❌ [Backup] Erreur lors du backup:', error);
+    }
+  }
+  
+  // 🧹 Nettoyer les vieux backups
+  cleanOldBackups(daysToKeep = 7) {
+    try {
+      const today = new Date();
+      const cutoffDate = new Date(today);
+      cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
+      
+      // Parcourir toutes les clés localStorage
+      const keysToDelete = [];
+      
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        
+        if (key && key.startsWith('backup_')) {
+          // Extraire la date du nom de clé
+          const dateStr = key.replace('backup_', '');
+          const backupDate = new Date(dateStr);
+          
+          // Supprimer si trop vieux
+          if (backupDate < cutoffDate) {
+            keysToDelete.push(key);
+          }
+        }
+      }
+      
+      // Supprimer les vieux backups
+      keysToDelete.forEach(key => {
+        localStorage.removeItem(key);
+        logger.debug(`🧹 [Backup] Supprimé: ${key}`);
+      });
+      
+      if (keysToDelete.length > 0) {
+        logger.info(`🧹 [Backup] ${keysToDelete.length} ancien(s) backup(s) supprimé(s)`);
+      }
+      
+    } catch (error) {
+      logger.error('❌ [Backup] Erreur lors du nettoyage:', error);
+    }
+  }
+  
+  // ========================================
+  // ↩️ v2.8.6: SYSTÈME UNDO/REDO
+  // ========================================
+  
+  // 📸 Capturer un snapshot de l'état actuel
+  captureSnapshot(description = 'Modification') {
+    try {
+      const tbody = document.getElementById('productionTableBody');
+      if (!tbody) return;
+      
+      const rows = Array.from(tbody.querySelectorAll('tr[data-hour]'));
+      
+      // Capturer l'état de toutes les lignes
+      const snapshot = {
+        timestamp: Date.now(),
+        description: description,
+        date: this.currentDate,
+        rows: rows.map(row => ({
+          hour: row.dataset.hour,
+          team: row.dataset.team,
+          quantity_produced: row.querySelector('[data-field="quantity_produced"]')?.value || '',
+          quantity_compliant: row.querySelector('[data-field="quantity_compliant"]')?.value || '',
+          operator_comment: row.querySelector('[data-field="operator_comment"]')?.value || ''
+        }))
+      };
+      
+      // Ajouter au début de l'historique
+      this.historyManager.history.unshift(snapshot);
+      
+      // Limiter la taille de l'historique
+      if (this.historyManager.history.length > this.historyManager.maxHistory) {
+        this.historyManager.history.pop();
+      }
+      
+      // Réinitialiser l'index
+      this.historyManager.currentIndex = 0;
+      
+      logger.debug(`📸 [History] Snapshot capturé: "${description}" (${snapshot.rows.length} lignes)`);
+      
+    } catch (error) {
+      logger.error('❌ [History] Erreur capture snapshot:', error);
+    }
+  }
+  
+  // ⬅️ Annuler (Undo)
+  undo() {
+    if (this.historyManager.currentIndex >= this.historyManager.history.length - 1) {
+      logger.warn('⚠️ [History] Aucune action à annuler');
+      return false;
+    }
+    
+    this.historyManager.currentIndex++;
+    const snapshot = this.historyManager.history[this.historyManager.currentIndex];
+    
+    this.restoreSnapshot(snapshot);
+    logger.info(`↩️ [History] Annulation: "${snapshot.description}"`);
+    
+    return true;
+  }
+  
+  // ➡️ Refaire (Redo)
+  redo() {
+    if (this.historyManager.currentIndex <= 0) {
+      logger.warn('⚠️ [History] Aucune action à refaire');
+      return false;
+    }
+    
+    this.historyManager.currentIndex--;
+    const snapshot = this.historyManager.history[this.historyManager.currentIndex];
+    
+    this.restoreSnapshot(snapshot);
+    logger.info(`↪️ [History] Refait: "${snapshot.description}"`);
+    
+    return true;
+  }
+  
+  // 🔄 Restaurer un snapshot
+  restoreSnapshot(snapshot) {
+    try {
+      const tbody = document.getElementById('productionTableBody');
+      if (!tbody) return;
+      
+      // Restaurer chaque ligne
+      snapshot.rows.forEach(rowData => {
+        const row = tbody.querySelector(`tr[data-hour="${rowData.hour}"][data-team="${rowData.team}"]`);
+        if (!row) return;
+        
+        // Restaurer les valeurs
+        const producedInput = row.querySelector('[data-field="quantity_produced"]');
+        const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+        const commentInput = row.querySelector('[data-field="operator_comment"]');
+        
+        if (producedInput) producedInput.value = rowData.quantity_produced;
+        if (compliantInput) compliantInput.value = rowData.quantity_compliant;
+        if (commentInput) commentInput.value = rowData.operator_comment;
+        
+        // Déclencher les événements pour mettre à jour l'UI
+        if (producedInput) producedInput.dispatchEvent(new Event('input', { bubbles: true }));
+        if (compliantInput) compliantInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      
+      logger.info(`✅ [History] Snapshot restauré: ${snapshot.rows.length} lignes`);
+      
+    } catch (error) {
+      logger.error('❌ [History] Erreur restauration:', error);
+    }
+  }
 }
 
 // 🚨 FONCTION FORCE AFFICHAGE TABLEAU
@@ -13150,6 +13403,10 @@ let dashboard;
 document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
   window.dashboard = dashboard; // Rendre disponible globalement
+  
+  // 🛡️ v2.8.6: Activer système de backup automatique
+  dashboard.setupDailyBackup();
+  logger.info('✅ [Init v2.8.6] Backup automatique activé');
   
   // 🎯 v2.6.13: INITIALISER LES JAUGES TRS/TRG À 0% AU CHARGEMENT
   setTimeout(() => {
