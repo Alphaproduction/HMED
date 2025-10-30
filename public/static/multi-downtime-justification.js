@@ -1,16 +1,14 @@
 /**
- * 🔧 SYSTÈME DE JUSTIFICATION MULTIPLE D'ARRÊTS - RECONSTRUCTION COMPLÈTE
+ * 🔧 SYSTÈME DE JUSTIFICATION MULTIPLE D'ARRÊTS
  * 
- * VERSION: v3.0.0 - Reconstruction from scratch
- * DATE: 2025-10-30
+ * Permet de justifier un arrêt avec PLUSIEURS causes
+ * et d'attribuer une durée spécifique à chaque cause
  * 
- * ARCHITECTURE SIMPLIFIÉE:
- * - Pas de dépendances externes (logger optionnel)
- * - Initialisation garantie via DOMContentLoaded
- * - Code ultra-robuste avec fallbacks partout
+ * VERSION: v3.0.1 - DOMContentLoaded + Architecture Originale
+ * TIMESTAMP: 1761838000
  */
 
-// 🚀 INITIALISATION GARANTIE - Attend que le DOM soit prêt
+// 🚀 v3.0.1: GARANTIE D'INITIALISATION - Attend que le DOM soit prêt
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initMultiDowntimeSystem);
 } else {
@@ -18,9 +16,12 @@ if (document.readyState === 'loading') {
 }
 
 function initMultiDowntimeSystem() {
-  console.log('🔧 [MULTI-DOWNTIME v3.0.0] Initialisation du système...');
-  
-  // Logger optionnel (ne bloque jamais l'exécution)
+  console.log('🔧 [MULTI-DOWNTIME v3.0.1] Initialisation via DOMContentLoaded...');
+
+(function() {
+  'use strict';
+
+  // Logger avec fallback
   const logger = window.logger || {
     info: (...args) => console.log('[INFO]', ...args),
     debug: (...args) => console.log('[DEBUG]', ...args),
@@ -28,302 +29,1008 @@ function initMultiDowntimeSystem() {
     error: (...args) => console.error('[ERROR]', ...args)
   };
 
-  // ====================================================================
-  // ÉTAT GLOBAL
-  // ====================================================================
-  const state = {
-    currentDowntimeData: null,  // {downtime, severity, hour, team}
-    justifications: []          // [{equipment, cause, duration, id}]
-  };
+  logger.info('🔧 [MULTI-DOWNTIME v3.0.1] Début du chargement du module...');
+  logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
-  // ====================================================================
-  // UTILITAIRES DOM
-  // ====================================================================
-  function showModal(modalId) {
-    const modal = document.getElementById(modalId);
-    if (modal) {
-      modal.classList.remove('hidden');
-      modal.classList.remove('pointer-events-none');
-      modal.style.display = 'flex';
-      logger.debug(`✅ Modal ${modalId} affiché`);
-    } else {
-      logger.error(`❌ Modal ${modalId} introuvable`);
-    }
-  }
-
-  function hideModal(modalId) {
-    const modal = document.getElementById(modalId);
-    if (modal) {
-      modal.classList.add('hidden');
-      modal.classList.add('pointer-events-none');
-      modal.style.display = 'none';
-      logger.debug(`✅ Modal ${modalId} masqué`);
-    }
-  }
-
-  // ====================================================================
-  // GESTION DES JUSTIFICATIONS
-  // ====================================================================
-  function addJustification() {
-    const equipmentSelect = document.getElementById('multi-equipment-select');
-    const causeSelect = document.getElementById('multi-cause-select');
-    const durationInput = document.getElementById('multi-duration-input');
-
-    if (!equipmentSelect || !causeSelect || !durationInput) {
-      logger.error('❌ Éléments du formulaire introuvables');
-      return;
-    }
-
-    const equipment = equipmentSelect.value;
-    const cause = causeSelect.value;
-    const duration = parseInt(durationInput.value) || 0;
-
-    if (!equipment || !cause || duration <= 0) {
-      alert('❌ Veuillez remplir tous les champs correctement');
-      return;
-    }
-
-    const justification = {
-      id: Date.now(),
-      equipment: equipment,
-      cause: cause,
-      duration: duration
-    };
-
-    state.justifications.push(justification);
-    logger.info('✅ Justification ajoutée:', justification);
-
-    // Réinitialiser le formulaire
-    equipmentSelect.value = '';
-    causeSelect.value = '';
-    durationInput.value = '';
-
-    // Mettre à jour l'affichage
-    updateJustificationsList();
-    updateTotalDuration();
-  }
-
-  function removeJustification(id) {
-    const index = state.justifications.findIndex(j => j.id === id);
-    if (index !== -1) {
-      state.justifications.splice(index, 1);
-      logger.info('✅ Justification supprimée:', id);
-      updateJustificationsList();
-      updateTotalDuration();
-    }
-  }
-
-  function updateJustificationsList() {
-    const listContainer = document.getElementById('multi-justifications-list');
-    if (!listContainer) return;
-
-    if (state.justifications.length === 0) {
-      listContainer.innerHTML = '<p class="text-gray-500 text-center py-4">Aucune justification ajoutée</p>';
-      return;
-    }
-
-    listContainer.innerHTML = state.justifications.map(j => `
-      <div class="flex items-center justify-between p-3 bg-gray-50 rounded border">
-        <div class="flex-1">
-          <div class="font-semibold text-sm">${j.equipment}</div>
-          <div class="text-xs text-gray-600">${j.cause}</div>
-        </div>
-        <div class="flex items-center gap-3">
-          <span class="font-bold text-blue-600">${j.duration} min</span>
-          <button onclick="window.multiDowntimeJustifications.remove(${j.id})" 
-                  class="text-red-500 hover:text-red-700">
-            <i class="fas fa-times"></i>
-          </button>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  function updateTotalDuration() {
-    const totalDurationEl = document.getElementById('multi-total-duration');
-    const maxDurationEl = document.getElementById('multi-max-duration');
-    
-    if (!totalDurationEl || !maxDurationEl) return;
-
-    const total = state.justifications.reduce((sum, j) => sum + j.duration, 0);
-    const max = state.currentDowntimeData ? state.currentDowntimeData.downtime : 0;
-
-    totalDurationEl.textContent = total;
-    maxDurationEl.textContent = max;
-
-    // Colorier en rouge si dépassement
-    if (total > max) {
-      totalDurationEl.classList.add('text-red-600');
-      totalDurationEl.classList.remove('text-green-600');
-    } else {
-      totalDurationEl.classList.add('text-green-600');
-      totalDurationEl.classList.remove('text-red-600');
-    }
-  }
-
-  // ====================================================================
-  // SAUVEGARDE EN BASE DE DONNÉES
-  // ====================================================================
-  async function saveJustifications() {
-    if (state.justifications.length === 0) {
-      alert('❌ Veuillez ajouter au moins une justification');
-      return;
-    }
-
-    const total = state.justifications.reduce((sum, j) => sum + j.duration, 0);
-    const max = state.currentDowntimeData ? state.currentDowntimeData.downtime : 0;
-
-    if (total > max) {
-      const confirm = window.confirm(`⚠️ La durée totale (${total} min) dépasse l'arrêt (${max} min). Continuer ?`);
-      if (!confirm) return;
-    }
-
-    const saveButton = document.getElementById('multi-save-button');
-    if (saveButton) {
-      saveButton.disabled = true;
-      saveButton.textContent = 'Sauvegarde...';
-    }
-
-    try {
-      const productionDate = document.getElementById('productionDate')?.value || new Date().toISOString().split('T')[0];
-
-      // Sauvegarder chaque justification
-      for (const justif of state.justifications) {
-        const payload = {
-          production_date: productionDate,
-          hour_range: state.currentDowntimeData?.hour || '',
-          team: state.currentDowntimeData?.team || 1,
-          equipment: justif.equipment,
-          category: justif.equipment, // Compatibilité
-          cause: justif.cause,
-          reason: justif.cause, // Compatibilité
-          duration: justif.duration,
-          priority: state.currentDowntimeData?.severity || 'normal'
-        };
-
-        logger.info('📤 Sauvegarde justification:', payload);
-
-        const response = await fetch('/api/justifications', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) {
-          throw new Error(`Erreur HTTP ${response.status}`);
-        }
-
-        const result = await response.json();
-        logger.info('✅ Justification sauvegardée:', result);
-      }
-
-      alert(`✅ ${state.justifications.length} justification(s) sauvegardée(s) avec succès !`);
-      
-      // Fermer le modal et réinitialiser
-      closeModal();
-      
-      // Recharger les données de production
-      if (window.app && typeof window.app.loadProductionData === 'function') {
-        window.app.loadProductionData();
-      }
-
-    } catch (error) {
-      logger.error('❌ Erreur sauvegarde:', error);
-      alert(`❌ Erreur lors de la sauvegarde: ${error.message}`);
-    } finally {
-      if (saveButton) {
-        saveButton.disabled = false;
-        saveButton.textContent = 'Sauvegarder';
-      }
-    }
-  }
-
-  // ====================================================================
-  // OUVERTURE DU MODAL
-  // ====================================================================
-  function openModal(downtime, severity, hour, team) {
-    logger.info('🔓 Ouverture modal justifications:', { downtime, severity, hour, team });
-
-    // Stocker les données
-    state.currentDowntimeData = { downtime, severity, hour, team };
-    state.justifications = [];
-
-    // Mettre à jour l'affichage
-    const titleEl = document.getElementById('multi-downtime-title');
-    if (titleEl) {
-      titleEl.textContent = `Justifier l'arrêt: ${hour} - Équipe ${team} (${downtime} min)`;
-    }
-
-    updateJustificationsList();
-    updateTotalDuration();
-
-    // Afficher le modal
-    showModal('multiDowntimeModal');
-  }
-
-  // ====================================================================
-  // FERMETURE DU MODAL
-  // ====================================================================
-  function closeModal() {
-    hideModal('multiDowntimeModal');
-    state.currentDowntimeData = null;
-    state.justifications = [];
-    logger.info('🔒 Modal fermé');
-  }
-
-  // ====================================================================
-  // INITIALISATION DES EVENT LISTENERS
-  // ====================================================================
-  function initEventListeners() {
-    // Bouton Ajouter
-    const addButton = document.getElementById('multi-add-button');
-    if (addButton) {
-      addButton.addEventListener('click', addJustification);
-      logger.debug('✅ Event listener: Bouton Ajouter');
-    }
-
-    // Bouton Sauvegarder
-    const saveButton = document.getElementById('multi-save-button');
-    if (saveButton) {
-      saveButton.addEventListener('click', saveJustifications);
-      logger.debug('✅ Event listener: Bouton Sauvegarder');
-    }
-
-    // Bouton Fermer
-    const closeButton = document.getElementById('multi-close-button');
-    if (closeButton) {
-      closeButton.addEventListener('click', closeModal);
-      logger.debug('✅ Event listener: Bouton Fermer');
-    }
-
-    // Clic sur le fond (backdrop)
-    const modal = document.getElementById('multiDowntimeModal');
-    if (modal) {
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-          closeModal();
-        }
-      });
-      logger.debug('✅ Event listener: Backdrop');
-    }
-  }
-
-  // ====================================================================
-  // EXPOSITION DE L'API GLOBALE
-  // ====================================================================
+  // État global pour les justifications multiples
   window.multiDowntimeJustifications = {
-    open: openModal,
-    close: closeModal,
-    add: addJustification,
-    remove: removeJustification,
-    save: saveJustifications,
-    getState: () => state
+    currentDowntimeData: null, // {downtime, severity, hour, team}
+    justifications: [],        // [{equipment, cause, duration, id}]
+    
+    /**
+     * Afficher une modale (enlever hidden et pointer-events-none)
+     * 🔥 v2.6.19: Forcer display:flex pour garantir affichage
+     */
+    showModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) {
+        logger.debug(`🔥 [v2.6.19] showModal appelé pour ${modalId}`);
+        modal.classList.remove('hidden');
+        modal.classList.remove('pointer-events-none');
+        // 🔥 v2.6.19: Forcer display:flex car les modals utilisent flexbox
+        modal.style.display = 'flex';
+        logger.info(`✅ [v2.6.19] ${modalId} ouvert (display=${modal.style.display})`);
+      } else {
+        logger.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
+      }
+    },
+    
+    /**
+     * Cacher une modale (ajouter hidden et pointer-events-none)
+     * 🔥 v2.6.19: Forcer display:none pour garantir fermeture
+     */
+    hideModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) {
+        logger.debug(`🔥 [v2.6.19] hideModal appelé pour ${modalId}`);
+        modal.classList.add('hidden');
+        modal.classList.add('pointer-events-none');
+        // 🔥 v2.6.19: Forcer display:none car hidden peut être surchargé par display:flex
+        modal.style.display = 'none';
+        logger.info(`✅ [v2.6.19] ${modalId} fermé (display=${modal.style.display})`);
+      } else {
+        logger.warn(`⚠️ [v2.6.19] Modal ${modalId} non trouvé`);
+      }
+    },
+    
+    /**
+     * Initialiser le système
+     */
+    init() {
+      logger.info('🔧 Initialisation système justifications multiples...');
+      
+      // Attendre que le DOM soit prêt
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          this.setupEventListeners();
+        });
+      } else {
+        this.setupEventListeners();
+      }
+    },
+    
+    /**
+     * Configuration des événements
+     */
+    setupEventListeners() {
+      logger.debug('🔧 Configuration des event listeners...');
+      
+      // Bouton "Ajouter une cause"
+      const addCauseBtn = document.getElementById('addDowntimeCauseBtn');
+      if (addCauseBtn) {
+        addCauseBtn.addEventListener('click', () => {
+          logger.debug('🔘 Clic sur Ajouter une cause');
+          this.showAddCauseModal();
+        });
+        logger.info('✅ Event listener addDowntimeCauseBtn configuré');
+      } else {
+        logger.warn('⚠️ addDowntimeCauseBtn non trouvé');
+      }
+      
+      // Bouton "Valider les justifications"
+      const validateBtn = document.getElementById('validateMultiDowntimeBtn');
+      if (validateBtn) {
+        // Log des styles CSS pour diagnostic
+        logger.debug('🔧 Diagnostic validateMultiDowntimeBtn:', {
+          id: validateBtn.id,
+          pointerEvents: window.getComputedStyle(validateBtn).pointerEvents,
+          parentPointerEvents: window.getComputedStyle(validateBtn.parentElement).pointerEvents,
+          zIndex: window.getComputedStyle(validateBtn).zIndex,
+          display: window.getComputedStyle(validateBtn).display,
+          visibility: window.getComputedStyle(validateBtn).visibility
+        });
+        
+        validateBtn.addEventListener('click', (e) => {
+          logger.debug('🔘 Clic sur Valider les justifications');
+          e.preventDefault();
+          e.stopPropagation();
+          this.validateAndSave();
+        });
+        logger.info('✅ Event listener validateMultiDowntimeBtn configuré');
+      } else {
+        logger.warn('⚠️ validateMultiDowntimeBtn non trouvé');
+      }
+      
+      // Boutons de fermeture des modales
+      const closeAddCauseBtn = document.getElementById('closeAddCauseModalBtn');
+      if (closeAddCauseBtn) {
+        closeAddCauseBtn.addEventListener('click', () => {
+          this.hideModal('addCauseModal');
+        });
+      }
+      
+      const closeSelectCauseBtn = document.getElementById('closeSelectCauseModalBtn');
+      if (closeSelectCauseBtn) {
+        closeSelectCauseBtn.addEventListener('click', (e) => {
+          logger.debug('🔘 Clic sur fermer selectCauseModal');
+          e.preventDefault();
+          e.stopPropagation();
+          this.hideModal('selectCauseModal');
+        });
+        logger.info('✅ Event listener closeSelectCauseModalBtn configuré');
+      } else {
+        logger.warn('⚠️ closeSelectCauseModalBtn non trouvé');
+      }
+      
+      // Fermer le modal en cliquant sur le fond noir
+      const selectCauseModal = document.getElementById('selectCauseModal');
+      if (selectCauseModal) {
+        selectCauseModal.addEventListener('click', (e) => {
+          // Fermer seulement si on clique sur le fond noir (pas sur le contenu)
+          if (e.target === selectCauseModal) {
+            logger.debug('🔘 Clic sur fond noir - fermeture modal');
+            this.hideModal('selectCauseModal');
+          }
+        });
+      }
+      
+      const cancelDurationBtn = document.getElementById('cancelDurationBtn');
+      if (cancelDurationBtn) {
+        cancelDurationBtn.addEventListener('click', () => {
+          this.hideModal('durationInputModal');
+        });
+      }
+      
+      const backToEquipmentBtn = document.getElementById('backToEquipmentBtn');
+      if (backToEquipmentBtn) {
+        backToEquipmentBtn.addEventListener('click', (e) => {
+          logger.debug('🔘 Clic sur retour à sélection équipement');
+          e.preventDefault();
+          e.stopPropagation();
+          this.hideModal('selectCauseModal');
+          this.showAddCauseModal();
+        });
+        logger.info('✅ Event listener backToEquipmentBtn configuré');
+      } else {
+        logger.warn('⚠️ backToEquipmentBtn non trouvé');
+      }
+      
+      const confirmDurationBtn = document.getElementById('confirmDurationBtn');
+      if (confirmDurationBtn) {
+        confirmDurationBtn.addEventListener('click', () => {
+          const input = document.getElementById('durationInput');
+          const equipment = document.getElementById('durationEquipmentName').textContent;
+          const cause = document.getElementById('durationCauseName').textContent;
+          const duration = parseInt(input.value) || 0;
+          
+          logger.debug('🔵 [v1.4.42] Click Confirmer - equipment:', equipment, 'cause:', cause, 'duration:', duration);
+          
+          if (duration > 0) {
+            logger.debug('🔵 [v1.4.42] Durée valide, ajout justification...');
+            this.addJustification(equipment, cause, duration);
+            logger.debug('🔵 [v1.4.42] Après addJustification, taille array:', this.justifications.length);
+            
+            // 🔥 v2.6.25: Fermer TOUS les modals après confirmation
+            this.hideModal('durationInputModal');
+            logger.debug('🔵 [v2.6.25] Modal durée fermé');
+            
+            // Fermer aussi le modal de sélection d'équipement
+            this.hideModal('addCauseModal');
+            logger.debug('🔵 [v2.6.25] Modal sélection équipement fermé');
+            
+            // 🐛 FIX v1.4.42: Forcer mise à jour avec this capturé
+            const self = this;
+            setTimeout(() => {
+              logger.debug('🔵 [v1.4.42] setTimeout exécuté, taille array:', self.justifications.length);
+              self.updateJustificationsList();
+            }, 200);
+          } else {
+            alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
+          }
+        });
+      }
+      
+      // Bouton fermer modale principale
+      const closeMainBtn = document.getElementById('closeMultiDowntimeBtn');
+      if (closeMainBtn) {
+        closeMainBtn.addEventListener('click', () => {
+          this.hideModal('multiDowntimeJustificationModal');
+          // Réinitialiser les données
+          this.justifications = [];
+          this.currentDowntimeData = null;
+        });
+        logger.info('✅ Event listener closeMultiDowntimeBtn configuré');
+      }
+      
+      logger.info('✅ Tous les event listeners configurés');
+    },
+    
+    /**
+     * Ouvrir le modal de justifications multiples
+     */
+    open(downtime, severity, hour, team) {
+      logger.debug(`🔧 Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
+      
+      // Sauvegarder les données de l'arrêt (conversion explicite en nombre)
+      this.currentDowntimeData = { 
+        downtime: parseInt(downtime), 
+        severity, 
+        hour, 
+        team: parseInt(team)  // 🔢 CRITICAL: Convertir team en nombre!
+      };
+      
+      // Réinitialiser les justifications
+      this.justifications = [];
+      
+      // Mettre à jour le titre
+      const modal = document.getElementById('multiDowntimeJustificationModal');
+      const titleEl = document.getElementById('multiDowntimeModalTitle');
+      if (titleEl) {
+        titleEl.innerHTML = `
+          <i class="fas fa-tools text-orange-500 mr-2"></i>
+          Justifier arrêt de <span class="font-bold">${downtime} minutes</span> - ${hour} Équipe ${team}
+        `;
+      }
+      
+      // Afficher le temps total à justifier
+      const totalEl = document.getElementById('multiDowntimeTotalDuration');
+      if (totalEl) {
+        totalEl.textContent = `${downtime} min`;
+      }
+      
+      // Vider la liste actuelle
+      this.updateJustificationsList();
+      
+      // Afficher le modal
+      this.showModal('multiDowntimeJustificationModal');
+    },
+    
+    /**
+     * Afficher le modal d'ajout de cause
+     */
+    showAddCauseModal() {
+      logger.debug('🔧 Affichage modal ajout cause');
+      
+      const modal = document.getElementById('addCauseModal');
+      const categoriesContainer = document.getElementById('equipmentCategoriesGrid');
+      
+      if (!categoriesContainer) {
+        logger.error('❌ equipmentCategoriesGrid non trouvé');
+        return;
+      }
+      
+      logger.info('✅ equipmentCategoriesGrid trouvé');
+      
+      // Récupérer les catégories depuis le dashboard
+      const causes = window.dashboard?.getDowntimeCauses() || {};
+      
+      logger.debug('📊 Causes disponibles:', Object.keys(causes).length, 'catégories');
+      
+      // Remplir les catégories
+      categoriesContainer.innerHTML = '';
+      
+      // Référence stable à this
+      const self = this;
+      
+      Object.keys(causes).forEach(key => {
+        const category = causes[key];
+        logger.debug('  📁 Catégorie:', key, category.name, 'causes:', category.causes?.length);
+        
+        const btn = document.createElement('button');
+        btn.className = 'category-btn bg-white hover:bg-blue-50 p-4 rounded-lg border-2 border-blue-200 hover:border-blue-400 transition-all flex flex-col items-center gap-2';
+        btn.innerHTML = `
+          <i class="${category.icon} text-2xl text-blue-600"></i>
+          <span class="font-medium text-gray-800">${category.name}</span>
+        `;
+        btn.onclick = () => {
+          logger.debug('🔸 Clic sur catégorie:', key, category.name);
+          self.selectCategory(key, category);
+        };
+        categoriesContainer.appendChild(btn);
+      });
+      
+      logger.info('✅ Modal addCauseModal prêt avec', Object.keys(causes).length, 'catégories');
+      
+      // Afficher le modal
+      this.showModal('addCauseModal');
+    },
+    
+    /**
+     * Sélectionner une catégorie d'équipement
+     */
+    selectCategory(categoryKey, category) {
+      // Fermer le modal des catégories
+      const addModal = document.getElementById('addCauseModal');
+      if (addModal) {
+        addModal.classList.add('hidden');
+      }
+      
+      // Ouvrir le modal des causes spécifiques
+      this.showCausesModal(categoryKey, category);
+    },
+    
+    /**
+     * Afficher le modal des causes spécifiques
+     */
+    showCausesModal(categoryKey, category) {
+      logger.info('🔧 Affichage modal causes pour', category?.name || 'UNDEFINED');
+      logger.debug('📊 Category data:', category);
+      logger.debug('📋 Nombre de causes:', category?.causes?.length || 0);
+      
+      const modal = document.getElementById('selectCauseModal');
+      const titleEl = document.getElementById('selectCauseEquipmentName');
+      const causesContainer = document.getElementById('causesList');
+      
+      if (!causesContainer) {
+        logger.error('❌ causesList non trouvé dans le DOM');
+        return;
+      }
+      
+      logger.info('✅ causesList trouvé');
+      
+      // Vérifier que category existe
+      if (!category) {
+        logger.error('❌ category est undefined ou null');
+        causesContainer.innerHTML = `
+          <div class="p-4 text-center text-red-600">
+            <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+            <p>Erreur: Catégorie non trouvée</p>
+          </div>
+        `;
+        this.showModal('selectCauseModal');
+        return;
+      }
+      
+      // Mettre à jour le titre
+      if (titleEl) {
+        titleEl.textContent = category.name || 'Catégorie inconnue';
+        logger.info('✅ Titre mis à jour:', category.name);
+      } else {
+        logger.warn('⚠️ selectCauseEquipmentName non trouvé');
+      }
+      
+      // Vérifier que causes existe et est un tableau
+      if (!category.causes || !Array.isArray(category.causes)) {
+        logger.error('❌ category.causes invalide:', typeof category.causes, category.causes);
+        causesContainer.innerHTML = `
+          <div class="p-4 text-center text-red-600">
+            <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+            <p>Aucune cause disponible pour cette catégorie</p>
+            <p class="text-sm mt-2">Type: ${typeof category.causes}</p>
+          </div>
+        `;
+        this.showModal('selectCauseModal');
+        return;
+      }
+      
+      if (category.causes.length === 0) {
+        logger.warn('⚠️ category.causes est vide');
+        causesContainer.innerHTML = `
+          <div class="p-4 text-center text-orange-600">
+            <i class="fas fa-info-circle text-2xl mb-2"></i>
+            <p>Aucune cause enregistrée pour cette catégorie</p>
+          </div>
+        `;
+        this.showModal('selectCauseModal');
+        return;
+      }
+      
+      // Remplir les causes
+      logger.debug('🧹 Vidage de causesList avant ajout...');
+      logger.debug('   Contenu actuel innerHTML:', causesContainer.innerHTML.substring(0, 100));
+      causesContainer.innerHTML = '';
+      logger.info('✅ causesList vidé, innerHTML maintenant:', causesContainer.innerHTML);
+      logger.info('🔄 Création de', category.causes.length, 'éléments...');
+      
+      // Référence stable à this
+      const self = this;
+      
+      category.causes.forEach((cause, index) => {
+        logger.debug(`  ➕ Cause ${index + 1}:`, cause);
+        
+        const causeDiv = document.createElement('div');
+        causeDiv.className = 'cause-item bg-white hover:bg-green-50 p-3 rounded-lg border border-gray-200 hover:border-green-400 cursor-pointer transition-all';
+        causeDiv.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-gray-800">${cause}</span>
+            <i class="fas fa-arrow-right text-green-600"></i>
+          </div>
+        `;
+        causeDiv.onclick = (e) => {
+          logger.debug('🔸 Clic sur cause:', cause);
+          e.preventDefault();
+          e.stopPropagation();
+          self.showDurationInput(category.name, cause);
+        };
+        causesContainer.appendChild(causeDiv);
+        logger.info(`    ✅ Cause ${index + 1} ajoutée`);
+      });
+      
+      logger.info(`✅ ${category.causes.length} causes ajoutées au DOM`);
+      
+      // Ajouter le bouton "Ajouter une cause personnalisée"
+      const addCustomBtn = document.createElement('div');
+      addCustomBtn.className = 'mt-4 pt-4 border-t-2 border-dashed border-gray-300';
+      addCustomBtn.innerHTML = `
+        <button class="w-full bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white p-4 rounded-lg font-medium transition-all shadow-lg flex items-center justify-center gap-2">
+          <i class="fas fa-plus-circle text-xl"></i>
+          <span>Ajouter une nouvelle cause</span>
+        </button>
+      `;
+      addCustomBtn.querySelector('button').onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        logger.debug('🆕 Clic sur Ajouter une nouvelle cause');
+        if (window.customDowntimeCauses) {
+          window.customDowntimeCauses.showAddCustomCauseModal(categoryKey, category.name);
+        }
+      };
+      causesContainer.appendChild(addCustomBtn);
+      logger.info('✅ Bouton "Ajouter cause personnalisée" ajouté');
+      
+      // Afficher le modal
+      this.showModal('selectCauseModal');
+      logger.info('✅ Modal selectCauseModal affiché avec', category.causes.length, 'causes');
+    },
+    
+    /**
+     * 🔥 v2.6.18: Sélectionner automatiquement une cause (appelé après ajout personnalisé)
+     */
+    selectCause(causeText, categoryKey) {
+      logger.debug('🔥 [v2.6.18] selectCause appelé:', { causeText, categoryKey });
+      
+      // Récupérer le nom de la catégorie depuis getDowntimeCauses
+      const causes = window.dashboard?.getDowntimeCauses() || {};
+      const category = causes[categoryKey];
+      const categoryName = category?.name || 'Autres Causes';
+      
+      logger.debug('📋 [v2.6.18] Catégorie trouvée:', categoryName);
+      
+      // Ouvrir directement le modal de durée avec la nouvelle cause
+      this.showDurationInput(categoryName, causeText);
+    },
+    
+    /**
+     * Afficher l'input pour la durée
+     */
+    showDurationInput(equipment, cause) {
+      logger.debug('🔧 [v2.6.19] Affichage input durée pour', equipment, cause);
+      
+      // 🔥 v2.6.19: Utiliser hideModal() au lieu de classList directement
+      this.hideModal('selectCauseModal');
+      
+      // Ouvrir le modal de durée
+      const modal = document.getElementById('durationInputModal');
+      const equipmentEl = document.getElementById('durationEquipmentName');
+      const causeTextEl = document.getElementById('durationCauseName');
+      const input = document.getElementById('durationInput');
+      const remainingEl = document.getElementById('remainingToJustify');
+      
+      if (equipmentEl) {
+        equipmentEl.textContent = equipment;
+      }
+      
+      if (causeTextEl) {
+        causeTextEl.textContent = cause;
+      }
+      
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      
+      // Afficher le temps restant à justifier
+      if (remainingEl && this.currentDowntimeData) {
+        const totalJustified = this.justifications.reduce((sum, j) => sum + j.duration, 0);
+        const remaining = this.currentDowntimeData.downtime - totalJustified;
+        remainingEl.textContent = `${remaining} min`;
+      }
+      
+      // Afficher le modal
+      this.showModal('durationInputModal');
+    },
+    
+    /**
+     * Ajouter une justification à la liste
+     */
+    addJustification(equipment, cause, duration) {
+      logger.debug('🔵 [v1.4.42] addJustification APPELÉE avec:', { equipment, cause, duration });
+      
+      const justification = {
+        id: Date.now(),
+        equipment: equipment,
+        cause: cause,
+        duration: duration
+      };
+      
+      logger.debug('➕ [v1.4.42] AVANT push - Taille array:', this.justifications.length);
+      logger.debug('➕ [v1.4.42] Array avant:', JSON.stringify(this.justifications));
+      
+      this.justifications.push(justification);
+      
+      logger.debug('➕ [v1.4.42] APRÈS push - Taille array:', this.justifications.length);
+      logger.debug('➕ [v1.4.42] Array après:', JSON.stringify(this.justifications));
+      logger.debug('➕ [v1.4.42] Justification ajoutée:', justification);
+      
+      // Mettre à jour l'affichage
+      logger.debug('➕ [v1.4.42] Appel updateJustificationsList depuis addJustification');
+      this.updateJustificationsList();
+      logger.debug('➕ [v1.4.42] Retour de updateJustificationsList');
+    },
+    
+    /**
+     * Supprimer une justification
+     */
+    removeJustification(id) {
+      this.justifications = this.justifications.filter(j => j.id !== id);
+      logger.debug('➖ Justification supprimée:', id);
+      this.updateJustificationsList();
+    },
+    
+    /**
+     * Modifier une justification existante
+     */
+    editJustification(id) {
+      const justification = this.justifications.find(j => j.id === id);
+      if (!justification) {
+        logger.error('❌ Justification non trouvée:', id);
+        return;
+      }
+      
+      logger.debug('✏️ Modification justification:', justification);
+      
+      // Ouvrir le modal de durée avec les valeurs actuelles
+      const modal = document.getElementById('durationInputModal');
+      const equipmentEl = document.getElementById('durationEquipmentName');
+      const causeEl = document.getElementById('durationCauseName');
+      const input = document.getElementById('durationInput');
+      
+      if (equipmentEl) equipmentEl.textContent = justification.equipment;
+      if (causeEl) causeEl.textContent = justification.cause;
+      if (input) input.value = justification.duration;
+      
+      // Remplacer l'événement du bouton confirmer pour modifier au lieu d'ajouter
+      const confirmBtn = document.getElementById('confirmDurationBtn');
+      if (confirmBtn) {
+        // Créer un nouveau bouton pour éviter les événements multiples
+        const newBtn = confirmBtn.cloneNode(true);
+        confirmBtn.parentNode.replaceChild(newBtn, confirmBtn);
+        
+        newBtn.addEventListener('click', () => {
+          const newDuration = parseInt(input.value) || 0;
+          
+          if (newDuration > 0) {
+            // Mettre à jour la justification existante
+            justification.duration = newDuration;
+            logger.info('✅ Justification modifiée:', justification);
+            
+            // Fermer le modal et mettre à jour
+            modal.classList.add('hidden');
+            this.updateJustificationsList();
+          } else {
+            alert('⚠️ Veuillez saisir une durée valide (> 0 minutes)');
+          }
+        });
+      }
+      
+      // Afficher le modal
+      this.showModal('durationInputModal');
+    },
+    
+    /**
+     * Mettre à jour l'affichage de la liste des justifications
+     */
+    updateJustificationsList() {
+      logger.debug(`🔵 [v1.4.42] updateJustificationsList APPELÉE - Justifications:`, this.justifications);
+      
+      const container = document.getElementById('justificationsList');
+      logger.debug('🔵 [v1.4.42] Container trouvé?', !!container);
+      
+      if (!container) {
+        logger.error('❌ [v1.4.42] Conteneur justificationsList introuvable!');
+        logger.error('❌ [v1.4.42] Tous les éléments avec ID:', 
+          Array.from(document.querySelectorAll('[id]')).map(el => el.id));
+        return;
+      }
+      
+      logger.info(`🔄 [v1.4.42] Mise à jour liste: ${this.justifications.length} justification(s)`);
+      
+      // Calculer le total (avec conversion explicite en nombres)
+      const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
+      const totalRequired = parseInt(this.currentDowntimeData?.downtime) || 0;
+      const remaining = totalRequired - totalJustified;
+      
+      // Mettre à jour les totaux
+      const justifiedEl = document.getElementById('multiDowntimeJustifiedDuration');
+      const remainingEl = document.getElementById('multiDowntimeRemainingDuration');
+      
+      if (justifiedEl) {
+        justifiedEl.textContent = `${totalJustified} min`;
+        justifiedEl.className = totalJustified === totalRequired 
+          ? 'text-2xl font-bold text-green-600' 
+          : 'text-2xl font-bold text-blue-600';
+      }
+      
+      if (remainingEl) {
+        remainingEl.textContent = `${remaining} min`;
+        remainingEl.className = remaining === 0
+          ? 'text-2xl font-bold text-green-600'
+          : remaining < 0
+          ? 'text-2xl font-bold text-red-600'
+          : 'text-2xl font-bold text-orange-600';
+      }
+      
+      // Vider et remplir la liste
+      container.innerHTML = '';
+      
+      if (this.justifications.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 text-gray-500">
+            <i class="fas fa-info-circle text-4xl mb-3"></i>
+            <p>Aucune justification ajoutée</p>
+            <p class="text-sm mt-1">Cliquez sur "Ajouter une cause" ci-dessous</p>
+          </div>
+        `;
+        return;
+      }
+      
+      this.justifications.forEach(justification => {
+        const div = document.createElement('div');
+        div.className = 'justification-item bg-white p-4 rounded-lg border-2 border-blue-200 mb-3';
+        div.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <div class="flex items-center gap-2 mb-2">
+                <i class="fas fa-wrench text-blue-600"></i>
+                <span class="font-semibold text-gray-800">${justification.equipment}</span>
+              </div>
+              <div class="text-gray-600 text-sm mb-2">
+                ${justification.cause}
+              </div>
+              <div class="flex items-center gap-2">
+                <i class="fas fa-clock text-orange-500"></i>
+                <span class="text-lg font-bold text-orange-600">${justification.duration} min</span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2">
+              <button onclick="window.multiDowntimeJustifications.editJustification(${justification.id})" 
+                      class="bg-blue-100 hover:bg-blue-200 text-blue-600 px-3 py-1 rounded-lg transition-colors text-sm">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button onclick="window.multiDowntimeJustifications.removeJustification(${justification.id})" 
+                      class="bg-red-100 hover:bg-red-200 text-red-600 px-3 py-1 rounded-lg transition-colors text-sm">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    },
+    
+    /**
+     * Valider et sauvegarder toutes les justifications
+     */
+    async validateAndSave() {
+      // Vérifier qu'il y a au moins une justification
+      if (this.justifications.length === 0) {
+        alert('⚠️ Veuillez ajouter au moins une justification');
+        return;
+      }
+      
+      // Calculer les totaux avec conversion explicite en nombres
+      const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
+      const totalRequired = parseInt(this.currentDowntimeData.downtime);
+      
+      // Logs de debug
+      logger.debug('🔍 Validation:', {
+        totalJustified,
+        totalRequired,
+        typeJustified: typeof totalJustified,
+        typeRequired: typeof totalRequired,
+        equal: totalJustified === totalRequired,
+        justifications: this.justifications.map(j => ({ equipment: j.equipment, duration: j.duration, type: typeof j.duration }))
+      });
+      
+      // Vérifier que le total correspond
+      if (totalJustified !== totalRequired) {
+        const diff = totalRequired - totalJustified;
+        const action = diff > 0 ? 'ajouter' : 'retirer';
+        const absDiff = Math.abs(diff);
+        
+        alert(
+          `⚠️ Erreur de total !\n\n` +
+          `• Total arrêt : ${totalRequired} min\n` +
+          `• Total justifié : ${totalJustified} min\n` +
+          `• Différence : ${absDiff} min\n\n` +
+          `Il faut ${action} ${absDiff} minute(s).\n\n` +
+          `💡 Actions possibles :\n` +
+          `  - Supprimer une justification (🗑️)\n` +
+          `  - Ajouter une nouvelle cause\n` +
+          `  - Modifier les durées`
+        );
+        return;
+      }
+      
+      logger.info('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
+      
+      // Sauvegarder dans le système (async)
+      await this.saveToSystem();
+      
+      // Fermer le modal
+      this.hideModal('multiDowntimeJustificationModal');
+      
+      // Notification de succès
+      this.showNotification(`✅ ${this.justifications.length} justification(s) enregistrée(s) !`, 'success');
+    },
+    
+    /**
+     * Sauvegarder dans le système principal
+     */
+    async saveToSystem() {
+      logger.info('🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
+      logger.debug('   - currentDowntimeData:', this.currentDowntimeData);
+      logger.debug('   - justifications:', this.justifications);
+      
+      const key = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+      const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+      
+      // Créer une structure de données compatible
+      const downtimeData = {
+        hour: this.currentDowntimeData.hour,
+        team: this.currentDowntimeData.team,
+        downtime: this.currentDowntimeData.downtime,
+        severity: this.currentDowntimeData.severity,
+        justifications: this.justifications.map(j => ({
+          equipment: j.equipment,
+          cause: j.cause,
+          duration: j.duration
+        })),
+        timestamp: new Date().toISOString()
+      };
+      
+      // Sauvegarder dans window.downtimeJustifications (compatible avec le système existant)
+      if (!window.downtimeJustifications) {
+        window.downtimeJustifications = new Map();
+      }
+      window.downtimeJustifications.set(key, downtimeData);
+      
+      logger.info('💾 Données sauvegardées:', downtimeData);
+      
+      // 🚨 v2.3.20: DÉPLACER LA SAUVEGARDE DES DÉTAILS EN DEHORS DU BLOC CONDITIONNEL
+      // Cela garantit que les détails sont TOUJOURS sauvegardés, même si window.dashboard n'est pas prêt
+      logger.info('💾 [v2.3.20] Sauvegarde INCONDITIONNELLE des détails justification...');
+      if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
+        try {
+          // 🔧 v2.8.7: Pour chaque justification du formulaire multi-downtime
+          for (const justif of this.justifications) {
+            const justificationData = {
+              hour: this.currentDowntimeData.hour,
+              team: this.currentDowntimeData.team,
+              downtime: justif.duration || this.currentDowntimeData.downtime,
+              duration: justif.duration || this.currentDowntimeData.downtime,  // ✅ v2.8.7: Ajouter duration
+              equipmentName: justif.equipment,
+              equipmentKey: justif.equipment,
+              category: justif.equipment,  // ✅ v2.8.7: Ajouter category
+              cause: justif.cause,
+              reason: justif.cause,  // ✅ v2.8.7: Ajouter reason
+              urgencyLevel: this.currentDowntimeData.severity || 'medium',
+              priority: this.currentDowntimeData.severity || 'medium'  // ✅ v2.8.7: Ajouter priority
+            };
+            
+            await window.dashboard.saveJustificationToDatabase(justificationData);
+            logger.info('✅ [v2.3.20] Détails justification sauvegardés:', justif.equipment, justif.cause);
+          }
+        } catch (err) {
+          logger.error('❌ [v2.3.20] Erreur saveJustificationToDatabase:', err);
+        }
+      } else {
+        logger.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
+        logger.debug('   - window.dashboard existe?', !!window.dashboard);
+        logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
+      }
+      
+      // 💾 SAUVEGARDER LE STATUT DE JUSTIFICATION EN BASE DE DONNÉES
+      logger.info('💾 [v2.3.20] Sauvegarde du statut justifié en base D1...');
+      if (typeof window.dashboard?.saveDowntimeJustifiedToDB === 'function') {
+        try {
+          await window.dashboard.saveDowntimeJustifiedToDB(
+            this.currentDowntimeData.hour,
+            this.currentDowntimeData.team,
+            1  // 1 = justifié
+          );
+          logger.info('✅ [v2.3.20] Statut justifié sauvegardé en base D1');
+        } catch (err) {
+          logger.error('❌ [v2.3.20] Erreur saveDowntimeJustifiedToDB:', err);
+        }
+      } else {
+        logger.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
+      }
+      
+      // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
+      if (window.dashboard && window.dashboard.justifiedDowntimes) {
+        // 🔧 v2.8.8: Assurerque le team est bien un nombre pour la clé
+        const teamNumber = parseInt(this.currentDowntimeData.team);
+        const normalizedKey = `${this.currentDowntimeData.hour}_${teamNumber}`;
+        
+        // justifiedDowntimes est un Map(), utiliser .set() pas .add()
+        window.dashboard.justifiedDowntimes.set(normalizedKey, downtimeData);
+        logger.info('✅ [v2.8.8] Arrêt marqué comme justifié:', normalizedKey, downtimeData);
+        logger.debug('🔍 [v2.8.8] Clé normalisée:', { hour: this.currentDowntimeData.hour, team: teamNumber, key: normalizedKey });
+        
+        // DIAGNOSTIC: Vérifier immédiatement après l'ajout
+        logger.debug('🔍 Vérification immédiate:');
+        logger.debug('  - Map.has():', window.dashboard.justifiedDowntimes.has(downtimeKey));
+        logger.debug('  - Map.get():', window.dashboard.justifiedDowntimes.get(downtimeKey));
+        logger.debug('  - Map.size:', window.dashboard.justifiedDowntimes.size);
+        logger.debug('  - Toutes les clés:', Array.from(window.dashboard.justifiedDowntimes.keys()));
+        
+        // 🎯 MISE À JOUR VISUELLE IMMÉDIATE DE LA CELLULE D'ARRÊT
+        logger.debug('🔧 Mise à jour visuelle de la cellule d\'arrêt...');
+        logger.debug('   - updateDowntimeCell existe?', typeof window.dashboard.updateDowntimeCell);
+        
+        if (typeof window.dashboard.updateDowntimeCell === 'function') {
+          try {
+            window.dashboard.updateDowntimeCell(
+              this.currentDowntimeData.hour,
+              this.currentDowntimeData.team
+            );
+            logger.info('✅ Cellule d\'arrêt mise à jour visuellement');
+          } catch (err) {
+            logger.error('❌ Erreur updateDowntimeCell:', err);
+          }
+        } else {
+          logger.warn('⚠️ updateDowntimeCell n\'existe pas');
+        }
+        
+        // 🔧 v2.8.8: Arrêter le clignotement immédiatement avec team normalisé
+        const teamNumber = parseInt(this.currentDowntimeData.team);
+        const elementId = `downtime_${this.currentDowntimeData.hour}_${teamNumber}`;
+        logger.debug('🔧 [v2.8.8] Tentative stopBlinking pour:', elementId);
+        logger.debug('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
+        logger.debug('   - Element existe?', !!document.getElementById(elementId));
+        
+        if (typeof window.dashboard.stopBlinking === 'function') {
+          try {
+            window.dashboard.stopBlinking(elementId);
+            logger.info('✅ [v2.8.8] Clignotement arrêté pour:', elementId);
+          } catch (err) {
+            logger.error('❌ Erreur stopBlinking:', err);
+          }
+        } else {
+          logger.warn('⚠️ [v2.8.8] stopBlinking n\'existe pas - essai de forcer l\'arrêt manuellement');
+          const element = document.getElementById(elementId);
+          if (element) {
+            element.style.opacity = '1';
+            element.style.animation = 'none';
+            const row = element.closest('tr');
+            if (row) {
+              row.classList.remove('row-blinking-unjustified');
+            }
+            logger.info('✅ [v2.8.8] Clignotement arrêté manuellement');
+          }
+        }
+        
+        // Scanner pour mettre à jour tous les autres clignotements
+        logger.debug('🔧 Tentative scanAndBlinkDowntimes...');
+        logger.debug('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);
+        
+        if (typeof window.dashboard.scanAndBlinkDowntimes === 'function') {
+          try {
+            window.dashboard.scanAndBlinkDowntimes();
+            logger.info('✅ Tableau re-scanné et clignotements mis à jour');
+          } catch (err) {
+            logger.error('❌ Erreur scanAndBlinkDowntimes:', err);
+          }
+        } else {
+          logger.warn('⚠️ scanAndBlinkDowntimes n\'est pas une fonction');
+        }
+      } else {
+        logger.warn('⚠️ [v2.3.20] window.dashboard ou justifiedDowntimes n\'existe pas - skip mise à jour visuelle');
+      }
+      
+      // 🎯 MISE À JOUR DU BOUTON "JUSTIFIER" DANS LES ALERTES PRIORITAIRES
+      logger.info(`✅ Justification pour ${this.currentDowntimeData.hour}_${this.currentDowntimeData.team} validée. Mise à jour de l'alerte...`);
+      try {
+        const alertKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+        const alertElement = document.querySelector(`#priorityAlertsContainer [data-key="${alertKey}"]`);
+        
+        if (alertElement) {
+          const justifyButton = alertElement.querySelector('.justify-alert-button');
+          if (justifyButton) {
+            // Changer l'apparence du bouton
+            justifyButton.innerHTML = '<i class="fas fa-check-circle"></i> Justifié';
+            justifyButton.disabled = true;
+            justifyButton.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+            justifyButton.classList.add('bg-green-500', 'opacity-75', 'cursor-not-allowed');
+            logger.info(`✅ Bouton Justifier pour ${alertKey} mis à jour.`);
+          } else {
+            logger.warn(`Bouton Justifier (.justify-alert-button) non trouvé dans l'alerte ${alertKey}`);
+          }
+        } else {
+          logger.debug(`Aucune alerte prioritaire affichée pour ${alertKey}`);
+        }
+      } catch (error) {
+        logger.error("Erreur lors de la mise à jour du bouton d'alerte:", error);
+      }
+      
+      // 🧠 AFFICHER LE CERVEAU IA PULSANT dans la colonne Actions
+      logger.debug('🧠 Tentative affichage cerveau IA...');
+      if (window.dashboard && typeof window.dashboard.showAIBrainIcon === 'function') {
+        setTimeout(() => {
+          logger.debug('🧠 Appel showAIBrainIcon pour:', this.currentDowntimeData.hour, 'Équipe', this.currentDowntimeData.team);
+          window.dashboard.showAIBrainIcon(downtimeData);
+        }, 500);
+      } else {
+        logger.warn('⚠️ window.dashboard.showAIBrainIcon n\'existe pas');
+      }
+      
+      // Déclencher sauvegarde KV
+      if (window.kvSync && typeof window.kvSync.triggerAutoSave === 'function') {
+        window.kvSync.triggerAutoSave();
+      }
+    },
+    
+    /**
+     * Afficher une notification
+     */
+    showNotification(message, type = 'info') {
+      let notification = document.getElementById('multi-downtime-notification');
+      
+      if (!notification) {
+        notification = document.createElement('div');
+        notification.id = 'multi-downtime-notification';
+        notification.style.cssText = `
+          position: fixed;
+          top: 20px;
+          right: 20px;
+          padding: 12px 20px;
+          border-radius: 8px;
+          font-size: 14px;
+          font-weight: 500;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          z-index: 10001;
+          transition: opacity 0.3s ease;
+        `;
+        document.body.appendChild(notification);
+      }
+      
+      if (type === 'success') {
+        notification.style.backgroundColor = '#10b981';
+        notification.style.color = 'white';
+      } else if (type === 'error') {
+        notification.style.backgroundColor = '#ef4444';
+        notification.style.color = 'white';
+      } else {
+        notification.style.backgroundColor = '#3b82f6';
+        notification.style.color = 'white';
+      }
+      
+      notification.textContent = message;
+      notification.style.opacity = '1';
+      
+      setTimeout(() => {
+        notification.style.opacity = '0';
+      }, 3000);
+    },
+    
+    /**
+     * Fermer tous les modals
+     */
+    closeAllModals() {
+      const modals = [
+        'multiDowntimeJustificationModal',
+        'addCauseModal',
+        'selectCauseModal',
+        'durationInputModal'
+      ];
+      
+      modals.forEach(modalId => {
+        this.hideModal(modalId);
+      });
+    }
   };
+  
+  // Initialiser
+  logger.debug('🔧 [MULTI-DOWNTIME] Appel de init()...');
+  window.multiDowntimeJustifications.init();
+  
+  logger.info('✅ [MULTI-DOWNTIME] Module justifications multiples chargé et initialisé');
+  logger.info('✅ [MULTI-DOWNTIME] window.multiDowntimeJustifications.open disponible:', typeof window.multiDowntimeJustifications.open);
+  
+  }; // Fin de initMultiDowntime
+  
+  // 🚀 v2.9.3: Lancer l'initialisation (avec retry automatique si logger pas prêt)
+  initMultiDowntime();
 
-  // Initialiser les event listeners
-  initEventListeners();
-
-  logger.info('✅ [MULTI-DOWNTIME v3.0.0] Système initialisé avec succès');
-  logger.info('✅ API disponible:', Object.keys(window.multiDowntimeJustifications));
-  console.log('%c✅ MULTI-DOWNTIME v3.0.0 READY', 'color: green; font-weight: bold; font-size: 14px');
-}
+})();
