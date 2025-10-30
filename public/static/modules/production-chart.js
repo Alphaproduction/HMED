@@ -53,17 +53,33 @@ class ProductionChart {
     this.findContainer();
     
     if (!this.container) {
-      console.error('❌ Conteneur du graphique non trouvé');
+      console.warn('⚠️ Conteneur du graphique non trouvé, retry dans 1s...');
       // Réessayer après délai
       setTimeout(() => this.setup(), CONFIG.SETUP_RETRY_DELAY);
       return;
     }
 
+    console.log('✅ Conteneur trouvé:', this.container.id || this.container.className);
+
     // Créer le canvas
     this.createCanvas();
     
+    if (!this.canvas) {
+      console.error('❌ Canvas non créé');
+      return;
+    }
+
+    console.log('✅ Canvas créé:', this.canvas.id);
+    
     // Initialiser le graphique avec des données vides
     await this.createChart(); // 🚀 v2.2.0: await pour import dynamique
+    
+    if (!this.chart) {
+      console.error('❌ Chart.js non initialisé');
+      return;
+    }
+
+    console.log('✅ Chart.js initialisé');
     
     // Écouter les événements du tableau
     this.setupTableListeners();
