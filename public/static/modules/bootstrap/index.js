@@ -10,7 +10,7 @@
  * initBootstrap();
  */
 
-import { logger } from '../../shared/logger.js';
+import { logger } from '../../logger.js';
 import { setupBootstrapOrchestration, startBootstrap, bootstrapOrchestratorAPI } from './bootstrap-orchestrator.js';
 import { setupModuleLoaders, getModuleAPIs } from './module-loaders.js';
 import { utils } from '../utils.js';

@@ -24,7 +24,7 @@
 import { eventBus } from './core/event-bus.js';
 import { EVENTS } from './core/event-registry.js';
 import { appContext } from './core/app-context.js';
-import { logger } from './shared/logger.js';
+import { logger } from './logger.js';
 
 // Bootstrap événementiel (NOUVEAU v3.3.0)
 import { initBootstrap, getBootstrapAPIs } from './modules/bootstrap/index.js';

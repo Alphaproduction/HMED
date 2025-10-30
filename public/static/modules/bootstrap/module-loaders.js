@@ -7,7 +7,7 @@
  */
 
 import { eventBus } from '../../core/event-bus.js';
-import { logger } from '../../shared/logger.js';
+import { logger } from '../../logger.js';
 
 // Imports dynamiques des modules
 import { applyKpiPatches, kpiAPI } from '../kpi-patches.js';
