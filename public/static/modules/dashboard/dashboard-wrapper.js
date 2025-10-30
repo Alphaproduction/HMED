@@ -219,6 +219,7 @@ export function wrapDashboardWithEvents(dashboardInstance) {
   // ÉMETTRE: Dashboard initialisé
   // ====================================================================
   eventBus.emitSync(EVENTS.DASHBOARD.INIT, {
+    dashboard: dashboardInstance, // 🔧 v3.3.1: Passer l'instance dashboard
     date: dashboardInstance.currentDate,
     team: dashboardInstance.currentTeam
   });

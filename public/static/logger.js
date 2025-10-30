@@ -208,6 +208,18 @@
     }
 
     /**
+     * ✅ SUCCESS - Messages de succès (alias pour INFO avec emoji)
+     * @param {...any} args
+     */
+    success(...args) {
+      // Format le premier argument avec un emoji de succès
+      if (args.length > 0 && typeof args[0] === 'string') {
+        args[0] = `✅ ${args[0]}`;
+      }
+      this.log(LogLevel.INFO, 'INFO', ...args);
+    }
+
+    /**
      * Affiche les statistiques de logging
      */
     showStats() {
@@ -300,7 +312,8 @@
   }
 
   // Création instance globale
-  window.logger = new Logger();
+  const loggerInstance = new Logger();
+  window.logger = loggerInstance;
 
   // Raccourcis pour contrôle rapide depuis la console
   window.loggerDebug = () => window.logger.setLevel('DEBUG');
@@ -324,4 +337,13 @@
     '\n  loggerReset()  - Réinitialise les stats'
   );
 
+  // 🔧 v3.3.1: Export ES6 pour compatibilité modules
+  // Permet: import { logger } from './logger.js'
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { logger: loggerInstance };
+  }
+
 })(window);
+
+// 🔧 v3.3.1: Export ES6 pour modules (doit être hors de l'IIFE)
+export const logger = window.logger;

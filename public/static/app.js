@@ -13542,19 +13542,21 @@ document.addEventListener('DOMContentLoaded', () => {
       logger.debug('🔍 dashboard.loadProductionData non disponible (initialisation en cours)');
     }
   }, 1500); // 1.5 secondes après l'initialisation
-});
-
-// 🚀 PHASE 2 v3.1.0: Wrapper Event-Driven (Migration Progressive)
-// Appliquer le wrapper pour intercepter les méthodes critiques
-import('./modules/dashboard/index.js').then(({ initDashboardModule }) => {
-  initDashboardModule(dashboard).then(({ dashboard: wrappedDashboard, api }) => {
-    logger.info('✅ [v3.1.0] Dashboard wrapper event-driven activé');
-    logger.debug('[v3.1.0] API dashboard disponible:', api);
+  
+  // 🚀 v3.3.1 FIX: Wrapper Event-Driven (Migration Progressive)
+  // DOIT être DANS DOMContentLoaded car dashboard n'existe qu'ici
+  logger.info('🔄 [v3.3.1] Début import module dashboard...');
+  import('./modules/dashboard/index.js').then(({ initDashboardModule }) => {
+    logger.info('✅ [v3.3.1] Module dashboard importé, initialisation...');
+    initDashboardModule(dashboard).then(({ dashboard: wrappedDashboard, api }) => {
+      logger.info('✅ [v3.3.1] Dashboard wrapper event-driven activé');
+      logger.debug('[v3.3.1] API dashboard disponible:', api);
+    }).catch(error => {
+      logger.error('❌ [v3.3.1] Erreur init dashboard module:', error);
+    });
   }).catch(error => {
-    logger.error('❌ [v3.1.0] Erreur init dashboard module:', error);
+    logger.error('❌ [v3.3.1] Erreur import dashboard module:', error);
   });
-}).catch(error => {
-  logger.error('❌ [v3.1.0] Erreur import dashboard module:', error);
 });
 
 // Exposer globalement pour les événements onclick et les modules ES6
