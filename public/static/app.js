@@ -1540,6 +1540,12 @@ class ProductionDashboard {
     const reportBtn = document.getElementById('reportBtn');
     const configBtn = document.getElementById('configBtn');
     
+    // 🔧 v2.8.1: Nouveaux boutons sans onclick inline
+    const testAlerteBtn = document.getElementById('testAlerteBtn');
+    const reglagesAlerteBtn = document.getElementById('reglagesAlerteBtn');
+    const resetColonnesBtn = document.getElementById('resetColonnesBtn');
+    const largeursBtn = document.getElementById('largeursBtn');
+    
     if (dateInput) {
       dateInput.value = this.currentDate;
       dateInput.addEventListener('change', (e) => {
@@ -1717,6 +1723,41 @@ class ProductionDashboard {
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
         this.resetAllData();
+      });
+    }
+    
+    // 🔧 v2.8.1: Event listeners pour boutons sans onclick inline
+    if (testAlerteBtn) {
+      testAlerteBtn.addEventListener('click', () => {
+        if (window.hourlyReminder) {
+          window.hourlyReminder.showReminder();
+        } else {
+          alert('Systeme en cours de chargement...');
+        }
+      });
+    }
+    
+    if (reglagesAlerteBtn) {
+      reglagesAlerteBtn.addEventListener('click', () => {
+        if (typeof showHourlyReminderSettings === 'function') {
+          showHourlyReminderSettings();
+        }
+      });
+    }
+    
+    if (resetColonnesBtn) {
+      resetColonnesBtn.addEventListener('click', () => {
+        if (typeof resetProductionTableWidths === 'function') {
+          resetProductionTableWidths();
+        }
+      });
+    }
+    
+    if (largeursBtn) {
+      largeursBtn.addEventListener('click', () => {
+        if (typeof showProductionTableWidths === 'function') {
+          showProductionTableWidths();
+        }
       });
     }
     

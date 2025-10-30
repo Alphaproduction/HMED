@@ -607,19 +607,19 @@ app.get('/', (c) => {
                   <i class="fas fa-eraser"></i>
                   <span>Reset</span>
                 </button>
-                <button onclick="if(window.hourlyReminder) window.hourlyReminder.showReminder(); else alert('Systeme en cours de chargement...')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l'alerte horaire">
+                <button id="testAlerteBtn" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l'alerte horaire">
                   <i class="fas fa-bell"></i>
                   <span>Test Alerte</span>
                 </button>
-                <button onclick="showHourlyReminderSettings()" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réglages système d'alerte">
+                <button id="reglagesAlerteBtn" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réglages système d'alerte">
                   <i class="fas fa-cog"></i>
                   <span>Réglages Alerte</span>
                 </button>
-                <button onclick="resetProductionTableWidths()" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réinitialiser la largeur des colonnes">
+                <button id="resetColonnesBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réinitialiser la largeur des colonnes">
                   <i class="fas fa-arrows-alt-h"></i>
                   <span>Reset Colonnes</span>
                 </button>
-                <button onclick="showProductionTableWidths()" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Afficher les largeurs des colonnes">
+                <button id="largeursBtn" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Afficher les largeurs des colonnes">
                   <i class="fas fa-ruler-horizontal"></i>
                   <span>Largeurs</span>
                 </button>
