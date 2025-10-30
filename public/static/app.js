@@ -3337,8 +3337,15 @@ class ProductionDashboard {
         return;
       }
       
-      const downtimeKey = `${hour}_${team}`;
+      // 🔧 v2.8.8: Normaliser team en nombre pour correspondre à la clé des justifications
+      const teamNumber = parseInt(team);
+      const downtimeKey = `${hour}_${teamNumber}`;
       const isJustified = this.justifiedDowntimes.has(downtimeKey);
+      
+      // 🔍 v2.8.8: Debug de la vérification
+      if (hour && teamNumber && this.justifiedDowntimes.size > 0) {
+        logger.debug(`🔍 [scanAndBlinkDowntimes v2.8.8] Vérif ${downtimeKey}: justified=${isJustified}, keys=`, Array.from(this.justifiedDowntimes.keys()));
+      }
       
       // 🔍 VÉRIFIER LA QUANTITÉ PRODUITE: Ne clignoter QUE si production > 0
       const prodInput = row.querySelector('input[data-field="quantity_produced"]');

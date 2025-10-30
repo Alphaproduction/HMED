@@ -822,9 +822,14 @@ logger.info('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       
       // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
+        // 🔧 v2.8.8: Assurerque le team est bien un nombre pour la clé
+        const teamNumber = parseInt(this.currentDowntimeData.team);
+        const normalizedKey = `${this.currentDowntimeData.hour}_${teamNumber}`;
+        
         // justifiedDowntimes est un Map(), utiliser .set() pas .add()
-        window.dashboard.justifiedDowntimes.set(downtimeKey, downtimeData);
-        logger.info('✅ Arrêt marqué comme justifié:', downtimeKey, downtimeData);
+        window.dashboard.justifiedDowntimes.set(normalizedKey, downtimeData);
+        logger.info('✅ [v2.8.8] Arrêt marqué comme justifié:', normalizedKey, downtimeData);
+        logger.debug('🔍 [v2.8.8] Clé normalisée:', { hour: this.currentDowntimeData.hour, team: teamNumber, key: normalizedKey });
         
         // DIAGNOSTIC: Vérifier immédiatement après l'ajout
         logger.debug('🔍 Vérification immédiate:');
@@ -851,18 +856,31 @@ logger.info('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
           logger.warn('⚠️ updateDowntimeCell n\'existe pas');
         }
         
-        // Arrêter le clignotement immédiatement
-        const elementId = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
-        logger.debug('🔧 Tentative stopBlinking pour:', elementId);
+        // 🔧 v2.8.8: Arrêter le clignotement immédiatement avec team normalisé
+        const teamNumber = parseInt(this.currentDowntimeData.team);
+        const elementId = `downtime_${this.currentDowntimeData.hour}_${teamNumber}`;
+        logger.debug('🔧 [v2.8.8] Tentative stopBlinking pour:', elementId);
         logger.debug('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
         logger.debug('   - Element existe?', !!document.getElementById(elementId));
         
         if (typeof window.dashboard.stopBlinking === 'function') {
           try {
             window.dashboard.stopBlinking(elementId);
-            logger.info('✅ Clignotement arrêté pour:', elementId);
+            logger.info('✅ [v2.8.8] Clignotement arrêté pour:', elementId);
           } catch (err) {
             logger.error('❌ Erreur stopBlinking:', err);
+          }
+        } else {
+          logger.warn('⚠️ [v2.8.8] stopBlinking n\'existe pas - essai de forcer l\'arrêt manuellement');
+          const element = document.getElementById(elementId);
+          if (element) {
+            element.style.opacity = '1';
+            element.style.animation = 'none';
+            const row = element.closest('tr');
+            if (row) {
+              row.classList.remove('row-blinking-unjustified');
+            }
+            logger.info('✅ [v2.8.8] Clignotement arrêté manuellement');
           }
         }
         
