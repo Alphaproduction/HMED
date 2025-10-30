@@ -1373,11 +1373,6 @@ app.get('/', (c) => {
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
         <script type="module" src={`/static/main.js?${cacheBuster}`}></script>
         
-        {/* DEBUG SCRIPT - Diagnostic bug 349-364 */}
-        <script src={`/static/debug-hours.js?${cacheBuster}`}></script>
-        {/* DEBUG SCRIPT TRS/TRG - Diagnostic compteurs immobiles */}
-        {/* <script src={`/static/debug-trs.js?${cacheBuster}`}></script> */}
-        
         {/* 🔔 v2.6.0: HOURLY REMINDER - Système d'alerte intelligent */}
         <script src={`/static/hourly-reminder.js?${cacheBuster}`}></script>
         {/* 🔧 v2.6.1: HOURLY REMINDER SETTINGS - Interface de configuration */}
