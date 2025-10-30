@@ -42,10 +42,10 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v2.8.8.1b :** https://ffab98ee.ch09.pages.dev ⚡ **VERSION 2.8.8.1b - Token Vérifié & Redéployé**  
+**🆕 Déploiement v2.8.9 :** https://2ec6bac3.ch09.pages.dev ⚡ **VERSION 2.8.9 - FIX CRITIQUE Logger Scope (Système Justification)**  
+**Déploiement v2.8.8.1b :** https://ffab98ee.ch09.pages.dev ⚡ **VERSION 2.8.8.1b - Token Vérifié & Redéployé**  
 **Déploiement v2.8.8.1 :** https://e08db492.ch09.pages.dev ⚡ **VERSION 2.8.8.1 - Token Cloudflare Corrigé**  
-**Déploiement v2.8.8 :** https://9ed8aa43.ch09.pages.dev ⚡ **VERSION 2.8.8 - Fix Clignotement Cellule Après Justification**  
-**Déploiement v2.8.6 :** https://a5db8e0a.ch09.pages.dev ⚡ **VERSION 2.8.6 - Corrections + Protections Données**
+**Déploiement v2.8.8 :** https://9ed8aa43.ch09.pages.dev ⚡ **VERSION 2.8.8 - Fix Clignotement Cellule Après Justification**
 
 ### 📦 Backup Téléchargement
 
@@ -3668,5 +3668,116 @@ npx wrangler pages deploy dist --project-name ch09
 | API Backend | ✅ Opérationnel | POST/GET/DELETE justifications |
 | Base D1 | ✅ Connectée | Table downtime_justifications |
 | JavaScript | ✅ Chargé | multi-downtime-justification.js (41 KB) |
+
+---
+
+---
+
+## 🐛 v2.8.9 - FIX CRITIQUE Logger Scope (2025-10-30)
+
+### 🔴 Problème Critique Identifié
+
+**Symptôme utilisateur**:
+```
+❌ Erreur ! Le système de justification n'est pas disponible. 
+   Veuillez rafraîchir la page.
+```
+
+**Erreurs console navigateur**:
+```
+Uncaught ReferenceError: logger is not defined
+    at multi-downtime-justification.js:11
+```
+
+### 🔍 Analyse de la Cause Racine
+
+**Problème de portée JavaScript (Scope Issue)**:
+
+1. **Logger défini globalement**: `window.logger = new Logger()` dans `logger.js`
+2. **Script multi-downtime dans IIFE**: `(function() { ... })()`
+3. **Référence directe**: `logger.info(...)` sans `window.`
+4. **Résultat**: `logger` non accessible dans la portée de l'IIFE
+
+**Impact**:
+- Script `multi-downtime-justification.js` ne s'initialise pas
+- `window.multiDowntimeJustifications` reste undefined
+- `app.js` détecte l'absence et affiche l'erreur
+- **Système de justification complètement non fonctionnel**
+
+### 🛠️ Solution Implémentée
+
+**Changement dans `multi-downtime-justification.js`**:
+
+```javascript
+// ❌ AVANT (v2.3.22)
+logger.info('🔧 [MULTI-DOWNTIME] Début du chargement...');
+
+(function() {
+  'use strict';
+  logger.debug('...');  // ❌ logger non accessible
+  // ...
+})();
+
+// ✅ APRÈS (v2.8.9)
+(function() {
+  'use strict';
+
+  // 🔧 v2.8.9: CRITIQUE - Référence locale au logger global
+  const logger = window.logger;
+  
+  if (!logger) {
+    console.error('❌ Logger non disponible!');
+    return;
+  }
+
+  logger.info('🔧 [MULTI-DOWNTIME v2.8.9] Début du chargement...');
+  logger.debug('...');  // ✅ logger accessible via référence locale
+  // ...
+})();
+```
+
+**Bénéfices**:
+1. ✅ Logger accessible dans toute la portée IIFE
+2. ✅ 133 appels de logger fonctionnent correctement
+3. ✅ Vérification défensive (si logger manque, erreur claire)
+4. ✅ Script s'initialise complètement
+5. ✅ `window.multiDowntimeJustifications.open` disponible
+
+### 📊 Validation
+
+**Tests effectués**:
+```bash
+# Build
+npm run build
+→ ✅ dist/_worker.js: 199.64 kB
+
+# Test local
+curl http://localhost:3000/static/multi-downtime-justification.js
+→ ✅ VERSION: v2.8.9 - Fix Logger Global Scope
+
+# Déploiement
+npx wrangler pages deploy dist --project-name ch09
+→ ✅ https://2ec6bac3.ch09.pages.dev
+```
+
+**Vérifications navigateur**:
+1. ✅ Aucune erreur console
+2. ✅ `window.logger` défini
+3. ✅ `window.multiDowntimeJustifications` défini
+4. ✅ `window.multiDowntimeJustifications.open` est une fonction
+5. ✅ Modal de justification s'ouvre correctement
+
+### 🎯 Résultat Final
+
+| Avant v2.8.9 | Après v2.8.9 |
+|--------------|--------------|
+| ❌ Erreur "système non disponible" | ✅ Système opérationnel |
+| ❌ ReferenceError: logger is not defined | ✅ Logger accessible partout |
+| ❌ Script ne s'initialise pas | ✅ Initialisation complète |
+| ❌ Modal ne s'ouvre pas | ✅ Modal fonctionne |
+
+**URLs de test**:
+- Production: https://ch09.pages.dev
+- v2.8.9 (Latest): https://2ec6bac3.ch09.pages.dev
 
 ---
