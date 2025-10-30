@@ -4,15 +4,22 @@
  * Permet de justifier un arrêt avec PLUSIEURS causes
  * et d'attribuer une durée spécifique à chaque cause
  * 
- * VERSION: v2.3.22 - Debug Logs saveToSystem
- * TIMESTAMP: 1761506100
+ * VERSION: v2.8.9 - Fix Logger Global Scope
+ * TIMESTAMP: 1761836400
  */
-
-logger.info('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
 
 (function() {
   'use strict';
 
+  // 🔧 v2.8.9: CRITIQUE - Référence locale au logger global
+  const logger = window.logger;
+  
+  if (!logger) {
+    console.error('❌ [MULTI-DOWNTIME] Logger non disponible! Le système de justification ne peut pas s\'initialiser.');
+    return;
+  }
+
+  logger.info('🔧 [MULTI-DOWNTIME v2.8.9] Début du chargement du module...');
   logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
   // État global pour les justifications multiples
