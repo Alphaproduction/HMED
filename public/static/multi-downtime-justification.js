@@ -4,33 +4,25 @@
  * Permet de justifier un arrêt avec PLUSIEURS causes
  * et d'attribuer une durée spécifique à chaque cause
  * 
- * VERSION: v3.0.1 - DOMContentLoaded + Architecture Originale
- * TIMESTAMP: 1761838000
+ * VERSION: v2.9.3 - Script Loading Order Fix (defer)
+ * TIMESTAMP: 1761837500
  */
-
-// 🚀 v3.0.1: GARANTIE D'INITIALISATION - Attend que le DOM soit prêt
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initMultiDowntimeSystem);
-} else {
-  initMultiDowntimeSystem();
-}
-
-function initMultiDowntimeSystem() {
-  console.log('🔧 [MULTI-DOWNTIME v3.0.1] Initialisation via DOMContentLoaded...');
 
 (function() {
   'use strict';
 
-  // Logger avec fallback
-  const logger = window.logger || {
-    info: (...args) => console.log('[INFO]', ...args),
-    debug: (...args) => console.log('[DEBUG]', ...args),
-    warn: (...args) => console.warn('[WARN]', ...args),
-    error: (...args) => console.error('[ERROR]', ...args)
-  };
+  // 🔧 v2.9.3: ATTENTE ACTIVE du logger (fix race condition définitif)
+  const initMultiDowntime = () => {
+    const logger = window.logger;
+    
+    if (!logger) {
+      console.warn('⏳ [MULTI-DOWNTIME] Logger pas encore disponible, réessai dans 10ms...');
+      setTimeout(initMultiDowntime, 10);
+      return;
+    }
 
-  logger.info('🔧 [MULTI-DOWNTIME v3.0.1] Début du chargement du module...');
-  logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
+    logger.info('🔧 [MULTI-DOWNTIME v2.9.3] Début du chargement du module...');
+    logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
   // État global pour les justifications multiples
   window.multiDowntimeJustifications = {
@@ -874,7 +866,6 @@ function initMultiDowntimeSystem() {
         }
         
         // 🔧 v2.8.8: Arrêter le clignotement immédiatement avec team normalisé
-        const teamNumber = parseInt(this.currentDowntimeData.team);
         const elementId = `downtime_${this.currentDowntimeData.hour}_${teamNumber}`;
         logger.debug('🔧 [v2.8.8] Tentative stopBlinking pour:', elementId);
         logger.debug('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
