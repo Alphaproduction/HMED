@@ -82,7 +82,35 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ DERNIÈRES CORRECTIONS (29 Octobre 2025)
+### ✅ DERNIÈRES CORRECTIONS (30 Octobre 2025)
+
+#### ✅ v2.8.1 - CORRECTION ERREUR HTML CRITIQUE
+
+**🔴 PRIORITÉ ABSOLUE : Erreur HTML `&` corrigée** ✅
+
+**Problème** : `SyntaxError: Unexpected token '&' (at (index):3:18)`
+
+**Cause** : Attributs `onclick` inline avec JavaScript encodé en `&amp;` dans HTML
+
+**Solution** :
+- ✅ Suppression 4 `onclick` inline problématiques
+- ✅ Ajout 4 event listeners JavaScript propres
+- ✅ IDs boutons : `testAlerteBtn`, `reglagesAlerteBtn`, `resetColonnesBtn`, `largeursBtn`
+
+**Validation** :
+```bash
+onclick inline : 0 ✅
+IDs boutons    : 4/4 ✅
+Page load      : 200 OK ✅
+Build          : 197.96 kB ✅
+```
+
+**Niveaux de Log** : ✅ Déjà corrigés dans v2.8.0
+- `INIT` → `logger.debug`
+- `SAUVEGARDE` → `logger.info`
+- `BEACON` → `logger.debug`
+
+---
 
 #### ✅ v2.8.0 - RÉANALYSE COMPLÈTE ET VALIDATION FINALE
 
