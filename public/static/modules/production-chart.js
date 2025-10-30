@@ -49,13 +49,13 @@ class ProductionChart {
   async setup() {
     console.log('🎨 ProductionChart: Setup...');
     
-    // Trouver le conteneur du graphique
-    this.findContainer();
+    // 🔧 v3.3.1: Attendre explicitement que #chartContainer existe dans le DOM
+    // Car le dashboard charge le HTML dynamiquement après l'init des modules
+    const containerExists = await this.waitForContainer(5000); // Max 5 secondes
     
-    if (!this.container) {
-      console.warn('⚠️ Conteneur du graphique non trouvé, retry dans 1s...');
-      // Réessayer après délai
-      setTimeout(() => this.setup(), CONFIG.SETUP_RETRY_DELAY);
+    if (!containerExists) {
+      console.error('❌ Timeout: #chartContainer introuvable après 5 secondes');
+      console.error('💡 Le dashboard n\'a probablement pas chargé le HTML correctement');
       return;
     }
 
@@ -92,6 +92,40 @@ class ProductionChart {
     }
     
     console.log('✅ ProductionChart: Prêt !');
+  }
+
+  /**
+   * 🆕 v3.3.1: Attendre que le conteneur existe dans le DOM
+   * Utilise un polling intelligent avec timeout
+   */
+  waitForContainer(timeout = 5000) {
+    return new Promise((resolve) => {
+      const startTime = Date.now();
+      const checkInterval = 100; // Vérifier toutes les 100ms
+      
+      const check = () => {
+        // Trouver le conteneur
+        this.findContainer();
+        
+        if (this.container) {
+          console.log('✅ waitForContainer: Conteneur trouvé après', Date.now() - startTime, 'ms');
+          resolve(true);
+          return;
+        }
+        
+        // Timeout dépassé
+        if (Date.now() - startTime >= timeout) {
+          console.warn('⚠️ waitForContainer: Timeout après', timeout, 'ms');
+          resolve(false);
+          return;
+        }
+        
+        // Réessayer
+        setTimeout(check, checkInterval);
+      };
+      
+      check();
+    });
   }
 
 findContainer() {
