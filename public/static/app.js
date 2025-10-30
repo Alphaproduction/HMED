@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-30 - FIX SÉLECTEUR ÉQUIPE PERSISTANT
-// VERSION: v3.0.3 - Sauvegarde/restauration currentTeam localStorage
+// MISE À JOUR: 2025-10-30 - FIX RECHARGEMENT ÉQUIPE AU DÉMARRAGE
+// VERSION: v3.0.4 - Force rechargement données si équipe restaurée
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -207,6 +207,15 @@ class ProductionDashboard {
     this.loadInitialData();
     this.updateDateDisplay();
     this.updateTraceabilityDisplay(); // 📋 NOUVEAU: Affichage traçabilité
+    
+    // 🔧 v3.0.4: Si une équipe spécifique a été restaurée, recharger les données filtrées
+    if (this.needsTeamReload) {
+      logger.info(`🔄 [Init] Rechargement des données pour équipe: ${this.currentTeam}`);
+      setTimeout(() => {
+        this.loadProductionData();
+        this.needsTeamReload = false;
+      }, 800); // Après le délai de restoreFromLocalCache (500ms) + marge
+    }
     
     // 🆕 SYSTÈME DE MISE À JOUR AUTOMATIQUE TEMPS RÉEL
     this.setupAutoRefreshSystem();
@@ -1600,6 +1609,12 @@ class ProductionDashboard {
       // 🔧 v2.8.7: Initialiser le sélecteur avec la valeur actuelle
       teamFilter.value = this.currentTeam;
       logger.debug(`✅ [teamFilter] Initialisé avec équipe: ${this.currentTeam}`);
+      
+      // 🔧 v3.0.4: Si une équipe spécifique est restaurée, marquer pour rechargement
+      if (this.currentTeam !== 'all') {
+        logger.info(`🔄 [teamFilter] Équipe restaurée: ${this.currentTeam}, rechargement nécessaire`);
+        this.needsTeamReload = true;
+      }
       
       teamFilter.addEventListener('change', async (e) => {
         logger.info('🔄 [teamFilter] Filtre équipe modifié, forçage de la sauvegarde avant rechargement...');
