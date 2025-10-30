@@ -719,9 +719,9 @@ app.get('/', (c) => {
                   </div>
                 </div>
 <div class="flex items-center gap-3 flex-shrink-0">
-                  <div class="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-lg whitespace-nowrap">
-                    <div class="w-3 h-3 bg-green-300 rounded-full animate-pulse flex-shrink-0"></div>
-                    <span class="font-medium text-sm">Temps réel</span>
+                  <div class="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-lg whitespace-nowrap" title="Mise à jour automatique lors des saisies">
+                    <div class="w-3 h-3 bg-blue-400 rounded-full flex-shrink-0"></div>
+                    <span class="font-medium text-sm">Mise à jour auto</span>
                   </div>
                   <button id="expandChartBtn" class="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg whitespace-nowrap cursor-pointer transition-all">
                     <i class="fas fa-expand-arrows-alt text-sm flex-shrink-0"></i>
@@ -2752,16 +2752,17 @@ app.get('/api/production/history/days', async (c) => {
     console.log('📅 [API] Récupération historique COMPLET des jours...')
     
     // Requête pour récupérer les jours distincts avec statistiques complètes
+    // 🔧 v3.3.2: COALESCE pour garantir 0 au lieu de NULL (éviter perte de visibilité)
     const query = `
       SELECT 
         p.production_date as date,
         COUNT(DISTINCT p.id) as lines_count,
         COUNT(DISTINCT p.team_number) as teams_count,
-        SUM(p.quantity_produced) as total_produced,
-        SUM(p.quantity_compliant) as total_compliant,
-        SUM(CASE WHEN p.quantity_produced > 0 THEN p.quantity_produced - p.quantity_compliant ELSE 0 END) as total_non_compliant,
+        COALESCE(SUM(p.quantity_produced), 0) as total_produced,
+        COALESCE(SUM(p.quantity_compliant), 0) as total_compliant,
+        COALESCE(SUM(CASE WHEN p.quantity_produced > 0 THEN p.quantity_produced - p.quantity_compliant ELSE 0 END), 0) as total_non_compliant,
         COUNT(DISTINCT j.id) as justifications_count,
-        SUM(j.duration_minutes) as total_downtime_minutes,
+        COALESCE(SUM(j.duration_minutes), 0) as total_downtime_minutes,
         GROUP_CONCAT(DISTINCT p.team_number) as teams,
         MAX(p.updated_at) as last_update
       FROM production_data p
