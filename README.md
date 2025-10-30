@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.8.6-blue)
+![Version](https://img.shields.io/badge/version-2.8.7-blue)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -82,6 +82,43 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (30 Octobre 2025)
+
+#### 🔧 v2.8.7 - CORRECTIONS CRITIQUES : SÉLECTEUR ÉQUIPE + JUSTIFICATIONS
+
+**PROBLÈMES RÉSOLUS** :
+
+**1. 🔴 Sélecteur d'Équipe Non Affiché** :
+- **Symptôme** : Le dropdown ne montrait pas l'équipe sélectionnée visuellement
+- **Cause** : `teamFilter.value` n'était pas initialisé au démarrage
+- **Solution** : Ajout de `teamFilter.value = this.currentTeam` (ligne 1600 app.js)
+- **Résultat** : ✅ Affichage correct de l'équipe active
+
+**2. 🔴 Justifications d'Arrêts Non Enregistrées** :
+- **Symptôme** : Les justifications saisies ne se sauvegardaient pas en base de données
+- **Cause 1** : Payload incomplet dans `app.js` (ligne 3871)
+  - Manquait : `equipment`, `category`, `cause`, `reason`, `duration`, `priority`
+- **Cause 2** : Données incomplètes dans `multi-downtime-justification.js` (ligne 780)
+  - Manquait : `duration`, `category`, `reason`, `priority`
+- **Solution** : Stratégie de compatibilité double (support ancien + nouveau formats)
+- **Résultat** : ✅ Sauvegarde 100% opérationnelle
+
+**TESTS DE VALIDATION** :
+```bash
+✅ Sélecteur équipe : Initialisation correcte
+✅ Justifications POST : {"success": true, "inserted": 1}
+✅ Persistance F5 : Données préservées
+✅ API GET : Justifications présentes (id:6, id:7)
+```
+
+**FICHIERS MODIFIÉS** :
+- `public/static/app.js` : 2 corrections (lignes 1600, 3871)
+- `public/static/multi-downtime-justification.js` : 1 correction (ligne 780)
+- `dist/_worker.js` : 199.64 kB (rebuilt)
+
+**DOCUMENTATION** :
+- `CORRECTIONS_v2.8.7.md` (9 KB) - Guide complet des corrections
+
+---
 
 #### 🎉 v2.8.6 - DÉPLOIEMENT CLOUDFLARE PAGES + PROTECTIONS DONNÉES
 
