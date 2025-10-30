@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-30 - REFACTORING PHASE 1: ÉLIMINATION DUPLICATION
-// VERSION: v3.0.6 - Suppression app-v2-overtime.js (505KB économisés)
+// MISE À JOUR: 2025-10-30 - REFACTORING PHASE 2: EVENT-DRIVEN WRAPPER
+// VERSION: v3.1.0 - Dashboard wrappé avec événements (migration progressive)
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -13542,6 +13542,19 @@ document.addEventListener('DOMContentLoaded', () => {
       logger.debug('🔍 dashboard.loadProductionData non disponible (initialisation en cours)');
     }
   }, 1500); // 1.5 secondes après l'initialisation
+});
+
+// 🚀 PHASE 2 v3.1.0: Wrapper Event-Driven (Migration Progressive)
+// Appliquer le wrapper pour intercepter les méthodes critiques
+import('./modules/dashboard/index.js').then(({ initDashboardModule }) => {
+  initDashboardModule(dashboard).then(({ dashboard: wrappedDashboard, api }) => {
+    logger.info('✅ [v3.1.0] Dashboard wrapper event-driven activé');
+    logger.debug('[v3.1.0] API dashboard disponible:', api);
+  }).catch(error => {
+    logger.error('❌ [v3.1.0] Erreur init dashboard module:', error);
+  });
+}).catch(error => {
+  logger.error('❌ [v3.1.0] Erreur import dashboard module:', error);
 });
 
 // Exposer globalement pour les événements onclick et les modules ES6

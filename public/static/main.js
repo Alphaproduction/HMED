@@ -19,41 +19,49 @@ import { initProductionChart, productionChartAPI } from './modules/production-ch
 // ✅ CONSERVÉ v2.6.7: Chat IA Cosmétique (pour cerveau IA) et Rapport AIC
 import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
 import { initAICReport, aicReportAPI } from './modules/aic-report.js';
+import { eventBus } from './core/event-bus.js';
+import { EVENTS } from './core/event-registry.js';
+import { appContext } from './core/app-context.js';
 
-logger.info('🚀 [Main Module v1.4.44] Initialisation de l\'application modulaire...');
-logger.info('✅ [v1.4.44] multi-downtime.js MODULE SUPPRIMÉ - Utilise standalone uniquement');
+logger.info('🚀 [Main Module v3.1.0] Initialisation de l\'application modulaire event-driven...');
+logger.info('✅ [v3.1.0] Migration vers architecture event-driven en cours');
 
 // ==================================================================
-// PHASE 1: Attendre que le code legacy soit chargé
+// PHASE 1: Attendre que le dashboard soit initialisé (VIA ÉVÉNEMENTS)
 // ==================================================================
-function waitForLegacyApp() {
-  return new Promise((resolve) => {
-    const checkInterval = setInterval(() => {
-      if (window.dashboard && window.ProductionDashboard) {
-        clearInterval(checkInterval);
-        resolve();
-      }
-    }, 100); // Check toutes les 100ms
+async function waitForDashboard() {
+  logger.debug('⏳ [Main Module] Attente du dashboard via événements...');
+  
+  try {
+    // Attendre l'événement DASHBOARD.INIT avec timeout de 10s
+    await eventBus.waitFor(EVENTS.DASHBOARD.INIT, 10000);
+    logger.info('✅ [Main Module] Dashboard initialisé (via événement)');
+    return true;
+  } catch (error) {
+    // Fallback: vérifier window.dashboard
+    if (window.dashboard) {
+      logger.warn('⚠️ [Main Module] Dashboard détecté via window (legacy mode)');
+      return true;
+    }
     
-    // Timeout de sécurité
-    setTimeout(() => {
-      clearInterval(checkInterval);
-      if (!window.dashboard) {
-        logger.warn('⚠️ [Main Module] Dashboard legacy non trouvé, initialisation autonome');
-      }
-      resolve();
-    }, 5000);
-  });
+    logger.error('❌ [Main Module] Timeout: Dashboard non initialisé');
+    return false;
+  }
 }
 
 // ==================================================================
-// PHASE 2: Appliquer les patches modulaires
+// PHASE 2: Appliquer les patches modulaires (MODE EVENT-DRIVEN)
 // ==================================================================
 async function initializeModules() {
-  logger.debug('⏳ [Main Module] Attente du dashboard legacy...');
-  await waitForLegacyApp();
+  logger.debug('⏳ [Main Module] Attente du dashboard...');
+  const dashboardReady = await waitForDashboard();
   
-  logger.info('✅ [Main Module] Dashboard legacy détecté');
+  if (!dashboardReady) {
+    logger.error('❌ [Main Module] Impossible d\'initialiser sans dashboard');
+    return;
+  }
+  
+  logger.info('✅ [Main Module] Dashboard prêt, initialisation des modules...');
   
   // Appliquer les correctifs modulaires
   const kpiPatch = applyKpiPatches(window.dashboard);
@@ -80,16 +88,16 @@ async function initializeModules() {
   initCosmeticChat();
   initAICReport();
   
-  logger.info('📦 [Main Module] Modules chargés:', {
+  logger.info('📦 [Main Module v3.1.0] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
     realtimeSync: true,
     autoCopy: true,
     productionChart: 'loading...',
-    // multiDowntime: true, // ❌ SUPPRIMÉ - Chargé via standalone
-    // aiSolutions: true, // ❌ SUPPRIMÉ v2.6.7
-    cosmeticChat: true, // ✅ CONSERVÉ v2.6.7 (nécessaire pour cerveau IA)
-    aicReport: true
+    cosmeticChat: true,
+    aicReport: true,
+    eventDriven: true, // ✅ NOUVEAU v3.1.0
+    appContext: !!window.appContext // ✅ NOUVEAU v3.1.0
   });
   
   // ==================================================================
@@ -163,26 +171,39 @@ utils.onDOMReady(() => {
 // ==================================================================
 window.appModules = {
   reload: () => window.location.reload(),
-  version: () => logger.debug('Version: 1.4.2 - Modules ES6'),
+  version: () => logger.debug('Version: 3.1.0 - Event-Driven Architecture'),
   status: () => {
     logger.debug('📊 État des modules:');
     logger.error('- Dashboard:', window.dashboard ? '✅' : '❌');
+    logger.error('- AppContext:', window.appContext ? '✅' : '❌');
+    logger.error('- EventBus:', window.eventBus ? '✅' : '❌');
+    logger.error('- EventBus Listeners:', window.eventBus?.listenerCount());
     logger.error('- Modules API:', window.modules ? '✅' : '❌');
     logger.error('- KPI Patches:', window.modules?.kpi ? '✅' : '❌');
     logger.error('- Empty Fields:', window.modules?.emptyFields ? '✅' : '❌');
     logger.error('- Realtime Sync:', window.modules?.realtimeSync ? '✅' : '❌');
-    logger.error('- Sync V2 Global:', window.syncV2 ? '✅' : '❌');
     logger.error('- Auto-Copy:', window.modules?.autoCopy ? '✅' : '❌');
-    logger.error('- Auto-Copy Global:', window.forceAutoCopieSolution ? '✅' : '❌');
     logger.error('- Production Chart:', window.modules?.productionChart ? '✅' : '❌');
-    logger.error('- Production Chart Instance:', window.productionChart ? '✅' : '❌');
-    logger.error('- Multi Downtime (Module):', '❌ SUPPRIMÉ');
     logger.error('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
-    logger.error('- AI Solutions:', '❌ SUPPRIMÉ v2.6.7');
     logger.error('- AIC Report:', window.modules?.aicReport ? '✅' : '❌');
-    logger.error('- AIC Report Global:', window.generateAICReport ? '✅' : '❌');
-    logger.error('- Cosmetic Chat:', '❌ SUPPRIMÉ v2.6.7');
+    logger.error('- Dashboard API:', window.appContext?.getAPI('dashboard') ? '✅' : '❌');
+  },
+  
+  // ✅ NOUVEAU v3.1.0: Helpers event-driven
+  events: {
+    list: () => window.listAllEvents(),
+    history: (limit = 20) => window.eventBus?.getHistory(limit),
+    stats: () => window.eventBus?.getStats(),
+    debug: (enabled = true) => window.eventBus?.setDebug(enabled)
+  },
+  
+  context: {
+    stats: () => window.appContext?.getStats(),
+    state: () => window.appContext?.getState(),
+    api: (moduleName) => window.appContext?.getAPI(moduleName)
   }
 };
 
 logger.debug('💡 Console API disponible: window.appModules.status()');
+logger.debug('🎯 Event-Driven API: window.appModules.events.list()');
+logger.debug('📊 Context API: window.appModules.context.stats()');

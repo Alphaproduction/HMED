@@ -2,8 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-3.0.6-blue)
-![Refactoring](https://img.shields.io/badge/Refactoring-Phase_1_Complete-success)
+![Version](https://img.shields.io/badge/version-3.1.0-blue)
+![Refactoring](https://img.shields.io/badge/Refactoring-Phase_2_Complete-success)
+![Architecture](https://img.shields.io/badge/Architecture-Event--Driven-blueviolet)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
