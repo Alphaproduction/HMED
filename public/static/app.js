@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-30 - FIX AFFICHAGE TABLEAU CHANGEMENT ÉQUIPE
-// VERSION: v3.0.5 - Force reconstruction tableau si équipes différentes
+// MISE À JOUR: 2025-10-30 - REFACTORING PHASE 1: ÉLIMINATION DUPLICATION
+// VERSION: v3.0.6 - Suppression app-v2-overtime.js (505KB économisés)
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)

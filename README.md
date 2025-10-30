@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-3.0.5-blue)
+![Version](https://img.shields.io/badge/version-3.0.6-blue)
+![Refactoring](https://img.shields.io/badge/Refactoring-Phase_1_Complete-success)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -42,7 +43,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v3.0.5 :** https://efca4e80.ch09.pages.dev ⚡ **VERSION 3.0.5 - FIX AFFICHAGE TABLEAU CHANGEMENT ÉQUIPE EN TEMPS RÉEL**  
+**🆕 Déploiement v3.0.6 :** https://8c9ea883.ch09.pages.dev ⚡ **VERSION 3.0.6 - REFACTORING PHASE 1: ÉLIMINATION DUPLICATION (-50% CODE)**  
+**Déploiement v3.0.5 :** https://efca4e80.ch09.pages.dev ⚡ **VERSION 3.0.5 - FIX AFFICHAGE TABLEAU CHANGEMENT ÉQUIPE EN TEMPS RÉEL**  
 **Déploiement v3.0.4 :** https://bd4f8365.ch09.pages.dev ⚡ **VERSION 3.0.4 - FIX RECHARGEMENT DONNÉES ÉQUIPE AU DÉMARRAGE**  
 **Déploiement v3.0.3 :** https://ab987f0d.ch09.pages.dev ⚡ **VERSION 3.0.3 - FIX SÉLECTEUR ÉQUIPE PERSISTANT (localStorage)**  
 **Déploiement v3.0.2 :** https://3a8eca3c.ch09.pages.dev ⚡ **VERSION 3.0.2 - FIX SYNTAXE teamNumber + DOMContentLoaded**  
