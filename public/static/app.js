@@ -2450,8 +2450,11 @@ class ProductionDashboard {
       </td>
       <td class="text-center">
         <div class="flex items-center justify-center gap-2">
-          <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
-                  class="save-btn" title="Sauvegarder">
+          <button class="save-btn" 
+                  data-save-id="${data.id || ''}" 
+                  data-save-hour="${data.hour}" 
+                  data-save-team="${data.team_number}"
+                  title="Sauvegarder">
             <i class="fas fa-save"></i>
           </button>
           <span class="ai-brain-container" data-hour="${data.hour}" data-team="${data.team_number}"></span>
@@ -2571,8 +2574,11 @@ class ProductionDashboard {
       </td>
       <td>
         <div class="flex items-center justify-center gap-2">
-          <button onclick="dashboard.saveRowData('${data.id || ''}', '${data.hour}', ${data.team_number})" 
-                  class="save-btn" title="Sauvegarder">
+          <button class="save-btn" 
+                  data-save-id="${data.id || ''}" 
+                  data-save-hour="${data.hour}" 
+                  data-save-team="${data.team_number}"
+                  title="Sauvegarder">
             <i class="fas fa-save"></i>
           </button>
           <span class="ai-brain-container" data-hour="${data.hour}" data-team="${data.team_number}"></span>
@@ -5106,6 +5112,17 @@ class ProductionDashboard {
     
     // ℹ️ NOTE: L'auto-copie Qté Produite → Qté Conforme + calculs sont gérés par setupEventDelegation()
     // via délégation d'événements au niveau du document (ligne ~570)
+    
+    // 🔧 v2.8.2: Event listener pour le bouton Save (remplace onclick inline)
+    const saveBtn = row.querySelector('.save-btn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', () => {
+        const id = saveBtn.dataset.saveId;
+        const hour = saveBtn.dataset.saveHour;
+        const team = parseInt(saveBtn.dataset.saveTeam, 10);
+        this.saveRowData(id, hour, team);
+      });
+    }
     
     inputs.forEach(input => {
       // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS (pour les autres champs comme commentaires)
