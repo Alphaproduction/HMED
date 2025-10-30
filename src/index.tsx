@@ -2457,40 +2457,40 @@ app.get('/test-gauges', (c) => {
         
         <!-- Contrôles de test -->
         <div class="controls">
-          <button onclick="testGauge('trs', 0)" style="background: #3b82f6; color: white;">
+          <button id="testTrs0" data-type="trs" data-value="0" style="background: #3b82f6; color: white;">
             TRS → 0%
           </button>
-          <button onclick="testGauge('trs', 25)" style="background: #8b5cf6; color: white;">
+          <button id="testTrs25" data-type="trs" data-value="25" style="background: #8b5cf6; color: white;">
             TRS → 25%
           </button>
-          <button onclick="testGauge('trs', 50)" style="background: #ec4899; color: white;">
+          <button id="testTrs50" data-type="trs" data-value="50" style="background: #ec4899; color: white;">
             TRS → 50%
           </button>
-          <button onclick="testGauge('trs', 75)" style="background: #f59e0b; color: white;">
+          <button id="testTrs75" data-type="trs" data-value="75" style="background: #f59e0b; color: white;">
             TRS → 75%
           </button>
-          <button onclick="testGauge('trs', 95)" style="background: #10b981; color: white;">
+          <button id="testTrs95" data-type="trs" data-value="95" style="background: #10b981; color: white;">
             TRS → 95%
           </button>
           
-          <button onclick="testGauge('trg', 0)" style="background: #0ea5e9; color: white;">
+          <button id="testTrg0" data-type="trg" data-value="0" style="background: #0ea5e9; color: white;">
             TRG → 0%
           </button>
-          <button onclick="testGauge('trg', 30)" style="background: #06b6d4; color: white;">
+          <button id="testTrg30" data-type="trg" data-value="30" style="background: #06b6d4; color: white;">
             TRG → 30%
           </button>
-          <button onclick="testGauge('trg', 60)" style="background: #14b8a6; color: white;">
+          <button id="testTrg60" data-type="trg" data-value="60" style="background: #14b8a6; color: white;">
             TRG → 60%
           </button>
-          <button onclick="testGauge('trg', 90)" style="background: #22c55e; color: white;">
+          <button id="testTrg90" data-type="trg" data-value="90" style="background: #22c55e; color: white;">
             TRG → 90%
           </button>
           
-          <button onclick="testRandom()" style="background: #dc2626; color: white;">
+          <button id="testRandom" style="background: #dc2626; color: white;">
             🎲 Valeurs Aléatoires
           </button>
           
-          <button onclick="clearLogs()" style="background: #6b7280; color: white;">
+          <button id="clearLogs" style="background: #6b7280; color: white;">
             🗑️ Vider Console
           </button>
         </div>
@@ -2689,6 +2689,34 @@ app.get('/test-gauges', (c) => {
           addLog(\`TRS Needle: \${!!trsNeedle}\`, trsNeedle ? 'success' : 'error');
           addLog(\`TRG Progress: \${!!trgProgress}\`, trgProgress ? 'success' : 'error');
           addLog(\`TRG Needle: \${!!trgNeedle}\`, trgNeedle ? 'success' : 'error');
+          
+          // 🔧 v2.8.1: Event listeners pour les boutons de test (sans onclick inline)
+          addLog('🔧 Initialisation des event listeners pour boutons de test...', 'info');
+          
+          // Boutons avec data attributes (TRS et TRG)
+          document.querySelectorAll('button[data-type][data-value]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const type = btn.dataset.type;
+              const value = parseInt(btn.dataset.value, 10);
+              testGauge(type, value);
+            });
+          });
+          
+          // Bouton Random
+          const randomBtn = document.getElementById('testRandom');
+          if (randomBtn) {
+            randomBtn.addEventListener('click', testRandom);
+            addLog('✅ Event listener ajouté: testRandom', 'success');
+          }
+          
+          // Bouton Clear
+          const clearBtn = document.getElementById('clearLogs');
+          if (clearBtn) {
+            clearBtn.addEventListener('click', clearLogs);
+            addLog('✅ Event listener ajouté: clearLogs', 'success');
+          }
+          
+          addLog(\`✅ \${document.querySelectorAll('button[data-type][data-value]').length} boutons de test configurés\`, 'success');
           
           // Test initial
           setTimeout(() => {
