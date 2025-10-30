@@ -1328,14 +1328,14 @@ app.get('/', (c) => {
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
-        {/* 🔍 v2.9.2: LOGGER SYSTEM - SANS defer pour chargement synchrone immédiat */}
+        {/* 🔍 v2.9.4: CHARGEMENT SYNCHRONE STRICT - AUCUN defer pour garantir l'ordre */}
         <script src={`/static/logger.js?${cacheBuster}`}></script>
         
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* Système d'authentification */}
-        <script defer src={`/static/auth-check.js?${cacheBuster}`}></script>
-        {/* CRITIQUE: defer + ordre garantit logger → multi-downtime → app.js */}
-        <script defer src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
+        <script src={`/static/auth-check.js?${cacheBuster}`}></script>
+        {/* CRITIQUE: SANS defer pour exécution IMMÉDIATE après logger */}
+        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
         {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
         {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
