@@ -4,8 +4,8 @@
  * Permet de justifier un arrêt avec PLUSIEURS causes
  * et d'attribuer une durée spécifique à chaque cause
  * 
- * VERSION: v2.8.9 - Fix Logger Global Scope
- * TIMESTAMP: 1761836400
+ * VERSION: v2.8.10 - Script Loading Order Fix (defer)
+ * TIMESTAMP: 1761837200
  */
 
 (function() {
@@ -19,7 +19,7 @@
     return;
   }
 
-  logger.info('🔧 [MULTI-DOWNTIME v2.8.9] Début du chargement du module...');
+  logger.info('🔧 [MULTI-DOWNTIME v2.8.10] Début du chargement du module...');
   logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
   // État global pour les justifications multiples

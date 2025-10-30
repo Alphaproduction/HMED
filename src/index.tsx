@@ -1328,14 +1328,14 @@ app.get('/', (c) => {
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
-        {/* 🔍 v2.8.0: LOGGER SYSTEM - Système de logging structuré (DOIT être chargé EN PREMIER) */}
-        <script src={`/static/logger.js?${cacheBuster}`}></script>
+        {/* 🔍 v2.8.10: LOGGER SYSTEM - defer garantit l'ordre d'exécution */}
+        <script defer src={`/static/logger.js?${cacheBuster}`}></script>
         
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* Système d'authentification */}
-        <script src={`/static/auth-check.js?${cacheBuster}`}></script>
-        {/* CRITIQUE: Charger multi-downtime AVANT app.js pour que window.MultiDowntimeJustification existe */}
-        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
+        <script defer src={`/static/auth-check.js?${cacheBuster}`}></script>
+        {/* CRITIQUE: defer + ordre garantit logger → multi-downtime → app.js */}
+        <script defer src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
         {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
         {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>

@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
 // MISE À JOUR: 2025-10-28 - FIX CRITIQUE JUSTIFICATIONS RÉSIDUELLES
-// VERSION: v2.6.34 - Nettoyage Map justifications avant rechargement DB
+// VERSION: v2.9.0 - Nettoyage Map justifications avant rechargement DB
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -2816,15 +2816,22 @@ class ProductionDashboard {
   openDowntimeJustification(downtime, severity, hour, team) {
     this.currentDowntimeData = { downtime, severity, hour, team };
     
-    // Vérifier que le système multi-justifications est chargé
-    if (!window.multiDowntimeJustifications || typeof window.multiDowntimeJustifications.open !== 'function') {
-      logger.warn('⚠️ Système multi-justifications non chargé, fonctionnalité indisponible');
-      alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
-      return;
-    }
+    // 🔧 v2.9.0: ATTENTE ASYNCHRONE du système multi-justifications (fix race condition ES6 modules)
+    const attemptOpen = (retries = 0) => {
+      if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
+        logger.info('✅ Ouverture système justifications multiples:', { downtime, severity, hour, team });
+        window.multiDowntimeJustifications.open(downtime, severity, hour, team);
+      } else if (retries < 20) {
+        // Réessayer toutes les 50ms pendant 1 seconde max
+        logger.debug(`⏳ [Tentative ${retries + 1}/20] Attente du système multi-justifications...`);
+        setTimeout(() => attemptOpen(retries + 1), 50);
+      } else {
+        logger.error('❌ Système multi-justifications non chargé après 1 seconde d\'attente');
+        alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
+      }
+    };
     
-    logger.info('✅ Ouverture système justifications multiples:', { downtime, severity, hour, team });
-    window.multiDowntimeJustifications.open(downtime, severity, hour, team);
+    attemptOpen();
   }
 
   // 🏭 Ouverture du modal de justification depuis une alerte
