@@ -1889,10 +1889,18 @@ app.post('/api/downtime-justifications', async (c) => {
   try {
     const data = await c.req.json();
     
-    // Valider les données reçues
-    if (!data.date || !data.hour || !data.team || !Array.isArray(data.justifications)) {
-      console.error('❌ [POST /api/downtime-justifications] Données invalides reçues', data);
-      return c.json({ success: false, error: 'Invalid data payload' }, 400);
+    // 🔧 v3.3.1 FIX: Validation plus flexible
+    // Accepter les anciens appels qui n'envoient pas justifications array
+    if (!data.date || !data.hour || !data.team) {
+      console.error('❌ [POST /api/downtime-justifications] Données invalides: manque date/hour/team', data);
+      return c.json({ success: false, error: 'Missing required fields: date, hour, team' }, 400);
+    }
+
+    // Si pas de justifications array, on accepte quand même mais on log un warning
+    if (!Array.isArray(data.justifications)) {
+      console.warn('⚠️ [POST /api/downtime-justifications] Format ancien détecté (pas de justifications array)', data);
+      // Retourner succès vide au lieu d'erreur pour ne pas bloquer l'ancien code
+      return c.json({ success: true, inserted: 0, message: 'No justifications provided' }, 200);
     }
 
     const { date, hour, team, justifications } = data;
