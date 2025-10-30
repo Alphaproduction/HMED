@@ -42,7 +42,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v2.9.3 :** https://568e10d0.ch09.pages.dev ⚡ **VERSION 2.9.3 - FIX DÉFINITIF Race Condition (Active Retry in multi-downtime)**  
+**🆕 Déploiement v2.9.4 :** https://38cbae3d.ch09.pages.dev ⚡ **VERSION 2.9.4 - CHARGEMENT SYNCHRONE STRICT (Tous scripts sans defer)**  
+**Déploiement v2.9.3 :** https://568e10d0.ch09.pages.dev ⚡ **VERSION 2.9.3 - FIX DÉFINITIF Race Condition (Active Retry in multi-downtime)**  
 **Déploiement v2.9.2 :** https://ef71819e.ch09.pages.dev ⚡ **VERSION 2.9.2 - FIX CRITIQUE Logger Loading Order (Synchronous Load)**  
 **Déploiement v2.9.0 :** https://a4e041b1.ch09.pages.dev ⚡ **VERSION 2.9.0 - FIX CRITIQUE Race Condition ES6 Modules (Retry Logic)**  
 **Déploiement v2.8.10 :** https://bc9c2c79.ch09.pages.dev ⚡ **VERSION 2.8.10 - FIX CRITIQUE Script Loading Race Condition (defer)**  

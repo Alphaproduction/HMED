@@ -2813,25 +2813,17 @@ class ProductionDashboard {
   
   // 🏭 NOUVEAU: Ouverture du modal de justification d'arrêt
   // 🎯 SYSTÈME UNIFIÉ: Ouverture justification d'arrêt (MULTI-CAUSES UNIQUEMENT)
+  // 🔧 v3.0.0: Simplifié - Le système garantit que multiDowntimeJustifications existe via DOMContentLoaded
   openDowntimeJustification(downtime, severity, hour, team) {
     this.currentDowntimeData = { downtime, severity, hour, team };
     
-    // 🔧 v2.9.0: ATTENTE ASYNCHRONE du système multi-justifications (fix race condition ES6 modules)
-    const attemptOpen = (retries = 0) => {
-      if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
-        logger.info('✅ Ouverture système justifications multiples:', { downtime, severity, hour, team });
-        window.multiDowntimeJustifications.open(downtime, severity, hour, team);
-      } else if (retries < 20) {
-        // Réessayer toutes les 50ms pendant 1 seconde max
-        logger.debug(`⏳ [Tentative ${retries + 1}/20] Attente du système multi-justifications...`);
-        setTimeout(() => attemptOpen(retries + 1), 50);
-      } else {
-        logger.error('❌ Système multi-justifications non chargé après 1 seconde d\'attente');
-        alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
-      }
-    };
-    
-    attemptOpen();
+    if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
+      logger.info('✅ Ouverture système justifications multiples v3.0.0:', { downtime, severity, hour, team });
+      window.multiDowntimeJustifications.open(downtime, severity, hour, team);
+    } else {
+      logger.error('❌ Système multi-justifications v3.0.0 non disponible');
+      alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
+    }
   }
 
   // 🏭 Ouverture du modal de justification depuis une alerte
