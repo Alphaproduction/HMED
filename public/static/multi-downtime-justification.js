@@ -4,23 +4,25 @@
  * Permet de justifier un arrêt avec PLUSIEURS causes
  * et d'attribuer une durée spécifique à chaque cause
  * 
- * VERSION: v2.8.10 - Script Loading Order Fix (defer)
- * TIMESTAMP: 1761837200
+ * VERSION: v2.9.3 - Script Loading Order Fix (defer)
+ * TIMESTAMP: 1761837500
  */
 
 (function() {
   'use strict';
 
-  // 🔧 v2.8.9: CRITIQUE - Référence locale au logger global
-  const logger = window.logger;
-  
-  if (!logger) {
-    console.error('❌ [MULTI-DOWNTIME] Logger non disponible! Le système de justification ne peut pas s\'initialiser.');
-    return;
-  }
+  // 🔧 v2.9.3: ATTENTE ACTIVE du logger (fix race condition définitif)
+  const initMultiDowntime = () => {
+    const logger = window.logger;
+    
+    if (!logger) {
+      console.warn('⏳ [MULTI-DOWNTIME] Logger pas encore disponible, réessai dans 10ms...');
+      setTimeout(initMultiDowntime, 10);
+      return;
+    }
 
-  logger.info('🔧 [MULTI-DOWNTIME v2.8.10] Début du chargement du module...');
-  logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
+    logger.info('🔧 [MULTI-DOWNTIME v2.9.3] Début du chargement du module...');
+    logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
 
   // État global pour les justifications multiples
   window.multiDowntimeJustifications = {
@@ -1017,5 +1019,10 @@
   
   logger.info('✅ [MULTI-DOWNTIME] Module justifications multiples chargé et initialisé');
   logger.info('✅ [MULTI-DOWNTIME] window.multiDowntimeJustifications.open disponible:', typeof window.multiDowntimeJustifications.open);
+  
+  }; // Fin de initMultiDowntime
+  
+  // 🚀 v2.9.3: Lancer l'initialisation (avec retry automatique si logger pas prêt)
+  initMultiDowntime();
 
 })();
