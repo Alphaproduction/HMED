@@ -9,6 +9,18 @@
     
     logger.debug('🔐 [Auth Check] Vérification de l\'authentification...');
     
+    // 🔧 v3.3.1 DEV MODE: Bypass auth si URL contient ?dev=true
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('dev') === 'true') {
+        logger.warn('🚧 [DEV MODE] Authentification bypassée (dev=true)');
+        // Créer une session dev auto
+        sessionStorage.setItem('authenticated', 'true');
+        sessionStorage.setItem('username', 'DEV_USER');
+        sessionStorage.setItem('role', 'admin');
+        logger.info('✅ [DEV MODE] Session dev créée automatiquement');
+        return;
+    }
+    
     // Vérifier si on est sur la page de login
     if (window.location.pathname === '/static/login.html' || window.location.pathname === '/login') {
         logger.info('✅ [Auth Check] Page de login - Pas de vérification nécessaire');
