@@ -2765,7 +2765,7 @@ app.get('/api/production/history/days', async (c) => {
       LEFT JOIN downtime_justifications j ON p.production_date = j.production_date 
         AND p.hour = j.hour 
         AND p.team_number = j.team_number
-      WHERE p.quantity_produced IS NOT NULL
+      WHERE p.production_date IS NOT NULL
       GROUP BY p.production_date
       ORDER BY p.production_date DESC
       LIMIT 365
