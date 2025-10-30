@@ -5,6 +5,11 @@
  * ⚠️ MIGRATION PROGRESSIVE:
  * Ce fichier coexiste avec app.js (legacy) pour une transition en douceur.
  * Les modules sont chargés en complément du code existant.
+ * 
+ * CHANGELOG v3.2.0:
+ * - ✅ Migration AIC Report vers architecture événementielle
+ * - ❌ Suppression de l'import direct de aic-report.js (maintenant dans dashboard module)
+ * - 🎯 AIC Report chargé automatiquement via dashboard/index.js
  */
 
 import { applyKpiPatches, kpiAPI } from './modules/kpi-patches.js';
@@ -16,15 +21,16 @@ import { initProductionChart, productionChartAPI } from './modules/production-ch
 // ❌ SUPPRIMÉ: import { initMultiDowntime, multiDowntimeAPI } from './modules/multi-downtime.js';
 // ✅ Le système multi-justification est chargé via multi-downtime-justification.js (standalone)
 // ❌ SUPPRIMÉ v2.6.7: AI Solutions automatiques (ai-solutions-database.js)
-// ✅ CONSERVÉ v2.6.7: Chat IA Cosmétique (pour cerveau IA) et Rapport AIC
+// ✅ CONSERVÉ v2.6.7: Chat IA Cosmétique (pour cerveau IA)
 import { initCosmeticChat, cosmeticChatAPI } from './modules/cosmetic-ai-chat.js';
-import { initAICReport, aicReportAPI } from './modules/aic-report.js';
+// ❌ SUPPRIMÉ v3.2.0: import { initAICReport, aicReportAPI } from './modules/aic-report.js';
+// ✅ AIC Report est maintenant chargé automatiquement via modules/dashboard/index.js
 import { eventBus } from './core/event-bus.js';
 import { EVENTS } from './core/event-registry.js';
 import { appContext } from './core/app-context.js';
 
-logger.info('🚀 [Main Module v3.1.0] Initialisation de l\'application modulaire event-driven...');
-logger.info('✅ [v3.1.0] Migration vers architecture event-driven en cours');
+logger.info('🚀 [Main Module v3.2.0] Initialisation de l\'application modulaire event-driven...');
+logger.info('✅ [v3.2.0] Migration AIC Report vers architecture événementielle complète');
 
 // ==================================================================
 // PHASE 1: Attendre que le dashboard soit initialisé (VIA ÉVÉNEMENTS)
@@ -84,20 +90,21 @@ async function initializeModules() {
   // ✅ window.multiDowntimeJustifications est disponible globalement
   
   // ❌ SUPPRIMÉ v2.6.7: AI Solutions automatiques
-  // ✅ CONSERVÉ v2.6.7: Chat IA Cosmétique (nécessaire pour cerveau IA) et Rapport AIC
+  // ✅ CONSERVÉ v2.6.7: Chat IA Cosmétique (nécessaire pour cerveau IA)
   initCosmeticChat();
-  initAICReport();
+  // ❌ SUPPRIMÉ v3.2.0: initAICReport() - Maintenant chargé automatiquement via dashboard module
+  // ✅ AIC Report disponible via window.appContext.getAPI('dashboard').aicReport
   
-  logger.info('📦 [Main Module v3.1.0] Modules chargés:', {
+  logger.info('📦 [Main Module v3.2.0] Modules chargés:', {
     kpiPatch,
     emptyFieldsPatch,
     realtimeSync: true,
     autoCopy: true,
     productionChart: 'loading...',
     cosmeticChat: true,
-    aicReport: true,
-    eventDriven: true, // ✅ NOUVEAU v3.1.0
-    appContext: !!window.appContext // ✅ NOUVEAU v3.1.0
+    aicReport: 'event-driven', // ✅ NOUVEAU v3.2.0: chargé via dashboard module
+    eventDriven: true, // ✅ v3.1.0
+    appContext: !!window.appContext // ✅ v3.1.0
   });
   
   // ==================================================================
@@ -112,9 +119,9 @@ async function initializeModules() {
     // multiDowntime: multiDowntimeAPI, // ❌ SUPPRIMÉ - Utiliser window.multiDowntimeJustifications directement
     // aiSolutions: aiSolutionsAPI, // ❌ SUPPRIMÉ v2.6.7
     cosmeticChat: cosmeticChatAPI, // ✅ CONSERVÉ v2.6.7 (nécessaire pour cerveau IA)
-    aicReport: aicReportAPI,
+    // aicReport: aicReportAPI, // ❌ SUPPRIMÉ v3.2.0 - Disponible via window.aicReportAPI ou dashboard API
     utils: utils,
-    version: '1.7.0'
+    version: '3.2.0'
   };
   
   logger.info('✅ [Main Module] API modulaire exposée: window.modules');
@@ -171,7 +178,7 @@ utils.onDOMReady(() => {
 // ==================================================================
 window.appModules = {
   reload: () => window.location.reload(),
-  version: () => logger.debug('Version: 3.1.0 - Event-Driven Architecture'),
+  version: () => logger.debug('Version: 3.2.0 - Event-Driven Architecture (AIC Report migré)'),
   status: () => {
     logger.debug('📊 État des modules:');
     logger.error('- Dashboard:', window.dashboard ? '✅' : '❌');
@@ -185,7 +192,7 @@ window.appModules = {
     logger.error('- Auto-Copy:', window.modules?.autoCopy ? '✅' : '❌');
     logger.error('- Production Chart:', window.modules?.productionChart ? '✅' : '❌');
     logger.error('- Multi Downtime Global:', window.multiDowntimeJustifications ? '✅' : '❌');
-    logger.error('- AIC Report:', window.modules?.aicReport ? '✅' : '❌');
+    logger.error('- AIC Report (Event-Driven):', window.aicReportAPI ? '✅' : '❌');
     logger.error('- Dashboard API:', window.appContext?.getAPI('dashboard') ? '✅' : '❌');
   },
   
