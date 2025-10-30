@@ -1596,6 +1596,10 @@ class ProductionDashboard {
     }
     
     if (teamFilter) {
+      // 🔧 v2.8.7: Initialiser le sélecteur avec la valeur actuelle
+      teamFilter.value = this.currentTeam;
+      logger.debug(`✅ [teamFilter] Initialisé avec équipe: ${this.currentTeam}`);
+      
       teamFilter.addEventListener('change', async (e) => {
         logger.info('🔄 [teamFilter] Filtre équipe modifié, forçage de la sauvegarde avant rechargement...');
         
@@ -3867,12 +3871,15 @@ class ProductionDashboard {
       // Le bug était que le code ignorait le paramètre et allait chercher dans la Map vide
       
       // 🚨 v2.3.13: FIX - Utiliser les bons noms de propriétés (equipmentName, cause)
+      // 🔧 v2.8.7: Meilleure extraction des données de justification
       // Préparer les données pour l'API (format compatible avec justifications multiples)
       const justifications = [{
+        equipment: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
         category: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
+        cause: justification.cause || justification.reason || 'Non spécifié',
         reason: justification.cause || justification.reason || 'Non spécifié',
-        duration: justification.downtime || 0,
-        priority: justification.urgencyLevel || 'medium',
+        duration: justification.downtime || justification.duration || 0,
+        priority: justification.urgencyLevel || justification.priority || 'medium',
         status: 'justified'
       }];
       

@@ -775,16 +775,20 @@ logger.info('🔧 [MULTI-DOWNTIME v2.3.22] Début du chargement du module...');
       logger.info('💾 [v2.3.20] Sauvegarde INCONDITIONNELLE des détails justification...');
       if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
         try {
-          // Pour chaque justification du formulaire multi-downtime
+          // 🔧 v2.8.7: Pour chaque justification du formulaire multi-downtime
           for (const justif of this.justifications) {
             const justificationData = {
               hour: this.currentDowntimeData.hour,
               team: this.currentDowntimeData.team,
               downtime: justif.duration || this.currentDowntimeData.downtime,
+              duration: justif.duration || this.currentDowntimeData.downtime,  // ✅ v2.8.7: Ajouter duration
               equipmentName: justif.equipment,
               equipmentKey: justif.equipment,
+              category: justif.equipment,  // ✅ v2.8.7: Ajouter category
               cause: justif.cause,
-              urgencyLevel: this.currentDowntimeData.severity || 'medium'
+              reason: justif.cause,  // ✅ v2.8.7: Ajouter reason
+              urgencyLevel: this.currentDowntimeData.severity || 'medium',
+              priority: this.currentDowntimeData.severity || 'medium'  // ✅ v2.8.7: Ajouter priority
             };
             
             await window.dashboard.saveJustificationToDatabase(justificationData);
