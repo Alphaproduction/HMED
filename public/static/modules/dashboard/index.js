@@ -9,7 +9,7 @@
  * - Initialisation automatique après wrapping du dashboard
  */
 
-import { logger } from '../../shared/logger.js';
+import { logger } from '../../logger.js';
 
 export { wrapDashboardWithEvents, exposeDashboardAPI } from './dashboard-wrapper.js';
 export { setupDashboardEvents } from './dashboard-events.js';

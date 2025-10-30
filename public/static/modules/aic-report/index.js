@@ -15,7 +15,7 @@
  * const { dashboard, api } = await initAICReportModule(dashboardInstance);
  */
 
-import { logger } from '../../shared/logger.js';
+import { logger } from '../../logger.js';
 import { wrapAICReportMethods, verifyAICReportMethods } from './aic-report-wrapper.js';
 import { setupAICReportEvents } from './aic-report-events.js';
 import { initAICReport } from '../aic-report.js';
