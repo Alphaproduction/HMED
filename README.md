@@ -42,8 +42,9 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v2.8.6 :** https://a5db8e0a.ch09.pages.dev ⚡ **VERSION 2.8.6 - Corrections + Protections Données**  
-**Ancien Déploiement :** https://b4a10531.ch09.pages.dev ⚡ **VERSION 2.7.11c - Animations Intelligentes**
+**🆕 Déploiement v2.8.8.1 :** https://e08db492.ch09.pages.dev ⚡ **VERSION 2.8.8.1 - Token Cloudflare Corrigé**  
+**Déploiement v2.8.8 :** https://9ed8aa43.ch09.pages.dev ⚡ **VERSION 2.8.8 - Fix Clignotement Cellule Après Justification**  
+**Déploiement v2.8.6 :** https://a5db8e0a.ch09.pages.dev ⚡ **VERSION 2.8.6 - Corrections + Protections Données**
 
 ### 📦 Backup Téléchargement
 
@@ -3613,3 +3614,58 @@ Propriétaire - Usage production cosmétique
 
 **Développé avec ❤️ pour l'excellence en production cosmétique** 🧴✨
 pé avec ❤️ pour l'excellence en production cosmétique** 🧴✨
+
+---
+
+## 🔧 v2.8.8.1 - Fix Token Cloudflare (2025-10-30)
+
+### 🐛 Problème Critique Résolu
+
+**Symptôme**: Déploiement échouait avec erreur:
+```
+Cannot convert argument to a ByteString because the character at index 22 
+has a value of 1061 which is greater than 255.
+```
+
+**Cause Racine**: Le token Cloudflare contenait un **caractère cyrillique Х** (U+0425, hex: D0 A5) au lieu d'un **X latin** (U+0058, hex: 58) :
+- ❌ Token avec cyrillique: `YdJeeTo-6UP14GOХyQ1eUp8uRg0VShQAaSl8PJmo`
+- ✅ Token corrigé (latin): `YdJeeTo-6UP14GOXyQ1eUp8uRg0VShQAaSl8PJmo`
+
+**Solution**:
+1. Nettoyage complet de `.bashrc`
+2. Remplacement du Х cyrillique par X latin
+3. Vérification encodage hexadécimal
+4. Déploiement réussi
+
+**Résultat**:
+- ✅ Déploiement Cloudflare Pages: https://e08db492.ch09.pages.dev
+- ✅ Système de justification 100% opérationnel
+- ✅ Tous les tests API passent
+
+### 📊 Validation
+
+```bash
+# Test API Backend
+curl -X POST /api/downtime-justifications
+→ {"success":true,"inserted":1}
+
+# Authentification Cloudflare
+npx wrangler whoami
+→ ✅ m6r28xy6yn@privaterelay.appleid.com
+
+# Déploiement
+npx wrangler pages deploy dist --project-name ch09
+→ ✨ Deployment complete! https://e08db492.ch09.pages.dev
+```
+
+### 🎯 État Final
+
+| Composant | Statut | URL |
+|-----------|--------|-----|
+| Production | ✅ Active | https://ch09.pages.dev |
+| v2.8.8.1 | ✅ Déployé | https://e08db492.ch09.pages.dev |
+| API Backend | ✅ Opérationnel | POST/GET/DELETE justifications |
+| Base D1 | ✅ Connectée | Table downtime_justifications |
+| JavaScript | ✅ Chargé | multi-downtime-justification.js (41 KB) |
+
+---
