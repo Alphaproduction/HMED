@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.8.7-blue)
+![Version](https://img.shields.io/badge/version-2.8.8-blue)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -82,6 +82,42 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (30 Octobre 2025)
+
+#### 🔧 v2.8.8 - FIX CLIGNOTEMENT CELLULE APRÈS JUSTIFICATION
+
+**PROBLÈME RÉSOLU** :
+- **Symptôme** : La cellule d'arrêt continue à clignoter après validation de la justification
+- **Cause** : Le `team` n'était pas normalisé en nombre dans les clés de la Map `justifiedDowntimes`
+- **Impact** : Confusion utilisateur, impression que la justification n'a pas été enregistrée
+
+**CORRECTIONS (3 points)** :
+
+1. **multi-downtime-justification.js (ligne 826)** :
+   - Normalisation : `parseInt(this.currentDowntimeData.team)`
+   - Clé : `${hour}_${teamNumber}` au lieu de `${hour}_${team}`
+   - Ajout log debug pour traçabilité
+
+2. **multi-downtime-justification.js (ligne 858)** :
+   - Normalisation team pour `elementId` de `stopBlinking()`
+   - Ajout fallback manuel si `stopBlinking()` n'existe pas
+   - Force arrêt : `style.opacity = '1'` + `classList.remove('row-blinking-unjustified')`
+
+3. **app.js scanAndBlinkDowntimes (ligne 3340)** :
+   - Normalisation : `parseInt(team)` pour cohérence clés
+   - Log debug pour tracer vérification `isJustified`
+
+**RÉSULTAT** :
+- ✅ Justification → `justifiedDowntimes.set('08h-09h_1', ...)`
+- ✅ Scan → `downtimeKey = '08h-09h_1'` (cohérent)
+- ✅ `isJustified = true` détecté correctement
+- ✅ Clignotement arrêté immédiatement
+
+**DÉPLOIEMENT** :
+- URL : https://9ed8aa43.ch09.pages.dev
+- Build : 199.64 kB
+- Upload : 2.29 secondes
+
+---
 
 #### 🔧 v2.8.7 - CORRECTIONS CRITIQUES : SÉLECTEUR ÉQUIPE + JUSTIFICATIONS
 
