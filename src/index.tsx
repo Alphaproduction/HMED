@@ -1609,7 +1609,7 @@ app.post('/api/production/ensure', async (c) => {
     
     // 🔒 VALIDATION: Paramètres requis
     if (!date || !hour || !team_number) {
-      console.error('❌ Missing required parameters:', { date, hour, team_number })
+      console.warn('⚠️ [/api/production/ensure] Missing required parameters:', { date, hour, team_number })
       return c.json({
         success: false,
         error: 'Invalid Request',
@@ -1634,7 +1634,7 @@ app.post('/api/production/ensure', async (c) => {
     
     return c.json({ success: true })
   } catch (error) {
-    console.error('❌ Error in /api/production/ensure:', error)
+    console.error('❌ [/api/production/ensure] Database error:', error)
     return c.json({
       success: false,
       error: 'Database Error',
