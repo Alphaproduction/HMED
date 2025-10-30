@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-28 - FIX CRITIQUE JUSTIFICATIONS RÉSIDUELLES
-// VERSION: v2.9.0 - Nettoyage Map justifications avant rechargement DB
+// MISE À JOUR: 2025-10-30 - FIX SÉLECTEUR ÉQUIPE PERSISTANT
+// VERSION: v3.0.3 - Sauvegarde/restauration currentTeam localStorage
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -18,7 +18,8 @@ logger.info('📦 [Modules] 5 modules importés : production-calculations, time-
 class ProductionDashboard {
   constructor() {
     this.currentDate = new Date().toISOString().split('T')[0];
-    this.currentTeam = 'all';
+    // 🔧 v3.0.3: Restaurer l'équipe depuis localStorage
+    this.currentTeam = localStorage.getItem('currentTeam') || 'all';
     this.currentFabricationOrder = ''; // 📋 NOUVEAU: Numéro OF
     this.currentBatchNumber = '';      // 🏷️ NOUVEAU: Numéro de lot
     this.chart = null;
@@ -1631,6 +1632,9 @@ class ProductionDashboard {
         
         // ÉTAPE 3: Changer l'équipe et recharger les données (MAINTENANT SÛREMENT)
         this.currentTeam = e.target.value;
+        // 🔧 v3.0.3: Sauvegarder l'équipe dans localStorage
+        localStorage.setItem('currentTeam', this.currentTeam);
+        logger.debug(`💾 [teamFilter] Équipe sauvegardée: ${this.currentTeam}`);
         await this.loadProductionData(); // 🚨 v2.3.9: Ajout await manquant
         
         // 🎯 CORRECTION CRITIQUE: Forcer la mise à jour des KPIs TRS/TRG après le filtrage

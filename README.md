@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.8.8-blue)
+![Version](https://img.shields.io/badge/version-3.0.3-blue)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -42,7 +42,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v3.0.2 :** https://3a8eca3c.ch09.pages.dev ⚡ **VERSION 3.0.2 - FIX SYNTAXE teamNumber + DOMContentLoaded**  
+**🆕 Déploiement v3.0.3 :** https://ab987f0d.ch09.pages.dev ⚡ **VERSION 3.0.3 - FIX SÉLECTEUR ÉQUIPE PERSISTANT (localStorage)**  
+**Déploiement v3.0.2 :** https://3a8eca3c.ch09.pages.dev ⚡ **VERSION 3.0.2 - FIX SYNTAXE teamNumber + DOMContentLoaded**  
 **Déploiement v3.0.1 :** https://8a8842bf.ch09.pages.dev ⚡ **VERSION 3.0.1 FINAL - DOMContentLoaded + 100ms delay + Debug logs**  
 **Déploiement v3.0.0 :** https://1061cb66.ch09.pages.dev ⚡ **VERSION 3.0.0 - RECONSTRUCTION COMPLÈTE DU SYSTÈME (DOMContentLoaded + Code Ultra-Robuste)**  
 **Déploiement v2.9.4 :** https://38cbae3d.ch09.pages.dev ⚡ **VERSION 2.9.4 - CHARGEMENT SYNCHRONE STRICT (Tous scripts sans defer)**  
