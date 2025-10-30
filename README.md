@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-2.7.11d-blue)
+![Version](https://img.shields.io/badge/version-2.8.6-blue)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -42,9 +42,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement Direct :** https://b4a10531.ch09.pages.dev ⚡ **VERSION 2.7.11c - Animations Intelligentes**  
-**Ancien Déploiement :** https://623c7579.ch09.pages.dev ⚡ **VERSION 2.3.6 - Stable**  
-**Sandbox Dev :** https://3000-ihl2g62dl557t2id062yl-18e660f9.sandbox.novita.ai ⚡ **VERSION 2.7.11c - Animations Intelligentes**
+**🆕 Déploiement v2.8.6 :** https://a5db8e0a.ch09.pages.dev ⚡ **VERSION 2.8.6 - Corrections + Protections Données**  
+**Ancien Déploiement :** https://b4a10531.ch09.pages.dev ⚡ **VERSION 2.7.11c - Animations Intelligentes**
 
 ### 📦 Backup Téléchargement
 
@@ -83,6 +82,61 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (30 Octobre 2025)
+
+#### 🎉 v2.8.6 - DÉPLOIEMENT CLOUDFLARE PAGES + PROTECTIONS DONNÉES
+
+**DÉPLOIEMENT RÉUSSI** :
+- ✅ **Production** : https://ch09.pages.dev
+- ✅ **Version actuelle** : https://a5db8e0a.ch09.pages.dev
+- ✅ **Build** : 58 fichiers (6.2 MB)
+- ✅ **Upload** : 22 nouveaux fichiers, 36 réutilisés
+- ✅ **Durée** : 1.96 secondes
+
+**CORRECTIONS CRITIQUES INCLUSES** :
+
+**1. 🐛 Bug SQL Historique (v2.8.5)** :
+- **Problème** : API `/api/production/history/days` cachait les lignes avec `quantity_produced = NULL`
+- **Solution** : Changement filtre `WHERE p.quantity_produced IS NOT NULL` → `WHERE p.production_date IS NOT NULL`
+- **Impact** : Visibilité +400% (1/5 → 5/5 lignes pour 2025-10-29)
+- **Documentation** : 
+  - `ANALYSE_PERTE_DONNEES.md` (9.7 KB) - Diagnostic complet
+  - `VALIDATION_HISTORIQUE_v2.8.5.md` (16 KB) - Tests exhaustifs
+  - `RESUME_VALIDATION_OPTION_3.md` (8.3 KB) - Résumé utilisateur
+
+**2. 🛡️ Protections Données (v2.8.6)** :
+- ✅ **Protection 1** : Confirmation renforcée pour réinitialisation avec possibilité récupération
+- ✅ **Protection 2** : Anti-save lignes vides (empêche écrasement données réelles)
+- ✅ **Protection 3** : Backup automatique journalier (7 jours dans localStorage)
+- ✅ **Protection 4** : Système Undo/Redo (10 versions, snapshots instantanés)
+- **Documentation** : `PROTECTIONS_DONNEES_v2.8.6.md` (11.3 KB) - Guide complet
+
+**TESTS DE VALIDATION** :
+```bash
+✅ API historique : /api/production/history/days → 23 jours
+✅ Production actuelle : /api/production/2025-10-29 → 32 lignes
+✅ Toutes routes testées : 6/6 fonctionnelles
+✅ Données 2025-10-29 : 5/5 lignes visibles (1 avec data, 4 NULL)
+```
+
+**FICHIERS DÉPLOYÉS** :
+- `src/index.tsx` : Backend Hono avec correction SQL (ligne 2768)
+- `public/static/app.js` : Frontend v2.8.6 avec 4 protections
+- `dist/` : Build production complet (6.2 MB)
+
+**INCIDENT RÉSOLU** :
+- **Date** : 2025-10-29
+- **Symptôme** : Apparente "perte de données" (1/5 lignes visibles)
+- **Cause** : Bug SQL cachait lignes avec quantités NULL
+- **Résolution** : Correction filtre SQL + 4 protections préventives
+- **Statut** : ✅ RÉSOLU et protections actives
+
+**DÉPLOIEMENT** :
+- **Token API** : Corrigé (X cyrillique → X latin)
+- **Projet** : ch09
+- **Compte** : m6r28xy6yn@privaterelay.appleid.com
+- **Date** : 2025-10-30 12:00 UTC
+
+---
 
 #### ✅ v2.8.1 - CORRECTION ERREUR HTML CRITIQUE
 
