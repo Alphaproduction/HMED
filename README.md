@@ -2,10 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-3.2.0-blue)
-![Refactoring](https://img.shields.io/badge/Refactoring-Phase_3_Complete-success)
+![Version](https://img.shields.io/badge/version-3.3.0-blue)
+![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
 ![Architecture](https://img.shields.io/badge/Architecture-Event--Driven-blueviolet)
-![AICReport](https://img.shields.io/badge/AIC_Report-Event--Driven-blueviolet)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-100%25_Event--Driven-blueviolet)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -45,7 +45,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v3.2.0 :** https://d4b65d4e.ch09.pages.dev ⚡ **VERSION 3.2.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 3 - AIC REPORT WRAPPER)**  
+**🆕 Déploiement v3.3.0 :** https://411884a3.ch09.pages.dev ⚡ **VERSION 3.3.0 - BOOTSTRAP EVENT-DRIVEN (PHASE 4 - 100% ÉVÉNEMENTIEL)**  
+**Déploiement v3.2.0 :** https://d4b65d4e.ch09.pages.dev ⚡ **VERSION 3.2.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 3 - AIC REPORT WRAPPER)**  
 **Déploiement v3.1.0 :** https://21748f79.ch09.pages.dev ⚡ **VERSION 3.1.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 2 - DASHBOARD WRAPPER)**  
 **Déploiement v3.0.6 :** https://8c9ea883.ch09.pages.dev ⚡ **VERSION 3.0.6 - REFACTORING PHASE 1: ÉLIMINATION DUPLICATION (-50% CODE)**  
 **Déploiement v3.0.5 :** https://efca4e80.ch09.pages.dev ⚡ **VERSION 3.0.5 - FIX AFFICHAGE TABLEAU CHANGEMENT ÉQUIPE EN TEMPS RÉEL**  
@@ -101,6 +102,110 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (30 Octobre 2025)
+
+#### 🎯 v3.3.0 - MIGRATION BOOTSTRAP VERS ARCHITECTURE ÉVÉNEMENTIELLE (PHASE 4)
+
+**OBJECTIF** :
+- Éliminer complètement le polling (`waitForDashboard()`)
+- Refactoriser `initializeModules()` en gestionnaires d'événements
+- Centraliser l'orchestration dans `modules/bootstrap/`
+- Atteindre 100% d'architecture événementielle
+
+**NOUVEAUTÉS** :
+
+1. **🚀 Bootstrap Orchestrator** (`bootstrap-orchestrator.js` - 7.9 KB) :
+   - Orchestre l'initialisation via 6 étapes événementielles
+   - Tracking complet des temps de chargement
+   - États: `started`, `dashboardReady`, `modulesLoaded`, `ready`
+   - Flow: `APP.INIT` → `DASHBOARD.INIT` → `modules:load:start` → `modules:loaded` → `APP.READY`
+
+2. **📦 Module Loaders** (`module-loaders.js` - 7.2 KB) :
+   - 6 chargeurs événementiels (KPI, Empty Fields, Realtime Sync, Auto Copy, Production Chart, Cosmetic Chat)
+   - Chaque module émet `bootstrap:module:loaded` après chargement
+   - Gestion d'erreurs individuelle par module
+   - Tracking automatique des durées
+
+3. **🎯 Main.js Refactorisé** :
+   - **Supprimé** : `waitForDashboard()` (38 lignes) - remplacé par événements
+   - **Supprimé** : `initializeModules()` (70 lignes) - remplacé par bootstrap
+   - **Ajouté** : `setupKeyboardShortcuts()` - configuré après `APP.READY`
+   - **Ajouté** : `exposeGlobalAPIs()` - APIs console
+   - **Résultat** : 216 → 167 lignes (-49 lignes, -23%)
+
+4. **📊 API Console Enrichie** :
+   - `window.appModules.bootstrap.stats()` - statistiques bootstrap
+   - `window.appModules.bootstrap.isReady()` - vérifier si prêt
+   - Temps de chargement par module
+   - Temps total d'initialisation
+
+**FLOW ÉVÉNEMENTIEL COMPLET** :
+```
+1. DOM Ready
+   ↓
+2. APP.INIT (Bootstrap démarre)
+   ↓
+3. DASHBOARD.INIT (Dashboard prêt)
+   ↓
+4. bootstrap:modules:load:start
+   ├─ bootstrap:modules:kpi:load
+   ├─ bootstrap:modules:emptyfields:load
+   ├─ bootstrap:modules:realtimesync:load
+   ├─ bootstrap:modules:autocopy:load
+   ├─ bootstrap:modules:productionchart:load
+   └─ bootstrap:modules:cosmeticchat:load
+   ↓
+5. bootstrap:module:loaded (×6)
+   ↓
+6. bootstrap:modules:loaded
+   ↓
+7. APP.READY (Application prête)
+```
+
+**BÉNÉFICES** :
+- ✅ **100% événementiel** : Zéro polling, zéro attente synchrone
+- ✅ **Observabilité totale** : Chaque étape trackée avec timestamp
+- ✅ **Découplage** : Modules indépendants, chargement asynchrone
+- ✅ **Performance** : Chargement optimisé, parallélisation automatique
+- ✅ **Testabilité** : Orchestration facilement testable
+
+**ARCHITECTURE ÉVÉNEMENTIELLE - PROGRESSION** :
+- ✅ **Phase 1** : Élimination duplication (-50% code) → v3.0.6
+- ✅ **Phase 2** : Dashboard Wrapper (événements dashboard) → v3.1.0
+- ✅ **Phase 3** : AIC Report Wrapper (événements rapports) → v3.2.0
+- ✅ **Phase 4** : Bootstrap événementiel (0% polling) → v3.3.0
+- ⏳ **Phase 5** : Tests & optimisation → v3.4.0
+
+**Progression** : **80% complétée** (4/5 phases)
+
+**DÉPLOIEMENT** :
+- URL : https://411884a3.ch09.pages.dev
+- Build : 199.64 kB (0 errors, taille stable)
+- Upload : 4 nouveaux fichiers, 68 réutilisés
+- Durée : 1.23 secondes
+
+**FICHIERS CRÉÉS** :
+- `public/static/modules/bootstrap/index.js` (1.8 KB)
+- `public/static/modules/bootstrap/bootstrap-orchestrator.js` (7.9 KB)
+- `public/static/modules/bootstrap/module-loaders.js` (7.2 KB)
+
+**FICHIERS MODIFIÉS** :
+- `public/static/main.js` (refactorisé, -49 lignes)
+
+**TESTS RECOMMANDÉS** :
+```bash
+# Console browser
+window.appModules.status()           # Vérifier statut
+window.appModules.bootstrap.stats()  # Stats bootstrap
+window.appModules.events.history(10) # Historique événements
+window.eventBus.setDebug(true)       # Debug événements
+
+# Vérifier temps de chargement
+const stats = window.appModules.bootstrap.stats()
+console.log('Total:', stats.totalTime, 'ms')
+console.log('Modules:', stats.loadTimes)
+```
+
+---
 
 #### 🚀 v3.2.0 - MIGRATION AIC REPORT VERS ARCHITECTURE ÉVÉNEMENTIELLE (PHASE 3)
 
