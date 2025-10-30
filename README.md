@@ -42,7 +42,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v2.8.9 :** https://2ec6bac3.ch09.pages.dev ⚡ **VERSION 2.8.9 - FIX CRITIQUE Logger Scope (Système Justification)**  
+**🆕 Déploiement v2.8.9 :** https://559cf1af.ch09.pages.dev ⚡ **VERSION 2.8.9 - FIX CRITIQUE Logger Scope (Système Justification)**  
 **Déploiement v2.8.8.1b :** https://ffab98ee.ch09.pages.dev ⚡ **VERSION 2.8.8.1b - Token Vérifié & Redéployé**  
 **Déploiement v2.8.8.1 :** https://e08db492.ch09.pages.dev ⚡ **VERSION 2.8.8.1 - Token Cloudflare Corrigé**  
 **Déploiement v2.8.8 :** https://9ed8aa43.ch09.pages.dev ⚡ **VERSION 2.8.8 - Fix Clignotement Cellule Après Justification**
