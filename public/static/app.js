@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-30 - FIX RECHARGEMENT ÉQUIPE AU DÉMARRAGE
-// VERSION: v3.0.4 - Force rechargement données si équipe restaurée
+// MISE À JOUR: 2025-10-30 - FIX AFFICHAGE TABLEAU CHANGEMENT ÉQUIPE
+// VERSION: v3.0.5 - Force reconstruction tableau si équipes différentes
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -2238,7 +2238,27 @@ class ProductionDashboard {
     
     // 🚀 OPTIMISATION v2.7.14: Mise à jour ciblée au lieu de recréation complète
     const existingRows = tbody.querySelectorAll('tr[data-hour][data-team]');
-    const useTargetedUpdate = existingRows.length > 0;
+    
+    // 🔧 v3.0.5: Vérifier si les équipes correspondent avant mise à jour ciblée
+    // Si changement d'équipe, forcer reconstruction complète
+    let teamsMatch = true;
+    if (existingRows.length > 0 && data.length > 0) {
+      const existingTeams = new Set();
+      existingRows.forEach(row => existingTeams.add(parseInt(row.dataset.team)));
+      
+      const dataTeams = new Set();
+      data.forEach(d => dataTeams.add(d.team_number));
+      
+      // Vérifier si les ensembles d'équipes sont identiques
+      teamsMatch = existingTeams.size === dataTeams.size && 
+                   [...existingTeams].every(team => dataTeams.has(team));
+      
+      if (!teamsMatch) {
+        logger.info(`🔄 [displayProductionData] Changement d'équipe détecté (Tableau: ${[...existingTeams].join(',')}, Données: ${[...dataTeams].join(',')}), reconstruction complète`);
+      }
+    }
+    
+    const useTargetedUpdate = existingRows.length > 0 && teamsMatch;
     
     if (useTargetedUpdate) {
       logger.info('🎯 [displayProductionData] Mise à jour ciblée des lignes existantes');
