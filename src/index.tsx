@@ -98,6 +98,11 @@ app.get('/', (c) => {
   // 🚨 CORRECTION v2.3.23: Forcer UTF-8 via header HTTP
   c.header('Content-Type', 'text/html; charset=UTF-8')
   
+  // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
+  c.header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
+  c.header('Pragma', 'no-cache')
+  c.header('Expires', '0')
+  
   return c.render(
     <html lang="fr">
       <head>
@@ -2387,6 +2392,11 @@ app.delete('/api/custom-downtime-causes/:id', async (c) => {
 
 // 🧪 v2.6.15: PAGE DE TEST POUR DIAGNOSTIC DES JAUGES (SANS AUTHENTIFICATION)
 app.get('/test-gauges', (c) => {
+  // 🔥 v2.8.4: Headers no-cache agressifs
+  c.header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
+  c.header('Pragma', 'no-cache')
+  c.header('Expires', '0')
+  
   return c.html(`
     <!DOCTYPE html>
     <html lang="fr">
