@@ -2,9 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-3.1.0-blue)
-![Refactoring](https://img.shields.io/badge/Refactoring-Phase_2_Complete-success)
+![Version](https://img.shields.io/badge/version-3.2.0-blue)
+![Refactoring](https://img.shields.io/badge/Refactoring-Phase_3_Complete-success)
 ![Architecture](https://img.shields.io/badge/Architecture-Event--Driven-blueviolet)
+![AICReport](https://img.shields.io/badge/AIC_Report-Event--Driven-blueviolet)
 ![HourlyReminder](https://img.shields.io/badge/Hourly_Reminder-✅_Smart_Animations-blueviolet)
 ![SmartNavigation](https://img.shields.io/badge/Smart_Date_Navigation-✅_v2.0.0-blueviolet)
 ![UIImprovement](https://img.shields.io/badge/UI_Layout-✅_Optimized-success)
@@ -44,7 +45,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v3.1.0 :** https://21748f79.ch09.pages.dev ⚡ **VERSION 3.1.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 2 - DASHBOARD WRAPPER)**  
+**🆕 Déploiement v3.2.0 :** https://d4b65d4e.ch09.pages.dev ⚡ **VERSION 3.2.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 3 - AIC REPORT WRAPPER)**  
+**Déploiement v3.1.0 :** https://21748f79.ch09.pages.dev ⚡ **VERSION 3.1.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 2 - DASHBOARD WRAPPER)**  
 **Déploiement v3.0.6 :** https://8c9ea883.ch09.pages.dev ⚡ **VERSION 3.0.6 - REFACTORING PHASE 1: ÉLIMINATION DUPLICATION (-50% CODE)**  
 **Déploiement v3.0.5 :** https://efca4e80.ch09.pages.dev ⚡ **VERSION 3.0.5 - FIX AFFICHAGE TABLEAU CHANGEMENT ÉQUIPE EN TEMPS RÉEL**  
 **Déploiement v3.0.4 :** https://bd4f8365.ch09.pages.dev ⚡ **VERSION 3.0.4 - FIX RECHARGEMENT DONNÉES ÉQUIPE AU DÉMARRAGE**  
@@ -99,6 +101,77 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS (30 Octobre 2025)
+
+#### 🚀 v3.2.0 - MIGRATION AIC REPORT VERS ARCHITECTURE ÉVÉNEMENTIELLE (PHASE 3)
+
+**OBJECTIF** :
+- Éliminer le monkey-patching de `ProductionDashboard.prototype` pour AIC Report
+- Émettre des événements lors de la génération de rapports
+- Centraliser la logique dans le module dashboard
+- Maintenir 100% de rétrocompatibilité
+
+**NOUVEAUTÉS** :
+
+1. **📊 Wrapper Événementiel AIC Report** :
+   - `modules/aic-report/aic-report-wrapper.js` : Wrapper pour méthodes de rapport
+   - Émission automatique d'événements : `EVENTS.REPORT.AIC_GENERATE_START`, `EVENTS.REPORT.AIC_GENERATE_SUCCESS`, etc.
+   - Interception de 5 méthodes clés : `generateAICReport()`, `downloadReportPDF()`, `getProductionDataForReport()`, etc.
+
+2. **📡 Gestionnaires d'Événements** :
+   - `modules/aic-report/aic-report-events.js` : 8 gestionnaires d'événements
+   - Affichage loading UI pendant génération
+   - Notifications succès/erreur
+   - Analytics tracking automatique
+
+3. **🔧 Intégration Dashboard** :
+   - `modules/dashboard/index.js` : Initialisation automatique du module AIC
+   - API unifiée : `window.aicReportAPI` ou `appContext.getAPI('dashboard').aicReport`
+   - Chargement transparent (aucun changement code utilisateur)
+
+4. **📝 Main.js v3.2.0** :
+   - Suppression de l'import direct `aic-report.js`
+   - Module AIC chargé automatiquement via dashboard
+   - Version bumped à `3.2.0`
+
+**BÉNÉFICES** :
+- ✅ Élimination progressive du monkey-patching (3/9 modules migrés)
+- ✅ Émission d'événements pour toutes actions de rapport
+- ✅ Observabilité améliorée (tracking événements)
+- ✅ API unifiée et centralisée
+- ✅ 100% rétrocompatible (pas de breaking changes)
+
+**ARCHITECTURE ÉVÉNEMENTIELLE - PROGRESSION** :
+- ✅ **Phase 1** : Élimination duplication (-50% code) → v3.0.6
+- ✅ **Phase 2** : Dashboard Wrapper (événements dashboard) → v3.1.0
+- ✅ **Phase 3** : AIC Report Wrapper (événements rapports) → v3.2.0
+- ⏳ **Phase 4** : Bootstrap complet (main.js event-driven) → v3.3.0
+- ⏳ **Phase 5** : Tests & optimisation → v3.4.0
+
+**DÉPLOIEMENT** :
+- URL : https://d4b65d4e.ch09.pages.dev
+- Build : 199.64 kB (0 errors)
+- Upload : 5 nouveaux fichiers, 64 réutilisés
+- Durée : 1.27 secondes
+
+**FICHIERS CRÉÉS** :
+- `public/static/modules/aic-report/index.js` (4.5 KB)
+- `public/static/modules/aic-report/aic-report-wrapper.js` (7.1 KB)
+- `public/static/modules/aic-report/aic-report-events.js` (6.2 KB)
+
+**FICHIERS MODIFIÉS** :
+- `public/static/modules/dashboard/index.js` (+50 lignes)
+- `public/static/main.js` (version 3.2.0, imports nettoyés)
+
+**TESTS RECOMMANDÉS** :
+```bash
+# Console browser
+window.aicReportAPI.generateReport()  # Génération rapport
+window.aicReportAPI.downloadPDF()     # Export PDF
+window.eventBus.getHistory()          # Voir événements émis
+window.appModules.status()            # Vérifier statut modules
+```
+
+---
 
 #### 🔧 v2.8.8 - FIX CLIGNOTEMENT CELLULE APRÈS JUSTIFICATION
 
