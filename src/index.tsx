@@ -1328,8 +1328,8 @@ app.get('/', (c) => {
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
-        {/* 🔍 v2.8.10: LOGGER SYSTEM - defer garantit l'ordre d'exécution */}
-        <script defer src={`/static/logger.js?${cacheBuster}`}></script>
+        {/* 🔍 v2.9.2: LOGGER SYSTEM - SANS defer pour chargement synchrone immédiat */}
+        <script src={`/static/logger.js?${cacheBuster}`}></script>
         
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* Système d'authentification */}
