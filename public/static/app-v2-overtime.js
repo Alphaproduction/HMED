@@ -101,13 +101,31 @@ class ProductionDashboard {
    * Cette fonction garantit que tous les calculs utilisent la même valeur à jour
    */
   getCurrentHourlyTarget() {
+    // ⚡ v2.8.3: Cache DOM query et réduire logs spam
+    if (!this._hourlyTargetCache) {
+      this._hourlyTargetCache = { value: null, lastLog: 0 };
+    }
+    
     const input = document.getElementById('hourlyTarget');
     if (!input) {
-      logger.error('❌ [getCurrentHourlyTarget] Impossible de trouver #hourlyTarget!');
+      // Log seulement si pas déjà logged récemment (5 secondes)
+      const now = Date.now();
+      if (now - this._hourlyTargetCache.lastLog > 5000) {
+        logger.warn('⚠️ [getCurrentHourlyTarget] Élément #hourlyTarget non encore chargé, utilisation valeur par défaut');
+        this._hourlyTargetCache.lastLog = now;
+      }
       return 2400; // Valeur de secours
     }
+    
     const value = parseFloat(input.value) || 2400;
-    logger.info(`🎯 [getCurrentHourlyTarget] Objectif lu depuis input: ${value}`);
+    
+    // Log seulement si la valeur a changé
+    if (this._hourlyTargetCache.value !== value) {
+      logger.info(`🎯 [getCurrentHourlyTarget] Objectif modifié: ${this._hourlyTargetCache.value || 'initial'} → ${value}`);
+      this._hourlyTargetCache.value = value;
+      this._hourlyTargetCache.lastLog = Date.now();
+    }
+    
     return value;
   }
 
