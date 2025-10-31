@@ -564,6 +564,23 @@ class SaveMonitor {
   }
   
   /**
+   * 🔥 v4.0.9: OBTENIR L'ÉTAT DU CIRCUIT BREAKER
+   */
+  getCircuitBreakerState() {
+    return { ...this.circuitBreaker };
+  }
+  
+  /**
+   * 🔥 v4.0.9: OBTENIR LES ANOMALIES
+   */
+  getAnomalies() {
+    return {
+      patterns: Object.fromEntries(this.anomalyDetector.patterns),
+      recentErrors: this.anomalyDetector.lastErrors.slice(-5)
+    };
+  }
+  
+  /**
    * 🔄 RÉESSAYER TOUTES LES SAUVEGARDES ÉCHOUÉES
    */
   async retryAllFailed() {

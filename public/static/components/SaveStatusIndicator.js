@@ -470,9 +470,9 @@ class SaveStatusIndicator {
     if (!this.saveMonitor) return;
     
     const health = this.saveMonitor.getGlobalHealth();
-    const circuitBreaker = this.saveMonitor.circuitBreaker; // 🐛 FIX: Accès direct à la propriété
-    const recentErrors = this.saveMonitor.anomalyDetector.lastErrors.slice(-5); // 🐛 FIX: Accès direct
-    const saveStates = this.saveMonitor.saveStates; // 🐛 FIX: Accès direct à la Map
+    const circuitBreaker = this.saveMonitor.getCircuitBreakerState(); // 🔥 v4.0.9: Utiliser getter
+    const anomalies = this.saveMonitor.getAnomalies(); // 🔥 v4.0.9: Utiliser getter
+    const saveStates = this.saveMonitor.saveStates; // Accès Map
     
     // Statut global
     this.updateGlobalHealthSection(health);
@@ -484,7 +484,7 @@ class SaveStatusIndicator {
     this.updateCircuitBreakerSection(circuitBreaker);
     
     // Erreurs récentes
-    this.updateRecentErrorsSection(recentErrors);
+    this.updateRecentErrorsSection(anomalies.recentErrors);
     
     // États des sauvegardes
     this.updateSaveStatesSection(saveStates);
@@ -792,7 +792,7 @@ class SaveStatusIndicator {
     // Cette méthode serait appelée pour des mises à jour incrémentales
     // Pour simplifier, on va juste recharger toute la section
     if (this.saveMonitor) {
-      const saveStates = this.saveMonitor.saveStates; // 🐛 FIX: Accès direct à la Map
+      const saveStates = this.saveMonitor.saveStates; // Accès Map
       this.updateSaveStatesSection(saveStates);
     }
   }
