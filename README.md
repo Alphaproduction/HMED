@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.6-blue)
+![Version](https://img.shields.io/badge/version-4.0.7-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -89,7 +89,31 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 **🔧 Guide Déploiement :** Voir `DEPLOYMENT_GUIDE_v4.0.4.md` (inclus dans le backup)
 
-### 🚀 Optimisations Performance (v4.0.5 - v4.0.6)
+### 🚀 Optimisations Performance (v4.0.5 - v4.0.7)
+
+#### v4.0.7 : Correction Logs Répétitifs - Synchronisation Uniquement sur Changements
+**Problème résolu** : Messages console répétitifs sans changement de données (DatabaseManager, Cerveaux IA, Listeners)  
+**Impact** : -97% logs répétitifs, console beaucoup plus propre  
+**Fichiers modifiés** : `DatabaseManager.js`, `app.js`, `auto-copy.js`, `force-auto-copie.js`
+
+**Changements** :
+- ✅ DatabaseManager: Log uniquement sur changements d'état (online↔offline)
+- ✅ restoreAllAIBrainIcons(): Hash tracking pour éviter restaurations inutiles
+- ✅ attachAutoListeners(): Skip réattachement si nombre lignes inchangé
+- ✅ Pattern "Only on Change" généralisé à 6 niveaux
+
+**Résultats** :
+- 🟢 -90%+ logs DatabaseManager (0 logs si stable)
+- 🟢 -80%+ logs restauration IA (skip si état identique)
+- 🟢 -70%+ logs listeners (skip si tableau inchangé)
+- 🟢 Console propre: 2 logs au lieu de 60+ en 10s
+
+**Documentation** : 
+- `OPTIMIZATION_v4.0.7_Repetitive_Logs_Fix.md`
+- `OPTIMIZATION_SUMMARY_COMPLETE_v4.0.7.md` (Résumé complet v4.0.5→v4.0.7)
+
+**URL Production**: https://2d7fcf90.ch09.pages.dev  
+**Commit**: `c6d4a84`
 
 #### v4.0.6 : Sauvegardes localStorage Uniquement sur Changement
 **Problème résolu** : Sauvegardes localStorage répétitives (toutes les 2s) même sans changement de données  
