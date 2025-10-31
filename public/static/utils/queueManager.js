@@ -104,6 +104,8 @@ class QueueManager {
    * @param {string} operation.type - Type d'opération ('save', 'ensure', 'delete')
    * @param {Object} operation.data - Données de l'opération
    * @returns {string} - ID de l'opération
+   * 
+   * 🚀 v4.0.30: Traitement IMMÉDIAT après enqueue pour mise à jour temps réel
    */
   enqueue(operation) {
     const queue = this.getQueue();
@@ -120,6 +122,17 @@ class QueueManager {
     this.saveQueue(queue);
 
     window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Enqueued operation:', item.type, 'ID:', item.id);
+    
+    // 🚀 v4.0.30: DÉCLENCHER TRAITEMENT IMMÉDIAT pour mise à jour temps réel
+    // Au lieu d'attendre le prochain intervalle (10s), traiter maintenant
+    if (!this.isProcessing) {
+      console.log('[QueueManager] 🚀 Déclenchement IMMÉDIAT du traitement...');
+      // Utiliser setTimeout(0) pour ne pas bloquer l'UI
+      setTimeout(() => this.processQueue(), 0);
+    } else {
+      console.log('[QueueManager] ⏳ Traitement déjà en cours, sera traité au prochain batch');
+    }
+    
     return item.id;
   }
 
