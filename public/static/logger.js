@@ -345,5 +345,6 @@
 
 })(window);
 
-// 🔧 v3.3.1: Export ES6 pour modules (doit être hors de l'IIFE)
+// 🔧 v3.5.0: Export ES6 pour compatibilité modules
+// Logger disponible via window.logger (global) ET via import
 export const logger = window.logger;
