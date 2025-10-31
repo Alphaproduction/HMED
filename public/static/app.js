@@ -2495,7 +2495,7 @@ class ProductionDashboard {
     const overtimeBadge = ''; // v2.3.0: Supprimé (remplacé par performanceBadgeHTML)
     
     row.innerHTML = `
-      <td class="modern-hour-cell">${performanceBadgeHTML}${dynamicHourCell}</td>
+      <td class="modern-hour-cell">${dynamicHourCell}</td>
       <td>
         <span class="modern-team-badge ${data.team_number === 1 ? 'modern-team-1' : 'modern-team-2'}">
           ${overtimeTeamText}
