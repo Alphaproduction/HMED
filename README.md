@@ -47,7 +47,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v3.3.2.1 :** https://6f349b7e.ch09.pages.dev ⚡ **VERSION 3.3.2.1 - FIX CRITIQUE: UTF-8 Encoding**  
+**🆕 Déploiement v3.3.9 :** https://92fbc7df.ch09.pages.dev ⚡ **VERSION 3.3.9 - FIX CRITIQUE: SyntaxError + isPerformanceLow**  
 **Déploiement v3.3.2 :** https://6ad925e9.ch09.pages.dev ⚡ **VERSION 3.3.2 - FIX CRITIQUE: Race Condition 429 + Backoff Global**  
 **Déploiement v3.3.1 :** (En local - Non déployé) ⚡ **VERSION 3.3.1 - CORRECTIONS & FIXES (PHASE 4.1)**  
 **Déploiement v3.3.0 :** https://cab26769.ch09.pages.dev ⚡ **VERSION 3.3.0 - BOOTSTRAP EVENT-DRIVEN (PHASE 4)**  
@@ -3976,6 +3976,10 @@ npx wrangler pages deploy dist --project-name ch09
 
 **URLs de test**:
 - Production: https://ch09.pages.dev
+- v2.8.9 (Latest): https://2ec6bac3.ch09.pages.dev
+
+---
+.pages.dev
 - v2.8.9 (Latest): https://2ec6bac3.ch09.pages.dev
 
 ---
