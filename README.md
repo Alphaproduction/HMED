@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.12-blue)
+![Version](https://img.shields.io/badge/version-4.0.13-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -91,7 +91,14 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.12
+#### 🐛 Hotfixes v4.0.8 - v4.0.13
+
+**v4.0.13** : Fix Configuration D1 Database Locale (CRITIQUE)
+- **Problème**: Erreur `D1_ERROR: no such table: production_data` répétée en boucle en développement local
+- **Cause**: Argument `--d1=webapp-production` incorrect dans ecosystem.config.cjs - wrangler pages dev n'accepte PAS l'argument `--d1`
+- **Solution**: Suppression de l'argument --d1, wrangler pages dev utilise automatiquement la configuration de wrangler.jsonc
+- **Impact**: Base de données D1 locale 100% opérationnelle, migrations appliquées, health check online, ZÉRO erreur
+- **Migrations**: 7 migrations appliquées avec succès (production_data, downtime_justifications, etc.)
 
 **v4.0.12** : Fix Artefact Rendu Texte "En ligne"
 - **Problème**: Pixels rougeâtres/magenta visibles dans le texte "En ligne" (spécifiquement lettres "li")
