@@ -92,9 +92,9 @@ app.get('/favicon.ico', (c) => c.redirect('/static/favicon.ico'))
 
 // Page principale
 app.get('/', (c) => {
-  // 🚨 v3.3.2: FIX CRITIQUE - Définir Content-Type AVANT tout le reste
+  // 🚨 v3.3.3: FIX CRITIQUE UTF-8 - Utiliser c.header() AVANT c.render()
   // CRITICAL: This MUST be the first header to prevent encoding issues
-  c.res.headers.set('Content-Type', 'text/html; charset=UTF-8')
+  c.header('Content-Type', 'text/html; charset=UTF-8')
   
   // Cache busting dynamique - timestamp actuel
   const cacheBuster = `v=${Date.now()}`;
