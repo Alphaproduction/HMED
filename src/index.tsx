@@ -92,11 +92,12 @@ app.get('/favicon.ico', (c) => c.redirect('/static/favicon.ico'))
 
 // Page principale
 app.get('/', (c) => {
+  // 🚨 v3.3.2: FIX CRITIQUE - Définir Content-Type AVANT tout le reste
+  // CRITICAL: This MUST be the first header to prevent encoding issues
+  c.res.headers.set('Content-Type', 'text/html; charset=UTF-8')
+  
   // Cache busting dynamique - timestamp actuel
   const cacheBuster = `v=${Date.now()}`;
-  
-  // 🚨 CORRECTION v2.3.23: Forcer UTF-8 via header HTTP
-  c.header('Content-Type', 'text/html; charset=UTF-8')
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
   c.header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
