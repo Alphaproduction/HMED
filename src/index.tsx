@@ -1641,6 +1641,45 @@ app.post('/api/production/ensure', async (c) => {
   }
 })
 
+// 🔥 v4.0.10: Health check endpoint pour DatabaseManager
+app.get('/api/health', async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      return c.json({ 
+        status: 'error', 
+        database: 'offline',
+        message: 'D1 session non disponible' 
+      }, 503)
+    }
+    
+    // Test simple: vérifier que la table existe
+    const result = await session.prepare(
+      'SELECT name FROM sqlite_master WHERE type="table" AND name="production_data" LIMIT 1'
+    ).first()
+    
+    if (result) {
+      return c.json({ 
+        status: 'ok', 
+        database: 'online',
+        timestamp: new Date().toISOString() 
+      })
+    } else {
+      return c.json({ 
+        status: 'error', 
+        database: 'offline',
+        message: 'Table production_data not found' 
+      }, 503)
+    }
+  } catch (error) {
+    return c.json({ 
+      status: 'error', 
+      database: 'offline',
+      message: error instanceof Error ? error.message : 'Unknown error' 
+    }, 503)
+  }
+})
+
 // Obtenir les données de production
 app.get('/api/production/:date', async (c) => {
   // 🚨 FALLBACK TEMPORAIRE: Retourner données par défaut si D1 indisponible

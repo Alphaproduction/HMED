@@ -22,7 +22,7 @@ class DatabaseManager {
         lastCheck: null,
         lastError: null,
         responseTime: null,
-        endpoint: '/api/production',
+        endpoint: '/api/health', // 🔥 v4.0.10: Utiliser endpoint health check dédié
         active: true,
         failureCount: 0,
         downtime: []
@@ -125,9 +125,8 @@ class DatabaseManager {
     const previousStatus = db.status; // 🔥 v4.0.7: Mémoriser l'état précédent
     
     try {
-      // Test avec une requête simple à l'API
-      const testDate = new Date().toISOString().split('T')[0];
-      const response = await fetch(`${db.endpoint}/${testDate}`, {
+      // 🔥 v4.0.10: Utiliser endpoint health check dédié
+      const response = await fetch(db.endpoint, {
         method: 'GET',
         headers: {
           'Accept': 'application/json'
@@ -136,22 +135,25 @@ class DatabaseManager {
       
       const responseTime = Date.now() - startTime;
       
-      // 404 est OK (pas de données pour cette date)
-      // 503, 500, etc. sont des erreurs
-      if (response.status === 404 || response.status === 200) {
-        db.status = 'online';
-        db.lastError = null;
-        db.failureCount = 0;
-        db.active = true;
+      // 200 = database online
+      // 503 = database offline/unavailable
+      if (response.status === 200) {
+        const data = await response.json();
+        if (data.database === 'online') {
+          db.status = 'online';
+          db.lastError = null;
+          db.failureCount = 0;
+          db.active = true;
+        } else {
+          throw new Error(data.message || 'Database unavailable');
+        }
       } else if (response.status === 503) {
-        throw new Error('Service Unavailable (503)');
+        const data = await response.json();
+        throw new Error(data.message || 'Service Unavailable (503)');
       } else if (response.status >= 500) {
         throw new Error(`Server Error (${response.status})`);
       } else {
-        db.status = 'online';
-        db.lastError = null;
-        db.failureCount = 0;
-        db.active = true;
+        throw new Error(`Unexpected status (${response.status})`);
       }
       
       db.responseTime = responseTime;
