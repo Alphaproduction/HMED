@@ -49,12 +49,13 @@
   class Logger {
     constructor() {
       // Détection automatique environnement
+      // 🔥 v4.0.14: .pages.dev EST en production, pas en dev
       this.isProduction = window.location.hostname !== 'localhost' && 
-                          !window.location.hostname.includes('127.0.0.1') &&
-                          !window.location.hostname.includes('.pages.dev');
+                          !window.location.hostname.includes('127.0.0.1');
       
       // Niveau par défaut selon environnement
-      this.currentLevel = this.isProduction ? LogLevel.INFO : LogLevel.DEBUG;
+      // 🔥 v4.0.14: INFO partout par défaut pour réduire pollution console
+      this.currentLevel = LogLevel.INFO;
       
       // Timestamp de démarrage pour calcul durée
       this.startTime = Date.now();
@@ -74,6 +75,13 @@
         `%c🚀 Logger v2.8.0 initialisé | Env: ${env} | Niveau: ${level}`,
         'color: #28a745; font-weight: bold; font-size: 12px'
       );
+      // 🔥 v4.0.14: Message d'aide pour activer DEBUG si besoin
+      if (this.currentLevel > LogLevel.DEBUG) {
+        console.log(
+          `%c💡 Pour activer les logs DEBUG: logger.setLevel('DEBUG')`,
+          'color: #6c757d; font-style: italic; font-size: 11px'
+        );
+      }
     }
 
     /**
