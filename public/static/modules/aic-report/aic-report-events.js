@@ -8,7 +8,8 @@
 
 import { eventBus } from '../../core/event-bus.js';
 import { EVENTS } from '../../core/event-registry.js';
-import { logger } from '../../logger.js';
+// 🔧 v3.5.1: Logger accessible via window.logger
+const logger = window.logger;
 
 /**
  * Configurer les gestionnaires d'événements pour les rapports AIC

@@ -10,7 +10,8 @@
  * initBootstrap();
  */
 
-import { logger } from '../../logger.js';
+// 🔧 v3.5.1: Logger accessible via window.logger
+const logger = window.logger;
 import { setupBootstrapOrchestration, startBootstrap, bootstrapOrchestratorAPI } from './bootstrap-orchestrator.js';
 import { setupModuleLoaders, getModuleAPIs } from './module-loaders.js';
 import { utils } from '../utils.js';

@@ -9,7 +9,8 @@
  * - Initialisation automatique après wrapping du dashboard
  */
 
-import { logger } from '../../logger.js';
+// 🔧 v3.5.1: Logger accessible via window.logger (chargé en mode synchrone)
+const logger = window.logger;
 
 export { wrapDashboardWithEvents, exposeDashboardAPI } from './dashboard-wrapper.js';
 export { setupDashboardEvents } from './dashboard-events.js';

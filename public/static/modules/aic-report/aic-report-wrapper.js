@@ -14,7 +14,8 @@
 import { eventBus } from '../../core/event-bus.js';
 import { EVENTS } from '../../core/event-registry.js';
 import { appContext } from '../../core/app-context.js';
-import { logger } from '../../logger.js';
+// 🔧 v3.5.1: Logger accessible via window.logger
+const logger = window.logger;
 
 /**
  * Wrapper pour les méthodes de rapport AIC

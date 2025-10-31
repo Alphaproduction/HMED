@@ -7,7 +7,8 @@
  */
 
 import { eventBus } from '../../core/event-bus.js';
-import { logger } from '../../logger.js';
+// 🔧 v3.5.1: Logger accessible via window.logger
+const logger = window.logger;
 
 // Imports dynamiques des modules
 import { applyKpiPatches, kpiAPI } from '../kpi-patches.js';

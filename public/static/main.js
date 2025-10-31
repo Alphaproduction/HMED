@@ -24,7 +24,8 @@
 import { eventBus } from './core/event-bus.js';
 import { EVENTS } from './core/event-registry.js';
 import { appContext } from './core/app-context.js';
-import { logger } from './logger.js';
+// 🔧 v3.5.1: Logger accessible via window.logger (chargé en mode synchrone)
+const logger = window.logger;
 
 // Bootstrap événementiel (NOUVEAU v3.3.0)
 import { initBootstrap, getBootstrapAPIs } from './modules/bootstrap/index.js';

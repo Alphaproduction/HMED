@@ -13,7 +13,8 @@
  * @date 2025-10-31
  */
 
-import { logger } from '../logger.js';
+// 🔧 v3.5.1: Logger accessible via window.logger (chargé en mode synchrone)
+const logger = window.logger;
 
 /**
  * Classe d'erreur personnalisée pour les erreurs API
