@@ -326,7 +326,16 @@ class QueueManager {
    */
   async processSave(item) {
     try {
-      const { id, produced, compliant, comment } = item.data;
+      const { 
+        id, 
+        produced, 
+        compliant, 
+        comment, 
+        fabrication_order, 
+        batch_number, 
+        hourlyTarget, 
+        downtime_justified 
+      } = item.data;
 
       // 🚨 v2.3.11: Utiliser d1Session.fetch() pour gérer les bookmarks automatiquement
       // Garantit que les lectures suivantes verront cette écriture (read-after-write)
@@ -335,7 +344,15 @@ class QueueManager {
       const response = await d1Fetch('/api/production/' + id, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ produced, compliant, comment })
+        body: JSON.stringify({ 
+          quantity_produced: produced,
+          quantity_compliant: compliant,
+          operator_comment: comment,
+          fabrication_order: fabrication_order,
+          batch_number: batch_number,
+          hourlyTarget: hourlyTarget,
+          downtime_justified: downtime_justified  // ✅ v3.3.12: Inclure statut justification
+        })
       });
 
       // 🚨 v3.3.2: Détecter les erreurs 429 spécifiquement

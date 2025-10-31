@@ -5544,6 +5544,10 @@ class ProductionDashboard {
       const hourlyTargetInput = document.getElementById('hourlyTarget');
       const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
       
+      // 🚀 v3.3.12: Vérifier si arrêt est justifié
+      const downtimeKey = `${hour}_${team}`;
+      const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
+      
       // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
       if (window.queueManager) {
         window.queueManager.enqueue({
@@ -5555,7 +5559,8 @@ class ProductionDashboard {
             comment: comment,
             fabrication_order: this.currentFabricationOrder || '',
             batch_number: this.currentBatchNumber || '',
-            hourlyTarget: hourlyTarget
+            hourlyTarget: hourlyTarget,
+            downtime_justified: isJustified  // ✅ v3.3.12: Sauvegarder le statut de justification
           }
         });
         
