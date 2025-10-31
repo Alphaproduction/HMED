@@ -1,0 +1,554 @@
+/**
+ * DatabaseManager - Gestionnaire de bases de données avec diagnostic et réactivation
+ * Supervise toutes les bases de données et stockages locaux
+ * 
+ * Fonctionnalités:
+ * - Monitoring état D1, localStorage, sessionStorage, IndexedDB
+ * - Tests de connectivité en temps réel
+ * - Réactivation automatique en cas de panne
+ * - Historique des pannes avec timestamps
+ * - Mesure des temps de réponse
+ * - Diagnostic détaillé avec solutions
+ * 
+ * @version 4.0.0
+ */
+class DatabaseManager {
+  constructor() {
+    this.databases = {
+      d1: {
+        name: 'Cloudflare D1 (Production)',
+        type: 'remote',
+        status: 'unknown',
+        lastCheck: null,
+        lastError: null,
+        responseTime: null,
+        endpoint: '/api/production',
+        active: true,
+        failureCount: 0,
+        downtime: []
+      },
+      localStorage: {
+        name: 'LocalStorage (Cache)',
+        type: 'local',
+        status: 'unknown',
+        lastCheck: null,
+        lastError: null,
+        responseTime: null,
+        active: true,
+        failureCount: 0,
+        downtime: []
+      },
+      sessionStorage: {
+        name: 'SessionStorage (Temporaire)',
+        type: 'local',
+        status: 'unknown',
+        lastCheck: null,
+        lastError: null,
+        responseTime: null,
+        active: true,
+        failureCount: 0,
+        downtime: []
+      },
+      indexedDB: {
+        name: 'IndexedDB (Offline)',
+        type: 'local',
+        status: 'unknown',
+        lastCheck: null,
+        lastError: null,
+        responseTime: null,
+        active: true,
+        failureCount: 0,
+        downtime: []
+      }
+    };
+    
+    this.checkInterval = null;
+    this.listeners = [];
+    
+    // Démarrer le monitoring automatique
+    this.startMonitoring();
+    
+    console.log('[DatabaseManager] 🗄️ Gestionnaire de bases de données initialisé');
+  }
+  
+  /**
+   * Démarre le monitoring automatique
+   */
+  startMonitoring() {
+    // Check initial immédiat
+    this.checkAllDatabases();
+    
+    // Check toutes les 10 secondes
+    this.checkInterval = setInterval(() => {
+      this.checkAllDatabases();
+    }, 10000);
+    
+    console.log('[DatabaseManager] 🔄 Monitoring automatique démarré (10s)');
+  }
+  
+  /**
+   * Arrête le monitoring automatique
+   */
+  stopMonitoring() {
+    if (this.checkInterval) {
+      clearInterval(this.checkInterval);
+      this.checkInterval = null;
+      console.log('[DatabaseManager] ⏸️ Monitoring automatique arrêté');
+    }
+  }
+  
+  /**
+   * Vérifie toutes les bases de données
+   */
+  async checkAllDatabases() {
+    const checks = [
+      this.checkD1Database(),
+      this.checkLocalStorage(),
+      this.checkSessionStorage(),
+      this.checkIndexedDB()
+    ];
+    
+    await Promise.all(checks);
+    
+    // Notifier les listeners
+    this.notifyListeners();
+    
+    return this.getDatabasesStatus();
+  }
+  
+  /**
+   * Vérifie la base de données D1
+   */
+  async checkD1Database() {
+    const db = this.databases.d1;
+    const startTime = Date.now();
+    
+    try {
+      // Test avec une requête simple à l'API
+      const testDate = new Date().toISOString().split('T')[0];
+      const response = await fetch(`${db.endpoint}?date=${testDate}`, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json'
+        }
+      });
+      
+      const responseTime = Date.now() - startTime;
+      
+      // 404 est OK (pas de données pour cette date)
+      // 503, 500, etc. sont des erreurs
+      if (response.status === 404 || response.status === 200) {
+        db.status = 'online';
+        db.lastError = null;
+        db.failureCount = 0;
+        db.active = true;
+      } else if (response.status === 503) {
+        throw new Error('Service Unavailable (503)');
+      } else if (response.status >= 500) {
+        throw new Error(`Server Error (${response.status})`);
+      } else {
+        db.status = 'online';
+        db.lastError = null;
+        db.failureCount = 0;
+        db.active = true;
+      }
+      
+      db.responseTime = responseTime;
+      db.lastCheck = new Date().toISOString();
+      
+      console.log(`[DatabaseManager] ✅ D1 Database online (${responseTime}ms)`);
+      
+    } catch (error) {
+      db.status = 'offline';
+      db.lastError = error.message;
+      db.failureCount++;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      db.active = false;
+      
+      // Enregistrer le downtime
+      db.downtime.push({
+        timestamp: new Date().toISOString(),
+        error: error.message,
+        duration: null // Sera calculé lors de la récupération
+      });
+      
+      // Garder seulement les 10 derniers downtime
+      if (db.downtime.length > 10) {
+        db.downtime = db.downtime.slice(-10);
+      }
+      
+      console.error(`[DatabaseManager] ❌ D1 Database offline: ${error.message}`);
+    }
+  }
+  
+  /**
+   * Vérifie localStorage
+   */
+  async checkLocalStorage() {
+    const db = this.databases.localStorage;
+    const startTime = Date.now();
+    
+    try {
+      // Test d'écriture/lecture
+      const testKey = '__db_test__';
+      const testValue = Date.now().toString();
+      
+      localStorage.setItem(testKey, testValue);
+      const readValue = localStorage.getItem(testKey);
+      localStorage.removeItem(testKey);
+      
+      if (readValue !== testValue) {
+        throw new Error('Read/Write mismatch');
+      }
+      
+      db.status = 'online';
+      db.lastError = null;
+      db.failureCount = 0;
+      db.active = true;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      
+      console.log(`[DatabaseManager] ✅ LocalStorage online (${db.responseTime}ms)`);
+      
+    } catch (error) {
+      db.status = 'offline';
+      db.lastError = error.message;
+      db.failureCount++;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      db.active = false;
+      
+      db.downtime.push({
+        timestamp: new Date().toISOString(),
+        error: error.message,
+        duration: null
+      });
+      
+      if (db.downtime.length > 10) {
+        db.downtime = db.downtime.slice(-10);
+      }
+      
+      console.error(`[DatabaseManager] ❌ LocalStorage offline: ${error.message}`);
+    }
+  }
+  
+  /**
+   * Vérifie sessionStorage
+   */
+  async checkSessionStorage() {
+    const db = this.databases.sessionStorage;
+    const startTime = Date.now();
+    
+    try {
+      const testKey = '__db_test__';
+      const testValue = Date.now().toString();
+      
+      sessionStorage.setItem(testKey, testValue);
+      const readValue = sessionStorage.getItem(testKey);
+      sessionStorage.removeItem(testKey);
+      
+      if (readValue !== testValue) {
+        throw new Error('Read/Write mismatch');
+      }
+      
+      db.status = 'online';
+      db.lastError = null;
+      db.failureCount = 0;
+      db.active = true;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      
+      console.log(`[DatabaseManager] ✅ SessionStorage online (${db.responseTime}ms)`);
+      
+    } catch (error) {
+      db.status = 'offline';
+      db.lastError = error.message;
+      db.failureCount++;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      db.active = false;
+      
+      db.downtime.push({
+        timestamp: new Date().toISOString(),
+        error: error.message,
+        duration: null
+      });
+      
+      if (db.downtime.length > 10) {
+        db.downtime = db.downtime.slice(-10);
+      }
+      
+      console.error(`[DatabaseManager] ❌ SessionStorage offline: ${error.message}`);
+    }
+  }
+  
+  /**
+   * Vérifie IndexedDB
+   */
+  async checkIndexedDB() {
+    const db = this.databases.indexedDB;
+    const startTime = Date.now();
+    
+    try {
+      // Test d'ouverture de connexion
+      const request = indexedDB.open('__db_test__', 1);
+      
+      await new Promise((resolve, reject) => {
+        request.onsuccess = () => {
+          const database = request.result;
+          database.close();
+          indexedDB.deleteDatabase('__db_test__');
+          resolve();
+        };
+        
+        request.onerror = () => {
+          reject(new Error(request.error?.message || 'IndexedDB error'));
+        };
+        
+        request.onupgradeneeded = (event) => {
+          const database = event.target.result;
+          if (!database.objectStoreNames.contains('test')) {
+            database.createObjectStore('test', { keyPath: 'id' });
+          }
+        };
+        
+        // Timeout après 3 secondes
+        setTimeout(() => reject(new Error('Timeout')), 3000);
+      });
+      
+      db.status = 'online';
+      db.lastError = null;
+      db.failureCount = 0;
+      db.active = true;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      
+      console.log(`[DatabaseManager] ✅ IndexedDB online (${db.responseTime}ms)`);
+      
+    } catch (error) {
+      db.status = 'offline';
+      db.lastError = error.message;
+      db.failureCount++;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      db.active = false;
+      
+      db.downtime.push({
+        timestamp: new Date().toISOString(),
+        error: error.message,
+        duration: null
+      });
+      
+      if (db.downtime.length > 10) {
+        db.downtime = db.downtime.slice(-10);
+      }
+      
+      console.error(`[DatabaseManager] ❌ IndexedDB offline: ${error.message}`);
+    }
+  }
+  
+  /**
+   * Réactive une base de données spécifique
+   */
+  async reactivateDatabase(dbKey) {
+    console.log(`[DatabaseManager] 🔄 Tentative de réactivation: ${dbKey}`);
+    
+    const db = this.databases[dbKey];
+    if (!db) {
+      console.error(`[DatabaseManager] ❌ Base de données inconnue: ${dbKey}`);
+      return { success: false, message: 'Base de données inconnue' };
+    }
+    
+    // Réinitialiser les compteurs
+    db.failureCount = 0;
+    db.lastError = null;
+    
+    // Tentative de check immédiat
+    switch (dbKey) {
+      case 'd1':
+        await this.checkD1Database();
+        break;
+      case 'localStorage':
+        await this.checkLocalStorage();
+        break;
+      case 'sessionStorage':
+        await this.checkSessionStorage();
+        break;
+      case 'indexedDB':
+        await this.checkIndexedDB();
+        break;
+    }
+    
+    // Notifier les listeners
+    this.notifyListeners();
+    
+    if (db.status === 'online') {
+      console.log(`[DatabaseManager] ✅ ${dbKey} réactivée avec succès`);
+      return { 
+        success: true, 
+        message: `${db.name} réactivée avec succès`,
+        responseTime: db.responseTime
+      };
+    } else {
+      console.error(`[DatabaseManager] ❌ Échec réactivation ${dbKey}: ${db.lastError}`);
+      return { 
+        success: false, 
+        message: `Échec: ${db.lastError}`,
+        error: db.lastError
+      };
+    }
+  }
+  
+  /**
+   * Réactive toutes les bases de données offline
+   */
+  async reactivateAllDatabases() {
+    console.log('[DatabaseManager] 🔄 Réactivation de toutes les bases...');
+    
+    const results = {};
+    
+    for (const [key, db] of Object.entries(this.databases)) {
+      if (db.status === 'offline') {
+        results[key] = await this.reactivateDatabase(key);
+      } else {
+        results[key] = { 
+          success: true, 
+          message: 'Déjà en ligne',
+          skipped: true 
+        };
+      }
+    }
+    
+    return results;
+  }
+  
+  /**
+   * Nettoie les caches locaux (localStorage, sessionStorage)
+   */
+  clearLocalCaches() {
+    try {
+      // Sauvegarder les données critiques
+      const criticalKeys = [
+        'queueManager_queue',
+        'production_targets',
+        'auth_token'
+      ];
+      
+      const backup = {};
+      criticalKeys.forEach(key => {
+        const value = localStorage.getItem(key);
+        if (value) {
+          backup[key] = value;
+        }
+      });
+      
+      // Nettoyer
+      localStorage.clear();
+      sessionStorage.clear();
+      
+      // Restaurer les données critiques
+      Object.entries(backup).forEach(([key, value]) => {
+        localStorage.setItem(key, value);
+      });
+      
+      console.log('[DatabaseManager] 🧹 Caches locaux nettoyés (données critiques préservées)');
+      return { success: true, message: 'Caches nettoyés avec succès' };
+      
+    } catch (error) {
+      console.error('[DatabaseManager] ❌ Erreur nettoyage caches:', error);
+      return { success: false, message: error.message };
+    }
+  }
+  
+  /**
+   * Obtient le statut de toutes les bases
+   */
+  getDatabasesStatus() {
+    return {
+      databases: this.databases,
+      summary: {
+        total: Object.keys(this.databases).length,
+        online: Object.values(this.databases).filter(db => db.status === 'online').length,
+        offline: Object.values(this.databases).filter(db => db.status === 'offline').length,
+        unknown: Object.values(this.databases).filter(db => db.status === 'unknown').length
+      },
+      timestamp: new Date().toISOString()
+    };
+  }
+  
+  /**
+   * Ajoute un listener pour les changements d'état
+   */
+  addListener(callback) {
+    this.listeners.push(callback);
+  }
+  
+  /**
+   * Retire un listener
+   */
+  removeListener(callback) {
+    this.listeners = this.listeners.filter(cb => cb !== callback);
+  }
+  
+  /**
+   * Notifie tous les listeners
+   */
+  notifyListeners() {
+    const status = this.getDatabasesStatus();
+    this.listeners.forEach(callback => {
+      try {
+        callback(status);
+      } catch (error) {
+        console.error('[DatabaseManager] Erreur listener:', error);
+      }
+    });
+  }
+  
+  /**
+   * Obtient des recommandations basées sur l'état
+   */
+  getRecommendations() {
+    const recommendations = [];
+    
+    Object.entries(this.databases).forEach(([key, db]) => {
+      if (db.status === 'offline') {
+        recommendations.push({
+          severity: 'critical',
+          database: key,
+          message: `${db.name} est hors ligne`,
+          action: `Cliquez sur "Réactiver" pour tenter une reconnexion`,
+          error: db.lastError
+        });
+      } else if (db.failureCount > 0 && db.status === 'online') {
+        recommendations.push({
+          severity: 'warning',
+          database: key,
+          message: `${db.name} a eu ${db.failureCount} échecs récents`,
+          action: 'Surveillez la stabilité de cette base'
+        });
+      } else if (db.responseTime && db.responseTime > 1000) {
+        recommendations.push({
+          severity: 'info',
+          database: key,
+          message: `${db.name} a un temps de réponse élevé (${db.responseTime}ms)`,
+          action: 'Vérifiez votre connexion réseau'
+        });
+      }
+    });
+    
+    return recommendations;
+  }
+  
+  /**
+   * Destruction du gestionnaire
+   */
+  destroy() {
+    this.stopMonitoring();
+    this.listeners = [];
+    console.log('[DatabaseManager] 🗑️ Gestionnaire détruit');
+  }
+}
+
+// Export global
+window.DatabaseManager = DatabaseManager;

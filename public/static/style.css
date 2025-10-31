@@ -5347,3 +5347,53 @@ tr.sync-pending[style*="border-left"] {
 /* ================================================================= */
 /* FIN CORRECTION v2.6.36.4 */
 /* ================================================================= */
+
+/* ========================================
+   🗄️ v4.0.0: DATABASE MANAGEMENT TABS
+   ======================================== */
+.tab-button {
+  transition: all 0.3s ease;
+}
+
+.tab-button.active {
+  background: white;
+  color: #4f46e5;
+  border-bottom: 2px solid #4f46e5;
+}
+
+.tab-button:not(.active) {
+  color: #6b7280;
+}
+
+.tab-button:not(.active):hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.tab-content {
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Database status indicators */
+.database-status-online {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.database-status-offline {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.database-status-unknown {
+  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+}
+

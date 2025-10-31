@@ -337,6 +337,9 @@ class QueueManager {
         downtime_justified 
       } = item.data;
 
+      // 🚀 v3.3.13: Émettre événement save-start pour monitoring
+      this.emitEvent('save-start', { id, item });
+
       // 🚨 v2.3.11: Utiliser d1Session.fetch() pour gérer les bookmarks automatiquement
       // Garantit que les lectures suivantes verront cette écriture (read-after-write)
       const d1Fetch = window.d1Session?.fetch || fetch;
@@ -363,6 +366,18 @@ class QueueManager {
 
       if (!response.ok) {
         console.error('[QueueManager] Save failed:', response.status, response.statusText);
+        
+        // 🚀 v3.3.13: Émettre événement save-error pour monitoring
+        this.emitEvent('save-error', { 
+          id, 
+          item, 
+          error: {
+            status: response.status,
+            statusText: response.statusText,
+            message: `HTTP ${response.status}: ${response.statusText}`
+          }
+        });
+        
         return false;
       }
 
@@ -375,6 +390,18 @@ class QueueManager {
       return true;
     } catch (error) {
       console.error('[QueueManager] Save error:', error);
+      
+      // 🚀 v3.3.13: Émettre événement save-error pour monitoring (erreur catch)
+      this.emitEvent('save-error', { 
+        id, 
+        item, 
+        error: {
+          message: error.message || 'Unknown error',
+          type: error.name || 'Error',
+          stack: error.stack
+        }
+      });
+      
       return false;
     }
   }

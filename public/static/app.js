@@ -111,6 +111,30 @@ class ProductionDashboard {
       logger.warn('⚠️ [ProductionDashboard] QueueManager not found, using fallback mode');
     }
     
+    // ========================================
+    // 🚨 v3.3.13: SAVE MONITORING SYSTEM
+    // ========================================
+    // Initialiser le système de monitoring des sauvegardes (NON-UI)
+    // L'indicateur UI sera initialisé plus tard dans init() après le rendu du DOM
+    if (window.SaveMonitor && window.queueManager) {
+      window.saveMonitor = new window.SaveMonitor();
+      window.saveMonitor.attachToQueueManager(window.queueManager);
+      logger.info('✅ [ProductionDashboard] Save monitoring system activé');
+    } else {
+      logger.warn('⚠️ [ProductionDashboard] SaveMonitor or QueueManager not found, monitoring disabled');
+    }
+    
+    // ========================================
+    // 🗄️ v4.0.0: DATABASE MANAGEMENT SYSTEM
+    // ========================================
+    // Initialiser le gestionnaire de bases de données
+    if (window.DatabaseManager) {
+      window.databaseManager = new window.DatabaseManager();
+      logger.info('✅ [ProductionDashboard] Database management system activé');
+    } else {
+      logger.warn('⚠️ [ProductionDashboard] DatabaseManager not found');
+    }
+    
     // 🎯 Délégation d'événements pour les boutons dynamiques
     this.setupEventDelegation();
     
@@ -223,9 +247,31 @@ class ProductionDashboard {
     // 🆕 SYSTÈME DE MISE À JOUR AUTOMATIQUE TEMPS RÉEL
     this.setupAutoRefreshSystem();
     
+    // 🚨 v3.3.13: Initialiser l'indicateur de sauvegarde après que le DOM soit complètement chargé
+    // Utiliser setTimeout pour s'assurer que tous les éléments du header sont rendus
+    setTimeout(() => {
+      this.initSaveStatusIndicator();
+    }, 500);
+    
     // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
     window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
     window.dashboard = this; // Rendre l'instance accessible globalement
+  }
+  
+  /**
+   * 🚨 v3.3.13: Initialise le SaveStatusIndicator après que le DOM soit prêt
+   */
+  initSaveStatusIndicator() {
+    if (window.SaveStatusIndicator) {
+      try {
+        window.saveStatusIndicator = new window.SaveStatusIndicator();
+        logger.info('✅ [ProductionDashboard] Save status indicator UI activé');
+      } catch (error) {
+        logger.error('❌ [ProductionDashboard] Erreur initialisation SaveStatusIndicator:', error);
+      }
+    } else {
+      logger.warn('⚠️ [ProductionDashboard] SaveStatusIndicator not found');
+    }
   }
   
   // 🔥 NOUVELLE FONCTION: Overlay de pré-interaction pour plein écran
