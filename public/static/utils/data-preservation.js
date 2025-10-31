@@ -379,9 +379,8 @@ class DataPreservationManager {
       
       if (cleaned > 0) {
         console.log(`✅ [DataPreservation] ${cleaned} anciens backups nettoyés`);
-      } else {
-        console.log(`✅ [DataPreservation] Aucun backup à nettoyer`);
       }
+      // else: silently skip if nothing to clean
       
     } catch (error) {
       console.error('❌ [DataPreservation] Erreur nettoyage:', error);

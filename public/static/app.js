@@ -65,6 +65,11 @@ class ProductionDashboard {
     // 🔥 v4.0.7: Tracking état cerveaux IA pour éviter restaurations inutiles
     this.lastBrainStateHash = null;
     
+    // 🔥 v4.0.15: Tracking état alertes métier pour éviter répétition excessive
+    this.lastCriticalAlertState = null;
+    this.lastCriticalAlertTime = 0;
+    this.criticalAlertDebounceTime = 5000; // 5 secondes minimum entre 2 alertes identiques
+    
     // 🛡️ v2.8.6: Système de protection des données
     this.backupManager = {
       enabled: true,
@@ -1327,7 +1332,7 @@ class ProductionDashboard {
     // Sauvegarder dans localStorage
     try {
       localStorage.setItem(cacheKey, JSON.stringify(cache));
-      logger.info(`💾 [v2.7.2 Cache] ${field} = "${value}" | Ligne ${rowId} | État complet sauvegardé`);
+      logger.debug(`💾 [v2.7.2 Cache] ${field} = "${value}" | Ligne ${rowId} | État complet sauvegardé`);
     } catch (e) {
       logger.warn('⚠️ Impossible de sauvegarder en cache local:', e);
     }
@@ -1513,7 +1518,7 @@ class ProductionDashboard {
       const isEmpty = !produced && !compliant && !comment;
       
       if (isEmpty) {
-        logger.warn('⚠️ Ligne complètement vide détectée - SAUVEGARDE IGNORÉE pour éviter écrasement');
+        logger.debug('⚠️ Ligne complètement vide détectée - SAUVEGARDE IGNORÉE pour éviter écrasement');
         return;
       }
       
@@ -6007,6 +6012,20 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Afficher alerte critique
   showCriticalAlert(criticalDowntimes, productionGaps) {
+    // 🔥 v4.0.15: Debounce pour éviter répétition excessive de warnings métier
+    const currentState = `${criticalDowntimes}_${productionGaps}`;
+    const now = Date.now();
+    
+    // Si même état et debounce time pas écoulée, skip
+    if (this.lastCriticalAlertState === currentState && 
+        (now - this.lastCriticalAlertTime) < this.criticalAlertDebounceTime) {
+      return; // Skip - même alerte récente
+    }
+    
+    // Nouvelle alerte ou état changé ou debounce écoulé
+    this.lastCriticalAlertState = currentState;
+    this.lastCriticalAlertTime = now;
+    
     logger.warn(`🚨 Alerte métier: ${criticalDowntimes} arrêts critiques, ${productionGaps} heures sans production`);
     // Fonction pour afficher les alertes critiques
   }

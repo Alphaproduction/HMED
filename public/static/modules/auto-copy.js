@@ -241,13 +241,13 @@ function setupMutationObserver() {
     const currentTbody = document.getElementById('productionTableBody');
     
     if (currentTbody && currentTbody !== state.tbody) {
-      console.log('🔄 Tableau recréé détecté, réattachement...');
+      if (CONFIG.DEBUG) console.log('🔄 Tableau recréé détecté, réattachement...');
       state.tbody = null;
       state.isListenerAttached = false;
       
       setTimeout(() => {
         if (attachAutoListeners()) {
-          console.log('✅ Listeners réattachés après recréation');
+          if (CONFIG.DEBUG) console.log('✅ Listeners réattachés après recréation');
         }
       }, CONFIG.RETRY_DELAY);
     }

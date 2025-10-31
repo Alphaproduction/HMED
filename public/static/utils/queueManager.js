@@ -202,7 +202,7 @@ class QueueManager {
         try {
           // 🚨 CRITIQUE: Attendre REQUEST_DELAY ms AVANT chaque requête (sauf la première)
           if (i > 0) {
-            console.log('[QueueManager] ⏱️ Attente ' + this.REQUEST_DELAY + 'ms avant requête suivante...');
+            // Waiting between requests silently...
             await new Promise(resolve => setTimeout(resolve, this.REQUEST_DELAY));
           }
           
