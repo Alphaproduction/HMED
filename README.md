@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.13-blue)
+![Version](https://img.shields.io/badge/version-4.0.14-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -91,7 +91,22 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.13
+#### 🐛 Hotfixes v4.0.8 - v4.0.14
+
+**v4.0.14** : Fix Pollution Console - Niveau INFO par Défaut (PERFORMANCE)
+- **Problème**: Console **POLLUÉE** par logs DEBUG excessifs (~90% du volume total)
+- **Symptômes identifiés**:
+  - 16x logs `scanAndBlinkDowntimes` identiques avec keys complets
+  - 16x logs `updatePriorityAlerts` pour chaque ligne du tableau
+  - 10+ logs `Utilisation du tableau principal` répétés
+  - Logs `Valeur inchangée` inutiles sur chaque sauvegarde
+- **Cause racine**: Logger en mode DEBUG sur `.pages.dev` ET `localhost` (détection environnement incorrecte)
+- **Solution**:
+  - `.pages.dev` maintenant considéré comme **PRODUCTION** (pas développement)
+  - Niveau **INFO par défaut PARTOUT** (plus de DEBUG automatique)
+  - Message d'aide: `logger.setLevel('DEBUG')` pour activer si besoin
+- **Impact**: ~90% réduction volume logs, console lisible et professionnelle, DEBUG toujours accessible
+- **URL**: https://d0d2339b.ch09.pages.dev
 
 **v4.0.13** : Fix Configuration D1 Database Locale (CRITIQUE)
 - **Problème**: Erreur `D1_ERROR: no such table: production_data` répétée en boucle en développement local
