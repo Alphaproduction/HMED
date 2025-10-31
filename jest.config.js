@@ -1,61 +1,55 @@
 /**
- * Configuration Jest pour Tests Unitaires & Intégration
- * Phase 5 - Tests & Optimisation v3.4.0
+ * Jest Configuration
+ * 
+ * Configuration for unit testing modules with Jest.
+ * 
+ * @see https://jestjs.io/docs/configuration
  */
 
-export default {
-  // Environnement de test (jsdom pour simuler le navigateur)
+module.exports = {
+  // Test environment
   testEnvironment: 'jsdom',
   
-  // Extensions de fichiers à traiter
-  moduleFileExtensions: ['js', 'jsx', 'mjs'],
-  
-  // Pattern de recherche des tests
+  // Test file patterns
   testMatch: [
-    '**/tests/unit/**/*.test.js',
-    '**/tests/integration/**/*.test.js'
+    '**/tests/**/*.test.js',
+    '**/__tests__/**/*.js'
   ],
   
-  // Transformation des modules ES6
-  transform: {
-    '^.+\\.m?js$': 'babel-jest'
-  },
-  
-  // Modules à ne pas transformer
-  transformIgnorePatterns: [
-    'node_modules/(?!(hono)/)'
-  ],
-  
-  // Configuration de couverture
+  // Coverage collection
   collectCoverageFrom: [
-    'public/static/core/**/*.js',
-    'public/static/modules/bootstrap/**/*.js',
-    '!**/*.test.js',
-    '!**/node_modules/**'
+    'public/static/**/*.js',
+    '!public/static/app.js', // Exclude monolithic app.js for now
+    '!public/static/**/*.min.js'
   ],
   
-  // Seuils de couverture
+  // Coverage thresholds
   coverageThreshold: {
     global: {
-      branches: 60,
-      functions: 60,
-      lines: 60,
-      statements: 60
+      branches: 80,
+      functions: 80,
+      lines: 80,
+      statements: 80
     }
   },
-  
-  // Répertoire de sortie de la couverture
-  coverageDirectory: 'coverage',
-  
-  // Format des rapports
-  coverageReporters: ['text', 'lcov', 'html'],
   
   // Setup files
   setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
   
-  // Verbose pour logs détaillés
+  // Module paths
+  moduleDirectories: ['node_modules', 'public/static'],
+  
+  // Transform
+  transform: {
+    '^.+\\.js$': 'babel-jest'
+  },
+  
+  // Verbose output
   verbose: true,
   
-  // Timeout par test (10 secondes)
-  testTimeout: 10000
+  // Coverage directory
+  coverageDirectory: 'coverage',
+  
+  // Coverage reporters
+  coverageReporters: ['text', 'lcov', 'html']
 };
