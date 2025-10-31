@@ -238,33 +238,68 @@ class DateNavigationManager {
   
   /**
    * 🔥 v4.0.28: ÉCOUTER les événements de sauvegarde pour mise à jour temps réel
+   * 🚀 v4.0.29: Rafraîchissement IMMÉDIAT + debounce pour éviter spam API
    */
   setupSaveEventListeners() {
+    // Throttle pour éviter trop d'appels API (max 1 call / 500ms)
+    this.lastRefreshTime = 0;
+    this.pendingRefresh = false;
+    this.refreshThrottleDelay = 500; // 500ms entre chaque appel API
+    
+    const doRefresh = async () => {
+      const now = Date.now();
+      const timeSinceLastRefresh = now - this.lastRefreshTime;
+      
+      // Si le dernier refresh est récent, attendre
+      if (timeSinceLastRefresh < this.refreshThrottleDelay) {
+        if (!this.pendingRefresh) {
+          this.pendingRefresh = true;
+          const delay = this.refreshThrottleDelay - timeSinceLastRefresh;
+          setTimeout(() => {
+            this.pendingRefresh = false;
+            doRefresh();
+          }, delay);
+        }
+        return;
+      }
+      
+      // Rafraîchir maintenant
+      this.lastRefreshTime = now;
+      console.log('🔄 [DateNavigation] Rafraîchissement IMMÉDIAT de l\'historique...');
+      
+      await this.loadDataForSmartFeatures();
+      
+      // Si le modal est ouvert, rafraîchir aussi la liste
+      if (this.historyDaysModal && !this.historyDaysModal.classList.contains('hidden')) {
+        console.log('🔄 [DateNavigation] Modal ouvert, rafraîchissement liste...');
+        await this.loadHistoryDays();
+      }
+    };
+    
     // Écouter les sauvegardes réussies
     if (window.saveMonitor) {
       window.saveMonitor.on('save-success', (data) => {
-        console.log('🔄 [DateNavigation] Sauvegarde détectée, rafraîchissement historique...');
-        // Rafraîchir les données pour mettre à jour le cache
-        this.loadDataForSmartFeatures();
+        console.log('✅ [DateNavigation] Sauvegarde détectée:', data.id, '→ Rafraîchissement...');
+        doRefresh();
       });
-      console.log('✅ [DateNavigation] Écoute des événements save-success activée');
+      console.log('✅ [DateNavigation] Écoute des événements save-success activée (throttle 500ms)');
     } else {
       // Retry après 500ms si SaveMonitor pas encore prêt
       setTimeout(() => {
         if (window.saveMonitor) {
           window.saveMonitor.on('save-success', (data) => {
-            console.log('🔄 [DateNavigation] Sauvegarde détectée, rafraîchissement historique...');
-            this.loadDataForSmartFeatures();
+            console.log('✅ [DateNavigation] Sauvegarde détectée:', data.id, '→ Rafraîchissement...');
+            doRefresh();
           });
-          console.log('✅ [DateNavigation] Écoute des événements save-success activée (retry)');
+          console.log('✅ [DateNavigation] Écoute des événements save-success activée (retry, throttle 500ms)');
         }
       }, 500);
     }
     
     // Également écouter les mises à jour du tableau (si disponible)
     document.addEventListener('production-data-updated', () => {
-      console.log('🔄 [DateNavigation] Données mises à jour, rafraîchissement historique...');
-      this.loadDataForSmartFeatures();
+      console.log('🔄 [DateNavigation] Événement production-data-updated → Rafraîchissement...');
+      doRefresh();
     });
   }
   
