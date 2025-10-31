@@ -15,6 +15,7 @@
   let isListenerAttached = false;
   let tbody = null;
   let observer = null;
+  let lastRowCount = 0; // 🔥 v4.0.7: Tracker le nombre de lignes pour éviter réattachements inutiles
   
   // ============================================
   // FONCTION PRINCIPALE: Attacher les listeners
@@ -31,6 +32,12 @@
     if (rows.length === 0) {
       logger.debug('⏳ Aucune ligne trouvée encore');
       return false;
+    }
+    
+    // 🔥 v4.0.7: Si listener déjà attaché et nombre de lignes inchangé, skip
+    if (isListenerAttached && lastRowCount === rows.length && tbody._v4AutoHandler) {
+      logger.debug(`⏭️ [v4.0.7] Listener déjà attaché sur ${rows.length} lignes, skip réattachement`);
+      return true;
     }
     
     // Supprimer ancien listener si existe
@@ -135,6 +142,7 @@
     // Attacher le listener
     tbody.addEventListener('input', tbody._v4AutoHandler);
     isListenerAttached = true;
+    lastRowCount = rows.length; // 🔥 v4.0.7: Sauvegarder le nombre de lignes
     
     logger.info('✅ Listener v4 attaché avec succès');
     

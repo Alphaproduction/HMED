@@ -21,7 +21,8 @@ const CONFIG = {
 const state = {
   isListenerAttached: false,
   tbody: null,
-  observer: null
+  observer: null,
+  lastRowCount: 0 // 🔥 v4.0.7: Tracker le nombre de lignes pour éviter réattachements inutiles
 };
 
 // ============================================
@@ -39,6 +40,12 @@ function attachAutoListeners() {
   if (rows.length === 0) {
     if (CONFIG.DEBUG) console.log('⏳ Aucune ligne trouvée encore');
     return false;
+  }
+  
+  // 🔥 v4.0.7: Si listener déjà attaché et nombre de lignes inchangé, skip
+  if (state.isListenerAttached && state.lastRowCount === rows.length && state.tbody._v4AutoHandler) {
+    if (CONFIG.DEBUG) console.log(`⏭️ [v4.0.7] Listener déjà attaché sur ${rows.length} lignes, skip réattachement`);
+    return true;
   }
   
   // Supprimer ancien listener si existe
@@ -143,6 +150,7 @@ function attachAutoListeners() {
   // Attacher le listener
   state.tbody.addEventListener('input', state.tbody._v4AutoHandler);
   state.isListenerAttached = true;
+  state.lastRowCount = rows.length; // 🔥 v4.0.7: Sauvegarder le nombre de lignes
   
   console.log('✅ Listener v4 attaché avec succès');
   

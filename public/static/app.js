@@ -62,6 +62,9 @@ class ProductionDashboard {
     this.justifiedDowntimes = new Map(); // Map(hour_team -> justification)
     this.blinkingElements = new Map(); // Map(elementId -> intervalId)
     
+    // 🔥 v4.0.7: Tracking état cerveaux IA pour éviter restaurations inutiles
+    this.lastBrainStateHash = null;
+    
     // 🛡️ v2.8.6: Système de protection des données
     this.backupManager = {
       enabled: true,
@@ -3952,11 +3955,26 @@ class ProductionDashboard {
   
   // 🧠 v2.6.2: RESTAURER TOUS LES CERVEAUX IA après rechargement
   restoreAllAIBrainIcons() {
+    // 🔥 v4.0.7: Calculer hash de l'état actuel pour détecter les changements
+    const currentStateData = {
+      size: this.justifiedDowntimes.size,
+      team: this.currentTeam,
+      keys: Array.from(this.justifiedDowntimes.keys()).sort()
+    };
+    const currentStateHash = JSON.stringify(currentStateData);
+    
+    // 🔥 v4.0.7: Si l'état n'a pas changé, skip la restauration
+    if (this.lastBrainStateHash === currentStateHash) {
+      logger.debug('⏭️ [v4.0.7] État cerveaux IA inchangé, skip restauration');
+      return;
+    }
+    
     logger.debug(`🧠 [v2.6.17] restoreAllAIBrainIcons - Nombre de justifications: ${this.justifiedDowntimes.size}`);
     logger.debug(`🧠 [v2.6.17] Équipe active: ${this.currentTeam}`);
     
     if (this.justifiedDowntimes.size === 0) {
       logger.debug('ℹ️ [v2.6.17] Aucune justification à restaurer');
+      this.lastBrainStateHash = currentStateHash; // 🔥 v4.0.7: Sauvegarder le hash
       return;
     }
     
@@ -3989,6 +4007,9 @@ class ProductionDashboard {
         logger.error(`❌ [v2.6.17] Erreur showAIBrainIcon pour ${key}:`, err);
       }
     });
+    
+    // 🔥 v4.0.7: Sauvegarder le hash de l'état actuel
+    this.lastBrainStateHash = currentStateHash;
     
     logger.info(`✅ [v2.6.17] ${restored} cerveaux restaurés, ${skipped} ignorés (équipe différente)`);
   }

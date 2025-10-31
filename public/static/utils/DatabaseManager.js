@@ -122,6 +122,7 @@ class DatabaseManager {
   async checkD1Database() {
     const db = this.databases.d1;
     const startTime = Date.now();
+    const previousStatus = db.status; // 🔥 v4.0.7: Mémoriser l'état précédent
     
     try {
       // Test avec une requête simple à l'API
@@ -156,7 +157,10 @@ class DatabaseManager {
       db.responseTime = responseTime;
       db.lastCheck = new Date().toISOString();
       
-      console.log(`[DatabaseManager] ✅ D1 Database online (${responseTime}ms)`);
+      // 🔥 v4.0.7: Ne logger QUE lors des changements d'état
+      if (previousStatus !== 'online') {
+        console.log(`[DatabaseManager] ✅ D1 Database online (${responseTime}ms) - Récupération réussie`);
+      }
       
     } catch (error) {
       db.status = 'offline';
@@ -178,7 +182,10 @@ class DatabaseManager {
         db.downtime = db.downtime.slice(-10);
       }
       
-      console.error(`[DatabaseManager] ❌ D1 Database offline: ${error.message}`);
+      // 🔥 v4.0.7: Ne logger QUE lors du premier échec ou changement d'état
+      if (previousStatus !== 'offline') {
+        console.error(`[DatabaseManager] ❌ D1 Database offline: ${error.message}`);
+      }
     }
   }
   
@@ -188,6 +195,7 @@ class DatabaseManager {
   async checkLocalStorage() {
     const db = this.databases.localStorage;
     const startTime = Date.now();
+    const previousStatus = db.status; // 🔥 v4.0.7: Mémoriser l'état précédent
     
     try {
       // Test d'écriture/lecture
@@ -209,7 +217,10 @@ class DatabaseManager {
       db.responseTime = Date.now() - startTime;
       db.lastCheck = new Date().toISOString();
       
-      console.log(`[DatabaseManager] ✅ LocalStorage online (${db.responseTime}ms)`);
+      // 🔥 v4.0.7: Ne logger QUE lors des changements d'état
+      if (previousStatus !== 'online') {
+        console.log(`[DatabaseManager] ✅ LocalStorage online (${db.responseTime}ms) - Récupération réussie`);
+      }
       
     } catch (error) {
       db.status = 'offline';
@@ -229,7 +240,10 @@ class DatabaseManager {
         db.downtime = db.downtime.slice(-10);
       }
       
-      console.error(`[DatabaseManager] ❌ LocalStorage offline: ${error.message}`);
+      // 🔥 v4.0.7: Ne logger QUE lors du premier échec
+      if (previousStatus !== 'offline') {
+        console.error(`[DatabaseManager] ❌ LocalStorage offline: ${error.message}`);
+      }
     }
   }
   
@@ -239,6 +253,7 @@ class DatabaseManager {
   async checkSessionStorage() {
     const db = this.databases.sessionStorage;
     const startTime = Date.now();
+    const previousStatus = db.status; // 🔥 v4.0.7: Mémoriser l'état précédent
     
     try {
       const testKey = '__db_test__';
@@ -259,7 +274,10 @@ class DatabaseManager {
       db.responseTime = Date.now() - startTime;
       db.lastCheck = new Date().toISOString();
       
-      console.log(`[DatabaseManager] ✅ SessionStorage online (${db.responseTime}ms)`);
+      // 🔥 v4.0.7: Ne logger QUE lors des changements d'état
+      if (previousStatus !== 'online') {
+        console.log(`[DatabaseManager] ✅ SessionStorage online (${db.responseTime}ms) - Récupération réussie`);
+      }
       
     } catch (error) {
       db.status = 'offline';
@@ -279,7 +297,10 @@ class DatabaseManager {
         db.downtime = db.downtime.slice(-10);
       }
       
-      console.error(`[DatabaseManager] ❌ SessionStorage offline: ${error.message}`);
+      // 🔥 v4.0.7: Ne logger QUE lors du premier échec
+      if (previousStatus !== 'offline') {
+        console.error(`[DatabaseManager] ❌ SessionStorage offline: ${error.message}`);
+      }
     }
   }
   
@@ -289,6 +310,7 @@ class DatabaseManager {
   async checkIndexedDB() {
     const db = this.databases.indexedDB;
     const startTime = Date.now();
+    const previousStatus = db.status; // 🔥 v4.0.7: Mémoriser l'état précédent
     
     try {
       // Test d'ouverture de connexion
@@ -324,7 +346,10 @@ class DatabaseManager {
       db.responseTime = Date.now() - startTime;
       db.lastCheck = new Date().toISOString();
       
-      console.log(`[DatabaseManager] ✅ IndexedDB online (${db.responseTime}ms)`);
+      // 🔥 v4.0.7: Ne logger QUE lors des changements d'état
+      if (previousStatus !== 'online') {
+        console.log(`[DatabaseManager] ✅ IndexedDB online (${db.responseTime}ms) - Récupération réussie`);
+      }
       
     } catch (error) {
       db.status = 'offline';
@@ -344,7 +369,10 @@ class DatabaseManager {
         db.downtime = db.downtime.slice(-10);
       }
       
-      console.error(`[DatabaseManager] ❌ IndexedDB offline: ${error.message}`);
+      // 🔥 v4.0.7: Ne logger QUE lors du premier échec
+      if (previousStatus !== 'offline') {
+        console.error(`[DatabaseManager] ❌ IndexedDB offline: ${error.message}`);
+      }
     }
   }
   
