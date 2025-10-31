@@ -239,7 +239,7 @@ class QueueManager {
               this.logFailedOperation(item);
             }
           } else {
-            console.log('[QueueManager] ✅ Operation processed successfully:', item.type, item.id);
+            // Silenced: Operation processed successfully (too verbose)
             // ✅ Succès : réinitialiser le compteur de rate limits
             this.consecutiveRateLimits = 0;
             this.backoffDuration = 30000; // Reset à 30s
@@ -263,9 +263,9 @@ class QueueManager {
       this.saveQueue(finalQueue);
 
       if (finalQueue.length > 0) {
-        console.log('[QueueManager] ⏳ ' + finalQueue.length + ' operation(s) remaining in queue');
+        // Silenced: operations remaining (too verbose)
       } else {
-        console.log('[QueueManager] ✅ Queue processed successfully - all operations completed');
+        // Silenced: queue processed (too verbose)
       }
     } finally {
       this.isProcessing = false;
@@ -411,7 +411,7 @@ class QueueManager {
         return false;
       }
 
-      console.log('[QueueManager] Save success: ID=' + id);
+      // Silenced: Save success (too verbose)
       
       // 🚀 v2.6.36.6: Émettre événement pour mise à jour UI
       // Architecture correcte: QueueManager déclenche les calculs UI APRÈS sauvegarde

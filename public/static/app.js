@@ -743,7 +743,7 @@ class ProductionDashboard {
     
     logger.debug(`   TRS: ${metrics.trs.toFixed(1)}%, TRG: ${metrics.trg.toFixed(1)}%`);
     logger.debug(`   Disponibilité: ${metrics.availability.toFixed(1)}%, Performance: ${metrics.performance.toFixed(1)}%, Qualité: ${metrics.quality.toFixed(1)}%`);
-    logger.info(`📊 === FIN CALCUL TRS/TRG ===\n`);
+    logger.debug(`📊 === FIN CALCUL TRS/TRG ===\n`);
     
     return metrics;
   }
@@ -756,7 +756,7 @@ class ProductionDashboard {
   }
   
   animateGauge(type, value) {
-    logger.info(`🎯 [v2.6.16] Animation jauge ${type}: ${value}%`);
+    logger.debug(`🎯 [v2.6.16] Animation jauge ${type}: ${value}%`);
     
     const progressCircle = document.querySelector(`.${type}-progress`);
     const needle = document.querySelector(`.${type}-needle`);
@@ -774,7 +774,7 @@ class ProductionDashboard {
       // Forcer le reflow pour garantir l'application immédiate
       void progressCircle.offsetWidth;
       
-      logger.info(`✅ [v2.6.16] Cercle ${type} animé: offset=${offset.toFixed(1)}, value=${value}%`);
+      logger.debug(`✅ [v2.6.16] Cercle ${type} animé: offset=${offset.toFixed(1)}, value=${value}%`);
     } else {
       logger.debug(`🔍 Élément .${type}-progress non trouvé (jauge optionnelle)`);
     }
@@ -786,7 +786,7 @@ class ProductionDashboard {
       needle.style.transform = `rotate(${rotation}deg)`;
       needle.style.transformOrigin = '64px 64px';
       
-      logger.info(`✅ [v2.6.16] Aiguille ${type} animée: rotation=${rotation.toFixed(1)}deg, value=${value}%`);
+      logger.debug(`✅ [v2.6.16] Aiguille ${type} animée: rotation=${rotation.toFixed(1)}deg, value=${value}%`);
     } else {
       logger.debug(`🔍 Élément .${type}-needle non trouvé (jauge optionnelle)`);
     }
@@ -3521,7 +3521,7 @@ class ProductionDashboard {
       }
     });
     
-    logger.info(`✅ Scan: ${blinkCount} clignotant(s), ${updateCount} justifié(s) sur ${this.justifiedDowntimes.size} total`);
+    logger.debug(`✅ Scan: ${blinkCount} clignotant(s), ${updateCount} justifié(s) sur ${this.justifiedDowntimes.size} total`);
   }
   
   // 🔍 ANCIEN SYSTÈME SUPPRIMÉ - Utilise maintenant le système IA unifié
@@ -5816,7 +5816,7 @@ class ProductionDashboard {
       // 🏍️ PRIORITÉ 1.5: ✅ AJOUT CRITIQUE - Compteurs TRS/TRG - TEMPS RÉEL
       const tableData = this.getTableData();
       this.updateTRSGauges(tableData);
-      logger.info('✅ [updateAllDashboardTools] TRS/TRG mis à jour en temps réel');
+      logger.debug('✅ [updateAllDashboardTools] TRS/TRG mis à jour en temps réel');
       
       // 📊 PRIORITÉ 2: Graphiques temps réel - STABILISÉ MAIS RÉACTIF
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
@@ -13692,7 +13692,7 @@ if (window.queueManager) {
     dashboard.updateAllDashboardToolsDebounced();
     dashboard.scheduleChartUpdate('save_success', 'normal');
     
-    logger.info(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
+    logger.debug(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
   });
   
   logger.info('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');
