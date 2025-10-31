@@ -61,6 +61,15 @@ class SaveMonitor {
       autoHeal: true
     };
     
+    // 🔥 v4.0.21: THROTTLE/DEBOUNCE pour health-changed
+    // Évite de spammer les événements pendant le traitement par batch
+    this.healthUpdateDebounce = {
+      timeout: null,
+      delay: 500,                   // Attendre 500ms après dernière mise à jour
+      lastState: null,              // Tracker le dernier état émis
+      pendingUpdate: false          // Flag pour savoir si update en attente
+    };
+    
     // 🚀 DÉMARRAGE
     this.init();
   }
@@ -411,8 +420,48 @@ class SaveMonitor {
       circuitBreakerState: this.circuitBreaker.state
     };
     
-    // Émettre changement d'état global
-    this.emit('health-changed', this.globalHealth);
+    // 🔥 v4.0.21: DEBOUNCED EMISSION pour éviter spam pendant batch processing
+    // Au lieu d'émettre immédiatement, on attend 500ms après la dernière mise à jour
+    this.scheduleHealthChangedEmission();
+  }
+  
+  /**
+   * 🔥 v4.0.21: NOUVELLE MÉTHODE - Émission debouncée des événements health-changed
+   * Évite de spammer les listeners pendant le traitement séquentiel des batches
+   */
+  scheduleHealthChangedEmission() {
+    // Clear le timeout existant si présent
+    if (this.healthUpdateDebounce.timeout) {
+      clearTimeout(this.healthUpdateDebounce.timeout);
+    }
+    
+    // Créer un state snapshot pour change detection
+    const currentState = JSON.stringify({
+      status: this.globalHealth.status,
+      score: this.globalHealth.score,
+      pendingCount: this.globalHealth.pendingCount,
+      errorCount: this.globalHealth.errorCount
+    });
+    
+    // 🚀 OPTIMISATION: Ne pas émettre si aucun changement réel
+    if (this.healthUpdateDebounce.lastState === currentState) {
+      return; // État identique, skip emission
+    }
+    
+    // Marquer qu'une mise à jour est en attente
+    this.healthUpdateDebounce.pendingUpdate = true;
+    
+    // Programmer l'émission après le délai de debounce
+    this.healthUpdateDebounce.timeout = setTimeout(() => {
+      // Émettre seulement si toujours pending (pas annulé entre-temps)
+      if (this.healthUpdateDebounce.pendingUpdate) {
+        this.healthUpdateDebounce.lastState = currentState;
+        this.healthUpdateDebounce.pendingUpdate = false;
+        
+        // Émettre l'événement
+        this.emit('health-changed', this.globalHealth);
+      }
+    }, this.healthUpdateDebounce.delay);
   }
   
   /**

@@ -22,7 +22,7 @@ class D1SessionManager {
     // Charger le bookmark depuis localStorage au démarrage
     this.loadBookmark();
     
-    console.log('[D1 Session] Manager initialisé, bookmark:', this.bookmark || 'first-unconstrained');
+    if (window.logger) window.logger.debug('[D1 Session] Manager initialisé, bookmark:', this.bookmark || 'first-unconstrained');
   }
 
   /**
@@ -33,10 +33,10 @@ class D1SessionManager {
       const stored = localStorage.getItem(this.STORAGE_KEY);
       if (stored) {
         this.bookmark = stored;
-        console.log('[D1 Session] Bookmark chargé depuis localStorage:', this.bookmark);
+        if (window.logger) window.logger.debug('[D1 Session] Bookmark chargé depuis localStorage:', this.bookmark);
       }
     } catch (e) {
-      console.warn('[D1 Session] Impossible de charger bookmark:', e);
+      if (window.logger) window.logger.warn('[D1 Session] Impossible de charger bookmark:', e);
     }
   }
 
@@ -49,7 +49,7 @@ class D1SessionManager {
     try {
       localStorage.setItem(this.STORAGE_KEY, this.bookmark);
     } catch (e) {
-      console.warn('[D1 Session] Impossible de sauvegarder bookmark:', e);
+      if (window.logger) window.logger.warn('[D1 Session] Impossible de sauvegarder bookmark:', e);
     }
   }
 
@@ -69,7 +69,7 @@ class D1SessionManager {
     const newBookmark = response.headers.get('x-d1-bookmark');
     
     if (newBookmark && newBookmark !== this.bookmark) {
-      console.log('[D1 Session] Bookmark mis à jour:', this.bookmark, '→', newBookmark);
+      if (window.logger) window.logger.debug('[D1 Session] Bookmark mis à jour:', this.bookmark, '→', newBookmark);
       this.bookmark = newBookmark;
       this.saveBookmark();
     }
@@ -111,12 +111,12 @@ class D1SessionManager {
    * Reset le bookmark (pour tests ou déconnexion)
    */
   reset() {
-    console.log('[D1 Session] Reset bookmark');
+    if (window.logger) window.logger.debug('[D1 Session] Reset bookmark');
     this.bookmark = null;
     try {
       localStorage.removeItem(this.STORAGE_KEY);
     } catch (e) {
-      console.warn('[D1 Session] Impossible de supprimer bookmark:', e);
+      if (window.logger) window.logger.warn('[D1 Session] Impossible de supprimer bookmark:', e);
     }
   }
 }
@@ -132,6 +132,6 @@ window.d1Session = new D1SessionManager();
 
 // Résoudre la Promise après initialisation complète
 setTimeout(() => {
-  console.log('[D1 Session] Résolution de d1SessionReady - QueueManager peut démarrer');
+  if (window.logger) window.logger.debug('[D1 Session] Résolution de d1SessionReady - QueueManager peut démarrer');
   resolveD1Ready(true);
 }, 100); // Petit délai pour garantir que loadBookmark() est terminé

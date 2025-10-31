@@ -68,6 +68,9 @@ class DateNavigationManager {
     // 🆕 ÉTAPE 5: Charger les données pour suggestions intelligentes
     this.loadDataForSmartFeatures();
     
+    // 🔥 v4.0.28: ÉCOUTER les événements de sauvegarde pour mise à jour temps réel
+    this.setupSaveEventListeners();
+    
     console.log('✅ [SMART DateNavigationManager] Prêt avec fonctionnalités intelligentes');
   }
   
@@ -231,6 +234,38 @@ class DateNavigationManager {
       badge.style.backgroundColor = '#EF4444'; // red-500
       badge.title = '○ Données minimales';
     }
+  }
+  
+  /**
+   * 🔥 v4.0.28: ÉCOUTER les événements de sauvegarde pour mise à jour temps réel
+   */
+  setupSaveEventListeners() {
+    // Écouter les sauvegardes réussies
+    if (window.saveMonitor) {
+      window.saveMonitor.on('save-success', (data) => {
+        console.log('🔄 [DateNavigation] Sauvegarde détectée, rafraîchissement historique...');
+        // Rafraîchir les données pour mettre à jour le cache
+        this.loadDataForSmartFeatures();
+      });
+      console.log('✅ [DateNavigation] Écoute des événements save-success activée');
+    } else {
+      // Retry après 500ms si SaveMonitor pas encore prêt
+      setTimeout(() => {
+        if (window.saveMonitor) {
+          window.saveMonitor.on('save-success', (data) => {
+            console.log('🔄 [DateNavigation] Sauvegarde détectée, rafraîchissement historique...');
+            this.loadDataForSmartFeatures();
+          });
+          console.log('✅ [DateNavigation] Écoute des événements save-success activée (retry)');
+        }
+      }, 500);
+    }
+    
+    // Également écouter les mises à jour du tableau (si disponible)
+    document.addEventListener('production-data-updated', () => {
+      console.log('🔄 [DateNavigation] Données mises à jour, rafraîchissement historique...');
+      this.loadDataForSmartFeatures();
+    });
   }
   
   /**

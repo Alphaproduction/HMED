@@ -59,7 +59,7 @@ class QueueManager {
       try {
         callback(data);
       } catch (error) {
-        console.error('[QueueManager] Error in event listener:', eventName, error);
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Error in event listener:', eventName, error);
       }
     });
   }
@@ -69,16 +69,16 @@ class QueueManager {
    */
   async startBackgroundSync() {
     if (this.syncIntervalId) {
-      console.warn('[QueueManager] Background sync already running');
+      window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] Background sync already running');
       return;
     }
 
     // 🚨 v2.3.15: Attendre que d1Session soit complètement initialisé (évite race condition)
-    console.log('[QueueManager] En attente de D1 Session...');
+    if (window.logger) window.logger.debug('[QueueManager] En attente de D1 Session...');
     await window.d1SessionReady;
-    console.log('[QueueManager] D1 Session prête. Démarrage de la synchronisation...');
+    if (window.logger) window.logger.debug('[QueueManager] D1 Session prête. Démarrage de la synchronisation...');
 
-    console.log('[QueueManager] Starting background sync (interval: ' + this.SYNC_INTERVAL + 'ms)');
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Starting background sync (interval: ' + this.SYNC_INTERVAL + 'ms)');
     this.syncIntervalId = setInterval(() => {
       this.processQueue();
     }, this.SYNC_INTERVAL);
@@ -94,7 +94,7 @@ class QueueManager {
     if (this.syncIntervalId) {
       clearInterval(this.syncIntervalId);
       this.syncIntervalId = null;
-      console.log('[QueueManager] Background sync stopped');
+      window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Background sync stopped');
     }
   }
 
@@ -119,7 +119,7 @@ class QueueManager {
     queue.push(item);
     this.saveQueue(queue);
 
-    console.log('[QueueManager] Enqueued operation:', item.type, 'ID:', item.id);
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Enqueued operation:', item.type, 'ID:', item.id);
     return item.id;
   }
 
@@ -132,7 +132,7 @@ class QueueManager {
       const queueStr = localStorage.getItem(this.QUEUE_KEY);
       return queueStr ? JSON.parse(queueStr) : [];
     } catch (error) {
-      console.error('[QueueManager] Error reading queue:', error);
+      window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Error reading queue:', error);
       return [];
     }
   }
@@ -145,7 +145,7 @@ class QueueManager {
     try {
       localStorage.setItem(this.QUEUE_KEY, JSON.stringify(queue));
     } catch (error) {
-      console.error('[QueueManager] Error saving queue:', error);
+      window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Error saving queue:', error);
     }
   }
 
@@ -158,12 +158,12 @@ class QueueManager {
     if (this.isBackoffActive) {
       const remainingTime = Math.ceil((this.backoffUntil - Date.now()) / 1000);
       if (remainingTime > 0) {
-        console.log('[QueueManager] 🛑 Backoff actif - ' + remainingTime + 's restantes');
+        window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] 🛑 Backoff actif - ' + remainingTime + 's restantes');
         return;
       } else {
         // Backoff terminé
         this.isBackoffActive = false;
-        console.log('[QueueManager] ✅ Backoff terminé - Reprise du traitement');
+        window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] ✅ Backoff terminé - Reprise du traitement');
         
         // 🚀 v3.3.2: Traiter les opérations mises en attente pendant le backoff
         this.processPendingOperations();
@@ -185,9 +185,9 @@ class QueueManager {
     const batch = queue.slice(0, batchSize);
     const deferred = queue.slice(batchSize);
 
-    console.log('[QueueManager] 🔄 Processing ' + batch.length + ' operation(s) SÉQUENTIELLEMENT (Batch ' + batch.length + '/' + queue.length + ')');
+    if (window.logger) window.logger.debug('[QueueManager] 🔄 Processing ' + batch.length + ' operation(s) SÉQUENTIELLEMENT (Batch ' + batch.length + '/' + queue.length + ')');
     if (deferred.length > 0) {
-      console.log('[QueueManager] ⏳ ' + deferred.length + ' operation(s) deferred to next cycle');
+      if (window.logger) window.logger.debug('[QueueManager] ⏳ ' + deferred.length + ' operation(s) deferred to next cycle');
     }
     
     this.isProcessing = true;
@@ -210,7 +210,7 @@ class QueueManager {
           
           // 🚨 v3.3.2: Gérer les erreurs 429 spécifiquement
           if (result === 'RATE_LIMIT') {
-            console.error('[QueueManager] 🚨 429 TOO MANY REQUESTS - Rate limit exceeded');
+            window.logger?.error?.bind(window.logger) || console.error('[QueueManager] 🚨 429 TOO MANY REQUESTS - Rate limit exceeded');
             
             // Activer le backoff avec durée exponentielle
             this.activateBackoff();
@@ -220,8 +220,8 @@ class QueueManager {
             remainingQueue.push(...batch.slice(i + 1));
             remainingQueue.push(...deferred); // Ne pas oublier les items différés
             
-            console.log('[QueueManager] 🛑 Rate limit hit - Stopping queue processing');
-            console.log('[QueueManager] 🔄 Queue will retry in ' + (this.backoffDuration / 1000) + 's (backoff active)');
+            window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] 🛑 Rate limit hit - Stopping queue processing');
+            window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] 🔄 Queue will retry in ' + (this.backoffDuration / 1000) + 's (backoff active)');
             break; // Arrêter le traitement immédiatement
           }
           
@@ -232,10 +232,10 @@ class QueueManager {
             if (item.retries < this.MAX_RETRIES) {
               // Garder dans la file pour réessayer
               remainingQueue.push(item);
-              console.warn('[QueueManager] ⚠️ Operation failed, will retry (' + item.retries + '/' + this.MAX_RETRIES + '):', item.type);
+              window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] ⚠️ Operation failed, will retry (' + item.retries + '/' + this.MAX_RETRIES + '):', item.type);
             } else {
               // Trop de tentatives : abandonner et logger
-              console.error('[QueueManager] ❌ Operation failed after ' + this.MAX_RETRIES + ' retries, discarding:', item.type, item.id);
+              window.logger?.error?.bind(window.logger) || console.error('[QueueManager] ❌ Operation failed after ' + this.MAX_RETRIES + ' retries, discarding:', item.type, item.id);
               this.logFailedOperation(item);
             }
           } else {
@@ -246,7 +246,7 @@ class QueueManager {
           }
           // Si success = true, l'opération est retirée de la file
         } catch (error) {
-          console.error('[QueueManager] ❌ Error processing item:', error, item);
+          window.logger?.error?.bind(window.logger) || console.error('[QueueManager] ❌ Error processing item:', error, item);
           
           // En cas d'erreur inattendue, garder dans la file
           item.retries = (item.retries || 0) + 1;
@@ -278,7 +278,7 @@ class QueueManager {
    * @returns {Promise<void>} - Promesse résolue quand toutes les opérations sont traitées
    */
   async flush() {
-    console.log('[QueueManager] 🔄 Flush: Traitement immédiat de la file d\'attente...');
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] 🔄 Flush: Traitement immédiat de la file d\'attente...');
     
     // Traiter la queue immédiatement (même si déjà en cours)
     await this.processQueue();
@@ -286,10 +286,10 @@ class QueueManager {
     // Vérifier qu'il ne reste rien
     const remainingQueue = this.getQueue();
     if (remainingQueue.length > 0) {
-      console.warn('[QueueManager] ⚠️ Flush: ' + remainingQueue.length + ' opération(s) échouée(s)');
-      console.warn('[QueueManager] Certaines opérations ont échoué et seront réessayées plus tard');
+      window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] ⚠️ Flush: ' + remainingQueue.length + ' opération(s) échouée(s)');
+      window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] Certaines opérations ont échoué et seront réessayées plus tard');
     } else {
-      console.log('[QueueManager] ✅ Flush: Toutes les opérations traitées avec succès');
+      window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] ✅ Flush: Toutes les opérations traitées avec succès');
     }
   }
 
@@ -307,7 +307,7 @@ class QueueManager {
       case 'delete':
         return await this.processDelete(item);
       default:
-        console.error('[QueueManager] Unknown operation type:', item.type);
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Unknown operation type:', item.type);
         return false;
     }
   }
@@ -327,24 +327,50 @@ class QueueManager {
 
       // 🚨 v3.3.2: Détecter les erreurs 429
       if (response.status === 429) {
-        console.error('[QueueManager] 🚨 Rate limit hit (429) for ensure operation');
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] 🚨 Rate limit hit (429) for ensure operation');
         return 'RATE_LIMIT';
       }
 
       if (!response.ok) {
-        console.error('[QueueManager] Ensure failed:', response.status, response.statusText);
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Ensure failed:', response.status, response.statusText);
+        
+        // 🔥 v4.0.24: Émettre événement save-error pour monitoring (BUGFIX)
+        // AVANT: Retournait false silencieusement → SaveMonitor ne détectait RIEN
+        // APRÈS: Émet save-error → SaveMonitor affiche indicateur rouge + diagnostic
+        this.emitEvent('save-error', { 
+          item, 
+          error: {
+            status: response.status,
+            statusText: response.statusText,
+            message: `HTTP ${response.status}: ${response.statusText}`,
+            operation: 'ensure'
+          }
+        });
+        
         return false;
       }
 
       const result = await response.json();
-      console.log('[QueueManager] Ensure success:', item.data.hour, item.data.team);
+      window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Ensure success:', item.data.hour, item.data.team);
       
       // 🚀 v2.6.36.6: Émettre événement
       this.emitEvent('ensure-success', { item });
       
       return true;
     } catch (error) {
-      console.error('[QueueManager] Ensure error:', error);
+      window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Ensure error:', error);
+      
+      // 🔥 v4.0.24: Émettre événement save-error pour monitoring (erreur catch)
+      this.emitEvent('save-error', { 
+        item, 
+        error: {
+          message: error.message || 'Unknown error',
+          type: error.name || 'Error',
+          stack: error.stack,
+          operation: 'ensure'
+        }
+      });
+      
       return false;
     }
   }
@@ -390,12 +416,12 @@ class QueueManager {
 
       // 🚨 v3.3.2: Détecter les erreurs 429 spécifiquement
       if (response.status === 429) {
-        console.error('[QueueManager] 🚨 Rate limit hit (429) for save operation ID=' + id);
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] 🚨 Rate limit hit (429) for save operation ID=' + id);
         return 'RATE_LIMIT';
       }
 
       if (!response.ok) {
-        console.error('[QueueManager] Save failed:', response.status, response.statusText);
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Save failed:', response.status, response.statusText);
         
         // 🚀 v3.3.13: Émettre événement save-error pour monitoring
         this.emitEvent('save-error', { 
@@ -419,7 +445,7 @@ class QueueManager {
       
       return true;
     } catch (error) {
-      console.error('[QueueManager] Save error:', error);
+      window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Save error:', error);
       
       // 🚀 v3.3.13: Émettre événement save-error pour monitoring (erreur catch)
       this.emitEvent('save-error', { 
@@ -449,19 +475,43 @@ class QueueManager {
 
       // 🚨 v3.3.2: Détecter les erreurs 429
       if (response.status === 429) {
-        console.error('[QueueManager] 🚨 Rate limit hit (429) for delete operation');
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] 🚨 Rate limit hit (429) for delete operation');
         return 'RATE_LIMIT';
       }
 
       if (!response.ok) {
-        console.error('[QueueManager] Delete failed:', response.status, response.statusText);
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Delete failed:', response.status, response.statusText);
+        
+        // 🔥 v4.0.24: Émettre événement save-error pour monitoring (BUGFIX)
+        this.emitEvent('save-error', { 
+          item, 
+          error: {
+            status: response.status,
+            statusText: response.statusText,
+            message: `HTTP ${response.status}: ${response.statusText}`,
+            operation: 'delete'
+          }
+        });
+        
         return false;
       }
 
-      console.log('[QueueManager] Delete success: ID=' + item.data.id);
+      window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Delete success: ID=' + item.data.id);
       return true;
     } catch (error) {
-      console.error('[QueueManager] Delete error:', error);
+      window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Delete error:', error);
+      
+      // 🔥 v4.0.24: Émettre événement save-error pour monitoring (erreur catch)
+      this.emitEvent('save-error', { 
+        item, 
+        error: {
+          message: error.message || 'Unknown error',
+          type: error.name || 'Error',
+          stack: error.stack,
+          operation: 'delete'
+        }
+      });
+      
       return false;
     }
   }
@@ -493,7 +543,7 @@ class QueueManager {
       
       localStorage.setItem('hmed_failed_operations', JSON.stringify(failedOps));
     } catch (error) {
-      console.error('[QueueManager] Error logging failed operation:', error);
+      window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Error logging failed operation:', error);
     }
   }
 
@@ -525,7 +575,7 @@ class QueueManager {
    */
   clearQueue() {
     localStorage.removeItem(this.QUEUE_KEY);
-    console.log('[QueueManager] Queue cleared');
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Queue cleared');
   }
 
   /**
@@ -533,7 +583,7 @@ class QueueManager {
    */
   logStats() {
     const stats = this.getStats();
-    console.log('[QueueManager] Stats:', stats);
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Stats:', stats);
   }
   
   /**
@@ -551,7 +601,7 @@ class QueueManager {
     this.isBackoffActive = true;
     this.backoffUntil = Date.now() + this.backoffDuration;
     
-    console.log('[QueueManager] 🛑 Backoff activé: ' + (this.backoffDuration / 1000) + 's (tentative #' + this.consecutiveRateLimits + ')');
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] 🛑 Backoff activé: ' + (this.backoffDuration / 1000) + 's (tentative #' + this.consecutiveRateLimits + ')');
     
     // Émettre événement pour informer l'UI
     this.emitEvent('backoff-activated', {
@@ -581,8 +631,8 @@ class QueueManager {
   enqueueSafe(operation) {
     if (this.isInBackoff()) {
       const remainingTime = Math.ceil((this.backoffUntil - Date.now()) / 1000);
-      console.warn('[QueueManager] ⚠️ Opération refusée - Backoff actif (' + remainingTime + 's restantes)');
-      console.warn('[QueueManager] L\'opération sera ajoutée après la fin du backoff');
+      window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] ⚠️ Opération refusée - Backoff actif (' + remainingTime + 's restantes)');
+      window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] L\'opération sera ajoutée après la fin du backoff');
       
       // Stocker l'opération dans une file d'attente spéciale
       const pendingKey = 'hmed_pending_operations';
@@ -590,9 +640,9 @@ class QueueManager {
         const pending = JSON.parse(localStorage.getItem(pendingKey) || '[]');
         pending.push(operation);
         localStorage.setItem(pendingKey, JSON.stringify(pending));
-        console.log('[QueueManager] ✅ Opération mise en attente post-backoff');
+        window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] ✅ Opération mise en attente post-backoff');
       } catch (error) {
-        console.error('[QueueManager] Erreur lors de la mise en attente:', error);
+        window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Erreur lors de la mise en attente:', error);
       }
       
       return null;
@@ -610,16 +660,16 @@ class QueueManager {
     try {
       const pending = JSON.parse(localStorage.getItem(pendingKey) || '[]');
       if (pending.length > 0) {
-        console.log('[QueueManager] 🔄 Ajout de ' + pending.length + ' opérations en attente à la file');
+        window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] 🔄 Ajout de ' + pending.length + ' opérations en attente à la file');
         pending.forEach(op => this.enqueue(op));
         localStorage.removeItem(pendingKey);
       }
     } catch (error) {
-      console.error('[QueueManager] Erreur lors du traitement des opérations en attente:', error);
+      window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Erreur lors du traitement des opérations en attente:', error);
     }
   }
 }
 
 // Export singleton
 window.queueManager = new QueueManager();
-console.log('[QueueManager] Initialized');
+window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Initialized');

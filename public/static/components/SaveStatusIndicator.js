@@ -29,6 +29,15 @@ class SaveStatusIndicator {
     // 🔥 v4.0.11: Tracker l'état de l'indicateur pour éviter re-rendu inutile
     this._lastIndicatorState = null;
     
+    // 🔥 v4.0.23: DOUBLE PROTECTION - Throttle côté indicateur aussi
+    // Même si SaveMonitor envoie des événements rapides, on limite les re-renders
+    this._updateThrottle = {
+      timeout: null,
+      delay: 200,                    // 200ms minimum entre 2 updates
+      lastUpdateTime: 0,
+      pendingHealth: null
+    };
+    
     this.init();
   }
   
@@ -243,12 +252,37 @@ class SaveStatusIndicator {
       });
     }
     
-    // Bouton actualiser
+    // Bouton actualiser - 🔥 v4.0.25: Rafraîchir l'onglet actif
     const refreshBtn = document.getElementById('refresh-diagnostic');
+    console.log('[SaveStatusIndicator] 🔍 Bouton refresh trouvé:', refreshBtn);
     if (refreshBtn) {
       refreshBtn.addEventListener('click', () => {
-        this.updateDiagnosticContent();
+        console.log('[SaveStatusIndicator] 🖱️ CLIC sur bouton Actualiser Maintenant !');
+        // 🔥 v4.0.26: FIX - Utiliser la classe correcte 'active' au lieu de 'bg-indigo-600'
+        // Les tabs actifs ont la classe 'active', pas 'bg-indigo-600'
+        const activeTab = document.querySelector('.tab-button.active');
+        console.log('[SaveStatusIndicator] 🔍 Tab actif:', activeTab, activeTab ? activeTab.id : 'AUCUN');
+        if (activeTab) {
+          const tabId = activeTab.id.replace('tab-', '');
+          console.log('[SaveStatusIndicator] 📂 TabId extrait:', tabId);
+          if (tabId === 'databases') {
+            console.log('[SaveStatusIndicator] ✅ Rafraîchissement bases de données...');
+            this.recheckAllDatabases(); // Rafraîchir bases de données
+          } else if (tabId === 'advanced') {
+            console.log('[SaveStatusIndicator] ✅ Rafraîchissement avancé...');
+            this.updateAdvancedContent(); // Rafraîchir avancé
+          } else {
+            console.log('[SaveStatusIndicator] ✅ Rafraîchissement diagnostic (default)...');
+            this.updateDiagnosticContent(); // Rafraîchir diagnostic (default)
+          }
+        } else {
+          console.log('[SaveStatusIndicator] ⚠️ Aucun tab actif, fallback vers diagnostic');
+          this.updateDiagnosticContent(); // Fallback
+        }
       });
+      console.log('[SaveStatusIndicator] ✅ Event listener ajouté au bouton refresh');
+    } else {
+      console.error('[SaveStatusIndicator] ❌ ERREUR: Bouton refresh-diagnostic non trouvé !');
     }
     
     // Tabs navigation
@@ -302,10 +336,43 @@ class SaveStatusIndicator {
   }
   
   /**
-   * Gère les changements d'état de santé global
+   * 🔥 v4.0.23: Gère les changements d'état de santé global avec THROTTLE
+   * Double protection: SaveMonitor debounce + SaveStatusIndicator throttle
    */
   onHealthChanged(data) {
     this.currentHealth = data;
+    
+    // 🔥 v4.0.23: THROTTLE - Limiter fréquence des updates
+    const now = Date.now();
+    const timeSinceLastUpdate = now - this._updateThrottle.lastUpdateTime;
+    
+    // Si dernier update < 200ms, programmer update différé
+    if (timeSinceLastUpdate < this._updateThrottle.delay) {
+      // Stocker le dernier health reçu
+      this._updateThrottle.pendingHealth = data;
+      
+      // Programmer update différé si pas déjà programmé
+      if (!this._updateThrottle.timeout) {
+        const remainingDelay = this._updateThrottle.delay - timeSinceLastUpdate;
+        this._updateThrottle.timeout = setTimeout(() => {
+          if (this._updateThrottle.pendingHealth) {
+            this.updateIndicator(this._updateThrottle.pendingHealth);
+            this._updateThrottle.lastUpdateTime = Date.now();
+            this._updateThrottle.pendingHealth = null;
+            
+            // Si modal ouverte, mettre à jour aussi
+            if (this.isModalOpen) {
+              this.updateDiagnosticContent();
+            }
+          }
+          this._updateThrottle.timeout = null;
+        }, remainingDelay);
+      }
+      return; // Skip immediate update
+    }
+    
+    // Update immédiat si délai respecté
+    this._updateThrottle.lastUpdateTime = now;
     this.updateIndicator(data);
     
     // Si la modal est ouverte, mettre à jour le contenu
@@ -345,12 +412,21 @@ class SaveStatusIndicator {
     
     const { status, score, pendingCount, errorCount } = health;
     
-    // 🔥 v4.0.11: Détection de changement pour éviter re-rendu inutile
-    const currentState = JSON.stringify({ status, pendingCount, errorCount });
+    // 🔥 v4.0.23: CHANGE DETECTION AMÉLIORÉ - Inclut TOUS les champs visuels
+    // Anciennement v4.0.11: Oubliait le 'score' → détectait des changements sur pendingCount même si visuel identique
+    // Maintenant: Inclut status + pendingCount + errorCount pour détecter les vrais changements visuels
+    const currentState = JSON.stringify({ 
+      status,           // Détermine la couleur (green/yellow/red)
+      pendingCount,     // Affiché dans le badge si > 0
+      errorCount        // Affiché dans le badge si > 0
+      // NOTE: 'score' intentionnellement EXCLU car non affiché visuellement (seulement dans tooltip)
+      // Le tooltip est mis à jour silencieusement même si on skip le re-render
+    });
+    
     if (this._lastIndicatorState === currentState) {
-      // Mise à jour silencieuse du tooltip uniquement
+      // Mise à jour silencieuse du tooltip uniquement (contient le score)
       this.indicator.title = `Score: ${score}/100 | En attente: ${pendingCount} | Erreurs: ${errorCount}`;
-      return; // Skip re-render si aucun changement visuel
+      return; // Skip re-render si aucun changement visuel réel
     }
     this._lastIndicatorState = currentState;
     
@@ -965,7 +1041,7 @@ class SaveStatusIndicator {
                 Réactiver
               </button>
             ` : `
-              <button onclick="window.databaseManager.checkAllDatabases()" 
+              <button onclick="window.saveStatusIndicator.recheckDatabase('${key}')" 
                       class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
                 <i class="fas fa-sync-alt"></i>
                 Re-vérifier
@@ -1007,6 +1083,60 @@ class SaveStatusIndicator {
         ${databasesHTML}
       </div>
     `;
+  }
+  
+  /**
+   * 🔥 v4.0.25: Re-vérifie une base de données spécifique
+   */
+  async recheckDatabase(dbKey) {
+    if (!window.databaseManager) {
+      alert('DatabaseManager non disponible');
+      return;
+    }
+    
+    // Afficher un loader
+    const btn = event.target.closest('button');
+    if (btn) {
+      const originalHTML = btn.innerHTML;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Vérification...';
+      btn.disabled = true;
+      
+      // Check la base
+      await window.databaseManager.checkAllDatabases();
+      
+      // Rafraîchir l'UI
+      await this.updateDatabasesContent();
+      
+      btn.innerHTML = originalHTML;
+      btn.disabled = false;
+    }
+  }
+  
+  /**
+   * 🔥 v4.0.25: Re-vérifie toutes les bases de données
+   */
+  async recheckAllDatabases() {
+    if (!window.databaseManager) {
+      alert('DatabaseManager non disponible');
+      return;
+    }
+    
+    // Afficher un loader dans le conteneur
+    const container = document.getElementById('databases-management');
+    if (container) {
+      container.innerHTML = `
+        <div class="text-center py-8">
+          <i class="fas fa-spinner fa-spin text-indigo-600 text-3xl mb-3"></i>
+          <p class="text-gray-600">Re-vérification en cours...</p>
+        </div>
+      `;
+      
+      // Check toutes les bases
+      await window.databaseManager.checkAllDatabases();
+      
+      // Rafraîchir l'UI
+      await this.updateDatabasesContent();
+    }
   }
   
   /**

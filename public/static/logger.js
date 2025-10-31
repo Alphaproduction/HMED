@@ -54,8 +54,9 @@
                           !window.location.hostname.includes('127.0.0.1');
       
       // Niveau par défaut selon environnement
-      // 🔥 v4.0.14: INFO partout par défaut pour réduire pollution console
-      this.currentLevel = LogLevel.INFO;
+      // 🔥 v4.0.17: SILENT en production pour éliminer 100% pollution console
+      // Mode SILENT élimine le clignotement du bouton de sauvegarde causé par les logs
+      this.currentLevel = this.isProduction ? LogLevel.SILENT : LogLevel.INFO;
       
       // Timestamp de démarrage pour calcul durée
       this.startTime = Date.now();
@@ -68,19 +69,21 @@
         error: 0
       };
 
-      // Message de démarrage
-      const env = this.isProduction ? 'PRODUCTION' : 'DÉVELOPPEMENT';
-      const level = this.getLevelName(this.currentLevel);
-      console.log(
-        `%c🚀 Logger v2.8.0 initialisé | Env: ${env} | Niveau: ${level}`,
-        'color: #28a745; font-weight: bold; font-size: 12px'
-      );
-      // 🔥 v4.0.14: Message d'aide pour activer DEBUG si besoin
-      if (this.currentLevel > LogLevel.DEBUG) {
+      // Message de démarrage (seulement si pas SILENT)
+      if (this.currentLevel < LogLevel.SILENT) {
+        const env = this.isProduction ? 'PRODUCTION' : 'DÉVELOPPEMENT';
+        const level = this.getLevelName(this.currentLevel);
         console.log(
-          `%c💡 Pour activer les logs DEBUG: logger.setLevel('DEBUG')`,
-          'color: #6c757d; font-style: italic; font-size: 11px'
+          `%c🚀 Logger v2.8.0 initialisé | Env: ${env} | Niveau: ${level}`,
+          'color: #28a745; font-weight: bold; font-size: 12px'
         );
+        // 🔥 v4.0.14: Message d'aide pour activer DEBUG si besoin
+        if (this.currentLevel > LogLevel.DEBUG) {
+          console.log(
+            `%c💡 Pour activer les logs DEBUG: logger.setLevel('DEBUG')`,
+            'color: #6c757d; font-style: italic; font-size: 11px'
+          );
+        }
       }
     }
 
@@ -332,18 +335,20 @@
   window.loggerStats = () => window.logger.showStats();
   window.loggerReset = () => window.logger.resetStats();
 
-  // Message d'aide
-  console.log(
-    '%c💡 Commandes disponibles:',
-    'color: #fd7e14; font-weight: bold',
-    '\n  loggerDebug()  - Active tous les logs',
-    '\n  loggerInfo()   - Niveau INFO (défaut prod)',
-    '\n  loggerWarn()   - Seulement WARN et ERROR',
-    '\n  loggerError()  - Seulement ERROR',
-    '\n  loggerSilent() - Désactive tous les logs',
-    '\n  loggerStats()  - Affiche les statistiques',
-    '\n  loggerReset()  - Réinitialise les stats'
-  );
+  // Message d'aide (seulement en dev)
+  if (!loggerInstance.isProduction) {
+    console.log(
+      '%c💡 Commandes disponibles:',
+      'color: #fd7e14; font-weight: bold',
+      '\n  loggerDebug()  - Active tous les logs',
+      '\n  loggerInfo()   - Niveau INFO',
+      '\n  loggerWarn()   - Seulement WARN et ERROR',
+      '\n  loggerError()  - Seulement ERROR',
+      '\n  loggerSilent() - Désactive tous les logs',
+      '\n  loggerStats()  - Affiche les statistiques',
+      '\n  loggerReset()  - Réinitialise les stats'
+    );
+  }
 
   // 🔧 v3.3.1: Export ES6 pour compatibilité modules
   // Permet: import { logger } from './logger.js'

@@ -5323,8 +5323,69 @@ class ProductionDashboard {
       });
     }
     
+    // 🔥 v4.0.22: SYSTÈME UNIFIÉ DE SAUVEGARDE - Fix déduplication
+    // Un seul debounce par ligne, partagé entre tous les inputs
+    const rowSaveState = {
+      saveTimeout: null,
+      lastSavedValues: new Map(), // Map<fieldName, value>
+      pendingSave: false
+    };
+    
+    // Initialiser les valeurs actuelles
     inputs.forEach(input => {
-      // 🎯 MISE À JOUR INSTANTANÉE DE TOUS LES OUTILS (pour les autres champs comme commentaires)
+      const fieldName = input.dataset.field;
+      if (fieldName) {
+        rowSaveState.lastSavedValues.set(fieldName, input.value);
+      }
+    });
+    
+    // 🔥 v4.0.22: FONCTION UNIFIÉE DE SAUVEGARDE
+    const scheduleRowSave = (triggerType = 'input') => {
+      // Vérifier si au moins une valeur a changé
+      let hasChanges = false;
+      inputs.forEach(input => {
+        const fieldName = input.dataset.field;
+        if (fieldName) {
+          const lastValue = rowSaveState.lastSavedValues.get(fieldName);
+          if (input.value !== lastValue) {
+            hasChanges = true;
+          }
+        }
+      });
+      
+      // Si aucun changement réel, skip
+      if (!hasChanges) {
+        return;
+      }
+      
+      // Clear le timeout existant
+      if (rowSaveState.saveTimeout) {
+        clearTimeout(rowSaveState.saveTimeout);
+      }
+      
+      // Délai selon le trigger
+      const delay = triggerType === 'blur' ? 0 : 300; // Immédiat pour blur, 300ms sinon
+      
+      rowSaveState.saveTimeout = setTimeout(() => {
+        // Sauvegarder la ligne
+        this.autoSaveRow(row);
+        
+        // Mettre à jour les valeurs sauvegardées
+        inputs.forEach(input => {
+          const fieldName = input.dataset.field;
+          if (fieldName) {
+            rowSaveState.lastSavedValues.set(fieldName, input.value);
+          }
+        });
+        
+        rowSaveState.pendingSave = false;
+      }, delay);
+      
+      rowSaveState.pendingSave = true;
+    };
+    
+    inputs.forEach(input => {
+      // 🎯 MISE À JOUR INSTANTANÉE DE L'UI (pour les autres champs comme commentaires)
       input.addEventListener('input', (e) => {
         // Skip si quantity_produced ou quantity_compliant (déjà géré par délégation)
         if (input.dataset.field === 'quantity_produced' || input.dataset.field === 'quantity_compliant') {
@@ -5345,17 +5406,8 @@ class ProductionDashboard {
         this.scheduleChartUpdate('input_event', 'high');
       });
       
-      // 🚀 SAUVEGARDE ULTRA-AGGRESSIVE : Multiple niveaux de protection
-      let saveTimeout;
-      let lastValue = input.value;
-      
-      // 1️⃣ SAUVEGARDE LOCALE INSTANTANÉE (à chaque frappe)
+      // 🔥 v4.0.22: EVENT UNIFIÉ 'input' - Debounce 300ms
       input.addEventListener('input', (e) => {
-        // 🆕 v4.0.5: Vérifier si la valeur a réellement changé
-        if (e.target.value === lastValue) {
-          return; // Aucun changement, ne rien faire
-        }
-        
         // Cache local instantané
         this.saveToLocalCache(row, input.dataset.field, e.target.value);
         
@@ -5364,47 +5416,31 @@ class ProductionDashboard {
           this.scheduleChartUpdate('quantity_produced', 'ultra_high');
         }
         
-        // Sauvegarde BDD ultra-rapide (200ms)
-        clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(() => {
-          this.autoSaveRow(row);
-          lastValue = e.target.value; // 🆕 v4.0.5: Mettre à jour après sauvegarde
-        }, 200); // Ultra-rapide : 200ms au lieu de 800ms
+        // Programmer sauvegarde avec debounce
+        scheduleRowSave('input');
       });
       
-      // 2️⃣ SAUVEGARDE IMMÉDIATE au blur (perte de focus)
+      // 🔥 v4.0.22: EVENT 'blur' - Sauvegarde immédiate
       input.addEventListener('blur', (e) => {
-        clearTimeout(saveTimeout);
-        
         // Validation spéciale pour quantity_compliant
         if (input.dataset.field === 'quantity_compliant') {
           this.validateCompliantQuantity(row);
         }
         
-        // Sauvegarde immédiate si valeur changée
-        if (e.target.value !== lastValue) {
-          this.autoSaveRow(row);
-          lastValue = e.target.value;
-        }
+        // Sauvegarder immédiatement (délai 0)
+        scheduleRowSave('blur');
       });
       
-      // 3️⃣ SAUVEGARDE sur ENTER (confirmation explicite)
+      // 🔥 v4.0.22: EVENT 'keydown' Enter - Sauvegarde + blur
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
-          clearTimeout(saveTimeout);
-          this.autoSaveRow(row);
+          scheduleRowSave('blur'); // Sauvegarde immédiate
           e.target.blur(); // Sort du champ
         }
       });
       
-      // 4️⃣ SAUVEGARDE sur changement de valeur
-      input.addEventListener('change', (e) => {
-        if (e.target.value !== lastValue) {
-          clearTimeout(saveTimeout);
-          this.autoSaveRow(row);
-          lastValue = e.target.value;
-        }
-      });
+      // 🔥 v4.0.22: EVENT 'change' supprimé - Redondant avec input + blur
+      // Le change est déjà couvert par la combinaison input (pendant frappe) + blur (après frappe)
     });
   }
   
