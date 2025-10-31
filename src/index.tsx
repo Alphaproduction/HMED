@@ -318,7 +318,7 @@ app.get('/', (c) => {
                   <span>Rapport AIC</span>
                 </button>
                 
-                <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Ouvrir l'historique complet (Ctrl+H)">
+                <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Ouvrir l&apos;historique complet (Ctrl+H)">
                   <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
                   <span>Historique</span>
                 </button>
@@ -613,11 +613,11 @@ app.get('/', (c) => {
                   <i class="fas fa-eraser"></i>
                   <span>Reset</span>
                 </button>
-                <button id="testAlerteBtn" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l'alerte horaire">
+                <button id="testAlerteBtn" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l&apos;alerte horaire">
                   <i class="fas fa-bell"></i>
                   <span>Test Alerte</span>
                 </button>
-                <button id="reglagesAlerteBtn" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réglages système d'alerte">
+                <button id="reglagesAlerteBtn" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réglages système d&apos;alerte">
                   <i class="fas fa-cog"></i>
                   <span>Réglages Alerte</span>
                 </button>
