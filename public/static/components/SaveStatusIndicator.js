@@ -26,6 +26,9 @@ class SaveStatusIndicator {
       errorCount: 0
     };
     
+    // 🔥 v4.0.11: Tracker l'état de l'indicateur pour éviter re-rendu inutile
+    this._lastIndicatorState = null;
+    
     this.init();
   }
   
@@ -341,6 +344,15 @@ class SaveStatusIndicator {
     if (!this.indicator) return;
     
     const { status, score, pendingCount, errorCount } = health;
+    
+    // 🔥 v4.0.11: Détection de changement pour éviter re-rendu inutile
+    const currentState = JSON.stringify({ status, pendingCount, errorCount });
+    if (this._lastIndicatorState === currentState) {
+      // Mise à jour silencieuse du tooltip uniquement
+      this.indicator.title = `Score: ${score}/100 | En attente: ${pendingCount} | Erreurs: ${errorCount}`;
+      return; // Skip re-render si aucun changement visuel
+    }
+    this._lastIndicatorState = currentState;
     
     // Couleurs selon le statut
     let bgColor, textColor, dotColor, icon, text;
