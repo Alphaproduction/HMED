@@ -238,7 +238,8 @@ class DateNavigationManager {
   
   /**
    * 🔥 v4.0.28: ÉCOUTER les événements de sauvegarde pour mise à jour temps réel
-   * 🚀 v4.0.29: Rafraîchissement IMMÉDIAT + debounce pour éviter spam API
+   * 🚀 v4.0.29: Rafraîchissement IMMÉDIAT + throttle pour éviter spam API
+   * 🔧 v4.0.31: ÉCOUTER QueueManager directement (SaveMonitor ne relaye pas save-success)
    */
   setupSaveEventListeners() {
     // Throttle pour éviter trop d'appels API (max 1 call / 500ms)
@@ -276,22 +277,35 @@ class DateNavigationManager {
       }
     };
     
-    // Écouter les sauvegardes réussies
-    if (window.saveMonitor) {
-      window.saveMonitor.on('save-success', (data) => {
-        console.log('✅ [DateNavigation] Sauvegarde détectée:', data.id, '→ Rafraîchissement...');
+    // 🔧 v4.0.31: ÉCOUTER DIRECTEMENT QueueManager (pas SaveMonitor)
+    // Car SaveMonitor ne relaye pas l'événement save-success
+    if (window.queueManager) {
+      window.queueManager.on('save-success', (data) => {
+        console.log('✅ [DateNavigation] Sauvegarde détectée (QueueManager):', data.id, '→ Rafraîchissement...');
         doRefresh();
       });
-      console.log('✅ [DateNavigation] Écoute des événements save-success activée (throttle 500ms)');
+      
+      window.queueManager.on('ensure-success', (data) => {
+        console.log('✅ [DateNavigation] Ensure réussi (QueueManager):', data.id, '→ Rafraîchissement...');
+        doRefresh();
+      });
+      
+      console.log('✅ [DateNavigation] Écoute de QueueManager activée (save-success, ensure-success)');
     } else {
-      // Retry après 500ms si SaveMonitor pas encore prêt
+      // Retry après 500ms si QueueManager pas encore prêt
       setTimeout(() => {
-        if (window.saveMonitor) {
-          window.saveMonitor.on('save-success', (data) => {
-            console.log('✅ [DateNavigation] Sauvegarde détectée:', data.id, '→ Rafraîchissement...');
+        if (window.queueManager) {
+          window.queueManager.on('save-success', (data) => {
+            console.log('✅ [DateNavigation] Sauvegarde détectée (QueueManager):', data.id, '→ Rafraîchissement...');
             doRefresh();
           });
-          console.log('✅ [DateNavigation] Écoute des événements save-success activée (retry, throttle 500ms)');
+          
+          window.queueManager.on('ensure-success', (data) => {
+            console.log('✅ [DateNavigation] Ensure réussi (QueueManager):', data.id, '→ Rafraîchissement...');
+            doRefresh();
+          });
+          
+          console.log('✅ [DateNavigation] Écoute de QueueManager activée (retry)');
         }
       }, 500);
     }
