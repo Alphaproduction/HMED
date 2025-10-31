@@ -107,6 +107,7 @@ app.get('/', (c) => {
   return c.render(
     <html lang="fr">
       <head>
+        {/* v3.3.5 - Fixed apostrophe escaping */}
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Tableau de Production Cosmétique</title>
@@ -1350,18 +1351,18 @@ app.get('/', (c) => {
         <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
-        <script>{`
-          // Exposer les fonctions globally après chargement du module
+        <script dangerouslySetInnerHTML={{__html: `
+          // Exposer les fonctions globally apres chargement du module
           import('./static/modules/performance-indicator.js').then(module => {
             window.analyzePerformance = module.analyzePerformance;
             window.PERFORMANCE_LEVELS = module.PERFORMANCE_LEVELS;
             window.performanceIndicatorLoaded = true;
-            logger.info('✅ [v2.3.0] Performance Indicator chargé et disponible globalement');
+            logger.info('Performance Indicator charge et disponible globalement');
           }).catch(err => {
-            logger.error('❌ Erreur chargement performance-indicator:', err);
+            logger.error('Erreur chargement performance-indicator:', err);
             window.performanceIndicatorLoaded = false;
           });
-        `}</script>
+        `}}></script>
         {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
         {/* 🚀 PHASE 2 v2.1.0: app.js est maintenant un module ES6 avec imports */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
