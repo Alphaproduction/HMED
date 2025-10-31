@@ -407,7 +407,7 @@ class SaveMonitor {
       lastUpdate: Date.now(),
       pendingCount: pendingCount,
       errorCount: errorCount,
-      successRate: successRate.toFixed(1),
+      successRate: successRate, // 🔥 v4.0.8: Garder comme nombre pour permettre .toFixed() dans UI
       circuitBreakerState: this.circuitBreaker.state
     };
     
