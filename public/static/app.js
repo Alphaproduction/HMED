@@ -11,6 +11,9 @@ import * as AISolutions from './modules/ai-solutions.js';
 import * as HTMLGen from './modules/html-generators.js';
 import * as Validators from './modules/validators.js';
 
+// 🛡️ v3.5.0: API Client avec gestion d'erreurs robuste
+import { apiClient, ApiError } from './utils/api-client.js';
+
 logger.info('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
 logger.info('📦 [Modules] 5 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators');
 
@@ -1937,9 +1940,8 @@ class ProductionDashboard {
       // 🧹 Nettoyer le cache ancien d'abord
       this.cleanLocalCache();
       
-      // ✅ v1.4.17: Vérifier si des données existent AVANT de créer les lignes par défaut
-      const checkResponse = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
-      const checkResult = await checkResponse.json();
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const checkResult = await apiClient.get(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
       
       if (!checkResult.data || checkResult.data.length === 0) {
         logger.debug('📝 Aucune donnée existante, création des entrées par défaut...');
@@ -1959,7 +1961,13 @@ class ProductionDashboard {
       
     } catch (error) {
       logger.error('Erreur lors du chargement initial:', error);
-      this.showError('Erreur lors du chargement des données');
+      
+      // 🛡️ v3.5.0: Message utilisateur friendly
+      if (error instanceof ApiError) {
+        this.showError(error.getUserMessage());
+      } else {
+        this.showError('Erreur lors du chargement des données');
+      }
     }
   }
   
@@ -1995,25 +2003,20 @@ class ProductionDashboard {
     // Créer les entrées vides pour la date courante
     for (const hourData of hours) {
       try {
-        const response = await fetch('/api/production/ensure', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            date: this.currentDate,
-            hour: hourData.hour,
-            team_number: hourData.team
-          })
+        // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+        await apiClient.post('/api/production/ensure', {
+          date: this.currentDate,
+          hour: hourData.hour,
+          team_number: hourData.team
         });
-        
-        // ⚠️ Vérifier erreur 503 - mais continuer pour les autres heures
-        if (!response.ok && response.status === 503) {
-          logger.warn('⚠️ Service D1 inaccessible, création d\'entrées impossible');
-          break; // Sortir de la boucle si D1 down
-        }
       } catch (error) {
         logger.error('❌ Erreur création entrée production:', error);
+        
+        // ⚠️ Si erreur 503, sortir de la boucle
+        if (error instanceof ApiError && error.status === 503) {
+          logger.warn('⚠️ Service D1 inaccessible, création d\'entrées impossible');
+          break;
+        }
       }
     }
   }
@@ -3627,14 +3630,8 @@ class ProductionDashboard {
       const url = `/api/downtime-justifications/${this.currentDate}`;
       logger.debug(`🌐 [v2.4.1] URL: ${url} (pas de filtre team, chargement complet)`);
       
-      const response = await fetch(url);
-      
-      if (!response.ok) {
-        logger.warn('⚠️ [v2.4.0] Impossible de charger les justifications:', response.status, response.statusText);
-        return;
-      }
-      
-      const result = await response.json();
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.get(url);
       logger.info('📦 [v2.4.1] Réponse API brute:', result);
       
       // 🚨 CORRECTION v2.3.23: Le backend retourne 'justifications' et non 'data'
@@ -3766,36 +3763,34 @@ class ProductionDashboard {
     try {
       logger.info(`💾 [v2.5.0] Sauvegarde état cellule ${hour}_${team}:`, downtimeData);
       
-      const response = await fetch('/api/downtime-state', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          date: this.currentDate,
-          hour: hour,
-          team: parseInt(team),
-          downtimeMinutes: downtimeData.downtimeMinutes || 0,
-          quantityProduced: downtimeData.quantityProduced || null,
-          hourlyObjective: this.theoreticalHourlyTarget,
-          isJustified: downtimeData.isJustified || false,
-          justificationText: downtimeData.justificationText || null,
-          justificationCategory: downtimeData.justificationCategory || null,
-          justificationPriority: downtimeData.justificationPriority || null,
-          displayText: downtimeData.displayText || null,
-          backgroundColor: downtimeData.backgroundColor || null,
-          textColor: downtimeData.textColor || null,
-          isBlinking: downtimeData.isBlinking || false
-        })
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      await apiClient.post('/api/downtime-state', {
+        date: this.currentDate,
+        hour: hour,
+        team: parseInt(team),
+        downtimeMinutes: downtimeData.downtimeMinutes || 0,
+        quantityProduced: downtimeData.quantityProduced || null,
+        hourlyObjective: this.theoreticalHourlyTarget,
+        isJustified: downtimeData.isJustified || false,
+        justificationText: downtimeData.justificationText || null,
+        justificationCategory: downtimeData.justificationCategory || null,
+        justificationPriority: downtimeData.justificationPriority || null,
+        displayText: downtimeData.displayText || null,
+        backgroundColor: downtimeData.backgroundColor || null,
+        textColor: downtimeData.textColor || null,
+        isBlinking: downtimeData.isBlinking || false
       });
       
-      if (response.ok) {
-        logger.info(`✅ [v2.5.0] État cellule sauvegardé: ${hour}_${team}`);
-        return true;
-      } else {
-        logger.error(`❌ [v2.5.0] Erreur sauvegarde état cellule:`, response.status);
-        return false;
-      }
+      logger.info(`✅ [v2.5.0] État cellule sauvegardé: ${hour}_${team}`);
+      return true;
+      
     } catch (error) {
       logger.error(`❌ [v2.5.0] Exception sauvegarde état cellule:`, error);
+      
+      // 🛡️ v3.5.0: Message utilisateur friendly
+      if (error instanceof ApiError) {
+        this.showError(error.getUserMessage());
+      }
       return false;
     }
   }
@@ -3808,14 +3803,8 @@ class ProductionDashboard {
       const url = `/api/downtime-state/${this.currentDate}`;
       logger.debug(`🌐 [v2.5.0] URL: ${url}`);
       
-      const response = await fetch(url);
-      
-      if (!response.ok) {
-        logger.warn(`⚠️ [v2.5.0] Impossible de charger les états cellules`);
-        return;
-      }
-      
-      const result = await response.json();
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.get(url);
       const states = result.states || [];
       
       logger.info(`✅ [v2.5.0] ${states.length} états de cellules chargés depuis DB`);
@@ -3940,29 +3929,23 @@ class ProductionDashboard {
         justifications 
       });
       
-      const response = await fetch('/api/downtime-justifications', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          date: this.currentDate,
-          hour: justification.hour,
-          team: justification.team,
-          justifications: justifications
-        })
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.post('/api/downtime-justifications', {
+        date: this.currentDate,
+        hour: justification.hour,
+        team: justification.team,
+        justifications: justifications
       });
       
-      if (response.ok) {
-        const result = await response.json();
-        logger.info('✅ [v1.4.22] Justification sauvegardée en DB:', result);
-      } else {
-        const errorText = await response.text();
-        logger.error('❌ [v1.4.22] Erreur sauvegarde justification DB:', response.status, errorText);
-      }
+      logger.info('✅ [v1.4.22] Justification sauvegardée en DB:', result);
       
     } catch (error) {
       logger.error('❌ Erreur sauvegarde justification DB:', error);
+      
+      // 🛡️ v3.5.0: Message utilisateur friendly
+      if (error instanceof ApiError) {
+        this.showError(error.getUserMessage());
+      }
     }
   }
 
@@ -3971,18 +3954,18 @@ class ProductionDashboard {
     try {
       logger.debug(`🗑️ [v2.5.5] Suppression justification DB pour ${hour} T${team}...`);
       
-      const response = await fetch(`/api/downtime-justifications/${this.currentDate}/${hour}/${team}`, {
-        method: 'DELETE'
-      });
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      await apiClient.delete(`/api/downtime-justifications/${this.currentDate}/${hour}/${team}`);
       
-      if (response.ok) {
-        logger.info(`✅ [v2.5.5] Justification supprimée de la DB: ${hour} T${team}`);
-      } else {
-        logger.error(`❌ [v2.5.5] Erreur suppression justification DB:`, response.status);
-      }
+      logger.info(`✅ [v2.5.5] Justification supprimée de la DB: ${hour} T${team}`);
       
     } catch (error) {
       logger.error(`❌ [v2.5.5] Exception suppression justification DB:`, error);
+      
+      // 🛡️ v3.5.0: Message utilisateur friendly
+      if (error instanceof ApiError) {
+        this.showError(error.getUserMessage());
+      }
     }
   }
 
@@ -5158,8 +5141,8 @@ class ProductionDashboard {
     
     // 🔄 Fallback API (si nécessaire pour données historiques)
     try {
-      const response = await fetch(`/api/top-downtimes/${this.currentDate}`);
-      const result = await response.json();
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.get(`/api/top-downtimes/${this.currentDate}`);
       
       if (result.success && result.data && result.data.length > 0) {
         logger.debug('📡 Données top arrêts reçues depuis API (fallback)');
@@ -5616,30 +5599,28 @@ class ProductionDashboard {
       const hourlyTargetInput = document.getElementById('hourlyTarget');
       const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
       
-      const response = await fetch(`/api/production/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          quantity_produced: produced,
-          quantity_compliant: compliant,
-          operator_comment: comment,
-          fabrication_order: this.currentFabricationOrder || '',
-          batch_number: this.currentBatchNumber || '',
-          hourlyTarget: hourlyTarget,
-          downtime_justified: justified
-        })
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      await apiClient.put(`/api/production/${id}`, {
+        quantity_produced: produced,
+        quantity_compliant: compliant,
+        operator_comment: comment,
+        fabrication_order: this.currentFabricationOrder || '',
+        batch_number: this.currentBatchNumber || '',
+        hourlyTarget: hourlyTarget,
+        downtime_justified: justified
       });
       
-      if (response.ok) {
-        logger.info(`✅ downtime_justified=${justified} sauvegardé en base pour ${hour}_${team}`);
-      } else {
-        throw new Error('Erreur lors de la sauvegarde');
-      }
+      logger.info(`✅ downtime_justified=${justified} sauvegardé en base pour ${hour}_${team}`);
+      
     } catch (error) {
       logger.error('❌ Erreur sauvegarde downtime_justified:', error);
-      this.showError('Erreur lors de la sauvegarde de la justification');
+      
+      // 🛡️ v3.5.0: Message utilisateur friendly
+      if (error instanceof ApiError) {
+        this.showError(error.getUserMessage());
+      } else {
+        this.showError('Erreur lors de la sauvegarde de la justification');
+      }
     }
   }
 
@@ -6032,21 +6013,8 @@ class ProductionDashboard {
   
   // 🔄 Nettoyer les données en base
   async clearDatabaseData() {
-    const response = await fetch(`/api/production/reset/${this.currentDate}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
-    
-    // ⚠️ Vérifier erreur 503 avant de continuer
-    if (!this.handleApiError(response, `POST production reset`)) {
-      throw new Error('Service de base de données inaccessible');
-    }
-    
-    if (!response.ok) {
-      throw new Error('Erreur lors de la réinitialisation en base de données');
-    }
+    // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+    await apiClient.post(`/api/production/reset/${this.currentDate}`);
   }
   
   // 📄 NOTE: generateAICReport() est maintenant géré par le module aic-report.js
@@ -6060,28 +6028,26 @@ class ProductionDashboard {
     // 🔥 CHARGER TOUTES LES JUSTIFICATIONS DEPUIS LA DB AU DÉBUT
     const dbJustifications = new Map();
     try {
-      const response = await fetch(`/api/downtime-justifications/${this.currentDate}`);
-      if (response.ok) {
-        const result = await response.json();
-        const justifications = result.justifications || result.data || [];
-        logger.info(`✅ [Rapport AIC] ${justifications.length} justifications chargées depuis DB pour ${this.currentDate}`);
-        
-        // Organiser par clé hour_team
-        justifications.forEach(just => {
-          const key = `${just.hour}_${just.team_number}`;
-          if (!dbJustifications.has(key)) {
-            dbJustifications.set(key, []);
-          }
-          dbJustifications.get(key).push({
-            category: just.category,
-            cause: just.reason,
-            equipment: just.category,
-            duration: just.duration_minutes || 0,
-            priority: just.priority || 'medium',
-            aiSolution: just.ai_solution || ''
-          });
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.get(`/api/downtime-justifications/${this.currentDate}`);
+      const justifications = result.justifications || result.data || [];
+      logger.info(`✅ [Rapport AIC] ${justifications.length} justifications chargées depuis DB pour ${this.currentDate}`);
+      
+      // Organiser par clé hour_team
+      justifications.forEach(just => {
+        const key = `${just.hour}_${just.team_number}`;
+        if (!dbJustifications.has(key)) {
+          dbJustifications.set(key, []);
+        }
+        dbJustifications.get(key).push({
+          category: just.category,
+          cause: just.reason,
+          equipment: just.category,
+          duration: just.duration_minutes || 0,
+          priority: just.priority || 'medium',
+          aiSolution: just.ai_solution || ''
         });
-      }
+      });
     } catch (error) {
       logger.error('❌ [Rapport AIC] Erreur chargement justifications DB:', error);
     }

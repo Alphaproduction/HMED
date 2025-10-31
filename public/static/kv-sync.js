@@ -5,6 +5,9 @@
  * en utilisant Cloudflare KV au lieu de localStorage
  */
 
+// 🛡️ v3.5.0: Import API Client pour gestion d'erreurs robuste
+import { apiClient, ApiError } from './utils/api-client.js';
+
 (function() {
   'use strict';
 
@@ -79,8 +82,9 @@
       
       // 🔄 ÉTAPE 1: CHARGER les données complètes existantes depuis KV
       logger.debug(`📥 [Fusion] Chargement données KV existantes pour ${currentDate}...`);
-      const loadResponse = await fetch(`${KV_API_BASE}/load/${currentDate}`);
-      const kvResult = await loadResponse.json();
+      
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const kvResult = await apiClient.get(`${KV_API_BASE}/load/${currentDate}`);
       
       let fullData = kvResult.data || {};
       let existingProductionData = fullData.productionData || [];
@@ -151,21 +155,14 @@
       updateSyncIndicator('syncing');
 
       // 🔄 ÉTAPE 5: SAUVEGARDER l'ensemble complet et fusionné
-      const response = await fetch(`${KV_API_BASE}/save-all`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          date: currentDate,
-          productionData: mergedProductionData,
-          securityReports: securityReports,
-          reworkDetails: reworkDetails,
-          justifiedDowntimes: justifiedDowntimes
-        })
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.post(`${KV_API_BASE}/save-all`, {
+        date: currentDate,
+        productionData: mergedProductionData,
+        securityReports: securityReports,
+        reworkDetails: reworkDetails,
+        justifiedDowntimes: justifiedDowntimes
       });
-
-      const result = await response.json();
 
       if (result.success) {
         logger.info(`✅ Données fusionnées et sauvegardées (via ${forceSave ? 'Filtre' : 'Auto'}):`, result.timestamp);
@@ -202,8 +199,8 @@
     try {
       logger.debug(`📥 Chargement données KV pour ${date}...`);
 
-      const response = await fetch(`${KV_API_BASE}/load/${date}`);
-      const result = await response.json();
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.get(`${KV_API_BASE}/load/${date}`);
 
       if (result.success && result.data) {
         logger.info('✅ Données chargées depuis KV:', {
@@ -380,8 +377,8 @@
         // 🆕 Log silencieux (seulement en mode debug)
         // console.log('📥 Rafraîchissement automatique depuis KV...');
         
-        const response = await fetch(`${KV_API_BASE}/load/${currentDate}`);
-        const result = await response.json();
+        // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+        const result = await apiClient.get(`${KV_API_BASE}/load/${currentDate}`);
 
         if (result.success && result.data) {
           let hasUpdates = false;
@@ -535,8 +532,8 @@
     logger.debug(`📥 Chargement initial KV pour ${currentDate}...`);
     
     try {
-      const response = await fetch(`${KV_API_BASE}/load/${currentDate}`);
-      const result = await response.json();
+      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
+      const result = await apiClient.get(`${KV_API_BASE}/load/${currentDate}`);
 
       if (result.success && result.data) {
         logger.info('✅ Données initiales chargées depuis KV');
