@@ -1351,20 +1351,8 @@ app.get('/', (c) => {
         <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
-        <script dangerouslySetInnerHTML={{__html: `
-          // Exposer les fonctions globally apres chargement du module
-          import('./static/modules/performance-indicator.js').then(module => {
-            window.analyzePerformance = module.analyzePerformance;
-            window.PERFORMANCE_LEVELS = module.PERFORMANCE_LEVELS;
-            window.performanceIndicatorLoaded = true;
-            logger.info('Performance Indicator charge et disponible globalement');
-          }).catch(err => {
-            logger.error('Erreur chargement performance-indicator:', err);
-            window.performanceIndicatorLoaded = false;
-          });
-        `}}></script>
-        {/* ✅ ai-solutions-database.js converti en module ES6 - Plus chargé ici */}
-        {/* 🚀 PHASE 2 v2.1.0: app.js est maintenant un module ES6 avec imports */}
+        {/* Performance indicator loader moved to external file to avoid JSX escaping */}
+        <script type="module" src={`/static/performance-indicator-loader.js?${cacheBuster}`}></script>
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
