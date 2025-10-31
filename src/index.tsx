@@ -156,7 +156,7 @@ app.get('/', (c) => {
                 </div>
                 <div class="bg-green-500/20 px-3 py-2 rounded-lg">
                   <i class="fas fa-circle text-green-400 mr-1 animate-pulse"></i>
-                  <span class="text-sm">En ligne</span>
+                  <span class="text-sm font-medium antialiased">En ligne</span>
                 </div>
               </div>
             </div>
