@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-3.3.0-blue)
+![Version](https://img.shields.io/badge/version-3.3.2-blue)
+![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
 ![Architecture](https://img.shields.io/badge/Architecture-Event--Driven-blueviolet)
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-100%25_Event--Driven-blueviolet)
@@ -45,7 +46,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v3.3.1 :** (En local - Non déployé) ⚡ **VERSION 3.3.1 - CORRECTIONS & FIXES (PHASE 4.1)**  
+**🆕 Déploiement v3.3.2 :** https://6ad925e9.ch09.pages.dev ⚡ **VERSION 3.3.2 - FIX CRITIQUE: Race Condition 429 + Backoff Global**  
+**Déploiement v3.3.1 :** (En local - Non déployé) ⚡ **VERSION 3.3.1 - CORRECTIONS & FIXES (PHASE 4.1)**  
 **Déploiement v3.3.0 :** https://cab26769.ch09.pages.dev ⚡ **VERSION 3.3.0 - BOOTSTRAP EVENT-DRIVEN (PHASE 4)**  
 **Déploiement v3.2.0 :** https://d4b65d4e.ch09.pages.dev ⚡ **VERSION 3.2.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 3 - AIC REPORT WRAPPER)**  
 **Déploiement v3.1.0 :** https://21748f79.ch09.pages.dev ⚡ **VERSION 3.1.0 - ARCHITECTURE EVENT-DRIVEN (PHASE 2 - DASHBOARD WRAPPER)**  
