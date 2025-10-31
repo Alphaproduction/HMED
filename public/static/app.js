@@ -1069,6 +1069,11 @@ class ProductionDashboard {
     // 🚀 OPTIMISATION v2.7.13: Debounce pour input events fréquents
     this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
+    
+    // 🚀 v3.3.11: AUTO-SAVE après modification quantité produite
+    setTimeout(() => {
+      this.autoSaveRow(row);
+    }, 300); // Debounce 300ms
   }
   
   // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Conforme"
@@ -1094,6 +1099,11 @@ class ProductionDashboard {
     // 🚀 OPTIMISATION v2.7.13: Debounce pour input events fréquents
     this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
+    
+    // 🚀 v3.3.11: AUTO-SAVE après modification quantité conforme
+    setTimeout(() => {
+      this.autoSaveRow(row);
+    }, 300); // Debounce 300ms
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour des totaux globaux
