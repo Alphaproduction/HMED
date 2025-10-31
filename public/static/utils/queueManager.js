@@ -4,7 +4,12 @@
  * 
  * Architecture:
  * - UI Layer: onChange → enqueue() → localStorage (1-2ms, non-bloquant)
- * - Sync Layer: setInterval(5s) → processQueue() → API (async, n'affecte jamais l'UI)
+ * - Sync Layer: setInterval(10s) → processQueue() → API (async, n'affecte jamais l'UI)
+ * 
+ * 🚨 v4.0.1: TRAITEMENT SÉQUENTIEL POUR ÉVITER RATE LIMIT 429
+ * - Intervalle sync: 10 secondes (au lieu de 5)
+ * - Délai entre requêtes: 500ms (traitement séquentiel)
+ * - Backoff automatique: 30s si 429 détecté
  * 
  * 🚨 v2.3.11: Intégration D1 Sessions API pour cohérence forte
  * - Utilise window.d1Session.fetch() au lieu de fetch() natif
@@ -13,7 +18,9 @@
 class QueueManager {
   constructor() {
     this.QUEUE_KEY = 'hmed_production_queue';
-    this.SYNC_INTERVAL = 5000; // 5 secondes
+    this.SYNC_INTERVAL = 10000; // 🚨 v4.0.1: 10 secondes (au lieu de 5) pour éviter rate limit
+    this.REQUEST_DELAY = 500; // 🚨 v4.0.1: 500ms entre chaque requête séquentielle
+    this.MAX_BATCH_SIZE = 10; // 🚨 v4.0.1: Max 10 requêtes par batch (= 5 secondes de traitement)
     this.MAX_RETRIES = 3;
     this.isProcessing = false;
     this.syncIntervalId = null;
@@ -144,6 +151,7 @@ class QueueManager {
 
   /**
    * Traite la file d'attente (envoi au serveur)
+   * 🚨 v4.0.1: TRAITEMENT SÉQUENTIEL avec délai pour éviter rate limit 429
    */
   async processQueue() {
     // 🛡️ v3.3.2: Vérifier si on est en mode backoff
@@ -172,14 +180,32 @@ class QueueManager {
       return; // Rien à traiter
     }
 
-    console.log('[QueueManager] Processing ' + queue.length + ' operation(s)');
+    // 🚨 v4.0.1: Limiter à MAX_BATCH_SIZE items par batch
+    const batchSize = Math.min(queue.length, this.MAX_BATCH_SIZE);
+    const batch = queue.slice(0, batchSize);
+    const deferred = queue.slice(batchSize);
+
+    console.log('[QueueManager] 🔄 Processing ' + batch.length + ' operation(s) SÉQUENTIELLEMENT (Batch ' + batch.length + '/' + queue.length + ')');
+    if (deferred.length > 0) {
+      console.log('[QueueManager] ⏳ ' + deferred.length + ' operation(s) deferred to next cycle');
+    }
+    
     this.isProcessing = true;
 
     try {
       const remainingQueue = [];
 
-      for (const item of queue) {
+      // 🚨 v4.0.1: TRAITEMENT SÉQUENTIEL avec délai de 500ms entre chaque requête
+      for (let i = 0; i < batch.length; i++) {
+        const item = batch[i];
+        
         try {
+          // 🚨 CRITIQUE: Attendre REQUEST_DELAY ms AVANT chaque requête (sauf la première)
+          if (i > 0) {
+            console.log('[QueueManager] ⏱️ Attente ' + this.REQUEST_DELAY + 'ms avant requête suivante...');
+            await new Promise(resolve => setTimeout(resolve, this.REQUEST_DELAY));
+          }
+          
           const result = await this.processItem(item);
           
           // 🚨 v3.3.2: Gérer les erreurs 429 spécifiquement
@@ -189,9 +215,10 @@ class QueueManager {
             // Activer le backoff avec durée exponentielle
             this.activateBackoff();
             
-            // Remettre TOUS les items en file d'attente (y compris celui-ci)
+            // Remettre TOUS les items restants en file d'attente (y compris celui-ci)
             remainingQueue.push(item);
-            remainingQueue.push(...queue.slice(queue.indexOf(item) + 1));
+            remainingQueue.push(...batch.slice(i + 1));
+            remainingQueue.push(...deferred); // Ne pas oublier les items différés
             
             console.log('[QueueManager] 🛑 Rate limit hit - Stopping queue processing');
             console.log('[QueueManager] 🔄 Queue will retry in ' + (this.backoffDuration / 1000) + 's (backoff active)');
@@ -205,21 +232,21 @@ class QueueManager {
             if (item.retries < this.MAX_RETRIES) {
               // Garder dans la file pour réessayer
               remainingQueue.push(item);
-              console.warn('[QueueManager] Operation failed, will retry (' + item.retries + '/' + this.MAX_RETRIES + '):', item.type);
+              console.warn('[QueueManager] ⚠️ Operation failed, will retry (' + item.retries + '/' + this.MAX_RETRIES + '):', item.type);
             } else {
               // Trop de tentatives : abandonner et logger
-              console.error('[QueueManager] Operation failed after ' + this.MAX_RETRIES + ' retries, discarding:', item.type, item.id);
+              console.error('[QueueManager] ❌ Operation failed after ' + this.MAX_RETRIES + ' retries, discarding:', item.type, item.id);
               this.logFailedOperation(item);
             }
           } else {
-            console.log('[QueueManager] Operation processed successfully:', item.type, item.id);
+            console.log('[QueueManager] ✅ Operation processed successfully:', item.type, item.id);
             // ✅ Succès : réinitialiser le compteur de rate limits
             this.consecutiveRateLimits = 0;
             this.backoffDuration = 30000; // Reset à 30s
           }
           // Si success = true, l'opération est retirée de la file
         } catch (error) {
-          console.error('[QueueManager] Error processing item:', error, item);
+          console.error('[QueueManager] ❌ Error processing item:', error, item);
           
           // En cas d'erreur inattendue, garder dans la file
           item.retries = (item.retries || 0) + 1;
@@ -229,13 +256,16 @@ class QueueManager {
         }
       }
 
+      // 🚨 v4.0.1: Ajouter les items différés à la fin
+      const finalQueue = [...remainingQueue, ...deferred];
+      
       // Mise à jour de la file avec les opérations non traitées
-      this.saveQueue(remainingQueue);
+      this.saveQueue(finalQueue);
 
-      if (remainingQueue.length > 0) {
-        console.log('[QueueManager] ' + remainingQueue.length + ' operation(s) remaining in queue');
+      if (finalQueue.length > 0) {
+        console.log('[QueueManager] ⏳ ' + finalQueue.length + ' operation(s) remaining in queue');
       } else {
-        console.log('[QueueManager] Queue processed successfully - all operations completed');
+        console.log('[QueueManager] ✅ Queue processed successfully - all operations completed');
       }
     } finally {
       this.isProcessing = false;
