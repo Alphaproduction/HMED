@@ -1367,8 +1367,27 @@ class ProductionDashboard {
   }
   
   // 🚨 SAUVEGARDE SYNCHRONE D'URGENCE (pour beforeunload)
+  // 🚀 v3.3.2: Utilise queueManager.enqueueSafe() pour respecter le backoff global
   forceSynchronousSave() {
     logger.info('💾 SAUVEGARDE SYNCHRONE D\'URGENCE...');
+    
+    // 🛡️ v3.3.2: Vérifier si le système est en backoff
+    if (window.queueManager && window.queueManager.isInBackoff()) {
+      const remainingTime = Math.ceil((window.queueManager.backoffUntil - Date.now()) / 1000);
+      logger.warn('⚠️ Sauvegarde d\'urgence bloquée - Backoff actif (' + remainingTime + 's restantes)');
+      logger.warn('⏳ Les données resteront en cache local et seront sauvegardées après le backoff');
+      
+      // Trouver tous les inputs modifiés et sauvegarder en cache local UNIQUEMENT
+      const modifiedInputs = document.querySelectorAll('input[data-field]:not([value=""])');
+      modifiedInputs.forEach(input => {
+        const row = input.closest('tr');
+        if (row) {
+          this.saveToLocalCache(row, input.dataset.field, input.value);
+        }
+      });
+      
+      return; // Ne pas tenter de sauvegarde serveur si backoff actif
+    }
     
     // Trouver tous les inputs modifiés
     const modifiedInputs = document.querySelectorAll('input[data-field]:not([value=""])');
@@ -1383,79 +1402,70 @@ class ProductionDashboard {
         // Sauvegarde en cache local (synchrone)
         this.saveToLocalCache(row, field, value);
         
-        // Tentative de sauvegarde synchrone en base (navigator.sendBeacon)
-        this.sendBeaconSave(rowId, field, value);
+        // 🚀 v3.3.2: Utiliser queueManager au lieu de sendBeacon direct
+        // Cela respecte le backoff global et évite les race conditions
+        this.enqueueEmergencySave(row);
       }
     });
     
-    logger.info('✅ Sauvegarde synchrone d\'urgence terminée');
+    logger.info('✅ Sauvegarde synchrone d\'urgence terminée (ajoutée à la file)');
   }
   
-  // 🚨 Sauvegarde via navigator.sendBeacon (fonctionne même si page se ferme)
-  sendBeaconSave(rowId, field, value) {
+  // 🚀 v3.3.2: Sauvegarde d'urgence via queueManager (respecte le backoff global)
+  enqueueEmergencySave(row) {
     try {
-      // Récupérer l'objectif horaire dynamique
-      const hourlyTargetInput = document.getElementById('hourlyTarget');
-      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
-      
-      // Trouver la ligne pour récupérer toutes les données
-      const row = document.querySelector(`tr[data-id="${rowId}"]`) || 
-                  document.querySelector(`tr[data-hour][data-team]`);
-      
-      // 🚨 v2.3.13: Convertir id en nombre pour validation zValidator
-      let payload = {
-        id: typeof rowId === 'string' ? parseInt(rowId, 10) : rowId,
-        field: field,
-        value: value,
-        timestamp: Date.now(),
-        emergency: true,
-        hourlyTarget: hourlyTarget
-      };
-      
-      // Si on trouve la ligne, ajouter toutes les données
-      if (row) {
-        const qtyProduced = row.querySelector('[data-field="quantity_produced"]')?.value;
-        const qtyCompliant = row.querySelector('[data-field="quantity_compliant"]')?.value;
-        const comment = row.querySelector('[data-field="comment"]')?.value;
-        const fabricationOrder = row.querySelector('[data-field="fabrication_order"]')?.value;
-        const batchNumber = row.querySelector('[data-field="batch_number"]')?.value;
-        
-        // 🔥 v2.6.27: Préserver null pour champs non saisis
-        payload.quantity_produced = (qtyProduced !== '' && qtyProduced !== null && qtyProduced !== undefined) ? parseInt(qtyProduced) : null;
-        payload.quantity_compliant = (qtyCompliant !== '' && qtyCompliant !== null && qtyCompliant !== undefined) ? parseInt(qtyCompliant) : null;
-        payload.operator_comment = comment || '';
-        payload.fabrication_order = fabricationOrder || '';
-        payload.batch_number = batchNumber || '';
-        
-        // 🛡️ v2.8.6: Protection - Ne pas sauvegarder si ligne complètement vide
-        const isEmpty = !payload.quantity_produced && !payload.quantity_compliant && 
-                       !payload.operator_comment && !payload.fabrication_order && !payload.batch_number;
-        
-        if (isEmpty) {
-          logger.warn('⚠️ Ligne complètement vide détectée - SAUVEGARDE IGNORÉE pour éviter écrasement');
-          return; // Ne pas sauvegarder
-        }
+      if (!row || !row.dataset.id) {
+        logger.warn('⚠️ Impossible de sauvegarder - ligne ou ID manquant');
+        return;
       }
       
-      // ✅ CORRECTION v1.4.18: Utiliser Blob avec content-type JSON pour sendBeacon
-      const data = JSON.stringify(payload);
+      const rowId = parseInt(row.dataset.id, 10);
+      const qtyProduced = row.querySelector('[data-field="quantity_produced"]')?.value;
+      const qtyCompliant = row.querySelector('[data-field="quantity_compliant"]')?.value;
+      const comment = row.querySelector('[data-field="comment"]')?.value;
       
-      if (navigator.sendBeacon) {
-        // Créer un Blob avec le bon content-type pour que le backend puisse parser
-        const blob = new Blob([data], { type: 'application/json' });
-        const sent = navigator.sendBeacon('/api/production/emergency-save', blob);
-        logger.debug(`📡 Beacon envoyé (${sent ? 'OK' : 'FAIL'}): ${field} = ${value} (hourlyTarget: ${hourlyTarget})`);
+      // 🔥 v2.6.27: Préserver null pour champs non saisis
+      const produced = (qtyProduced !== '' && qtyProduced !== null && qtyProduced !== undefined) ? parseInt(qtyProduced) : null;
+      const compliant = (qtyCompliant !== '' && qtyCompliant !== null && qtyCompliant !== undefined) ? parseInt(qtyCompliant) : null;
+      
+      // 🛡️ v2.8.6: Protection - Ne pas sauvegarder si ligne complètement vide
+      const isEmpty = !produced && !compliant && !comment;
+      
+      if (isEmpty) {
+        logger.warn('⚠️ Ligne complètement vide détectée - SAUVEGARDE IGNORÉE pour éviter écrasement');
+        return;
+      }
+      
+      // 🚀 v3.3.2: Utiliser enqueueSafe qui respecte le backoff global
+      const operationId = window.queueManager.enqueueSafe({
+        type: 'save',
+        data: {
+          id: rowId,
+          produced: produced,
+          compliant: compliant,
+          comment: comment || ''
+        }
+      });
+      
+      if (operationId) {
+        logger.debug('📋 Sauvegarde d\'urgence ajoutée à la file: ID=' + rowId);
       } else {
-        // Fallback si sendBeacon n'est pas disponible
-        fetch('/api/production/emergency-save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: data,
-          keepalive: true
-        }).catch(err => logger.warn('⚠️ Emergency save failed:', err));
+        logger.warn('⏳ Sauvegarde mise en attente (backoff actif)');
       }
     } catch (error) {
-      logger.warn('⚠️ Erreur sendBeacon (fallback disponible):', error);
+      logger.warn('⚠️ Erreur enqueue emergency save:', error);
+    }
+  }
+  
+  // 🚨 DEPRECATED: Ancienne méthode sendBeaconSave (conservée pour compatibilité)
+  // Utilisez enqueueEmergencySave() à la place
+  sendBeaconSave(rowId, field, value) {
+    logger.warn('⚠️ sendBeaconSave() est deprecated - utilisez enqueueEmergencySave()');
+    
+    // Trouver la ligne et utiliser la nouvelle méthode
+    const row = document.querySelector(`tr[data-id="${rowId}"]`);
+    if (row) {
+      this.enqueueEmergencySave(row);
     }
   }
   

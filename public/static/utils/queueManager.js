@@ -18,6 +18,13 @@ class QueueManager {
     this.isProcessing = false;
     this.syncIntervalId = null;
     
+    // 🚀 v3.3.2: Système de backoff global pour erreurs 429
+    this.isBackoffActive = false;
+    this.backoffUntil = 0;
+    this.backoffDuration = 30000; // 30 secondes initial
+    this.maxBackoffDuration = 300000; // 5 minutes max
+    this.consecutiveRateLimits = 0;
+    
     // 🚀 v2.6.36.6: Système d'événements pour architecture réactive
     this.eventListeners = {};
   }
@@ -139,6 +146,22 @@ class QueueManager {
    * Traite la file d'attente (envoi au serveur)
    */
   async processQueue() {
+    // 🛡️ v3.3.2: Vérifier si on est en mode backoff
+    if (this.isBackoffActive) {
+      const remainingTime = Math.ceil((this.backoffUntil - Date.now()) / 1000);
+      if (remainingTime > 0) {
+        console.log('[QueueManager] 🛑 Backoff actif - ' + remainingTime + 's restantes');
+        return;
+      } else {
+        // Backoff terminé
+        this.isBackoffActive = false;
+        console.log('[QueueManager] ✅ Backoff terminé - Reprise du traitement');
+        
+        // 🚀 v3.3.2: Traiter les opérations mises en attente pendant le backoff
+        this.processPendingOperations();
+      }
+    }
+    
     // Évite les traitements simultanés
     if (this.isProcessing) {
       return;
@@ -157,9 +180,25 @@ class QueueManager {
 
       for (const item of queue) {
         try {
-          const success = await this.processItem(item);
+          const result = await this.processItem(item);
           
-          if (!success) {
+          // 🚨 v3.3.2: Gérer les erreurs 429 spécifiquement
+          if (result === 'RATE_LIMIT') {
+            console.error('[QueueManager] 🚨 429 TOO MANY REQUESTS - Rate limit exceeded');
+            
+            // Activer le backoff avec durée exponentielle
+            this.activateBackoff();
+            
+            // Remettre TOUS les items en file d'attente (y compris celui-ci)
+            remainingQueue.push(item);
+            remainingQueue.push(...queue.slice(queue.indexOf(item) + 1));
+            
+            console.log('[QueueManager] 🛑 Rate limit hit - Stopping queue processing');
+            console.log('[QueueManager] 🔄 Queue will retry in ' + (this.backoffDuration / 1000) + 's (backoff active)');
+            break; // Arrêter le traitement immédiatement
+          }
+          
+          if (!result) {
             // Échec : incrémenter les tentatives
             item.retries = (item.retries || 0) + 1;
 
@@ -174,6 +213,9 @@ class QueueManager {
             }
           } else {
             console.log('[QueueManager] Operation processed successfully:', item.type, item.id);
+            // ✅ Succès : réinitialiser le compteur de rate limits
+            this.consecutiveRateLimits = 0;
+            this.backoffDuration = 30000; // Reset à 30s
           }
           // Si success = true, l'opération est retirée de la file
         } catch (error) {
@@ -243,7 +285,7 @@ class QueueManager {
   /**
    * Traite une opération "ensure" (création d'entrée)
    * @param {Object} item - L'opération
-   * @returns {boolean} - true si succès
+   * @returns {boolean|string} - true si succès, false si échec, 'RATE_LIMIT' si 429
    */
   async processEnsure(item) {
     try {
@@ -253,6 +295,12 @@ class QueueManager {
         body: JSON.stringify(item.data)
       });
 
+      // 🚨 v3.3.2: Détecter les erreurs 429
+      if (response.status === 429) {
+        console.error('[QueueManager] 🚨 Rate limit hit (429) for ensure operation');
+        return 'RATE_LIMIT';
+      }
+
       if (!response.ok) {
         console.error('[QueueManager] Ensure failed:', response.status, response.statusText);
         return false;
@@ -260,6 +308,10 @@ class QueueManager {
 
       const result = await response.json();
       console.log('[QueueManager] Ensure success:', item.data.hour, item.data.team);
+      
+      // 🚀 v2.6.36.6: Émettre événement
+      this.emitEvent('ensure-success', { item });
+      
       return true;
     } catch (error) {
       console.error('[QueueManager] Ensure error:', error);
@@ -270,7 +322,7 @@ class QueueManager {
   /**
    * Traite une opération "save" (mise à jour de données)
    * @param {Object} item - L'opération
-   * @returns {boolean} - true si succès
+   * @returns {boolean|string} - true si succès, false si échec, 'RATE_LIMIT' si 429
    */
   async processSave(item) {
     try {
@@ -285,6 +337,12 @@ class QueueManager {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ produced, compliant, comment })
       });
+
+      // 🚨 v3.3.2: Détecter les erreurs 429 spécifiquement
+      if (response.status === 429) {
+        console.error('[QueueManager] 🚨 Rate limit hit (429) for save operation ID=' + id);
+        return 'RATE_LIMIT';
+      }
 
       if (!response.ok) {
         console.error('[QueueManager] Save failed:', response.status, response.statusText);
@@ -307,13 +365,19 @@ class QueueManager {
   /**
    * Traite une opération "delete" (suppression)
    * @param {Object} item - L'opération
-   * @returns {boolean} - true si succès
+   * @returns {boolean|string} - true si succès, false si échec, 'RATE_LIMIT' si 429
    */
   async processDelete(item) {
     try {
       const response = await fetch('/api/production/' + item.data.id, {
         method: 'DELETE'
       });
+
+      // 🚨 v3.3.2: Détecter les erreurs 429
+      if (response.status === 429) {
+        console.error('[QueueManager] 🚨 Rate limit hit (429) for delete operation');
+        return 'RATE_LIMIT';
+      }
 
       if (!response.ok) {
         console.error('[QueueManager] Delete failed:', response.status, response.statusText);
@@ -396,6 +460,89 @@ class QueueManager {
   logStats() {
     const stats = this.getStats();
     console.log('[QueueManager] Stats:', stats);
+  }
+  
+  /**
+   * 🚨 v3.3.2: Active le mode backoff avec durée exponentielle
+   */
+  activateBackoff() {
+    this.consecutiveRateLimits++;
+    
+    // Backoff exponentiel: 30s, 60s, 120s, 240s, max 300s (5min)
+    this.backoffDuration = Math.min(
+      30000 * Math.pow(2, this.consecutiveRateLimits - 1),
+      this.maxBackoffDuration
+    );
+    
+    this.isBackoffActive = true;
+    this.backoffUntil = Date.now() + this.backoffDuration;
+    
+    console.log('[QueueManager] 🛑 Backoff activé: ' + (this.backoffDuration / 1000) + 's (tentative #' + this.consecutiveRateLimits + ')');
+    
+    // Émettre événement pour informer l'UI
+    this.emitEvent('backoff-activated', {
+      duration: this.backoffDuration,
+      until: this.backoffUntil,
+      attempt: this.consecutiveRateLimits
+    });
+  }
+  
+  /**
+   * 🚨 v3.3.2: Vérifie si le système est en mode backoff
+   * @returns {boolean} - true si en backoff
+   */
+  isInBackoff() {
+    if (this.isBackoffActive && Date.now() < this.backoffUntil) {
+      return true;
+    }
+    return false;
+  }
+  
+  /**
+   * 🚨 v3.3.2: Ajoute une opération à la file SEULEMENT si pas en backoff
+   * Version sécurisée pour les sauvegardes d'urgence
+   * @param {Object} operation - L'opération à ajouter
+   * @returns {string|null} - ID de l'opération ou null si refusée
+   */
+  enqueueSafe(operation) {
+    if (this.isInBackoff()) {
+      const remainingTime = Math.ceil((this.backoffUntil - Date.now()) / 1000);
+      console.warn('[QueueManager] ⚠️ Opération refusée - Backoff actif (' + remainingTime + 's restantes)');
+      console.warn('[QueueManager] L\'opération sera ajoutée après la fin du backoff');
+      
+      // Stocker l'opération dans une file d'attente spéciale
+      const pendingKey = 'hmed_pending_operations';
+      try {
+        const pending = JSON.parse(localStorage.getItem(pendingKey) || '[]');
+        pending.push(operation);
+        localStorage.setItem(pendingKey, JSON.stringify(pending));
+        console.log('[QueueManager] ✅ Opération mise en attente post-backoff');
+      } catch (error) {
+        console.error('[QueueManager] Erreur lors de la mise en attente:', error);
+      }
+      
+      return null;
+    }
+    
+    // Pas de backoff, ajouter normalement
+    return this.enqueue(operation);
+  }
+  
+  /**
+   * 🚨 v3.3.2: Traite les opérations en attente après un backoff
+   */
+  processPendingOperations() {
+    const pendingKey = 'hmed_pending_operations';
+    try {
+      const pending = JSON.parse(localStorage.getItem(pendingKey) || '[]');
+      if (pending.length > 0) {
+        console.log('[QueueManager] 🔄 Ajout de ' + pending.length + ' opérations en attente à la file');
+        pending.forEach(op => this.enqueue(op));
+        localStorage.removeItem(pendingKey);
+      }
+    } catch (error) {
+      console.error('[QueueManager] Erreur lors du traitement des opérations en attente:', error);
+    }
   }
 }
 
