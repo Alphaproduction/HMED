@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.7-blue)
+![Version](https://img.shields.io/badge/version-4.0.9-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -89,7 +89,24 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 **🔧 Guide Déploiement :** Voir `DEPLOYMENT_GUIDE_v4.0.4.md` (inclus dans le backup)
 
-### 🚀 Optimisations Performance (v4.0.5 - v4.0.7)
+### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
+
+#### 🐛 Hotfixes v4.0.8 - v4.0.9
+
+**v4.0.9** : Fix Modal Diagnostic + API Getters
+- **Problème**: `TypeError: getCircuitBreakerState is not a function`
+- **Cause**: Accès direct aux propriétés au lieu de méthodes getter
+- **Solution**: Ajout `getCircuitBreakerState()` et `getAnomalies()` dans SaveMonitor
+- **Impact**: Modal diagnostic fonctionne sans erreur + meilleure encapsulation
+- **URL**: https://e727b3c9.ch09.pages.dev
+
+**v4.0.8** : Fix TypeError successRate
+- **Problème**: `TypeError: successRate.toFixed is not a function`
+- **Cause**: Conversion en string trop tôt dans SaveMonitor
+- **Solution**: Garder successRate comme nombre pour permettre .toFixed() dans UI
+- **URL**: https://d9d4aecb.ch09.pages.dev
+
+---
 
 #### v4.0.7 : Correction Logs Répétitifs - Synchronisation Uniquement sur Changements
 **Problème résolu** : Messages console répétitifs sans changement de données (DatabaseManager, Cerveaux IA, Listeners)  
