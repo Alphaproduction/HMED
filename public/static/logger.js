@@ -345,6 +345,6 @@
 
 })(window);
 
-// 🔧 v3.5.0: Export ES6 pour compatibilité modules
-// Logger disponible via window.logger (global) ET via import
-export const logger = window.logger;
+// 🔧 v3.5.1 FIX DÉFINITIF: Export ES6 retiré
+// Logger disponible UNIQUEMENT via window.logger (global)
+// Compatible avec scripts legacy ET modules ES6 sans syntax error

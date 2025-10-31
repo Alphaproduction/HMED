@@ -1328,9 +1328,10 @@ app.get('/', (c) => {
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
-        {/* 🔍 v3.5.0 FIX: Logger chargé comme module ES6 pour exports */}
+        {/* 🔍 v3.5.1 FIX DÉFINITIF: Logger UNIQUEMENT en mode synchrone */}
+        {/* Disponible via window.logger pour TOUS les scripts (legacy ET modules ES6) */}
         {/* DOIT être le PREMIER script chargé - tous les autres dépendent de logger */}
-        <script type="module" src={`/static/logger.js?${cacheBuster}`}></script>
+        <script src={`/static/logger.js?${cacheBuster}`}></script>
         
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* Système d'authentification */}
