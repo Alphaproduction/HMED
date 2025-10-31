@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.11-blue)
+![Version](https://img.shields.io/badge/version-4.0.12-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -91,7 +91,14 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.11
+#### 🐛 Hotfixes v4.0.8 - v4.0.12
+
+**v4.0.12** : Fix Artefact Rendu Texte "En ligne"
+- **Problème**: Pixels rougeâtres/magenta visibles dans le texte "En ligne" (spécifiquement lettres "li")
+- **Cause**: Artefact de sous-pixel antialiasing sur `text-sm` avec background opacity (`bg-green-500/20`)
+- **Solution**: Ajout classes `font-medium antialiased` pour forcer rendu propre et net
+- **Impact**: Texte professionnel sans corruption visuelle, rendu optimisé sur tous navigateurs
+- **URL**: https://c5ee4440.ch09.pages.dev
 
 **v4.0.11** : Fix Tremblement Badge Sauvegarde (Change Detection)
 - **Problème**: Badge "Sauvegarde OK 2" tremblait, le chiffre "2" apparaissait/disparaissait
