@@ -126,7 +126,7 @@ class DatabaseManager {
     try {
       // Test avec une requête simple à l'API
       const testDate = new Date().toISOString().split('T')[0];
-      const response = await fetch(`${db.endpoint}?date=${testDate}`, {
+      const response = await fetch(`${db.endpoint}/${testDate}`, {
         method: 'GET',
         headers: {
           'Accept': 'application/json'

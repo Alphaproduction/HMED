@@ -475,6 +475,7 @@ setupTableListeners() {
 /**
    * 🖥️ Sauvegarde les données dans localStorage pour synchronisation
    * 🔥 v2.6.36: NE sauvegarder QUE depuis l'instance principale (pas fullscreen/detached)
+   * 🚀 v4.0.6: Ne sauvegarder QUE si les données ont changé
    */
   saveDataToStorage() {
     // 🚨 v2.6.36: Empêcher sauvegarde depuis instances secondaires
@@ -495,9 +496,20 @@ setupTableListeners() {
           trg: this.chart.data.datasets[5].data[index] || 0
         }));
         
-        localStorage.setItem('productionChartData', JSON.stringify(data));
+        // 🚀 v4.0.6: Vérifier si les données ont réellement changé
+        const newDataString = JSON.stringify(data);
+        const previousDataString = localStorage.getItem('productionChartData');
+        
+        if (newDataString === previousDataString) {
+          // ⏭️ Aucun changement détecté, pas de sauvegarde
+          if (CONFIG.DEBUG) console.log('⏭️ [v4.0.6] Sauvegarde ignorée: données identiques');
+          return;
+        }
+        
+        // ✅ Les données ont changé, on sauvegarde
+        localStorage.setItem('productionChartData', newDataString);
         localStorage.setItem('productionChartLastUpdate', Date.now().toString());
-        console.log('💾 [v2.6.36 Instance principale] Données sauvegardées dans localStorage:', data.length, 'points');
+        console.log('💾 [v4.0.6 Instance principale] Données sauvegardées dans localStorage:', data.length, 'points (changement détecté)');
       }
     } catch (error) {
       console.error('❌ Erreur sauvegarde données:', error);

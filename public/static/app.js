@@ -1101,6 +1101,16 @@ class ProductionDashboard {
     const hour = row.dataset.hour;
     const team = row.dataset.team;
     
+    // 🆕 v4.0.5: Vérifier si la valeur a réellement changé
+    const previousValue = parseInt(producedInput.dataset.previousValue) || 0;
+    if (produced === previousValue) {
+      // Aucun changement réel, ne pas mettre à jour
+      return;
+    }
+    
+    // Stocker la nouvelle valeur
+    producedInput.dataset.previousValue = produced;
+    
     logger.info(`🔄 [handleProduiteChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
     
     // ⚡ Mise à jour complète de la ligne (calcule rebuts + arrêts + affichage)
@@ -1113,6 +1123,7 @@ class ProductionDashboard {
     
     // ⚡ Mise à jour des outils dashboard
     // 🚀 OPTIMISATION v2.7.13: Debounce pour input events fréquents
+    // 🆕 v4.0.5: Seulement si changement réel détecté
     this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
     
@@ -1131,6 +1142,16 @@ class ProductionDashboard {
     const hour = row.dataset.hour;
     const team = row.dataset.team;
     
+    // 🆕 v4.0.5: Vérifier si la valeur a réellement changé
+    const previousValue = parseInt(compliantInput.dataset.previousValue) || 0;
+    if (compliant === previousValue) {
+      // Aucun changement réel, ne pas mettre à jour
+      return;
+    }
+    
+    // Stocker la nouvelle valeur
+    compliantInput.dataset.previousValue = compliant;
+    
     logger.info(`🔄 [handleConformeChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
     
     // ⚡ Mise à jour complète de la ligne (recalcule rebuts, garde les arrêts)
@@ -1143,6 +1164,7 @@ class ProductionDashboard {
     
     // ⚡ Mise à jour des outils dashboard
     // 🚀 OPTIMISATION v2.7.13: Debounce pour input events fréquents
+    // 🆕 v4.0.5: Seulement si changement réel détecté
     this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
     
@@ -2564,6 +2586,7 @@ class ProductionDashboard {
                class="production-input"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
+               data-previous-value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : 0}"
                placeholder="0"
                ${overtimeInputStyle}>
         ${performanceBadge}
@@ -2572,6 +2595,7 @@ class ProductionDashboard {
         ${overtimeBadge}
         <input type="number" 
                value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
+               data-previous-value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : 0}" 
                min="0" 
                class="compliant-input"
                data-field="quantity_compliant"
@@ -2691,6 +2715,7 @@ class ProductionDashboard {
                class="production-input"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
+               data-previous-value="${quantityProduced !== null ? quantityProduced : 0}"
                placeholder="0"
                ${overtimeInputStyle}>
         ${performanceBadge}
@@ -2703,6 +2728,7 @@ class ProductionDashboard {
                class="compliant-input"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
+               data-previous-value="${quantityCompliant !== null ? quantityCompliant : 0}"
                placeholder="0"
                ${overtimeInputStyle}>
       </td>
@@ -5299,6 +5325,11 @@ class ProductionDashboard {
       
       // 1️⃣ SAUVEGARDE LOCALE INSTANTANÉE (à chaque frappe)
       input.addEventListener('input', (e) => {
+        // 🆕 v4.0.5: Vérifier si la valeur a réellement changé
+        if (e.target.value === lastValue) {
+          return; // Aucun changement, ne rien faire
+        }
+        
         // Cache local instantané
         this.saveToLocalCache(row, input.dataset.field, e.target.value);
         
@@ -5311,6 +5342,7 @@ class ProductionDashboard {
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(() => {
           this.autoSaveRow(row);
+          lastValue = e.target.value; // 🆕 v4.0.5: Mettre à jour après sauvegarde
         }, 200); // Ultra-rapide : 200ms au lieu de 800ms
       });
       
