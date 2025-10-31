@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.9-blue)
+![Version](https://img.shields.io/badge/version-4.0.10-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -91,7 +91,14 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.9
+#### 🐛 Hotfixes v4.0.8 - v4.0.10
+
+**v4.0.10** : Fix Erreur 404 DatabaseManager + Health Check
+- **Problème**: `GET /api/production?date=2025-10-31 404 (Not Found)` répété toutes les 10s
+- **Cause**: DatabaseManager utilisait endpoint production au lieu d'un health check dédié
+- **Solution**: Ajout endpoint `/api/health` + mise à jour DatabaseManager
+- **Impact**: Plus d'erreurs 404 dans console, health check propre et efficace
+- **URL**: https://9b4764e6.ch09.pages.dev
 
 **v4.0.9** : Fix Modal Diagnostic + API Getters
 - **Problème**: `TypeError: getCircuitBreakerState is not a function`
