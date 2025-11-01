@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.49M-blue)
+![Version](https://img.shields.io/badge/version-4.0.50-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -16,6 +16,7 @@
 ![Consistency](https://img.shields.io/badge/D1_Sessions_API-✅_Strong_Consistency-success)
 ![RootCausesFix](https://img.shields.io/badge/Root_Causes-✅_ALL_Fixed-success)
 ![DataSave](https://img.shields.io/badge/Data_Save-✅_Operational-success)
+![TogglePanel](https://img.shields.io/badge/Toggle_Panel-✅_CSS_Grid_Animation-success)
 ![Status](https://img.shields.io/badge/status-production--ready-green)
 ![Tech](https://img.shields.io/badge/tech-Cloudflare_Pages-orange)
 ![Storage](https://img.shields.io/badge/storage-D1_Database-purple)
@@ -79,7 +80,20 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.49M (FINAL PRODUCTION - Tous Bugs Corrigés + Friday Fix) :** https://page.gensparksite.com/project_backups/tableau-production-v4.0.49M-final-production.tar.gz  
+**🆕 Version v4.0.50 (Production Ready - Toggle Button Feature) :** https://page.gensparksite.com/project_backups/webapp_toggle_button_production_ready.tar.gz  
+**Taille :** ~77 MB  
+**Status :** ✅ **PRODUCTION-READY WITH TOGGLE PANEL CONTROL**  
+**Nouveautés v4.0.50 :**
+- ✅ **Bouton Toggle Panneau de Contrôle** : Intégré dans la barre header (à côté des badges OF/Lot)
+- ✅ **Animation CSS Grid Fluide** : Transition 500ms avec `grid-template-rows: 1fr/0fr`
+- ✅ **Contrôle 3 Sections** : Paramètres Production + Objectifs + Actions Principales
+- ✅ **État par Défaut Fermé** : Panneau masqué au chargement initial (chevron-down ⬇️)
+- ✅ **Single-Click Operation** : Protection contre double-click avec `pointer-events-none`
+- ✅ **Persistence localStorage** : État du panneau sauvegardé entre sessions
+- ✅ **Guard contre Duplications** : Data-attribute empêche multiples event listeners
+- ✅ **Tous Commits Documentés** : 7 commits traçant l'évolution de la feature
+
+**Version v4.0.49M (FINAL PRODUCTION - Tous Bugs Corrigés + Friday Fix) :** https://page.gensparksite.com/project_backups/tableau-production-v4.0.49M-final-production.tar.gz  
 **Taille :** ~74.4 MB  
 **Status :** ✅ **PRODUCTION FINALE - TOUS LES BUGS CORRIGÉS + OBJECTIFS VENDREDI**  
 **Inclut :** 
@@ -102,6 +116,41 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **🔧 Guide Déploiement :** Voir `DEPLOYMENT_GUIDE_v4.0.4.md` (inclus dans le backup)
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
+
+#### 🐛 Hotfixes v4.0.8 - v4.0.50
+
+**v4.0.50** : Toggle Button for Production Control Panel (UX ENHANCEMENT)
+- **Demande**: Créer bouton toggle pour afficher/masquer le panneau de contrôle production avec animation slide
+- **Fonctionnalité**:
+  - Bouton toggle intégré dans la barre header du panneau (à côté des badges OF et Lot)
+  - Contrôle 3 sections: Paramètres Production, Objectifs, Actions Principales
+  - Animation CSS Grid fluide (500ms transition avec `grid-template-rows: 1fr/0fr`)
+  - État initial: Panneau fermé par défaut avec icône chevron-down ⬇️
+  - Single-click operation sans double-event grâce à `pointer-events-none` sur icône
+  - Persistence état dans localStorage (survit aux rechargements page)
+  - Protection guard avec `data-listener-attached` contre duplications
+- **Solution Technique**:
+  - HTML: Bouton `#toggleControlPanelBtn` + conteneur `#controlPanelContent` avec `grid-template-rows: 0fr`
+  - CSS: Grid container avec `overflow: hidden` sur enfant direct pour animation propre
+  - JavaScript: Event listener avec toggle de `gridTemplateRows` (0fr ↔ 1fr) et rotation icône
+  - localStorage: Clé `controlPanelVisible` pour sauvegarder état
+- **Problèmes Résolus**:
+  - Double-click issue: Ajout `pointer-events-none` sur élément `<i>` icône
+  - Listener guard: Data-attribute empêche attachement multiple
+  - Animation manquante: Migration de `max-height` vers CSS Grid pour transition native
+  - État initial incorrect: Inversion logique (0fr au lieu de 1fr, chevron-down au lieu de up)
+- **Impact**:
+  - ✅ Interface plus épurée et professionnelle
+  - ✅ Panneau se masque/affiche avec animation fluide
+  - ✅ Un seul clic suffit pour toggle (pas de double-event)
+  - ✅ État persiste entre sessions
+  - ✅ Aucun conflit avec autres fonctionnalités
+- **Fichiers**: 
+  - `src/index.tsx` (lignes 248-254, 257-285)
+  - `public/static/app.js` (lignes 1735-1790)
+- **Commits**: 7 commits documentant l'évolution (f3ff853 → 486c54a)
+- **URL Test**: https://3000-i82zcnpubhw0qzg6zfv51-2e77fc33.sandbox.novita.ai
+- **Backup**: https://page.gensparksite.com/project_backups/webapp_toggle_button_production_ready.tar.gz
 
 #### 🐛 Hotfixes v4.0.8 - v4.0.49M
 
