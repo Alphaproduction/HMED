@@ -2036,40 +2036,51 @@ class ProductionDashboard {
     // 👁️ NOUVEAU: Event delegation pour les clics sur les lignes d'alertes justifiées
     const priorityAlertsContainer = document.getElementById('priorityAlertsContainer');
     if (priorityAlertsContainer) {
+      // 🔥 v4.0.49i: Utiliser event delegation plus robuste
       priorityAlertsContainer.addEventListener('click', (e) => {
-        // 🔥 v4.0.49h: Debug - log toutes les classes de l'élément cliqué
-        logger.info('🖱️ [PRIORITY-ALERTS] Clic détecté sur priorityAlertsContainer');
-        logger.debug('   Élément:', e.target, 'Classes:', e.target.className);
+        // Empêcher la propagation par défaut
+        e.preventDefault();
+        e.stopPropagation();
         
-        // 🔥 v4.0.42: Gérer les clics sur headers de justification pour toggle détails
+        // 🔥 v4.0.49i: Chercher le header toggle dans tous les parents
         const toggleHeader = e.target.closest('.justification-toggle-header');
-        logger.debug('🎯 toggleHeader trouvé:', toggleHeader);
         
         if (toggleHeader) {
-          // 🔥 v4.0.49h: Empêcher le clic sur le badge vert de bloquer la propagation
-          e.stopPropagation();
+          logger.info('✅ [JUSTIFICATION] Clic sur header toggle détecté');
+          
+          // Trouver le conteneur parent
+          const parentContainer = toggleHeader.parentElement;
           
           // Trouver le div des détails (nextElementSibling du header)
           const detailsDiv = toggleHeader.nextElementSibling;
-          logger.debug('📄 detailsDiv:', detailsDiv, 'Classes:', detailsDiv?.className);
           
           if (detailsDiv && detailsDiv.classList.contains('justification-details')) {
             const wasHidden = detailsDiv.classList.contains('hidden');
-            detailsDiv.classList.toggle('hidden');
+            
+            // Toggle la classe hidden
+            if (wasHidden) {
+              detailsDiv.classList.remove('hidden');
+            } else {
+              detailsDiv.classList.add('hidden');
+            }
             
             // Tourner le chevron
             const chevron = toggleHeader.querySelector('.justification-chevron');
             if (chevron) {
-              chevron.classList.toggle('rotate-180');
+              if (wasHidden) {
+                chevron.classList.add('rotate-180');
+              } else {
+                chevron.classList.remove('rotate-180');
+              }
             }
             
-            logger.info(`✅ Toggle détails justification réussi: ${wasHidden ? 'OUVERT' : 'FERMÉ'}`);
-            return; // Stop propagation
+            logger.info(`✅ Détails justification ${wasHidden ? 'OUVERTS' : 'FERMÉS'}`);
+            return;
           } else {
-            logger.warn('⚠️ detailsDiv introuvable ou classe manquante', 'Next sibling:', toggleHeader.nextElementSibling);
+            logger.error('❌ detailsDiv introuvable ou classe manquante');
+            logger.error('   toggleHeader:', toggleHeader);
+            logger.error('   nextElementSibling:', toggleHeader.nextElementSibling);
           }
-        } else {
-          logger.debug('⚠️ Aucun toggleHeader trouvé, élément cliqué:', e.target);
         }
         
         // Trouver l'élément parent avec la classe view-justification-details-row
@@ -2081,14 +2092,14 @@ class ProductionDashboard {
           const team = clickedRow.dataset.team;
           
           if (hour && team) {
-            logger.debug(`👁️ Clic sur ligne justifiée détectée: ${hour} - Équipe ${team}`);
+            logger.info(`👁️ Clic sur ligne justifiée: ${hour} - Équipe ${team}`);
             this.displayJustificationDetails(hour, team);
           } else {
             logger.warn('⚠️ Données hour/team manquantes sur la ligne cliquée');
           }
         }
       });
-      logger.info('✅ Event listener pour lignes justifiées ajouté');
+      logger.info('✅ Event listener pour alertes prioritaires ajouté');
     } else {
       logger.warn('⚠️ priorityAlertsContainer non trouvé pour event listener');
     }
