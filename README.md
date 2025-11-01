@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.43-blue)
+![Version](https://img.shields.io/badge/version-4.0.44c-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -92,7 +92,34 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.43
+#### 🐛 Hotfixes v4.0.8 - v4.0.44c
+
+**v4.0.44c** : Fix Auto-Open Modal on Double Zero "00" (CRITICAL FIX)
+- **Problème**: La détection "00" ne fonctionnait JAMAIS
+- **Cause racine**:
+  - `parseInt(producedInput.value)` convertissait "00" en 0
+  - Comparaison `previousValue === 0` faisait early return
+  - La ligne `if (producedInput.value === '00')` n'était jamais atteinte
+- **Solution**:
+  - Déplacer détection "00" EN HAUT de la fonction (AVANT parseInt)
+  - Vérifier la valeur STRING directement: `producedInput.value === '00'`
+  - Délai augmenté: 100ms → 200ms pour stabilité
+- **Ordre d'exécution correct**:
+  ```javascript
+  1. Vérifier producedInput.value === '00' (STRING) ✅
+  2. Ouvrir modal si match ✅
+  3. Puis parseInt() et logique normale ✅
+  ```
+- **Impact**: Modal de justification s'ouvre maintenant automatiquement sur "00"
+
+**v4.0.44b** : Trigger ONLY on double zero "00" (not single "0")
+- Condition changée: `=== '00'` uniquement (pas `|| === '0'`)
+- Comportement: "00" ouvre modal, "0" seul ne l'ouvre pas
+
+**v4.0.44** : Auto-Open Justification Modal on Double Zero
+- Nouvelle fonctionnalité: Saisie "00" → Modal justification automatique
+- Calcul: 60 minutes d'arrêt complet
+- Sévérité: CRITIQUE (rouge)
 
 **v4.0.43** : Fix Justification Details Auto-Closing (UX CRITIQUE)
 - **Problème**: Les détails de justification s'affichaient puis se fermaient immédiatement après le toggle
