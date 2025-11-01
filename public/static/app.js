@@ -13403,11 +13403,22 @@ function loadMainTableData() {
     return;
   }
   
+  // 🔥 v4.0.38: LIRE LA DATE depuis tableDateFilter et mettre à jour dashboard.currentDate
+  const dateFilter = document.getElementById('tableDateFilter');
+  if (dateFilter && dateFilter.value) {
+    const selectedDate = dateFilter.value;
+    console.log(`📅 [loadMainTableData] Date sélectionnée: ${selectedDate}`);
+    
+    // Mettre à jour la date du dashboard pour que generateAllHours() utilise la bonne date
+    window.dashboard.currentDate = selectedDate;
+  }
+  
   // 🟡 v2.6.36.2: Indiquer état chargement
   updateTableSyncStatus('loading');
   
-  // Utiliser les données existantes du dashboard
-  fetch('/api/production/data')
+  // 🔥 v4.0.38: Utiliser la date du dashboard pour la requête API
+  const apiDate = window.dashboard.currentDate || new Date().toISOString().split('T')[0];
+  fetch(`/api/production/data?date=${apiDate}`)
     .then(response => {
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!response.ok) {
@@ -13444,9 +13455,11 @@ function renderMainTableData(data) {
   const tableBody = document.getElementById('productionTableBody');
   if (!tableBody) return;
   
-  // Utiliser la logique de rendu existante du dashboard
-  if (window.dashboard && window.dashboard.renderProductionData) {
-    window.dashboard.renderProductionData(data);
+  // 🔥 v4.0.38: CORRECTION - utiliser displayProductionData (pas renderProductionData)
+  // Cette fonction appelle generateAllHours() qui détecte automatiquement les vendredis
+  if (window.dashboard && window.dashboard.displayProductionData) {
+    console.log('📊 [renderMainTableData] Rendu du tableau avec', data.length, 'lignes');
+    window.dashboard.displayProductionData(data);
   }
 }
 
