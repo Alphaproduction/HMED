@@ -413,15 +413,28 @@ class QueueManager {
       // Garantit que les lectures suivantes verront cette écriture (read-after-write)
       const d1Fetch = window.d1Session?.fetch || fetch;
       
-      // 🔥 v4.0.48c: Nettoyer les données avant envoi (null/undefined → valeurs par défaut)
-      const payloadData = { 
-        quantity_produced: produced ?? 0,  // null/undefined → 0
-        quantity_compliant: compliant ?? 0,  // null/undefined → 0
+      // 🔥 v4.0.49: Vérifier si auto-fix est activé
+      const autoFixEnabled = localStorage.getItem('autoFixSaveData') === 'true';
+      
+      // Préparer les données (nettoyer si auto-fix activé)
+      const payloadData = autoFixEnabled ? {
+        // 🔧 AUTO-FIX ACTIVÉ: Nettoyer automatiquement null/undefined
+        quantity_produced: produced ?? 0,
+        quantity_compliant: compliant ?? 0,
         operator_comment: comment ?? '',
-        fabrication_order: fabrication_order ?? '',  // undefined → string vide
-        batch_number: batch_number ?? '',  // undefined → string vide
+        fabrication_order: fabrication_order ?? '',
+        batch_number: batch_number ?? '',
         hourlyTarget: hourlyTarget ?? 2400,
         downtime_justified: downtime_justified ?? 0
+      } : {
+        // AUTO-FIX DÉSACTIVÉ: Envoyer les données telles quelles
+        quantity_produced: produced,
+        quantity_compliant: compliant,
+        operator_comment: comment,
+        fabrication_order: fabrication_order,
+        batch_number: batch_number,
+        hourlyTarget: hourlyTarget,
+        downtime_justified: downtime_justified
       };
       
       // Vérifier si les données sont valides
@@ -429,13 +442,17 @@ class QueueManager {
         if (key === 'operator_comment' || key === 'fabrication_order' || key === 'batch_number') {
           return false; // Ces champs peuvent être des strings vides
         }
+        if (value === null || value === undefined) return true; // Invalide
         return typeof value === 'number' && !isFinite(value); // NaN ou Infinity
       });
       
-      if (hasInvalidData) {
-        console.error(`❌ [v4.0.48] Données invalides pour ID ${id}:`, payloadData);
+      if (hasInvalidData && !autoFixEnabled) {
+        console.error(`❌ [v4.0.49] Données invalides pour ID ${id}:`, payloadData);
+        console.warn(`💡 [v4.0.49] Activez "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement.`);
+      } else if (autoFixEnabled) {
+        console.log(`✅ [v4.0.49] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
       } else {
-        console.log(`✅ [v4.0.48] Envoi PUT /api/production/${id}:`, payloadData);
+        console.log(`✅ [v4.0.49] Envoi PUT /api/production/${id}:`, payloadData);
       }
       
       const response = await d1Fetch('/api/production/' + id, {

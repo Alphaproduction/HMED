@@ -225,21 +225,36 @@ window.showHourlyReminderSettings = function() {
             </div>
           </div>
           
-          <!-- 🔥 v4.0.48c: Section Dépannage Sauvegarde -->
+          <!-- 🔥 v4.0.49: Section Dépannage Sauvegarde -->
           <div class="hourly-settings-section">
             <div class="hourly-settings-section-title">
-              <i class="fas fa-tools"></i> 🔧 Dépannage Sauvegarde <span class="hourly-new-badge">v4.0.48c</span>
+              <i class="fas fa-tools"></i> 🔧 Dépannage Automatique Sauvegarde <span class="hourly-new-badge">v4.0.49</span>
             </div>
             <div class="hourly-settings-info" style="margin-bottom: 15px;">
               <i class="fas fa-info-circle"></i>
-              <strong>Erreur 400 Bad Request ?</strong> Utilisez cet outil pour nettoyer automatiquement les données invalides (null/undefined) dans la file d'attente de sauvegarde.
+              <strong>Erreur 400 Bad Request ?</strong> Activez le nettoyage automatique pour corriger les données invalides (null/undefined) avant chaque sauvegarde.
             </div>
+            
+            <!-- Switch Auto-Dépannage -->
+            <div class="hourly-settings-row">
+              <label for="settings-auto-fix-enabled">Dépannage Automatique:</label>
+              <label class="hourly-settings-switch">
+                <input type="checkbox" id="settings-auto-fix-enabled" />
+                <span class="hourly-settings-slider"></span>
+              </label>
+            </div>
+            <div class="hourly-settings-info" style="margin-bottom: 15px; font-size: 0.9em;">
+              <i class="fas fa-magic"></i>
+              <strong>Quand activé:</strong> Nettoie automatiquement toutes les données avant sauvegarde. Plus d'erreurs 400 !
+            </div>
+            
+            <!-- Boutons Actions Manuelles -->
             <div class="hourly-settings-test-buttons">
               <button onclick="fixSaveQueueData()" class="hourly-settings-btn hourly-settings-btn-warning">
-                <i class="fas fa-wrench"></i> Réparer File Sauvegarde
+                <i class="fas fa-wrench"></i> Réparer Maintenant
               </button>
               <button onclick="showSaveQueueDiagnostics()" class="hourly-settings-btn hourly-settings-btn-info">
-                <i class="fas fa-clipboard-check"></i> État File Sauvegarde
+                <i class="fas fa-clipboard-check"></i> Diagnostics
               </button>
             </div>
             <div class="hourly-settings-info" style="margin-top: 10px; font-size: 0.85em;">
@@ -644,6 +659,10 @@ window.showHourlyReminderSettings = function() {
   document.getElementById('settings-sound-enabled').checked = config.soundEnabled
   document.getElementById('settings-animations-enabled').checked = config.animationsEnabled !== false // Par défaut true
   
+  // 🔥 v4.0.49: Charger l'option auto-fix depuis localStorage
+  const autoFixEnabled = localStorage.getItem('autoFixSaveData') === 'true'
+  document.getElementById('settings-auto-fix-enabled').checked = autoFixEnabled
+  
   // Mettre à jour le status
   const now = new Date()
   document.getElementById('settings-last-check').textContent = 
@@ -678,6 +697,9 @@ window.saveHourlyReminderSettings = function() {
   const newSoundEnabled = document.getElementById('settings-sound-enabled').checked
   const newAnimationsEnabled = document.getElementById('settings-animations-enabled').checked
   
+  // 🔥 v4.0.49: Récupérer l'option auto-fix
+  const newAutoFixEnabled = document.getElementById('settings-auto-fix-enabled').checked
+  
   // Valider
   if (newTriggerMinute < 0 || newTriggerMinute > 59) {
     alert('❌ Minute de déclenchement invalide (0-59)')
@@ -708,12 +730,19 @@ window.saveHourlyReminderSettings = function() {
   // Sauvegarder dans localStorage
   try {
     localStorage.setItem('hourlyReminderConfig', JSON.stringify(config))
+    
+    // 🔥 v4.0.49: Sauvegarder l'option auto-fix
+    localStorage.setItem('autoFixSaveData', newAutoFixEnabled ? 'true' : 'false')
+    
     logger.info('✅ Configuration sauvegardée:', config)
+    logger.info(`✅ [v4.0.49] Auto-fix sauvegarde: ${newAutoFixEnabled ? 'ACTIVÉ' : 'DÉSACTIVÉ'}`)
   } catch (e) {
     logger.error('❌ Erreur sauvegarde:', e)
   }
   
-  alert('✅ Réglages enregistrés avec succès !\n\nLes changements sont appliqués immédiatement.')
+  alert(`✅ Réglages enregistrés avec succès !\n\n` +
+        `Les changements sont appliqués immédiatement.\n\n` +
+        `${newAutoFixEnabled ? '🔧 Dépannage automatique ACTIVÉ - Les données invalides seront nettoyées automatiquement.' : ''}`)
   closeHourlyReminderSettings()
 }
 
