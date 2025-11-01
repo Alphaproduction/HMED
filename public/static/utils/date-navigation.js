@@ -68,6 +68,14 @@ class DateNavigationManager {
     // 🆕 ÉTAPE 5: Charger les données pour suggestions intelligentes
     this.loadDataForSmartFeatures();
     
+    // 🔧 v4.0.59: Rafraîchir l'historique après chaque sauvegarde réussie
+    if (window.queueManager) {
+      window.queueManager.addEventListener('save-success', () => {
+        console.log('📊 [DateNavigation] Sauvegarde détectée → Rafraîchissement historique');
+        this.loadHistoryDays();
+      });
+    }
+    
     // 🔥 v4.0.28: ÉCOUTER les événements de sauvegarde pour mise à jour temps réel
     this.setupSaveEventListeners();
     
