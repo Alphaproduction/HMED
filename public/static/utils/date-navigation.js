@@ -70,7 +70,7 @@ class DateNavigationManager {
     
     // 🔧 v4.0.59: Rafraîchir l'historique après chaque sauvegarde réussie
     if (window.queueManager) {
-      window.queueManager.addEventListener('save-success', () => {
+      window.queueManager.on('save-success', () => {
         console.log('📊 [DateNavigation] Sauvegarde détectée → Rafraîchissement historique');
         this.loadHistoryDays();
       });
