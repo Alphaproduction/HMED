@@ -2923,6 +2923,7 @@ app.get('/api/production/history/days', async (c) => {
         FROM production_data
         WHERE production_date IS NOT NULL
           AND hour NOT LIKE '%:%'
+          AND hour NOT IN ('10h-11h', '17h-18h')
       ) p
       LEFT JOIN (
         SELECT 
