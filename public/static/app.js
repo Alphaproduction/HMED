@@ -1121,9 +1121,9 @@ class ProductionDashboard {
     
     logger.info(`🔄 [handleProduiteChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
     
-    // 🔥 v4.0.44: DÉTECTION "00" → Ouvrir modal justification automatiquement
-    if (producedInput.value === '00' || producedInput.value === '0') {
-      logger.info(`🚨 [v4.0.44] Double zéro détecté dans ${hour} T${team} → Ouverture modal justification`);
+    // 🔥 v4.0.44: DÉTECTION "00" (DOUBLE ZÉRO UNIQUEMENT) → Ouvrir modal justification automatiquement
+    if (producedInput.value === '00') {
+      logger.info(`🚨 [v4.0.44] Double zéro "00" détecté dans ${hour} T${team} → Ouverture modal justification`);
       
       // Calculer le downtime pour cette heure (devrait être ~60min si production = 0)
       const hourlyTarget = this.getCurrentHourlyTarget();
