@@ -1752,8 +1752,15 @@ class ProductionDashboard {
         e.stopPropagation();
         logger.info('🖱️ [Toggle] Bouton cliqué!');
         
-        const isCurrentlyVisible = controlPanelContent.style.maxHeight !== '0px' && controlPanelContent.style.maxHeight !== '';
-        logger.info('🔍 [Toggle] État actuel:', { isVisible: isCurrentlyVisible, maxHeight: controlPanelContent.style.maxHeight });
+        // Détecter l'état actuel par la hauteur calculée ou le style inline
+        const currentMaxHeight = controlPanelContent.style.maxHeight;
+        const isCurrentlyVisible = currentMaxHeight !== '0' && currentMaxHeight !== '0px';
+        
+        logger.info('🔍 [Toggle] État actuel:', { 
+          isVisible: isCurrentlyVisible, 
+          maxHeight: currentMaxHeight,
+          opacity: controlPanelContent.style.opacity 
+        });
         
         if (isCurrentlyVisible) {
           // Masquer le contenu avec glissement vers le haut
