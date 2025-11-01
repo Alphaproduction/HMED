@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.52-blue)
+![Version](https://img.shields.io/badge/version-4.0.53-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.52 :** https://0a209309.ch09.pages.dev ⚡ **VERSION 4.0.52 - FIX CRITIQUE: Normalisation SQL Heures (ROW_NUMBER) - Résout Doublons Totaux Historique**  
+**🆕 Déploiement v4.0.53 :** https://cab934d9.ch09.pages.dev ⚡ **VERSION 4.0.53 - FIX CRITIQUE: Filtrage Lignes Ancien Format - Résout Comptage Complet Historique**  
+**Déploiement v4.0.52 :** https://0a209309.ch09.pages.dev ⚡ **VERSION 4.0.52 - FIX: Normalisation SQL Heures (ROW_NUMBER) - Doublons Totaux**  
 **Déploiement v4.0.52-beta :** https://60508b2b.ch09.pages.dev ⚡ **VERSION 4.0.52-beta - FIX: D1 Config + History Date Refresh + Hour Format**  
 **Déploiement v4.0.51 :** https://bc97b1e7.ch09.pages.dev ⚡ **VERSION 4.0.51 - ÉQUIPE + 3 OBJECTIFS dans Barre Tableau (Toujours Visibles)**  
 **Déploiement v4.0.50 :** https://9b96521e.ch09.pages.dev ⚡ **VERSION 4.0.50 - TOGGLE BUTTON: Production Control Panel avec Animation CSS Grid**  
