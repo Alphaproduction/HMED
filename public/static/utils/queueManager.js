@@ -413,18 +413,35 @@ class QueueManager {
       // Garantit que les lectures suivantes verront cette écriture (read-after-write)
       const d1Fetch = window.d1Session?.fetch || fetch;
       
+      // 🔥 v4.0.48: Log des données avant envoi pour debug 400 errors
+      const payloadData = { 
+        quantity_produced: produced,
+        quantity_compliant: compliant,
+        operator_comment: comment,
+        fabrication_order: fabrication_order,
+        batch_number: batch_number,
+        hourlyTarget: hourlyTarget,
+        downtime_justified: downtime_justified
+      };
+      
+      // Vérifier si les données sont valides
+      const hasInvalidData = Object.entries(payloadData).some(([key, value]) => {
+        if (key === 'operator_comment' || key === 'fabrication_order' || key === 'batch_number') {
+          return false; // Ces champs peuvent être des strings vides
+        }
+        return typeof value === 'number' && !isFinite(value); // NaN ou Infinity
+      });
+      
+      if (hasInvalidData) {
+        console.error(`❌ [v4.0.48] Données invalides pour ID ${id}:`, payloadData);
+      } else {
+        console.log(`✅ [v4.0.48] Envoi PUT /api/production/${id}:`, payloadData);
+      }
+      
       const response = await d1Fetch('/api/production/' + id, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          quantity_produced: produced,
-          quantity_compliant: compliant,
-          operator_comment: comment,
-          fabrication_order: fabrication_order,
-          batch_number: batch_number,
-          hourlyTarget: hourlyTarget,
-          downtime_justified: downtime_justified  // ✅ v3.3.12: Inclure statut justification
-        })
+        body: JSON.stringify(payloadData)
       });
 
       // 🚨 v3.3.2: Détecter les erreurs 429 spécifiquement
@@ -434,6 +451,17 @@ class QueueManager {
       }
 
       if (!response.ok) {
+        // 🔥 v4.0.48: Afficher détails erreur 400
+        if (response.status === 400) {
+          try {
+            const errorBody = await response.text();
+            console.error(`❌ [v4.0.48] Erreur 400 pour ID ${id}:`, errorBody);
+            console.error(`❌ [v4.0.48] Données envoyées:`, payloadData);
+          } catch (e) {
+            console.error(`❌ [v4.0.48] Impossible de lire le corps de l'erreur 400`);
+          }
+        }
+        
         window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Save failed:', response.status, response.statusText);
         
         // 🚀 v3.3.13: Émettre événement save-error pour monitoring
