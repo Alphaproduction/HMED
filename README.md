@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.60-blue)
+![Version](https://img.shields.io/badge/version-4.0.61-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.60 :** https://af384e78.ch09.pages.dev ⚡ **VERSION 4.0.60 - FIX: Historique se rafraîchit automatiquement après chaque sauvegarde ✅**  
+**🆕 Déploiement v4.0.61 :** https://29c0866d.ch09.pages.dev ⚡ **VERSION 4.0.61 - FIX CRITIQUE: Boucle Infinie Synchronisation Historique avec Debouncing (2s minimum entre refreshs) ✅**  
+**Déploiement v4.0.60 :** https://af384e78.ch09.pages.dev ⚡ **VERSION 4.0.60 - FIX: Historique se rafraîchit automatiquement après chaque sauvegarde ✅**  
 **Déploiement v4.0.58 :** https://562848c1.ch09.pages.dev ⚡ **VERSION 4.0.58 - Rollback filtre quantity_produced**  
 **Déploiement v4.0.57 :** https://d481ff2b.ch09.pages.dev ⚡ **VERSION 4.0.57 - Arrêts Historique alignés avec Tableau**  
 **Déploiement v4.0.51 :** https://bc97b1e7.ch09.pages.dev ⚡ **VERSION 4.0.51 - ÉQUIPE + 3 OBJECTIFS dans Barre Tableau (Toujours Visibles)**  
@@ -85,7 +86,18 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.52 DEPLOYED (D1 Fix + History Refresh Fix) :** https://page.gensparksite.com/project_backups/webapp_v4.0.52_deployed_d1_fix_history_refresh.tar.gz  
+**🆕 Version v4.0.61 (Fix Boucle Infinie) :** https://page.gensparksite.com/project_backups/webapp-v4.0.61-fix-infinite-loop.tar.gz  
+**Taille :** ~79.5 MB  
+**Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
+**URL Production :** https://29c0866d.ch09.pages.dev  
+**Corrections v4.0.61 :**
+- ✅ **Fix boucle infinie** lors du rafraîchissement automatique de l'historique
+- ✅ **Debouncing 2 secondes** : Minimum 2s entre chaque rafraîchissement
+- ✅ **Flag de verrouillage** : Empêche les appels réentrants simultanés
+- ✅ **Logs de diagnostic** : Trace les tentatives de refresh (autorisées/ignorées)
+- ✅ **Protection robuste** : Finally block garantit le déverrouillage
+
+**Version v4.0.52 DEPLOYED (D1 Fix + History Refresh Fix) :** https://page.gensparksite.com/project_backups/webapp_v4.0.52_deployed_d1_fix_history_refresh.tar.gz  
 **Taille :** ~78.2 MB  
 **Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
 **URL Production :** https://0a0cbf3a.ch09.pages.dev  
