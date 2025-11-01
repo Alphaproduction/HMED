@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.61 :** https://29c0866d.ch09.pages.dev ⚡ **VERSION 4.0.61 - FIX CRITIQUE: Boucle Infinie Synchronisation Historique avec Debouncing (2s minimum entre refreshs) ✅**  
+**🆕 Déploiement v4.0.61.1 :** https://4a92eeb9.ch09.pages.dev ⚡ **VERSION 4.0.61.1 - FIX FINAL: Suppression Listener Dupliqué (100% Résolu) ✅**  
+**Déploiement v4.0.61 :** https://29c0866d.ch09.pages.dev ⚡ **VERSION 4.0.61 - FIX CRITIQUE: Boucle Infinie Synchronisation Historique avec Debouncing (2s minimum entre refreshs) ✅**  
 **Déploiement v4.0.60 :** https://af384e78.ch09.pages.dev ⚡ **VERSION 4.0.60 - FIX: Historique se rafraîchit automatiquement après chaque sauvegarde ✅**  
 **Déploiement v4.0.58 :** https://562848c1.ch09.pages.dev ⚡ **VERSION 4.0.58 - Rollback filtre quantity_produced**  
 **Déploiement v4.0.57 :** https://d481ff2b.ch09.pages.dev ⚡ **VERSION 4.0.57 - Arrêts Historique alignés avec Tableau**  
