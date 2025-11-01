@@ -211,7 +211,8 @@ app.get('/', (c) => {
                 <i class="fas fa-sliders-h text-blue-500"></i>
                 Paramètres Production
               </h3>
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {/* Note: Équipe Active maintenant dans la barre du tableau pour être toujours visible */}
                 <div class="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-3 rounded-xl border border-blue-200">
                   <div class="bg-blue-500 p-2 rounded-lg">
                     <i class="fas fa-calendar-day text-white text-sm"></i>
@@ -222,19 +223,7 @@ app.get('/', (c) => {
                   </div>
                 </div>
                 
-                <div class="flex items-center gap-3 bg-gradient-to-r from-emerald-50 to-green-50 px-4 py-3 rounded-xl border border-green-200">
-                  <div class="bg-green-500 p-2 rounded-lg">
-                    <i class="fas fa-users text-white text-sm"></i>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe Active</label>
-                    <select id="teamFilter" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
-                      <option value="all">Toutes les équipes</option>
-                      <option value="1">Équipe 1 (05h-13h)</option>
-                      <option value="2">Équipe 2 (13h-21h)</option>
-                    </select>
-                  </div>
-                </div>
+
 
                 {/* Numéro OF - Ordre de Fabrication */}
                 <div class="flex items-center gap-3 bg-gradient-to-r from-purple-50 to-violet-50 px-4 py-3 rounded-xl border border-purple-200">
@@ -389,6 +378,20 @@ app.get('/', (c) => {
                         <div class="text-gray-600">
                           <i class="fas fa-clock mr-1 text-xs"></i>
                           <span id="tableLastUpdate" class="text-xs">Dernière mise à jour: 14:26:40</span>
+                        </div>
+                        {/* SÉLECTEUR D'ÉQUIPE - Déplacé ici pour être toujours visible */}
+                        <div class="flex items-center gap-3 bg-gradient-to-r from-emerald-50 to-green-50 px-4 py-3 rounded-xl border border-green-200">
+                          <div class="bg-green-500 p-2 rounded-lg">
+                            <i class="fas fa-users text-white text-sm"></i>
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Équipe Active</label>
+                            <select id="teamFilter" class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none">
+                              <option value="all">Toutes les équipes</option>
+                              <option value="1">Équipe 1 (05h-13h)</option>
+                              <option value="2">Équipe 2 (13h-21h)</option>
+                            </select>
+                          </div>
                         </div>
                       </div>
                       <div class="flex items-center gap-4 text-gray-600 text-xs">
