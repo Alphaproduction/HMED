@@ -2784,12 +2784,10 @@ app.get('/test-gauges', (c) => {
 // 📅 API: Récupérer l'historique COMPLET des jours avec TOUTES les données
 app.get('/api/production/history/days', async (c) => {
   try {
+    // 🔥 v4.0.36: UTILISER SESSION D1 pour cohérence read-after-write
+    const session = c.get('session')
     const { env } = c
     
-    console.log('📅 [API] Récupération historique COMPLET des jours...')
-    
-    // Requête pour récupérer les jours distincts avec statistiques complètes
-    // 🔧 v3.3.2: COALESCE pour garantir 0 au lieu de NULL (éviter perte de visibilité)
     const query = `
       SELECT 
         p.production_date as date,
@@ -2812,7 +2810,14 @@ app.get('/api/production/history/days', async (c) => {
       LIMIT 365
     `
     
-    const result = await env.DB.prepare(query).all()
+    let result
+    if (session) {
+      console.log('📅 [API] Récupération historique avec SESSION D1 (cohérence garantie)...')
+      result = await session.prepare(query).all()
+    } else {
+      console.log('📅 [API] Récupération historique SANS session (fallback DB direct)...')
+      result = await env.DB.prepare(query).all()
+    }
     
     // Pour chaque jour, calculer les KPIs (TRG, TRS, etc.)
     const daysWithKPIs = (result.results || []).map(day => {
