@@ -2035,9 +2035,14 @@ class ProductionDashboard {
 
     // 👁️ NOUVEAU: Event delegation pour les clics sur les lignes d'alertes justifiées
     const priorityAlertsContainer = document.getElementById('priorityAlertsContainer');
+    logger.info('🔍 [SETUP] Recherche priorityAlertsContainer:', priorityAlertsContainer ? 'TROUVÉ' : 'NON TROUVÉ');
+    
     if (priorityAlertsContainer) {
-      // 🔥 v4.0.49i: Utiliser event delegation plus robuste
+      // 🔥 v4.0.49j: Utiliser event delegation avec capture phase
       priorityAlertsContainer.addEventListener('click', (e) => {
+        logger.info('🖱️ [CLICK] Événement clic capturé !');
+        logger.info('   Target:', e.target);
+        logger.info('   CurrentTarget:', e.currentTarget);
         // Empêcher la propagation par défaut
         e.preventDefault();
         e.stopPropagation();
@@ -8283,6 +8288,43 @@ class ProductionDashboard {
     }).join('');
     
     alertsContainer.innerHTML = alertsHTML;
+    
+    // 🔥 v4.0.49j: Réattacher event listeners APRÈS régénération HTML
+    logger.info('🔄 [ALERTS] HTML régénéré, nombre de toggleHeaders:', alertsContainer.querySelectorAll('.justification-toggle-header').length);
+    
+    // Attacher des event listeners directs sur chaque header
+    alertsContainer.querySelectorAll('.justification-toggle-header').forEach(header => {
+      header.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        logger.info('✅ [DIRECT-CLICK] Clic sur header détecté !');
+        
+        const detailsDiv = header.nextElementSibling;
+        if (detailsDiv && detailsDiv.classList.contains('justification-details')) {
+          const wasHidden = detailsDiv.classList.contains('hidden');
+          
+          if (wasHidden) {
+            detailsDiv.classList.remove('hidden');
+          } else {
+            detailsDiv.classList.add('hidden');
+          }
+          
+          const chevron = header.querySelector('.justification-chevron');
+          if (chevron) {
+            if (wasHidden) {
+              chevron.classList.add('rotate-180');
+            } else {
+              chevron.classList.remove('rotate-180');
+            }
+          }
+          
+          logger.info(`✅ Détails ${wasHidden ? 'OUVERTS' : 'FERMÉS'}`);
+        } else {
+          logger.error('❌ detailsDiv manquant ou classe incorrecte');
+        }
+      });
+    });
     
     // 🔥 v4.0.43: RESTAURER les états expanded APRÈS régénération HTML
     if (expandedStates.size > 0) {
