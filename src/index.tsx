@@ -2870,35 +2870,33 @@ app.get('/api/production/history/days', async (c) => {
     const session = c.get('session')
     const { env } = c
     
-    // 🔧 v4.0.52: Utiliser sous-requête + NORMALISATION heures pour éviter doublons
-    // Convertir HH:MM → HHh-HHh AVANT ROW_NUMBER() pour grouper correctement
+    // 🔧 v4.0.54: SÉPARER les calculs production et arrêts pour éviter perte de données
+    // Les arrêts doivent être calculés INDÉPENDAMMENT des lignes de production
     const query = `
       SELECT 
-        date,
-        COUNT(DISTINCT id) as lines_count,
-        COUNT(DISTINCT team_number) as teams_count,
-        COALESCE(SUM(quantity_produced), 0) as total_produced,
-        COALESCE(SUM(quantity_compliant), 0) as total_compliant,
-        COALESCE(SUM(CASE WHEN quantity_produced > 0 THEN quantity_produced - quantity_compliant ELSE 0 END), 0) as total_non_compliant,
-        justifications_count,
-        total_downtime_minutes,
-        GROUP_CONCAT(DISTINCT team_number) as teams,
-        MAX(updated_at) as last_update
+        p.date,
+        COUNT(DISTINCT p.id) as lines_count,
+        COUNT(DISTINCT p.team_number) as teams_count,
+        COALESCE(SUM(p.quantity_produced), 0) as total_produced,
+        COALESCE(SUM(p.quantity_compliant), 0) as total_compliant,
+        COALESCE(SUM(CASE WHEN p.quantity_produced > 0 THEN p.quantity_produced - p.quantity_compliant ELSE 0 END), 0) as total_non_compliant,
+        COALESCE(j.justifications_count, 0) as justifications_count,
+        COALESCE(j.total_downtime_minutes, 0) as total_downtime_minutes,
+        GROUP_CONCAT(DISTINCT p.team_number) as teams,
+        MAX(p.updated_at) as last_update
       FROM (
         SELECT 
-          p.production_date as date,
-          p.id,
-          p.team_number,
-          p.quantity_produced,
-          p.quantity_compliant,
-          p.updated_at,
-          COUNT(DISTINCT j.id) as justifications_count,
-          COALESCE(SUM(j.duration_minutes), 0) as total_downtime_minutes,
+          production_date as date,
+          id,
+          team_number,
+          quantity_produced,
+          quantity_compliant,
+          updated_at,
           ROW_NUMBER() OVER (
             PARTITION BY 
-              p.production_date,
+              production_date,
               -- 🔧 NORMALISER l'heure pour grouper '05:00' et '05h-06h' ensemble
-              CASE p.hour
+              CASE hour
                 WHEN '05:00' THEN '05h-06h'
                 WHEN '06:00' THEN '06h-07h'
                 WHEN '07:00' THEN '07h-08h'
@@ -2916,22 +2914,27 @@ app.get('/api/production/history/days', async (c) => {
                 WHEN '19:00' THEN '19h-20h'
                 WHEN '20:00' THEN '20h-21h'
                 WHEN '21:00' THEN '21h-22h'
-                ELSE p.hour
+                ELSE hour
               END,
-              p.team_number 
-            ORDER BY p.updated_at DESC, p.id DESC
+              team_number 
+            ORDER BY updated_at DESC, id DESC
           ) as rn
-        FROM production_data p
-        LEFT JOIN downtime_justifications j ON p.production_date = j.production_date 
-          AND p.hour = j.hour 
-          AND p.team_number = j.team_number
-        WHERE p.production_date IS NOT NULL
-          AND p.hour NOT LIKE '%:%'
-        GROUP BY p.id, p.production_date, p.hour, p.team_number
-      )
-      WHERE rn = 1
-      GROUP BY date
-      ORDER BY date DESC
+        FROM production_data
+        WHERE production_date IS NOT NULL
+          AND hour NOT LIKE '%:%'
+      ) p
+      LEFT JOIN (
+        SELECT 
+          production_date,
+          COUNT(DISTINCT id) as justifications_count,
+          COALESCE(SUM(duration_minutes), 0) as total_downtime_minutes
+        FROM downtime_justifications
+        WHERE hour NOT LIKE '%:%'
+        GROUP BY production_date
+      ) j ON p.date = j.production_date
+      WHERE p.rn = 1
+      GROUP BY p.date
+      ORDER BY p.date DESC
       LIMIT 365
     `
     
