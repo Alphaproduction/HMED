@@ -2940,7 +2940,8 @@ app.get('/api/production/history/days', async (c) => {
           ) as rn
         FROM production_data
         WHERE production_date IS NOT NULL
-          AND hour NOT LIKE '%:%'
+          -- 🔧 v4.0.64: ACCEPTER TOUS FORMATS D'HEURES (HH:MM et HHh-HHh)
+          -- Normalisation gérée par CASE ci-dessus, pas besoin de filtrer ici
           AND hour NOT IN ('10h-11h', '17h-18h')
       ) p
       LEFT JOIN (
@@ -2948,7 +2949,7 @@ app.get('/api/production/history/days', async (c) => {
           production_date,
           COUNT(DISTINCT id) as justifications_count
         FROM downtime_justifications
-        WHERE hour NOT LIKE '%:%'
+        -- 🔧 v4.0.64: ACCEPTER TOUS FORMATS D'HEURES pour justifications aussi
         GROUP BY production_date
       ) j ON p.date = j.production_date
       WHERE p.rn = 1
@@ -3123,6 +3124,138 @@ app.get('/api/production/history/day/:date', async (c) => {
       error: 'Database Error',
       message: error.message
     }, 500)
+  }
+})
+
+// 🔧 v4.0.64: API DIAGNOSTICS - Vérifier formats d'heures
+app.get('/api/production/diagnostics/hour-formats', async (c) => {
+  try {
+    const { env } = c
+    
+    const query = `
+      SELECT 
+        hour,
+        CASE 
+          WHEN hour LIKE '%:%' THEN 'HH:MM'
+          WHEN hour LIKE '%h-%h' THEN 'HHh-HHh'
+          ELSE 'OTHER'
+        END as format,
+        COUNT(*) as count
+      FROM production_data
+      GROUP BY hour, format
+      ORDER BY count DESC
+    `
+    
+    const result = await env.DB.prepare(query).all()
+    
+    return c.json({
+      success: true,
+      formats: result.results || []
+    })
+  } catch (error) {
+    console.error('❌ [API Diagnostics] Erreur vérification formats:', error)
+    return c.json({ success: false, error: error.message }, 500)
+  }
+})
+
+// 🔧 v4.0.64: API DIAGNOSTICS - Vérifier objectifs manquants
+app.get('/api/production/diagnostics/missing-objectives', async (c) => {
+  try {
+    const { env } = c
+    
+    const query = `
+      SELECT COUNT(*) as missing_count
+      FROM production_data
+      WHERE hourly_objective IS NULL 
+         OR hourly_objective = 0
+    `
+    
+    const result = await env.DB.prepare(query).first()
+    
+    return c.json({
+      success: true,
+      missing_count: result?.missing_count || 0
+    })
+  } catch (error) {
+    console.error('❌ [API Diagnostics] Erreur vérification objectifs:', error)
+    return c.json({ success: false, error: error.message }, 500)
+  }
+})
+
+// 🛠️ v4.0.64: API REPAIR - Normaliser formats d'heures
+app.post('/api/production/repair/normalize-hour-formats', async (c) => {
+  try {
+    const { env } = c
+    
+    console.log('🔧 [API Repair] Normalisation des formats d\'heures...')
+    
+    const updates = `
+      UPDATE production_data
+      SET hour = CASE hour
+        WHEN '05:00' THEN '05h-06h'
+        WHEN '06:00' THEN '06h-07h'
+        WHEN '07:00' THEN '07h-08h'
+        WHEN '08:00' THEN '08h-09h'
+        WHEN '09:00' THEN '09h-10h'
+        WHEN '10:00' THEN '10h-11h'
+        WHEN '11:00' THEN '11h-12h'
+        WHEN '12:00' THEN '12h-13h'
+        WHEN '13:00' THEN '13h-14h'
+        WHEN '14:00' THEN '14h-15h'
+        WHEN '15:00' THEN '15h-16h'
+        WHEN '16:00' THEN '16h-17h'
+        WHEN '17:00' THEN '17h-18h'
+        WHEN '18:00' THEN '18h-19h'
+        WHEN '19:00' THEN '19h-20h'
+        WHEN '20:00' THEN '20h-21h'
+        WHEN '21:00' THEN '21h-22h'
+        ELSE hour
+      END
+      WHERE hour LIKE '%:%'
+    `
+    
+    const result = await env.DB.prepare(updates).run()
+    
+    console.log(`✅ [API Repair] ${result.meta.changes} format(s) normalisé(s)`)
+    
+    return c.json({
+      success: true,
+      updated_count: result.meta.changes,
+      message: `${result.meta.changes} format(s) d'heures normalisés`
+    })
+  } catch (error) {
+    console.error('❌ [API Repair] Erreur normalisation:', error)
+    return c.json({ success: false, error: error.message }, 500)
+  }
+})
+
+// 🛠️ v4.0.64: API REPAIR - Appliquer objectifs par défaut
+app.post('/api/production/repair/apply-default-objectives', async (c) => {
+  try {
+    const { env } = c
+    const { default_value = 2400 } = await c.req.json()
+    
+    console.log(`🔧 [API Repair] Application objectif par défaut ${default_value}...`)
+    
+    const updates = `
+      UPDATE production_data
+      SET hourly_objective = ?
+      WHERE hourly_objective IS NULL OR hourly_objective = 0
+    `
+    
+    const result = await env.DB.prepare(updates).bind(default_value).run()
+    
+    console.log(`✅ [API Repair] ${result.meta.changes} objectif(s) appliqué(s)`)
+    
+    return c.json({
+      success: true,
+      updated_count: result.meta.changes,
+      default_value: default_value,
+      message: `${result.meta.changes} objectif(s) défini(s) à ${default_value}`
+    })
+  } catch (error) {
+    console.error('❌ [API Repair] Erreur application objectifs:', error)
+    return c.json({ success: false, error: error.message }, 500)
   }
 })
 

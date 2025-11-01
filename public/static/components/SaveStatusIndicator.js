@@ -219,9 +219,16 @@ class SaveStatusIndicator {
           
           <!-- Footer -->
           <div class="bg-gray-50 px-6 py-4 flex items-center justify-between border-t">
-            <div class="text-sm text-gray-600">
-              <i class="fas fa-info-circle mr-2"></i>
-              Mise à jour automatique toutes les 10 secondes
+            <div class="flex items-center gap-3">
+              <div class="text-sm text-gray-600">
+                <i class="fas fa-info-circle mr-2"></i>
+                Mise à jour automatique toutes les 10 secondes
+              </div>
+              <button id="run-auto-diagnostics" 
+                      class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm">
+                <i class="fas fa-stethoscope mr-2"></i>
+                Diagnostic Auto
+              </button>
             </div>
             <button id="refresh-diagnostic" 
                     class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
@@ -296,6 +303,16 @@ class SaveStatusIndicator {
       console.log('[SaveStatusIndicator] ✅ Event listener ajouté au bouton refresh');
     } else {
       console.error('[SaveStatusIndicator] ❌ ERREUR: Bouton refresh-diagnostic non trouvé !');
+    }
+    
+    // 🔧 v4.0.64: Bouton diagnostic automatique
+    const autoDiagBtn = document.getElementById('run-auto-diagnostics');
+    if (autoDiagBtn) {
+      autoDiagBtn.addEventListener('click', async () => {
+        console.log('[SaveStatusIndicator] 🩺 Lancement diagnostic automatique...');
+        await this.runAutoDiagnostics();
+      });
+      console.log('[SaveStatusIndicator] ✅ Event listener ajouté au bouton diagnostic auto');
     }
     
     // Tabs navigation
@@ -1380,6 +1397,236 @@ class SaveStatusIndicator {
       toast.style.opacity = '0';
       setTimeout(() => toast.remove(), 300);
     }, 3000);
+  }
+  
+  /**
+   * 🔧 v4.0.64: Exécuter diagnostic automatique + réparation
+   */
+  async runAutoDiagnostics() {
+    const btn = document.getElementById('run-auto-diagnostics');
+    const originalHTML = btn ? btn.innerHTML : '';
+    
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Analyse en cours...';
+    }
+    
+    try {
+      // 1. Lancer le diagnostic
+      console.log('🔍 [SaveStatusIndicator] Diagnostic système en cours...');
+      const diagnostics = await this.saveMonitor.runSystemDiagnostics();
+      
+      console.log(`📊 [SaveStatusIndicator] Diagnostic terminé: ${diagnostics.issues.length} problème(s) détecté(s)`);
+      
+      // 2. Afficher les résultats dans le modal
+      this.displayDiagnosticsResults(diagnostics);
+      
+      // 3. Si problèmes détectés ET auto-réparation possible, demander confirmation
+      const autoFixableIssues = diagnostics.issues.filter(i => i.autoFixAvailable);
+      
+      if (autoFixableIssues.length > 0) {
+        const confirmFix = confirm(
+          `${autoFixableIssues.length} problème(s) peuvent être réparés automatiquement.\n\n` +
+          autoFixableIssues.map(i => `• ${i.message}`).join('\n') +
+          `\n\nLancer la réparation automatique ?`
+        );
+        
+        if (confirmFix) {
+          if (btn) {
+            btn.innerHTML = '<i class="fas fa-wrench fa-spin mr-2"></i>Réparation...';
+          }
+          
+          console.log('🔧 [SaveStatusIndicator] Lancement auto-réparation...');
+          const repairs = await this.saveMonitor.autoRepair(diagnostics);
+          
+          console.log(`✅ [SaveStatusIndicator] Réparation terminée: ${repairs.succeeded.length} réussies, ${repairs.failed.length} échouées`);
+          
+          // Afficher les résultats de réparation
+          this.displayRepairResults(repairs);
+          
+          // Toast notification
+          if (repairs.succeeded.length > 0) {
+            this.showToast('success', `✅ ${repairs.succeeded.length} problème(s) réparé(s) !`);
+          }
+          
+          if (repairs.failed.length > 0) {
+            this.showToast('error', `⚠️ ${repairs.failed.length} réparation(s) échouée(s)`);
+          }
+          
+          // Rafraîchir le diagnostic après réparation
+          setTimeout(() => {
+            this.updateDiagnosticContent();
+          }, 2000);
+        }
+      } else if (diagnostics.issues.length === 0) {
+        this.showToast('success', '✅ Aucun problème détecté !');
+      }
+      
+    } catch (error) {
+      console.error('❌ [SaveStatusIndicator] Erreur diagnostic automatique:', error);
+      this.showToast('error', `❌ Erreur: ${error.message}`);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = originalHTML;
+      }
+    }
+  }
+  
+  /**
+   * 📊 Afficher résultats du diagnostic dans le modal
+   */
+  displayDiagnosticsResults(diagnostics) {
+    const advancedContent = document.getElementById('advanced-diagnostics');
+    if (!advancedContent) return;
+    
+    let html = `
+      <div class="bg-white p-4 rounded-lg border mb-4">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold">
+            <i class="fas fa-clipboard-check mr-2 text-indigo-600"></i>
+            Résultats du Diagnostic
+          </h3>
+          <span class="text-sm text-gray-500">${new Date(diagnostics.timestamp).toLocaleString('fr-FR')}</span>
+        </div>
+        
+        ${diagnostics.issues.length === 0 ? `
+          <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
+            <i class="fas fa-check-circle text-green-600 text-3xl mb-2"></i>
+            <p class="text-green-800 font-semibold">✅ Système en parfait état</p>
+            <p class="text-green-600 text-sm mt-1">Aucun problème détecté</p>
+          </div>
+        ` : `
+          <div class="space-y-3">
+            ${diagnostics.issues.map(issue => `
+              <div class="border-l-4 ${this.getSeverityColor(issue.severity)} bg-gray-50 p-4 rounded">
+                <div class="flex items-start justify-between">
+                  <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-2">
+                      <i class="fas ${this.getSeverityIcon(issue.severity)} ${this.getSeverityTextColor(issue.severity)}"></i>
+                      <span class="font-semibold text-gray-800">${issue.message}</span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-2">
+                      <strong>Impact:</strong> ${issue.impact}
+                    </p>
+                    <p class="text-sm text-indigo-700">
+                      <strong>Solution:</strong> ${issue.solution}
+                    </p>
+                  </div>
+                  ${issue.autoFixAvailable ? `
+                    <span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded">
+                      <i class="fas fa-magic mr-1"></i>Auto-réparable
+                    </span>
+                  ` : `
+                    <span class="bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded">
+                      <i class="fas fa-wrench mr-1"></i>Manuel
+                    </span>
+                  `}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+    
+    advancedContent.innerHTML = html;
+    
+    // Basculer vers l'onglet Avancé
+    const advancedTab = document.getElementById('tab-advanced');
+    if (advancedTab) {
+      advancedTab.click();
+    }
+  }
+  
+  /**
+   * 📊 Afficher résultats de la réparation
+   */
+  displayRepairResults(repairs) {
+    const advancedContent = document.getElementById('advanced-diagnostics');
+    if (!advancedContent) return;
+    
+    const html = `
+      <div class="bg-white p-4 rounded-lg border mb-4">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold">
+            <i class="fas fa-wrench mr-2 text-green-600"></i>
+            Résultats de la Réparation
+          </h3>
+          <span class="text-sm text-gray-500">${new Date(repairs.timestamp).toLocaleString('fr-FR')}</span>
+        </div>
+        
+        <div class="grid grid-cols-3 gap-4 mb-4">
+          <div class="bg-blue-50 p-3 rounded text-center">
+            <div class="text-2xl font-bold text-blue-600">${repairs.attempted.length}</div>
+            <div class="text-sm text-gray-600">Tentées</div>
+          </div>
+          <div class="bg-green-50 p-3 rounded text-center">
+            <div class="text-2xl font-bold text-green-600">${repairs.succeeded.length}</div>
+            <div class="text-sm text-gray-600">Réussies</div>
+          </div>
+          <div class="bg-red-50 p-3 rounded text-center">
+            <div class="text-2xl font-bold text-red-600">${repairs.failed.length}</div>
+            <div class="text-sm text-gray-600">Échouées</div>
+          </div>
+        </div>
+        
+        ${repairs.succeeded.length > 0 ? `
+          <div class="mb-4">
+            <h4 class="font-semibold text-green-700 mb-2">✅ Réparations Réussies</h4>
+            <ul class="space-y-2">
+              ${repairs.succeeded.map(r => `
+                <li class="bg-green-50 border border-green-200 rounded p-2 text-sm">
+                  <strong>${r.type}:</strong> ${r.message}
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        ` : ''}
+        
+        ${repairs.failed.length > 0 ? `
+          <div>
+            <h4 class="font-semibold text-red-700 mb-2">❌ Réparations Échouées</h4>
+            <ul class="space-y-2">
+              ${repairs.failed.map(r => `
+                <li class="bg-red-50 border border-red-200 rounded p-2 text-sm">
+                  <strong>${r.type}:</strong> ${r.message}
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        ` : ''}
+      </div>
+    `;
+    
+    advancedContent.insertAdjacentHTML('beforeend', html);
+  }
+  
+  /**
+   * Helper methods pour les couleurs de sévérité
+   */
+  getSeverityColor(severity) {
+    switch (severity) {
+      case 'critical': return 'border-red-500';
+      case 'warning': return 'border-yellow-500';
+      default: return 'border-blue-500';
+    }
+  }
+  
+  getSeverityTextColor(severity) {
+    switch (severity) {
+      case 'critical': return 'text-red-600';
+      case 'warning': return 'text-yellow-600';
+      default: return 'text-blue-600';
+    }
+  }
+  
+  getSeverityIcon(severity) {
+    switch (severity) {
+      case 'critical': return 'fa-exclamation-triangle';
+      case 'warning': return 'fa-exclamation-circle';
+      default: return 'fa-info-circle';
+    }
   }
 }
 

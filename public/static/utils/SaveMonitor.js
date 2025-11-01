@@ -700,6 +700,347 @@ class SaveMonitor {
     console.log('✅ [SaveMonitor] File d\'attente vide - Toutes les sauvegardes traitées');
     this.emit('all-saved');
   }
+  
+  /**
+   * 🔧 v4.0.64: AUTO-DIAGNOSTIC SYSTÈME
+   * Détecte automatiquement les problèmes courants et suggère des solutions
+   */
+  async runSystemDiagnostics() {
+    console.log('🔍 [SaveMonitor] Diagnostic système en cours...');
+    
+    const diagnostics = {
+      timestamp: new Date().toISOString(),
+      issues: [],
+      fixes: [],
+      status: 'healthy'
+    };
+    
+    try {
+      // 1. Vérifier format des heures en base de données
+      const hourFormatIssue = await this.checkHourFormatConsistency();
+      if (hourFormatIssue) {
+        diagnostics.issues.push(hourFormatIssue);
+        diagnostics.status = 'warning';
+      }
+      
+      // 2. Vérifier que hourly_objective existe pour toutes les lignes
+      const objectiveIssue = await this.checkHourlyObjectiveConsistency();
+      if (objectiveIssue) {
+        diagnostics.issues.push(objectiveIssue);
+        diagnostics.status = 'warning';
+      }
+      
+      // 3. Vérifier connexion API
+      const apiIssue = await this.checkAPIConnectivity();
+      if (apiIssue) {
+        diagnostics.issues.push(apiIssue);
+        diagnostics.status = 'critical';
+      }
+      
+      // 4. Vérifier cohérence historique vs tableau
+      const consistencyIssue = await this.checkHistoryTableConsistency();
+      if (consistencyIssue) {
+        diagnostics.issues.push(consistencyIssue);
+        diagnostics.status = 'warning';
+      }
+      
+      console.log(`📊 [SaveMonitor] Diagnostic terminé: ${diagnostics.issues.length} problème(s) détecté(s)`);
+      this.emit('diagnostics-complete', diagnostics);
+      
+      return diagnostics;
+    } catch (error) {
+      console.error('❌ [SaveMonitor] Erreur durant diagnostic:', error);
+      diagnostics.status = 'error';
+      diagnostics.error = error.message;
+      return diagnostics;
+    }
+  }
+  
+  /**
+   * 🔍 Vérifier format des heures (HH:MM vs HHh-HHh)
+   */
+  async checkHourFormatConsistency() {
+    try {
+      const response = await fetch('/api/production/diagnostics/hour-formats');
+      if (!response.ok) return null;
+      
+      const data = await response.json();
+      
+      // Compter les formats
+      const hhmmCount = data.formats?.filter(f => f.format === 'HH:MM').length || 0;
+      const rangeCount = data.formats?.filter(f => f.format === 'HHh-HHh').length || 0;
+      
+      if (hhmmCount > 0 && rangeCount > 0) {
+        return {
+          type: 'hour_format_inconsistency',
+          severity: 'warning',
+          message: `Formats d'heures mixtes détectés: ${hhmmCount} lignes en HH:MM, ${rangeCount} en HHh-HHh`,
+          impact: 'Certaines données peuvent ne pas apparaître dans l\'historique',
+          autoFixAvailable: true,
+          solution: 'Normaliser tous les formats vers HHh-HHh'
+        };
+      }
+      
+      return null;
+    } catch (error) {
+      console.warn('⚠️ [SaveMonitor] Impossible de vérifier formats d\'heures:', error);
+      return null;
+    }
+  }
+  
+  /**
+   * 🔍 Vérifier que hourly_objective est défini partout
+   */
+  async checkHourlyObjectiveConsistency() {
+    try {
+      const response = await fetch('/api/production/diagnostics/missing-objectives');
+      if (!response.ok) return null;
+      
+      const data = await response.json();
+      const missingCount = data.missing_count || 0;
+      
+      if (missingCount > 0) {
+        return {
+          type: 'missing_hourly_objectives',
+          severity: 'warning',
+          message: `${missingCount} ligne(s) sans objectif horaire défini`,
+          impact: 'Calculs de downtime incorrects pour ces lignes',
+          autoFixAvailable: true,
+          solution: `Appliquer objectif par défaut (2400) à ${missingCount} ligne(s)`
+        };
+      }
+      
+      return null;
+    } catch (error) {
+      console.warn('⚠️ [SaveMonitor] Impossible de vérifier objectifs horaires:', error);
+      return null;
+    }
+  }
+  
+  /**
+   * 🔍 Vérifier connectivité API
+   */
+  async checkAPIConnectivity() {
+    try {
+      const response = await fetch('/api/health', { 
+        method: 'GET',
+        signal: AbortSignal.timeout(5000)
+      });
+      
+      if (!response.ok) {
+        return {
+          type: 'api_connectivity',
+          severity: 'critical',
+          message: `API inaccessible (HTTP ${response.status})`,
+          impact: 'Aucune sauvegarde possible',
+          autoFixAvailable: false,
+          solution: 'Vérifier connexion réseau et état du serveur'
+        };
+      }
+      
+      return null;
+    } catch (error) {
+      return {
+        type: 'api_connectivity',
+        severity: 'critical',
+        message: 'API inaccessible (timeout ou erreur réseau)',
+        impact: 'Aucune sauvegarde possible',
+        autoFixAvailable: false,
+        solution: 'Vérifier connexion réseau'
+      };
+    }
+  }
+  
+  /**
+   * 🔍 Vérifier cohérence historique vs tableau
+   */
+  async checkHistoryTableConsistency() {
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      
+      // Récupérer données historique
+      const historyResponse = await fetch('/api/production/history/days');
+      if (!historyResponse.ok) return null;
+      const historyData = await historyResponse.json();
+      const todayHistory = historyData.days?.find(d => d.date === today);
+      
+      // Récupérer données tableau
+      const tableResponse = await fetch(`/api/production/${today}`);
+      if (!tableResponse.ok) return null;
+      const tableData = await tableResponse.json();
+      
+      // Calculer downtime du tableau
+      let tableDowntime = 0;
+      tableData.data?.forEach(line => {
+        if (line.hourly_objective && line.quantity_produced !== null) {
+          const downtime = line.hourly_objective > line.quantity_produced
+            ? (line.hourly_objective - line.quantity_produced) * 60 / line.hourly_objective
+            : 0;
+          tableDowntime += downtime;
+        }
+      });
+      
+      const historyDowntime = todayHistory?.total_downtime_minutes || 0;
+      const difference = Math.abs(tableDowntime - historyDowntime);
+      
+      if (difference > 1) { // Plus d'1 minute de différence
+        return {
+          type: 'history_table_inconsistency',
+          severity: 'warning',
+          message: `Incohérence détectée: Historique=${historyDowntime.toFixed(1)}min, Tableau=${tableDowntime.toFixed(1)}min`,
+          impact: 'Statistiques incorrectes dans l\'historique',
+          autoFixAvailable: true,
+          solution: 'Rafraîchir les données de l\'historique'
+        };
+      }
+      
+      return null;
+    } catch (error) {
+      console.warn('⚠️ [SaveMonitor] Impossible de vérifier cohérence:', error);
+      return null;
+    }
+  }
+  
+  /**
+   * 🛠️ v4.0.64: AUTO-RÉPARATION AUTOMATIQUE
+   * Applique automatiquement les corrections pour les problèmes détectés
+   */
+  async autoRepair(diagnostics) {
+    console.log('🔧 [SaveMonitor] Démarrage auto-réparation...');
+    
+    const repairs = {
+      timestamp: new Date().toISOString(),
+      attempted: [],
+      succeeded: [],
+      failed: [],
+      status: 'completed'
+    };
+    
+    for (const issue of diagnostics.issues) {
+      if (!issue.autoFixAvailable) {
+        console.log(`⏭️ [SaveMonitor] Réparation manuelle requise pour: ${issue.type}`);
+        continue;
+      }
+      
+      repairs.attempted.push(issue.type);
+      
+      try {
+        let fixed = false;
+        
+        switch (issue.type) {
+          case 'hour_format_inconsistency':
+            fixed = await this.fixHourFormats();
+            break;
+            
+          case 'missing_hourly_objectives':
+            fixed = await this.fixMissingObjectives();
+            break;
+            
+          case 'history_table_inconsistency':
+            fixed = await this.refreshHistoryData();
+            break;
+            
+          default:
+            console.warn(`⚠️ [SaveMonitor] Type de réparation inconnu: ${issue.type}`);
+        }
+        
+        if (fixed) {
+          repairs.succeeded.push({
+            type: issue.type,
+            message: `${issue.type} réparé avec succès`
+          });
+          console.log(`✅ [SaveMonitor] ${issue.type} réparé`);
+        } else {
+          repairs.failed.push({
+            type: issue.type,
+            message: 'Réparation échouée'
+          });
+        }
+      } catch (error) {
+        console.error(`❌ [SaveMonitor] Erreur lors réparation ${issue.type}:`, error);
+        repairs.failed.push({
+          type: issue.type,
+          message: error.message
+        });
+      }
+    }
+    
+    console.log(`📊 [SaveMonitor] Auto-réparation terminée: ${repairs.succeeded.length} réussies, ${repairs.failed.length} échouées`);
+    this.emit('auto-repair-complete', repairs);
+    
+    return repairs;
+  }
+  
+  /**
+   * 🔧 Normaliser les formats d'heures
+   */
+  async fixHourFormats() {
+    try {
+      const response = await fetch('/api/production/repair/normalize-hour-formats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        console.log(`✅ [SaveMonitor] ${result.updated_count} format(s) normalisé(s)`);
+        return true;
+      }
+      
+      return false;
+    } catch (error) {
+      console.error('❌ [SaveMonitor] Erreur normalisation formats:', error);
+      return false;
+    }
+  }
+  
+  /**
+   * 🔧 Appliquer objectifs par défaut manquants
+   */
+  async fixMissingObjectives() {
+    try {
+      const response = await fetch('/api/production/repair/apply-default-objectives', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ default_value: 2400 })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        console.log(`✅ [SaveMonitor] ${result.updated_count} objectif(s) appliqué(s)`);
+        return true;
+      }
+      
+      return false;
+    } catch (error) {
+      console.error('❌ [SaveMonitor] Erreur application objectifs:', error);
+      return false;
+    }
+  }
+  
+  /**
+   * 🔧 Rafraîchir données historique
+   */
+  async refreshHistoryData() {
+    try {
+      // Invalider cache si présent
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+        for (const name of cacheNames) {
+          if (name.includes('history')) {
+            await caches.delete(name);
+          }
+        }
+      }
+      
+      // Recharger l'historique
+      const response = await fetch('/api/production/history/days?refresh=true');
+      return response.ok;
+    } catch (error) {
+      console.error('❌ [SaveMonitor] Erreur rafraîchissement historique:', error);
+      return false;
+    }
+  }
 }
 
 // 🚀 EXPORT GLOBAL DE LA CLASSE
