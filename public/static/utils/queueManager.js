@@ -472,12 +472,12 @@ class QueueManager {
       });
       
       if (hasInvalidData && !autoFixEnabled) {
-        console.error(`❌ [v4.0.49g] Données invalides pour ID ${id}:`, payloadData);
-        console.warn(`💡 [v4.0.49g] Activez "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement.`);
+        console.error(`❌ [v4.0.49k] Données invalides pour ID ${id}:`, payloadData);
+        console.warn(`💡 [v4.0.49k] Activez "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement.`);
       } else if (autoFixEnabled && hasDataChanged) {
-        console.log(`✅ [v4.0.49g] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
+        console.log(`✅ [v4.0.49k] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
       } else if (hasDataChanged) {
-        console.log(`✅ [v4.0.49g] Envoi PUT /api/production/${id}:`, payloadData);
+        console.log(`✅ [v4.0.49k] Envoi PUT /api/production/${id}:`, payloadData);
       }
       
       const response = await d1Fetch('/api/production/' + id, {
