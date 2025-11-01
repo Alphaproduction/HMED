@@ -202,7 +202,7 @@ app.get('/', (c) => {
             </div>
 
             {/* CONTENU MASQUABLE DU PANNEAU */}
-            <div id="controlPanelContent" class="transition-all duration-500 ease-in-out" style="max-height: 5000px; opacity: 1; overflow: visible;">
+            <div id="controlPanelContent" class="transition-all duration-500 ease-in-out">
             
             {/* SECTION 1: PARAMETRES ET FILTRES */}
             <div class="p-6 border-b border-gray-100">

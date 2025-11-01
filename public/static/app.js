@@ -1727,7 +1727,14 @@ class ProductionDashboard {
     const controlPanelContent = document.getElementById('controlPanelContent');
     const toggleIcon = document.getElementById('toggleControlPanelIcon');
     
+    logger.info('🔍 [Toggle] Recherche éléments:', {
+      btn: !!toggleControlPanelBtn,
+      content: !!controlPanelContent,
+      icon: !!toggleIcon
+    });
+    
     if (toggleControlPanelBtn && controlPanelContent) {
+      logger.info('✅ [Toggle] Éléments trouvés, initialisation...');
       // Restaurer l'état depuis localStorage
       const isPanelVisible = localStorage.getItem('controlPanelVisible') !== 'false';
       
@@ -1740,8 +1747,13 @@ class ProductionDashboard {
         toggleIcon.classList.add('fa-chevron-down');
       }
       
-      toggleControlPanelBtn.addEventListener('click', () => {
+      toggleControlPanelBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        logger.info('🖱️ [Toggle] Bouton cliqué!');
+        
         const isCurrentlyVisible = controlPanelContent.style.maxHeight !== '0px' && controlPanelContent.style.maxHeight !== '';
+        logger.info('🔍 [Toggle] État actuel:', { isVisible: isCurrentlyVisible, maxHeight: controlPanelContent.style.maxHeight });
         
         if (isCurrentlyVisible) {
           // Masquer le contenu avec glissement vers le haut
