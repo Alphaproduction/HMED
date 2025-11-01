@@ -1764,9 +1764,10 @@ class ProductionDashboard {
         
         if (isCurrentlyVisible) {
           // Masquer le contenu avec glissement vers le haut
-          controlPanelContent.style.maxHeight = '0';
+          controlPanelContent.style.maxHeight = '0px';
           controlPanelContent.style.opacity = '0';
-          controlPanelContent.style.overflow = 'hidden';
+          controlPanelContent.style.paddingTop = '0';
+          controlPanelContent.style.paddingBottom = '0';
           toggleIcon.classList.remove('fa-chevron-up');
           toggleIcon.classList.add('fa-chevron-down');
           localStorage.setItem('controlPanelVisible', 'false');
@@ -1775,9 +1776,8 @@ class ProductionDashboard {
           // Afficher le contenu avec glissement vers le bas
           controlPanelContent.style.maxHeight = '5000px';
           controlPanelContent.style.opacity = '1';
-          setTimeout(() => {
-            controlPanelContent.style.overflow = 'visible';
-          }, 500);
+          controlPanelContent.style.paddingTop = '';
+          controlPanelContent.style.paddingBottom = '';
           toggleIcon.classList.remove('fa-chevron-down');
           toggleIcon.classList.add('fa-chevron-up');
           localStorage.setItem('controlPanelVisible', 'true');
