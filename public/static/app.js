@@ -1727,14 +1727,14 @@ class ProductionDashboard {
     const controlPanelContent = document.getElementById('controlPanelContent');
     const toggleIcon = document.getElementById('toggleControlPanelIcon');
     
-    logger.info('🔍 [Toggle] Recherche éléments:', {
+    console.log('🔍 [Toggle] Recherche éléments:', {
       btn: !!toggleControlPanelBtn,
       content: !!controlPanelContent,
       icon: !!toggleIcon
     });
     
     if (toggleControlPanelBtn && controlPanelContent) {
-      logger.info('✅ [Toggle] Éléments trouvés, initialisation...');
+      console.log('✅ [Toggle] Éléments trouvés, initialisation...');
       // Restaurer l'état depuis localStorage
       const isPanelVisible = localStorage.getItem('controlPanelVisible') !== 'false';
       
@@ -1750,13 +1750,13 @@ class ProductionDashboard {
       toggleControlPanelBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        logger.info('🖱️ [Toggle] Bouton cliqué!');
+        console.log('🖱️ [Toggle] Bouton cliqué!');
         
         // Détecter l'état actuel par la hauteur calculée ou le style inline
         const currentMaxHeight = controlPanelContent.style.maxHeight;
         const isCurrentlyVisible = currentMaxHeight !== '0' && currentMaxHeight !== '0px';
         
-        logger.info('🔍 [Toggle] État actuel:', { 
+        console.log('🔍 [Toggle] État actuel:', { 
           isVisible: isCurrentlyVisible, 
           maxHeight: currentMaxHeight,
           opacity: controlPanelContent.style.opacity 
@@ -1770,7 +1770,7 @@ class ProductionDashboard {
           toggleIcon.classList.remove('fa-chevron-up');
           toggleIcon.classList.add('fa-chevron-down');
           localStorage.setItem('controlPanelVisible', 'false');
-          logger.info('⬆️ Contenu Panneau de Contrôle replié (slide up)');
+          console.log('⬆️ Contenu Panneau de Contrôle replié (slide up)');
         } else {
           // Afficher le contenu avec glissement vers le bas
           controlPanelContent.style.maxHeight = '5000px';
@@ -1781,8 +1781,14 @@ class ProductionDashboard {
           toggleIcon.classList.remove('fa-chevron-down');
           toggleIcon.classList.add('fa-chevron-up');
           localStorage.setItem('controlPanelVisible', 'true');
-          logger.info('⬇️ Contenu Panneau de Contrôle déplié (slide down)');
+          console.log('⬇️ Contenu Panneau de Contrôle déplié (slide down)');
         }
+      });
+    } else {
+      console.warn('⚠️ [Toggle] Éléments non trouvés!', {
+        btn: toggleControlPanelBtn,
+        content: controlPanelContent,
+        icon: toggleIcon
       });
     }
     
