@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.49-blue)
+![Version](https://img.shields.io/badge/version-4.0.49c-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -92,9 +92,81 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.47
+#### 🐛 Hotfixes v4.0.8 - v4.0.49c
 
-**v4.0.47** : Fix Date Auto-Fill on Page Load (CRITICAL UX FIX)
+**v4.0.49c** : Fix TypeError severity + Enhanced Error Diagnostic (DIAGNOSTIC FIX)
+- **Problème**: 
+  - `Uncaught TypeError: Cannot read properties of undefined (reading 'severity')` dans SaveStatusIndicator.js
+  - Modal de diagnostic crashait à l'ouverture, empêchant le débogage des erreurs 400
+- **Cause racine**:
+  - `anomalyDetector.lastErrors` contient directement des objets `analysis` (avec `severity`, `message`, `timestamp`, etc.)
+  - `SaveStatusIndicator.updateRecentErrorsSection()` tentait de déstructurer `{ analysis, timestamp }` incorrectement
+  - Le code attendait un wrapper `{ analysis: {...}, timestamp: ... }` au lieu de l'objet `analysis` directement
+- **Solution - SaveStatusIndicator.js**:
+  - Correction déstructuration: `errors.map(analysis => ...)` au lieu de `errors.map(errorData => { const { analysis, timestamp } = errorData; })`
+  - Ajout `?? {}` pour `technicalDetails` pour éviter erreurs si undefined
+- **Solution - queueManager.js**:
+  - Amélioration capture erreurs: lecture `responseBody` JSON ou text selon `content-type`
+  - Inclusion détails complets dans événement `save-error` avec champs `message` et `details`
+  - Correction: utiliser `hourlyReminderConfig.autoFixEnabled` (pas `autoFixSaveData`)
+  - Logs v4.0.49c plus détaillés pour débogage 400
+- **Solution - SaveMonitor.js**:
+  - Montée sévérité `medium` → `critical` pour erreurs 400 (plus de visibilité)
+  - Affichage message serveur dans `analysis.message`: `error.details?.message || error.message`
+  - Inclusion détails complets `serverError` dans `technicalDetails` pour diagnostic
+  - Solution recommandée pointe vers activation auto-fix
+- **Impact**: 
+  - Modal diagnostic fonctionnelle sans crash
+  - Message d'erreur Zod complet visible dans les détails techniques
+  - Meilleur diagnostic des erreurs 400 persistantes
+- **Fichiers**: `public/static/components/SaveStatusIndicator.js`, `public/static/utils/queueManager.js`, `public/static/utils/SaveMonitor.js`
+
+**v4.0.49b** : Add Auto-Fix Toggle for Save Queue (USER CONTROL)
+- **Ajout**: Toggle "Activer Dépannage Automatique" dans modale Réglages Alerte
+- **Stockage**: Configuration sauvegardée dans `localStorage.hourlyReminderConfig.autoFixEnabled`
+- **Comportement**: Par défaut activé (true), utilisateur peut désactiver si besoin
+- **Logique conditionnelle**: Nettoyage données (nullish coalescing) appliqué uniquement si toggle activé
+- **Fichiers**: `public/static/hourly-reminder-settings.js`, `public/static/utils/queueManager.js`
+
+**v4.0.49** : Add Save Queue Auto-Repair in Settings Modal (SELF-HEALING)
+- **Problème**: Utilisateur voulait activer/désactiver le nettoyage automatique des données
+- **Nouvelle Section**: "🔧 Dépannage Automatique Sauvegarde" dans "Réglages Système d'Alerte Horaire"
+- **Fonctionnalités ajoutées**:
+  - **Toggle Switch**: Activer/désactiver auto-fix des valeurs null/undefined
+  - **Bouton "Réparer Maintenant"**: Nettoie manuellement tous les items en queue
+  - **Bouton "État File Sauvegarde"**: Affiche diagnostic complet (items, payload, valeurs problématiques)
+  - **Explications détaillées**: Comment fonctionne l'auto-fix et quelles valeurs sont corrigées
+- **Intégration**: `showSaveQueueDiagnostics()` et `fixSaveQueueData()` dans hourly-reminder-settings.js
+- **Stockage**: État du toggle sauvegardé dans `localStorage.hourlyReminderConfig.autoFixEnabled`
+- **Impact**: Utilisateur a contrôle complet sur le système d'auto-réparation
+- **Fichiers**: `public/static/hourly-reminder-settings.js`
+
+**v4.0.48c** : Fix Save 400 Bad Request - Nullish Coalescing (DATA CLEANING)
+- **Problème**: Erreur `400 (Bad Request)` répétée car `null`/`undefined` envoyés au serveur
+- **Cause**: `quantity_compliant: null`, `fabrication_order: undefined`, `batch_number: undefined`
+- **Solution**: Utiliser nullish coalescing (`??`) pour remplacer `null`/`undefined` par valeurs par défaut
+- **Valeurs par défaut**:
+  - Nombres: `?? 0` (quantity_produced, quantity_compliant, downtime_justified)
+  - Strings: `?? ''` (operator_comment, fabrication_order, batch_number)
+  - hourlyTarget: `?? 2400`
+- **Impact**: Données valides envoyées au serveur, erreurs 400 évitées
+- **Fichiers**: `public/static/utils/queueManager.js` lignes 415-423
+
+**v4.0.48b** : Enhanced Logging for 400 Errors (DEBUGGING)
+- **Ajout**: Logging détaillé des payloads pour comprendre les erreurs 400
+- **Logs**: Affichage des données envoyées ET du responseBody d'erreur 400
+- **Impact**: Meilleure visibilité pour débogage, identification rapide valeurs problématiques
+- **Fichiers**: `public/static/utils/queueManager.js`
+
+**v4.0.48** : Debug 400 Bad Request Server Logs (INVESTIGATION)
+- **Problème**: Erreur `400 (Bad Request)` répétée mais cause inconnue
+- **Ajout**: `console.debug` pour `jsonBody` et `validatedData` dans route PUT /api/production/:id
+- **Fix**: Correction ordre appels - `c.req.json()` avant `c.req.valid('json')` empêchait lecture body
+- **Découverte**: Erreur "D1 Error: no such table: production_data" (false positive - table existait)
+- **Impact**: Logs serveur ajoutés, problème validation identifié
+- **Fichiers**: `src/index.tsx` route PUT /api/production/:id
+
+**v4.0.47** : Fix Date Auto-Fill on Page Load (CRITICAL UX FIX - REVERTED)
 - **Problème**: Le champ "Date de Production" restait vide au chargement de la page
 - **Cause racine**:
   - `dashboard.init()` n'était **JAMAIS appelé** après création de l'objet
