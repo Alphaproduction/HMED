@@ -201,6 +201,9 @@ app.get('/', (c) => {
               </div>
             </div>
 
+            {/* CONTENU MASQUABLE DU PANNEAU */}
+            <div id="controlPanelContent" class="transition-all duration-500 ease-in-out" style="max-height: 5000px; opacity: 1; overflow: visible;">
+            
             {/* SECTION 1: PARAMETRES ET FILTRES */}
             <div class="p-6 border-b border-gray-100">
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
@@ -331,6 +334,9 @@ app.get('/', (c) => {
                 </button>
               </div>
             </div>
+            
+            </div>
+            {/* FIN CONTENU MASQUABLE */}
 
             {/* SECTION TABLEAU DE PRODUCTION INTÉGRÉE */}
             <div id="tableSection" class="block">
