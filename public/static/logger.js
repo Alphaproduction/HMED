@@ -336,8 +336,8 @@
   window.loggerStats = () => window.logger.showStats();
   window.loggerReset = () => window.logger.resetStats();
 
-  // 🔥 v4.0.40: INTERCEPTER console.log/warn/error pour les rediriger vers logger
-  // Beaucoup de modules utilisent console.log() direct, on les intercepte ici
+  // 🔥 v4.0.41: FILTRE INTELLIGENT console.log
+  // Garder les logs d'interaction utilisateur, supprimer les logs techniques répétitifs
   const originalConsoleLog = console.log;
   const originalConsoleWarn = console.warn;
   const originalConsoleError = console.error;
@@ -349,21 +349,89 @@
     error: originalConsoleError
   };
   
-  // Remplacer console.log par logger.debug
-  console.log = function(...args) {
+  // 📋 Liste des patterns à GARDER (interactions utilisateur)
+  const keepPatterns = [
+    'clic', 'click', 'cliqué',
+    'sélection', 'sélectionné', 'selected',
+    'changement', 'change', 'changed',
+    'ouverture', 'fermeture', 'opened', 'closed',
+    'saisi', 'input',
+    'validation', 'validé',
+    'soumission', 'submitted',
+    'téléchargement', 'download',
+    'impression', 'print',
+    'Utilisateur', 'User'
+  ];
+  
+  // 📋 Liste des patterns à SUPPRIMER (logs techniques répétitifs)
+  const suppressPatterns = [
+    'Rafraîchissement', 'Refresh',
+    'Mise à jour graphique', 'Chart update',
+    'Chargement des données', 'Loading data',
+    'jours chargés', 'days loaded',
+    'Données du jour', 'Data for day',
+    'Sauvegarde détectée', 'Save detected',
+    'Intégration', 'Integration',
+    'Système', 'System',
+    'Monitoring',
+    'Instance',
+    'Module chargé', 'Module loaded',
+    'disponible', 'available',
+    'configuré', 'configured',
+    'attaché', 'attached',
+    'Listener',
+    'Écoute',
+    'Prêt', 'Ready'
+  ];
+  
+  // Fonction pour vérifier si un log doit être affiché
+  function shouldShowLog(args) {
+    // Si mode DEBUG, tout afficher
     if (loggerInstance.currentLevel <= LogLevel.DEBUG) {
+      return true;
+    }
+    
+    // Convertir tous les arguments en string pour analyse
+    const logText = args.map(arg => {
+      if (typeof arg === 'string') return arg;
+      if (typeof arg === 'object') return JSON.stringify(arg);
+      return String(arg);
+    }).join(' ').toLowerCase();
+    
+    // Vérifier si c'est un log technique à supprimer
+    for (const pattern of suppressPatterns) {
+      if (logText.includes(pattern.toLowerCase())) {
+        return false; // Supprimer
+      }
+    }
+    
+    // Vérifier si c'est un log d'interaction à garder
+    for (const pattern of keepPatterns) {
+      if (logText.includes(pattern.toLowerCase())) {
+        return true; // Garder
+      }
+    }
+    
+    // Par défaut, garder les logs qui ne matchent aucun pattern
+    // (pour ne pas cacher des logs importants inconnus)
+    return true;
+  }
+  
+  // Remplacer console.log avec filtre intelligent
+  console.log = function(...args) {
+    if (shouldShowLog(args)) {
       originalConsoleLog.apply(console, args);
     }
   };
   
-  // Remplacer console.warn par logger.warn
+  // Remplacer console.warn (toujours afficher les warnings)
   console.warn = function(...args) {
     if (loggerInstance.currentLevel <= LogLevel.WARN) {
       originalConsoleWarn.apply(console, args);
     }
   };
   
-  // console.error toujours visible (niveau ERROR)
+  // console.error (toujours visible)
   console.error = function(...args) {
     if (loggerInstance.currentLevel <= LogLevel.ERROR) {
       originalConsoleError.apply(console, args);
