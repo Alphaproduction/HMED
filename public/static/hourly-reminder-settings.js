@@ -225,6 +225,33 @@ window.showHourlyReminderSettings = function() {
             </div>
           </div>
           
+          <!-- 🔥 v4.0.48c: Section Dépannage Sauvegarde -->
+          <div class="hourly-settings-section">
+            <div class="hourly-settings-section-title">
+              <i class="fas fa-tools"></i> 🔧 Dépannage Sauvegarde <span class="hourly-new-badge">v4.0.48c</span>
+            </div>
+            <div class="hourly-settings-info" style="margin-bottom: 15px;">
+              <i class="fas fa-info-circle"></i>
+              <strong>Erreur 400 Bad Request ?</strong> Utilisez cet outil pour nettoyer automatiquement les données invalides (null/undefined) dans la file d'attente de sauvegarde.
+            </div>
+            <div class="hourly-settings-test-buttons">
+              <button onclick="fixSaveQueueData()" class="hourly-settings-btn hourly-settings-btn-warning">
+                <i class="fas fa-wrench"></i> Réparer File Sauvegarde
+              </button>
+              <button onclick="showSaveQueueDiagnostics()" class="hourly-settings-btn hourly-settings-btn-info">
+                <i class="fas fa-clipboard-check"></i> État File Sauvegarde
+              </button>
+            </div>
+            <div class="hourly-settings-info" style="margin-top: 10px; font-size: 0.85em;">
+              <i class="fas fa-lightbulb"></i>
+              <strong>Ce qui est corrigé:</strong><br>
+              • quantity_compliant: null → 0<br>
+              • fabrication_order: undefined → ''<br>
+              • batch_number: undefined → ''<br>
+              • Toutes les valeurs null/undefined dans les champs numériques et textes
+            </div>
+          </div>
+          
         </div>
         
         <div class="hourly-settings-footer">
@@ -801,6 +828,173 @@ window.showHourlyReminderDiagnostics = function() {
     config: reminder.config,
     now: now.toString()
   })
+}
+
+// 🔥 v4.0.48c: Diagnostics de la file de sauvegarde
+window.showSaveQueueDiagnostics = function() {
+  const logger = window.logger || console
+  
+  if (!window.queueManager) {
+    alert('❌ QueueManager non disponible')
+    return
+  }
+  
+  const queue = window.queueManager.queue || []
+  const processingItem = window.queueManager.processingItem || null
+  const isProcessing = window.queueManager.processing || false
+  
+  // Analyser les données de la queue
+  let nullCount = 0
+  let undefinedCount = 0
+  const problematicItems = []
+  
+  queue.forEach((item, index) => {
+    const data = item.data || {}
+    let hasIssue = false
+    const issues = []
+    
+    if (data.quantity_compliant === null) {
+      nullCount++
+      hasIssue = true
+      issues.push('quantity_compliant=null')
+    }
+    if (data.fabrication_order === undefined) {
+      undefinedCount++
+      hasIssue = true
+      issues.push('fabrication_order=undefined')
+    }
+    if (data.batch_number === undefined) {
+      undefinedCount++
+      hasIssue = true
+      issues.push('batch_number=undefined')
+    }
+    
+    if (hasIssue) {
+      problematicItems.push({
+        index,
+        id: item.id,
+        issues: issues.join(', ')
+      })
+    }
+  })
+  
+  const diagnostics = `
+🔍 DIAGNOSTICS FILE DE SAUVEGARDE
+
+📊 Statistiques:
+  • Éléments en attente: ${queue.length}
+  • Traitement en cours: ${isProcessing ? 'Oui' : 'Non'}
+  • ID en cours: ${processingItem ? processingItem.id : 'Aucun'}
+
+⚠️ Problèmes Détectés:
+  • Valeurs NULL: ${nullCount}
+  • Valeurs UNDEFINED: ${undefinedCount}
+  • Éléments problématiques: ${problematicItems.length}
+
+${problematicItems.length > 0 ? `
+🚨 Éléments à corriger:
+${problematicItems.slice(0, 5).map(item => 
+  `  • ID ${item.id} (position ${item.index}): ${item.issues}`
+).join('\n')}
+${problematicItems.length > 5 ? `\n  ... et ${problematicItems.length - 5} autre(s)` : ''}
+` : '✅ Aucun problème détecté dans la file d\'attente'}
+
+💡 Solution:
+${problematicItems.length > 0 ? 
+  'Cliquez sur "Réparer File Sauvegarde" pour nettoyer automatiquement toutes les valeurs invalides.' : 
+  'Votre file de sauvegarde est saine. Si vous avez des erreurs 400, elles proviennent d\'ailleurs.'}
+  `
+  
+  alert(diagnostics)
+  logger.debug('🔍 [Save Queue Diagnostics]', {
+    queueLength: queue.length,
+    nullCount,
+    undefinedCount,
+    problematicItems
+  })
+}
+
+// 🔥 v4.0.48c: Réparer automatiquement la file de sauvegarde
+window.fixSaveQueueData = function() {
+  const logger = window.logger || console
+  
+  if (!window.queueManager) {
+    alert('❌ QueueManager non disponible')
+    return
+  }
+  
+  const queue = window.queueManager.queue || []
+  let fixedCount = 0
+  
+  // Parcourir tous les éléments de la queue
+  queue.forEach((item) => {
+    const data = item.data || {}
+    let itemFixed = false
+    
+    // Nettoyer quantity_compliant
+    if (data.quantity_compliant === null || data.quantity_compliant === undefined) {
+      data.quantity_compliant = 0
+      itemFixed = true
+    }
+    
+    // Nettoyer quantity_produced
+    if (data.quantity_produced === null || data.quantity_produced === undefined) {
+      data.quantity_produced = 0
+      itemFixed = true
+    }
+    
+    // Nettoyer fabrication_order
+    if (data.fabrication_order === null || data.fabrication_order === undefined) {
+      data.fabrication_order = ''
+      itemFixed = true
+    }
+    
+    // Nettoyer batch_number
+    if (data.batch_number === null || data.batch_number === undefined) {
+      data.batch_number = ''
+      itemFixed = true
+    }
+    
+    // Nettoyer operator_comment
+    if (data.operator_comment === null || data.operator_comment === undefined) {
+      data.operator_comment = ''
+      itemFixed = true
+    }
+    
+    // Nettoyer hourlyTarget
+    if (data.hourlyTarget === null || data.hourlyTarget === undefined) {
+      data.hourlyTarget = 2400
+      itemFixed = true
+    }
+    
+    // Nettoyer downtime_justified
+    if (data.downtime_justified === null || data.downtime_justified === undefined) {
+      data.downtime_justified = 0
+      itemFixed = true
+    }
+    
+    if (itemFixed) {
+      fixedCount++
+    }
+  })
+  
+  logger.info(`✅ [v4.0.48c] File de sauvegarde réparée: ${fixedCount} élément(s) corrigé(s)`)
+  
+  alert(`✅ Réparation Terminée!\n\n` +
+        `🔧 ${fixedCount} élément(s) corrigé(s) dans la file de sauvegarde.\n\n` +
+        `Les valeurs invalides (null/undefined) ont été remplacées par:\n` +
+        `• Nombres: 0\n` +
+        `• Textes: '' (vide)\n` +
+        `• hourlyTarget: 2400\n\n` +
+        `${fixedCount > 0 ? 
+          '🚀 La prochaine tentative de sauvegarde devrait réussir!' : 
+          '✅ Aucune correction nécessaire, la file était déjà propre.'}`)
+  
+  // Forcer le traitement immédiat de la queue
+  if (fixedCount > 0 && window.queueManager.flush) {
+    logger.info('🚀 [v4.0.48c] Déclenchement immédiat du traitement...')
+    window.queueManager.flush()
+  }
 }
 
 logger.info('✅ [Settings] Module de configuration chargé')
