@@ -2870,8 +2870,10 @@ app.get('/api/production/history/days', async (c) => {
     const session = c.get('session')
     const { env } = c
     
-    // 🔧 v4.0.55: Utiliser downtime_minutes de production_data (cohérent avec tableau)
-    // L'historique doit afficher les mêmes valeurs que le tableau principal
+    // 🔧 v4.0.62: CALCUL DOWNTIME IDENTIQUE AU TABLEAU
+    // L'historique doit afficher EXACTEMENT le même total que le bas du tableau
+    // Formule: downtime = MAX(0, 2400 - quantity_produced) * 60 / 2400
+    // Note: 2400 est l'objectif horaire par défaut
     const query = `
       SELECT 
         p.date,
@@ -2881,7 +2883,13 @@ app.get('/api/production/history/days', async (c) => {
         COALESCE(SUM(p.quantity_compliant), 0) as total_compliant,
         COALESCE(SUM(CASE WHEN p.quantity_produced > 0 THEN p.quantity_produced - p.quantity_compliant ELSE 0 END), 0) as total_non_compliant,
         COALESCE(j.justifications_count, 0) as justifications_count,
-        COALESCE(SUM(p.downtime_minutes), 0) as total_downtime_minutes,
+        COALESCE(SUM(
+          CASE 
+            WHEN 2400 > p.quantity_produced 
+            THEN (2400 - p.quantity_produced) * 60.0 / 2400
+            ELSE 0
+          END
+        ), 0) as total_downtime_minutes,
         GROUP_CONCAT(DISTINCT p.team_number) as teams,
         MAX(p.updated_at) as last_update
       FROM (
@@ -2891,7 +2899,6 @@ app.get('/api/production/history/days', async (c) => {
           team_number,
           quantity_produced,
           quantity_compliant,
-          downtime_minutes,
           updated_at,
           ROW_NUMBER() OVER (
             PARTITION BY 
