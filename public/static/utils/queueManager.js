@@ -413,15 +413,15 @@ class QueueManager {
       // Garantit que les lectures suivantes verront cette écriture (read-after-write)
       const d1Fetch = window.d1Session?.fetch || fetch;
       
-      // 🔥 v4.0.48: Log des données avant envoi pour debug 400 errors
+      // 🔥 v4.0.48c: Nettoyer les données avant envoi (null/undefined → valeurs par défaut)
       const payloadData = { 
-        quantity_produced: produced,
-        quantity_compliant: compliant,
-        operator_comment: comment,
-        fabrication_order: fabrication_order,
-        batch_number: batch_number,
-        hourlyTarget: hourlyTarget,
-        downtime_justified: downtime_justified
+        quantity_produced: produced ?? 0,  // null/undefined → 0
+        quantity_compliant: compliant ?? 0,  // null/undefined → 0
+        operator_comment: comment ?? '',
+        fabrication_order: fabrication_order ?? '',  // undefined → string vide
+        batch_number: batch_number ?? '',  // undefined → string vide
+        hourlyTarget: hourlyTarget ?? 2400,
+        downtime_justified: downtime_justified ?? 0
       };
       
       // Vérifier si les données sont valides
