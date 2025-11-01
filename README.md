@@ -81,9 +81,10 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.50 (Production Ready - Toggle Button Feature) :** https://page.gensparksite.com/project_backups/webapp_toggle_button_production_ready.tar.gz  
-**Taille :** ~77 MB  
-**Status :** ✅ **PRODUCTION-READY WITH TOGGLE PANEL CONTROL**  
+**🆕 Version v4.0.50 (Deployed - Toggle Button Feature) :** https://page.gensparksite.com/project_backups/webapp_v4.0.50_deployed_toggle_button.tar.gz  
+**Taille :** ~77.1 MB  
+**Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
+**URL Production :** https://9b96521e.ch09.pages.dev  
 **Nouveautés v4.0.50 :**
 - ✅ **Bouton Toggle Panneau de Contrôle** : Intégré dans la barre header (à côté des badges OF/Lot)
 - ✅ **Animation CSS Grid Fluide** : Transition 500ms avec `grid-template-rows: 1fr/0fr`
