@@ -8132,6 +8132,16 @@ class ProductionDashboard {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
     
+    // 🔥 v4.0.43: SAUVEGARDER les états expanded AVANT régénération HTML
+    const expandedStates = new Set();
+    alertsContainer.querySelectorAll('.justification-details:not(.hidden)').forEach(detailDiv => {
+      const header = detailDiv.previousElementSibling;
+      if (header && header.dataset.key) {
+        expandedStates.add(header.dataset.key);
+        logger.debug(`[v4.0.43] État expanded sauvegardé: ${header.dataset.key}`);
+      }
+    });
+    
     const alertsHTML = alerts.map(alert => {
       const colorClass = alert.type === 'success' ? 'bg-green-50 border-green-400 text-green-800' :
                         alert.type === 'warning' ? 'bg-yellow-50 border-yellow-400 text-yellow-800' :
@@ -8219,6 +8229,27 @@ class ProductionDashboard {
     }).join('');
     
     alertsContainer.innerHTML = alertsHTML;
+    
+    // 🔥 v4.0.43: RESTAURER les états expanded APRÈS régénération HTML
+    if (expandedStates.size > 0) {
+      alertsContainer.querySelectorAll('.justification-toggle-header').forEach(header => {
+        const key = header.dataset.key;
+        if (key && expandedStates.has(key)) {
+          const detailsDiv = header.nextElementSibling;
+          if (detailsDiv && detailsDiv.classList.contains('justification-details')) {
+            detailsDiv.classList.remove('hidden');
+            
+            // Tourner le chevron
+            const chevron = header.querySelector('.justification-chevron');
+            if (chevron) {
+              chevron.classList.add('rotate-180');
+            }
+            
+            logger.debug(`[v4.0.43] État expanded restauré: ${key}`);
+          }
+        }
+      });
+    }
   }
 
   // 🔔 GÉNÉRATION AUTOMATIQUE DES NOTIFICATIONS IA
