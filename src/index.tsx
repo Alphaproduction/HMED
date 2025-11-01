@@ -1680,6 +1680,27 @@ app.get('/api/health', async (c) => {
   }
 })
 
+// 🔥 v4.0.49c: Routes alias avec query parameters pour compatibilité
+// Route: /api/production/data?date=YYYY-MM-DD
+app.get('/api/production/data', async (c) => {
+  const date = c.req.query('date')
+  if (!date) {
+    return c.json({ success: false, error: 'Missing date parameter' }, 400)
+  }
+  // Rediriger vers la route principale
+  return c.redirect(`/api/production/${date}`)
+})
+
+// Route: /api/production/entries?date=YYYY-MM-DD
+app.get('/api/production/entries', async (c) => {
+  const date = c.req.query('date')
+  if (!date) {
+    return c.json({ success: false, error: 'Missing date parameter' }, 400)
+  }
+  // Rediriger vers la route principale
+  return c.redirect(`/api/production/${date}`)
+})
+
 // Obtenir les données de production
 app.get('/api/production/:date', async (c) => {
   // 🚨 FALLBACK TEMPORAIRE: Retourner données par défaut si D1 indisponible
