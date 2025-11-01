@@ -8164,23 +8164,25 @@ class ProductionDashboard {
             </div>
           `).join('');
           
+          // 🔥 v4.0.43: CORRECTION CAUSE RACINE - Badge HORS du header cliquable
           justificationButton = `
-            <div class="ml-auto px-3 py-1 bg-green-500 text-white text-xs rounded-md font-medium flex items-center gap-1">
+            <div class="px-3 py-1 bg-green-500 text-white text-xs rounded-md font-medium flex items-center gap-1 pointer-events-none">
               <i class="fas fa-check-circle"></i>
               <span>Justifié (${justifications.length})</span>
             </div>
           `;
           
           // Retourner avec détails expandables
-          // 🔥 v4.0.42: Utiliser data-toggle au lieu de onclick pour éviter conflit avec badge
+          // Structure: Header cliquable + Badge non-cliquable + Chevron
           return `
             <div class="border-l-4 ${colorClass} rounded-lg overflow-hidden">
-              <div class="flex items-center space-x-3 p-3 cursor-pointer hover:bg-gray-50 justification-toggle-header" 
-                   ${rowAttributes}>
-                <i class="${alert.icon}"></i>
-                <span class="font-medium flex-1">${alert.message}</span>
+              <div class="flex items-center p-3" ${rowAttributes}>
+                <div class="flex items-center space-x-3 flex-1 cursor-pointer hover:bg-gray-50 rounded justification-toggle-header py-2 -my-2">
+                  <i class="${alert.icon}"></i>
+                  <span class="font-medium flex-1">${alert.message}</span>
+                  <i class="fas fa-chevron-down text-xs transition-transform justification-chevron"></i>
+                </div>
                 ${justificationButton}
-                <i class="fas fa-chevron-down text-xs transition-transform justification-chevron"></i>
               </div>
               <div class="px-3 pb-3 space-y-2 hidden justification-details">
                 ${justifDetails}
