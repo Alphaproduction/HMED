@@ -537,6 +537,8 @@ class QueueManager {
       
       // 🚀 v2.6.36.6: Émettre événement pour mise à jour UI
       // Architecture correcte: QueueManager déclenche les calculs UI APRÈS sauvegarde
+      // 🔧 v4.0.61: Log pour debug boucle infinie
+      console.log(`🎉 [QueueManager] save-success émis pour ID=${id}`);
       this.emitEvent('save-success', { id, item });
       
       return true;

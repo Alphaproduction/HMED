@@ -34,6 +34,11 @@ class DateNavigationManager {
     this.miniCalendarVisible = false;
     this.smartSuggestionsVisible = false;
     
+    // 🔧 v4.0.61: Protection contre boucle infinie
+    this.isLoadingHistory = false; // Flag pour empêcher appels réentrants
+    this.lastHistoryRefresh = 0; // Timestamp du dernier refresh
+    this.REFRESH_DEBOUNCE_MS = 2000; // Minimum 2 secondes entre refreshs
+    
     console.log('📅 [SMART DateNavigationManager v2.7.4] Initialisation...');
     this.init();
   }
@@ -68,11 +73,11 @@ class DateNavigationManager {
     // 🆕 ÉTAPE 5: Charger les données pour suggestions intelligentes
     this.loadDataForSmartFeatures();
     
-    // 🔧 v4.0.59: Rafraîchir l'historique après chaque sauvegarde réussie
+    // 🔧 v4.0.61: Rafraîchir l'historique avec debouncing (évite boucle infinie)
     if (window.queueManager) {
       window.queueManager.on('save-success', () => {
-        console.log('📊 [DateNavigation] Sauvegarde détectée → Rafraîchissement historique');
-        this.loadHistoryDays();
+        console.log('📊 [DateNavigation] Sauvegarde détectée → Tentative rafraîchissement historique');
+        this.debouncedLoadHistoryDays();
       });
     }
     
@@ -1105,10 +1110,37 @@ class DateNavigationManager {
   }
   
   /**
+   * 🔧 v4.0.61: Charger l'historique avec debouncing (évite boucle infinie)
+   */
+  debouncedLoadHistoryDays() {
+    const now = Date.now();
+    const timeSinceLastRefresh = now - this.lastHistoryRefresh;
+    
+    // 🛑 PROTECTION 1: Empêcher appels trop fréquents (< 2 secondes)
+    if (timeSinceLastRefresh < this.REFRESH_DEBOUNCE_MS) {
+      console.log(`⏸️ [DateNavigation] Refresh ignoré (dernière refresh il y a ${timeSinceLastRefresh}ms, minimum ${this.REFRESH_DEBOUNCE_MS}ms)`);
+      return;
+    }
+    
+    // 🛑 PROTECTION 2: Empêcher appels réentrants
+    if (this.isLoadingHistory) {
+      console.log('⏸️ [DateNavigation] Refresh ignoré (chargement déjà en cours)');
+      return;
+    }
+    
+    console.log('✅ [DateNavigation] Refresh autorisé → Chargement historique');
+    this.loadHistoryDays();
+  }
+  
+  /**
    * 📊 Charger la liste des jours avec données
    */
   async loadHistoryDays() {
     try {
+      // 🔒 Verrouiller pour empêcher appels réentrants
+      this.isLoadingHistory = true;
+      this.lastHistoryRefresh = Date.now();
+      
       console.log('📊 [DateNavigationManager] Chargement jours avec données...');
       
       // Afficher le loader
@@ -1152,6 +1184,9 @@ class DateNavigationManager {
           <p class="text-sm mt-2">${error.message}</p>
         </div>
       `;
+    } finally {
+      // 🔓 Déverrouiller après chargement (succès ou échec)
+      this.isLoadingHistory = false;
     }
   }
   
