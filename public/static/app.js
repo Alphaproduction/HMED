@@ -2995,11 +2995,12 @@ class ProductionDashboard {
     return ProductionCalc.calculateDowntime(quantityProduced, hour, theoreticalHourlyTarget, isBreakHour);
   }
   
-  // 🎯 NOUVEAU: Obtenir l'objectif théorique pour une heure donnée (avec gestion des pauses)
+  // 🎯 NOUVEAU: Obtenir l'objectif théorique pour une heure donnée (avec gestion des pauses et périodes partielles vendredi)
   getTheoreticalTargetForHour(hour) {
     // 🚀 PHASE 2: Utilisation du module production-calculations
+    // 🆕 v4.0.49L: Passer hour pour gérer périodes partielles vendredi
     const isBreakHour = this.isBreakTime(hour);
-    return ProductionCalc.getTheoreticalTargetForHour(this.theoreticalHourlyTarget, isBreakHour);
+    return ProductionCalc.getTheoreticalTargetForHour(this.theoreticalHourlyTarget, isBreakHour, hour);
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour de la colonne "Objectif" uniquement

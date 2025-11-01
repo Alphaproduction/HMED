@@ -37,8 +37,22 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
   // Calcul du taux de production théorique (unités/minute)
   const theoreticalRate = theoreticalHourlyTarget / 60;
   
-  // Temps de production effectif (30 min si pause, 60 min sinon)
-  const productionMinutes = isBreakHour ? 30 : 60;
+  // 🆕 v4.0.49L: Gestion des périodes partielles du vendredi
+  // Temps de production effectif selon le type de période
+  let productionMinutes = 60; // Par défaut: 60 minutes
+  
+  if (isBreakHour) {
+    productionMinutes = 30; // Pause: 30 minutes
+  } else if (hour) {
+    // Périodes partielles du vendredi
+    if (hour === '11h-11h45') {
+      productionMinutes = 45; // Vendredi Équipe 1: 11h-11h45 = 45 minutes
+    } else if (hour === '11h45-12h') {
+      productionMinutes = 15; // Vendredi Équipe 2: 11h45-12h = 15 minutes
+    } else if (hour === '18h-18h30') {
+      productionMinutes = 30; // Vendredi Équipe 2: 18h-18h30 = 30 minutes
+    }
+  }
   
   // Production attendue pour cette période
   const expectedProduction = productionMinutes * theoreticalRate;
@@ -61,12 +75,26 @@ export function calculatePerformance(quantityProduced, theoreticalHourlyTarget =
 }
 
 /**
- * Calcule l'objectif théorique pour une heure donnée (avec gestion des pauses)
- * @param {number} theoreticalHourlyTarget - Objectif horaire normal
- * @param {boolean} isBreakHour - Si true, divise l'objectif par 2
- * @returns {number} - Objectif ajusté pour cette heure
+ * Calcule l'objectif théorique pour une heure donnée (avec gestion des pauses et périodes partielles)
+ * @param {number} theoreticalHourlyTarget - Objectif horaire normal (pour 60 minutes)
+ * @param {boolean} isBreakHour - Si true, divise l'objectif par 2 (30 min)
+ * @param {string|null} hour - Heure au format "HHh-HHh" pour détecter périodes partielles vendredi
+ * @returns {number} - Objectif ajusté pour cette période
  */
-export function getTheoreticalTargetForHour(theoreticalHourlyTarget = 2400, isBreakHour = false) {
+export function getTheoreticalTargetForHour(theoreticalHourlyTarget = 2400, isBreakHour = false, hour = null) {
+  // 🆕 v4.0.49L: Gestion des périodes partielles du vendredi
+  if (hour) {
+    // Calculer l'objectif proportionnellement au temps de travail
+    if (hour === '11h-11h45') {
+      return Math.round(theoreticalHourlyTarget * 45 / 60); // 45 minutes → 75% de l'objectif horaire
+    } else if (hour === '11h45-12h') {
+      return Math.round(theoreticalHourlyTarget * 15 / 60); // 15 minutes → 25% de l'objectif horaire
+    } else if (hour === '18h-18h30') {
+      return Math.round(theoreticalHourlyTarget * 30 / 60); // 30 minutes → 50% de l'objectif horaire
+    }
+  }
+  
+  // Périodes normales
   return isBreakHour ? Math.round(theoreticalHourlyTarget / 2) : theoreticalHourlyTarget;
 }
 
