@@ -1760,6 +1760,11 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
       throw new Error('D1 session non disponible');
     }
     const id = c.req.param('id')
+    
+    // 🔥 v4.0.48: Récupérer et logger les données validées
+    const validatedData = c.req.valid('json');
+    console.log(`📝 [API PUT /api/production/${id}] Données validées:`, JSON.stringify(validatedData));
+    
     const { 
       quantity_produced, 
       quantity_compliant, 
@@ -1768,7 +1773,7 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
       batch_number,
       hourlyTarget,
       downtime_justified
-    } = c.req.valid('json')
+    } = validatedData
   
   // Calculer le temps d'arrêt basé sur l'objectif horaire dynamique
   const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
