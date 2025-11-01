@@ -2870,8 +2870,8 @@ app.get('/api/production/history/days', async (c) => {
     const session = c.get('session')
     const { env } = c
     
-    // 🔧 v4.0.54: SÉPARER les calculs production et arrêts pour éviter perte de données
-    // Les arrêts doivent être calculés INDÉPENDAMMENT des lignes de production
+    // 🔧 v4.0.55: Utiliser downtime_minutes de production_data (cohérent avec tableau)
+    // L'historique doit afficher les mêmes valeurs que le tableau principal
     const query = `
       SELECT 
         p.date,
@@ -2881,7 +2881,7 @@ app.get('/api/production/history/days', async (c) => {
         COALESCE(SUM(p.quantity_compliant), 0) as total_compliant,
         COALESCE(SUM(CASE WHEN p.quantity_produced > 0 THEN p.quantity_produced - p.quantity_compliant ELSE 0 END), 0) as total_non_compliant,
         COALESCE(j.justifications_count, 0) as justifications_count,
-        COALESCE(j.total_downtime_minutes, 0) as total_downtime_minutes,
+        COALESCE(SUM(p.downtime_minutes), 0) as total_downtime_minutes,
         GROUP_CONCAT(DISTINCT p.team_number) as teams,
         MAX(p.updated_at) as last_update
       FROM (
@@ -2891,6 +2891,7 @@ app.get('/api/production/history/days', async (c) => {
           team_number,
           quantity_produced,
           quantity_compliant,
+          downtime_minutes,
           updated_at,
           ROW_NUMBER() OVER (
             PARTITION BY 
@@ -2926,8 +2927,7 @@ app.get('/api/production/history/days', async (c) => {
       LEFT JOIN (
         SELECT 
           production_date,
-          COUNT(DISTINCT id) as justifications_count,
-          COALESCE(SUM(duration_minutes), 0) as total_downtime_minutes
+          COUNT(DISTINCT id) as justifications_count
         FROM downtime_justifications
         WHERE hour NOT LIKE '%:%'
         GROUP BY production_date
