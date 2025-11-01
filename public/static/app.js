@@ -2778,7 +2778,7 @@ class ProductionDashboard {
                class="production-input"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
-               data-previous-value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : 0}"
+               data-previous-value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : ''}"
                placeholder="0"
                ${overtimeInputStyle}>
         ${performanceBadge}
@@ -2787,7 +2787,7 @@ class ProductionDashboard {
         ${overtimeBadge}
         <input type="number" 
                value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
-               data-previous-value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : 0}" 
+               data-previous-value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
                min="0" 
                class="compliant-input"
                data-field="quantity_compliant"
@@ -2907,7 +2907,7 @@ class ProductionDashboard {
                class="production-input"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
-               data-previous-value="${quantityProduced !== null ? quantityProduced : 0}"
+               data-previous-value="${quantityProduced !== null ? quantityProduced : ''}"
                placeholder="0"
                ${overtimeInputStyle}>
         ${performanceBadge}
@@ -2920,7 +2920,7 @@ class ProductionDashboard {
                class="compliant-input"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
-               data-previous-value="${quantityCompliant !== null ? quantityCompliant : 0}"
+               data-previous-value="${quantityCompliant !== null ? quantityCompliant : ''}"
                placeholder="0"
                ${overtimeInputStyle}>
       </td>
