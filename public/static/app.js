@@ -1741,9 +1741,7 @@ class ProductionDashboard {
       
       if (!isPanelVisible) {
         // État initial masqué : contenu replié
-        controlPanelContent.style.maxHeight = '0';
-        controlPanelContent.style.opacity = '0';
-        controlPanelContent.style.overflow = 'hidden';
+        controlPanelContent.style.gridTemplateRows = '0fr';
         toggleIcon.classList.remove('fa-chevron-up');
         toggleIcon.classList.add('fa-chevron-down');
       }
@@ -1753,32 +1751,25 @@ class ProductionDashboard {
         e.stopPropagation();
         console.log('🖱️ [Toggle] Bouton cliqué!');
         
-        // Détecter l'état actuel par la hauteur calculée ou le style inline
-        const currentMaxHeight = controlPanelContent.style.maxHeight;
-        const isCurrentlyVisible = currentMaxHeight !== '0' && currentMaxHeight !== '0px';
+        // Détecter l'état actuel via grid-template-rows
+        const currentRows = controlPanelContent.style.gridTemplateRows;
+        const isCurrentlyVisible = currentRows !== '0fr';
         
         console.log('🔍 [Toggle] État actuel:', { 
           isVisible: isCurrentlyVisible, 
-          maxHeight: currentMaxHeight,
-          opacity: controlPanelContent.style.opacity 
+          gridRows: currentRows
         });
         
         if (isCurrentlyVisible) {
           // Masquer le contenu avec glissement vers le haut
-          controlPanelContent.style.maxHeight = '0px';
-          controlPanelContent.style.opacity = '0';
-          controlPanelContent.style.paddingTop = '0';
-          controlPanelContent.style.paddingBottom = '0';
+          controlPanelContent.style.gridTemplateRows = '0fr';
           toggleIcon.classList.remove('fa-chevron-up');
           toggleIcon.classList.add('fa-chevron-down');
           localStorage.setItem('controlPanelVisible', 'false');
           console.log('⬆️ Contenu Panneau de Contrôle replié (slide up)');
         } else {
           // Afficher le contenu avec glissement vers le bas
-          controlPanelContent.style.maxHeight = '5000px';
-          controlPanelContent.style.opacity = '1';
-          controlPanelContent.style.paddingTop = '';
-          controlPanelContent.style.paddingBottom = '';
+          controlPanelContent.style.gridTemplateRows = '1fr';
           toggleIcon.classList.remove('fa-chevron-down');
           toggleIcon.classList.add('fa-chevron-up');
           localStorage.setItem('controlPanelVisible', 'true');
