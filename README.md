@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.14-blue)
+![Version](https://img.shields.io/badge/version-4.0.43-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -91,7 +91,74 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.14
+#### 🐛 Hotfixes v4.0.8 - v4.0.43
+
+**v4.0.43** : Fix Justification Details Auto-Closing (UX CRITIQUE)
+- **Problème**: Les détails de justification s'affichaient puis se fermaient immédiatement après le toggle
+- **Symptômes identifiés**:
+  - Utilisateur clique sur header de justification → contenu s'ouvre → ferme 200ms plus tard
+  - Expérience utilisateur frustrante, impossible de lire les détails
+- **Cause racine**: 
+  - `updateAllDashboardToolsDebounced()` (200ms delay) régénérait les alertes HTML
+  - `displayPriorityAlerts()` faisait `innerHTML = ...` qui remplaçait tout le DOM
+  - Les états expanded (class `hidden` retirée) étaient perdus lors de la régénération
+- **Solution**:
+  - Sauvegarder les états expanded AVANT régénération HTML dans un Set
+  - Identifier les alertes via `data-key` unique
+  - Restaurer les états APRÈS `innerHTML` (retirer class `hidden` + rotation chevron)
+- **Mécanisme**:
+  ```javascript
+  // 1. AVANT régénération
+  const expandedStates = new Set();
+  alertsContainer.querySelectorAll('.justification-details:not(.hidden)').forEach(detail => {
+    expandedStates.add(detail.previousElementSibling.dataset.key);
+  });
+  
+  // 2. Régénération HTML
+  alertsContainer.innerHTML = alertsHTML;
+  
+  // 3. APRÈS régénération - Restaurer états
+  expandedStates.forEach(key => {
+    const header = alertsContainer.querySelector(`[data-key="${key}"]`);
+    const details = header.nextElementSibling;
+    details.classList.remove('hidden');
+    chevron.classList.add('rotate-180');
+  });
+  ```
+- **Impact**: Justifications restent ouvertes pendant les mises à jour automatiques, UX fluide
+- **URL**: https://3000-i82zcnpubhw0qzg6zfv51-2e77fc33.sandbox.novita.ai
+
+**v4.0.42** : Fix Justification Toggle Event Listener (UX)
+- **Problème**: Toggle justification détails utilisait onclick inline (conflit potentiel)
+- **Solution**: Événement centralisé avec `e.target.closest('.justification-toggle-header')`
+
+**v4.0.41** : Fix Smart Console Filter - Keep User Interactions (PERFORMANCE)
+- **Problème**: Console polluée par logs techniques répétitifs après suppression globale
+- **Solution**: Pattern-based filtering avec keepPatterns (clic, sélection, etc.) et suppressPatterns
+- **Impact**: Console propre avec logs utilisateur uniquement, ~90% réduction logs techniques
+
+**v4.0.40** : Console Interceptor Global (supprimé - trop agressif)
+- Remplacé par smart filter v4.0.41
+
+**v4.0.39** : Replace console.log with logger.debug in app.js (partiel)
+- Amélioration partielle, complétée par v4.0.41
+
+**v4.0.38d** : Fix Friday Schedule - Force Table Reconstruction (CRITIQUE)
+- **Problème**: Horaires vendredi ne s'affichaient pas correctement
+- **Cause**: displayProductionData() utilisait targeted updates au lieu de reconstruction complète
+- **Solution**: Ajout hourCountMismatch detection (15 vs 16 heures) → force full rebuild
+- **Impact**: Vendredi Équipe 1 (05h-11h45) et Équipe 2 (11h45-18h30) affichés correctement
+
+**v4.0.38b** : Add Friday Detection in createDefaultHourlyData()
+- Détection `isFriday = new Date(date).getDay() === 5`
+- Génération 15 périodes au lieu de 16
+
+**v4.0.38** : Date Synchronization tableDateFilter ↔ currentDate
+- Synchronisation bidirectionnelle des champs date
+
+**v4.0.37** : Implement Friday Special Hours
+- Équipe 1: 05h00-11h45 (7 périodes)
+- Équipe 2: 11h45-18h30 (8 périodes)
 
 **v4.0.14** : Fix Pollution Console - Niveau INFO par Défaut (PERFORMANCE)
 - **Problème**: Console **POLLUÉE** par logs DEBUG excessifs (~90% du volume total)
