@@ -1743,6 +1743,7 @@ app.get('/api/production/:date', async (c) => {
       updated_at
     FROM production_data 
     WHERE production_date = ?
+      AND hour NOT LIKE '%:%'
   `
   
   const params = [date]
@@ -2925,6 +2926,7 @@ app.get('/api/production/history/days', async (c) => {
           AND p.hour = j.hour 
           AND p.team_number = j.team_number
         WHERE p.production_date IS NOT NULL
+          AND p.hour NOT LIKE '%:%'
         GROUP BY p.id, p.production_date, p.hour, p.team_number
       )
       WHERE rn = 1
@@ -3015,9 +3017,11 @@ app.get('/api/production/history/day/:date', async (c) => {
     console.log(`📊 [API] Récupération détails complets pour ${date}...`)
     
     // 1. Données de production
+    // 🔧 v4.0.53: FILTRER les anciennes lignes avec format HH:MM (ne garder que HHh-HHh)
     const productionQuery = `
       SELECT * FROM production_data
       WHERE production_date = ?
+        AND hour NOT LIKE '%:%'
       ORDER BY team_number, hour
     `
     const production = await env.DB.prepare(productionQuery).bind(date).all()
