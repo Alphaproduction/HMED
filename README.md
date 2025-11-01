@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.49c-blue)
+![Version](https://img.shields.io/badge/version-4.0.49d-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -48,7 +48,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.43 :** https://fb0b1f9c.ch09.pages.dev ⚡ **VERSION 4.0.43 - FIX CRITIQUE: Justification Details Auto-Closing**  
+**🆕 Déploiement v4.0.49d :** https://e771bb88.ch09.pages.dev ⚡ **VERSION 4.0.49d - FIX: TypeError severity + Routes 404 + Diagnostic amélioré**  
+**Déploiement v4.0.43 :** https://fb0b1f9c.ch09.pages.dev ⚡ **VERSION 4.0.43 - FIX CRITIQUE: Justification Details Auto-Closing**  
 **Déploiement v3.3.9 :** https://92fbc7df.ch09.pages.dev ⚡ **VERSION 3.3.9 - FIX CRITIQUE: SyntaxError + isPerformanceLow**  
 **Déploiement v3.3.2 :** https://6ad925e9.ch09.pages.dev ⚡ **VERSION 3.3.2 - FIX CRITIQUE: Race Condition 429 + Backoff Global**  
 **Déploiement v3.3.1 :** (En local - Non déployé) ⚡ **VERSION 3.3.1 - CORRECTIONS & FIXES (PHASE 4.1)**  
@@ -92,7 +93,21 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.49c
+#### 🐛 Hotfixes v4.0.8 - v4.0.49d
+
+**v4.0.49d** : Fix 404 Routes with Query Parameters (COMPATIBILITY FIX)
+- **Problème**: Erreurs `GET /api/production?date=2025-10-31 404 (Not Found)` répétées dans les logs
+- **Cause racine**:
+  - Code client (`app.js`, `date-navigation.js`) utilise query parameters: `?date=YYYY-MM-DD`
+  - Routes serveur attendent path parameters: `/api/production/:date`
+  - Incompatibilité entre client et serveur
+- **Solution**: Ajout de routes alias compatibles
+  - `/api/production/data?date=YYYY-MM-DD` → redirige vers `/api/production/:date`
+  - `/api/production/entries?date=YYYY-MM-DD` → redirige vers `/api/production/:date`
+  - Redirection 302 transparente, pas de changement côté client
+- **Impact**: Plus d'erreurs 404 dans la console, compatibilité totale avec code existant
+- **URL**: https://e771bb88.ch09.pages.dev
+- **Fichiers**: `src/index.tsx` lignes 1683-1702
 
 **v4.0.49c** : Fix TypeError severity + Enhanced Error Diagnostic (DIAGNOSTIC FIX)
 - **Problème**: 
