@@ -1893,6 +1893,12 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
     bindings.push(batch_number || '');
   }
   
+  // 🔧 v4.0.63: Sauvegarder l'objectif horaire dans la base de données
+  if (hourlyTarget !== undefined && hourlyTarget > 0) {
+    updates.push('hourly_objective = ?');
+    bindings.push(hourlyTarget);
+  }
+  
   // 🔥 CRITIQUE: Mise à jour du statut de justification
   if (downtime_justified !== undefined) {
     updates.push('downtime_justified = ?');
@@ -1956,6 +1962,7 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
     const downtime = (quantity_produced === null || quantity_produced === undefined) ? null : Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
     
     // 🚨 v2.3.11: Utiliser session pour garantir read-after-write
+    // 🔧 v4.0.63: Ajouter hourly_objective
     await session.prepare(`
       UPDATE production_data 
       SET 
@@ -1965,6 +1972,7 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
         operator_comment = ?,
         fabrication_order = ?,
         batch_number = ?,
+        hourly_objective = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
@@ -1973,7 +1981,8 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
       downtime, 
       operator_comment || '',
       fabrication_order || '',
-      batch_number || '', 
+      batch_number || '',
+      safeHourlyTarget,
       id
     ).run()
     
@@ -2870,10 +2879,11 @@ app.get('/api/production/history/days', async (c) => {
     const session = c.get('session')
     const { env } = c
     
-    // 🔧 v4.0.62: CALCUL DOWNTIME IDENTIQUE AU TABLEAU
-    // L'historique doit afficher EXACTEMENT le même total que le bas du tableau
-    // Formule: downtime = MAX(0, 2400 - quantity_produced) * 60 / 2400
-    // Note: 2400 est l'objectif horaire par défaut
+    // 🔧 v4.0.63: UTILISER hourly_objective STOCKÉ EN BASE DE DONNÉES
+    // Chaque ligne de production a maintenant son propre objectif horaire
+    // Cela permet un calcul précis même si l'objectif change dans le temps
+    console.log('📊 [API History] Calcul downtime avec hourly_objective de chaque ligne')
+    
     const query = `
       SELECT 
         p.date,
@@ -2885,8 +2895,8 @@ app.get('/api/production/history/days', async (c) => {
         COALESCE(j.justifications_count, 0) as justifications_count,
         COALESCE(SUM(
           CASE 
-            WHEN 2400 > p.quantity_produced 
-            THEN (2400 - p.quantity_produced) * 60.0 / 2400
+            WHEN p.hourly_objective > p.quantity_produced 
+            THEN (p.hourly_objective - p.quantity_produced) * 60.0 / p.hourly_objective
             ELSE 0
           END
         ), 0) as total_downtime_minutes,
@@ -2899,6 +2909,7 @@ app.get('/api/production/history/days', async (c) => {
           team_number,
           quantity_produced,
           quantity_compliant,
+          hourly_objective,
           updated_at,
           ROW_NUMBER() OVER (
             PARTITION BY 
