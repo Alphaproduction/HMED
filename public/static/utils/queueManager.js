@@ -34,6 +34,9 @@ class QueueManager {
     
     // 🚀 v2.6.36.6: Système d'événements pour architecture réactive
     this.eventListeners = {};
+    
+    // 🔥 v4.0.49k: Cache local des dernières données sauvegardées (évite GET répétitifs)
+    this.lastSavedData = new Map(); // Map<id, payloadData>
   }
   
   /**
@@ -438,36 +441,22 @@ class QueueManager {
         downtime_justified: downtime_justified
       };
       
-      // 🔥 v4.0.49g: Récupérer les données existantes pour détecter les changements
-      let existingData = null;
-      try {
-        const getResponse = await d1Fetch('/api/production/' + id);
-        if (getResponse.ok) {
-          const result = await getResponse.json();
-          existingData = result.data;
-        }
-      } catch (e) {
-        // Si erreur GET, on continue avec le PUT (peut-être c'est une nouvelle ligne)
-        console.warn(`[QueueManager] Impossible de récupérer données existantes pour ID ${id}:`, e);
-      }
-      
-      // 🔥 v4.0.49g: Comparer avec les données existantes
+      // 🔥 v4.0.49k: Utiliser cache local au lieu de GET pour éviter race conditions
+      const lastSaved = this.lastSavedData.get(id);
       let hasDataChanged = true;
-      if (existingData) {
-        // Comparer uniquement les champs qu'on va envoyer
+      
+      if (lastSaved) {
+        // Comparer avec les dernières données sauvegardées
         const fieldsToCompare = ['quantity_produced', 'quantity_compliant', 'operator_comment', 'fabrication_order', 'batch_number', 'downtime_justified'];
         hasDataChanged = fieldsToCompare.some(field => {
           const newValue = payloadData[field];
-          const oldValue = existingData[field];
-          // Normaliser les comparaisons (0 === '', null === undefined, etc.)
-          const normalizedNew = newValue ?? (typeof oldValue === 'number' ? 0 : '');
-          const normalizedOld = oldValue ?? (typeof newValue === 'number' ? 0 : '');
-          return normalizedNew !== normalizedOld;
+          const oldValue = lastSaved[field];
+          // Comparaison stricte
+          return newValue !== oldValue;
         });
         
         if (!hasDataChanged) {
-          // 🔥 v4.0.49g: Données identiques, pas besoin de sauvegarder
-          // Silencieux: pas de log pour éviter pollution console
+          // 🔥 v4.0.49k: Données identiques au dernier save, skip silencieusement
           this.emitEvent('save-success', { id, item }); // Émettre succès quand même
           return true; // Retourner succès
         }
@@ -542,6 +531,9 @@ class QueueManager {
       }
 
       // Silenced: Save success (too verbose)
+      
+      // 🔥 v4.0.49k: Mettre à jour le cache local après sauvegarde réussie
+      this.lastSavedData.set(id, { ...payloadData });
       
       // 🚀 v2.6.36.6: Émettre événement pour mise à jour UI
       // Architecture correcte: QueueManager déclenche les calculs UI APRÈS sauvegarde
