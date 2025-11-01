@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.59-blue)
+![Version](https://img.shields.io/badge/version-4.0.60-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.59 :** https://ad59ba9f.ch09.pages.dev ⚡ **VERSION 4.0.59 - FIX: Historique se rafraîchit automatiquement après chaque sauvegarde ✅**  
+**🆕 Déploiement v4.0.60 :** https://af384e78.ch09.pages.dev ⚡ **VERSION 4.0.60 - FIX: Historique se rafraîchit automatiquement après chaque sauvegarde ✅**  
 **Déploiement v4.0.58 :** https://562848c1.ch09.pages.dev ⚡ **VERSION 4.0.58 - Rollback filtre quantity_produced**  
 **Déploiement v4.0.57 :** https://d481ff2b.ch09.pages.dev ⚡ **VERSION 4.0.57 - Arrêts Historique alignés avec Tableau**  
 **Déploiement v4.0.51 :** https://bc97b1e7.ch09.pages.dev ⚡ **VERSION 4.0.51 - ÉQUIPE + 3 OBJECTIFS dans Barre Tableau (Toujours Visibles)**  
