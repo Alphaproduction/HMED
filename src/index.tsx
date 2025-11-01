@@ -1772,6 +1772,49 @@ const productionUpdateSchema = z.object({
   downtime_justified: z.number().min(0).max(1).optional()  // 0 = non justifié, 1 = justifié
 })
 
+// 🔥 v4.0.49g: Obtenir une ligne de production par ID (pour détection changements)
+app.get('/api/production/:id', async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible');
+    }
+    const id = c.req.param('id')
+    
+    const result = await session.prepare(`
+      SELECT 
+        id,
+        hour,
+        team_number,
+        quantity_produced,
+        quantity_compliant,
+        quantity_rejected,
+        downtime_minutes,
+        downtime_justified,
+        operator_comment,
+        fabrication_order,
+        batch_number,
+        created_at,
+        updated_at
+      FROM production_data 
+      WHERE id = ?
+    `).bind(id).first()
+    
+    if (!result) {
+      return c.json({ success: false, error: 'Record not found' }, 404)
+    }
+    
+    return c.json({ success: true, data: result })
+  } catch (error) {
+    console.error('D1 Error:', error);
+    return c.json({
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503);
+  }
+})
+
 // Mettre à jour une ligne de production
 app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async (c) => {
   try {

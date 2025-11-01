@@ -438,6 +438,41 @@ class QueueManager {
         downtime_justified: downtime_justified
       };
       
+      // 🔥 v4.0.49g: Récupérer les données existantes pour détecter les changements
+      let existingData = null;
+      try {
+        const getResponse = await d1Fetch('/api/production/' + id);
+        if (getResponse.ok) {
+          const result = await getResponse.json();
+          existingData = result.data;
+        }
+      } catch (e) {
+        // Si erreur GET, on continue avec le PUT (peut-être c'est une nouvelle ligne)
+        console.warn(`[QueueManager] Impossible de récupérer données existantes pour ID ${id}:`, e);
+      }
+      
+      // 🔥 v4.0.49g: Comparer avec les données existantes
+      let hasDataChanged = true;
+      if (existingData) {
+        // Comparer uniquement les champs qu'on va envoyer
+        const fieldsToCompare = ['quantity_produced', 'quantity_compliant', 'operator_comment', 'fabrication_order', 'batch_number', 'downtime_justified'];
+        hasDataChanged = fieldsToCompare.some(field => {
+          const newValue = payloadData[field];
+          const oldValue = existingData[field];
+          // Normaliser les comparaisons (0 === '', null === undefined, etc.)
+          const normalizedNew = newValue ?? (typeof oldValue === 'number' ? 0 : '');
+          const normalizedOld = oldValue ?? (typeof newValue === 'number' ? 0 : '');
+          return normalizedNew !== normalizedOld;
+        });
+        
+        if (!hasDataChanged) {
+          // 🔥 v4.0.49g: Données identiques, pas besoin de sauvegarder
+          // Silencieux: pas de log pour éviter pollution console
+          this.emitEvent('save-success', { id, item }); // Émettre succès quand même
+          return true; // Retourner succès
+        }
+      }
+      
       // Vérifier si les données sont valides
       const hasInvalidData = Object.entries(payloadData).some(([key, value]) => {
         if (key === 'operator_comment' || key === 'fabrication_order' || key === 'batch_number') {
@@ -448,12 +483,12 @@ class QueueManager {
       });
       
       if (hasInvalidData && !autoFixEnabled) {
-        console.error(`❌ [v4.0.49] Données invalides pour ID ${id}:`, payloadData);
-        console.warn(`💡 [v4.0.49] Activez "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement.`);
-      } else if (autoFixEnabled) {
-        console.log(`✅ [v4.0.49] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
-      } else {
-        console.log(`✅ [v4.0.49] Envoi PUT /api/production/${id}:`, payloadData);
+        console.error(`❌ [v4.0.49g] Données invalides pour ID ${id}:`, payloadData);
+        console.warn(`💡 [v4.0.49g] Activez "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement.`);
+      } else if (autoFixEnabled && hasDataChanged) {
+        console.log(`✅ [v4.0.49g] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
+      } else if (hasDataChanged) {
+        console.log(`✅ [v4.0.49g] Envoi PUT /api/production/${id}:`, payloadData);
       }
       
       const response = await d1Fetch('/api/production/' + id, {
