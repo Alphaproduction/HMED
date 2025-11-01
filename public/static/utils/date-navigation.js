@@ -240,8 +240,16 @@ class DateNavigationManager {
    * 🔥 v4.0.28: ÉCOUTER les événements de sauvegarde pour mise à jour temps réel
    * 🚀 v4.0.29: Rafraîchissement IMMÉDIAT + throttle pour éviter spam API
    * 🔧 v4.0.31: ÉCOUTER QueueManager directement (SaveMonitor ne relaye pas save-success)
+   * 🛡️ v4.0.34: Protection contre listeners multiples
    */
   setupSaveEventListeners() {
+    // 🛡️ v4.0.34: Éviter d'ajouter plusieurs fois les listeners
+    if (this.saveListenersSetup) {
+      console.log('⚠️ [DateNavigation] Listeners déjà configurés, skip');
+      return;
+    }
+    this.saveListenersSetup = true;
+    
     // Throttle pour éviter trop d'appels API (max 1 call / 500ms)
     this.lastRefreshTime = 0;
     this.pendingRefresh = false;
