@@ -2924,7 +2924,6 @@ app.get('/api/production/history/days', async (c) => {
         WHERE production_date IS NOT NULL
           AND hour NOT LIKE '%:%'
           AND hour NOT IN ('10h-11h', '17h-18h')
-          AND (quantity_produced IS NOT NULL AND quantity_produced > 0)
       ) p
       LEFT JOIN (
         SELECT 
