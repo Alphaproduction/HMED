@@ -1104,10 +1104,30 @@ class ProductionDashboard {
   handleProduiteChange(row, producedInput, compliantInput) {
     if (!row || !producedInput) return;
     
-    const produced = parseInt(producedInput.value) || 0;
-    const compliant = compliantInput ? parseInt(compliantInput.value) || 0 : 0;
     const hour = row.dataset.hour;
     const team = row.dataset.team;
+    
+    // 🔥 v4.0.44b: DÉTECTION "00" EN PRIORITÉ (avant parseInt qui convertit en 0)
+    // IMPORTANT: Vérifier la valeur STRING avant conversion integer
+    if (producedInput.value === '00') {
+      logger.info(`🚨 [v4.0.44b] Double zéro "00" détecté dans ${hour} T${team} → Ouverture modal justification`);
+      
+      // Calculer le downtime pour cette heure (60min arrêt complet)
+      const downtime = 60;
+      
+      // Ouvrir le modal de justification automatiquement
+      setTimeout(() => {
+        if (typeof this.openDowntimeJustificationFromAlert === 'function') {
+          this.openDowntimeJustificationFromAlert(hour, parseInt(team), downtime);
+          logger.info(`✅ [v4.0.44b] Modal justification ouvert automatiquement pour ${hour} T${team}`);
+        } else {
+          logger.error(`❌ [v4.0.44b] Fonction openDowntimeJustificationFromAlert non trouvée`);
+        }
+      }, 200); // Délai 200ms pour laisser l'UI se mettre à jour
+    }
+    
+    const produced = parseInt(producedInput.value) || 0;
+    const compliant = compliantInput ? parseInt(compliantInput.value) || 0 : 0;
     
     // 🆕 v4.0.5: Vérifier si la valeur a réellement changé
     const previousValue = parseInt(producedInput.dataset.previousValue) || 0;
@@ -1120,24 +1140,6 @@ class ProductionDashboard {
     producedInput.dataset.previousValue = produced;
     
     logger.info(`🔄 [handleProduiteChange] ${hour} T${team}: Produite=${produced}, Conforme=${compliant}`);
-    
-    // 🔥 v4.0.44: DÉTECTION "00" (DOUBLE ZÉRO UNIQUEMENT) → Ouvrir modal justification automatiquement
-    if (producedInput.value === '00') {
-      logger.info(`🚨 [v4.0.44] Double zéro "00" détecté dans ${hour} T${team} → Ouverture modal justification`);
-      
-      // Calculer le downtime pour cette heure (devrait être ~60min si production = 0)
-      const hourlyTarget = this.getCurrentHourlyTarget();
-      const theoreticalRate = hourlyTarget / 60;
-      const downtime = Math.round(60); // 60 minutes d'arrêt complet
-      
-      // Ouvrir le modal de justification automatiquement
-      setTimeout(() => {
-        if (typeof this.openDowntimeJustificationFromAlert === 'function') {
-          this.openDowntimeJustificationFromAlert(hour, parseInt(team), downtime);
-          logger.info(`✅ [v4.0.44] Modal justification ouvert automatiquement pour ${hour} T${team}`);
-        }
-      }, 100); // Petit délai pour laisser l'UI se mettre à jour
-    }
     
     // ⚡ Mise à jour complète de la ligne (calcule rebuts + arrêts + affichage)
     this.updateRowCalculations(row);
