@@ -934,17 +934,20 @@ class DateNavigationManager {
       
       console.log(`✅ [Smart Features] ${this.daysWithData.length} jours chargés dans le cache`);
       
-      // 🔍 v4.0.32: Log des données pour aujourd'hui (debug)
-      const today = new Date().toISOString().split('T')[0];
-      const todayData = this.daysDataCache[today];
-      if (todayData) {
-        console.log(`📊 [Smart Features] Données du jour ${today}:`, {
-          total_produced: todayData.total_produced,
-          total_compliant: todayData.total_compliant,
-          conformity_rate: todayData.conformity_rate,
-          lines_count: todayData.lines_count,
-          data_quality: todayData.data_quality
+      // 🔍 v4.0.35: Log des données pour la date sélectionnée (debug)
+      const selectedDate = this.productionDateInput?.value || new Date().toISOString().split('T')[0];
+      const selectedDateData = this.daysDataCache[selectedDate];
+      if (selectedDateData) {
+        console.log(`📊 [Smart Features] Données du jour ${selectedDate}:`, {
+          total_produced: selectedDateData.total_produced,
+          total_compliant: selectedDateData.total_compliant,
+          conformity_rate: selectedDateData.conformity_rate,
+          lines_count: selectedDateData.lines_count,
+          data_quality: selectedDateData.data_quality,
+          last_update: selectedDateData.last_update
         });
+      } else {
+        console.log(`⚠️ [Smart Features] Aucune donnée pour ${selectedDate}`);
       }
       
       // 🆕 Mettre à jour le compteur dans la carte historique
