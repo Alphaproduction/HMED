@@ -622,11 +622,11 @@ app.get('/', (c) => {
                   <i class="fas fa-cog"></i>
                   <span>Réglages Alerte</span>
                 </button>
-                <button id="resetColonnesBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réinitialiser la largeur des colonnes">
+                <button id="resetColonnesBtn" class="hidden bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réinitialiser la largeur des colonnes">
                   <i class="fas fa-arrows-alt-h"></i>
                   <span>Reset Colonnes</span>
                 </button>
-                <button id="largeursBtn" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Afficher les largeurs des colonnes">
+                <button id="largeursBtn" class="hidden bg-gray-500 hover:bg-gray-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Afficher les largeurs des colonnes">
                   <i class="fas fa-ruler-horizontal"></i>
                   <span>Largeurs</span>
                 </button>
