@@ -1700,6 +1700,14 @@ class ProductionDashboard {
       dateInput.value = this.currentDate;
       dateInput.addEventListener('change', (e) => {
         this.currentDate = e.target.value;
+        
+        // 🔥 v4.0.38: Synchroniser tableDateFilter avec la nouvelle date
+        const tableDateFilter = document.getElementById('tableDateFilter');
+        if (tableDateFilter) {
+          tableDateFilter.value = this.currentDate;
+          console.log(`📅 [productionDate change] Synchronisation tableDateFilter: ${this.currentDate}`);
+        }
+        
         this.loadProductionData();
       });
     }
@@ -2071,29 +2079,58 @@ class ProductionDashboard {
     // Créer des entrées vides pour toutes les heures de production si elles n'existent pas
     const hours = [];
     
-    // ✅ CORRECTION v1.5.2: Équipe 1 commence à 06h (pas 05h)
-    // 05h-06h = Heure supplémentaire Équipe 1
-    // Équipe 1: 06:00 - 13:00 (7 heures normales + 1h sup avant)
+    // 🔥 v4.0.38: DÉTECTER VENDREDI pour horaires spéciaux
+    const selectedDate = new Date(this.currentDate);
+    const isFriday = selectedDate.getDay() === 5; // 5 = vendredi
     
-    // 🔥 HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
-    hours.push({ hour: '05h-06h', team: 1 });
-    
-    // Équipe 1 NORMALE: 06:00 - 13:00
-    for (let h = 6; h <= 12; h++) {
-      const nextHour = (h + 1) % 24;
-      hours.push({
-        hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
-        team: 1
-      });
-    }
-    
-    // Équipe 2: 13:00 - 21:00 (8 heures - dernière période 20h-21h)
-    for (let h = 13; h <= 20; h++) {
-      const nextHour = (h + 1) % 24;
-      hours.push({
-        hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
-        team: 2
-      });
+    if (isFriday) {
+      console.log('📅 [createDefaultHourlyData] VENDREDI détecté - Horaires spéciaux');
+      
+      // 🕐 HORAIRES VENDREDI - Équipe 1: 05:00 - 11:45
+      for (let h = 5; h <= 10; h++) {
+        const nextHour = (h + 1) % 24;
+        hours.push({
+          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+          team: 1
+        });
+      }
+      hours.push({ hour: '11h-11h45', team: 1 });
+      
+      // 🕐 HORAIRES VENDREDI - Équipe 2: 11:45 - 18:30
+      hours.push({ hour: '11h45-12h', team: 2 });
+      for (let h = 12; h <= 17; h++) {
+        const nextHour = (h + 1) % 24;
+        hours.push({
+          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+          team: 2
+        });
+      }
+      hours.push({ hour: '18h-18h30', team: 2 });
+      
+    } else {
+      console.log('📅 [createDefaultHourlyData] Jour normal - Horaires standards');
+      
+      // 🔥 HORAIRES NORMAUX (Lun-Jeu)
+      // HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
+      hours.push({ hour: '05h-06h', team: 1 });
+      
+      // Équipe 1 NORMALE: 06:00 - 13:00
+      for (let h = 6; h <= 12; h++) {
+        const nextHour = (h + 1) % 24;
+        hours.push({
+          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+          team: 1
+        });
+      }
+      
+      // Équipe 2: 13:00 - 21:00 (8 heures - dernière période 20h-21h)
+      for (let h = 13; h <= 20; h++) {
+        const nextHour = (h + 1) % 24;
+        hours.push({
+          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+          team: 2
+        });
+      }
     }
     
     // Créer les entrées vides pour la date courante
@@ -13360,10 +13397,13 @@ function toggleTableVisibility() {
       toggleText.textContent = 'Fermer Tableau';
     }
     
-    // Initialiser la date du filtre
+    // 🔥 v4.0.38: Initialiser la date du filtre avec dashboard.currentDate (pas aujourd'hui)
     const dateFilter = document.getElementById('tableDateFilter');
     if (dateFilter) {
-      dateFilter.value = new Date().toISOString().split('T')[0];
+      // Utiliser la date du dashboard pour synchronisation
+      const currentDashboardDate = window.dashboard?.currentDate || new Date().toISOString().split('T')[0];
+      dateFilter.value = currentDashboardDate;
+      console.log(`📅 [toggleTableVisibility] tableDateFilter initialisé avec: ${currentDashboardDate}`);
     }
     
     // Charger les données du tableau
