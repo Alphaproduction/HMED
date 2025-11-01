@@ -1736,9 +1736,6 @@ class ProductionDashboard {
     if (toggleControlPanelBtn && controlPanelContent) {
       console.log('✅ [Toggle] Éléments trouvés, initialisation...');
       
-      // Variable pour empêcher les clics multiples pendant l'animation
-      let isAnimating = false;
-      
       // Restaurer l'état depuis localStorage
       const isPanelVisible = localStorage.getItem('controlPanelVisible') !== 'false';
       
@@ -1752,16 +1749,6 @@ class ProductionDashboard {
       }
       
       toggleControlPanelBtn.addEventListener('click', (e) => {
-        // Empêcher les clics multiples pendant l'animation
-        if (isAnimating) {
-          console.log('⏸️ [Toggle] Animation en cours, clic ignoré');
-          return;
-        }
-        
-        isAnimating = true;
-        setTimeout(() => {
-          isAnimating = false;
-        }, 600); // Légèrement plus long que l'animation (500ms)
         e.preventDefault();
         e.stopPropagation();
         console.log('🖱️ [Toggle] Bouton cliqué!');
