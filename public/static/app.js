@@ -1736,6 +1736,13 @@ class ProductionDashboard {
     if (toggleControlPanelBtn && controlPanelContent) {
       console.log('✅ [Toggle] Éléments trouvés, initialisation...');
       
+      // Éviter l'attachement multiple du listener
+      if (toggleControlPanelBtn.dataset.listenerAttached === 'true') {
+        console.log('⚠️ [Toggle] Listener déjà attaché, skip');
+        return;
+      }
+      toggleControlPanelBtn.dataset.listenerAttached = 'true';
+      
       // Restaurer l'état depuis localStorage
       const isPanelVisible = localStorage.getItem('controlPanelVisible') !== 'false';
       
