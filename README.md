@@ -49,7 +49,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.52 :** En cours de test local ⚡ **VERSION 4.0.52 - FIX: History Date Selection Refresh Table**  
+**🆕 Déploiement v4.0.52 :** https://0a0cbf3a.ch09.pages.dev ⚡ **VERSION 4.0.52 - FIX CRITIQUE: D1 Config + History Date Refresh**  
 **Déploiement v4.0.51 :** https://bc97b1e7.ch09.pages.dev ⚡ **VERSION 4.0.51 - ÉQUIPE + 3 OBJECTIFS dans Barre Tableau (Toujours Visibles)**  
 **Déploiement v4.0.50 :** https://9b96521e.ch09.pages.dev ⚡ **VERSION 4.0.50 - TOGGLE BUTTON: Production Control Panel avec Animation CSS Grid**  
 **Déploiement v4.0.49k :** https://2de77a4e.ch09.pages.dev ⚡ **VERSION 4.0.49k - FIX: Cache Local Change Detection (FINAL PRODUCTION)**  
@@ -83,7 +83,17 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.51 DEPLOYED (Équipe + Objectifs dans Barre Tableau) :** https://page.gensparksite.com/project_backups/webapp_v4.0.51_deployed_cloudflare.tar.gz  
+**🆕 Version v4.0.52 DEPLOYED (D1 Fix + History Refresh Fix) :** https://page.gensparksite.com/project_backups/webapp_v4.0.52_deployed_d1_fix_history_refresh.tar.gz  
+**Taille :** ~78.2 MB  
+**Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
+**URL Production :** https://0a0cbf3a.ch09.pages.dev  
+**Corrections v4.0.52 :**
+- ✅ **Fix rafraîchissement tableau** lors sélection date historique
+- ✅ **Fix critique configuration D1** (ajout flag `--d1=aic-760-production`)
+- ✅ **Amélioration logs diagnostic D1** (traçabilité complète)
+- ✅ **Base de données D1 online** en local et production
+
+**Version v4.0.51 DEPLOYED (Équipe + Objectifs dans Barre Tableau) :** https://page.gensparksite.com/project_backups/webapp_v4.0.51_deployed_cloudflare.tar.gz  
 **Taille :** ~77.5 MB  
 **Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
 **URL Production :** https://bc97b1e7.ch09.pages.dev  
