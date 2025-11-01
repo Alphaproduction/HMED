@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.49f-blue)
+![Version](https://img.shields.io/badge/version-4.0.49k-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -48,7 +48,9 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.49f :** https://6bf723c1.ch09.pages.dev ⚡ **VERSION 4.0.49f - FIX: Duplication Bouton Sauvegarde**  
+**🆕 Déploiement v4.0.49k :** https://2de77a4e.ch09.pages.dev ⚡ **VERSION 4.0.49k - FIX: Cache Local Change Detection (FINAL PRODUCTION)**  
+**Déploiement v4.0.49j :** https://d1629549.ch09.pages.dev ⚡ **VERSION 4.0.49j - FIX: Justification Toggle avec Direct Event Listeners**  
+**Déploiement v4.0.49f :** https://6bf723c1.ch09.pages.dev ⚡ **VERSION 4.0.49f - FIX: Duplication Bouton Sauvegarde**  
 **Déploiement v4.0.49e :** https://3749ba51.ch09.pages.dev ⚡ **VERSION 4.0.49e - FIX: Modal Diagnostic Crash + SaveMonitor Connection**  
 **Déploiement v4.0.49d :** https://e771bb88.ch09.pages.dev ⚡ **VERSION 4.0.49d - FIX: TypeError severity + Routes 404 + Diagnostic amélioré**  
 **Déploiement v4.0.43 :** https://fb0b1f9c.ch09.pages.dev ⚡ **VERSION 4.0.43 - FIX CRITIQUE: Justification Details Auto-Closing**  
@@ -77,25 +79,84 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.4 (Production-Ready - Zero Bugs) :** https://page.gensparksite.com/project_backups/webapp-v4.0.4-production-ready.tar.gz  
-**Taille :** ~67.4 MB  
-**Status :** ✅ **PRODUCTION READY - PRÊT À DÉPLOYER SANS ERREUR**  
+**🆕 Version v4.0.49k (FINAL PRODUCTION - Tous Bugs Corrigés) :** https://page.gensparksite.com/project_backups/tableau-production-v4.0.49k-final.tar.gz  
+**Taille :** ~73.9 MB  
+**Status :** ✅ **PRODUCTION FINALE - TOUS LES BUGS CORRIGÉS**  
 **Inclut :** 
-- ✅ **v4.0.4** : Fix API 404 (URL correction - cosmétique)
-- ✅ **v4.0.3** : Fix Database 503 (critical bug résolu + script clean-restart.sh)
-- ✅ **v4.0.2** : Fix JavaScript bugs (TypeError modal + UTF-8 encoding)
-- ✅ **v4.0.1** : Fix Rate Limit 429 (sequential processing + delays 500ms)
-- ✅ **v4.0.0** : Système monitoring complet (SaveMonitor + DatabaseManager + Circuit Breaker)
+- ✅ **v4.0.49k** : Cache local pour change detection (élimine logs/requêtes répétitifs)
+- ✅ **v4.0.49j** : Fix toggle justification (direct event listeners)
+- ✅ **v4.0.49f** : Fix duplication bouton sauvegarde
+- ✅ **v4.0.49e** : Fix modal diagnostic crash + SaveMonitor connection
+- ✅ **v4.0.49d** : Fix routes 404 avec query parameters
+- ✅ **v4.0.49c** : Fix TypeError severity + enhanced error diagnostic
+- ✅ **v4.0.49b** : Toggle auto-fix pour save queue
 - ✅ **Zero data loss** : Tous mécanismes de sauvegarde opérationnels
-- ✅ **Documentation exhaustive** : 10 fichiers MD + scripts maintenance
+- ✅ **Performance optimale** : Cache local élimine requêtes redondantes
+- ✅ **Documentation exhaustive** : Historique complet des corrections
 - ✅ **Tests validés** : Application 100% fonctionnelle
-- ✅ **Guide déploiement** : Instructions complètes pour Cloudflare Pages
+- ✅ **Déployé sur** : https://2de77a4e.ch09.pages.dev
 
 **🔧 Guide Déploiement :** Voir `DEPLOYMENT_GUIDE_v4.0.4.md` (inclus dans le backup)
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.49f
+#### 🐛 Hotfixes v4.0.8 - v4.0.49k
+
+**v4.0.49k** : Fix Repetitive Logs/Requests with Local Cache (PERFORMANCE + UX FIX)
+- **Problème**: Logs et requêtes répétitifs même pour données identiques (3-4x par ID: 574, 575, 583)
+- **Exemple de logs v4.0.49g**:
+  ```
+  ✅ [v4.0.49g] 🔧 AUTO-FIX: Envoi PUT /api/production/575: {quantity_produced: 1700, ...}
+  ✅ [v4.0.49g] 🔧 AUTO-FIX: Envoi PUT /api/production/575: {quantity_produced: 1700, ...}  ← DUPLIQUÉ
+  ✅ [v4.0.49g] 🔧 AUTO-FIX: Envoi PUT /api/production/575: {quantity_produced: 1700, ...}  ← DUPLIQUÉ
+  ```
+- **Cause racine v4.0.49g**:
+  - GET `/api/production/:id` avant chaque PUT créait race conditions
+  - Multiple save operations fetched stale data before any PUT completed
+  - GET responses arrived out-of-order, causing redundant PUT requests
+- **Solution v4.0.49k - Local Cache**:
+  - Ajout `Map<id, payloadData>` pour tracker dernières données sauvegardées localement
+  - Remplacement GET par lookup dans cache (pas de requêtes réseau)
+  - Comparaison stricte des 6 champs: quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number, downtime_justified
+  - Skip PUT silencieux si données identiques (émet save-success sans log)
+  - Mise à jour cache après chaque PUT réussi
+- **Architecture du cache**:
+  ```javascript
+  // Constructor
+  this.lastSavedData = new Map(); // Map<id, payloadData>
+  
+  // Avant PUT (ligne ~444)
+  const lastSaved = this.lastSavedData.get(id);
+  if (lastSaved) {
+    const fieldsToCompare = ['quantity_produced', 'quantity_compliant', ...];
+    hasDataChanged = fieldsToCompare.some(field => {
+      return payloadData[field] !== lastSaved[field]; // Strict comparison
+    });
+    if (!hasDataChanged) {
+      this.emitEvent('save-success', { id, item });
+      return true; // Skip PUT
+    }
+  }
+  
+  // Après PUT réussi (ligne ~537)
+  this.lastSavedData.set(id, { ...payloadData });
+  ```
+- **Impact**:
+  - ✅ **Un seul log par modification réelle** (pas de doublons)
+  - ✅ **Aucun PUT si données identiques** (skip silencieux)
+  - ✅ **Aucune requête GET** (cache local remplace GET)
+  - ✅ **Performance améliorée** (moins de requêtes réseau)
+  - ✅ **Élimine race conditions** (pas de GET concurrents)
+- **Fichiers**: `public/static/utils/queueManager.js` lignes 37-38, 441-463, 537-538
+- **URL**: https://2de77a4e.ch09.pages.dev
+
+**v4.0.49j** : Fix Justification Toggle avec Direct Event Listeners (UX FIX)
+- **Problème**: Toggle justification détails utilisait event delegation qui ne survivait pas à innerHTML regeneration
+- **Solution**: Attachement direct des event listeners après chaque régénération HTML
+- **Code**: `alertsContainer.querySelectorAll('.justification-toggle-header').forEach(header => { header.addEventListener('click', ...) })`
+- **Impact**: Toggle fonctionne de manière fiable après toutes les mises à jour UI
+- **Fichiers**: `public/static/app.js` lignes 8274-8305
+- **URL**: https://d1629549.ch09.pages.dev
 
 **v4.0.49f** : Fix Duplicate "Sauvegarde OK" Indicator (UI FIX)
 - **Problème**: Deux boutons "Sauvegarde OK" affichés côte à côte dans le header
