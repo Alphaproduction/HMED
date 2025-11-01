@@ -1743,11 +1743,11 @@ class ProductionDashboard {
       }
       toggleControlPanelBtn.dataset.listenerAttached = 'true';
       
-      // Restaurer l'état depuis localStorage
-      const isPanelVisible = localStorage.getItem('controlPanelVisible') !== 'false';
+      // Restaurer l'état depuis localStorage (par défaut: fermé)
+      const isPanelVisible = localStorage.getItem('controlPanelVisible') === 'true';
       
       if (!isPanelVisible) {
-        // État initial masqué : contenu replié
+        // État initial masqué : contenu replié (défaut)
         controlPanelContent.style.gridTemplateRows = '0fr';
         toggleIcon.classList.remove('fa-chevron-up');
         toggleIcon.classList.add('fa-chevron-down');

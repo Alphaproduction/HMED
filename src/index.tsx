@@ -195,14 +195,14 @@ app.get('/', (c) => {
                   
                   {/* BOUTON TOGGLE SLIDE */}
                   <button id="toggleControlPanelBtn" class="bg-white/20 hover:bg-white/30 text-white w-10 h-10 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center group">
-                    <i id="toggleControlPanelIcon" class="fas fa-chevron-up text-lg group-hover:scale-110 transition-transform pointer-events-none"></i>
+                    <i id="toggleControlPanelIcon" class="fas fa-chevron-down text-lg group-hover:scale-110 transition-transform pointer-events-none"></i>
                   </button>
                 </div>
               </div>
             </div>
 
             {/* CONTENU MASQUABLE DU PANNEAU */}
-            <div id="controlPanelContent" class="grid transition-all duration-500 ease-in-out" style="grid-template-rows: 1fr;">
+            <div id="controlPanelContent" class="grid transition-all duration-500 ease-in-out" style="grid-template-rows: 0fr;">
               <div class="overflow-hidden">
             
             {/* SECTION 1: PARAMETRES ET FILTRES */}
