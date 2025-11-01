@@ -270,10 +270,12 @@ class DateNavigationManager {
       
       await this.loadDataForSmartFeatures();
       
-      // Si le modal est ouvert, rafraîchir aussi la liste
+      // 🔧 v4.0.33: Si modal ouvert, RE-RENDER seulement (pas refetch API)
+      // Car loadDataForSmartFeatures() a déjà mis à jour daysDataCache
       if (this.historyDaysModal && !this.historyDaysModal.classList.contains('hidden')) {
-        console.log('🔄 [DateNavigation] Modal ouvert, rafraîchissement liste...');
-        await this.loadHistoryDays();
+        console.log('🔄 [DateNavigation] Modal ouvert, re-render liste (pas refetch)...');
+        // Utiliser les données déjà en cache au lieu de refetch
+        this.renderHistoryDays();
       }
     };
     
