@@ -1705,7 +1705,7 @@ class ProductionDashboard {
         const tableDateFilter = document.getElementById('tableDateFilter');
         if (tableDateFilter) {
           tableDateFilter.value = this.currentDate;
-          console.log(`📅 [productionDate change] Synchronisation tableDateFilter: ${this.currentDate}`);
+          logger.debug('[productionDate change] Synchronisation tableDateFilter:', this.currentDate);
         }
         
         this.loadProductionData();
@@ -2083,16 +2083,11 @@ class ProductionDashboard {
     const selectedDate = new Date(this.currentDate);
     const isFriday = selectedDate.getDay() === 5; // 5 = vendredi
     
-    // 🚨 v4.0.38c: LOGS ULTRA-VISIBLES pour debug
-    console.log('🔍🔍🔍 [createDefaultHourlyData] ========================================');
-    console.log('🔍 currentDate:', this.currentDate);
-    console.log('🔍 selectedDate:', selectedDate.toString());
-    console.log('🔍 getDay():', selectedDate.getDay());
-    console.log('🔍 isFriday:', isFriday);
-    console.log('🔍🔍🔍 ========================================');
+    // 🔍 v4.0.39: Logs debug avec logger (silencieux en production)
+    logger.debug('[createDefaultHourlyData] Date:', this.currentDate, 'isFriday:', isFriday);
     
     if (isFriday) {
-      console.log('🎉🎉🎉 [createDefaultHourlyData] ✅✅✅ VENDREDI DÉTECTÉ - Horaires spéciaux ✅✅✅');
+      logger.debug('[createDefaultHourlyData] Vendredi détecté - Horaires spéciaux');
       
       // 🕐 HORAIRES VENDREDI - Équipe 1: 05:00 - 11:45
       for (let h = 5; h <= 10; h++) {
@@ -2116,7 +2111,7 @@ class ProductionDashboard {
       hours.push({ hour: '18h-18h30', team: 2 });
       
     } else {
-      console.log('📅📅📅 [createDefaultHourlyData] ❌ PAS VENDREDI - Jour normal - Horaires standards');
+      logger.debug('[createDefaultHourlyData] Jour normal - Horaires standards');
       
       // 🔥 HORAIRES NORMAUX (Lun-Jeu)
       // HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
@@ -2388,18 +2383,18 @@ class ProductionDashboard {
     const isFriday = selectedDate.getDay() === 5;
     const expectedHourCount = isFriday ? 15 : 16; // Vendredi=15, Normal=16
     
-    console.log('🔍🔍🔍 [displayProductionData] ========================================');
-    console.log('🔍 currentDate:', this.currentDate);
-    console.log('🔍 isFriday:', isFriday);
-    console.log('🔍 expectedHourCount:', expectedHourCount);
-    console.log('🔍 existingRows.length:', existingRows.length);
-    console.log('🔍🔍🔍 ========================================');
+    logger.debug('[displayProductionData]', {
+      currentDate: this.currentDate,
+      isFriday,
+      expectedHourCount,
+      existingRows: existingRows.length
+    });
     
     // 🔥 v4.0.38d: Si nombre de lignes ne correspond pas, FORCER reconstruction
     let hourCountMismatch = false;
     if (existingRows.length > 0 && existingRows.length !== expectedHourCount) {
       hourCountMismatch = true;
-      console.log(`🔄 [displayProductionData] ⚠️ DÉSACCORD heures: ${existingRows.length} lignes existantes VS ${expectedHourCount} attendues → RECONSTRUCTION`);
+      logger.info(`[displayProductionData] Reconstruction forcée: ${existingRows.length} lignes → ${expectedHourCount} attendues`);
     }
     
     // 🔧 v3.0.5: Vérifier si les équipes correspondent avant mise à jour ciblée
@@ -2544,16 +2539,11 @@ class ProductionDashboard {
     const selectedDate = new Date(this.currentDate);
     const isFriday = selectedDate.getDay() === 5; // 5 = vendredi
     
-    // 🚨 v4.0.38c: LOGS ULTRA-VISIBLES pour debug
-    console.log('🔍🔍🔍 [generateAllHours] ========================================');
-    console.log('🔍 currentDate:', this.currentDate);
-    console.log('🔍 selectedDate:', selectedDate.toString());
-    console.log('🔍 getDay():', selectedDate.getDay());
-    console.log('🔍 isFriday:', isFriday);
-    console.log('🔍🔍🔍 ========================================');
+    // 🔍 v4.0.39: Logs debug avec logger (silencieux en production)
+    logger.debug('[generateAllHours] Date:', this.currentDate, 'isFriday:', isFriday);
     
     if (isFriday) {
-      console.log('🎉🎉🎉 [generateAllHours] ✅✅✅ VENDREDI DÉTECTÉ - Horaires spéciaux ✅✅✅');
+      logger.debug('[generateAllHours] Vendredi détecté - Génération 15 heures');
       
       // 🕐 HORAIRES VENDREDI
       if (this.currentTeam === 'all' || this.currentTeam === '1') {
@@ -2587,7 +2577,7 @@ class ProductionDashboard {
         hours.push({ hour: '18h-18h30', team: 2 });
       }
     } else {
-      console.log('📅📅📅 [generateAllHours] ❌ PAS VENDREDI - Jour normal (Lun-Jeu) - Horaires standards');
+      logger.debug('[generateAllHours] Jour normal - Génération 16 heures');
       
       // 🕐 HORAIRES NORMAUX (Lun-Jeu)
       // ✅ v1.5.2: Équipe 1 commence à 06h (05h-06h = heure supplémentaire)
@@ -13439,7 +13429,7 @@ function toggleTableVisibility() {
       // Utiliser la date du dashboard pour synchronisation
       const currentDashboardDate = window.dashboard?.currentDate || new Date().toISOString().split('T')[0];
       dateFilter.value = currentDashboardDate;
-      console.log(`📅 [toggleTableVisibility] tableDateFilter initialisé avec: ${currentDashboardDate}`);
+      logger.debug('[toggleTableVisibility] tableDateFilter initialisé:', currentDashboardDate);
     }
     
     // Charger les données du tableau
@@ -13483,21 +13473,19 @@ function loadMainTableData() {
   const dateFilter = document.getElementById('tableDateFilter');
   if (dateFilter && dateFilter.value) {
     const selectedDate = dateFilter.value;
-    console.log(`📅 [loadMainTableData] Date sélectionnée: ${selectedDate}`);
-    
-    // Mettre à jour la date du dashboard pour que generateAllHours() utilise la bonne date
     window.dashboard.currentDate = selectedDate;
   }
   
-  // 🚨 v4.0.38c: LOG ULTRA-VISIBLE
+  // 🔍 v4.0.39: Logs debug avec logger
   const apiDate = window.dashboard.currentDate || new Date().toISOString().split('T')[0];
-  console.log('🔍🔍🔍 [loadMainTableData] ========================================');
-  console.log('🔍 tableDateFilter.value:', dateFilter?.value);
-  console.log('🔍 dashboard.currentDate:', window.dashboard.currentDate);
-  console.log('🔍 apiDate (requête API):', apiDate);
   const testDate = new Date(apiDate);
-  console.log('🔍 Jour de la semaine:', testDate.getDay(), ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][testDate.getDay()]);
-  console.log('🔍🔍🔍 ========================================');
+  const dayName = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][testDate.getDay()];
+  logger.debug('[loadMainTableData]', {
+    tableDateFilter: dateFilter?.value,
+    currentDate: window.dashboard.currentDate,
+    apiDate,
+    dayOfWeek: dayName
+  });
   
   // 🟡 v2.6.36.2: Indiquer état chargement
   updateTableSyncStatus('loading');
@@ -13543,7 +13531,7 @@ function renderMainTableData(data) {
   // 🔥 v4.0.38: CORRECTION - utiliser displayProductionData (pas renderProductionData)
   // Cette fonction appelle generateAllHours() qui détecte automatiquement les vendredis
   if (window.dashboard && window.dashboard.displayProductionData) {
-    console.log('📊 [renderMainTableData] Rendu du tableau avec', data.length, 'lignes');
+    logger.debug('[renderMainTableData] Rendu tableau:', data.length, 'lignes');
     window.dashboard.displayProductionData(data);
   }
 }
