@@ -79,10 +79,15 @@ class DateNavigationManager {
         console.log('📊 [DateNavigation] Sauvegarde détectée → Tentative rafraîchissement historique');
         this.debouncedLoadHistoryDays();
       });
+      
+      window.queueManager.on('ensure-success', () => {
+        console.log('📊 [DateNavigation] Ensure détecté → Tentative rafraîchissement historique');
+        this.debouncedLoadHistoryDays();
+      });
     }
     
-    // 🔥 v4.0.28: ÉCOUTER les événements de sauvegarde pour mise à jour temps réel
-    this.setupSaveEventListeners();
+    // 🔥 v4.0.61: DÉSACTIVÉ - Remplacé par listener debounced ci-dessus
+    // this.setupSaveEventListeners();
     
     console.log('✅ [SMART DateNavigationManager] Prêt avec fonctionnalités intelligentes');
   }
