@@ -50,7 +50,8 @@ class DateNavigationManager {
     // 🚨 ÉTAPE 2: Événements du modal d'historique
     this.historyDaysBtn?.addEventListener('click', () => this.openHistoryModal());
     this.closeHistoryDaysModal?.addEventListener('click', () => this.closeHistoryModal());
-    this.refreshHistoryDays?.addEventListener('click', () => this.loadHistoryDays());
+    // 🔧 v4.0.61.2: Utiliser debounced pour éviter spam du bouton refresh
+    this.refreshHistoryDays?.addEventListener('click', () => this.debouncedLoadHistoryDays());
     
     // 🆕 v2.7.4: Les événements du modal seront attachés dynamiquement dans openHistoryModal()
     // Car les éléments n'existent pas encore au chargement de la page
@@ -1092,7 +1093,8 @@ class DateNavigationManager {
 
     // Éléments de navigation de date supprimés en v2.7.10
     
-    await this.loadHistoryDays();
+    // 🔧 v4.0.61.2: Utiliser debounced même pour ouverture modal (évite spam open/close)
+    this.debouncedLoadHistoryDays();
     console.log('📖 [DateNavigationManager] Modal historique ouvert');
   }
   
