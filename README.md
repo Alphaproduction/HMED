@@ -716,6 +716,28 @@ this.productionDateInput.dispatchEvent(event); // ✅ Déclenche loadProductionD
 4. Vérifier les logs console pour confirmer l'appel à `loadProductionData()`
 5. Changer d'équipe et vérifier que les données se rechargent correctement
 
+**🔧 FIX ADDITIONNEL - Configuration Base D1 Locale**
+
+**PROBLÈME RÉSOLU** :
+- ❌ Erreur `no such table: production_data: SQLITE_ERROR` dans les logs
+- ❌ Base D1 locale n'était pas accessible par `wrangler pages dev`
+- ❌ Flag `--d1=aic-760-production` manquant dans `ecosystem.config.cjs`
+
+**SOLUTION** :
+```javascript
+// ecosystem.config.cjs - AVANT
+args: 'wrangler pages dev dist --local --ip 0.0.0.0 --port 3000'
+
+// ecosystem.config.cjs - APRÈS
+args: 'wrangler pages dev dist --d1=aic-760-production --local --ip 0.0.0.0 --port 3000'
+```
+
+**RÉSULTAT** :
+- ✅ API `/api/health` retourne `"database":"online"`
+- ✅ API `/api/production/{date}` charge les données correctement
+- ✅ Plus d'erreurs SQLITE dans les logs PM2
+- ✅ Base D1 locale correctement montée avec les bindings
+
 ---
 
 #### 🚨 v3.3.13 - SYSTÈME DE MONITORING INTELLIGENT DES SAUVEGARDES 🔍⚡ (31 Octobre 2025)
