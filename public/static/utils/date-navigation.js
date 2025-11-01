@@ -1043,16 +1043,14 @@ class DateNavigationManager {
     this.currentMonth = new Date(date);
     
     // Déclencher l'événement change pour recharger les données
+    // L'événement change sur productionDateInput appelle automatiquement loadProductionData()
     const event = new Event('change', { bubbles: true });
     this.productionDateInput.dispatchEvent(event);
     
-    // Déclencher aussi le clic sur "Mettre à jour les données"
+    // 🔄 v4.0.52: Mise à jour des éléments UI après déclenchement de l'événement change
+    // L'événement change déclenche déjà loadProductionData() qui met à jour tout le tableau
+    // Pas besoin de cliquer sur updateDataBtn qui ne fait qu'un manualSync() des KPIs
     setTimeout(() => {
-      const updateBtn = document.getElementById('updateDataBtn');
-      if (updateBtn) {
-        updateBtn.click();
-      }
-      
       // Mettre à jour l'indicateur de qualité
       this.updateDateQualityIndicator();
       
@@ -1270,10 +1268,11 @@ class DateNavigationManager {
    * 📅 Sélectionner un jour et fermer le modal
    */
   selectDate(dateString) {
+    console.log('📅 [selectDate] DÉBUT - Date cliquée:', dateString);
     const date = new Date(dateString);
     this.setDate(date);
     this.closeHistoryModal();
-    console.log('📅 [DateNavigationManager] Date sélectionnée:', dateString);
+    console.log('📅 [selectDate] FIN - Modal fermé, événement change déclenché');
   }
   
   /**

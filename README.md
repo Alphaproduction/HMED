@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.50-blue)
+![Version](https://img.shields.io/badge/version-4.0.52-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.51 :** https://bc97b1e7.ch09.pages.dev ⚡ **VERSION 4.0.51 - ÉQUIPE + 3 OBJECTIFS dans Barre Tableau (Toujours Visibles)**  
+**🆕 Déploiement v4.0.52 :** En cours de test local ⚡ **VERSION 4.0.52 - FIX: History Date Selection Refresh Table**  
+**Déploiement v4.0.51 :** https://bc97b1e7.ch09.pages.dev ⚡ **VERSION 4.0.51 - ÉQUIPE + 3 OBJECTIFS dans Barre Tableau (Toujours Visibles)**  
 **Déploiement v4.0.50 :** https://9b96521e.ch09.pages.dev ⚡ **VERSION 4.0.50 - TOGGLE BUTTON: Production Control Panel avec Animation CSS Grid**  
 **Déploiement v4.0.49k :** https://2de77a4e.ch09.pages.dev ⚡ **VERSION 4.0.49k - FIX: Cache Local Change Detection (FINAL PRODUCTION)**  
 **Déploiement v4.0.49j :** https://d1629549.ch09.pages.dev ⚡ **VERSION 4.0.49j - FIX: Justification Toggle avec Direct Event Listeners**  
@@ -658,9 +659,66 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Taille :** ~35 MB  
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
-### ✅ DERNIÈRES CORRECTIONS (31 Octobre 2025)
+### ✅ DERNIÈRES CORRECTIONS
 
-#### 🚨 v3.3.13 - SYSTÈME DE MONITORING INTELLIGENT DES SAUVEGARDES 🔍⚡
+#### 🔧 v4.0.52 - FIX: RAFRAÎCHISSEMENT TABLEAU LORS SÉLECTION DATE HISTORIQUE (1 Novembre 2025)
+
+**DEMANDE UTILISATEUR** : "LES MISE A JOUR DE L HISTORIQUE DOIT REMETTRE TOUT LE TABLEAU DE PRODUCTION A JOUR SI IL YA UNE MODIFICATION DE DONNEES"
+
+**PROBLÈME IDENTIFIÉ** :
+- ❌ Cliquer sur une date historique dans le modal "Centre Historique & Navigation" ne rafraîchissait pas complètement le tableau de production
+- ❌ La fonction `selectDate()` tentait de cliquer sur le bouton `updateDataBtn` qui ne fait qu'un `manualSync()` des KPIs
+- ❌ Le bouton `updateDataBtn` ne recharge PAS les données depuis l'API
+- ❌ Logique redondante et confuse avec double déclenchement (événement `change` + clic bouton)
+
+**SOLUTION v4.0.52** : Simplification et correction du flux de rafraîchissement
+```javascript
+// AVANT (date-navigation.js - setDate())
+setTimeout(() => {
+  const updateBtn = document.getElementById('updateDataBtn');
+  if (updateBtn) {
+    updateBtn.click(); // ❌ Ne recharge PAS les données
+  }
+  // ...
+}, 100);
+
+// APRÈS (date-navigation.js - setDate())
+// L'événement change sur productionDateInput appelle automatiquement loadProductionData()
+const event = new Event('change', { bubbles: true });
+this.productionDateInput.dispatchEvent(event); // ✅ Déclenche loadProductionData()
+
+// Plus de clic sur updateDataBtn qui ne fait qu'un manualSync() des KPIs
+```
+
+**FLUX DE RAFRAÎCHISSEMENT CORRIGÉ** :
+1. ✅ Utilisateur clique sur une date historique → `selectDate(dateString)` appelé
+2. ✅ `selectDate()` appelle `setDate(date)` qui met à jour `productionDateInput.value`
+3. ✅ `setDate()` déclenche l'événement `change` sur `productionDateInput`
+4. ✅ L'événement `change` appelle `this.loadProductionData()` (ligne 1807 app.js)
+5. ✅ `loadProductionData()` charge les données depuis `/api/production/${date}?team=${team}`
+6. ✅ `displayProductionData()` met à jour complètement le tableau avec les nouvelles données
+7. ✅ Tous les composants (KPIs, graphiques, alertes) sont automatiquement mis à jour
+
+**AMÉLIORATIONS** :
+- ✅ Suppression de la logique redondante du clic sur `updateDataBtn`
+- ✅ Flux de rafraîchissement simplifié et fiable
+- ✅ Logs de débogage ajoutés pour traçabilité :
+  ```javascript
+  console.log(`🔄 [loadProductionData] Chargement pour date=${this.currentDate}, équipe=${this.currentTeam}`);
+  console.log('📅 [selectDate] Date cliquée:', dateString);
+  ```
+- ✅ Commentaires explicatifs dans le code pour maintenance future
+
+**TESTS À EFFECTUER** :
+1. Ouvrir le modal "Centre Historique & Navigation"
+2. Cliquer sur une date historique différente
+3. Vérifier que le tableau se rafraîchit complètement avec les données de cette date
+4. Vérifier les logs console pour confirmer l'appel à `loadProductionData()`
+5. Changer d'équipe et vérifier que les données se rechargent correctement
+
+---
+
+#### 🚨 v3.3.13 - SYSTÈME DE MONITORING INTELLIGENT DES SAUVEGARDES 🔍⚡ (31 Octobre 2025)
 
 **DEMANDE UTILISATEUR** : "IL EST INAXEPTABLE DE PERDRE LES DONNEES - Construire un système d'alerte qui détecte le fonctionnement et non-fonctionnement du système de sauvegarde avec un indicateur rouge/vert cliquable à côté de 'En ligne' pour afficher la cause exacte en cas d'erreur"
 

@@ -2422,6 +2422,7 @@ class ProductionDashboard {
   
   async loadProductionData() {
     try {
+      console.log(`🔄 [loadProductionData] Chargement pour date=${this.currentDate}, équipe=${this.currentTeam}`);
       logger.info('🔄 Chargement des données de production...');
       // 🚨 v2.3.11: Utiliser d1Session.fetch() pour cohérence forte (read-after-write garanti)
       const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
