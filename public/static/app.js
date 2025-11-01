@@ -2531,6 +2531,27 @@ class ProductionDashboard {
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
     
+    // 🔧 v4.0.52: NORMALISER les heures au format HHh-HHh
+    // Corriger les anciennes données avec format HH:MM vers HHh-HHh
+    data = data.map(row => {
+      if (row.hour && row.hour.includes(':') && !row.hour.includes('h-')) {
+        const hourMap = {
+          '05:00': '05h-06h', '06:00': '06h-07h', '07:00': '07h-08h',
+          '08:00': '08h-09h', '09:00': '09h-10h', '10:00': '10h-11h',
+          '11:00': '11h-12h', '12:00': '12h-13h', '13:00': '13h-14h',
+          '14:00': '14h-15h', '15:00': '15h-16h', '16:00': '16h-17h',
+          '17:00': '17h-18h', '18:00': '18h-19h', '19:00': '19h-20h',
+          '20:00': '20h-21h', '21:00': '21h-22h'
+        };
+        const newHour = hourMap[row.hour];
+        if (newHour) {
+          console.log(`[displayProductionData] 🔧 Normalisation heure: ${row.hour} → ${newHour}`);
+          row.hour = newHour;
+        }
+      }
+      return row;
+    });
+    
     // 🚀 OPTIMISATION v2.7.14: Mise à jour ciblée au lieu de recréation complète
     const existingRows = tbody.querySelectorAll('tr[data-hour][data-team]');
     
