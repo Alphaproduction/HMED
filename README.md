@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.49k :** https://2de77a4e.ch09.pages.dev ⚡ **VERSION 4.0.49k - FIX: Cache Local Change Detection (FINAL PRODUCTION)**  
+**🆕 Déploiement v4.0.50 :** https://9b96521e.ch09.pages.dev ⚡ **VERSION 4.0.50 - TOGGLE BUTTON: Production Control Panel avec Animation CSS Grid**  
+**Déploiement v4.0.49k :** https://2de77a4e.ch09.pages.dev ⚡ **VERSION 4.0.49k - FIX: Cache Local Change Detection (FINAL PRODUCTION)**  
 **Déploiement v4.0.49j :** https://d1629549.ch09.pages.dev ⚡ **VERSION 4.0.49j - FIX: Justification Toggle avec Direct Event Listeners**  
 **Déploiement v4.0.49f :** https://6bf723c1.ch09.pages.dev ⚡ **VERSION 4.0.49f - FIX: Duplication Bouton Sauvegarde**  
 **Déploiement v4.0.49e :** https://3749ba51.ch09.pages.dev ⚡ **VERSION 4.0.49e - FIX: Modal Diagnostic Crash + SaveMonitor Connection**  
