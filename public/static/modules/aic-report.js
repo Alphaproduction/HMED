@@ -1651,6 +1651,107 @@ Ce rapport a été généré automatiquement.
     attachSecurityInputListeners();
     attachReworkInputListeners();
     
+    // 🔥 v4.0.45: RESTAURER les champs de reprise existants après régénération HTML
+    if (window.reworkDetailedData && window.reworkDetailedData.size > 0) {
+      console.log(`🔄 [v4.0.45] Restauration de ${window.reworkDetailedData.size} champs de reprise...`);
+      
+      const container = document.getElementById('reworkFieldsContainer');
+      if (container) {
+        // Parcourir tous les champs sauvegardés et les recréer
+        window.reworkDetailedData.forEach((reworkData, fieldId) => {
+          // Générer le HTML du champ avec les valeurs pré-remplies
+          const fieldHTML = `
+            <div id="${fieldId}" style="background: #fffbeb; padding: 16px; border-radius: 8px; border: 2px solid #fcd34d; margin-bottom: 12px; position: relative;">
+              <button onclick="removeReworkField('${fieldId}')" 
+                      style="position: absolute; top: 8px; right: 8px; background: #d97706; color: white; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; font-size: 16px; font-weight: bold; line-height: 1; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.2s;"
+                      onmouseover="this.style.background='#92400e'"
+                      onmouseout="this.style.background='#d97706'"
+                      title="Supprimer cette reprise">
+                ×
+              </button>
+              
+              <div style="display: grid; grid-template-columns: 140px 90px repeat(3, 90px) 1fr; gap: 10px; align-items: center;">
+                <div>
+                  <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Heure</label>
+                  <input type="text" 
+                         class="rework-detail-input" 
+                         data-field-id="${fieldId}"
+                         data-field="hour"
+                         value="${reworkData.hour || ''}"
+                         placeholder="Ex: 08h-09h"
+                         style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; font-size: 13px; color: #374151;" />
+                </div>
+                
+                <div>
+                  <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Équipe</label>
+                  <select class="rework-detail-input" 
+                          data-field-id="${fieldId}"
+                          data-field="team"
+                          style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; font-size: 13px; color: #374151; cursor: pointer;">
+                    <option value="1" ${reworkData.team == 1 ? 'selected' : ''}>Éq. 1</option>
+                    <option value="2" ${reworkData.team == 2 ? 'selected' : ''}>Éq. 2</option>
+                  </select>
+                </div>
+                
+                <div>
+                  <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Qté à Reprendre</label>
+                  <input type="number" 
+                         class="rework-detail-input" 
+                         data-field-id="${fieldId}"
+                         data-field="quantity"
+                         value="${reworkData.quantity || 0}"
+                         placeholder="0"
+                         min="0"
+                         style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #d97706;" />
+                </div>
+                
+                <div>
+                  <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Reconditionné</label>
+                  <input type="number" 
+                         class="rework-detail-input" 
+                         data-field-id="${fieldId}"
+                         data-field="reconditioned"
+                         value="${reworkData.reconditioned || 0}"
+                         placeholder="0"
+                         min="0"
+                         style="width: 100%; padding: 8px; border: 2px solid #10b981; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #059669;" />
+                </div>
+                
+                <div>
+                  <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Non Conforme</label>
+                  <input type="number" 
+                         class="rework-detail-input" 
+                         data-field-id="${fieldId}"
+                         data-field="nonCompliant"
+                         value="${reworkData.nonCompliant || 0}"
+                         placeholder="0"
+                         min="0"
+                         style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #b91c1c;" />
+                </div>
+                
+                <div>
+                  <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Défaut</label>
+                  <input type="text" 
+                         class="rework-detail-input" 
+                         data-field-id="${fieldId}"
+                         data-field="defect"
+                         value="${reworkData.defect || ''}"
+                         placeholder="Ex: Étiquette mal collée..."
+                         style="width: 100%; padding: 8px; border: 2px solid #6b7280; border-radius: 6px; background: white; font-size: 12px; color: #374151;" />
+                </div>
+              </div>
+            </div>
+          `;
+          
+          container.insertAdjacentHTML('beforeend', fieldHTML);
+        });
+        
+        // Réattacher les listeners pour les champs restaurés
+        attachReworkInputListeners();
+        console.log(`✅ [v4.0.45] ${window.reworkDetailedData.size} champs de reprise restaurés avec succès`);
+      }
+    }
+    
     // Configurer event listeners boutons
     if (typeof this.setupReportModalListeners === 'function') {
       this.setupReportModalListeners();
