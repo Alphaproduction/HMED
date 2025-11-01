@@ -165,9 +165,17 @@ app.get('/', (c) => {
 
         <main>
           <div id="app" class="container mx-auto px-6 py-8 space-y-8">
+          {/* BOUTON TOGGLE PANNEAU */}
+          <div class="flex justify-center mb-4">
+            <button id="toggleControlPanelBtn" class="bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center gap-3 font-medium group">
+              <i id="toggleControlPanelIcon" class="fas fa-eye-slash text-lg group-hover:scale-110 transition-transform"></i>
+              <span id="toggleControlPanelText">Masquer Panneau de Contrôle</span>
+            </button>
+          </div>
+
           {/* PANNEAU DE CONTRÔLE MODERNE */}
           {/* PANNEAU DE CONTRÔLE PROFESSIONNEL RÉORGANISÉ */}
-          <div class="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
+          <div id="controlPanel" class="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden transition-all duration-500">
             
             {/* EN-TÊTE DU PANNEAU */}
             <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-6 py-4">

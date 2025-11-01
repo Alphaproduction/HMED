@@ -1722,6 +1722,45 @@ class ProductionDashboard {
     const resetColonnesBtn = document.getElementById('resetColonnesBtn');
     const largeursBtn = document.getElementById('largeursBtn');
     
+    // 🎨 NOUVEAU: Toggle Panneau de Contrôle
+    const toggleControlPanelBtn = document.getElementById('toggleControlPanelBtn');
+    const controlPanel = document.getElementById('controlPanel');
+    const toggleIcon = document.getElementById('toggleControlPanelIcon');
+    const toggleText = document.getElementById('toggleControlPanelText');
+    
+    if (toggleControlPanelBtn && controlPanel) {
+      // Restaurer l'état depuis localStorage
+      const isPanelVisible = localStorage.getItem('controlPanelVisible') !== 'false';
+      if (!isPanelVisible) {
+        controlPanel.style.display = 'none';
+        toggleIcon.classList.remove('fa-eye-slash');
+        toggleIcon.classList.add('fa-eye');
+        toggleText.textContent = 'Afficher Panneau de Contrôle';
+      }
+      
+      toggleControlPanelBtn.addEventListener('click', () => {
+        const isCurrentlyVisible = controlPanel.style.display !== 'none';
+        
+        if (isCurrentlyVisible) {
+          // Masquer le panneau
+          controlPanel.style.display = 'none';
+          toggleIcon.classList.remove('fa-eye-slash');
+          toggleIcon.classList.add('fa-eye');
+          toggleText.textContent = 'Afficher Panneau de Contrôle';
+          localStorage.setItem('controlPanelVisible', 'false');
+          logger.info('👁️ Panneau de Contrôle masqué');
+        } else {
+          // Afficher le panneau
+          controlPanel.style.display = 'block';
+          toggleIcon.classList.remove('fa-eye');
+          toggleIcon.classList.add('fa-eye-slash');
+          toggleText.textContent = 'Masquer Panneau de Contrôle';
+          localStorage.setItem('controlPanelVisible', 'true');
+          logger.info('👁️ Panneau de Contrôle affiché');
+        }
+      });
+    }
+    
     if (dateInput) {
       dateInput.value = this.currentDate;
       logger.info(`✅ [v4.0.47] Champ date initialisé automatiquement: ${this.currentDate}`);
