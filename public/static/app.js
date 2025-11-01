@@ -2083,8 +2083,16 @@ class ProductionDashboard {
     const selectedDate = new Date(this.currentDate);
     const isFriday = selectedDate.getDay() === 5; // 5 = vendredi
     
+    // 🚨 v4.0.38c: LOGS ULTRA-VISIBLES pour debug
+    console.log('🔍🔍🔍 [createDefaultHourlyData] ========================================');
+    console.log('🔍 currentDate:', this.currentDate);
+    console.log('🔍 selectedDate:', selectedDate.toString());
+    console.log('🔍 getDay():', selectedDate.getDay());
+    console.log('🔍 isFriday:', isFriday);
+    console.log('🔍🔍🔍 ========================================');
+    
     if (isFriday) {
-      console.log('📅 [createDefaultHourlyData] VENDREDI détecté - Horaires spéciaux');
+      console.log('🎉🎉🎉 [createDefaultHourlyData] ✅✅✅ VENDREDI DÉTECTÉ - Horaires spéciaux ✅✅✅');
       
       // 🕐 HORAIRES VENDREDI - Équipe 1: 05:00 - 11:45
       for (let h = 5; h <= 10; h++) {
@@ -2108,7 +2116,7 @@ class ProductionDashboard {
       hours.push({ hour: '18h-18h30', team: 2 });
       
     } else {
-      console.log('📅 [createDefaultHourlyData] Jour normal - Horaires standards');
+      console.log('📅📅📅 [createDefaultHourlyData] ❌ PAS VENDREDI - Jour normal - Horaires standards');
       
       // 🔥 HORAIRES NORMAUX (Lun-Jeu)
       // HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
@@ -2516,8 +2524,16 @@ class ProductionDashboard {
     const selectedDate = new Date(this.currentDate);
     const isFriday = selectedDate.getDay() === 5; // 5 = vendredi
     
+    // 🚨 v4.0.38c: LOGS ULTRA-VISIBLES pour debug
+    console.log('🔍🔍🔍 [generateAllHours] ========================================');
+    console.log('🔍 currentDate:', this.currentDate);
+    console.log('🔍 selectedDate:', selectedDate.toString());
+    console.log('🔍 getDay():', selectedDate.getDay());
+    console.log('🔍 isFriday:', isFriday);
+    console.log('🔍🔍🔍 ========================================');
+    
     if (isFriday) {
-      console.log('📅 [generateAllHours] VENDREDI détecté - Horaires spéciaux');
+      console.log('🎉🎉🎉 [generateAllHours] ✅✅✅ VENDREDI DÉTECTÉ - Horaires spéciaux ✅✅✅');
       
       // 🕐 HORAIRES VENDREDI
       if (this.currentTeam === 'all' || this.currentTeam === '1') {
@@ -2551,7 +2567,7 @@ class ProductionDashboard {
         hours.push({ hour: '18h-18h30', team: 2 });
       }
     } else {
-      console.log('📅 [generateAllHours] Jour normal (Lun-Jeu) - Horaires standards');
+      console.log('📅📅📅 [generateAllHours] ❌ PAS VENDREDI - Jour normal (Lun-Jeu) - Horaires standards');
       
       // 🕐 HORAIRES NORMAUX (Lun-Jeu)
       // ✅ v1.5.2: Équipe 1 commence à 06h (05h-06h = heure supplémentaire)
@@ -13453,11 +13469,20 @@ function loadMainTableData() {
     window.dashboard.currentDate = selectedDate;
   }
   
+  // 🚨 v4.0.38c: LOG ULTRA-VISIBLE
+  const apiDate = window.dashboard.currentDate || new Date().toISOString().split('T')[0];
+  console.log('🔍🔍🔍 [loadMainTableData] ========================================');
+  console.log('🔍 tableDateFilter.value:', dateFilter?.value);
+  console.log('🔍 dashboard.currentDate:', window.dashboard.currentDate);
+  console.log('🔍 apiDate (requête API):', apiDate);
+  const testDate = new Date(apiDate);
+  console.log('🔍 Jour de la semaine:', testDate.getDay(), ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][testDate.getDay()]);
+  console.log('🔍🔍🔍 ========================================');
+  
   // 🟡 v2.6.36.2: Indiquer état chargement
   updateTableSyncStatus('loading');
   
   // 🔥 v4.0.38: Utiliser la date du dashboard pour la requête API
-  const apiDate = window.dashboard.currentDate || new Date().toISOString().split('T')[0];
   fetch(`/api/production/data?date=${apiDate}`)
     .then(response => {
       // ⚠️ Vérifier erreur 503 avant de continuer
