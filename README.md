@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.61.2-blue)
+![Version](https://img.shields.io/badge/version-4.0.62-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.61.2 :** https://3096d408.ch09.pages.dev ⚡ **VERSION 4.0.61.2 - FIX ABSOLU: Tous les appels loadHistoryDays() passent par debouncing (✅ 100% RÉSOLU) ✅**  
+**🆕 Déploiement v4.0.62 :** https://a4e575f9.ch09.pages.dev ⚡ **VERSION 4.0.62 - COHÉRENCE TOTALE: Historique affiche le MÊME total d'arrêts que le tableau ✅**  
+**Déploiement v4.0.61.2 :** https://3096d408.ch09.pages.dev ⚡ **VERSION 4.0.61.2 - FIX ABSOLU: Tous les appels loadHistoryDays() passent par debouncing (✅ 100% RÉSOLU) ✅**  
 **Déploiement v4.0.61.1 :** https://4a92eeb9.ch09.pages.dev ⚡ **VERSION 4.0.61.1 - FIX FINAL: Suppression Listener Dupliqué (100% Résolu) ✅**  
 **Déploiement v4.0.61 :** https://29c0866d.ch09.pages.dev ⚡ **VERSION 4.0.61 - FIX CRITIQUE: Boucle Infinie Synchronisation Historique avec Debouncing (2s minimum entre refreshs) ✅**  
 **Déploiement v4.0.60 :** https://af384e78.ch09.pages.dev ⚡ **VERSION 4.0.60 - FIX: Historique se rafraîchit automatiquement après chaque sauvegarde ✅**  
