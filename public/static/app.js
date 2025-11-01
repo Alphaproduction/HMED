@@ -1722,41 +1722,50 @@ class ProductionDashboard {
     const resetColonnesBtn = document.getElementById('resetColonnesBtn');
     const largeursBtn = document.getElementById('largeursBtn');
     
-    // 🎨 NOUVEAU: Toggle Panneau de Contrôle
+    // 🎨 NOUVEAU: Toggle Panneau de Contrôle avec effet de glissement
     const toggleControlPanelBtn = document.getElementById('toggleControlPanelBtn');
     const controlPanel = document.getElementById('controlPanel');
     const toggleIcon = document.getElementById('toggleControlPanelIcon');
-    const toggleText = document.getElementById('toggleControlPanelText');
     
     if (toggleControlPanelBtn && controlPanel) {
       // Restaurer l'état depuis localStorage
       const isPanelVisible = localStorage.getItem('controlPanelVisible') !== 'false';
+      
       if (!isPanelVisible) {
-        controlPanel.style.display = 'none';
-        toggleIcon.classList.remove('fa-eye-slash');
-        toggleIcon.classList.add('fa-eye');
-        toggleText.textContent = 'Afficher Panneau de Contrôle';
+        // État initial masqué : panneau replié
+        controlPanel.style.maxHeight = '0';
+        controlPanel.style.opacity = '0';
+        controlPanel.style.marginBottom = '0';
+        controlPanel.style.overflow = 'hidden';
+        toggleIcon.classList.remove('fa-chevron-up');
+        toggleIcon.classList.add('fa-chevron-down');
       }
       
       toggleControlPanelBtn.addEventListener('click', () => {
-        const isCurrentlyVisible = controlPanel.style.display !== 'none';
+        const isCurrentlyVisible = controlPanel.style.maxHeight !== '0px' && controlPanel.style.maxHeight !== '';
         
         if (isCurrentlyVisible) {
-          // Masquer le panneau
-          controlPanel.style.display = 'none';
-          toggleIcon.classList.remove('fa-eye-slash');
-          toggleIcon.classList.add('fa-eye');
-          toggleText.textContent = 'Afficher Panneau de Contrôle';
+          // Masquer le panneau avec glissement vers le haut
+          controlPanel.style.maxHeight = '0';
+          controlPanel.style.opacity = '0';
+          controlPanel.style.marginBottom = '0';
+          controlPanel.style.overflow = 'hidden';
+          toggleIcon.classList.remove('fa-chevron-up');
+          toggleIcon.classList.add('fa-chevron-down');
           localStorage.setItem('controlPanelVisible', 'false');
-          logger.info('👁️ Panneau de Contrôle masqué');
+          logger.info('⬆️ Panneau de Contrôle replié (slide up)');
         } else {
-          // Afficher le panneau
-          controlPanel.style.display = 'block';
-          toggleIcon.classList.remove('fa-eye');
-          toggleIcon.classList.add('fa-eye-slash');
-          toggleText.textContent = 'Masquer Panneau de Contrôle';
+          // Afficher le panneau avec glissement vers le bas
+          controlPanel.style.maxHeight = '5000px';
+          controlPanel.style.opacity = '1';
+          controlPanel.style.marginBottom = '2rem';
+          setTimeout(() => {
+            controlPanel.style.overflow = 'visible';
+          }, 500);
+          toggleIcon.classList.remove('fa-chevron-down');
+          toggleIcon.classList.add('fa-chevron-up');
           localStorage.setItem('controlPanelVisible', 'true');
-          logger.info('👁️ Panneau de Contrôle affiché');
+          logger.info('⬇️ Panneau de Contrôle déplié (slide down)');
         }
       });
     }

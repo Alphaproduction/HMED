@@ -165,17 +165,15 @@ app.get('/', (c) => {
 
         <main>
           <div id="app" class="container mx-auto px-6 py-8 space-y-8">
-          {/* BOUTON TOGGLE PANNEAU */}
-          <div class="flex justify-center mb-4">
-            <button id="toggleControlPanelBtn" class="bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center gap-3 font-medium group">
-              <i id="toggleControlPanelIcon" class="fas fa-eye-slash text-lg group-hover:scale-110 transition-transform"></i>
-              <span id="toggleControlPanelText">Masquer Panneau de Contrôle</span>
+          {/* PANNEAU DE CONTRÔLE MODERNE AVEC SLIDE */}
+          <div class="relative">
+            {/* Bouton Flèche Toggle */}
+            <button id="toggleControlPanelBtn" class="absolute -right-3 top-6 z-50 bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 text-white w-10 h-16 rounded-r-xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center group">
+              <i id="toggleControlPanelIcon" class="fas fa-chevron-up text-xl group-hover:scale-125 transition-transform"></i>
             </button>
-          </div>
 
-          {/* PANNEAU DE CONTRÔLE MODERNE */}
-          {/* PANNEAU DE CONTRÔLE PROFESSIONNEL RÉORGANISÉ */}
-          <div id="controlPanel" class="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden transition-all duration-500">
+            {/* PANNEAU DE CONTRÔLE PROFESSIONNEL RÉORGANISÉ */}
+            <div id="controlPanel" class="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden transition-all duration-500 ease-in-out" style="max-height: 5000px; opacity: 1;">
             
             {/* EN-TÊTE DU PANNEAU */}
             <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-6 py-4">
@@ -640,6 +638,7 @@ app.get('/', (c) => {
                 </button>
               </div>
             </div>
+          </div>
           </div>
 
           {/* INDICATEURS CLÉS MODERNES */}
