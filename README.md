@@ -82,9 +82,10 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.51 (Équipe + Objectifs dans Barre Tableau) :** https://page.gensparksite.com/project_backups/webapp_v4.0.51_equipe_objectifs_barre_tableau.tar.gz  
-**Taille :** ~77.4 MB  
-**Status :** ✅ **PRODUCTION-READY**  
+**🆕 Version v4.0.51 DEPLOYED (Équipe + Objectifs dans Barre Tableau) :** https://page.gensparksite.com/project_backups/webapp_v4.0.51_deployed_cloudflare.tar.gz  
+**Taille :** ~77.5 MB  
+**Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
+**URL Production :** https://bc97b1e7.ch09.pages.dev  
 **Nouveautés v4.0.51 :**
 - ✅ **Sélecteur d'équipe** déplacé dans la barre du tableau (toujours visible)
 - ✅ **3 Objectifs de production** déplacés dans la barre du tableau :
