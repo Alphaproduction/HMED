@@ -270,6 +270,12 @@ class ProductionDashboard {
    * 🚨 v3.3.13: Initialise le SaveStatusIndicator après que le DOM soit prêt
    */
   initSaveStatusIndicator() {
+    // 🔥 v4.0.49f: Éviter les instanciations multiples
+    if (window.saveStatusIndicator) {
+      logger.info('✅ [ProductionDashboard] SaveStatusIndicator déjà initialisé, réutilisation');
+      return;
+    }
+    
     if (window.SaveStatusIndicator) {
       try {
         window.saveStatusIndicator = new window.SaveStatusIndicator();

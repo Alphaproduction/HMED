@@ -71,6 +71,15 @@ class SaveStatusIndicator {
    * Crée l'indicateur visuel dans le header
    */
   createIndicator() {
+    // 🔥 v4.0.49f: Vérifier si un indicateur existe déjà (éviter duplication)
+    const existingIndicator = document.getElementById('save-status-indicator');
+    if (existingIndicator) {
+      console.log('[SaveStatusIndicator] Indicateur existant trouvé, réutilisation');
+      this.container = existingIndicator;
+      this.indicator = existingIndicator;
+      return;
+    }
+    
     // Trouver le conteneur "En ligne" dans le header
     // On cherche le texte "En ligne" et on remonte au parent div
     const allSpans = Array.from(document.querySelectorAll('span'));
@@ -108,6 +117,7 @@ class SaveStatusIndicator {
     onlineIndicator.parentElement.insertBefore(this.container, onlineIndicator.nextSibling);
     
     this.indicator = this.container;
+    console.log('[SaveStatusIndicator] ✅ Nouvel indicateur créé');
   }
   
   /**
