@@ -17,10 +17,15 @@ if (typeof ProductionDashboard !== 'undefined') {
   // ⚠️ DÉSACTIVÉ - Utilisation des méthodes natives de app.js
   ProductionDashboard.prototype.updateAllDisplays = function() {
     logger.info('🔄 [kpi-fixes] updateAllDisplays appelé - REDIRECTION vers méthodes natives');
+    console.log('🔄 [kpi-fixes] updateAllDisplays() DÉBUT');
     
     try {
       // 🎯 UTILISER LES MÉTHODES NATIVES qui utilisent this.theoreticalHourlyTarget
       const tableData = this.getTableData(); // Méthode native
+      
+      console.log(`📊 [kpi-fixes] getTableData() retourné ${tableData.length} lignes`);
+      const totalProduced = tableData.reduce((sum, row) => sum + (parseInt(row.quantity_produced) || 0), 0);
+      console.log(`📊 [kpi-fixes] Total produit dans tableData: ${totalProduced}`);
       
       logger.debug('📊 [kpi-fixes] Objectif horaire actuel:', this.theoreticalHourlyTarget);
       logger.debug('📊 [kpi-fixes] Données tableau:', tableData.length, 'lignes');

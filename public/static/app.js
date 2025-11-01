@@ -2448,7 +2448,11 @@ class ProductionDashboard {
           logger.info('🔄 [D1 Consistency] Données fusionnées avec cache local:', mergedData.length, 'lignes');
         }
         
+        console.log(`📊 [loadProductionData] Affichage de ${mergedData.length} lignes dans le tableau`);
         this.displayProductionData(mergedData);
+        console.log(`✅ [loadProductionData] Tableau affiché, total produit dans les données:`, 
+          mergedData.reduce((sum, row) => sum + (parseInt(row.quantity_produced) || 0), 0));
+        
         // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
         // this.updateKPIs(result.data);
         this.updateChart(result.data);
@@ -2463,9 +2467,13 @@ class ProductionDashboard {
         // Actualiser l'état global après chargement des données
         setTimeout(async () => {
           // 🆕 CRITIQUE: Mettre à jour les KPIs après chargement des données
+          console.log(`🔄 [loadProductionData] Appel updateAllDisplays() après 500ms...`);
           if (typeof this.updateAllDisplays === 'function') {
             this.updateAllDisplays();
+            console.log('✅ [loadProductionData] updateAllDisplays() terminé');
             logger.info('✅ KPIs mis à jour après chargement initial');
+          } else {
+            console.error('❌ [loadProductionData] updateAllDisplays() non disponible !');
           }
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
