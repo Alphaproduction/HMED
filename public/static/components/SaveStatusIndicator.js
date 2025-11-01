@@ -748,9 +748,9 @@ class SaveStatusIndicator {
       return;
     }
     
-    const errorsHTML = errors.map(errorData => {
-      const { analysis, timestamp } = errorData;
-      const timeAgo = this.getTimeAgo(timestamp);
+    const errorsHTML = errors.map(analysis => {
+      // Les erreurs dans lastErrors sont déjà des objets analysés avec severity, message, etc.
+      const timeAgo = this.getTimeAgo(analysis.timestamp);
       
       let severityColor;
       if (analysis.severity === 'critical') severityColor = 'red';
@@ -777,7 +777,7 @@ class SaveStatusIndicator {
             <div class="text-xs text-gray-600">${analysis.solution}</div>
           </div>
           
-          ${Object.keys(analysis.technicalDetails).length > 0 ? `
+          ${Object.keys(analysis.technicalDetails || {}).length > 0 ? `
             <details class="text-xs text-${severityColor}-600">
               <summary class="cursor-pointer hover:text-${severityColor}-800">Détails techniques</summary>
               <pre class="mt-2 bg-white p-2 rounded overflow-x-auto">${JSON.stringify(analysis.technicalDetails, null, 2)}</pre>

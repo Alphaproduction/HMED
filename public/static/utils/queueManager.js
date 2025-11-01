@@ -414,7 +414,8 @@ class QueueManager {
       const d1Fetch = window.d1Session?.fetch || fetch;
       
       // 🔥 v4.0.49: Vérifier si auto-fix est activé
-      const autoFixEnabled = localStorage.getItem('autoFixSaveData') === 'true';
+      const hourlyReminderConfig = JSON.parse(localStorage.getItem('hourlyReminderConfig') || '{}');
+      const autoFixEnabled = hourlyReminderConfig.autoFixEnabled !== false; // Par défaut: true
       
       // Préparer les données (nettoyer si auto-fix activé)
       const payloadData = autoFixEnabled ? {
@@ -468,15 +469,24 @@ class QueueManager {
       }
 
       if (!response.ok) {
+        let errorBody = null;
+        
+        // 🔥 v4.0.49c: Capturer le corps de l'erreur pour diagnostic
+        try {
+          const contentType = response.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            errorBody = await response.json();
+          } else {
+            errorBody = { message: await response.text() };
+          }
+        } catch (e) {
+          errorBody = { message: `Impossible de lire le corps de l'erreur: ${e.message}` };
+        }
+        
         // 🔥 v4.0.48: Afficher détails erreur 400
         if (response.status === 400) {
-          try {
-            const errorBody = await response.text();
-            console.error(`❌ [v4.0.48] Erreur 400 pour ID ${id}:`, errorBody);
-            console.error(`❌ [v4.0.48] Données envoyées:`, payloadData);
-          } catch (e) {
-            console.error(`❌ [v4.0.48] Impossible de lire le corps de l'erreur 400`);
-          }
+          console.error(`❌ [v4.0.49c] Erreur 400 pour ID ${id}:`, errorBody);
+          console.error(`❌ [v4.0.49c] Données envoyées:`, payloadData);
         }
         
         window.logger?.error?.bind(window.logger) || console.error('[QueueManager] Save failed:', response.status, response.statusText);
@@ -488,7 +498,8 @@ class QueueManager {
           error: {
             status: response.status,
             statusText: response.statusText,
-            message: `HTTP ${response.status}: ${response.statusText}`
+            message: errorBody?.message || `HTTP ${response.status}: ${response.statusText}`,
+            details: errorBody
           }
         });
         

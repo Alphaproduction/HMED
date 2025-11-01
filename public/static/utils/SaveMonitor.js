@@ -302,12 +302,14 @@ class SaveMonitor {
     // 4️⃣ ERREURS 400 (BAD REQUEST)
     else if (error.status === 400) {
       analysis.type = 'validation';
-      analysis.severity = 'medium';
+      analysis.severity = 'critical';  // 🔥 v4.0.49c: Monté à critical pour visibilité
       analysis.category = 'Données invalides';
-      analysis.message = 'Données de sauvegarde invalides';
-      analysis.solution = 'Vérifier que toutes les valeurs sont correctes (quantités positives, pas de caractères spéciaux).';
+      analysis.message = error.details?.message || error.message || 'Données de sauvegarde invalides';
+      analysis.solution = 'Activer "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement les valeurs null/undefined.';
       analysis.technicalDetails = {
-        requestData: error.requestData
+        requestData: error.requestData,
+        serverError: error.details || {},
+        status: 400
       };
     }
     
