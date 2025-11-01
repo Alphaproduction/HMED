@@ -2475,29 +2475,72 @@ class ProductionDashboard {
   generateAllHours() {
     const hours = [];
     
-    // ✅ v1.5.2: Équipe 1 commence à 06h (05h-06h = heure supplémentaire)
-    if (this.currentTeam === 'all' || this.currentTeam === '1') {
-      // 🔥 HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
-      hours.push({ hour: '05h-06h', team: 1 });
-      
-      // Équipe 1 NORMALE: 06:00 - 13:00 (dernière période: 12h-13h)
-      for (let h = 6; h <= 12; h++) {
-        const nextHour = (h + 1) % 24;
-        hours.push({
-          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
-          team: 1
-        });
-      }
-    }
+    // 🔥 v4.0.37: Détecter si la date sélectionnée est un vendredi
+    const selectedDate = new Date(this.currentDate);
+    const isFriday = selectedDate.getDay() === 5; // 5 = vendredi
     
-    if (this.currentTeam === 'all' || this.currentTeam === '2') {
-      // Équipe 2: 13:00 - 21:00 (commence à 13h, dernière période 20h-21h, 17:00 = pause)
-      for (let h = 13; h <= 20; h++) {
-        const nextHour = (h + 1) % 24;
-        hours.push({
-          hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
-          team: 2
-        });
+    if (isFriday) {
+      console.log('📅 [generateAllHours] VENDREDI détecté - Horaires spéciaux');
+      
+      // 🕐 HORAIRES VENDREDI
+      if (this.currentTeam === 'all' || this.currentTeam === '1') {
+        // Équipe 1 Vendredi: 05:00 - 11:45 (05h, 06h, 07h, 08h, 09h, 10h, 11h + 11h-11h45)
+        for (let h = 5; h <= 10; h++) {
+          const nextHour = (h + 1) % 24;
+          hours.push({
+            hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+            team: 1
+          });
+        }
+        // Dernière période partielle: 11h-11h45
+        hours.push({ hour: '11h-11h45', team: 1 });
+      }
+      
+      if (this.currentTeam === 'all' || this.currentTeam === '2') {
+        // Équipe 2 Vendredi: 11:45 - 18:30 (11h45-12h, 12h-13h, ..., 18h-18h30)
+        // Première période partielle: 11h45-12h
+        hours.push({ hour: '11h45-12h', team: 2 });
+        
+        // Périodes complètes: 12h-18h
+        for (let h = 12; h <= 17; h++) {
+          const nextHour = (h + 1) % 24;
+          hours.push({
+            hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+            team: 2
+          });
+        }
+        
+        // Dernière période partielle: 18h-18h30
+        hours.push({ hour: '18h-18h30', team: 2 });
+      }
+    } else {
+      console.log('📅 [generateAllHours] Jour normal (Lun-Jeu) - Horaires standards');
+      
+      // 🕐 HORAIRES NORMAUX (Lun-Jeu)
+      // ✅ v1.5.2: Équipe 1 commence à 06h (05h-06h = heure supplémentaire)
+      if (this.currentTeam === 'all' || this.currentTeam === '1') {
+        // 🔥 HEURE SUPPLÉMENTAIRE Équipe 1: 05h-06h
+        hours.push({ hour: '05h-06h', team: 1 });
+        
+        // Équipe 1 NORMALE: 06:00 - 13:00 (dernière période: 12h-13h)
+        for (let h = 6; h <= 12; h++) {
+          const nextHour = (h + 1) % 24;
+          hours.push({
+            hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+            team: 1
+          });
+        }
+      }
+      
+      if (this.currentTeam === 'all' || this.currentTeam === '2') {
+        // Équipe 2: 13:00 - 21:00 (commence à 13h, dernière période 20h-21h, 17:00 = pause)
+        for (let h = 13; h <= 20; h++) {
+          const nextHour = (h + 1) % 24;
+          hours.push({
+            hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
+            team: 2
+          });
+        }
       }
     }
     
