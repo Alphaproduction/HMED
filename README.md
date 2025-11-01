@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.49e-blue)
+![Version](https://img.shields.io/badge/version-4.0.49f-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -48,7 +48,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.49e :** https://3749ba51.ch09.pages.dev ⚡ **VERSION 4.0.49e - FIX: Modal Diagnostic Crash + SaveMonitor Connection**  
+**🆕 Déploiement v4.0.49f :** https://6bf723c1.ch09.pages.dev ⚡ **VERSION 4.0.49f - FIX: Duplication Bouton Sauvegarde**  
+**Déploiement v4.0.49e :** https://3749ba51.ch09.pages.dev ⚡ **VERSION 4.0.49e - FIX: Modal Diagnostic Crash + SaveMonitor Connection**  
 **Déploiement v4.0.49d :** https://e771bb88.ch09.pages.dev ⚡ **VERSION 4.0.49d - FIX: TypeError severity + Routes 404 + Diagnostic amélioré**  
 **Déploiement v4.0.43 :** https://fb0b1f9c.ch09.pages.dev ⚡ **VERSION 4.0.43 - FIX CRITIQUE: Justification Details Auto-Closing**  
 **Déploiement v3.3.9 :** https://92fbc7df.ch09.pages.dev ⚡ **VERSION 3.3.9 - FIX CRITIQUE: SyntaxError + isPerformanceLow**  
@@ -94,7 +95,26 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.49e
+#### 🐛 Hotfixes v4.0.8 - v4.0.49f
+
+**v4.0.49f** : Fix Duplicate "Sauvegarde OK" Indicator (UI FIX)
+- **Problème**: Deux boutons "Sauvegarde OK" affichés côte à côte dans le header
+- **Capture d'écran**: Utilisateur a fourni image montrant clairement la duplication
+- **Cause racine**:
+  - `createIndicator()` créait un nouvel indicateur à chaque appel sans vérifier s'il existait déjà
+  - `initSaveStatusIndicator()` pouvait être appelé plusieurs fois si dashboard recréé
+  - Pas de protection contre instanciations multiples de `SaveStatusIndicator`
+- **Solution - Protection DOM**:
+  - Vérification `document.getElementById('save-status-indicator')` avant création
+  - Réutilisation de l'indicateur existant s'il est trouvé dans le DOM
+  - Log explicite "Indicateur existant trouvé, réutilisation"
+- **Solution - Protection Instance**:
+  - Vérification `window.saveStatusIndicator` avant nouvelle instanciation
+  - Early return si instance déjà créée avec log informatif
+  - Une seule instance globale garantie
+- **Impact**: Un seul indicateur "Sauvegarde OK" visible, UI propre et professionnelle
+- **URL**: https://6bf723c1.ch09.pages.dev
+- **Fichiers**: `public/static/components/SaveStatusIndicator.js` lignes 73-79, `public/static/app.js` lignes 272-276
 
 **v4.0.49e** : Fix SaveMonitor Connection Timing in Diagnostic Modal (CRITICAL CRASH FIX)
 - **Problème**: `Uncaught TypeError: this.saveMonitor.getCircuitBreakerState is not a function` lors du clic sur indicateur sauvegarde
