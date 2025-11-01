@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.44c-blue)
+![Version](https://img.shields.io/badge/version-4.0.47-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -92,7 +92,28 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.44c
+#### 🐛 Hotfixes v4.0.8 - v4.0.47
+
+**v4.0.47** : Fix Date Auto-Fill on Page Load (CRITICAL UX FIX)
+- **Problème**: Le champ "Date de Production" restait vide au chargement de la page
+- **Cause racine**:
+  - `dashboard.init()` n'était **JAMAIS appelé** après création de l'objet
+  - `setupEventListeners()` qui initialise le champ date n'était jamais exécuté
+  - La date était définie dans `this.currentDate` mais jamais synchronisée avec l'input HTML
+- **Solution**:
+  - Ajout de `dashboard.init()` dans le DOMContentLoaded
+  - Log de confirmation: `✅ Champ date initialisé automatiquement: ${this.currentDate}`
+- **Impact**: Le champ date se remplit maintenant automatiquement avec la date du jour
+- **Fichiers**: `/home/user/webapp/public/static/app.js` lignes 1720, 13808
+
+**v4.0.46** : Fix Team Selector Hours Display
+- Correction: "Équipe 1 (06h-13h)" → "Équipe 1 (05h-13h)"
+- Fichier: `src/index.tsx` ligne 223
+
+**v4.0.45** : Rework Fields Persistence in AIC Report
+- Problème: Champs de reprise perdus après fermeture/ouverture du rapport
+- Solution: Auto-restauration depuis `window.reworkDetailedData` Map
+- Fichier: `public/static/modules/aic-report.js` lignes 1644-1667
 
 **v4.0.44c** : Fix Auto-Open Modal on Double Zero "00" (CRITICAL FIX)
 - **Problème**: La détection "00" ne fonctionnait JAMAIS

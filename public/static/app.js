@@ -1718,6 +1718,7 @@ class ProductionDashboard {
     
     if (dateInput) {
       dateInput.value = this.currentDate;
+      logger.info(`✅ [v4.0.47] Champ date initialisé automatiquement: ${this.currentDate}`);
       dateInput.addEventListener('change', (e) => {
         this.currentDate = e.target.value;
         
@@ -13804,6 +13805,10 @@ let dashboard;
 document.addEventListener('DOMContentLoaded', () => {
   dashboard = new ProductionDashboard();
   window.dashboard = dashboard; // Rendre disponible globalement
+  
+  // 🔥 v4.0.47: APPELER init() pour initialiser le champ de date automatiquement
+  dashboard.init();
+  logger.info('✅ [Init v4.0.47] Dashboard initialisé - champ date rempli automatiquement');
   
   // 🛡️ v2.8.6: Activer système de backup automatique
   dashboard.setupDailyBackup();
