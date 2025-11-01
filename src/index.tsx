@@ -251,52 +251,9 @@ app.get('/', (c) => {
               </div>
             </div>
 
-            {/* SECTION 2: OBJECTIFS DE PRODUCTION */}
-            <div class="p-6 border-b border-gray-100">
-              <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
-                <i class="fas fa-target text-orange-500"></i>
-                Objectifs de Production
-              </h3>
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="flex items-center gap-3 bg-gradient-to-r from-orange-50 to-red-50 px-4 py-3 rounded-xl border border-orange-200">
-                  <div class="bg-orange-500 p-2 rounded-lg">
-                    <i class="fas fa-bullseye text-white text-sm"></i>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Objectif Horaire</label>
-                    <input type="number" id="hourlyTarget" value="2400" min="0" max="10000"
-                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
-                    <span class="text-xs text-gray-500">unités/heure</span>
-                  </div>
-                </div>
-                
-                <div class="flex items-center gap-3 bg-gradient-to-r from-green-50 to-emerald-50 px-4 py-3 rounded-xl border border-green-200">
-                  <div class="bg-green-500 p-2 rounded-lg">
-                    <i class="fas fa-percentage text-white text-sm"></i>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Taux Conformité</label>
-                    <input type="number" id="conformityTarget" value="98" min="80" max="100" step="0.1"
-                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
-                    <span class="text-xs text-gray-500">% minimum</span>
-                  </div>
-                </div>
-                
-                <div class="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-3 rounded-xl border border-blue-200">
-                  <div class="bg-blue-500 p-2 rounded-lg">
-                    <i class="fas fa-clock text-white text-sm"></i>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Arrêt Max</label>
-                    <input type="number" id="maxDowntime" value="10" min="0" max="60"
-                           class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
-                    <span class="text-xs text-gray-500">min/heure</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Note: Objectifs de Production maintenant dans la barre du tableau pour être toujours visibles */}
 
-            {/* SECTION 3: ACTIONS PRINCIPALES */}
+            {/* SECTION 2: ACTIONS PRINCIPALES */}
             <div class="p-6 border-b border-gray-100">
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
                 <i class="fas fa-play-circle text-green-500"></i>
@@ -391,6 +348,45 @@ app.get('/', (c) => {
                               <option value="1">Équipe 1 (05h-13h)</option>
                               <option value="2">Équipe 2 (13h-21h)</option>
                             </select>
+                          </div>
+                        </div>
+                        
+                        {/* OBJECTIF HORAIRE */}
+                        <div class="flex items-center gap-3 bg-gradient-to-r from-orange-50 to-red-50 px-4 py-3 rounded-xl border border-orange-200">
+                          <div class="bg-orange-500 p-2 rounded-lg">
+                            <i class="fas fa-bullseye text-white text-sm"></i>
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Objectif Horaire</label>
+                            <input type="number" id="hourlyTarget" value="2400" min="0" max="10000"
+                                   class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                            <span class="text-xs text-gray-500">unités/heure</span>
+                          </div>
+                        </div>
+                        
+                        {/* TAUX CONFORMITÉ */}
+                        <div class="flex items-center gap-3 bg-gradient-to-r from-green-50 to-emerald-50 px-4 py-3 rounded-xl border border-green-200">
+                          <div class="bg-green-500 p-2 rounded-lg">
+                            <i class="fas fa-percentage text-white text-sm"></i>
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Taux Conformité</label>
+                            <input type="number" id="conformityTarget" value="98" min="80" max="100" step="0.1"
+                                   class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                            <span class="text-xs text-gray-500">% minimum</span>
+                          </div>
+                        </div>
+                        
+                        {/* ARRÊT MAX */}
+                        <div class="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 px-4 py-3 rounded-xl border border-blue-200">
+                          <div class="bg-blue-500 p-2 rounded-lg">
+                            <i class="fas fa-clock text-white text-sm"></i>
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">Arrêt Max</label>
+                            <input type="number" id="maxDowntime" value="10" min="0" max="60"
+                                   class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none" />
+                            <span class="text-xs text-gray-500">min/heure</span>
                           </div>
                         </div>
                       </div>
