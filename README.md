@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.49d-blue)
+![Version](https://img.shields.io/badge/version-4.0.49e-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -48,7 +48,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.49d :** https://e771bb88.ch09.pages.dev ⚡ **VERSION 4.0.49d - FIX: TypeError severity + Routes 404 + Diagnostic amélioré**  
+**🆕 Déploiement v4.0.49e :** https://3749ba51.ch09.pages.dev ⚡ **VERSION 4.0.49e - FIX: Modal Diagnostic Crash + SaveMonitor Connection**  
+**Déploiement v4.0.49d :** https://e771bb88.ch09.pages.dev ⚡ **VERSION 4.0.49d - FIX: TypeError severity + Routes 404 + Diagnostic amélioré**  
 **Déploiement v4.0.43 :** https://fb0b1f9c.ch09.pages.dev ⚡ **VERSION 4.0.43 - FIX CRITIQUE: Justification Details Auto-Closing**  
 **Déploiement v3.3.9 :** https://92fbc7df.ch09.pages.dev ⚡ **VERSION 3.3.9 - FIX CRITIQUE: SyntaxError + isPerformanceLow**  
 **Déploiement v3.3.2 :** https://6ad925e9.ch09.pages.dev ⚡ **VERSION 3.3.2 - FIX CRITIQUE: Race Condition 429 + Backoff Global**  
@@ -93,7 +94,26 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.49d
+#### 🐛 Hotfixes v4.0.8 - v4.0.49e
+
+**v4.0.49e** : Fix SaveMonitor Connection Timing in Diagnostic Modal (CRITICAL CRASH FIX)
+- **Problème**: `Uncaught TypeError: this.saveMonitor.getCircuitBreakerState is not a function` lors du clic sur indicateur sauvegarde
+- **Cause racine**:
+  - Race condition entre chargement de `SaveMonitor` et `SaveStatusIndicator`
+  - Retry après 100ms trop court si scripts chargés lentement
+  - `this.saveMonitor` reste `null` si connexion échoue
+  - Appel de méthodes sur objet `null` → crash
+- **Solution - Retry robuste**:
+  - Retry jusqu'à 10 tentatives avec intervalle 200ms (total 2 secondes max)
+  - Logs détaillés pour tracking du statut de connexion
+  - Tentative de reconnexion automatique dans `updateDiagnosticContent()` si pas encore connecté
+- **Solution - Vérifications défensives**:
+  - Test existence des méthodes `getGlobalHealth()`, `getCircuitBreakerState()`, `getAnomalies()` avant appel
+  - Return early avec message console si `SaveMonitor` incomplet ou non disponible
+  - Pas de crash, modal s'ouvre même si `SaveMonitor` pas encore chargé
+- **Impact**: Modal de diagnostic fonctionne dans tous les scénarios de timing de chargement
+- **URL**: https://3749ba51.ch09.pages.dev
+- **Fichiers**: `public/static/components/SaveStatusIndicator.js` lignes 52-65, 557-578
 
 **v4.0.49d** : Fix 404 Routes with Query Parameters (COMPATIBILITY FIX)
 - **Problème**: Erreurs `GET /api/production?date=2025-10-31 404 (Not Found)` répétées dans les logs
