@@ -126,6 +126,7 @@ class DatabaseManager {
     
     try {
       // 🔥 v4.0.10: Utiliser endpoint health check dédié
+      console.log(`[DatabaseManager] 🔍 Vérification D1... (statut précédent: ${previousStatus})`);
       const response = await fetch(db.endpoint, {
         method: 'GET',
         headers: {
@@ -134,25 +135,32 @@ class DatabaseManager {
       });
       
       const responseTime = Date.now() - startTime;
+      console.log(`[DatabaseManager] 📡 D1 Response: status=${response.status}, time=${responseTime}ms`);
       
       // 200 = database online
       // 503 = database offline/unavailable
       if (response.status === 200) {
         const data = await response.json();
+        console.log(`[DatabaseManager] 📊 D1 Data:`, data);
         if (data.database === 'online') {
           db.status = 'online';
           db.lastError = null;
           db.failureCount = 0;
           db.active = true;
+          console.log(`[DatabaseManager] ✅ D1 marquée comme ONLINE`);
         } else {
+          console.error(`[DatabaseManager] ⚠️ D1 répond 200 mais database='${data.database}'`);
           throw new Error(data.message || 'Database unavailable');
         }
       } else if (response.status === 503) {
         const data = await response.json();
+        console.error(`[DatabaseManager] 🚨 D1 retourne 503:`, data);
         throw new Error(data.message || 'Service Unavailable (503)');
       } else if (response.status >= 500) {
+        console.error(`[DatabaseManager] 🚨 D1 erreur serveur ${response.status}`);
         throw new Error(`Server Error (${response.status})`);
       } else {
+        console.error(`[DatabaseManager] 🚨 D1 statut inattendu ${response.status}`);
         throw new Error(`Unexpected status (${response.status})`);
       }
       
@@ -165,6 +173,7 @@ class DatabaseManager {
       }
       
     } catch (error) {
+      console.error(`[DatabaseManager] 💥 D1 CHECK FAILED:`, error);
       db.status = 'offline';
       db.lastError = error.message;
       db.failureCount++;
@@ -184,9 +193,12 @@ class DatabaseManager {
         db.downtime = db.downtime.slice(-10);
       }
       
-      // 🔥 v4.0.7: Ne logger QUE lors du premier échec ou changement d'état
+      // 🔥 v4.0.52: TOUJOURS logger les erreurs D1 critiques
+      console.error(`[DatabaseManager] 🚨 D1 Database OFFLINE: ${error.message} (failureCount: ${db.failureCount})`);
+      
+      // 🔥 v4.0.7: Logger aussi les changements d'état
       if (previousStatus !== 'offline') {
-        console.error(`[DatabaseManager] ❌ D1 Database offline: ${error.message}`);
+        console.error(`[DatabaseManager] ⚠️ CHANGEMENT D'ÉTAT: ${previousStatus} → offline`);
       }
     }
   }
