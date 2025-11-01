@@ -54,9 +54,10 @@
                           !window.location.hostname.includes('127.0.0.1');
       
       // Niveau par défaut selon environnement
-      // 🔥 v4.0.17: SILENT en production pour éliminer 100% pollution console
-      // Mode SILENT élimine le clignotement du bouton de sauvegarde causé par les logs
-      this.currentLevel = this.isProduction ? LogLevel.SILENT : LogLevel.INFO;
+      // 🔥 v4.0.40: SILENT PARTOUT (production ET développement) pour console propre
+      // Les modules utilisent console.log() direct (pas logger) donc SILENT ne suffit pas
+      // Utilisateur peut activer avec loggerDebug() si besoin de debugger
+      this.currentLevel = LogLevel.SILENT;
       
       // Timestamp de démarrage pour calcul durée
       this.startTime = Date.now();
@@ -335,12 +336,46 @@
   window.loggerStats = () => window.logger.showStats();
   window.loggerReset = () => window.logger.resetStats();
 
-  // Message d'aide (seulement en dev)
+  // 🔥 v4.0.40: INTERCEPTER console.log/warn/error pour les rediriger vers logger
+  // Beaucoup de modules utilisent console.log() direct, on les intercepte ici
+  const originalConsoleLog = console.log;
+  const originalConsoleWarn = console.warn;
+  const originalConsoleError = console.error;
+  
+  // Sauvegarder les originaux pour usage interne
+  window.__originalConsole = {
+    log: originalConsoleLog,
+    warn: originalConsoleWarn,
+    error: originalConsoleError
+  };
+  
+  // Remplacer console.log par logger.debug
+  console.log = function(...args) {
+    if (loggerInstance.currentLevel <= LogLevel.DEBUG) {
+      originalConsoleLog.apply(console, args);
+    }
+  };
+  
+  // Remplacer console.warn par logger.warn
+  console.warn = function(...args) {
+    if (loggerInstance.currentLevel <= LogLevel.WARN) {
+      originalConsoleWarn.apply(console, args);
+    }
+  };
+  
+  // console.error toujours visible (niveau ERROR)
+  console.error = function(...args) {
+    if (loggerInstance.currentLevel <= LogLevel.ERROR) {
+      originalConsoleError.apply(console, args);
+    }
+  };
+  
+  // Message d'aide (utiliser __originalConsole pour bypass le wrapper)
   if (!loggerInstance.isProduction) {
-    console.log(
-      '%c💡 Commandes disponibles:',
+    window.__originalConsole.log(
+      '%c💡 Console en mode SILENT - Commandes disponibles:',
       'color: #fd7e14; font-weight: bold',
-      '\n  loggerDebug()  - Active tous les logs',
+      '\n  loggerDebug()  - Active tous les logs (y compris console.log)',
       '\n  loggerInfo()   - Niveau INFO',
       '\n  loggerWarn()   - Seulement WARN et ERROR',
       '\n  loggerError()  - Seulement ERROR',
