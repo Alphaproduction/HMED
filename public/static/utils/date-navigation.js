@@ -907,7 +907,9 @@ class DateNavigationManager {
     try {
       console.log('📊 [Smart Features] Chargement des données...');
       
-      const response = await fetch('/api/production/history/days');
+      // 🔧 v4.0.32: Cache-buster pour forcer données fraîches
+      const cacheBuster = Date.now();
+      const response = await fetch(`/api/production/history/days?_=${cacheBuster}`);
       if (!response.ok) {
         throw new Error(`Erreur API: ${response.status}`);
       }
@@ -921,6 +923,19 @@ class DateNavigationManager {
       });
       
       console.log(`✅ [Smart Features] ${this.daysWithData.length} jours chargés dans le cache`);
+      
+      // 🔍 v4.0.32: Log des données pour aujourd'hui (debug)
+      const today = new Date().toISOString().split('T')[0];
+      const todayData = this.daysDataCache[today];
+      if (todayData) {
+        console.log(`📊 [Smart Features] Données du jour ${today}:`, {
+          total_produced: todayData.total_produced,
+          total_compliant: todayData.total_compliant,
+          conformity_rate: todayData.conformity_rate,
+          lines_count: todayData.lines_count,
+          data_quality: todayData.data_quality
+        });
+      }
       
       // 🆕 Mettre à jour le compteur dans la carte historique
       this.updateHistoryCardCounter();
@@ -1086,7 +1101,9 @@ class DateNavigationManager {
       `;
       
       // Appeler l'API pour récupérer les jours avec données
-      const response = await fetch('/api/production/history/days');
+      // 🔧 v4.0.32: Cache-buster pour forcer données fraîches
+      const cacheBuster = Date.now();
+      const response = await fetch(`/api/production/history/days?_=${cacheBuster}`);
       
       if (!response.ok) {
         throw new Error(`Erreur API: ${response.status}`);
