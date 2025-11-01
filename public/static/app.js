@@ -2383,6 +2383,25 @@ class ProductionDashboard {
     // 🚀 OPTIMISATION v2.7.14: Mise à jour ciblée au lieu de recréation complète
     const existingRows = tbody.querySelectorAll('tr[data-hour][data-team]');
     
+    // 🔥 v4.0.38d: VÉRIFIER SI VENDREDI pour forcer reconstruction
+    const selectedDate = new Date(this.currentDate);
+    const isFriday = selectedDate.getDay() === 5;
+    const expectedHourCount = isFriday ? 15 : 16; // Vendredi=15, Normal=16
+    
+    console.log('🔍🔍🔍 [displayProductionData] ========================================');
+    console.log('🔍 currentDate:', this.currentDate);
+    console.log('🔍 isFriday:', isFriday);
+    console.log('🔍 expectedHourCount:', expectedHourCount);
+    console.log('🔍 existingRows.length:', existingRows.length);
+    console.log('🔍🔍🔍 ========================================');
+    
+    // 🔥 v4.0.38d: Si nombre de lignes ne correspond pas, FORCER reconstruction
+    let hourCountMismatch = false;
+    if (existingRows.length > 0 && existingRows.length !== expectedHourCount) {
+      hourCountMismatch = true;
+      console.log(`🔄 [displayProductionData] ⚠️ DÉSACCORD heures: ${existingRows.length} lignes existantes VS ${expectedHourCount} attendues → RECONSTRUCTION`);
+    }
+    
     // 🔧 v3.0.5: Vérifier si les équipes correspondent avant mise à jour ciblée
     // Si changement d'équipe, forcer reconstruction complète
     let teamsMatch = true;
@@ -2402,7 +2421,8 @@ class ProductionDashboard {
       }
     }
     
-    const useTargetedUpdate = existingRows.length > 0 && teamsMatch;
+    // 🔥 v4.0.38d: DÉSACTIVER mise à jour ciblée si désaccord heures
+    const useTargetedUpdate = existingRows.length > 0 && teamsMatch && !hourCountMismatch;
     
     if (useTargetedUpdate) {
       logger.info('🎯 [displayProductionData] Mise à jour ciblée des lignes existantes');
