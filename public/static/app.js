@@ -2010,6 +2010,25 @@ class ProductionDashboard {
     const priorityAlertsContainer = document.getElementById('priorityAlertsContainer');
     if (priorityAlertsContainer) {
       priorityAlertsContainer.addEventListener('click', (e) => {
+        // 🔥 v4.0.42: Gérer les clics sur headers de justification pour toggle détails
+        const toggleHeader = e.target.closest('.justification-toggle-header');
+        if (toggleHeader) {
+          // Trouver le div des détails (nextElementSibling du header)
+          const detailsDiv = toggleHeader.nextElementSibling;
+          if (detailsDiv && detailsDiv.classList.contains('justification-details')) {
+            detailsDiv.classList.toggle('hidden');
+            
+            // Tourner le chevron
+            const chevron = toggleHeader.querySelector('.justification-chevron');
+            if (chevron) {
+              chevron.classList.toggle('rotate-180');
+            }
+            
+            logger.debug('👁️ Toggle détails justification');
+            return; // Stop propagation
+          }
+        }
+        
         // Trouver l'élément parent avec la classe view-justification-details-row
         const clickedRow = e.target.closest('.view-justification-details-row');
         
@@ -8153,17 +8172,17 @@ class ProductionDashboard {
           `;
           
           // Retourner avec détails expandables
+          // 🔥 v4.0.42: Utiliser data-toggle au lieu de onclick pour éviter conflit avec badge
           return `
             <div class="border-l-4 ${colorClass} rounded-lg overflow-hidden">
-              <div class="flex items-center space-x-3 p-3 cursor-pointer hover:bg-gray-50" 
-                   onclick="this.nextElementSibling.classList.toggle('hidden')"
+              <div class="flex items-center space-x-3 p-3 cursor-pointer hover:bg-gray-50 justification-toggle-header" 
                    ${rowAttributes}>
                 <i class="${alert.icon}"></i>
                 <span class="font-medium flex-1">${alert.message}</span>
                 ${justificationButton}
-                <i class="fas fa-chevron-down text-xs transition-transform"></i>
+                <i class="fas fa-chevron-down text-xs transition-transform justification-chevron"></i>
               </div>
-              <div class="px-3 pb-3 space-y-2 hidden">
+              <div class="px-3 pb-3 space-y-2 hidden justification-details">
                 ${justifDetails}
               </div>
             </div>
