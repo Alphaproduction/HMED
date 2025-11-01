@@ -49,17 +49,20 @@ class SaveStatusIndicator {
     this.createDiagnosticModal();
     this.setupEventListeners();
     
-    // Attendre que SaveMonitor soit disponible
-    if (window.saveMonitor) {
-      this.connectToMonitor(window.saveMonitor);
-    } else {
-      // Retry après 100ms
-      setTimeout(() => {
-        if (window.saveMonitor) {
-          this.connectToMonitor(window.saveMonitor);
-        }
-      }, 100);
-    }
+    // 🔥 v4.0.49e: Attendre que SaveMonitor soit disponible avec retry robuste
+    const attemptConnection = (retries = 0, maxRetries = 10) => {
+      if (window.saveMonitor) {
+        this.connectToMonitor(window.saveMonitor);
+        console.log('[SaveStatusIndicator] ✅ Connexion SaveMonitor réussie');
+      } else if (retries < maxRetries) {
+        setTimeout(() => attemptConnection(retries + 1, maxRetries), 200);
+        console.log(`[SaveStatusIndicator] ⏳ Attente SaveMonitor... (${retries + 1}/${maxRetries})`);
+      } else {
+        console.warn('[SaveStatusIndicator] ⚠️ SaveMonitor non disponible après 10 tentatives');
+      }
+    };
+    
+    attemptConnection();
     
     console.log('[SaveStatusIndicator] ✅ Composant initialisé');
   }
@@ -555,7 +558,23 @@ class SaveStatusIndicator {
    * Met à jour le contenu de la modal de diagnostic
    */
   updateDiagnosticContent() {
-    if (!this.saveMonitor) return;
+    // 🔥 v4.0.49e: Tentative de connexion si pas encore connecté
+    if (!this.saveMonitor && window.saveMonitor) {
+      this.connectToMonitor(window.saveMonitor);
+    }
+    
+    if (!this.saveMonitor) {
+      console.warn('[SaveStatusIndicator] SaveMonitor non disponible pour mise à jour diagnostic');
+      return;
+    }
+    
+    // 🔥 v4.0.49e: Vérifier que les méthodes existent avant de les appeler
+    if (typeof this.saveMonitor.getGlobalHealth !== 'function' ||
+        typeof this.saveMonitor.getCircuitBreakerState !== 'function' ||
+        typeof this.saveMonitor.getAnomalies !== 'function') {
+      console.error('[SaveStatusIndicator] SaveMonitor incomplet, méthodes manquantes');
+      return;
+    }
     
     const health = this.saveMonitor.getGlobalHealth();
     const circuitBreaker = this.saveMonitor.getCircuitBreakerState(); // 🔥 v4.0.9: Utiliser getter
