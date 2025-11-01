@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.49k-blue)
+![Version](https://img.shields.io/badge/version-4.0.49M-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -79,10 +79,12 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.49k (FINAL PRODUCTION - Tous Bugs Corrigés) :** https://page.gensparksite.com/project_backups/tableau-production-v4.0.49k-final.tar.gz  
-**Taille :** ~73.9 MB  
-**Status :** ✅ **PRODUCTION FINALE - TOUS LES BUGS CORRIGÉS**  
+**🆕 Version v4.0.49M (FINAL PRODUCTION - Tous Bugs Corrigés + Friday Fix) :** https://page.gensparksite.com/project_backups/tableau-production-v4.0.49M-final-production.tar.gz  
+**Taille :** ~74.4 MB  
+**Status :** ✅ **PRODUCTION FINALE - TOUS LES BUGS CORRIGÉS + OBJECTIFS VENDREDI**  
 **Inclut :** 
+- ✅ **v4.0.49M** : Zéros fictifs (data-previous-value='' pour NULL au lieu de '0')
+- ✅ **v4.0.49L** : Objectifs vendredi proportionnels (45min→1800, 15min→600, 30min→1200)
 - ✅ **v4.0.49k** : Cache local pour change detection (élimine logs/requêtes répétitifs)
 - ✅ **v4.0.49j** : Fix toggle justification (direct event listeners)
 - ✅ **v4.0.49f** : Fix duplication bouton sauvegarde
@@ -90,17 +92,65 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ **v4.0.49d** : Fix routes 404 avec query parameters
 - ✅ **v4.0.49c** : Fix TypeError severity + enhanced error diagnostic
 - ✅ **v4.0.49b** : Toggle auto-fix pour save queue
-- ✅ **Zero data loss** : Tous mécanismes de sauvegarde opérationnels
+- ✅ **Zero data loss** : Tous champs sauvegardés et restaurés (7 champs + 2 auto)
 - ✅ **Performance optimale** : Cache local élimine requêtes redondantes
-- ✅ **Documentation exhaustive** : Historique complet des corrections
-- ✅ **Tests validés** : Application 100% fonctionnelle
-- ✅ **Déployé sur** : https://2de77a4e.ch09.pages.dev
+- ✅ **Calculs justes** : Objectifs proportionnels au temps de travail vendredi
+- ✅ **Documentation exhaustive** : Historique complet + vérification flux données
+- ✅ **Tests validés** : Application 100% fonctionnelle, tous flux vérifiés
+- ✅ **Prêt déploiement** : Build OK, PM2 online, git clean
 
 **🔧 Guide Déploiement :** Voir `DEPLOYMENT_GUIDE_v4.0.4.md` (inclus dans le backup)
 
 ### 🚀 Optimisations Performance (v4.0.5 - v4.0.9)
 
-#### 🐛 Hotfixes v4.0.8 - v4.0.49k
+#### 🐛 Hotfixes v4.0.8 - v4.0.49M
+
+**v4.0.49M** : Treat Empty Inputs as NULL, Not Zero (DATA INTEGRITY FIX)
+- **Problème**: Champs vides en DB (NULL) traités comme vrais zéros de production
+- **Symptômes**:
+  - `data-previous-value="0"` pour champs NULL → système pense "0" saisi
+  - Calcul de downtime incorrect pour lignes non saisies
+  - Métriques faussées par champs vides traités comme arrêts totaux
+- **Solution**:
+  - Changement `data-previous-value="${value !== null ? value : 0}"` → `data-previous-value="${value !== null ? value : ''}"`
+  - Placeholder='0' maintenu pour UX (affichage visuel)
+  - Distinction claire: vide → NULL (pas de calcul), "0" saisi → downtime 60 min
+- **Implémentation**:
+  - 4 occurrences modifiées (lignes 2781, 2790, 2910, 2923)
+  - S'applique à quantity_produced et quantity_compliant
+  - value='' reste inchangé (déjà correct)
+- **Impact**:
+  - ✅ Champs vides: Pas de downtime (ligne non saisie)
+  - ✅ Utilisateur saisit "0": Downtime 60 min (arrêt total)
+  - ✅ Métriques justes: Seules données saisies comptent
+  - ✅ UX inchangée: Placeholder "0" toujours visible
+- **Fichiers**: `public/static/app.js` (4 modifications)
+- **Commit**: 4bd637c
+
+**v4.0.49L** : Adjust Friday Objectives for Partial Work Periods (FAIRNESS FIX)
+- **Problème**: Périodes partielles vendredi utilisaient objectif 60 minutes
+- **Calcul incorrect**:
+  - 11h-11h45 (45 min) → Objectif = 2400 ❌ (comme si 60 min)
+  - 11h45-12h (15 min) → Objectif = 2400 ❌ (comme si 60 min)
+  - 18h-18h30 (30 min) → Objectif = 2400 ❌ (comme si 60 min)
+  - Résultat: Downtime surévalué, équipes pénalisées
+- **Solution - Objectifs proportionnels**:
+  - 11h-11h45 (45 min) → Objectif = **1800** ✅ (2400 × 45/60 = 75%)
+  - 11h45-12h (15 min) → Objectif = **600** ✅ (2400 × 15/60 = 25%)
+  - 18h-18h30 (30 min) → Objectif = **1200** ✅ (2400 × 30/60 = 50%)
+- **Implémentation**:
+  - `calculateDowntime()`: Détection périodes partielles + productionMinutes ajusté
+  - `getTheoreticalTargetForHour()`: Nouveau paramètre `hour`, calcul proportionnel
+  - Formule: `target * minutes / 60`
+- **Impact**:
+  - ✅ Objectifs reflètent temps réel de travail
+  - ✅ Downtime calculé justement pour vendredi
+  - ✅ Performance équitable (pas de pénalité périodes courtes)
+  - ✅ Automatique: Détection par hour string
+- **Fichiers**: 
+  - `public/static/modules/production-calculations.js` (calculateDowntime, getTheoreticalTargetForHour)
+  - `public/static/app.js` (appel avec paramètre hour)
+- **Commit**: 54886c1
 
 **v4.0.49k** : Fix Repetitive Logs/Requests with Local Cache (PERFORMANCE + UX FIX)
 - **Problème**: Logs et requêtes répétitifs même pour données identiques (3-4x par ID: 574, 575, 583)
