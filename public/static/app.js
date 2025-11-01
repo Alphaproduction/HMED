@@ -2037,11 +2037,18 @@ class ProductionDashboard {
     const priorityAlertsContainer = document.getElementById('priorityAlertsContainer');
     if (priorityAlertsContainer) {
       priorityAlertsContainer.addEventListener('click', (e) => {
+        // 🔥 v4.0.49h: Debug - log toutes les classes de l'élément cliqué
+        logger.debug('🖱️ Clic détecté sur:', e.target, 'Classes:', e.target.className);
+        
         // 🔥 v4.0.42: Gérer les clics sur headers de justification pour toggle détails
         const toggleHeader = e.target.closest('.justification-toggle-header');
+        logger.debug('🎯 toggleHeader trouvé:', toggleHeader);
+        
         if (toggleHeader) {
           // Trouver le div des détails (nextElementSibling du header)
           const detailsDiv = toggleHeader.nextElementSibling;
+          logger.debug('📄 detailsDiv:', detailsDiv, 'Classes:', detailsDiv?.className);
+          
           if (detailsDiv && detailsDiv.classList.contains('justification-details')) {
             detailsDiv.classList.toggle('hidden');
             
@@ -2051,9 +2058,13 @@ class ProductionDashboard {
               chevron.classList.toggle('rotate-180');
             }
             
-            logger.debug('👁️ Toggle détails justification');
+            logger.info('✅ Toggle détails justification réussi');
             return; // Stop propagation
+          } else {
+            logger.warn('⚠️ detailsDiv introuvable ou classe manquante');
           }
+        } else {
+          logger.debug('⚠️ Aucun toggleHeader trouvé');
         }
         
         // Trouver l'élément parent avec la classe view-justification-details-row
