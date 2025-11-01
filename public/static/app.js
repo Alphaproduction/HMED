@@ -2038,18 +2038,23 @@ class ProductionDashboard {
     if (priorityAlertsContainer) {
       priorityAlertsContainer.addEventListener('click', (e) => {
         // 🔥 v4.0.49h: Debug - log toutes les classes de l'élément cliqué
-        logger.debug('🖱️ Clic détecté sur:', e.target, 'Classes:', e.target.className);
+        logger.info('🖱️ [PRIORITY-ALERTS] Clic détecté sur priorityAlertsContainer');
+        logger.debug('   Élément:', e.target, 'Classes:', e.target.className);
         
         // 🔥 v4.0.42: Gérer les clics sur headers de justification pour toggle détails
         const toggleHeader = e.target.closest('.justification-toggle-header');
         logger.debug('🎯 toggleHeader trouvé:', toggleHeader);
         
         if (toggleHeader) {
+          // 🔥 v4.0.49h: Empêcher le clic sur le badge vert de bloquer la propagation
+          e.stopPropagation();
+          
           // Trouver le div des détails (nextElementSibling du header)
           const detailsDiv = toggleHeader.nextElementSibling;
           logger.debug('📄 detailsDiv:', detailsDiv, 'Classes:', detailsDiv?.className);
           
           if (detailsDiv && detailsDiv.classList.contains('justification-details')) {
+            const wasHidden = detailsDiv.classList.contains('hidden');
             detailsDiv.classList.toggle('hidden');
             
             // Tourner le chevron
@@ -2058,13 +2063,13 @@ class ProductionDashboard {
               chevron.classList.toggle('rotate-180');
             }
             
-            logger.info('✅ Toggle détails justification réussi');
+            logger.info(`✅ Toggle détails justification réussi: ${wasHidden ? 'OUVERT' : 'FERMÉ'}`);
             return; // Stop propagation
           } else {
-            logger.warn('⚠️ detailsDiv introuvable ou classe manquante');
+            logger.warn('⚠️ detailsDiv introuvable ou classe manquante', 'Next sibling:', toggleHeader.nextElementSibling);
           }
         } else {
-          logger.debug('⚠️ Aucun toggleHeader trouvé');
+          logger.debug('⚠️ Aucun toggleHeader trouvé, élément cliqué:', e.target);
         }
         
         // Trouver l'élément parent avec la classe view-justification-details-row
