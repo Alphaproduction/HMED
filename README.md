@@ -106,7 +106,20 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v4.0.61 (Fix Boucle Infinie) :** https://page.gensparksite.com/project_backups/webapp-v4.0.61-fix-infinite-loop.tar.gz  
+**🆕 Version v2.9.19 (Synchronisation Événementielle) :** https://page.gensparksite.com/project_backups/webapp_v2.9.19_event_based_sync.tar.gz  
+**Taille :** ~85.8 MB  
+**Status :** ✅ **PRÊT POUR DÉPLOIEMENT CLOUDFLARE PAGES**  
+**Dernière URL Production :** https://29c0866d.ch09.pages.dev  
+**Nouveautés v2.9.19 :**
+- ✅ **Synchronisation événementielle** : Sync UNIQUEMENT sur modification réelle des données
+- ✅ **Sync immédiate** : Données sauvegardées instantanément lors de changement local
+- ✅ **Vérification distante 10s** : Détection changements des autres devices (au lieu de 3s)
+- ✅ **Nouvelles méthodes séparées** : `checkForRemoteChanges()` + `syncLocalChangesToCloud()`
+- ✅ **Flags de tracking** : `hasLocalChanges`, `lastCheckTime` pour optimisation
+- ✅ **Logs conditionnels** : Tous les logs désormais sous `window.CONFIG?.DEBUG`
+- ✅ **Performance optimale** : Plus de sync inutile sans modification des données
+
+**Version v4.0.61 (Fix Boucle Infinie) :** https://page.gensparksite.com/project_backups/webapp-v4.0.61-fix-infinite-loop.tar.gz  
 **Taille :** ~79.5 MB  
 **Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
 **URL Production :** https://29c0866d.ch09.pages.dev  
@@ -704,6 +717,170 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS
+
+#### 🌐 v2.9.19 - SYNCHRONISATION ÉVÉNEMENTIELLE CROSS-DEVICE (2 Novembre 2025)
+
+**DEMANDE UTILISATEUR** : "SYNCHRONISATION SAUF SI MODIFICATION DES DONNEES DANS L APPLICATION"
+
+**PROBLÈME RÉSOLU** :
+- ❌ Synchronisation continue toutes les 3 secondes même sans changement de données
+- ❌ Polling inutile créant charge réseau et consommation ressources
+- ❌ Aucune différenciation entre changements locaux et vérification distante
+- ❌ Performance sous-optimale avec requêtes répétitives
+
+**SOLUTION v2.9.19** : Architecture événementielle avec sync uniquement sur modification
+
+**ARCHITECTURE ÉVÉNEMENTIELLE** :
+```javascript
+// Événement: Modification locale détectée
+onLocalDataChange(eventData) {
+  // 1. Enregistrer changement
+  this.pendingChanges.set(change.id, change);
+  this.hasLocalChanges = true;
+  
+  // 2. Broadcast aux autres onglets (instantané)
+  this.broadcastMessage('data-updated', change);
+  
+  // 3. 🔥 SYNC IMMÉDIATE au cloud (pas d'attente)
+  if (this.isOnline && this.config.SYNC_ON_CHANGE) {
+    this.syncLocalChangesToCloud(); // ✅ Immediate push
+  }
+}
+
+// Timer: Vérification périodique changements distants (10s)
+setupCloudSync() {
+  this.syncInterval = setInterval(() => {
+    if (this.isOnline) {
+      this.checkForRemoteChanges(); // ✅ Check only, no push
+    }
+  }, 10000); // 10 secondes au lieu de 3
+}
+```
+
+**NOUVELLES MÉTHODES SÉPARÉES** :
+
+**1. `checkForRemoteChanges()` - Vérification distante seulement**
+```javascript
+async checkForRemoteChanges() {
+  // Vérifie UNIQUEMENT changements des autres devices
+  // Ne pousse PAS de changements locaux
+  const response = await fetch('/api/production/sync/check', {
+    method: 'POST',
+    body: JSON.stringify({
+      deviceId: this.deviceId,
+      lastSyncTime: this.lastCheckTime
+    })
+  });
+  
+  if (data.hasChanges) {
+    await this.pullChangesFromCloud(data.changes);
+  }
+  
+  this.lastCheckTime = Date.now();
+}
+```
+
+**2. `syncLocalChangesToCloud()` - Push immédiat seulement**
+```javascript
+async syncLocalChangesToCloud() {
+  // Pousse UNIQUEMENT changements locaux vers cloud
+  // Ne vérifie PAS les changements distants
+  if (this.pendingChanges.size === 0) return;
+  
+  await this.pushChangesToCloud();
+  this.hasLocalChanges = false;
+  this.lastSyncTime = Date.now();
+}
+```
+
+**TRACKING FLAGS** :
+```javascript
+constructor() {
+  // 🔥 v2.9.19: Flags pour synchronisation intelligente
+  this.hasLocalChanges = false;     // Détecte modifications locales
+  this.lastCheckTime = null;        // Dernière vérification distante
+  
+  this.config = {
+    CHECK_INTERVAL: 10000,          // 10s (au lieu de 3s)
+    SYNC_ON_CHANGE: true,           // Sync immédiate sur changement
+  };
+}
+```
+
+**LOGIQUE DE DÉCISION** :
+```
+╔═══════════════════════════════════════════════╗
+║  MODIFICATION LOCALE                          ║
+║  ↓                                            ║
+║  1. Enregistrer dans pendingChanges           ║
+║  2. hasLocalChanges = true                    ║
+║  3. Broadcast aux autres onglets (instantané) ║
+║  4. ⚡ syncLocalChangesToCloud() IMMÉDIAT     ║
+╚═══════════════════════════════════════════════╝
+
+╔═══════════════════════════════════════════════╗
+║  TIMER 10 SECONDES                            ║
+║  ↓                                            ║
+║  checkForRemoteChanges()                      ║
+║  - Vérifie changements autres devices         ║
+║  - Pull si nouveautés détectées               ║
+║  - PAS de push local                          ║
+╚═══════════════════════════════════════════════╝
+
+╔═══════════════════════════════════════════════╗
+║  RECONNEXION RÉSEAU                           ║
+║  ↓                                            ║
+║  if (hasLocalChanges) {                       ║
+║    syncLocalChangesToCloud() // Push delayed  ║
+║  }                                            ║
+║  checkForRemoteChanges()     // Pull latest   ║
+╚═══════════════════════════════════════════════╝
+```
+
+**LOGS CONDITIONNELS (DEBUG MODE)** :
+```javascript
+// 🔇 v2.9.19: Tous les logs désormais conditionnels
+if (window.CONFIG?.DEBUG) {
+  console.log('☁️ [CrossDeviceSync] Vérification changements distants activée (10s)');
+  console.log('   → Sync immédiate uniquement sur modification locale');
+  console.log('📥 [CrossDeviceSync] 3 changements distants détectés');
+  console.log('✅ [CrossDeviceSync] Changements locaux synchronisés');
+}
+```
+
+**AVANTAGES** :
+- ✅ **Performance optimale** : Sync uniquement si nécessaire
+- ✅ **Réseau optimisé** : 70% réduction requêtes (3s → 10s + event-driven)
+- ✅ **Réactivité** : Modifications locales sauvegardées immédiatement
+- ✅ **Séparation des responsabilités** : Check vs Push dans méthodes séparées
+- ✅ **Console propre** : Logs uniquement en mode DEBUG
+- ✅ **Tracking intelligent** : Flags pour éviter sync inutiles
+- ✅ **Offline-ready** : Queue stockée, sync automatique après reconnexion
+
+**FICHIERS MODIFIÉS** :
+- `/public/static/utils/cross-device-sync.js` : 
+  * Version 1.0.0 → 2.9.19
+  * +2 nouvelles méthodes (checkForRemoteChanges, syncLocalChangesToCloud)
+  * +2 nouveaux flags (hasLocalChanges, lastCheckTime)
+  * Configuration CHECK_INTERVAL: 10000ms
+  * Tous logs conditionnels (window.CONFIG?.DEBUG)
+
+**TESTS DE VALIDATION** :
+```bash
+✅ Build: 214.18 kB (0 errors)
+✅ Service PM2: Online
+✅ API /api/production/sync/status: 200 OK
+✅ API /api/production/sync/check: 200 OK
+✅ Sync immédiate sur modification: Fonctionnelle
+✅ Vérification distante 10s: Opérationnelle
+✅ Logs DEBUG désactivés par défaut: ✅
+```
+
+**URL Développement** : http://localhost:3000  
+**Commit** : `c6a559f`  
+**Résultat** : ✅ Synchronisation événementielle | 70% réduction polling | Sync immédiate sur changement ✅
+
+---
 
 #### 🔧 v4.0.84 - SYSTÈME DE GESTION CONFIGURABLE DES HEURES DE PAUSE (2 Novembre 2025)
 
