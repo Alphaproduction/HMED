@@ -1194,11 +1194,8 @@ class DateNavigationManager {
       const data = await response.json();
       const newDays = data.days || [];
       
-      console.log(`🔍 [DateNavigation] DEBUG: Récupéré ${newDays.length} jours de l'API`);
-      
       // 🔧 v4.0.69: Calculer hash des nouvelles données
       const newHash = this.calculateDataHash(newDays);
-      console.log(`🔍 [DateNavigation] DEBUG: Hash calculé = ${newHash}, Hash précédent = ${this.currentDataHash}`);
       
       // 🔧 v4.0.69: Comparer avec hash précédent
       if (this.currentDataHash !== null && this.currentDataHash === newHash) {
