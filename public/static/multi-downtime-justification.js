@@ -909,6 +909,17 @@
           }
         }
         
+        // 🔧 v4.0.85: MISE À JOUR DE LA COLONNE OBJECTIF (pour affichage TRS/TRG)
+        logger.debug('🔧 [v4.0.85] Mise à jour colonne Objectif après PAUSE...');
+        if (typeof window.dashboard.updateTableObjectivesColumn === 'function') {
+          try {
+            window.dashboard.updateTableObjectivesColumn();
+            logger.info('✅ [v4.0.85] Colonne Objectif mise à jour (arrêts planifiés pour TRS/TRG)');
+          } catch (err) {
+            logger.error('❌ [v4.0.85] Erreur updateTableObjectivesColumn:', err);
+          }
+        }
+        
         // Scanner pour mettre à jour tous les autres clignotements
         logger.debug('🔧 Tentative scanAndBlinkDowntimes...');
         logger.debug('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);
