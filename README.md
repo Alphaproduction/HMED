@@ -704,6 +704,133 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### ✅ DERNIÈRES CORRECTIONS
 
+#### 🔧 v4.0.75 - FIX CRITIQUE: forceRefresh PARAMETER POUR ACTUALISER HISTORIQUE MANUELLEMENT (2 Novembre 2025)
+
+**DEMANDE UTILISATEUR** : "LES DONNEES NE SONT PAS ACTUALISER DANS L HISTORIQUE"
+
+**PROBLÈME RÉSOLU** :
+- ❌ Clic sur "Actualiser Données" ne rafraîchissait pas les données dans l'historique malgré le déclenchement de `loadHistoryDays()`
+- ❌ Le système de comparaison de hash (v4.0.69) empêchait le refresh si le hash était identique
+- ❌ Comportement correct pour auto-refresh (éviter reloads inutiles) MAIS incorrect pour refresh manuel explicite de l'utilisateur
+- ❌ L'utilisateur s'attend à voir les données actualisées après avoir cliqué explicitement sur "Actualiser Données"
+
+**SOLUTION v4.0.75** : Paramètre `forceRefresh` pour bypass hash comparison lors d'actions manuelles
+
+**MODIFICATIONS TECHNIQUES** :
+
+**1. ✅ Signature de fonction modifiée (`date-navigation.js` ligne 1180)**
+```javascript
+// AVANT v4.0.74:
+async loadHistoryDays() {
+  // ... logique de hash comparison qui bloque refresh si hash identique
+}
+
+// APRÈS v4.0.75:
+async loadHistoryDays(forceRefresh = false) {
+  if (forceRefresh) {
+    console.log('📊 [DateNavigationManager] ⚡ FORCE REFRESH - Bypass hash comparison');
+  }
+  
+  // ... fetch data ...
+  
+  const newHash = this.calculateDataHash(newDays);
+  
+  // 🔧 v4.0.75: Skip hash comparison si forceRefresh=true
+  if (!forceRefresh && this.currentDataHash !== null && this.currentDataHash === newHash) {
+    console.log('⏸️ [DateNavigation] AUCUN CHANGEMENT détecté - Refresh ignoré');
+    this.isLoadingHistory = false;
+    if (this.historyDaysList) {
+      this.renderHistoryDays();
+    }
+    return;
+  }
+  
+  if (forceRefresh && this.currentDataHash === newHash) {
+    console.log('⚡ [DateNavigation] FORCE REFRESH - Hash identique mais refresh forcé');
+  }
+  
+  // Continue avec le refresh normal...
+}
+```
+
+**2. ✅ Bouton "Actualiser Données" principal (`production-chart.js` ligne 442)**
+```javascript
+// AVANT v4.0.74:
+updateBtn.addEventListener('click', () => {
+  this.loadDataFromTable();
+  window.dateNavigation.loadHistoryDays(); // ❌ Bloqué si hash identique
+});
+
+// APRÈS v4.0.75:
+updateBtn.addEventListener('click', () => {
+  this.loadDataFromTable();
+  window.dateNavigation.loadHistoryDays(true); // ✅ Force le refresh
+});
+```
+
+**3. ✅ Connecteur manuel (`manual-tools-connector.js` ligne 77)**
+```javascript
+// AVANT v4.0.74:
+manualSync() {
+  // ... sync logic ...
+  window.dateNavigation.loadHistoryDays(); // ❌ Bloqué si hash identique
+}
+
+// APRÈS v4.0.75:
+manualSync() {
+  // ... sync logic ...
+  window.dateNavigation.loadHistoryDays(true); // ✅ Force le refresh
+}
+```
+
+**4. ✅ Modal diagnostic (`SaveStatusIndicator.js` ligne 305)**
+```javascript
+// AVANT v4.0.74:
+refreshBtn.addEventListener('click', () => {
+  // ... refresh logic ...
+  window.dateNavigation.loadHistoryDays(); // ❌ Bloqué si hash identique
+});
+
+// APRÈS v4.0.75:
+refreshBtn.addEventListener('click', () => {
+  // ... refresh logic ...
+  window.dateNavigation.loadHistoryDays(true); // ✅ Force le refresh
+});
+```
+
+**LOGIQUE DE DÉCISION** :
+```
+Action Auto (scan/save/timer) → loadHistoryDays()
+  → Hash identique ? SKIP refresh (optimisation)
+  → Hash différent ? Refresh normal ✅
+
+Action Manuelle (bouton clic) → loadHistoryDays(true)
+  → forceRefresh=true ? BYPASS hash comparison
+  → Refresh forcé TOUJOURS ✅
+```
+
+**AVANTAGES** :
+- ✅ **Optimisation préservée** : Auto-refresh intelligent (évite reloads inutiles)
+- ✅ **UX améliorée** : Refresh manuel GARANTIT l'actualisation
+- ✅ **Comportement prévisible** : L'utilisateur voit TOUJOURS les données actualisées après clic manuel
+- ✅ **Pas de breaking change** : Paramètre optionnel (`forceRefresh = false` par défaut)
+
+**FICHIERS MODIFIÉS** :
+- `public/static/utils/date-navigation.js` : Fonction `loadHistoryDays()` + logique hash
+- `public/static/modules/production-chart.js` : Bouton "Actualiser Données"
+- `public/static/manual-tools-connector.js` : Méthode `manualSync()`
+- `public/static/components/SaveStatusIndicator.js` : Bouton "Actualiser Maintenant" modal
+
+**DÉPLOIEMENT** :
+- **URL** : https://a10ae9ff.ch09.pages.dev
+- **Build** : 210.98 kB (0 errors)
+- **Upload** : 4 fichiers (1.20 sec)
+- **Commit** : `8914e3b`
+
+**RÉSULTAT** : ✅ Historique se rafraîchit TOUJOURS après clic manuel sur "Actualiser Données" | Hash comparison bypassed pour actions utilisateur explicites | Optimisation auto-refresh préservée ✅
+
+---
+
 #### 🔧 v4.0.52 - FIX: RAFRAÎCHISSEMENT TABLEAU LORS SÉLECTION DATE HISTORIQUE (1 Novembre 2025)
 
 **DEMANDE UTILISATEUR** : "LES MISE A JOUR DE L HISTORIQUE DOIT REMETTRE TOUT LE TABLEAU DE PRODUCTION A JOUR SI IL YA UNE MODIFICATION DE DONNEES"
