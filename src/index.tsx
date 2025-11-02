@@ -1365,6 +1365,8 @@ app.get('/', (c) => {
         <script src={`/static/components/SaveStatusIndicator.js?${cacheBuster}`}></script>
         {/* 📅 v2.6.38: Gestionnaire de navigation dans l'historique des dates */}
         <script src={`/static/utils/date-navigation.js?${cacheBuster}`}></script>
+        {/* 🚀 v4.0.77: Système intelligent de synchronisation temps réel (MutationObserver + IntersectionObserver + BroadcastChannel) */}
+        <script src={`/static/utils/smart-sync-manager.js?${cacheBuster}`}></script>
         {/* 🛡️ v2.6.40: Système ultra-robuste de préservation des données (1 an) */}
         <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}

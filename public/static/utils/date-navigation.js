@@ -78,28 +78,23 @@ class DateNavigationManager {
     this.loadDataForSmartFeatures();
     
     // 🔧 v4.0.61: Rafraîchir l'historique avec debouncing (évite boucle infinie)
-    // 🔧 v4.0.71: Écouter save-success et ensure-success SEULEMENT si modal ouvert
+    // 🔧 v4.0.77: DÉSACTIVÉ - SmartSyncManager gère maintenant la synchronisation intelligente
+    // La logique ci-dessous est remplacée par le système MutationObserver + IntersectionObserver
+    // Qui rafraîchit l'historique automatiquement quand visible ET quand données changent
+    
+    // ANCIEN CODE v4.0.71 (SUPPRIMÉ):
+    // Restriction qui empêchait l'historique de se rafraîchir quand modal fermé
+    // Causait le bug où les données saisies ne se reflétaient pas dans l'historique
+    
     if (window.queueManager) {
+      // 🔧 v4.0.77: Ces listeners sont maintenant gérés par SmartSyncManager
+      // On les garde pour compatibilité descendante mais ils ne font rien
       window.queueManager.on('save-success', (eventData) => {
-        // 🔧 v4.0.71: Ne rafraîchir QUE si le modal est ouvert
-        if (!this.historyDaysModal || !this.historyDaysModal.classList.contains('active')) {
-          console.log('⏸️ [DateNavigation] Sauvegarde détectée MAIS modal fermé → Refresh ignoré');
-          return;
-        }
-        
-        console.log('📊 [DateNavigation] Sauvegarde détectée + modal ouvert → Tentative rafraîchissement');
-        this.debouncedLoadHistoryDays();
+        console.log('📊 [DateNavigation] save-success reçu (géré par SmartSyncManager)');
       });
       
       window.queueManager.on('ensure-success', (eventData) => {
-        // 🔧 v4.0.71: Ne rafraîchir QUE si le modal est ouvert
-        if (!this.historyDaysModal || !this.historyDaysModal.classList.contains('active')) {
-          console.log('⏸️ [DateNavigation] Ensure détecté MAIS modal fermé → Refresh ignoré');
-          return;
-        }
-        
-        console.log('📊 [DateNavigation] Ensure détecté + modal ouvert → Tentative rafraîchissement');
-        this.debouncedLoadHistoryDays();
+        console.log('📊 [DateNavigation] ensure-success reçu (géré par SmartSyncManager)');
       });
     }
     

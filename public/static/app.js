@@ -133,6 +133,18 @@ class ProductionDashboard {
     }
     
     // ========================================
+    // 🚀 v4.0.77: SMART SYNC MANAGER - SYSTÈME INTELLIGENT DE SYNCHRONISATION TEMPS RÉEL
+    // ========================================
+    // Technologies: MutationObserver + IntersectionObserver + BroadcastChannel API
+    // Garantit que TOUTES les saisies → Sauvegarde automatique → Historique à jour
+    if (window.SmartSyncManager) {
+      window.smartSyncManager = new window.SmartSyncManager();
+      logger.info('✅ [ProductionDashboard] Smart Sync Manager activé (MutationObserver + IntersectionObserver + BroadcastChannel)');
+    } else {
+      logger.warn('⚠️ [ProductionDashboard] SmartSyncManager not found');
+    }
+    
+    // ========================================
     // 🗄️ v4.0.0: DATABASE MANAGEMENT SYSTEM
     // ========================================
     // Initialiser le gestionnaire de bases de données
