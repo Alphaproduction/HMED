@@ -6060,6 +6060,12 @@ class ProductionDashboard {
         // RESPONSABILITÉ UNIQUE: Cette fonction UNIQUEMENT ajoute à la queue
         // Les calculs UI sont déclenchés par QueueManager APRÈS sauvegarde réussie
         
+        // 🔧 v4.0.80: Émettre événement custom pour notifier tous les systèmes
+        window.dispatchEvent(new CustomEvent('tableau-data-modified', {
+          detail: { id, hour, team, produced, compliant }
+        }));
+        logger.debug('📢 [v4.0.80] Événement tableau-data-modified émis');
+        
         // Marquer visuellement comme "en attente de sync"
         row.classList.add('sync-pending');
         this.showSaveIndicator(row, 'saving');
@@ -13911,22 +13917,18 @@ function updateTableSyncStatus(status) {
 }
 
 function startTableAutoRefresh() {
-  // Nettoyer interval existant si présent
-  if (tableAutoRefreshInterval) {
-    clearInterval(tableAutoRefreshInterval);
-  }
+  // 🔧 v4.0.80: DÉSACTIVÉ - Refresh uniquement sur événements, pas en boucle
+  // Le refresh du tableau se fait automatiquement via:
+  // - QueueManager save-success/ensure-success events
+  // - SmartSyncManager MutationObserver
+  // - Saisie utilisateur dans les inputs
   
-  // Démarrer rafraîchissement automatique
-  tableAutoRefreshInterval = setInterval(() => {
-    const tableContent = document.getElementById('tableContent');
-    // Ne rafraîchir QUE si tableau visible (pas minimisé/fermé)
-    if (tableContent && tableContent.offsetHeight > 0) {
-      logger.info('🔄 [v2.6.36.2 Auto-refresh] Mise à jour tableau principal...');
-      loadMainTableData();
-    }
-  }, 5000); // Rafraîchir toutes les 5 secondes
+  logger.info('✅ [v4.0.80] Auto-refresh DÉSACTIVÉ - Synchronisation sur événements uniquement');
   
-  logger.info('✅ [v2.6.36.2] Auto-refresh tableau activé (5s)');
+  // NOTE: Si besoin de réactiver pour cas spécifiques, utiliser plutôt:
+  // - Événements custom déclenchés après modifications
+  // - Refresh manuel via bouton "Actualiser"
+  // - SmartSyncManager pour refresh intelligent historique
 }
 
 function stopTableAutoRefresh() {

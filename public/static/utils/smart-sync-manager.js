@@ -242,15 +242,16 @@ class SmartSyncManager {
    * 🔄 Configuration du refresh intelligent de l'historique
    */
   setupSmartHistoryRefresh() {
-    // Vérifier périodiquement si un refresh est nécessaire
+    // 🔧 v4.0.80: Vérifier moins fréquemment (uniquement fallback)
+    // Le refresh se fait principalement via événements save-success/ensure-success
     setInterval(() => {
       if (this.state.historyNeedsRefresh && this.state.isHistoryVisible) {
         console.log('🔄 [SmartSync] Refresh automatique déclenché (historique visible + needs refresh)');
         this.refreshHistoryNow();
       }
-    }, 5000); // Vérifier toutes les 5 secondes
+    }, 15000); // 🔧 v4.0.80: Réduit à 15s (fallback uniquement)
     
-    console.log('✅ [SmartSync] Smart History Refresh configuré');
+    console.log('✅ [SmartSync] Smart History Refresh configuré (15s fallback)');
   }
   
   /**

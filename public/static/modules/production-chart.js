@@ -1420,19 +1420,44 @@ function setupBroadcastChannel() {
   detachedChannel = new BroadcastChannel('production_chart_sync');
   console.log('✅ [DÉTACHEMENT] Canal BroadcastChannel initialisé');
   
-  // Synchroniser automatiquement toutes les 2 secondes
-  setInterval(() => {
+  // 🔧 v4.0.80: Synchroniser UNIQUEMENT sur modifications tableau
+  // Écouter les événements de modification au lieu de polling continu
+  
+  // 1. Écouter événement custom (immédiat)
+  window.addEventListener('tableau-data-modified', () => {
     if (detachedWindow && !detachedWindow.closed) {
       sendChartUpdate();
-    } else {
-      // Nettoyer si la fenêtre est fermée
+      console.log('📊 [v4.0.80] Graphique détaché mis à jour suite à modification');
+    }
+  });
+  
+  // 2. Écouter événements QueueManager (après sauvegarde)
+  if (window.queueManager) {
+    window.queueManager.on('save-success', () => {
+      if (detachedWindow && !detachedWindow.closed) {
+        sendChartUpdate();
+      }
+    });
+    
+    window.queueManager.on('ensure-success', () => {
+      if (detachedWindow && !detachedWindow.closed) {
+        sendChartUpdate();
+      }
+    });
+    
+    console.log('✅ [v4.0.80] Sync graphique détaché: sur événements uniquement');
+  }
+  
+  // Vérifier périodiquement si fenêtre fermée (cleanup seulement)
+  setInterval(() => {
+    if (detachedWindow && detachedWindow.closed) {
       if (detachedChannel) {
         detachedChannel.close();
         detachedChannel = null;
         console.log('🧹 [DÉTACHEMENT] Canal fermé (fenêtre détachée fermée)');
       }
     }
-  }, 2000);
+  }, 10000); // Vérifier toutes les 10s (cleanup uniquement)
 }
 
 /**
@@ -1576,12 +1601,37 @@ export async function initProductionChart() {
     }, 5000);
   }
   
-  // Sauvegarder automatiquement les données toutes les 2 secondes
-  setInterval(() => {
+  // 🔧 v4.0.80: Mise à jour UNIQUEMENT après modifications tableau
+  // Écouter les événements au lieu de polling continu
+  
+  // 1. Écouter événement custom tableau-data-modified (immédiat)
+  window.addEventListener('tableau-data-modified', (e) => {
+    console.log('📊 [v4.0.80] Tableau modifié → Mise à jour graphique', e.detail);
     if (window.productionChart) {
-      window.productionChart.saveDataToStorage();
+      window.productionChart.loadDataFromTable();
     }
-  }, 2000);
+  });
+  
+  // 2. Écouter save-success du QueueManager (après sauvegarde DB)
+  if (window.queueManager) {
+    window.queueManager.on('save-success', () => {
+      if (window.productionChart) {
+        window.productionChart.saveDataToStorage();
+        window.productionChart.loadDataFromTable();
+        console.log('💾 [v4.0.80] Graphique mis à jour suite à save-success');
+      }
+    });
+    
+    window.queueManager.on('ensure-success', () => {
+      if (window.productionChart) {
+        window.productionChart.saveDataToStorage();
+        window.productionChart.loadDataFromTable();
+        console.log('💾 [v4.0.80] Graphique mis à jour suite à ensure-success');
+      }
+    });
+    
+    console.log('✅ [v4.0.80] Graphique: mise à jour sur événements uniquement');
+  }
   
   console.log('✅ ProductionChart Module initialisé');
   
