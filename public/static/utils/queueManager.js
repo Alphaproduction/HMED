@@ -480,6 +480,9 @@ class QueueManager {
         console.log(`✅ [v4.0.49k] Envoi PUT /api/production/${id}:`, payloadData);
       }
       
+      // 🔧 v4.0.73: Vérifier types AVANT stringify
+      console.log(`🔍 [DEBUG] Types avant stringify:`, Object.entries(payloadData).map(([k, v]) => `${k}=${typeof v}(${v})`).join(', '));
+      
       const response = await d1Fetch('/api/production/' + id, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
