@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.73-blue)
+![Version](https://img.shields.io/badge/version-4.0.74-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.73 :** https://91c7a87a.ch09.pages.dev ⚡ **VERSION 4.0.73 - AUTO-FIX validé 100% fonctionnel (tous types corrects, file d'attente fluide) ✅**  
+**🆕 Déploiement v4.0.74 :** https://d2971340.ch09.pages.dev ⚡ **VERSION 4.0.74 - SÉCURITÉ: Force refresh historique manuel sur bouton "Actualiser Données" ✅**  
+**Déploiement v4.0.73 :** https://91c7a87a.ch09.pages.dev ⚡ **VERSION 4.0.73 - AUTO-FIX validé 100% fonctionnel (tous types corrects, file d'attente fluide) ✅**  
 **Déploiement v4.0.72 :** https://bbb882b8.ch09.pages.dev ⚡ **VERSION 4.0.72 - FIX: Crash modal diagnostic résolu (filtrer erreurs invalides sans severity) ✅**  
 **Déploiement v4.0.71 :** https://f9e30ed8.ch09.pages.dev ⚡ **VERSION 4.0.71 - OPTIMISATION ULTIME: Refresh historique SEULEMENT si modal ouvert (0% refresh si fermé, ~90% réduction globale) ✅**  
 **Déploiement v4.0.70 :** https://e448c85c.ch09.pages.dev ⚡ **VERSION 4.0.70 - FIX CRITIQUE: Loader infini Centre Historique résolu (restaurer contenu si aucun changement) ✅**  
