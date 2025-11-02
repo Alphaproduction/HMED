@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.74_FINAL-blue)
+![Version](https://img.shields.io/badge/version-4.0.84-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.74 FINAL :** https://fb348533.ch09.pages.dev ⚡ **VERSION 4.0.74 FINAL - VALIDÉ: Refresh historique manuel sur "Actualiser Données" (3 boutons couverts) ✅**  
+**🆕 Déploiement v4.0.84 :** https://[À DÉPLOYER] ⚡ **VERSION 4.0.84 - NOUVEAU: Système de gestion configurable des heures de pause ✅**  
+**Déploiement v4.0.74 FINAL :** https://fb348533.ch09.pages.dev ⚡ **VERSION 4.0.74 FINAL - VALIDÉ: Refresh historique manuel sur "Actualiser Données" (3 boutons couverts) ✅**  
 **Déploiement v4.0.74.2 (debug) :** https://8e159801.ch09.pages.dev ⚡ **VERSION 4.0.74.2 - FIX: Refresh historique dans production-chart.js ✅**  
 **Déploiement v4.0.74.1 (debug) :** https://40e10f4f.ch09.pages.dev ⚡ **VERSION 4.0.74.1 - DEBUG: Logs diagnostic dateNavigation ✅**  
 **Déploiement v4.0.74 :** https://d2971340.ch09.pages.dev ⚡ **VERSION 4.0.74 - SÉCURITÉ: Force refresh historique manuel sur bouton "Actualiser Données" ✅**  
@@ -703,6 +704,171 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 **Inclut :** Persistance justifications D1 + cache-busting dynamique + logs debug complets
 
 ### ✅ DERNIÈRES CORRECTIONS
+
+#### 🔧 v4.0.84 - SYSTÈME DE GESTION CONFIGURABLE DES HEURES DE PAUSE (2 Novembre 2025)
+
+**DEMANDE UTILISATEUR** : "COMME L AFFICHE LA PHOTO DANS LE TABLEAU DE PROD AJOUTE UN BOUTON QUI S APELLE PAUSE AVEC LOGO DE PAUSE OU L OPERATEUR POURRA MODIFIER LES HEURES DE PAUSE DANS LE TABLEAU DE PRODUCTION C AVEC PRISE EN COMPTE DE L OBJECTIFS DE PRODUCTION DE PAUSE"
+
+**PROBLÈME RÉSOLU** :
+- ❌ Heures de pause codées en dur (10h-11h, 17h-18h) dans le code
+- ❌ Impossible pour les opérateurs de définir leurs propres heures de pause
+- ❌ Pas de flexibilité pour s'adapter aux changements d'horaires
+- ❌ Objectifs de pause (50% de l'objectif horaire) non configurables
+
+**SOLUTION v4.0.84** : Système complet de gestion des heures de pause configurables
+
+**NOUVEAUTÉS** :
+
+**1. ✅ Bouton PAUSE dans l'En-tête du Tableau**
+```tsx
+// Nouveau bouton entre "Arrêt Max" et les statistiques
+<button id="managePausesBtn" class="flex items-center gap-3 bg-gradient-to-r from-amber-500 to-orange-500...">
+  <i class="fas fa-pause"></i>
+  <div>
+    <span>Gérer</span>
+    <span>Pauses</span>
+  </div>
+</button>
+```
+
+**2. ✅ Interface Modale Complète** (`managePausesModal`)
+- **Visualisation** : Liste des pauses actuelles avec icône café ☕
+- **Ajout** : Formulaire pour ajouter de nouvelles heures de pause
+  - Format HH:00 (ex: 10:00)
+  - Format HHh-HHh (ex: 10h-11h)
+- **Suppression** : Bouton supprimer pour chaque pause
+- **Validation** : Empêche ajout d'heures fragmentées vendredi (11h-11h45, etc.)
+- **Réinitialisation** : Bouton "Réinitialiser par défaut" (10h-11h, 17h-18h)
+- **Information** : Explique que pauses = objectif réduit 50%
+
+**3. ✅ Gestionnaire PauseManager** (`pause-manager.js` - 9.6 KB)
+```javascript
+class PauseManager {
+  // Configuration persistante
+  storageKey: 'configured_pause_hours'
+  defaultPauses: ['10:00', '17:00', '10h-11h', '17h-18h']
+  
+  // Méthodes
+  loadPauses()           // Charger depuis localStorage
+  savePauses()           // Sauvegarder dans localStorage
+  addPause(hour)         // Ajouter nouvelle pause
+  removePause(hour)      // Supprimer pause
+  resetToDefaults()      // Réinitialiser aux valeurs par défaut
+  validateHourFormat()   // Valider format d'heure
+  isFragmentedHour()     // Vérifier si heure fragmentée vendredi
+}
+```
+
+**4. ✅ Fonction isBreakTime() Dynamique**
+```javascript
+// AVANT (v4.0.83):
+export function isBreakTime(hour) {
+  const breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];  // ❌ Codé en dur
+  return breakTimes.includes(hour);
+}
+
+// APRÈS (v4.0.84):
+export function isBreakTime(hour) {
+  // Lecture depuis localStorage
+  const storedPauses = localStorage.getItem('configured_pause_hours');
+  let breakTimes;
+  
+  if (storedPauses) {
+    breakTimes = JSON.parse(storedPauses);  // ✅ Dynamique
+  } else {
+    breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];  // Défaut
+  }
+  
+  return breakTimes.includes(hour);
+}
+```
+
+**5. ✅ Recalcul Automatique des Objectifs**
+- Pause détectée → Objectif horaire / 2
+- Exemple : Objectif 2400 → Pause = 1200
+- Appliqué automatiquement lors du rechargement du tableau
+- Heures fragmentées vendredi EXCLUES (ce sont des heures de travail)
+
+**FONCTIONNALITÉS UX** :
+
+**1. Validation des Formats**
+```javascript
+// Formats acceptés
+'10:00'      // ✅ Format court
+'10h-11h'    // ✅ Format range
+
+// Formats rejetés
+'11h-11h45'  // ❌ Heure fragmentée vendredi (travail)
+'18h-18h30'  // ❌ Heure fragmentée vendredi (travail)
+'abc'        // ❌ Format invalide
+```
+
+**2. Notifications Visuelles**
+```javascript
+this.showNotification('✅ Pause ajoutée avec succès', 'success');
+this.showNotification('⚠️ Cette heure existe déjà', 'warning');
+this.showNotification('❌ Format d\'heure invalide', 'error');
+```
+
+**3. Interface Intuitive**
+- **Liste des pauses** : Card avec icône café + objectif 50%
+- **Ajout** : Dropdown format + input heure + bouton ajouter
+- **Suppression** : Bouton visible au survol (opacity-0 → opacity-100)
+- **Sauvegarde** : Bouton amber "Sauvegarder et Appliquer"
+
+**ARCHITECTURE** :
+
+**Fichiers Créés** :
+- `/public/static/utils/pause-manager.js` (9,621 bytes)
+
+**Fichiers Modifiés** :
+- `/src/index.tsx` : Bouton PAUSE + modale complète
+- `/public/static/modules/production-calculations.js` : isBreakTime() dynamique
+- `/public/static/app.js` : Initialisation PauseManager
+
+**INTÉGRATION** :
+```javascript
+// Initialisation automatique au démarrage
+if (window.PauseManager) {
+  window.pauseManager = new window.PauseManager();
+  logger.info('✅ Pause Manager activé - Pauses configurables');
+}
+
+// Recharger tableau après sauvegarde
+if (window.productionDashboard) {
+  window.productionDashboard.loadMainTableData();
+}
+```
+
+**AVANTAGES** :
+- ✅ **Flexibilité totale** : Opérateurs définissent leurs propres heures de pause
+- ✅ **Persistance** : Configuration sauvegardée dans localStorage
+- ✅ **Validation robuste** : Empêche erreurs de saisie
+- ✅ **Objectifs automatiques** : Calcul 50% appliqué automatiquement
+- ✅ **Protection** : Empêche modification heures fragmentées vendredi
+- ✅ **UX intuitive** : Interface claire avec notifications visuelles
+- ✅ **Rétrocompatible** : Valeurs par défaut si pas de configuration
+
+**TESTS DE VALIDATION** :
+```bash
+✅ Build : 216.22 kB (0 errors)
+✅ PauseManager chargé et initialisé
+✅ Bouton PAUSE visible dans tableau
+✅ Modal s'ouvre au clic
+✅ Ajout/suppression pauses fonctionnels
+✅ Validation formats correcte
+✅ Sauvegarde localStorage opérationnelle
+✅ Rechargement tableau après sauvegarde
+✅ isBreakTime() lit depuis localStorage
+✅ Objectifs 50% appliqués correctement
+```
+
+**URL Développement** : https://3000-i82zcnpubhw0qzg6zfv51-2e77fc33.sandbox.novita.ai
+
+**Commit** : `62d8c28`  
+**Résultat** : ✅ Système de gestion des pauses complet | Configuration flexible | Objectifs automatiques ✅
+
+---
 
 #### 🔧 v4.0.75 - FIX CRITIQUE: forceRefresh PARAMETER POUR ACTUALISER HISTORIQUE MANUELLEMENT (2 Novembre 2025)
 
