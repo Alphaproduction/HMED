@@ -3875,6 +3875,52 @@ class ProductionDashboard {
     return null;
   }
   
+  // 🔄 v4.0.87: NOUVEAU - Mettre à jour les calculs d'une ligne (objectifs, arrêts, badge PAUSE)
+  updateRowCalculations(row) {
+    logger.info('🔧 [v4.0.87] updateRowCalculations APPELÉE');
+  
+    if (!row) {
+      logger.warn('⚠️ updateRowCalculations: row est null');
+      return;
+    }
+    
+    try {
+      // Récupérer les données de la ligne
+      const hourCell = row.querySelector('.modern-hour-cell .hour-time');
+      const quantityInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      
+      if (!hourCell || !quantityInput || !compliantInput) {
+        logger.warn('⚠️ updateRowCalculations: Cellules manquantes');
+        return;
+      }
+      
+      const hour = hourCell.textContent.trim();
+      const quantityProduced = parseInt(quantityInput.value) || 0;
+      const quantityCompliant = parseInt(compliantInput.value) || 0;
+      
+      // Recalculer isBreakTime avec les pauses dynamiques
+      const isBreakTime = ProductionCalc.isBreakTime(hour);
+      
+      // Recalculer le statut temporel
+      const timeStatus = this.calculateTimeStatus(quantityProduced, quantityCompliant);
+      
+      // Regénérer le HTML de la cellule d'heure (avec badge PAUSE si nécessaire)
+      const newHourCellHTML = this.generateDynamicHourCell(hour, timeStatus, isBreakTime);
+      const hourCellContainer = row.querySelector('.modern-hour-cell');
+      if (hourCellContainer) {
+        hourCellContainer.innerHTML = newHourCellHTML;
+        logger.info(`✅ [v4.0.86] Cellule d'heure ${hour} régénérée avec badge PAUSE`);
+      }
+      
+      // Mettre à jour la colonne Objectif
+      this.updateTableObjectivesColumn();
+      
+    } catch (err) {
+      logger.error('❌ updateRowCalculations erreur:', err);
+    }
+  }
+  
   // 🛠️ ANCIENNES FONCTIONS SUPPRIMÉES - Utilise maintenant le système IA unifié
   
   // 🏭 NOUVEAU: Sélection cause d'arrêt
@@ -4476,7 +4522,29 @@ class ProductionDashboard {
     // 🚀 v2.3.0: Système de performance intelligent (remplace isOvertimeHour)
     // Pas de classe "overtime" hardcodée, la performance est gérée par analyzePerformance()
     
-    if (isBreakTime) {
+    // 🔧 v4.0.86: Vérifier AUSSI les pauses déclarées dynamiquement par l'opérateur
+    let hasDynamicPause = false;
+    if (window.dashboard && window.dashboard.justifiedDowntimes) {
+      for (let [key, value] of window.dashboard.justifiedDowntimes) {
+        const [justifiedHour, team] = key.split('_');
+        if (justifiedHour === hour) {
+          if (value.justifications && Array.isArray(value.justifications)) {
+            for (const justif of value.justifications) {
+              if (justif.equipment && justif.equipment.toLowerCase().includes('pause')) {
+                hasDynamicPause = true;
+                break;
+              }
+            }
+          }
+        }
+        if (hasDynamicPause) break;
+      }
+    }
+    
+    // Considérer l'heure comme pause si SOIT isBreakTime SOIT hasDynamicPause
+    const isPauseHour = isBreakTime || hasDynamicPause;
+    
+    if (isPauseHour) {
       hourClass += ' hour-break';
       statusIcon = '<i class="fas fa-coffee"></i>';
       statusText = 'Pause';

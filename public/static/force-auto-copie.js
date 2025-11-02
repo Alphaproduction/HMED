@@ -184,6 +184,15 @@
   // FONCTION: Mise à jour outils page accueil
   // ============================================
   function updateHomeTools() {
+    // 🔧 v4.1.1: DÉSACTIVÉ - Ne pas synchroniser à chaque frappe
+    // La synchronisation sera déclenchée uniquement lors de:
+    // - Sauvegarde explicite (bouton save)
+    // - Validation de justification
+    // - Changement de date
+    // Ne pas polluer les logs ni surcharger le système
+    return;
+    
+    /* ANCIEN CODE - SYNCHRONISATION EXCESSIVE
     try {
       // Appeler directement la fonction du dashboard (kpi-fixes.js)
       if (window.dashboard && typeof window.dashboard.updateAllDisplays === 'function') {
@@ -195,6 +204,7 @@
     } catch (e) {
       logger.error('⚠️ Erreur updateHomeTools:', e.message);
     }
+    */
   }
   
   // ============================================

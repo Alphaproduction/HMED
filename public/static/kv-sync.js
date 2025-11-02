@@ -14,7 +14,7 @@ import { apiClient, ApiError } from './utils/api-client.js';
   // Configuration - OPTIMISÉ POUR TEMPS RÉEL
   const KV_API_BASE = '/api/kv';
   const SYNC_INTERVAL = 5000; // ⚡ Synchroniser toutes les 5 secondes (temps réel)
-  const AUTO_SAVE_DELAY = 1000; // ⚡ Sauvegarder 1 seconde après modification (temps réel)
+  const AUTO_SAVE_DELAY = 3000; // 🔧 v3.6.0: Sauvegarder 3 secondes après dernière modification (éviter synchro excessive)
   const REFRESH_INTERVAL = 3000; // ⚡ Rafraîchir toutes les 3 secondes (temps réel)
 
   let autoSaveTimer = null;

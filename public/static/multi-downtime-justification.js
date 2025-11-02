@@ -892,62 +892,28 @@
           }
         }
         
-        // 🔧 v4.0.85: RECALCUL COMPLET DE LA LIGNE (important pour PAUSE)
-        logger.debug('🔧 [v4.0.85] Recalcul complet de la ligne après justification...');
+        // 🔧 v4.0.87: RECALCUL COMPLET DE LA LIGNE (important pour PAUSE)
+        logger.info('🎯 [v4.0.87] Début recalcul après justification PAUSE');
         if (typeof window.dashboard.findRowByHourTeam === 'function' && 
             typeof window.dashboard.updateRowCalculations === 'function') {
           try {
             const row = window.dashboard.findRowByHourTeam(this.currentDowntimeData.hour, teamNumber);
             if (row) {
               window.dashboard.updateRowCalculations(row);
-              logger.info('✅ [v4.0.85] Ligne recalculée avec nouveaux objectifs (PAUSE détecté)');
-              
-              // 🔧 v4.0.85: AFFICHER LE BADGE ORANGE PAUSE ☕ (SOLUTION SIMPLE ET DIRECTE)
-              const hourCell = row.querySelector('.modern-hour-cell');
-              if (hourCell) {
-                // Vérifier si cette justification contient une PAUSE
-                let hasPause = false;
-                for (const justif of this.justifications) {
-                  if (justif.equipment && justif.equipment.toLowerCase().includes('pause')) {
-                    hasPause = true;
-                    break;
-                  }
-                }
-                
-                if (hasPause) {
-                  // Trouver le div dynamic-hour-cell et ajouter la classe hour-break
-                  const dynamicCell = hourCell.querySelector('.dynamic-hour-cell');
-                  if (dynamicCell) {
-                    dynamicCell.classList.add('hour-break');
-                    // Mettre à jour l'icône et le texte
-                    const statusIndicator = dynamicCell.querySelector('.hour-status-indicator');
-                    if (statusIndicator) {
-                      statusIndicator.innerHTML = '<i class="fas fa-coffee"></i>';
-                    }
-                    const statusText = dynamicCell.querySelector('.hour-status-text');
-                    if (statusText) {
-                      statusText.textContent = 'Pause';
-                    }
-                    logger.info('✅ [v4.0.85] Badge orange PAUSE ☕ affiché automatiquement');
-                  }
-                }
-              }
-            } else {
-              logger.warn('⚠️ [v4.0.85] Ligne non trouvée pour recalcul');
+              logger.info('✅ [v4.0.86] Ligne recalculée avec nouveaux objectifs');
             }
           } catch (err) {
-            logger.error('❌ [v4.0.85] Erreur updateRowCalculations:', err);
+            logger.error('❌ Erreur updateRowCalculations:', err);
           }
         }
         
-        // 🔧 v4.0.85: MISE À JOUR DE LA COLONNE OBJECTIF (pour affichage TRS/TRG)
-        logger.debug('🔧 [v4.0.85] Mise à jour colonne Objectif après PAUSE...');
+        // 🔧 v4.0.86: MISE À JOUR DE LA COLONNE OBJECTIF (pour affichage TRS/TRG)
         if (typeof window.dashboard.updateTableObjectivesColumn === 'function') {
           try {
             window.dashboard.updateTableObjectivesColumn();
-            logger.info('✅ [v4.0.85] Colonne Objectif mise à jour (arrêts planifiés pour TRS/TRG)');
+            logger.info('✅ [v4.0.86] Colonne Objectif mise à jour');
           } catch (err) {
-            logger.error('❌ [v4.0.85] Erreur updateTableObjectivesColumn:', err);
+            logger.error('❌ Erreur updateTableObjectivesColumn:', err);
           }
         }
         
