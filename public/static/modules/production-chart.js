@@ -250,7 +250,10 @@ createCanvas() {
     // Calculer le temps d'arrêt basé sur la production réelle
     const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
     
-    console.log(`📊 [calculateDowntime] ${hour}: Produit=${produced}, Attendu=${expectedProduction.toFixed(0)}, Arrêt=${downtime.toFixed(1)}min (objectif=${currentTarget}/h)`);
+    // 🔇 v2.9.11.2: Log uniquement en mode DEBUG pour éviter spam console
+    if (CONFIG.DEBUG) {
+      console.log(`📊 [calculateDowntime] ${hour}: Produit=${produced}, Attendu=${expectedProduction.toFixed(0)}, Arrêt=${downtime.toFixed(1)}min (objectif=${currentTarget}/h)`);
+    }
     
     return downtime;
   }
@@ -405,7 +408,10 @@ createCanvas() {
     const maxProduction = Math.max(...producedData, currentTarget) * 1.1; // +10% de marge
     const downtimeScale = (maxProduction / currentTarget) * 60;
     
-    console.log(`📊 [Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, ÉchelleArrêts=${downtimeScale.toFixed(1)}min`);
+    // 🔇 v2.9.11.2: Log uniquement en mode DEBUG
+    if (CONFIG.DEBUG) {
+      console.log(`📊 [Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, ÉchelleArrêts=${downtimeScale.toFixed(1)}min`);
+    }
 
     // Mettre à jour l'échelle de l'axe y1 dynamiquement
     this.chart.options.scales.y1.max = Math.ceil(downtimeScale / 10) * 10; // Arrondir à 10 sup
@@ -674,7 +680,10 @@ function openFullscreen() {
           const downtimeScale = (maxProduction / currentTarget) * 60;
           fullscreenChart.options.scales.y1.max = Math.ceil(downtimeScale / 10) * 10;
           
-          console.log(`📊 [Fullscreen - Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, Y1Max=${fullscreenChart.options.scales.y1.max}`);
+          // 🔇 v2.9.11.2: Log uniquement en mode DEBUG
+          if (CONFIG.DEBUG) {
+            console.log(`📊 [Fullscreen - Échelle dynamique] Objectif=${currentTarget}, MaxProd=${maxProduction.toFixed(0)}, Y1Max=${fullscreenChart.options.scales.y1.max}`);
+          }
           
           // Forcer la mise à jour avec resize
           fullscreenChart.resize();
