@@ -1236,7 +1236,8 @@ class ProductionDashboard {
         
         totalProduced += produced;
         totalCompliant += compliant;
-        totalDowntime += this.calculateDowntime(produced, hour);
+        // 🔧 v4.0.68: Passer quantityCompliant pour synchronisation avec backend
+        totalDowntime += this.calculateDowntime(produced, hour, compliant);
         
         logger.debug(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}`);
       }
@@ -3087,11 +3088,12 @@ class ProductionDashboard {
     return row;
   }
   
-  calculateDowntime(quantityProduced, hour = null) {
+  calculateDowntime(quantityProduced, hour = null, quantityCompliant = null) {
     // 🚀 PHASE 2: Utilisation du module production-calculations
+    // 🔧 v4.0.68: Ajout paramètre quantityCompliant pour synchronisation avec backend
     const theoreticalHourlyTarget = this.getCurrentHourlyTarget();
     const isBreakHour = hour && this.isBreakTime(hour);
-    return ProductionCalc.calculateDowntime(quantityProduced, hour, theoreticalHourlyTarget, isBreakHour);
+    return ProductionCalc.calculateDowntime(quantityProduced, hour, theoreticalHourlyTarget, isBreakHour, quantityCompliant);
   }
   
   // 🎯 NOUVEAU: Obtenir l'objectif théorique pour une heure donnée (avec gestion des pauses et périodes partielles vendredi)
@@ -4615,7 +4617,8 @@ class ProductionDashboard {
   updateKPIs(data) {
     const totalProduced = data.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
     const totalCompliant = data.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
-    const totalDowntime = data.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour), 0);
+    // 🔧 v4.0.68: Passer quantityCompliant pour synchronisation avec backend
+    const totalDowntime = data.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour, d.quantity_compliant || 0), 0);
     
     const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     const theoreticalTotal = data.length * 60 * 40; // 40 produits/min * 60 min/heure
@@ -4650,7 +4653,8 @@ class ProductionDashboard {
   updateSingleTeamStats(teamData, teamNumber) {
     const totalProduced = teamData.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
     const totalCompliant = teamData.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
-    const totalDowntime = teamData.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour), 0);
+    // 🔧 v4.0.68: Passer quantityCompliant pour synchronisation avec backend
+    const totalDowntime = teamData.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour, d.quantity_compliant || 0), 0);
     
     const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     const theoreticalTotal = teamData.length * 60 * 40; // 40 produits/min * 60 min/heure

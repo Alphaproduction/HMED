@@ -22,17 +22,25 @@
  * @param {boolean} isBreakHour - Si true, divise le temps de production par 2 (30 min)
  * @returns {number} - Temps d'arrêt en minutes
  */
-export function calculateDowntime(quantityProduced, hour = null, theoreticalHourlyTarget = 2400, isBreakHour = false) {
-  // ✅ CORRECTION PROFONDE: Distinguer null (non saisie) de 0 (vraiment zéro)
-  // Si null/undefined/NaN → retourner 0 (pas d'arrêt)
-  // Si 0 → continuer vers calcul (60 min d'arrêt)
-  const qty = Number(quantityProduced);
+export function calculateDowntime(quantityProduced, hour = null, theoreticalHourlyTarget = 2400, isBreakHour = false, quantityCompliant = null) {
+  // 🔧 v4.0.68: SYNCHRONISATION AVEC BACKEND
+  // Ignorer lignes COMPLÈTEMENT vides (quantity_produced=0 ET quantity_compliant=0)
+  // Correspond à la logique SQL: WHEN (p.quantity_produced = 0 AND p.quantity_compliant = 0) THEN 0
   
-  if (isNaN(qty) || quantityProduced === null || quantityProduced === undefined) {
-    return 0; // PAS D'ARRÊT pour lignes non saisies
+  const qty = Number(quantityProduced) || 0;
+  const compliant = Number(quantityCompliant) || 0;
+  
+  // 🚫 IGNORER lignes vides (0 produit ET 0 conforme)
+  if (qty === 0 && compliant === 0) {
+    return 0; // Pas de downtime pour lignes non travaillées
   }
   
-  // Si qty === 0, on continue vers le calcul normal (60 min d'arrêt)
+  // Si quantityProduced est null/undefined mais PAS quantityCompliant → continuer calcul
+  if (quantityProduced === null || quantityProduced === undefined) {
+    return 0; // Ligne non saisie
+  }
+  
+  // Si qty > 0 ou qty=0 avec compliant > 0, continuer vers calcul normal
   
   // Calcul du taux de production théorique (unités/minute)
   const theoreticalRate = theoreticalHourlyTarget / 60;
@@ -182,14 +190,18 @@ export function calculateTRSData(data, hourlyTarget = 2400) {
   // Ne garder que les lignes avec production réellement saisie
   const tableData = data
     .filter(row => {
-      // Garder seulement les lignes où quantity_produced est explicitement saisie
-      const qty = row.quantity_produced;
-      return qty !== null && qty !== undefined && qty !== '';
+      // 🔧 v4.0.68: SYNCHRONISATION avec backend SQL
+      // Ignorer lignes COMPLÈTEMENT vides (quantity_produced=0 ET quantity_compliant=0)
+      const qty = Number(row.quantity_produced) || 0;
+      const compliant = Number(row.quantity_compliant) || 0;
+      
+      // Garder si au moins une valeur > 0 OU si explicitement saisie (pas null/undefined)
+      return (qty > 0 || compliant > 0) || (row.quantity_produced !== null && row.quantity_produced !== undefined);
     })
     .map(row => ({
       quantityProduced: Number(row.quantity_produced) || 0,
       quantityCompliant: Number(row.quantity_compliant) || 0,
-      downtime: calculateDowntime(row.quantity_produced, row.hour, hourlyTarget, isBreakTime(row.hour))
+      downtime: calculateDowntime(row.quantity_produced, row.hour, hourlyTarget, isBreakTime(row.hour), row.quantity_compliant)
     }));
   
   return calculateTRSMetrics(tableData, hourlyTarget);
