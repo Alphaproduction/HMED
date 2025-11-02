@@ -2737,25 +2737,28 @@ class ProductionDashboard {
       
       // 🕐 HORAIRES VENDREDI
       if (this.currentTeam === 'all' || this.currentTeam === '1') {
-        // Équipe 1 Vendredi: 05:00 - 11:45 (05h, 06h, 07h, 08h, 09h, 10h, 11h + 11h-11h45)
-        for (let h = 5; h <= 10; h++) {
+        // 🔧 v4.0.81: Équipe 1 Vendredi: 05:00 - 11:45
+        // Générer 05h-06h jusqu'à 09h-10h (EXCLURE 10h-11h qui est une pause)
+        for (let h = 5; h <= 9; h++) {
           const nextHour = (h + 1) % 24;
           hours.push({
             hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
             team: 1
           });
         }
+        // Pause: 10h-11h (30 minutes)
+        hours.push({ hour: '10h-11h', team: 1 });
         // Dernière période partielle: 11h-11h45
         hours.push({ hour: '11h-11h45', team: 1 });
       }
       
       if (this.currentTeam === 'all' || this.currentTeam === '2') {
-        // Équipe 2 Vendredi: 11:45 - 18:30 (11h45-12h, 12h-13h, ..., 18h-18h30)
+        // 🔧 v4.0.81: Équipe 2 Vendredi: 11:45 - 18:30
         // Première période partielle: 11h45-12h
         hours.push({ hour: '11h45-12h', team: 2 });
         
-        // Périodes complètes: 12h-18h
-        for (let h = 12; h <= 17; h++) {
+        // Périodes complètes: 12h-16h (EXCLURE 17h-18h qui est une pause)
+        for (let h = 12; h <= 16; h++) {
           const nextHour = (h + 1) % 24;
           hours.push({
             hour: `${String(h).padStart(2, '0')}h-${String(nextHour).padStart(2, '0')}h`,
@@ -2763,6 +2766,8 @@ class ProductionDashboard {
           });
         }
         
+        // Pause: 17h-18h (30 minutes)
+        hours.push({ hour: '17h-18h', team: 2 });
         // Dernière période partielle: 18h-18h30
         hours.push({ hour: '18h-18h30', team: 2 });
       }
