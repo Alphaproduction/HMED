@@ -147,11 +147,15 @@ Si l'opérateur veut sauvegarder **immédiatement** sans attendre 1 minute :
 
 ## 🌐 URL Production
 
-**Dernière version déployée** : https://f61f51ff.ch09.pages.dev/?dev=true
+**Dernière version déployée** : https://8af09213.ch09.pages.dev/?dev=true
 
-**Version** : v2.9.11
+**Version** : v2.9.11.1
 
 **Date** : 2 Novembre 2025
+
+### ✅ v2.9.11.1 - Corrections Supplémentaires
+- **Graphique de production** : Debounce 60s (plus de mise à jour instantanée sur save-success)
+- **Historique (SmartSync)** : Debounce 60s (plus de refresh instantané sur save-success)
 
 ---
 
