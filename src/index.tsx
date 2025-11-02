@@ -2895,6 +2895,8 @@ app.get('/api/production/history/days', async (c) => {
         COALESCE(j.justifications_count, 0) as justifications_count,
         COALESCE(SUM(
           CASE 
+            -- 🔧 v4.0.67: Ignorer lignes vides (quantity_produced = 0 ET quantity_compliant = 0)
+            WHEN (p.quantity_produced = 0 AND p.quantity_compliant = 0) THEN 0
             WHEN p.hourly_objective > p.quantity_produced 
             THEN (p.hourly_objective - p.quantity_produced) * 60.0 / p.hourly_objective
             ELSE 0
@@ -3209,6 +3211,7 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
           AND p1.hour LIKE '%:%'
           AND p2.hour NOT LIKE '%:%'
           AND (
+            -- Formats simples HH:MM
             (p1.hour = '05:00' AND p2.hour = '05h-06h') OR
             (p1.hour = '06:00' AND p2.hour = '06h-07h') OR
             (p1.hour = '07:00' AND p2.hour = '07h-08h') OR
@@ -3225,7 +3228,25 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
             (p1.hour = '18:00' AND p2.hour = '18h-19h') OR
             (p1.hour = '19:00' AND p2.hour = '19h-20h') OR
             (p1.hour = '20:00' AND p2.hour = '20h-21h') OR
-            (p1.hour = '21:00' AND p2.hour = '21h-22h')
+            (p1.hour = '21:00' AND p2.hour = '21h-22h') OR
+            -- 🔧 v4.0.67: Formats range HH:MM-HH:MM
+            (p1.hour = '05:00-06:00' AND p2.hour = '05h-06h') OR
+            (p1.hour = '06:00-07:00' AND p2.hour = '06h-07h') OR
+            (p1.hour = '07:00-08:00' AND p2.hour = '07h-08h') OR
+            (p1.hour = '08:00-09:00' AND p2.hour = '08h-09h') OR
+            (p1.hour = '09:00-10:00' AND p2.hour = '09h-10h') OR
+            (p1.hour = '10:00-11:00' AND p2.hour = '10h-11h') OR
+            (p1.hour = '11:00-12:00' AND p2.hour = '11h-12h') OR
+            (p1.hour = '12:00-13:00' AND p2.hour = '12h-13h') OR
+            (p1.hour = '13:00-14:00' AND p2.hour = '13h-14h') OR
+            (p1.hour = '14:00-15:00' AND p2.hour = '14h-15h') OR
+            (p1.hour = '15:00-16:00' AND p2.hour = '15h-16h') OR
+            (p1.hour = '16:00-17:00' AND p2.hour = '16h-17h') OR
+            (p1.hour = '17:00-18:00' AND p2.hour = '17h-18h') OR
+            (p1.hour = '18:00-19:00' AND p2.hour = '18h-19h') OR
+            (p1.hour = '19:00-20:00' AND p2.hour = '19h-20h') OR
+            (p1.hour = '20:00-21:00' AND p2.hour = '20h-21h') OR
+            (p1.hour = '21:00-22:00' AND p2.hour = '21h-22h')
           )
       )
     `
@@ -3239,6 +3260,7 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
     const updates = `
       UPDATE production_data
       SET hour = CASE hour
+        -- 🔧 v4.0.67: Formats simples HH:MM
         WHEN '05:00' THEN '05h-06h'
         WHEN '06:00' THEN '06h-07h'
         WHEN '07:00' THEN '07h-08h'
@@ -3256,6 +3278,24 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
         WHEN '19:00' THEN '19h-20h'
         WHEN '20:00' THEN '20h-21h'
         WHEN '21:00' THEN '21h-22h'
+        -- 🔧 v4.0.67: Formats range HH:MM-HH:MM
+        WHEN '05:00-06:00' THEN '05h-06h'
+        WHEN '06:00-07:00' THEN '06h-07h'
+        WHEN '07:00-08:00' THEN '07h-08h'
+        WHEN '08:00-09:00' THEN '08h-09h'
+        WHEN '09:00-10:00' THEN '09h-10h'
+        WHEN '10:00-11:00' THEN '10h-11h'
+        WHEN '11:00-12:00' THEN '11h-12h'
+        WHEN '12:00-13:00' THEN '12h-13h'
+        WHEN '13:00-14:00' THEN '13h-14h'
+        WHEN '14:00-15:00' THEN '14h-15h'
+        WHEN '15:00-16:00' THEN '15h-16h'
+        WHEN '16:00-17:00' THEN '16h-17h'
+        WHEN '17:00-18:00' THEN '17h-18h'
+        WHEN '18:00-19:00' THEN '18h-19h'
+        WHEN '19:00-20:00' THEN '19h-20h'
+        WHEN '20:00-21:00' THEN '20h-21h'
+        WHEN '21:00-22:00' THEN '21h-22h'
         ELSE hour
       END
       WHERE hour LIKE '%:%'
