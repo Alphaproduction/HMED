@@ -8905,55 +8905,7 @@ class ProductionDashboard {
     
     // 🔧 v2.6.34: PRIORITÉ #1 - Si JUSTIFIÉ (vérifié dans source de vérité), afficher comme justifié
     if (isJustifiedBool) {
-      // ☕ v2.9.8: NOUVEAU - Vérifier si la justification contient une PAUSE
-      const justificationData = this.justifiedDowntimes.get(downtimeKey);
-      
-      logger.info(`🔍 [getSmartDowntimeDisplay v2.9.8] ${hour} T${team}: Arrêt JUSTIFIÉ détecté`);
-      logger.info(`   - downtimeKey: ${downtimeKey}`);
-      logger.info(`   - justificationData:`, justificationData);
-      logger.info(`   - justificationData.justifications:`, justificationData?.justifications);
-      
-      const hasPauseJustification = justificationData?.justifications?.some(j => {
-        const isPause = j.cause?.toUpperCase() === 'PAUSE';
-        logger.debug(`     - Justification: ${j.cause} → isPause=${isPause}`);
-        return isPause;
-      });
-      
-      logger.info(`   - ☕ hasPauseJustification: ${hasPauseJustification}`);
-      
-      // ☕ Si PAUSE détectée, afficher badge orange ☕
-      if (hasPauseJustification) {
-        // 🔥 v2.6.32: Si quantité NON SAISIE (null), afficher SEULEMENT badge PAUSE SANS durée
-        if (quantityProduced === null) {
-          logger.info(`☕ [getSmartDowntimeDisplay v2.9.8] ${hour} T${team}: PAUSE sans quantité saisie → Badge ☕ orange SANS durée`);
-          return `
-            <div class="downtime-display" style="background: #fed7aa !important; border: 2px solid #f97316 !important; color: #9a3412; padding: 8px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-              <div style="display: flex; align-items: center; gap: 4px;">
-                <i class="fas fa-coffee" style="color: #f97316; font-size: 16px;"></i>
-                <span style="color: #9a3412; font-size: 10px; font-weight: 600;">PAUSE</span>
-              </div>
-            </div>
-          `;
-        }
-        
-        // Calculer le downtime pour affichage (si quantité saisie)
-        const downtimeNum = Number(downtime) || 0;
-        const roundedDowntime = Math.round(downtimeNum);
-        
-        logger.info(`☕ [getSmartDowntimeDisplay v2.9.8] ${hour} T${team}: PAUSE avec quantité → Badge ☕ orange avec durée ${roundedDowntime}m`);
-        
-        return `
-          <div class="downtime-display" style="background: #fed7aa !important; border: 2px solid #f97316 !important; color: #9a3412; padding: 8px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-            <div style="display: flex; align-items: center; gap: 4px;">
-              <i class="fas fa-coffee" style="color: #f97316; font-size: 16px;"></i>
-              <span style="font-weight: bold; color: #9a3412;">${roundedDowntime}m</span>
-            </div>
-            <span style="color: #9a3412; font-size: 10px; font-weight: 600;">PAUSE</span>
-          </div>
-        `;
-      }
-      
-      // ✅ Sinon, affichage justifié standard (vert)
+      // ✅ Affichage justifié standard (vert) - TOUJOURS
       // 🔥 v2.6.32: Si quantité NON SAISIE (null), afficher SEULEMENT "✓ Justifié" SANS durée
       if (quantityProduced === null) {
         logger.info(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ mais quantité non saisie → Affichage "✓ Justifié" SANS durée`);
