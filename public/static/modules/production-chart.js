@@ -320,6 +320,57 @@ createCanvas() {
     }
   }
 
+  /**
+   * 🔧 v4.0.76: Sauvegarder TOUTES les lignes du tableau qui ont des données
+   * Utilisé par le bouton "Actualiser Données" pour garantir que TOUTES les données
+   * saisies sont envoyées à la base de données avant le refresh de l'historique
+   */
+  saveAllRowsWithData() {
+    console.log('💾 [v4.0.76] Sauvegarde de TOUTES les lignes avec données...');
+    
+    const tbody = document.getElementById('productionTableBody');
+    if (!tbody) {
+      console.warn('⚠️ Tableau non trouvé');
+      return;
+    }
+
+    const rows = tbody.querySelectorAll('tr[data-hour]');
+    let savedCount = 0;
+    let skippedCount = 0;
+    
+    rows.forEach(row => {
+      const id = row.dataset.id;
+      const hour = row.dataset.hour;
+      const team = parseInt(row.dataset.team);
+      
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      
+      if (id && hour && producedInput && compliantInput) {
+        const produced = parseInt(producedInput.value) || 0;
+        const compliant = parseInt(compliantInput.value) || 0;
+        
+        // Sauvegarder TOUTES les lignes, même celles avec 0+0
+        // Car elles existent en base et doivent être à jour
+        if (window.dashboard && typeof window.dashboard.saveRowData === 'function') {
+          window.dashboard.saveRowData(id, hour, team, false); // false = pas auto-save
+          savedCount++;
+          console.log(`  ✅ Ligne ${hour} (ID=${id}): Produit=${produced}, Conforme=${compliant} → Sauvegarde`);
+        } else {
+          skippedCount++;
+          console.warn(`  ⚠️ Ligne ${hour} (ID=${id}): Dashboard non disponible`);
+        }
+      }
+    });
+
+    console.log(`💾 [v4.0.76] Sauvegarde terminée: ${savedCount} lignes sauvegardées, ${skippedCount} ignorées`);
+    
+    // Afficher notification utilisateur
+    if (savedCount > 0 && window.dashboard && typeof window.dashboard.showInfo === 'function') {
+      window.dashboard.showInfo(`✅ ${savedCount} ligne(s) sauvegardée(s) en base de données`);
+    }
+  }
+
   updateChartData(data) {
     if (!this.chart) {
       console.warn('⚠️ Graphique non initialisé');
@@ -438,6 +489,9 @@ setupTableListeners() {
       updateBtn.addEventListener('click', () => {
         console.log('🔄 Actualisation manuelle demandée');
         this.loadDataFromTable();
+        
+        // 🔧 v4.0.76: SAUVEGARDER TOUTES LES LIGNES AVEC DONNÉES avant refresh historique
+        this.saveAllRowsWithData();
         
         // 🔧 v4.0.74: Forcer refresh historique après actualisation manuelle
         // 🔧 v4.0.75: forceRefresh=true pour bypass hash comparison

@@ -72,6 +72,9 @@ class ManualToolsConnector {
         logger.debug('📊 Aucun changement significatif détecté');
       }
       
+      // 🔧 v4.0.76: SAUVEGARDER TOUTES LES LIGNES AVEC DONNÉES
+      this.saveAllRowsWithData();
+      
       // 🔧 v4.0.74: Forcer refresh historique après actualisation manuelle
       // 🔧 v4.0.75: forceRefresh=true pour bypass hash comparison
       if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
@@ -81,6 +84,47 @@ class ManualToolsConnector {
     } catch (error) {
       logger.error('❌ Erreur sync manuelle:', error);
     }
+  }
+  
+  // 🔧 v4.0.76: Sauvegarder TOUTES les lignes du tableau qui ont des données
+  saveAllRowsWithData() {
+    logger.info('💾 [v4.0.76] Sauvegarde de TOUTES les lignes avec données...');
+    
+    const tbody = document.getElementById('productionTableBody');
+    if (!tbody) {
+      logger.warn('⚠️ Tableau non trouvé');
+      return;
+    }
+
+    const rows = tbody.querySelectorAll('tr[data-hour]');
+    let savedCount = 0;
+    let skippedCount = 0;
+    
+    rows.forEach(row => {
+      const id = row.dataset.id;
+      const hour = row.dataset.hour;
+      const team = parseInt(row.dataset.team);
+      
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      
+      if (id && hour && producedInput && compliantInput) {
+        const produced = parseInt(producedInput.value) || 0;
+        const compliant = parseInt(compliantInput.value) || 0;
+        
+        // Sauvegarder TOUTES les lignes, même celles avec 0+0
+        if (window.dashboard && typeof window.dashboard.saveRowData === 'function') {
+          window.dashboard.saveRowData(id, hour, team, false);
+          savedCount++;
+          logger.debug(`  ✅ Ligne ${hour} (ID=${id}): ${produced}/${compliant} → Sauvegarde`);
+        } else {
+          skippedCount++;
+          logger.warn(`  ⚠️ Ligne ${hour} (ID=${id}): Dashboard non disponible`);
+        }
+      }
+    });
+
+    logger.info(`💾 [v4.0.76] Sauvegarde terminée: ${savedCount} lignes, ${skippedCount} ignorées`);
   }
 
   // 📊 RÉCUPÉRATION DES DONNÉES DU TABLEAU
