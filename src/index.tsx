@@ -389,6 +389,17 @@ app.get('/', (c) => {
                             <span class="text-xs text-gray-500">min/heure</span>
                           </div>
                         </div>
+                        
+                        {/* BOUTON GESTION DES PAUSES - v4.0.84 */}
+                        <button id="managePausesBtn" class="flex items-center gap-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 px-4 py-3 rounded-xl border border-amber-300 shadow-md hover:shadow-lg transition-all duration-200 group cursor-pointer">
+                          <div class="bg-white/20 p-2 rounded-lg">
+                            <i class="fas fa-pause text-white text-sm group-hover:scale-110 transition-transform"></i>
+                          </div>
+                          <div class="min-w-0 flex-1 text-left">
+                            <span class="text-xs font-semibold text-white uppercase tracking-wide block">Gérer</span>
+                            <span class="text-xs text-amber-100 font-medium">Pauses</span>
+                          </div>
+                        </button>
                       </div>
                       <div class="flex items-center gap-4 text-gray-600 text-xs">
                         <div>
@@ -1339,6 +1350,102 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* 🔧 v4.0.84: MODALE GESTION DES PAUSES */}
+        <div id="managePausesModal" class="fixed inset-0 bg-black bg-opacity-60 hidden z-[90] flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden">
+            {/* En-tête */}
+            <div class="p-6 bg-gradient-to-r from-amber-500 to-orange-500 text-white">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="bg-white/20 p-3 rounded-xl">
+                    <i class="fas fa-pause text-2xl"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-xl font-bold">Gestion des Heures de Pause</h3>
+                    <p class="text-sm text-amber-100 mt-1">Configurer les pauses avec objectifs ajustés (50%)</p>
+                  </div>
+                </div>
+                <button id="closePausesModalBtn" class="text-white hover:text-gray-200 bg-white/10 hover:bg-white/20 w-10 h-10 rounded-lg transition-all">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+            </div>
+
+            {/* Contenu */}
+            <div class="p-6 max-h-[70vh] overflow-y-auto">
+              {/* Information */}
+              <div class="mb-6 p-4 bg-blue-50 border-l-4 border-blue-500 rounded-lg">
+                <div class="flex items-start gap-3">
+                  <i class="fas fa-info-circle text-blue-500 text-xl mt-0.5"></i>
+                  <div class="text-sm text-gray-700">
+                    <p class="font-semibold text-blue-800 mb-1">Les heures de pause ont un objectif réduit de 50%</p>
+                    <p>Par exemple, si l'objectif horaire est 2400 unités, les pauses auront un objectif de 1200 unités.</p>
+                    <p class="mt-2 text-xs text-gray-600">
+                      <i class="fas fa-lightbulb text-amber-500 mr-1"></i>
+                      Les heures fragmentées vendredi (11h-11h45, 11h45-12h, 18h-18h30) sont des heures de <strong>travail normales</strong>, pas des pauses.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Liste des pauses actuelles */}
+              <div class="mb-6">
+                <h4 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                  <i class="fas fa-coffee text-amber-500"></i>
+                  Pauses Configurées
+                </h4>
+                <div id="pausesList" class="space-y-2">
+                  {/* Généré dynamiquement par JavaScript */}
+                </div>
+              </div>
+
+              {/* Ajouter nouvelle pause */}
+              <div class="border-t pt-6">
+                <h4 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                  <i class="fas fa-plus-circle text-green-500"></i>
+                  Ajouter une Pause
+                </h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Format d'heure</label>
+                    <select id="newPauseFormat" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                      <option value="HH:00">HH:00 (ex: 10:00)</option>
+                      <option value="HHh-HHh">HHh-HHh (ex: 10h-11h)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Heure</label>
+                    <input type="text" id="newPauseHour" placeholder="Ex: 10:00 ou 10h-11h" 
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  </div>
+                  <div class="flex items-end">
+                    <button id="addPauseBtn" class="w-full bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition-all flex items-center justify-center gap-2">
+                      <i class="fas fa-plus"></i>
+                      Ajouter
+                    </button>
+                  </div>
+                </div>
+                <p class="text-xs text-gray-500 mt-2">
+                  <i class="fas fa-info-circle text-blue-400 mr-1"></i>
+                  Sélectionnez le format puis saisissez l'heure correspondante
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div class="p-6 bg-gray-50 border-t flex gap-3">
+              <button id="resetDefaultPausesBtn" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-4 py-3 rounded-lg font-medium transition-all flex items-center justify-center gap-2">
+                <i class="fas fa-undo"></i>
+                Réinitialiser par défaut
+              </button>
+              <button id="savePausesBtn" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white px-4 py-3 rounded-lg font-medium transition-all flex items-center justify-center gap-2">
+                <i class="fas fa-save"></i>
+                Sauvegarder et Appliquer
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Scripts JavaScript - Architecture hybride legacy + modules ES6 */}
         {/* Cache buster dynamique: timestamp généré à chaque requête pour forcer le rechargement */}
         
@@ -1367,6 +1474,8 @@ app.get('/', (c) => {
         <script src={`/static/utils/date-navigation.js?${cacheBuster}`}></script>
         {/* 🚀 v4.0.77: Système intelligent de synchronisation temps réel (MutationObserver + IntersectionObserver + BroadcastChannel) */}
         <script src={`/static/utils/smart-sync-manager.js?${cacheBuster}`}></script>
+        {/* 🔧 v4.0.84: Gestionnaire des heures de pause configurables */}
+        <script src={`/static/utils/pause-manager.js?${cacheBuster}`}></script>
         {/* 🛡️ v2.6.40: Système ultra-robuste de préservation des données (1 an) */}
         <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}

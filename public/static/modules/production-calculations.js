@@ -112,13 +112,27 @@ export function getTheoreticalTargetForHour(theoreticalHourlyTarget = 2400, isBr
  * @returns {boolean} - true si c'est une pause
  */
 export function isBreakTime(hour) {
-  // 🔧 v4.0.83: UNIQUEMENT les pauses officielles (café/goûter)
+  // 🔧 v4.0.84: DYNAMIQUE - Lecture depuis localStorage
+  // Permet aux opérateurs de configurer les heures de pause via l'interface
+  
+  // Charger configuration depuis localStorage
+  const storedPauses = localStorage.getItem('configured_pause_hours');
+  let breakTimes;
+  
+  if (storedPauses) {
+    try {
+      breakTimes = JSON.parse(storedPauses);
+    } catch (e) {
+      console.warn('⚠️ [isBreakTime] Erreur parsing pauses, utilisation valeurs par défaut', e);
+      breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
+    }
+  } else {
+    // Valeurs par défaut (pauses officielles)
+    breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
+  }
+  
   // Les heures fragmentées vendredi (11h-11h45, 11h45-12h, 18h-18h30) 
   // sont des heures de TRAVAIL, pas des pauses!
-  const breakTimes = [
-    '10:00', '17:00',           // Formats courts
-    '10h-11h', '17h-18h'        // Pauses officielles UNIQUEMENT (30 min)
-  ];
   return breakTimes.includes(hour);
 }
 

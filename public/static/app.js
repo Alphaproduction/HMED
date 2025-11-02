@@ -155,6 +155,17 @@ class ProductionDashboard {
       logger.warn('⚠️ [ProductionDashboard] DatabaseManager not found');
     }
     
+    // ========================================
+    // 🔧 v4.0.84: PAUSE MANAGER - GESTION CONFIGURABLE DES HEURES DE PAUSE
+    // ========================================
+    // Permet aux opérateurs de définir les heures de pause avec objectifs ajustés (50%)
+    if (window.PauseManager) {
+      window.pauseManager = new window.PauseManager();
+      logger.info('✅ [ProductionDashboard] Pause Manager activé - Pauses configurables');
+    } else {
+      logger.warn('⚠️ [ProductionDashboard] PauseManager not found');
+    }
+    
     // 🎯 Délégation d'événements pour les boutons dynamiques
     this.setupEventDelegation();
     
