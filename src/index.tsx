@@ -264,7 +264,8 @@ app.get('/', (c) => {
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* Ligne 1: Boutons principaux */}
                 <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
                   <span>Actualiser Données</span>
@@ -283,6 +284,22 @@ app.get('/', (c) => {
                 <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Ouvrir l&apos;historique complet (Ctrl+H)">
                   <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
                   <span>Historique</span>
+                </button>
+                
+                {/* 🔔 v2.9.13: Outils d'alerte déplacés ici */}
+                <button id="resetBtn" class="group bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
+                  <i class="fas fa-eraser group-hover:scale-110 transition-transform"></i>
+                  <span>Reset</span>
+                </button>
+                
+                <button id="testAlerteBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Tester l&apos;alerte horaire">
+                  <i class="fas fa-bell group-hover:scale-110 transition-transform"></i>
+                  <span>Test Alerte</span>
+                </button>
+                
+                <button id="reglagesAlerteBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Réglages système d&apos;alerte">
+                  <i class="fas fa-cog group-hover:scale-110 transition-transform"></i>
+                  <span>Réglages Alerte</span>
                 </button>
               </div>
             </div>
@@ -627,18 +644,7 @@ app.get('/', (c) => {
               
               {/* Actions Système - Version compacte */}
               <div class="mt-6 flex flex-wrap gap-3 justify-center">
-                <button id="resetBtn" class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
-                  <i class="fas fa-eraser"></i>
-                  <span>Reset</span>
-                </button>
-                <button id="testAlerteBtn" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Tester l&apos;alerte horaire">
-                  <i class="fas fa-bell"></i>
-                  <span>Test Alerte</span>
-                </button>
-                <button id="reglagesAlerteBtn" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réglages système d&apos;alerte">
-                  <i class="fas fa-cog"></i>
-                  <span>Réglages Alerte</span>
-                </button>
+                {/* 🔔 v2.9.13: Boutons Reset, Test Alerte, Réglages Alerte déplacés vers section ACTIONS PRINCIPALES */}
                 <button id="resetColonnesBtn" class="hidden bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2" title="Réinitialiser la largeur des colonnes">
                   <i class="fas fa-arrows-alt-h"></i>
                   <span>Reset Colonnes</span>
