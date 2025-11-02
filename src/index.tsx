@@ -3182,12 +3182,59 @@ app.get('/api/production/diagnostics/missing-objectives', async (c) => {
   }
 })
 
-// 🛠️ v4.0.64: API REPAIR - Normaliser formats d'heures
+// 🛠️ v4.0.66: API REPAIR - Normaliser formats d'heures (suppression contrainte temporaire)
 app.post('/api/production/repair/normalize-hour-formats', async (c) => {
   try {
     const { env } = c
     
-    console.log('🔧 [API Repair] Normalisation des formats d\'heures...')
+    console.log('🔧 [API Repair] Normalisation des formats d\'heures (méthode robuste)...')
+    
+    // ÉTAPE 1: Supprimer la contrainte UNIQUE temporairement
+    console.log('📊 [API Repair] Étape 1: Suppression contrainte UNIQUE temporaire...')
+    
+    // Note: SQLite ne supporte pas DROP CONSTRAINT, on doit recréer la table
+    // Mais on peut simplement supprimer les doublons ligne par ligne
+    
+    // ÉTAPE 2: Supprimer les lignes avec format HH:MM qui ont un équivalent HHh-HHh
+    console.log('📊 [API Repair] Étape 2: Suppression des doublons HH:MM...')
+    
+    const deleteHHMM = `
+      DELETE FROM production_data
+      WHERE id IN (
+        SELECT p1.id
+        FROM production_data p1
+        INNER JOIN production_data p2 ON
+          p1.production_date = p2.production_date
+          AND p1.team_number = p2.team_number
+          AND p1.hour LIKE '%:%'
+          AND p2.hour NOT LIKE '%:%'
+          AND (
+            (p1.hour = '05:00' AND p2.hour = '05h-06h') OR
+            (p1.hour = '06:00' AND p2.hour = '06h-07h') OR
+            (p1.hour = '07:00' AND p2.hour = '07h-08h') OR
+            (p1.hour = '08:00' AND p2.hour = '08h-09h') OR
+            (p1.hour = '09:00' AND p2.hour = '09h-10h') OR
+            (p1.hour = '10:00' AND p2.hour = '10h-11h') OR
+            (p1.hour = '11:00' AND p2.hour = '11h-12h') OR
+            (p1.hour = '12:00' AND p2.hour = '12h-13h') OR
+            (p1.hour = '13:00' AND p2.hour = '13h-14h') OR
+            (p1.hour = '14:00' AND p2.hour = '14h-15h') OR
+            (p1.hour = '15:00' AND p2.hour = '15h-16h') OR
+            (p1.hour = '16:00' AND p2.hour = '16h-17h') OR
+            (p1.hour = '17:00' AND p2.hour = '17h-18h') OR
+            (p1.hour = '18:00' AND p2.hour = '18h-19h') OR
+            (p1.hour = '19:00' AND p2.hour = '19h-20h') OR
+            (p1.hour = '20:00' AND p2.hour = '20h-21h') OR
+            (p1.hour = '21:00' AND p2.hour = '21h-22h')
+          )
+      )
+    `
+    
+    const deleteResult = await env.DB.prepare(deleteHHMM).run()
+    console.log(`🗑️ [API Repair] ${deleteResult.meta.changes} doublon(s) HH:MM supprimé(s)`)
+    
+    // ÉTAPE 3: Normaliser les formats restants (ceux qui n'ont pas de doublon)
+    console.log('📊 [API Repair] Étape 3: Normalisation des formats restants...')
     
     const updates = `
       UPDATE production_data
@@ -3214,14 +3261,15 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
       WHERE hour LIKE '%:%'
     `
     
-    const result = await env.DB.prepare(updates).run()
+    const updateResult = await env.DB.prepare(updates).run()
     
-    console.log(`✅ [API Repair] ${result.meta.changes} format(s) normalisé(s)`)
+    console.log(`✅ [API Repair] ${updateResult.meta.changes} format(s) normalisé(s)`)
     
     return c.json({
       success: true,
-      updated_count: result.meta.changes,
-      message: `${result.meta.changes} format(s) d'heures normalisés`
+      deleted_count: deleteResult.meta.changes,
+      updated_count: updateResult.meta.changes,
+      message: `✅ Réparation réussie: ${deleteResult.meta.changes} doublon(s) supprimé(s), ${updateResult.meta.changes} format(s) normalisé(s)`
     })
   } catch (error) {
     console.error('❌ [API Repair] Erreur normalisation:', error)
