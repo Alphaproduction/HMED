@@ -78,14 +78,27 @@ class DateNavigationManager {
     this.loadDataForSmartFeatures();
     
     // 🔧 v4.0.61: Rafraîchir l'historique avec debouncing (évite boucle infinie)
+    // 🔧 v4.0.71: Écouter save-success et ensure-success SEULEMENT si modal ouvert
     if (window.queueManager) {
-      window.queueManager.on('save-success', () => {
-        console.log('📊 [DateNavigation] Sauvegarde détectée → Tentative rafraîchissement historique');
+      window.queueManager.on('save-success', (eventData) => {
+        // 🔧 v4.0.71: Ne rafraîchir QUE si le modal est ouvert
+        if (!this.historyDaysModal || !this.historyDaysModal.classList.contains('active')) {
+          console.log('⏸️ [DateNavigation] Sauvegarde détectée MAIS modal fermé → Refresh ignoré');
+          return;
+        }
+        
+        console.log('📊 [DateNavigation] Sauvegarde détectée + modal ouvert → Tentative rafraîchissement');
         this.debouncedLoadHistoryDays();
       });
       
-      window.queueManager.on('ensure-success', () => {
-        console.log('📊 [DateNavigation] Ensure détecté → Tentative rafraîchissement historique');
+      window.queueManager.on('ensure-success', (eventData) => {
+        // 🔧 v4.0.71: Ne rafraîchir QUE si le modal est ouvert
+        if (!this.historyDaysModal || !this.historyDaysModal.classList.contains('active')) {
+          console.log('⏸️ [DateNavigation] Ensure détecté MAIS modal fermé → Refresh ignoré');
+          return;
+        }
+        
+        console.log('📊 [DateNavigation] Ensure détecté + modal ouvert → Tentative rafraîchissement');
         this.debouncedLoadHistoryDays();
       });
     }
