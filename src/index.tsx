@@ -260,42 +260,46 @@ app.get('/', (c) => {
 
             {/* SECTION 2: ACTIONS PRINCIPALES */}
             <div class="p-6 border-b border-gray-100">
-              <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4 flex items-center gap-2">
+              <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-6 flex items-center justify-center gap-2">
                 <i class="fas fa-play-circle text-green-500"></i>
                 Actions Principales
               </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {/* Ligne 1: Boutons principaux */}
-                <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-sync group-hover:scale-110 transition-transform"></i>
-                  <span>Actualiser Données</span>
-                </button>
-                
-                <button id="saveTargetsBtn" class="group bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-save group-hover:scale-110 transition-transform"></i>
-                  <span>Sauver Objectifs</span>
-                </button>
-                
-                <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-file-chart-line group-hover:scale-110 transition-transform"></i>
-                  <span>Rapport AIC</span>
-                </button>
-                
-                <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Ouvrir l&apos;historique complet (Ctrl+H)">
-                  <i class="fas fa-history group-hover:scale-110 transition-transform"></i>
-                  <span>Historique</span>
-                </button>
-                
-                {/* 🔔 v2.9.13-v2.9.14: Reset et Réglages Alerte ici, Test Alerte dans modale Réglages */}
-                <button id="resetBtn" class="group bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
-                  <i class="fas fa-eraser group-hover:scale-110 transition-transform"></i>
-                  <span>Reset</span>
-                </button>
-                
-                <button id="reglagesAlerteBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Réglages système d&apos;alerte (Test Alerte disponible dans cette modale)">
-                  <i class="fas fa-cog group-hover:scale-110 transition-transform"></i>
-                  <span>Réglages Alerte</span>
-                </button>
+              
+              {/* 🎨 v2.9.15: Layout amélioré - Centré et responsive avec grille dynamique */}
+              <div class="flex justify-center">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-w-7xl">
+                  {/* Ligne 1: Boutons principaux (4 boutons) */}
+                  <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform">
+                    <i class="fas fa-sync text-xl group-hover:rotate-180 transition-transform duration-500"></i>
+                    <span>Actualiser Données</span>
+                  </button>
+                  
+                  <button id="saveTargetsBtn" class="group bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform">
+                    <i class="fas fa-save text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>Sauver Objectifs</span>
+                  </button>
+                  
+                  <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform">
+                    <i class="fas fa-file-chart-line text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>Rapport AIC</span>
+                  </button>
+                  
+                  <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform" title="Ouvrir l&apos;historique complet (Ctrl+H)">
+                    <i class="fas fa-history text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>Historique</span>
+                  </button>
+                  
+                  {/* Ligne 2: Boutons d'alerte (2 boutons centrés) */}
+                  <button id="resetBtn" class="group bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform sm:col-span-1 lg:col-start-2">
+                    <i class="fas fa-eraser text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>Reset</span>
+                  </button>
+                  
+                  <button id="reglagesAlerteBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform" title="Réglages système d&apos;alerte (Test Alerte disponible dans cette modale)">
+                    <i class="fas fa-cog text-xl group-hover:rotate-90 transition-transform duration-500"></i>
+                    <span>Réglages Alerte</span>
+                  </button>
+                </div>
               </div>
             </div>
               </div>
