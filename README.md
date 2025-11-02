@@ -106,9 +106,10 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### 📦 Backup Téléchargement
 
-**🆕 Version v2.9.19.1 (Fix API Sync) :** https://page.gensparksite.com/project_backups/webapp_v2.9.19_event_based_sync.tar.gz  
+**🆕 Version v2.9.19.2 (Fix HTTP Method) :** https://page.gensparksite.com/project_backups/webapp_v2.9.19_event_based_sync.tar.gz  
 **Taille :** ~85.8 MB  
 **Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
+**URL Production v2.9.19.2 :** https://c5e15a95.ch09.pages.dev ⚡ **TOUTES APIS SYNC OPÉRATIONNELLES**  
 **URL Production v2.9.19.1 :** https://2fc90597.ch09.pages.dev ⚡ **FIX CRITIQUE: API sync/push opérationnelle**  
 **URL Production v2.9.19 :** https://76de04c0.ch09.pages.dev  
 **Dernière URL Production :** https://29c0866d.ch09.pages.dev  
