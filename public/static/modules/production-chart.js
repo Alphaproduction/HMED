@@ -440,8 +440,9 @@ setupTableListeners() {
         this.loadDataFromTable();
         
         // 🔧 v4.0.74: Forcer refresh historique après actualisation manuelle
+        // 🔧 v4.0.75: forceRefresh=true pour bypass hash comparison
         if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
-          window.dateNavigation.loadHistoryDays();
+          window.dateNavigation.loadHistoryDays(true);
         }
       });
     }

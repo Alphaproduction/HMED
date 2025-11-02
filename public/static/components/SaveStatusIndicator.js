@@ -301,8 +301,9 @@ class SaveStatusIndicator {
         }
         
         // 🔧 v4.0.74: Forcer refresh historique après actualisation
+        // 🔧 v4.0.75: forceRefresh=true pour bypass hash comparison
         if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
-          window.dateNavigation.loadHistoryDays();
+          window.dateNavigation.loadHistoryDays(true);
         }
       });
       console.log('[SaveStatusIndicator] ✅ Event listener ajouté au bouton refresh');

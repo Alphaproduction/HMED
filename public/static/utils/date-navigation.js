@@ -1176,14 +1176,19 @@ class DateNavigationManager {
   
   /**
    * 📊 Charger la liste des jours avec données
+   * @param {boolean} forceRefresh - Si true, ignore la comparaison de hash et force le refresh
    */
-  async loadHistoryDays() {
+  async loadHistoryDays(forceRefresh = false) {
     try {
       // 🔒 Verrouiller pour empêcher appels réentrants
       this.isLoadingHistory = true;
       this.lastHistoryRefresh = Date.now();
       
-      console.log('📊 [DateNavigationManager] Chargement jours avec données...');
+      if (forceRefresh) {
+        console.log('📊 [DateNavigationManager] ⚡ FORCE REFRESH - Bypass hash comparison');
+      } else {
+        console.log('📊 [DateNavigationManager] Chargement jours avec données...');
+      }
       
       // 🔧 v4.0.69: Afficher le loader SEULEMENT si modal ouvert
       if (this.historyDaysList) {
@@ -1210,17 +1215,22 @@ class DateNavigationManager {
       // 🔧 v4.0.69: Calculer hash des nouvelles données
       const newHash = this.calculateDataHash(newDays);
       
-      // 🔧 v4.0.69: Comparer avec hash précédent
-      if (this.currentDataHash !== null && this.currentDataHash === newHash) {
+      // 🔧 v4.0.75: Si forceRefresh, ignorer la comparaison de hash
+      if (!forceRefresh && this.currentDataHash !== null && this.currentDataHash === newHash) {
         console.log('⏸️ [DateNavigation] AUCUN CHANGEMENT détecté - Refresh ignoré');
         this.isLoadingHistory = false;
         
-        // 🔧 v4.0.69: Si modal ouvert, restaurer le contenu précédent
+        // 🔧 v4.0.70: Si modal ouvert, restaurer le contenu précédent
         if (this.historyDaysList) {
           this.renderHistoryDays(); // Afficher les données en cache
         }
         
         return; // Pas de changement, ne pas refaire le fetch
+      }
+      
+      // 🔧 v4.0.75: Log si force refresh bypass
+      if (forceRefresh && this.currentDataHash === newHash) {
+        console.log('⚡ [DateNavigation] FORCE REFRESH - Hash identique mais refresh forcé');
       }
       
       console.log(`✅ [DateNavigation] CHANGEMENTS détectés (hash: ${this.currentDataHash} → ${newHash})`);
