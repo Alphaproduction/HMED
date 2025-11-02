@@ -1201,7 +1201,13 @@ class DateNavigationManager {
       if (this.currentDataHash !== null && this.currentDataHash === newHash) {
         console.log('⏸️ [DateNavigation] AUCUN CHANGEMENT détecté - Refresh ignoré');
         this.isLoadingHistory = false;
-        return; // Pas de changement, ne pas recharger l'UI
+        
+        // 🔧 v4.0.69: Si modal ouvert, restaurer le contenu précédent
+        if (this.historyDaysList) {
+          this.renderHistoryDays(); // Afficher les données en cache
+        }
+        
+        return; // Pas de changement, ne pas refaire le fetch
       }
       
       console.log(`✅ [DateNavigation] CHANGEMENTS détectés (hash: ${this.currentDataHash} → ${newHash})`);
