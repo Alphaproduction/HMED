@@ -108,7 +108,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 **🆕 Version v2.9.19 (Synchronisation Événementielle) :** https://page.gensparksite.com/project_backups/webapp_v2.9.19_event_based_sync.tar.gz  
 **Taille :** ~85.8 MB  
-**Status :** ✅ **PRÊT POUR DÉPLOIEMENT CLOUDFLARE PAGES**  
+**Status :** ✅ **DÉPLOYÉ SUR CLOUDFLARE PAGES**  
+**URL Production v2.9.19 :** https://76de04c0.ch09.pages.dev  
 **Dernière URL Production :** https://29c0866d.ch09.pages.dev  
 **Nouveautés v2.9.19 :**
 - ✅ **Synchronisation événementielle** : Sync UNIQUEMENT sur modification réelle des données

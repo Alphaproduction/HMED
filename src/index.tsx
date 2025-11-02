@@ -1768,31 +1768,44 @@ app.post('/api/production/sync/push', async (c) => {
     
     let syncedCount = 0
     
-    // Appliquer chaque changement (avec résolution de conflit)
+    // 🔥 v2.9.19: Appliquer chaque changement (avec résolution de conflit)
     for (const change of changes) {
       const { id, data, timestamp } = change
       
+      // 🔧 v2.9.19 FIX: Utiliser l'ID de production directement (id est dans data.id)
+      const productionId = data.id || id
+      
+      if (!productionId) {
+        console.warn('[API] sync/push: Changement ignoré (pas d\'ID)', change)
+        continue
+      }
+      
       // Vérifier si une version plus récente existe
       const existing = await db.prepare(`
-        SELECT updated_at FROM production_data
-        WHERE production_date = ? AND hour = ? AND team_number = ?
-      `).bind(data.date, data.hour, data.team).first()
+        SELECT updated_at FROM production_data WHERE id = ?
+      `).bind(productionId).first()
       
       // Last-Write-Wins: appliquer seulement si plus récent
       if (!existing || new Date(timestamp) > new Date(existing.updated_at as string)) {
         await db.prepare(`
-          INSERT OR REPLACE INTO production_data
-          (production_date, hour, team_number, quantity_produced, quantity_compliant, 
-           operator_comment, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+          UPDATE production_data
+          SET quantity_produced = ?,
+              quantity_compliant = ?,
+              operator_comment = ?,
+              fabrication_order = ?,
+              batch_number = ?,
+              downtime_justified = ?,
+              updated_at = ?
+          WHERE id = ?
         `).bind(
-          data.date,
-          data.hour,
-          data.team,
-          data.quantity_produced || 0,
-          data.quantity_compliant || 0,
-          data.operator_comment || '',
-          new Date(timestamp).toISOString()
+          data.produced ?? data.quantity_produced ?? 0,
+          data.compliant ?? data.quantity_compliant ?? 0,
+          data.comment ?? data.operator_comment ?? '',
+          data.fabrication_order ?? '',
+          data.batch_number ?? '',
+          data.downtime_justified ?? 0,
+          new Date(timestamp).toISOString(),
+          productionId
         ).run()
         
         syncedCount++

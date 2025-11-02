@@ -412,9 +412,30 @@ export class CrossDeviceSync {
    * 🔥 v2.9.19: Déclenche sync IMMÉDIATE sur modification
    */
   onLocalDataChange(eventData) {
+    // 🔧 v2.9.19 FIX: eventData contient {id, item} depuis queueManager save-success
+    // item.data a la structure: {id, produced, compliant, comment, fabrication_order, batch_number, hourlyTarget, downtime_justified}
+    const productionId = eventData.id
+    const itemData = eventData.item?.data || {}
+    
+    if (!productionId) {
+      if (window.CONFIG?.DEBUG) {
+        console.warn('⚠️ [CrossDeviceSync] Événement sans ID ignoré', eventData)
+      }
+      return
+    }
+    
     const change = {
-      id: `${eventData.date}_${eventData.hour}_${eventData.team}`,
-      data: eventData,
+      id: productionId,
+      data: {
+        id: productionId,
+        produced: itemData.produced,
+        compliant: itemData.compliant,
+        comment: itemData.comment,
+        fabrication_order: itemData.fabrication_order,
+        batch_number: itemData.batch_number,
+        hourlyTarget: itemData.hourlyTarget,
+        downtime_justified: itemData.downtime_justified
+      },
       timestamp: Date.now(),
       deviceId: this.deviceId
     };
