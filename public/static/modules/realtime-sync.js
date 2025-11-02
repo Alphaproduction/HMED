@@ -95,9 +95,12 @@ function startAutoSync() {
   // 
   // SOLUTION: QueueManager (5s) s'occupe déjà de sauvegarder les données
   // La synchronisation automatique est redondante et cassée
-  console.log('⚠️ [SYNC] Synchronisation automatique DÉSACTIVÉE (correction bug perte de données)');
-  console.log('   → QueueManager s\'occupe déjà de la sauvegarde (toutes les 5s)');
-  console.log('   → Utilisez window.syncV2.syncNow() pour synchroniser manuellement si besoin');
+  // 🔇 v2.9.17: Logs désactivés pour console propre
+  if (window.CONFIG?.DEBUG) {
+    console.log('⚠️ [SYNC] Synchronisation automatique DÉSACTIVÉE (correction bug perte de données)');
+    console.log('   → QueueManager s\'occupe déjà de la sauvegarde (toutes les 5s)');
+    console.log('   → Utilisez window.syncV2.syncNow() pour synchroniser manuellement si besoin');
+  }
 
   // 🚫 COMMENTÉ - Ne pas réactiver sans implémenter synchronisation intelligente
   // syncTimer = setInterval(() => {

@@ -5,7 +5,10 @@
  */
 
 export function applyEmptyFieldsPatch(dashboard) {
-  console.log('🛠️ [Empty Fields Patch] Application du correctif cases vides...');
+  // 🔇 v2.9.17: Logs désactivés pour console propre
+  if (window.CONFIG?.DEBUG) {
+    console.log('🛠️ [Empty Fields Patch] Application du correctif cases vides...');
+  }
   
   // Vérifier que le dashboard est initialisé
   if (!dashboard) {
@@ -16,7 +19,10 @@ export function applyEmptyFieldsPatch(dashboard) {
   // Le code de empty-fields-fix.js s'exécute déjà globalement
   // Ce module sert de point d'entrée pour migration future
   
-  console.log('✅ [Empty Fields Patch] Correctif cases vides chargé');
+  // 🔇 v2.9.17: Log désactivé pour console propre
+  if (window.CONFIG?.DEBUG) {
+    console.log('✅ [Empty Fields Patch] Correctif cases vides chargé');
+  }
   
   return {
     name: 'empty-fields-patch',
