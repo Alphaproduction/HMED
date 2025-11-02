@@ -2247,6 +2247,7 @@ class ProductionDashboard {
     logger.debug('[createDefaultHourlyData] Date:', this.currentDate, 'isFriday:', isFriday);
     
     if (isFriday) {
+      console.log('🔍 [v4.0.82 DIAGNOSTIC] createDefaultHourlyData - Vendredi détecté');
       logger.debug('[createDefaultHourlyData] Vendredi détecté - Horaires spéciaux');
       
       // 🔧 v4.0.81: HORAIRES VENDREDI - Équipe 1: 05:00 - 11:45
@@ -2278,6 +2279,10 @@ class ProductionDashboard {
       hours.push({ hour: '17h-18h', team: 2 });
       // Dernière période partielle: 18h-18h30
       hours.push({ hour: '18h-18h30', team: 2 });
+      
+      // 🔍 v4.0.82: DIAGNOSTIC - Logger toutes les heures générées
+      console.log('🔍 [v4.0.82 DIAGNOSTIC] createDefaultHourlyData - Heures générées:');
+      hours.forEach((h, i) => console.log(`  ${i+1}. ${h.hour} (équipe ${h.team})`));
       
     } else {
       logger.debug('[createDefaultHourlyData] Jour normal - Horaires standards');
@@ -2742,6 +2747,7 @@ class ProductionDashboard {
     logger.debug('[generateAllHours] Date:', this.currentDate, 'isFriday:', isFriday);
     
     if (isFriday) {
+      console.log('🔍 [v4.0.82 DIAGNOSTIC] generateAllHours - Vendredi détecté');
       logger.debug('[generateAllHours] Vendredi détecté - Génération 15 heures');
       
       // 🕐 HORAIRES VENDREDI
@@ -2780,6 +2786,11 @@ class ProductionDashboard {
         // Dernière période partielle: 18h-18h30
         hours.push({ hour: '18h-18h30', team: 2 });
       }
+      
+      // 🔍 v4.0.82: DIAGNOSTIC - Logger toutes les heures générées
+      console.log('🔍 [v4.0.82 DIAGNOSTIC] generateAllHours - Heures générées:');
+      hours.forEach((h, i) => console.log(`  ${i+1}. ${h.hour} (équipe ${h.team})`));
+      
     } else {
       logger.debug('[generateAllHours] Jour normal - Génération 16 heures');
       
@@ -4649,11 +4660,12 @@ class ProductionDashboard {
   getAdjustedHourlyTarget(hour, baseTarget = null) {
     const target = baseTarget || this.theoreticalHourlyTarget;
     
-    // Heures de pause: 30 minutes (50%)
-    if (hour === '10:00' || hour === '10h-11h' || hour === '17:00' || hour === '17h-18h' || hour === '18h-18h30') {
+    // 🔧 v4.0.83: Heures de PAUSE officielle uniquement: 30 minutes (50%)
+    if (hour === '10:00' || hour === '10h-11h' || hour === '17:00' || hour === '17h-18h') {
       return Math.round(target / 2);
     }
     
+    // 🔧 v4.0.83: Heures fragmentées VENDREDI (périodes de TRAVAIL)
     // Vendredi équipe 1 fin: 45 minutes (75%)
     if (hour === '11h-11h45') {
       return Math.round(target * 0.75);
@@ -4662,6 +4674,11 @@ class ProductionDashboard {
     // Vendredi équipe 2 début: 15 minutes (25%)
     if (hour === '11h45-12h') {
       return Math.round(target * 0.25);
+    }
+    
+    // Vendredi équipe 2 fin: 30 minutes (50%)
+    if (hour === '18h-18h30') {
+      return Math.round(target / 2);
     }
     
     // Heure complète: 60 minutes (100%)
@@ -6022,7 +6039,7 @@ class ProductionDashboard {
     }
     
     try {
-      // 🔧 v4.0.79: Calculer l'objectif horaire ajusté pour heures de pause ET heures fragmentées vendredi
+      // 🔧 v4.0.83: Calculer l'objectif horaire ajusté pour heures de pause ET heures fragmentées vendredi
       const hourlyTargetInput = document.getElementById('hourlyTarget');
       const baseHourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
       
@@ -6030,22 +6047,26 @@ class ProductionDashboard {
       let hourlyTarget = baseHourlyTarget;
       let adjustmentReason = '';
       
-      if (hour === '10:00' || hour === '10h-11h' || hour === '17:00' || hour === '17h-18h' || hour === '18h-18h30') {
-        // Heures de pause: 30 minutes (50% d'une heure)
+      if (hour === '10:00' || hour === '10h-11h' || hour === '17:00' || hour === '17h-18h') {
+        // PAUSES officielles UNIQUEMENT: 30 minutes (50% d'une heure)
         hourlyTarget = Math.round(baseHourlyTarget / 2);
         adjustmentReason = 'pause 30min';
       } else if (hour === '11h-11h45') {
         // Vendredi équipe 1 fin: 45 minutes (75% d'une heure)
         hourlyTarget = Math.round(baseHourlyTarget * 0.75);
-        adjustmentReason = 'vendredi 45min';
+        adjustmentReason = 'vendredi 45min TRAVAIL';
       } else if (hour === '11h45-12h') {
         // Vendredi équipe 2 début: 15 minutes (25% d'une heure)
         hourlyTarget = Math.round(baseHourlyTarget * 0.25);
-        adjustmentReason = 'vendredi 15min';
+        adjustmentReason = 'vendredi 15min TRAVAIL';
+      } else if (hour === '18h-18h30') {
+        // Vendredi équipe 2 fin: 30 minutes (50% d'une heure)
+        hourlyTarget = Math.round(baseHourlyTarget / 2);
+        adjustmentReason = 'vendredi 30min TRAVAIL';
       }
       
       if (adjustmentReason) {
-        logger.debug(`🔧 [v4.0.79] Heure ajustée (${hour}, ${adjustmentReason}): objectif ${baseHourlyTarget} → ${hourlyTarget}`);
+        logger.debug(`🔧 [v4.0.83] Heure ajustée (${hour}, ${adjustmentReason}): objectif ${baseHourlyTarget} → ${hourlyTarget}`);
       }
       
       // 🚀 v3.3.12: Vérifier si arrêt est justifié
