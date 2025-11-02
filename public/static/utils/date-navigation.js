@@ -90,11 +90,11 @@ class DateNavigationManager {
       // 🔧 v4.0.77: Ces listeners sont maintenant gérés par SmartSyncManager
       // On les garde pour compatibilité descendante mais ils ne font rien
       window.queueManager.on('save-success', (eventData) => {
-        console.log('📊 [DateNavigation] save-success reçu (géré par SmartSyncManager)');
+        // 🔇 v2.9.11.3: Log supprimé (trop répétitif, géré par SmartSync)
       });
       
       window.queueManager.on('ensure-success', (eventData) => {
-        console.log('📊 [DateNavigation] ensure-success reçu (géré par SmartSyncManager)');
+        // 🔇 v2.9.11.3: Log supprimé (trop répétitif, géré par SmartSync)
       });
     }
     

@@ -225,7 +225,10 @@ class SmartSyncManager {
     
     // Écouter save-success
     window.queueManager.on('save-success', (eventData) => {
-      console.log('✅ [SmartSync] save-success reçu:', eventData);
+      // 🔇 v2.9.11.3: Log uniquement en mode DEBUG (trop répétitif)
+      if (window.CONFIG?.DEBUG) {
+        console.log('✅ [SmartSync] save-success reçu:', eventData);
+      }
       this.onDataSaved(eventData);
     });
     

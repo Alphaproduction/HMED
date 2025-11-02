@@ -428,7 +428,10 @@ createCanvas() {
     // Mise à jour sans animation pour éviter les saccades
     this.chart.update('none');
 
-    console.log('✅ Graphique mis à jour');
+    // 🔇 v2.9.11.3: Log uniquement en mode DEBUG
+    if (CONFIG.DEBUG) {
+      console.log('✅ Graphique mis à jour');
+    }
     if (CONFIG.DEBUG) {
       console.log('📊 Résumé:', {
         production_moyenne: (producedData.reduce((a, b) => a + b, 0) / data.length).toFixed(0),
@@ -1441,20 +1444,27 @@ function setupBroadcastChannel() {
   });
   
   // 2. Écouter événements QueueManager (après sauvegarde)
+  // 🕐 v2.9.11.3: Debounce de 60 secondes pour éviter mises à jour trop fréquentes
+  let detachedChartUpdateTimer = null;
+  
+  const debouncedDetachedUpdate = () => {
+    if (detachedChartUpdateTimer) {
+      clearTimeout(detachedChartUpdateTimer);
+    }
+    
+    detachedChartUpdateTimer = setTimeout(() => {
+      if (detachedWindow && !detachedWindow.closed) {
+        sendChartUpdate();
+        console.log('📊 [v2.9.11.3] Graphique détaché mis à jour (après 60s de debounce)');
+      }
+    }, 60000); // 60 secondes
+  };
+  
   if (window.queueManager) {
-    window.queueManager.on('save-success', () => {
-      if (detachedWindow && !detachedWindow.closed) {
-        sendChartUpdate();
-      }
-    });
+    window.queueManager.on('save-success', debouncedDetachedUpdate);
+    window.queueManager.on('ensure-success', debouncedDetachedUpdate);
     
-    window.queueManager.on('ensure-success', () => {
-      if (detachedWindow && !detachedWindow.closed) {
-        sendChartUpdate();
-      }
-    });
-    
-    console.log('✅ [v4.0.80] Sync graphique détaché: sur événements uniquement');
+    console.log('✅ [v2.9.11.3] Sync graphique détaché: debouncée (60s) sur événements');
   }
   
   // Vérifier périodiquement si fenêtre fermée (cleanup seulement)
