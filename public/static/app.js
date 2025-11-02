@@ -3678,6 +3678,10 @@ class ProductionDashboard {
           this.stopBlinking(elementId);
         }
         
+        // 🆕 v2.9.12: Mettre à jour la cellule d'heure pour afficher le style PAUSE
+        this.updateDynamicHourCell(row, hour);
+        logger.debug(`🎨 [updateDowntimeCell v2.9.12] Cellule d'heure mise à jour`);
+        
         logger.info(`✅ [updateDowntimeCell v2.6.17] FIN avec succès`);
         return;
       }
@@ -4532,7 +4536,7 @@ class ProductionDashboard {
     // 🚀 v2.3.0: Système de performance intelligent (remplace isOvertimeHour)
     // Pas de classe "overtime" hardcodée, la performance est gérée par analyzePerformance()
     
-    // 🔧 v4.0.86: Vérifier AUSSI les pauses déclarées dynamiquement par l'opérateur
+    // 🔧 v2.9.12: Vérifier les pauses déclarées dynamiquement par l'opérateur
     let hasDynamicPause = false;
     if (window.dashboard && window.dashboard.justifiedDowntimes) {
       for (let [key, value] of window.dashboard.justifiedDowntimes) {
@@ -4540,7 +4544,8 @@ class ProductionDashboard {
         if (justifiedHour === hour) {
           if (value.justifications && Array.isArray(value.justifications)) {
             for (const justif of value.justifications) {
-              if (justif.equipment && justif.equipment.toLowerCase().includes('pause')) {
+              // 🔧 v2.9.12: Vérifier la CAUSE (pas equipment)
+              if (justif.cause && justif.cause.toUpperCase() === 'PAUSE') {
                 hasDynamicPause = true;
                 break;
               }
