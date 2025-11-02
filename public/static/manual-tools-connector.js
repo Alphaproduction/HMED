@@ -72,6 +72,12 @@ class ManualToolsConnector {
         logger.debug('📊 Aucun changement significatif détecté');
       }
       
+      // 🔧 v4.0.74: Forcer refresh historique après actualisation manuelle
+      if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
+        logger.info('📊 [ACTUALISER] Force refresh historique...');
+        window.dateNavigation.loadHistoryDays();
+      }
+      
     } catch (error) {
       logger.error('❌ Erreur sync manuelle:', error);
     }

@@ -299,6 +299,12 @@ class SaveStatusIndicator {
           console.log('[SaveStatusIndicator] ⚠️ Aucun tab actif, fallback vers diagnostic');
           this.updateDiagnosticContent(); // Fallback
         }
+        
+        // 🔧 v4.0.74: Forcer refresh historique après actualisation
+        if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
+          console.log('[SaveStatusIndicator] 📊 Force refresh historique...');
+          window.dateNavigation.loadHistoryDays();
+        }
       });
       console.log('[SaveStatusIndicator] ✅ Event listener ajouté au bouton refresh');
     } else {
