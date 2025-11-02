@@ -112,7 +112,14 @@ export function getTheoreticalTargetForHour(theoreticalHourlyTarget = 2400, isBr
  * @returns {boolean} - true si c'est une pause
  */
 export function isBreakTime(hour) {
-  const breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
+  // 🔧 v4.0.79: Inclure les heures fragmentées du vendredi (périodes < 60 minutes)
+  const breakTimes = [
+    '10:00', '17:00',           // Formats courts
+    '10h-11h', '17h-18h',       // Pauses normales (30 min)
+    '11h-11h45',                // Vendredi équipe 1 fin (45 min)
+    '11h45-12h',                // Vendredi équipe 2 début (15 min)
+    '18h-18h30'                 // Vendredi équipe 2 fin (30 min)
+  ];
   return breakTimes.includes(hour);
 }
 

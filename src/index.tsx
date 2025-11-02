@@ -2918,7 +2918,9 @@ app.get('/api/production/history/days', async (c) => {
           ROW_NUMBER() OVER (
             PARTITION BY 
               production_date,
-              -- 🔧 NORMALISER l'heure pour grouper '05:00' et '05h-06h' ensemble
+              -- 🔧 v4.0.79: NORMALISER l'heure pour grouper formats standards ET formats spéciaux vendredi
+              -- Formats standards: '05:00' → '05h-06h' 
+              -- Formats vendredi: '11h-11h45', '11h45-12h', '18h-18h30' restent inchangés
               CASE hour
                 WHEN '05:00' THEN '05h-06h'
                 WHEN '06:00' THEN '06h-07h'
@@ -2937,6 +2939,10 @@ app.get('/api/production/history/days', async (c) => {
                 WHEN '19:00' THEN '19h-20h'
                 WHEN '20:00' THEN '20h-21h'
                 WHEN '21:00' THEN '21h-22h'
+                -- 🔧 v4.0.79: Heures fragmentées vendredi - garder telles quelles
+                WHEN '11h-11h45' THEN '11h-11h45'
+                WHEN '11h45-12h' THEN '11h45-12h'
+                WHEN '18h-18h30' THEN '18h-18h30'
                 ELSE hour
               END,
               team_number 
@@ -2944,9 +2950,9 @@ app.get('/api/production/history/days', async (c) => {
           ) as rn
         FROM production_data
         WHERE production_date IS NOT NULL
-          -- 🔧 v4.0.64: ACCEPTER TOUS FORMATS D'HEURES (HH:MM et HHh-HHh)
-          -- Normalisation gérée par CASE ci-dessus, pas besoin de filtrer ici
-          AND hour NOT IN ('10h-11h', '17h-18h')
+          -- 🔧 v4.0.78: SUPPRESSION DU FILTRE - Inclure TOUTES les heures y compris pauses
+          -- Les heures de pause (10h-11h, 17h-18h) doivent être visibles dans l'historique
+          -- Commenté: AND hour NOT IN ('10h-11h', '17h-18h')
       ) p
       LEFT JOIN (
         SELECT 

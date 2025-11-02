@@ -2917,7 +2917,7 @@ class ProductionDashboard {
       </td>
       <td class="text-center" ${overtimeTdStyle}>
         ${overtimeBadge}
-        <span class="modern-objective font-semibold text-gray-700">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
+        <span class="modern-objective font-semibold text-gray-700">${this.getAdjustedHourlyTarget(data.hour)}</span>
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
@@ -3044,7 +3044,7 @@ class ProductionDashboard {
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.downtime_justified || 0)}
       </td>
       <td>
-        <span class="modern-objective">${isBreakTime ? Math.round(this.theoreticalHourlyTarget / 2) : this.theoreticalHourlyTarget}</span>
+        <span class="modern-objective">${this.getAdjustedHourlyTarget(data.hour)}</span>
       </td>
       <td>
         <input type="text" 
@@ -4626,6 +4626,34 @@ class ProductionDashboard {
     return ProductionCalc.isBreakTime(hour);
   }
   
+  /**
+   * 🔧 v4.0.79: Calculer l'objectif horaire ajusté selon la durée de la période
+   * @param {string} hour - Heure au format 'XXh-XXh'
+   * @param {number} baseTarget - Objectif horaire de base (par défaut 2400)
+   * @returns {number} - Objectif ajusté selon la durée
+   */
+  getAdjustedHourlyTarget(hour, baseTarget = null) {
+    const target = baseTarget || this.theoreticalHourlyTarget;
+    
+    // Heures de pause: 30 minutes (50%)
+    if (hour === '10:00' || hour === '10h-11h' || hour === '17:00' || hour === '17h-18h' || hour === '18h-18h30') {
+      return Math.round(target / 2);
+    }
+    
+    // Vendredi équipe 1 fin: 45 minutes (75%)
+    if (hour === '11h-11h45') {
+      return Math.round(target * 0.75);
+    }
+    
+    // Vendredi équipe 2 début: 15 minutes (25%)
+    if (hour === '11h45-12h') {
+      return Math.round(target * 0.25);
+    }
+    
+    // Heure complète: 60 minutes (100%)
+    return target;
+  }
+  
   updateKPIs(data) {
     const totalProduced = data.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
     const totalCompliant = data.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
@@ -5980,9 +6008,31 @@ class ProductionDashboard {
     }
     
     try {
-      // Récupérer l'objectif horaire dynamique
+      // 🔧 v4.0.79: Calculer l'objectif horaire ajusté pour heures de pause ET heures fragmentées vendredi
       const hourlyTargetInput = document.getElementById('hourlyTarget');
-      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
+      const baseHourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
+      
+      // Détecter le type d'heure et calculer le coefficient approprié
+      let hourlyTarget = baseHourlyTarget;
+      let adjustmentReason = '';
+      
+      if (hour === '10:00' || hour === '10h-11h' || hour === '17:00' || hour === '17h-18h' || hour === '18h-18h30') {
+        // Heures de pause: 30 minutes (50% d'une heure)
+        hourlyTarget = Math.round(baseHourlyTarget / 2);
+        adjustmentReason = 'pause 30min';
+      } else if (hour === '11h-11h45') {
+        // Vendredi équipe 1 fin: 45 minutes (75% d'une heure)
+        hourlyTarget = Math.round(baseHourlyTarget * 0.75);
+        adjustmentReason = 'vendredi 45min';
+      } else if (hour === '11h45-12h') {
+        // Vendredi équipe 2 début: 15 minutes (25% d'une heure)
+        hourlyTarget = Math.round(baseHourlyTarget * 0.25);
+        adjustmentReason = 'vendredi 15min';
+      }
+      
+      if (adjustmentReason) {
+        logger.debug(`🔧 [v4.0.79] Heure ajustée (${hour}, ${adjustmentReason}): objectif ${baseHourlyTarget} → ${hourlyTarget}`);
+      }
       
       // 🚀 v3.3.12: Vérifier si arrêt est justifié
       const downtimeKey = `${hour}_${team}`;
