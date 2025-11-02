@@ -2,7 +2,7 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.68-blue)
+![Version](https://img.shields.io/badge/version-4.0.69-blue)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -49,7 +49,8 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.68 :** https://41ccef9e.ch09.pages.dev ⚡ **VERSION 4.0.68 - COHÉRENCE PARFAITE: Synchronisation downtime frontend/backend (ignorer lignes vides 0+0) ✅**  
+**🆕 Déploiement v4.0.69 :** https://c1fadb79.ch09.pages.dev ⚡ **VERSION 4.0.69 - REFRESH INTELLIGENT: Historique se recharge UNIQUEMENT si changements détectés (hash comparison) ✅**  
+**Déploiement v4.0.68 :** https://41ccef9e.ch09.pages.dev ⚡ **VERSION 4.0.68 - COHÉRENCE PARFAITE: Synchronisation downtime frontend/backend (ignorer lignes vides 0+0) ✅**  
 **Déploiement v4.0.67 :** https://b06875c1.ch09.pages.dev ⚡ **VERSION 4.0.67 - PERFECTION: Lignes vides ignorées + Formats range normalisés (0 formats HH:MM restants) ✅**  
 **Déploiement v4.0.66 :** https://21a87aea.ch09.pages.dev ⚡ **VERSION 4.0.66 - AUTO-RÉPARATION FONCTIONNELLE: Normalisation formats avec gestion contrainte UNIQUE (89 doublons supprimés, 303 formats corrigés) ✅**  
 **Déploiement v4.0.64 :** https://f75f3e57.ch09.pages.dev ⚡ **VERSION 4.0.64 - FIX CRITIQUE + SYSTÈME AUTO-DIAGNOSTIC: Suppression filtre format heures + Auto-réparation intelligente ✅**  
