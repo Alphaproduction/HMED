@@ -54,7 +54,10 @@ class SmartSyncManager {
     this.historyRefreshTimer = null;
     this.mutationDebounceTimer = null;
     
-    console.log(`🚀 [SmartSync v${this.version}] Initialisation...`);
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log(`🚀 [SmartSync v${this.version}] Initialisation...`);
+    }
     this.init();
   }
   
@@ -79,12 +82,15 @@ class SmartSyncManager {
       this.setupSmartHistoryRefresh();
       
       this.isInitialized = true;
-      console.log('✅ [SmartSync] Système initialisé avec succès');
-      console.log('   - MutationObserver: Surveille le tableau');
-      console.log('   - IntersectionObserver: Détecte visibilité historique');
-      console.log('   - Broadcast Channel:', this.broadcastChannel ? 'Actif' : 'Non supporté');
-      console.log('   - QueueManager: Écoute save-success/ensure-success');
-      console.log('   - Smart Refresh: Actif');
+      // 🔇 v2.9.17: Logs désactivés pour console propre
+      if (window.CONFIG?.DEBUG) {
+        console.log('✅ [SmartSync] Système initialisé avec succès');
+        console.log('   - MutationObserver: Surveille le tableau');
+        console.log('   - IntersectionObserver: Détecte visibilité historique');
+        console.log('   - Broadcast Channel:', this.broadcastChannel ? 'Actif' : 'Non supporté');
+        console.log('   - QueueManager: Écoute save-success/ensure-success');
+        console.log('   - Smart Refresh: Actif');
+      }
       
     } catch (error) {
       console.error('❌ [SmartSync] Erreur initialisation:', error);

@@ -11,28 +11,21 @@
 (function() {
   'use strict';
   
-  // 🚨 v2.9.7: LOG IMMÉDIAT AVEC SEULEMENT console.log
-  console.log('💥 [v2.9.7] LIGNE 1: IIFE EXÉCUTÉE');
-  console.log('💥 [v2.9.7] LIGNE 2: Définition de initMultiDowntime...');
-  console.log('💥 [v2.9.7] LIGNE 3: Avant const initMultiDowntime');
+  // 🔇 v2.9.17: Logs de debug désactivés (ancienne version v2.9.7)
 
   // 🔧 v2.9.3: ATTENTE ACTIVE du logger (fix race condition définitif)
   const initMultiDowntime = () => {
-    console.log('💥 [v2.9.7] INIT-1: INITIALISATION DÉMARRÉE');
     const logger = window.logger;
-    console.log('💥 [v2.9.7] INIT-2: window.logger =', typeof logger);
-    console.log('💥 [v2.9.7] INIT-3: Test if (!logger)...');
     
     if (!logger) {
-      console.log('💥 [v2.9.7] INIT-4: Logger pas disponible, return + retry');
       setTimeout(initMultiDowntime, 10);
       return;
     }
 
-    console.log('💥 [v2.9.7] INIT-5: Logger TROUVÉ, chargement du module...');
-    logger.info('🔧 [MULTI-DOWNTIME v2.9.3] Début du chargement du module...');
-    logger.debug('🔧 [MULTI-DOWNTIME] Fonction anonyme exécutée, création de l\'objet...');
-    console.log('💥 [v2.9.7] INIT-6: Création window.multiDowntimeJustifications...');
+    // 🔇 v2.9.17: Logs réduits au minimum
+    if (window.CONFIG?.DEBUG) {
+      logger.debug('🔧 [MULTI-DOWNTIME] Module en cours de chargement...');
+    }
 
   // État global pour les justifications multiples
   window.multiDowntimeJustifications = {
@@ -1070,32 +1063,16 @@
   };
   
   // Initialiser
-  console.log('💥 [v2.9.7] INIT-7: Appel de init()...');
   window.multiDowntimeJustifications.init();
-  console.log('💥 [v2.9.7] INIT-8: init() terminé');
-  
-  console.log('💥 [v2.9.7] INIT-9: Module justifications multiples chargé et initialisé');
-  console.log('💥 [v2.9.7] INIT-10: window.multiDowntimeJustifications.open =', typeof window.multiDowntimeJustifications.open);
-  console.log('💥💥💥 [v2.9.7] MODULE COMPLÈTEMENT INITIALISÉ 💥💥💥');
+  // ✅ v2.9.17: Module initialisé (logs désactivés pour console propre)
   
   }; // Fin de initMultiDowntime
   
-  // 🚀 v2.9.7: Attendre DOMContentLoaded + logger disponible
-  console.log('💥 [v2.9.7] LIGNE 4: Fonction initMultiDowntime définie');
-  console.log('💥 [v2.9.7] LIGNE 5: Vérification document.readyState...');
-  console.log('💥 [v2.9.7] document.readyState =', document.readyState);
-  
+  // 🚀 v2.9.17: Initialisation propre sans logs verbeux
   if (document.readyState === 'loading') {
-    console.log('💥 [v2.9.7] LIGNE 6: Document en chargement, ajout event listener...');
-    document.addEventListener('DOMContentLoaded', () => {
-      console.log('💥 [v2.9.7] LIGNE 7: DOMContentLoaded déclenché, appel initMultiDowntime()');
-      initMultiDowntime();
-    });
+    document.addEventListener('DOMContentLoaded', initMultiDowntime);
   } else {
-    console.log('💥 [v2.9.7] LIGNE 8: Document déjà chargé, appel immédiat initMultiDowntime()');
     initMultiDowntime();
   }
-  
-  console.log('💥 [v2.9.7] LIGNE 9: Fin de l\'IIFE');
 
 })();

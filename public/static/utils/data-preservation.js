@@ -19,7 +19,10 @@ class DataPreservationManager {
     this.MAX_RETENTION_DAYS = 365; // 1 an
     this.COMPRESSION_THRESHOLD_DAYS = 30; // Compresser après 30 jours
     
-    console.log('🛡️ [DataPreservation] Initialisation système de préservation...');
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log('🛡️ [DataPreservation] Initialisation système de préservation...');
+    }
     this.init();
   }
   
@@ -40,7 +43,10 @@ class DataPreservationManager {
       // Exporter un fichier JSON de secours
       this.exportBackupFile();
       
-      console.log('✅ [DataPreservation] Système de préservation prêt');
+      // 🔇 v2.9.17: Log désactivé pour console propre
+      if (window.CONFIG?.DEBUG) {
+        console.log('✅ [DataPreservation] Système de préservation prêt');
+      }
     } catch (error) {
       console.error('❌ [DataPreservation] Erreur initialisation:', error);
     }
@@ -50,7 +56,10 @@ class DataPreservationManager {
    * 🔍 Vérification d'intégrité des données
    */
   async checkDataIntegrity() {
-    console.log('🔍 [DataPreservation] Vérification intégrité des données...');
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log('🔍 [DataPreservation] Vérification intégrité des données...');
+    }
     
     try {
       // Récupérer toutes les dates stockées
@@ -186,7 +195,10 @@ class DataPreservationManager {
    * 🔄 Restauration automatique si perte détectée
    */
   async restoreIfNeeded() {
-    console.log('🔄 [DataPreservation] Vérification besoin de restauration...');
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log('🔄 [DataPreservation] Vérification besoin de restauration...');
+    }
     
     try {
       // Vérifier si la base de données est vide

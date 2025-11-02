@@ -53,10 +53,10 @@ class SaveStatusIndicator {
     const attemptConnection = (retries = 0, maxRetries = 10) => {
       if (window.saveMonitor) {
         this.connectToMonitor(window.saveMonitor);
-        console.log('[SaveStatusIndicator] ✅ Connexion SaveMonitor réussie');
+        if (window.CONFIG?.DEBUG) console.log('[SaveStatusIndicator] ✅ Connexion SaveMonitor réussie');
       } else if (retries < maxRetries) {
         setTimeout(() => attemptConnection(retries + 1, maxRetries), 200);
-        console.log(`[SaveStatusIndicator] ⏳ Attente SaveMonitor... (${retries + 1}/${maxRetries})`);
+        if (window.CONFIG?.DEBUG) console.log(`[SaveStatusIndicator] ⏳ Attente SaveMonitor... (${retries + 1}/${maxRetries})`);
       } else {
         console.warn('[SaveStatusIndicator] ⚠️ SaveMonitor non disponible après 10 tentatives');
       }
@@ -64,7 +64,10 @@ class SaveStatusIndicator {
     
     attemptConnection();
     
-    console.log('[SaveStatusIndicator] ✅ Composant initialisé');
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log('[SaveStatusIndicator] ✅ Composant initialisé');
+    }
   }
   
   /**
@@ -74,7 +77,7 @@ class SaveStatusIndicator {
     // 🔥 v4.0.49f: Vérifier si un indicateur existe déjà (éviter duplication)
     const existingIndicator = document.getElementById('save-status-indicator');
     if (existingIndicator) {
-      console.log('[SaveStatusIndicator] Indicateur existant trouvé, réutilisation');
+      if (window.CONFIG?.DEBUG) console.log('[SaveStatusIndicator] Indicateur existant trouvé, réutilisation');
       this.container = existingIndicator;
       this.indicator = existingIndicator;
       return;
@@ -1640,4 +1643,7 @@ class SaveStatusIndicator {
 
 // Exporter pour utilisation globale
 window.SaveStatusIndicator = SaveStatusIndicator;
-console.log('[SaveStatusIndicator] ✅ Classe chargée');
+// 🔇 v2.9.17: Log désactivé pour console propre
+if (window.CONFIG?.DEBUG) {
+  console.log('[SaveStatusIndicator] ✅ Classe chargée');
+}

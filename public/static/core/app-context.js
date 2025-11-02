@@ -69,7 +69,10 @@ export class AppContext {
       // Sera peuplé par les modules
     };
     
-    console.log('🎯 [AppContext] Initialisé');
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log('🎯 [AppContext] Initialisé');
+    }
   }
 
   /**
@@ -80,7 +83,10 @@ export class AppContext {
   register(name, instance) {
     if (this[name] !== undefined) {
       this[name] = instance;
-      console.log(`✅ [AppContext] Instance enregistrée: ${name}`);
+      // 🔇 v2.9.17: Log désactivé pour console propre
+      if (window.CONFIG?.DEBUG) {
+        console.log(`✅ [AppContext] Instance enregistrée: ${name}`);
+      }
       
       // Émettre événement
       eventBus.emitSync('context:instance:registered', { name, instance });
@@ -273,8 +279,11 @@ if (typeof window !== 'undefined') {
     }
   });
   
-  console.log('✅ [AppContext] Instance globale disponible: window.appContext');
-  console.log('✅ [AppContext] Alias legacy: window.dashboard → window.appContext.dashboard');
+  // 🔇 v2.9.17: Logs désactivés pour console propre
+  if (window.CONFIG?.DEBUG) {
+    console.log('✅ [AppContext] Instance globale disponible: window.appContext');
+    console.log('✅ [AppContext] Alias legacy: window.dashboard → window.appContext.dashboard');
+  }
 }
 
 export default appContext;

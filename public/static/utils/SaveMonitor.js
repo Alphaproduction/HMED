@@ -1045,10 +1045,15 @@ class SaveMonitor {
 
 // 🚀 EXPORT GLOBAL DE LA CLASSE
 window.SaveMonitor = SaveMonitor;
-console.log('✅ [SaveMonitor] Classe exportée globalement');
+// 🔇 v2.9.17: Log désactivé pour console propre
+if (window.CONFIG?.DEBUG) {
+  console.log('✅ [SaveMonitor] Classe exportée globalement');
+}
 
 // 🚀 INITIALISATION GLOBALE
 if (!window.saveMonitor) {
   window.saveMonitor = new SaveMonitor();
-  console.log('✅ [SaveMonitor] Instance globale créée');
+  if (window.CONFIG?.DEBUG) {
+    console.log('✅ [SaveMonitor] Instance globale créée');
+  }
 }

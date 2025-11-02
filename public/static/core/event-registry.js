@@ -254,8 +254,11 @@ export function listAllEvents() {
 if (typeof window !== 'undefined') {
   window.EVENTS = EVENTS;
   window.listAllEvents = listAllEvents;
-  console.log('📋 [EventRegistry] Registre disponible: window.EVENTS');
-  console.log('📋 [EventRegistry] Voir tous les événements: window.listAllEvents()');
+  // 🔇 v2.9.17: Logs désactivés pour console propre
+  if (window.CONFIG?.DEBUG) {
+    console.log('📋 [EventRegistry] Registre disponible: window.EVENTS');
+    console.log('📋 [EventRegistry] Voir tous les événements: window.listAllEvents()');
+  }
 }
 
 export default EVENTS;

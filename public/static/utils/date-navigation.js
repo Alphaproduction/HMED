@@ -42,7 +42,10 @@ class DateNavigationManager {
     // 🔧 v4.0.69: Détection de changements réels
     this.currentDataHash = null; // Hash des données actuelles pour détecter changements
     
-    console.log('📅 [SMART DateNavigationManager v2.7.4] Initialisation...');
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log('📅 [SMART DateNavigationManager v2.7.4] Initialisation...');
+    }
     this.init();
   }
   
@@ -403,7 +406,10 @@ class DateNavigationManager {
       }
     });
     
-    console.log('⚡ [Keyboard Shortcuts] Activés: ←/→ (jours), Home (aujourd\'hui), PgUp/PgDown (semaine), Ctrl+H (historique)');
+    // 🔇 v2.9.17: Log désactivé pour console propre
+    if (window.CONFIG?.DEBUG) {
+      console.log('⚡ [Keyboard Shortcuts] Activés: ←/→ (jours), Home (aujourd\'hui), PgUp/PgDown (semaine), Ctrl+H (historique)');
+    }
   }
   
   /**
