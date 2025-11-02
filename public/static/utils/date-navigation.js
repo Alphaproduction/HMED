@@ -39,6 +39,9 @@ class DateNavigationManager {
     this.lastHistoryRefresh = 0; // Timestamp du dernier refresh
     this.REFRESH_DEBOUNCE_MS = 2000; // Minimum 2 secondes entre refreshs
     
+    // 🔧 v4.0.69: Détection de changements réels
+    this.currentDataHash = null; // Hash des données actuelles pour détecter changements
+    
     console.log('📅 [SMART DateNavigationManager v2.7.4] Initialisation...');
     this.init();
   }
@@ -1140,6 +1143,25 @@ class DateNavigationManager {
   }
   
   /**
+   * 🔧 v4.0.69: Calculer un hash simple des données pour détecter changements
+   */
+  calculateDataHash(days) {
+    // Créer une signature unique basée sur les données critiques
+    const signature = days.map(day => 
+      `${day.date}:${day.total_produced}:${day.total_compliant}:${day.total_downtime_minutes}`
+    ).join('|');
+    
+    // Simple hash (pas besoin de crypto pour détection)
+    let hash = 0;
+    for (let i = 0; i < signature.length; i++) {
+      const char = signature.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convertir en 32bit integer
+    }
+    return hash;
+  }
+  
+  /**
    * 📊 Charger la liste des jours avec données
    */
   async loadHistoryDays() {
@@ -1168,7 +1190,21 @@ class DateNavigationManager {
       }
       
       const data = await response.json();
-      this.daysWithData = data.days || [];
+      const newDays = data.days || [];
+      
+      // 🔧 v4.0.69: Calculer hash des nouvelles données
+      const newHash = this.calculateDataHash(newDays);
+      
+      // 🔧 v4.0.69: Comparer avec hash précédent
+      if (this.currentDataHash !== null && this.currentDataHash === newHash) {
+        console.log('⏸️ [DateNavigation] AUCUN CHANGEMENT détecté - Refresh ignoré');
+        this.isLoadingHistory = false;
+        return; // Pas de changement, ne pas recharger l'UI
+      }
+      
+      console.log(`✅ [DateNavigation] CHANGEMENTS détectés (hash: ${this.currentDataHash} → ${newHash})`);
+      this.currentDataHash = newHash;
+      this.daysWithData = newDays;
       
       // Mettre à jour le cache
       this.daysWithData.forEach(day => {
