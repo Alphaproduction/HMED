@@ -440,12 +440,8 @@ setupTableListeners() {
         this.loadDataFromTable();
         
         // 🔧 v4.0.74: Forcer refresh historique après actualisation manuelle
-        console.log('🔍 [Chart] Vérification window.dateNavigation:', !!window.dateNavigation);
         if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
-          console.log('📊 [Chart] Force refresh historique...');
           window.dateNavigation.loadHistoryDays();
-        } else {
-          console.warn('⚠️ [Chart] DateNavigation non disponible');
         }
       });
     }

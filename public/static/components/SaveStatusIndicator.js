@@ -302,7 +302,6 @@ class SaveStatusIndicator {
         
         // 🔧 v4.0.74: Forcer refresh historique après actualisation
         if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
-          console.log('[SaveStatusIndicator] 📊 Force refresh historique...');
           window.dateNavigation.loadHistoryDays();
         }
       });

@@ -73,14 +73,8 @@ class ManualToolsConnector {
       }
       
       // 🔧 v4.0.74: Forcer refresh historique après actualisation manuelle
-      logger.debug('🔍 [ACTUALISER] Vérification window.dateNavigation:', !!window.dateNavigation);
-      logger.debug('🔍 [ACTUALISER] Type loadHistoryDays:', typeof window.dateNavigation?.loadHistoryDays);
-      
       if (window.dateNavigation && typeof window.dateNavigation.loadHistoryDays === 'function') {
-        logger.info('📊 [ACTUALISER] Force refresh historique...');
         window.dateNavigation.loadHistoryDays();
-      } else {
-        logger.warn('⚠️ [ACTUALISER] DateNavigation non disponible ou loadHistoryDays non fonction');
       }
       
     } catch (error) {
