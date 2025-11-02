@@ -1172,13 +1172,15 @@ class DateNavigationManager {
       
       console.log('📊 [DateNavigationManager] Chargement jours avec données...');
       
-      // Afficher le loader
-      this.historyDaysList.innerHTML = `
-        <div class="text-center py-12 text-gray-500">
-          <i class="fas fa-spinner fa-spin text-4xl mb-4"></i>
-          <p class="text-lg font-medium">Chargement de l'historique...</p>
-        </div>
-      `;
+      // 🔧 v4.0.69: Afficher le loader SEULEMENT si modal ouvert
+      if (this.historyDaysList) {
+        this.historyDaysList.innerHTML = `
+          <div class="text-center py-12 text-gray-500">
+            <i class="fas fa-spinner fa-spin text-4xl mb-4"></i>
+            <p class="text-lg font-medium">Chargement de l'historique...</p>
+          </div>
+        `;
+      }
       
       // Appeler l'API pour récupérer les jours avec données
       // 🔧 v4.0.32: Cache-buster pour forcer données fraîches
@@ -1192,8 +1194,11 @@ class DateNavigationManager {
       const data = await response.json();
       const newDays = data.days || [];
       
+      console.log(`🔍 [DateNavigation] DEBUG: Récupéré ${newDays.length} jours de l'API`);
+      
       // 🔧 v4.0.69: Calculer hash des nouvelles données
       const newHash = this.calculateDataHash(newDays);
+      console.log(`🔍 [DateNavigation] DEBUG: Hash calculé = ${newHash}, Hash précédent = ${this.currentDataHash}`);
       
       // 🔧 v4.0.69: Comparer avec hash précédent
       if (this.currentDataHash !== null && this.currentDataHash === newHash) {
