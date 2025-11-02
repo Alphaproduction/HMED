@@ -901,6 +901,12 @@
             if (row) {
               window.dashboard.updateRowCalculations(row);
               logger.info('✅ [v4.0.85] Ligne recalculée avec nouveaux objectifs (PAUSE détecté)');
+              
+              // 🔧 v4.0.85: RÉGÉNÉRER LA CELLULE D'HEURE POUR AFFICHER LE BADGE ORANGE ☕
+              if (typeof window.dashboard.updateDynamicHourCell === 'function') {
+                window.dashboard.updateDynamicHourCell(row, this.currentDowntimeData.hour);
+                logger.info('✅ [v4.0.85] Badge orange PAUSE affiché automatiquement');
+              }
             } else {
               logger.warn('⚠️ [v4.0.85] Ligne non trouvée pour recalcul');
             }
