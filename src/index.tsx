@@ -286,18 +286,13 @@ app.get('/', (c) => {
                   <span>Historique</span>
                 </button>
                 
-                {/* 🔔 v2.9.13: Outils d'alerte déplacés ici */}
+                {/* 🔔 v2.9.13-v2.9.14: Reset et Réglages Alerte ici, Test Alerte dans modale Réglages */}
                 <button id="resetBtn" class="group bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium">
                   <i class="fas fa-eraser group-hover:scale-110 transition-transform"></i>
                   <span>Reset</span>
                 </button>
                 
-                <button id="testAlerteBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Tester l&apos;alerte horaire">
-                  <i class="fas fa-bell group-hover:scale-110 transition-transform"></i>
-                  <span>Test Alerte</span>
-                </button>
-                
-                <button id="reglagesAlerteBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Réglages système d&apos;alerte">
+                <button id="reglagesAlerteBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-3 font-medium" title="Réglages système d&apos;alerte (Test Alerte disponible dans cette modale)">
                   <i class="fas fa-cog group-hover:scale-110 transition-transform"></i>
                   <span>Réglages Alerte</span>
                 </button>
