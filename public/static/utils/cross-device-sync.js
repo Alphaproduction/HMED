@@ -220,7 +220,11 @@ export class CrossDeviceSync {
     }
     
     try {
-      const response = await fetch('/api/production/sync/status');
+      // 🔧 v2.9.19.2: POST method required
+      const response = await fetch('/api/production/sync/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
       const data = await response.json();
       
       if (data.success) {
