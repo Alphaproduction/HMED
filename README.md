@@ -49,7 +49,9 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.74 :** https://d2971340.ch09.pages.dev ⚡ **VERSION 4.0.74 - SÉCURITÉ: Force refresh historique manuel sur bouton "Actualiser Données" ✅**  
+**🆕 Déploiement v4.0.74.2 :** https://8e159801.ch09.pages.dev ⚡ **VERSION 4.0.74.2 - FIX: Refresh historique dans production-chart.js (bouton Actualiser Données) ✅**  
+**Déploiement v4.0.74.1 (debug) :** https://40e10f4f.ch09.pages.dev ⚡ **VERSION 4.0.74.1 - DEBUG: Logs diagnostic dateNavigation ✅**  
+**Déploiement v4.0.74 :** https://d2971340.ch09.pages.dev ⚡ **VERSION 4.0.74 - SÉCURITÉ: Force refresh historique manuel sur bouton "Actualiser Données" ✅**  
 **Déploiement v4.0.73 :** https://91c7a87a.ch09.pages.dev ⚡ **VERSION 4.0.73 - AUTO-FIX validé 100% fonctionnel (tous types corrects, file d'attente fluide) ✅**  
 **Déploiement v4.0.72 :** https://bbb882b8.ch09.pages.dev ⚡ **VERSION 4.0.72 - FIX: Crash modal diagnostic résolu (filtrer erreurs invalides sans severity) ✅**  
 **Déploiement v4.0.71 :** https://f9e30ed8.ch09.pages.dev ⚡ **VERSION 4.0.71 - OPTIMISATION ULTIME: Refresh historique SEULEMENT si modal ouvert (0% refresh si fermé, ~90% réduction globale) ✅**  
