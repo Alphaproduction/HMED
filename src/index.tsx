@@ -90,6 +90,11 @@ app.route('/', diagnosticRoutes)
 // Redirection favicon (pour compatibilité navigateur)
 app.get('/favicon.ico', (c) => c.redirect('/static/favicon.ico'))
 
+// 🔍 v2.9.9: Route de diagnostic PAUSE
+app.get('/diagnostic-pause', (c) => {
+  return c.redirect('/static/pause-diagnostic.html')
+})
+
 // Page principale
 app.get('/', (c) => {
   // 🚨 v3.3.3: FIX CRITIQUE UTF-8 - Utiliser c.header() AVANT c.render()

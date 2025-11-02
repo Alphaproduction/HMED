@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Script</title>
+</head>
+<body>
+    <h1>Test d'initialisation</h1>
+    <div id="output"></div>
+    
+    <script>
+        console.error('🔥 [TEST] SCRIPT CHARGÉ - Attente DOMContentLoaded 🔥');
+        
+        if (document.readyState === 'loading') {
+          console.error('   → Document en chargement, ajout event listener...');
+          document.addEventListener('DOMContentLoaded', () => {
+            console.error('   → DOMContentLoaded déclenché');
+            document.getElementById('output').innerHTML = '✅ DOMContentLoaded déclenché !';
+          });
+        } else {
+          console.error('   → Document déjà chargé, appel immédiat');
+          document.getElementById('output').innerHTML = '✅ Document déjà chargé !';
+        }
+    </script>
+</body>
+</html>

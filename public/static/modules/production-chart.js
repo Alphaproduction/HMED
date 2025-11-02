@@ -1427,7 +1427,7 @@ function setupBroadcastChannel() {
   window.addEventListener('tableau-data-modified', () => {
     if (detachedWindow && !detachedWindow.closed) {
       sendChartUpdate();
-      console.log('📊 [v4.0.80] Graphique détaché mis à jour suite à modification');
+      console.log('📊 [v4.1.1] Graphique détaché mis à jour suite à modification');
     }
   });
   
@@ -1618,7 +1618,7 @@ export async function initProductionChart() {
       if (window.productionChart) {
         window.productionChart.saveDataToStorage();
         window.productionChart.loadDataFromTable();
-        console.log('💾 [v4.0.80] Graphique mis à jour suite à save-success');
+        console.log('💾 [v4.1.1] Graphique mis à jour suite à save-success');
       }
     });
     
@@ -1626,11 +1626,11 @@ export async function initProductionChart() {
       if (window.productionChart) {
         window.productionChart.saveDataToStorage();
         window.productionChart.loadDataFromTable();
-        console.log('💾 [v4.0.80] Graphique mis à jour suite à ensure-success');
+        console.log('💾 [v4.1.1] Graphique mis à jour suite à ensure-success');
       }
     });
     
-    console.log('✅ [v4.0.80] Graphique: mise à jour sur événements uniquement');
+    console.log('✅ [v4.1.1] Graphique: mise à jour sur événements uniquement');
   }
   
   console.log('✅ ProductionChart Module initialisé');
