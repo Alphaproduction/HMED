@@ -750,6 +750,7 @@
      * Sauvegarder dans le système principal
      */
     async saveToSystem() {
+      console.error('🔥🔥🔥 [v4.1.1] SAUVEGARDE JUSTIFICATION DEMARREE 🔥🔥🔥');
       logger.info('🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
       logger.debug('   - currentDowntimeData:', this.currentDowntimeData);
       logger.debug('   - justifications:', this.justifications);
@@ -893,6 +894,7 @@
         }
         
         // 🔧 v4.0.87: RECALCUL COMPLET DE LA LIGNE (important pour PAUSE)
+        console.error('🎯🎯🎯 [v4.0.87] DEBUT RECALCUL PAUSE - SI VOUS VOYEZ CA = CODE OK 🎯🎯🎯');
         logger.info('🎯 [v4.0.87] Début recalcul après justification PAUSE');
         if (typeof window.dashboard.findRowByHourTeam === 'function' && 
             typeof window.dashboard.updateRowCalculations === 'function') {
