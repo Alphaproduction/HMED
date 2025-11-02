@@ -794,7 +794,9 @@ class SaveStatusIndicator {
       return;
     }
     
-    const errorsHTML = errors.map(analysis => {
+    const errorsHTML = errors
+      .filter(analysis => analysis && analysis.severity) // 🔧 v4.0.72: Filtrer erreurs invalides
+      .map(analysis => {
       // Les erreurs dans lastErrors sont déjà des objets analysés avec severity, message, etc.
       const timeAgo = this.getTimeAgo(analysis.timestamp);
       
@@ -1322,7 +1324,7 @@ class SaveStatusIndicator {
             </div>
           ` : `
             <div class="space-y-3">
-              ${recommendations.map(rec => {
+              ${recommendations.filter(rec => rec && rec.severity).map(rec => {
                 let bgColor, borderColor, iconColor, icon;
                 if (rec.severity === 'critical') {
                   bgColor = 'bg-red-50'; borderColor = 'border-red-200';
@@ -1498,7 +1500,7 @@ class SaveStatusIndicator {
           </div>
         ` : `
           <div class="space-y-3">
-            ${diagnostics.issues.map(issue => `
+            ${diagnostics.issues.filter(issue => issue && issue.severity).map(issue => `
               <div class="border-l-4 ${this.getSeverityColor(issue.severity)} bg-gray-50 p-4 rounded">
                 <div class="flex items-start justify-between">
                   <div class="flex-1">
