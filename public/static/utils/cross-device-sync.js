@@ -194,15 +194,36 @@ export class CrossDeviceSync {
    * Configure les listeners de modifications de données
    */
   setupDataChangeListeners() {
-    // Écouter les événements QueueManager
-    if (window.queueManager) {
-      window.queueManager.on('save-success', (eventData) => {
-        this.onLocalDataChange(eventData);
-      });
-      
-      window.queueManager.on('ensure-success', (eventData) => {
-        this.onLocalDataChange(eventData);
-      });
+    // 🔧 v2.9.19.3: Attacher listeners avec retry si queueManager pas encore prêt
+    const attachQueueListeners = () => {
+      if (window.queueManager) {
+        window.queueManager.on('save-success', (eventData) => {
+          this.onLocalDataChange(eventData);
+        });
+        
+        window.queueManager.on('ensure-success', (eventData) => {
+          this.onLocalDataChange(eventData);
+        });
+        
+        if (window.CONFIG?.DEBUG) {
+          console.log('✅ [CrossDeviceSync] Listeners QueueManager attachés');
+        }
+        return true;
+      }
+      return false;
+    };
+    
+    // Essayer d'attacher immédiatement
+    if (!attachQueueListeners()) {
+      // Si queueManager pas encore prêt, réessayer après 100ms
+      if (window.CONFIG?.DEBUG) {
+        console.log('⏳ [CrossDeviceSync] QueueManager pas encore prêt, retry dans 100ms...');
+      }
+      setTimeout(() => {
+        if (!attachQueueListeners()) {
+          console.warn('⚠️ [CrossDeviceSync] QueueManager toujours pas disponible après 100ms');
+        }
+      }, 100);
     }
     
     // Écouter les événements tableau-data-modified
