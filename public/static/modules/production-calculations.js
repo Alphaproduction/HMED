@@ -182,12 +182,9 @@ export function isBreakTime(hour) {
     }
   }
   
-  // Fallback sur les pauses par défaut (pour compatibilité)
-  const defaultBreakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
-  
-  // Les heures fragmentées vendredi (11h-11h45, 11h45-12h, 18h-18h30) 
-  // sont des heures de TRAVAIL, pas des pauses!
-  return defaultBreakTimes.includes(hour);
+  // 🔧 v4.0.85: Plus de pauses par défaut pré-enregistrées
+  // Les pauses sont uniquement celles déclarées par l'opérateur
+  return false;
 }
 
 /**
