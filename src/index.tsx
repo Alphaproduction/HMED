@@ -1379,6 +1379,8 @@ app.get('/', (c) => {
         <script src={`/static/utils/smart-sync-manager.js?${cacheBuster}`}></script>
         {/* 🛡️ v2.6.40: Système ultra-robuste de préservation des données (1 an) */}
         <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
+        {/* 🌐 v2.9.18: Système de synchronisation cross-device intelligent */}
+        <script type="module" src={`/static/utils/cross-device-sync.js?${cacheBuster}`}></script>
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
         {/* Performance indicator loader moved to external file to avoid JSX escaping */}
@@ -1701,6 +1703,113 @@ app.get('/api/health', async (c) => {
       database: 'offline',
       message: error instanceof Error ? error.message : 'Unknown error' 
     }, 503)
+  }
+})
+
+// 🌐 v2.9.18: Cross-Device Sync API
+// Vérifie le statut de synchronisation
+app.post('/api/production/sync/status', async (c) => {
+  try {
+    const db = c.get('session') || c.env.DB
+    
+    // Récupérer la dernière modification
+    const result = await db.prepare(`
+      SELECT MAX(updated_at) as lastModified
+      FROM production_data
+    `).first()
+    
+    return c.json({
+      success: true,
+      lastModified: result?.lastModified || null,
+      timestamp: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('[API] Erreur sync/status:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    }, 500)
+  }
+})
+
+// Vérifie s'il y a des changements depuis la dernière sync
+app.post('/api/production/sync/check', async (c) => {
+  try {
+    const { deviceId, lastSyncTime } = await c.req.json()
+    const db = c.get('session') || c.env.DB
+    
+    // Récupérer les changements depuis lastSyncTime
+    const changes = await db.prepare(`
+      SELECT * FROM production_data
+      WHERE updated_at > ?
+      ORDER BY updated_at ASC
+    `).bind(lastSyncTime ? new Date(lastSyncTime).toISOString() : '1970-01-01').all()
+    
+    return c.json({
+      success: true,
+      hasChanges: changes.results.length > 0,
+      changes: changes.results || [],
+      count: changes.results.length
+    })
+  } catch (error) {
+    console.error('[API] Erreur sync/check:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    }, 500)
+  }
+})
+
+// Envoie les changements locaux au cloud
+app.post('/api/production/sync/push', async (c) => {
+  try {
+    const { deviceId, changes } = await c.req.json()
+    const db = c.get('session') || c.env.DB
+    
+    let syncedCount = 0
+    
+    // Appliquer chaque changement (avec résolution de conflit)
+    for (const change of changes) {
+      const { id, data, timestamp } = change
+      
+      // Vérifier si une version plus récente existe
+      const existing = await db.prepare(`
+        SELECT updated_at FROM production_data
+        WHERE production_date = ? AND hour = ? AND team_number = ?
+      `).bind(data.date, data.hour, data.team).first()
+      
+      // Last-Write-Wins: appliquer seulement si plus récent
+      if (!existing || new Date(timestamp) > new Date(existing.updated_at as string)) {
+        await db.prepare(`
+          INSERT OR REPLACE INTO production_data
+          (production_date, hour, team_number, quantity_produced, quantity_compliant, 
+           operator_comment, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          data.date,
+          data.hour,
+          data.team,
+          data.quantity_produced || 0,
+          data.quantity_compliant || 0,
+          data.operator_comment || '',
+          new Date(timestamp).toISOString()
+        ).run()
+        
+        syncedCount++
+      }
+    }
+    
+    return c.json({
+      success: true,
+      synced: syncedCount,
+      total: changes.length
+    })
+  } catch (error) {
+    console.error('[API] Erreur sync/push:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    }, 500)
   }
 })
 
