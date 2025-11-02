@@ -1613,24 +1613,28 @@ export async function initProductionChart() {
   });
   
   // 2. Écouter save-success du QueueManager (après sauvegarde DB)
+  // 🕐 v2.9.11: Debounce de 60 secondes pour éviter mises à jour trop fréquentes
+  let chartUpdateTimer = null;
+  
+  const debouncedChartUpdate = () => {
+    if (chartUpdateTimer) {
+      clearTimeout(chartUpdateTimer);
+    }
+    
+    chartUpdateTimer = setTimeout(() => {
+      if (window.productionChart) {
+        window.productionChart.saveDataToStorage();
+        window.productionChart.loadDataFromTable();
+        console.log('💾 [v2.9.11] Graphique mis à jour (après 60s de debounce)');
+      }
+    }, 60000); // 60 secondes
+  };
+  
   if (window.queueManager) {
-    window.queueManager.on('save-success', () => {
-      if (window.productionChart) {
-        window.productionChart.saveDataToStorage();
-        window.productionChart.loadDataFromTable();
-        console.log('💾 [v4.1.1] Graphique mis à jour suite à save-success');
-      }
-    });
+    window.queueManager.on('save-success', debouncedChartUpdate);
+    window.queueManager.on('ensure-success', debouncedChartUpdate);
     
-    window.queueManager.on('ensure-success', () => {
-      if (window.productionChart) {
-        window.productionChart.saveDataToStorage();
-        window.productionChart.loadDataFromTable();
-        console.log('💾 [v4.1.1] Graphique mis à jour suite à ensure-success');
-      }
-    });
-    
-    console.log('✅ [v4.1.1] Graphique: mise à jour sur événements uniquement');
+    console.log('✅ [v2.9.11] Graphique: mise à jour debouncée (60s) sur événements');
   }
   
   console.log('✅ ProductionChart Module initialisé');

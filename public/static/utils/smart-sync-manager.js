@@ -298,6 +298,7 @@ class SmartSyncManager {
   
   /**
    * ✅ Callback quand des données sont sauvegardées
+   * 🕐 v2.9.11: Debounce de 60s pour éviter refresh trop fréquents
    */
   onDataSaved(eventData) {
     console.log('📊 [SmartSync] Données sauvegardées, marquage historique pour refresh');
@@ -314,13 +315,20 @@ class SmartSyncManager {
       });
     }
     
-    // Si l'historique est visible → Refresh immédiat
-    if (this.state.isHistoryVisible) {
-      console.log('⚡ [SmartSync] Historique visible → Refresh immédiat');
-      this.refreshHistoryNow();
-    } else {
-      console.log('⏸️ [SmartSync] Historique masqué → Refresh différé jusqu\'à ce qu\'il soit visible');
+    // 🕐 v2.9.11: Debounce le refresh de l'historique (60s)
+    if (this.historyRefreshTimer) {
+      clearTimeout(this.historyRefreshTimer);
     }
+    
+    this.historyRefreshTimer = setTimeout(() => {
+      // Si l'historique est visible → Refresh après 60s
+      if (this.state.isHistoryVisible) {
+        console.log('⚡ [SmartSync v2.9.11] Historique visible → Refresh après 60s de debounce');
+        this.refreshHistoryNow();
+      } else {
+        console.log('⏸️ [SmartSync] Historique masqué → Refresh différé jusqu\'à ce qu\'il soit visible');
+      }
+    }, 60000); // 60 secondes
   }
   
   /**
