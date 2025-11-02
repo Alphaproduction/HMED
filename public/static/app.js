@@ -174,7 +174,7 @@ class ProductionDashboard {
     
     this.updateAllDashboardToolsDebounced = this.debounce(
       this.updateAllDashboardTools.bind(this), 
-      200, 
+      60000, // 🕐 v2.9.11: Synchronisation après 1 minute (60000ms)
       'updateAllToolsDebounceTimer'
     );
     
@@ -1174,9 +1174,10 @@ class ProductionDashboard {
     this.scheduleChartUpdate('input_event', 'high');
     
     // 🚀 v3.3.11: AUTO-SAVE après modification quantité produite
+    // 🕐 v2.9.11: Délai 1 minute avant sauvegarde automatique
     setTimeout(() => {
       this.autoSaveRow(row);
-    }, 300); // Debounce 300ms
+    }, 60000); // Debounce 60000ms (1 minute)
   }
   
   // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Conforme"
@@ -1215,9 +1216,10 @@ class ProductionDashboard {
     this.scheduleChartUpdate('input_event', 'high');
     
     // 🚀 v3.3.11: AUTO-SAVE après modification quantité conforme
+    // 🕐 v2.9.11: Délai 1 minute avant sauvegarde automatique
     setTimeout(() => {
       this.autoSaveRow(row);
-    }, 300); // Debounce 300ms
+    }, 60000); // Debounce 60000ms (1 minute)
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour des totaux globaux
