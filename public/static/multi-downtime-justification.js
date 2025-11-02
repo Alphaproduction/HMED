@@ -892,6 +892,23 @@
           }
         }
         
+        // 🔧 v4.0.85: RECALCUL COMPLET DE LA LIGNE (important pour PAUSE)
+        logger.debug('🔧 [v4.0.85] Recalcul complet de la ligne après justification...');
+        if (typeof window.dashboard.findRowByHourTeam === 'function' && 
+            typeof window.dashboard.updateRowCalculations === 'function') {
+          try {
+            const row = window.dashboard.findRowByHourTeam(this.currentDowntimeData.hour, teamNumber);
+            if (row) {
+              window.dashboard.updateRowCalculations(row);
+              logger.info('✅ [v4.0.85] Ligne recalculée avec nouveaux objectifs (PAUSE détecté)');
+            } else {
+              logger.warn('⚠️ [v4.0.85] Ligne non trouvée pour recalcul');
+            }
+          } catch (err) {
+            logger.error('❌ [v4.0.85] Erreur updateRowCalculations:', err);
+          }
+        }
+        
         // Scanner pour mettre à jour tous les autres clignotements
         logger.debug('🔧 Tentative scanAndBlinkDowntimes...');
         logger.debug('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);

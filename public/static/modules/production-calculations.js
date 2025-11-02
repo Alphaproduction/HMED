@@ -50,7 +50,17 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
   let productionMinutes = 60; // Par défaut: 60 minutes
   
   if (isBreakHour) {
-    productionMinutes = 30; // Pause: 30 minutes
+    // 🆕 v4.0.85: Calcul basé sur les MINUTES de pause déclarées
+    if (hour) {
+      const pauseMinutes = getPauseMinutesForHour(hour);
+      if (pauseMinutes > 0) {
+        productionMinutes = Math.max(0, 60 - pauseMinutes);
+      } else {
+        productionMinutes = 30; // Fallback: 30 minutes si pas de pause déclarée
+      }
+    } else {
+      productionMinutes = 30; // Fallback: 30 minutes
+    }
   } else if (hour) {
     // Périodes partielles du vendredi
     if (hour === '11h-11h45') {
@@ -102,8 +112,46 @@ export function getTheoreticalTargetForHour(theoreticalHourlyTarget = 2400, isBr
     }
   }
   
-  // Périodes normales
+  // 🆕 v4.0.85: Calcul proportionnel basé sur les MINUTES de pause déclarées
+  if (isBreakHour && hour) {
+    const pauseMinutes = getPauseMinutesForHour(hour);
+    if (pauseMinutes > 0) {
+      const workMinutes = Math.max(0, 60 - pauseMinutes);
+      return Math.round(theoreticalHourlyTarget * workMinutes / 60);
+    }
+  }
+  
+  // Périodes normales (fallback si pas de pause déclarée mais isBreakHour=true)
   return isBreakHour ? Math.round(theoreticalHourlyTarget / 2) : theoreticalHourlyTarget;
+}
+
+/**
+ * 🆕 v4.0.85: Calcule la durée totale de PAUSE (en minutes) pour une heure donnée
+ * @param {string} hour - Heure au format "HH:00" ou "HHh-HHh"
+ * @returns {number} - Durée totale de pause en minutes (0 si pas de pause)
+ */
+export function getPauseMinutesForHour(hour) {
+  let totalPauseMinutes = 0;
+  
+  // Parcourir les justifications pour trouver les pauses de cette heure
+  if (window.dashboard && window.dashboard.justifiedDowntimes) {
+    for (let [key, value] of window.dashboard.justifiedDowntimes) {
+      const [justifiedHour, team] = key.split('_');
+      if (justifiedHour === hour) {
+        // Vérifier si au moins une justification est de type "PAUSE"
+        if (value.justifications && Array.isArray(value.justifications)) {
+          for (const justif of value.justifications) {
+            // Vérifier si equipment contient "Pause" (catégorie PAUSE)
+            if (justif.equipment && justif.equipment.toLowerCase().includes('pause')) {
+              totalPauseMinutes += (justif.duration || 0);
+            }
+          }
+        }
+      }
+    }
+  }
+  
+  return totalPauseMinutes;
 }
 
 /**
@@ -112,28 +160,34 @@ export function getTheoreticalTargetForHour(theoreticalHourlyTarget = 2400, isBr
  * @returns {boolean} - true si c'est une pause
  */
 export function isBreakTime(hour) {
-  // 🔧 v4.0.84: DYNAMIQUE - Lecture depuis localStorage
-  // Permet aux opérateurs de configurer les heures de pause via l'interface
+  // 🔧 v4.0.85: Détection dynamique basée sur les justifications
+  // Une heure est considérée comme pause si elle a une justification de type "PAUSE"
   
-  // Charger configuration depuis localStorage
-  const storedPauses = localStorage.getItem('configured_pause_hours');
-  let breakTimes;
-  
-  if (storedPauses) {
-    try {
-      breakTimes = JSON.parse(storedPauses);
-    } catch (e) {
-      console.warn('⚠️ [isBreakTime] Erreur parsing pauses, utilisation valeurs par défaut', e);
-      breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
+  // Vérifier si l'heure a été marquée comme pause via justification
+  if (window.dashboard && window.dashboard.justifiedDowntimes) {
+    // Parcourir toutes les justifications
+    for (let [key, value] of window.dashboard.justifiedDowntimes) {
+      const [justifiedHour, team] = key.split('_');
+      if (justifiedHour === hour) {
+        // Vérifier si au moins une justification est de type "PAUSE"
+        if (value.justifications && Array.isArray(value.justifications)) {
+          for (const justif of value.justifications) {
+            // Vérifier si equipment contient "Pause" (catégorie PAUSE)
+            if (justif.equipment && justif.equipment.toLowerCase().includes('pause')) {
+              return true;
+            }
+          }
+        }
+      }
     }
-  } else {
-    // Valeurs par défaut (pauses officielles)
-    breakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
   }
+  
+  // Fallback sur les pauses par défaut (pour compatibilité)
+  const defaultBreakTimes = ['10:00', '17:00', '10h-11h', '17h-18h'];
   
   // Les heures fragmentées vendredi (11h-11h45, 11h45-12h, 18h-18h30) 
   // sont des heures de TRAVAIL, pas des pauses!
-  return breakTimes.includes(hour);
+  return defaultBreakTimes.includes(hour);
 }
 
 /**
