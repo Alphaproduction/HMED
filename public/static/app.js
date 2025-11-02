@@ -7971,7 +7971,7 @@ class ProductionDashboard {
       
       // ⏸️ PAUSE HORAIRE - v4.0.85
       "pause": {
-        name: "Pause (Objectif 50%)",
+        name: "Pause",
         icon: "fas fa-pause",
         causes: [
           "Pause opérateur planifiée",
