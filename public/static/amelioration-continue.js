@@ -870,17 +870,30 @@
   function updateSmartBadges(pendingCount, validatedCount) {
     logger.info(`Mise à jour badges: ${pendingCount} en attente, ${validatedCount} validées`);
     
-    const pendingBadge = document.getElementById('improvementPendingBadge');
-    const pendingCountSpan = document.getElementById('improvementPendingCount');
-    const validatedBadge = document.getElementById('improvementValidatedBadge');
-    const validatedCountSpan = document.getElementById('improvementValidatedCount');
+    // 🔥 Badges sur le bouton (position originale)
+    updateBadgeSet('improvement', pendingCount, validatedCount);
+    
+    // 🔥 v1.1.1: Badges en haut de page (position photo)
+    updateBadgeSet('topImprovement', pendingCount, validatedCount);
+    
+    // 🔥 v1.1.1: Attacher événements click aux nouveaux badges
+    attachTopBadgeClickEvents();
+  }
+  
+  /**
+   * 🔥 v1.1.1: Mettre à jour un set de badges (réutilisable)
+   */
+  function updateBadgeSet(prefix, pendingCount, validatedCount) {
+    const pendingBadge = document.getElementById(`${prefix}PendingBadge`);
+    const pendingCountSpan = document.getElementById(`${prefix}PendingCount`);
+    const validatedBadge = document.getElementById(`${prefix}ValidatedBadge`);
+    const validatedCountSpan = document.getElementById(`${prefix}ValidatedCount`);
     
     // Badge En Attente (Orange/Jaune)
     if (pendingBadge && pendingCountSpan) {
       if (pendingCount > 0) {
         pendingCountSpan.textContent = pendingCount;
         pendingBadge.classList.remove('hidden');
-        logger.info(`✅ Badge "En Attente" affiché: ${pendingCount}`);
       } else {
         pendingBadge.classList.add('hidden');
       }
@@ -891,11 +904,36 @@
       if (validatedCount > 0) {
         validatedCountSpan.textContent = validatedCount;
         validatedBadge.classList.remove('hidden');
-        logger.info(`✅ Badge "Validées" affiché: ${validatedCount}`);
       } else {
         validatedBadge.classList.add('hidden');
       }
     }
+  }
+  
+  /**
+   * 🔥 v1.1.1: Attacher événements click aux badges en haut de page
+   */
+  function attachTopBadgeClickEvents() {
+    const topPendingBadge = document.getElementById('topImprovementPendingBadge');
+    const topValidatedBadge = document.getElementById('topImprovementValidatedBadge');
+    
+    if (topPendingBadge) {
+      topPendingBadge.removeEventListener('click', handleTopBadgeClick);
+      topPendingBadge.addEventListener('click', handleTopBadgeClick);
+    }
+    
+    if (topValidatedBadge) {
+      topValidatedBadge.removeEventListener('click', handleTopBadgeClick);
+      topValidatedBadge.addEventListener('click', handleTopBadgeClick);
+    }
+  }
+  
+  /**
+   * 🔥 v1.1.1: Gérer le clic sur les badges en haut
+   */
+  function handleTopBadgeClick(event) {
+    logger.info('Clic sur badge en haut → Ouverture modal AIC');
+    openModal();
   }
 
   /**

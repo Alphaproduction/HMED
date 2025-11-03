@@ -411,6 +411,23 @@ app.get('/', (c) => {
                           <i class="fas fa-clock mr-1 text-xs"></i>
                           <span id="tableLastUpdate" class="text-xs">Dernière mise à jour: 14:26:40</span>
                         </div>
+                        
+                        {/* 🔥 v1.1.1: Badges Amélioration Continue - Position Photo */}
+                        <div class="flex items-center gap-2">
+                          {/* Badge En Attente (Orange) */}
+                          <button id="topImprovementPendingBadge" class="hidden flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-400 to-yellow-400 text-gray-900 font-semibold shadow-lg border-2 border-white hover:scale-105 transform transition-all cursor-pointer animate-pulse" title="Cliquez pour ouvrir l&apos;Amélioration Continue">
+                            <i class="fas fa-clock text-sm"></i>
+                            <span id="topImprovementPendingCount" class="text-sm">0</span>
+                            <span class="text-xs">en attente</span>
+                          </button>
+                          
+                          {/* Badge Validées (Vert) */}
+                          <button id="topImprovementValidatedBadge" class="hidden flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-green-400 to-emerald-500 text-white font-semibold shadow-lg border-2 border-white hover:scale-105 transform transition-all cursor-pointer" title="Cliquez pour ouvrir l&apos;Amélioration Continue">
+                            <i class="fas fa-check-circle text-sm"></i>
+                            <span id="topImprovementValidatedCount" class="text-sm">0</span>
+                            <span class="text-xs">validées</span>
+                          </button>
+                        </div>
                         {/* SÉLECTEUR D'ÉQUIPE - Déplacé ici pour être toujours visible */}
                         <div class="flex items-center gap-3 bg-gradient-to-r from-emerald-50 to-green-50 px-4 py-3 rounded-xl border border-green-200">
                           <div class="bg-green-500 p-2 rounded-lg">
