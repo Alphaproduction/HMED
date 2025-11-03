@@ -284,12 +284,19 @@ createCanvas() {
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       
       if (hour && producedInput && compliantInput) {
-        const produced = parseInt(producedInput.value) || 0;
-        const compliant = parseInt(compliantInput.value) || 0;
+        // 🔧 v1.0.9: Vérifier AVANT conversion si c'est "00" (arrêt total)
+        const producedRaw = producedInput.value;
+        const compliantRaw = compliantInput.value;
+        const isDoubleZero = (producedRaw === '00' || producedRaw === "00");
         
-        // ✅ LOGIQUE CRITIQUE: Afficher TOUTES les heures de l'équipe
-        // Si pas de saisie (produced=0 ET compliant=0), afficher avec arrêt=0
-        const downtime = (produced === 0 && compliant === 0) ? 0 : this.calculateDowntime(produced, hour);
+        const produced = parseInt(producedRaw) || 0;
+        const compliant = parseInt(compliantRaw) || 0;
+        
+        // ✅ LOGIQUE CRITIQUE v1.0.9: 
+        // - Si "00" (STRING) → calculer downtime (60 min)
+        // - Si vide ou pas de saisie → downtime=0
+        const downtime = isDoubleZero ? this.calculateDowntime(0, hour) : 
+                        ((produced === 0 && compliant === 0) ? 0 : this.calculateDowntime(produced, hour));
         
         // Utiliser objectif horaire actuel
         const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
