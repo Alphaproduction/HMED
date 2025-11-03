@@ -6419,8 +6419,8 @@ class ProductionDashboard {
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
       
       // 🚨 PRIORITÉ 3: Alertes et notifications - IMMÉDIAT
-      // 🔧 v1.0.23: COMMENTÉ - Les alertes sont déjà mises à jour par loadProductionData()
-      // await this.updatePriorityAlerts();
+      // 🔥 v1.1.5: RÉACTIVÉ - Affichage temps réel des arrêts après modification
+      await this.updatePriorityAlerts();
       this.updateCriticalAlerts(); // 🆕 ALERTES CRITIQUES
       
       // 📋 PRIORITÉ 4: Top arrêts - LECTURE DIRECTE TABLEAU ACTIF
@@ -14673,6 +14673,10 @@ if (window.queueManager) {
     dashboard.updateKPIsFromTable();
     dashboard.updateAllDashboardToolsDebounced();
     dashboard.scheduleChartUpdate('save_success', 'normal');
+    
+    // 🔥 v1.1.5: Mettre à jour les alertes prioritaires en temps réel
+    dashboard.updatePriorityAlerts();
+    logger.info('🚨 [v1.1.5] Alertes prioritaires mises à jour après sauvegarde');
     
     logger.debug(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
   });
