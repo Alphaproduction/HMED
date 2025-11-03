@@ -1810,6 +1810,8 @@ app.get('/', (c) => {
         <script src={`/static/fixes/double-zero-and-persistence.js?${cacheBuster}`}></script>
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
+        {/* 🔥 v1.1.7: APPLICATION PRINCIPALE - Dashboard + Listeners */}
+        <script src={`/static/app.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
