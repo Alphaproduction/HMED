@@ -8505,7 +8505,8 @@ class ProductionDashboard {
         return;
       }
       
-      logger.debug(`📊 [v2.6.36 updatePriorityAlerts] ${hour} Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
+      // 🔧 v1.0.20: Log debug simplifié (variables hourlyTarget/theoreticalRate pas dans scope)
+      console.log(`✅ [Alerte] ${hour} Équipe ${team}: ALERTE GÉNÉRÉE - Produit: ${produced}, Downtime: ${downtime.toFixed(1)}min`);
       
       totalDowntime += downtime;
       
