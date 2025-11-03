@@ -242,9 +242,16 @@ createCanvas() {
     const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
     const theoreticalRate = currentTarget / 60; // Taux par minute DYNAMIQUE
     
-    // v1.4.28: Support nouveau format HHh-HHh
+    // 🔧 v1.0.10: Utiliser la durée de pause DÉCLARÉE par l'opérateur
     const isPauseHour = (hour === '10:00' || hour === '17:00' || hour === '10h-11h' || hour === '17h-18h');
-    const productionMinutes = isPauseHour ? 30 : 60;
+    let productionMinutes = 60;
+    
+    if (isPauseHour) {
+      // Lire la durée de pause déclarée par l'opérateur depuis les justifications
+      const pauseMinutes = this.getPauseMinutesForHour(hour);
+      productionMinutes = pauseMinutes > 0 ? Math.max(0, 60 - pauseMinutes) : 30; // Fallback 30 si pas de justification
+    }
+    
     const expectedProduction = productionMinutes * theoreticalRate;
     
     // Calculer le temps d'arrêt basé sur la production réelle
@@ -252,10 +259,37 @@ createCanvas() {
     
     // 🔇 v2.9.11.2: Log uniquement en mode DEBUG pour éviter spam console
     if (CONFIG.DEBUG) {
-      console.log(`📊 [calculateDowntime] ${hour}: Produit=${produced}, Attendu=${expectedProduction.toFixed(0)}, Arrêt=${downtime.toFixed(1)}min (objectif=${currentTarget}/h)`);
+      console.log(`📊 [calculateDowntime] ${hour}: Produit=${produced}, Attendu=${expectedProduction.toFixed(0)}, Arrêt=${downtime.toFixed(1)}min (objectif=${currentTarget}/h, pause=${isPauseHour ? 60-productionMinutes : 0}min)`);
     }
     
     return downtime;
+  }
+  
+  /**
+   * 🔧 v1.0.10: Obtenir la durée de pause déclarée par l'opérateur pour une heure
+   */
+  getPauseMinutesForHour(hour) {
+    let totalPauseMinutes = 0;
+    
+    // Parcourir les justifications pour trouver les pauses de cette heure
+    if (window.dashboard && window.dashboard.justifiedDowntimes) {
+      for (let [key, value] of window.dashboard.justifiedDowntimes) {
+        const [justifiedHour, team] = key.split('_');
+        if (justifiedHour === hour) {
+          // Vérifier si au moins une justification est de type "PAUSE"
+          if (value.justifications && Array.isArray(value.justifications)) {
+            for (const justif of value.justifications) {
+              // Vérifier si equipment contient "Pause" (catégorie PAUSE)
+              if (justif.equipment && justif.equipment.toLowerCase().includes('pause')) {
+                totalPauseMinutes += (justif.duration || 0);
+              }
+            }
+          }
+        }
+      }
+    }
+    
+    return totalPauseMinutes;
   }
 
   loadDataFromTable() {
