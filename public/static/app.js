@@ -2522,6 +2522,8 @@ class ProductionDashboard {
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
           // 🔧 v1.0.13: Passer les données directement au lieu de lire le DOM
+          console.log(`🎯 [loadProductionData] Appel updatePriorityAlerts() avec ${mergedData.length} lignes`);
+          console.log(`📋 [loadProductionData] Première ligne:`, mergedData[0]);
           await this.updatePriorityAlerts(mergedData); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
           // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la DB
@@ -8567,11 +8569,20 @@ class ProductionDashboard {
     console.log(`📊 [updatePriorityAlerts] FINAL: activeDowntimes=${activeDowntimes}, alerts.length=${alerts.length}`);
     
     if (activeDowntimes === 0) {
-      alerts.push({
-        type: 'success',
-        icon: 'fas fa-check-circle',
-        message: 'Aucune alerte critique'
-      });
+      // 🚨 v1.0.18: Afficher message DEBUG si on a traité des lignes mais 0 alertes
+      if (dataToProcess.length > 0) {
+        alerts.push({
+          type: 'warning',
+          icon: 'fas fa-exclamation-triangle',
+          message: `DEBUG v1.0.18: ${dataToProcess.length} lignes traitées mais 0 alerte générée. Voir console (F12)`
+        });
+      } else {
+        alerts.push({
+          type: 'success',
+          icon: 'fas fa-check-circle',
+          message: 'Aucune alerte critique'
+        });
+      }
     }
     
     if (totalDowntime > 60) {
@@ -8633,6 +8644,12 @@ class ProductionDashboard {
     alerts.forEach((alert, i) => {
       console.log(`   - Alert ${i+1}: [${alert.type}] ${alert.message}`);
     });
+    
+    // 🚨 DEBUG VISIBLE: Afficher alerte dans l'interface si 0 alertes
+    if (activeDowntimes === 0 && dataToProcess.length > 0) {
+      console.error(`🚨🚨🚨 PROBLÈME DÉTECTÉ: ${dataToProcess.length} lignes traitées mais 0 activeDowntimes`);
+      console.error(`Vérifier les logs ci-dessus pour voir pourquoi les lignes sont filtrées`);
+    }
     
     // Mettre à jour l'affichage des alertes
     this.displayPriorityAlerts(alerts, actions);
