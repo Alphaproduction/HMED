@@ -8419,9 +8419,15 @@ class ProductionDashboard {
     
     // Calculer les alertes basées sur les données du tableau
     const activeTableBody = this.getActiveTableBody();
-    if (!activeTableBody) return;
+    if (!activeTableBody) {
+      console.error('❌ [updatePriorityAlerts] activeTableBody NON TROUVÉ');
+      return;
+    }
     
-    const rows = activeTableBody.querySelectorAll('tr');
+    // 🔧 v1.0.12: Filtrer UNIQUEMENT les lignes avec data-hour et data-team
+    const rows = activeTableBody.querySelectorAll('tr[data-hour][data-team]');
+    console.log(`📊 [updatePriorityAlerts] ${rows.length} lignes trouvées avec data-hour et data-team`);
+    
     const alerts = [];
     const actions = [];
     let totalDowntime = 0;
@@ -8432,8 +8438,18 @@ class ProductionDashboard {
       const hour = row.dataset.hour;
       const team = row.dataset.team;
       
+      if (!hour || !team) {
+        console.warn(`⚠️ [Alerte] Ligne sans hour/team ignorée`);
+        return;
+      }
+      
       const producedInput = row.querySelector('[data-field="quantity_produced"]');
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      
+      if (!producedInput || !compliantInput) {
+        console.warn(`⚠️ [Alerte] ${hour} Équipe ${team}: Inputs non trouvés`);
+        return;
+      }
       
       // 🔧 v1.0.11: Détecter "00" AVANT conversion pour alertes
       const producedRaw = producedInput?.value || '';
@@ -8445,9 +8461,11 @@ class ProductionDashboard {
       
       // 🚫 FILTRE CRITIQUE v1.0.11: Ignorer lignes vides SAUF "00" (arrêt total)
       if (produced <= 0 && !isDoubleZero) {
-        // Log masqué pour éviter le bruit dans la console
+        console.log(`⏭️ [Alerte] ${hour} Équipe ${team}: Ignoré (produced=${produced}, isDoubleZero=${isDoubleZero})`);
         return; // Passer à la ligne suivante
       }
+      
+      console.log(`✅ [Alerte] ${hour} Équipe ${team}: Traitement (produced=${produced}, raw="${producedRaw}", isDoubleZero=${isDoubleZero})`);
       
       // 🔧 v1.0.11: Calculer temps d'arrêt avec pause opérateur dynamique
       const hourlyTarget = this.getCurrentHourlyTarget();
@@ -8455,6 +8473,8 @@ class ProductionDashboard {
       
       // Utiliser calculateDowntime() du module pour respecter les pauses opérateur
       const downtime = this.calculateDowntime(isDoubleZero ? 0 : produced, hour);
+      
+      console.log(`📊 [Alerte] ${hour} Équipe ${team}: Downtime calculé = ${downtime.toFixed(1)} min`);
       
       logger.debug(`📊 [v2.6.36 updatePriorityAlerts] ${hour} Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
       
@@ -8573,6 +8593,16 @@ class ProductionDashboard {
         text: 'Vérifier paramètres machine'
       });
     }
+    
+    // 📊 Logs finaux
+    console.log(`📊 [updatePriorityAlerts] RÉSUMÉ:`);
+    console.log(`   - Total downtime: ${totalDowntime.toFixed(1)} min`);
+    console.log(`   - Active downtimes: ${activeDowntimes}`);
+    console.log(`   - Low performance: ${lowPerformance}`);
+    console.log(`   - Alerts générées: ${alerts.length}`);
+    alerts.forEach((alert, i) => {
+      console.log(`   - Alert ${i+1}: [${alert.type}] ${alert.message}`);
+    });
     
     // Mettre à jour l'affichage des alertes
     this.displayPriorityAlerts(alerts, actions);
