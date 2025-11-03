@@ -8434,20 +8434,27 @@ class ProductionDashboard {
       
       const producedInput = row.querySelector('[data-field="quantity_produced"]');
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-      const produced = parseInt(producedInput?.value) || 0;
-      const compliant = parseInt(compliantInput?.value) || 0;
       
-      // 🚫 FILTRE CRITIQUE: Ignorer les lignes sans production
-      if (produced <= 0) {
+      // 🔧 v1.0.11: Détecter "00" AVANT conversion pour alertes
+      const producedRaw = producedInput?.value || '';
+      const compliantRaw = compliantInput?.value || '';
+      const isDoubleZero = (producedRaw === '00' || producedRaw === "00");
+      
+      const produced = parseInt(producedRaw) || 0;
+      const compliant = parseInt(compliantRaw) || 0;
+      
+      // 🚫 FILTRE CRITIQUE v1.0.11: Ignorer lignes vides SAUF "00" (arrêt total)
+      if (produced <= 0 && !isDoubleZero) {
         // Log masqué pour éviter le bruit dans la console
         return; // Passer à la ligne suivante
       }
       
-      // Calculer temps d'arrêt - v1.4.25: Utiliser l'objectif horaire dynamique
+      // 🔧 v1.0.11: Calculer temps d'arrêt avec pause opérateur dynamique
       const hourlyTarget = this.getCurrentHourlyTarget();
       const theoreticalRate = hourlyTarget / 60; // Convertir objectif horaire en unités/min
-      const expectedProduction = 60 * theoreticalRate;
-      const downtime = Math.max(0, (expectedProduction - produced) / theoreticalRate);
+      
+      // Utiliser calculateDowntime() du module pour respecter les pauses opérateur
+      const downtime = this.calculateDowntime(isDoubleZero ? 0 : produced, hour);
       
       logger.debug(`📊 [v2.6.36 updatePriorityAlerts] ${hour} Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
       
