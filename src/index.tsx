@@ -2340,24 +2340,32 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
     console.log(`⚠️ [v1.0.5] Calcul downtime backend (fallback): ${downtime.toFixed(2)} min`);
   }
   
-  // 🔧 v1.0.5: NORMALISER les valeurs avant sauvegarde
-  // Convertir "500.0" → "500", préserver "00" → "00"
+  // 🔧 v1.0.6: NORMALISER les valeurs avant sauvegarde
+  // Convertir "500.0" → "500", "500,0" → "500", préserver "00" → "00"
   const normalizeValue = (val: any, fieldName: string = 'unknown'): string | null => {
     const original = val;
     if (val === null || val === undefined || val === '') {
       console.log(`🔧 [normalizeValue] ${fieldName}: ${JSON.stringify(original)} → null (empty)`);
       return null;
     }
-    const str = String(val);
-    // Préserver "00" tel quel
+    let str = String(val);
+    
+    // Préserver "00" tel quel AVANT toute transformation
     if (str === '00') {
       console.log(`✅ [normalizeValue] ${fieldName}: "${original}" → "00" (preserved)`);
       return '00';
     }
+    
+    // 🔧 v1.0.6: NETTOYER les virgules françaises : "500,0" → "500.0"
+    if (str.includes(',')) {
+      str = str.replace(/,/g, '.');
+      console.log(`🔧 [normalizeValue] ${fieldName}: Virgule détectée "${original}" → "${str}"`);
+    }
+    
     // Convertir en nombre puis retour en string sans décimale
     const num = Number(str);
     if (isNaN(num)) {
-      console.log(`⚠️ [normalizeValue] ${fieldName}: "${original}" → null (NaN)`);
+      console.log(`⚠️ [normalizeValue] ${fieldName}: "${original}" → null (NaN après nettoyage)`);
       return null;
     }
     const result = String(Math.floor(num));
