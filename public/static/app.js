@@ -8632,8 +8632,14 @@ class ProductionDashboard {
   }
   
   displayPriorityAlerts(alerts, actions) {
+    console.log(`🎨 [displayPriorityAlerts] Affichage de ${alerts.length} alertes`);
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
-    if (!alertsContainer) return;
+    if (!alertsContainer) {
+      console.error('❌ [displayPriorityAlerts] #priorityAlertsContainer NON TROUVÉ dans le DOM');
+      return;
+    }
+    console.log(`✅ [displayPriorityAlerts] Container trouvé`);
+
     
     // 🔥 v4.0.43: SAUVEGARDER les états expanded AVANT régénération HTML
     const expandedStates = new Set();
@@ -8732,6 +8738,7 @@ class ProductionDashboard {
     }).join('');
     
     alertsContainer.innerHTML = alertsHTML;
+    console.log(`✅ [displayPriorityAlerts] HTML inséré (${alertsHTML.length} caractères)`);
     
     // 🔥 v4.0.49j: Réattacher event listeners APRÈS régénération HTML
     logger.info('🔄 [ALERTS] HTML régénéré, nombre de toggleHeaders:', alertsContainer.querySelectorAll('.justification-toggle-header').length);
