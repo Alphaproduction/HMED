@@ -54,6 +54,16 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
   // Calcul du taux de production théorique (unités/minute)
   const theoreticalRate = theoreticalHourlyTarget / 60;
   
+  // 🔥 v1.0.29.4: CAS SPÉCIAL "00" avec pause complète
+  // Si "00" (arrêt total) ET pause complète (60min) → Retourner directement 60
+  if (isDoubleZero && isBreakHour && hour) {
+    const pauseMinutes = getPauseMinutesForHour(hour);
+    if (pauseMinutes >= 60) {
+      console.log(`🔥 [v1.0.29.4] "00" + pause complète (60min) détecté pour ${hour} → downtime=60`);
+      return 60; // Arrêt total explicite
+    }
+  }
+  
   // 🆕 v4.0.49L: Gestion des périodes partielles du vendredi
   // Temps de production effectif selon le type de période
   let productionMinutes = 60; // Par défaut: 60 minutes
