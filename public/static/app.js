@@ -2521,7 +2521,8 @@ class ProductionDashboard {
           }
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
-          await this.updatePriorityAlerts(); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
+          // 🔧 v1.0.13: Passer les données directement au lieu de lire le DOM
+          await this.updatePriorityAlerts(mergedData); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
           
           // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la DB
           // ⚠️ AWAIT pour attendre la fin du chargement AVANT de scanner
@@ -8385,9 +8386,11 @@ class ProductionDashboard {
 
   
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
-  async updatePriorityAlerts() {
+  async updatePriorityAlerts(productionData = null) {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
+    
+    console.log(`🚀 [updatePriorityAlerts] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
     
     // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
     const dbJustifications = new Map();
@@ -8417,16 +8420,42 @@ class ProductionDashboard {
       logger.error('❌ [Alertes] Erreur chargement justifications DB:', error);
     }
     
-    // Calculer les alertes basées sur les données du tableau
-    const activeTableBody = this.getActiveTableBody();
-    if (!activeTableBody) {
-      console.error('❌ [updatePriorityAlerts] activeTableBody NON TROUVÉ');
-      return;
-    }
+    // 🔧 v1.0.13: Utiliser données passées si disponibles, sinon lire DOM
+    let dataToProcess = [];
     
-    // 🔧 v1.0.12: Filtrer UNIQUEMENT les lignes avec data-hour et data-team
-    const rows = activeTableBody.querySelectorAll('tr[data-hour][data-team]');
-    console.log(`📊 [updatePriorityAlerts] ${rows.length} lignes trouvées avec data-hour et data-team`);
+    if (productionData && productionData.length > 0) {
+      console.log(`✅ [updatePriorityAlerts] Utilisation des données passées: ${productionData.length} lignes`);
+      dataToProcess = productionData;
+    } else {
+      console.log(`⚠️ [updatePriorityAlerts] Lecture depuis le DOM (fallback)`);
+      // Fallback: lire depuis le DOM
+      const activeTableBody = this.getActiveTableBody();
+      if (!activeTableBody) {
+        console.error('❌ [updatePriorityAlerts] activeTableBody NON TROUVÉ');
+        return;
+      }
+      
+      // 🔧 v1.0.12: Filtrer UNIQUEMENT les lignes avec data-hour et data-team
+      const rows = activeTableBody.querySelectorAll('tr[data-hour][data-team]');
+      console.log(`📊 [updatePriorityAlerts] ${rows.length} lignes trouvées avec data-hour et data-team`);
+      
+      // Convertir les lignes DOM en format données
+      rows.forEach(row => {
+        const hour = row.dataset.hour;
+        const team = parseInt(row.dataset.team);
+        const producedInput = row.querySelector('[data-field="quantity_produced"]');
+        const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+        
+        if (producedInput && compliantInput) {
+          dataToProcess.push({
+            hour,
+            team_number: team,
+            quantity_produced: producedInput.value,
+            quantity_compliant: compliantInput.value
+          });
+        }
+      });
+    }
     
     const alerts = [];
     const actions = [];
@@ -8434,26 +8463,20 @@ class ProductionDashboard {
     let activeDowntimes = 0;
     let lowPerformance = 0;
     
-    rows.forEach(row => {
-      const hour = row.dataset.hour;
-      const team = row.dataset.team;
+    console.log(`📊 [updatePriorityAlerts] Traitement de ${dataToProcess.length} lignes`);
+    
+    dataToProcess.forEach(row => {
+      const hour = row.hour;
+      const team = row.team_number;
       
       if (!hour || !team) {
         console.warn(`⚠️ [Alerte] Ligne sans hour/team ignorée`);
         return;
       }
       
-      const producedInput = row.querySelector('[data-field="quantity_produced"]');
-      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-      
-      if (!producedInput || !compliantInput) {
-        console.warn(`⚠️ [Alerte] ${hour} Équipe ${team}: Inputs non trouvés`);
-        return;
-      }
-      
-      // 🔧 v1.0.11: Détecter "00" AVANT conversion pour alertes
-      const producedRaw = producedInput?.value || '';
-      const compliantRaw = compliantInput?.value || '';
+      // 🔧 v1.0.13: Détecter "00" AVANT conversion pour alertes
+      const producedRaw = String(row.quantity_produced || '');
+      const compliantRaw = String(row.quantity_compliant || '');
       const isDoubleZero = (producedRaw === '00' || producedRaw === "00");
       
       const produced = parseInt(producedRaw) || 0;
