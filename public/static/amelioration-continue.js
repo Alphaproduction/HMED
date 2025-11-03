@@ -1,7 +1,7 @@
 /**
  * 💡 Module Amélioration Continue (AIC)
- * Version: 1.0.0
- * Description: Gestion des améliorations continues avec suivi de statut
+ * Version: 2.0.0
+ * Description: Gestion complète des améliorations continues avec édition, suppression et validation manager
  */
 
 (function() {
@@ -30,7 +30,9 @@
       category: 'all',
       team: 'all',
       date: ''
-    }
+    },
+    editingId: null,
+    validatingId: null
   };
 
   /**
@@ -59,7 +61,7 @@
       btnAmelioration.addEventListener('click', openModal);
     }
 
-    // Fermeture du modal
+    // Fermeture du modal principal
     const btnClose = document.getElementById('closeAmeliorationModal');
     if (btnClose) {
       btnClose.addEventListener('click', closeModal);
@@ -98,11 +100,70 @@
       btnResetFilters.addEventListener('click', resetFilters);
     }
 
+    // Modal d'édition
+    setupEditModal();
+    
+    // Modal de validation
+    setupValidateModal();
+
     // Initialiser les champs date/heure
     initializeFormFields();
 
     // Vérifier les améliorations en attente
     checkPendingImprovements();
+  }
+
+  /**
+   * Configuration du modal d'édition
+   */
+  function setupEditModal() {
+    const btnCloseEdit = document.getElementById('closeEditModal');
+    const btnCancelEdit = document.getElementById('cancelEditBtn');
+    const btnSaveEdit = document.getElementById('saveEditBtn');
+
+    if (btnCloseEdit) {
+      btnCloseEdit.addEventListener('click', closeEditModal);
+    }
+    if (btnCancelEdit) {
+      btnCancelEdit.addEventListener('click', closeEditModal);
+    }
+    if (btnSaveEdit) {
+      btnSaveEdit.addEventListener('click', saveEdit);
+    }
+
+    // Initialiser les heures pour le select d'édition
+    const editHourSelect = document.getElementById('editHour');
+    if (editHourSelect) {
+      for (let h = 0; h < 24; h++) {
+        const option = document.createElement('option');
+        option.value = h;
+        option.textContent = `${h.toString().padStart(2, '0')}h`;
+        editHourSelect.appendChild(option);
+      }
+    }
+  }
+
+  /**
+   * Configuration du modal de validation
+   */
+  function setupValidateModal() {
+    const btnCloseValidate = document.getElementById('closeValidateModal');
+    const btnCancelValidate = document.getElementById('cancelValidateBtn');
+    const btnConfirmValidate = document.getElementById('confirmValidateBtn');
+    const btnReject = document.getElementById('rejectImprovementBtn');
+
+    if (btnCloseValidate) {
+      btnCloseValidate.addEventListener('click', closeValidateModal);
+    }
+    if (btnCancelValidate) {
+      btnCancelValidate.addEventListener('click', closeValidateModal);
+    }
+    if (btnConfirmValidate) {
+      btnConfirmValidate.addEventListener('click', () => validateImprovement('validated'));
+    }
+    if (btnReject) {
+      btnReject.addEventListener('click', () => validateImprovement('rejected'));
+    }
   }
 
   /**
@@ -345,6 +406,38 @@
     });
 
     container.innerHTML = filtered.map(improvement => createImprovementCard(improvement)).join('');
+    
+    // Attacher les événements après le rendu
+    attachCardEvents();
+  }
+
+  /**
+   * Attacher les événements aux boutons des cartes
+   */
+  function attachCardEvents() {
+    // Boutons d'édition
+    document.querySelectorAll('[data-edit-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-edit-id');
+        openEditModal(id);
+      });
+    });
+
+    // Boutons de suppression
+    document.querySelectorAll('[data-delete-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-delete-id');
+        deleteImprovement(id);
+      });
+    });
+
+    // Boutons de validation manager
+    document.querySelectorAll('[data-validate-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-validate-id');
+        openValidateModal(id);
+      });
+    });
   }
 
   /**
@@ -353,6 +446,7 @@
   function createImprovementCard(improvement) {
     const statusInfo = getStatusInfo(improvement.status);
     const categoryIcon = getCategoryIcon(improvement.category);
+    const isPending = improvement.status === 'pending';
 
     return `
       <div class="bg-white border ${statusInfo.borderColor} rounded-lg p-4 hover:shadow-lg transition-all">
@@ -396,7 +490,7 @@
           <div class="mt-3 pt-3 border-t flex items-center justify-between text-sm">
             <div class="text-gray-600">
               <i class="fas fa-user-check mr-1"></i>
-              Validé par <span class="font-semibold">${improvement.validated_by}</span>
+              ${improvement.status === 'validated' ? 'Validé' : 'Rejeté'} par <span class="font-semibold">${improvement.validated_by}</span>
             </div>
             <div class="text-gray-500">
               ${new Date(improvement.validated_at).toLocaleString('fr-FR')}
@@ -404,11 +498,289 @@
           </div>
         ` : ''}
         
-        <div class="mt-3 text-xs text-gray-400">
-          Créé le ${new Date(improvement.created_at).toLocaleString('fr-FR')}
+        <div class="mt-4 pt-3 border-t flex items-center justify-between">
+          <div class="text-xs text-gray-400">
+            Créé le ${new Date(improvement.created_at).toLocaleString('fr-FR')}
+          </div>
+          <div class="flex gap-2">
+            ${isPending ? `
+              <button data-validate-id="${improvement.id}" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 rounded text-sm font-semibold flex items-center gap-1 transition-all">
+                <i class="fas fa-check-circle"></i>
+                <span>Valider</span>
+              </button>
+            ` : ''}
+            <button data-edit-id="${improvement.id}" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded text-sm font-semibold flex items-center gap-1 transition-all">
+              <i class="fas fa-edit"></i>
+              <span>Éditer</span>
+            </button>
+            <button data-delete-id="${improvement.id}" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded text-sm font-semibold flex items-center gap-1 transition-all">
+              <i class="fas fa-trash"></i>
+              <span>Supprimer</span>
+            </button>
+          </div>
         </div>
       </div>
     `;
+  }
+
+  /**
+   * Ouvrir le modal d'édition
+   */
+  async function openEditModal(id) {
+    logger.info('Ouverture modal édition pour ID:', id);
+    state.editingId = id;
+
+    try {
+      // Récupérer les données de l'amélioration
+      const response = await fetch(`/api/improvements/${id}`);
+      const data = await response.json();
+
+      if (!data.success) {
+        throw new Error(data.error || 'Amélioration non trouvée');
+      }
+
+      const improvement = data.improvement;
+
+      // Pré-remplir le formulaire
+      document.getElementById('editImprovementId').value = improvement.id;
+      document.getElementById('editDate').value = improvement.date;
+      document.getElementById('editHour').value = improvement.hour;
+      document.getElementById('editTeam').value = improvement.team;
+      document.getElementById('editCategory').value = improvement.category;
+      document.getElementById('editDescription').value = improvement.description;
+      document.getElementById('editImpact').value = improvement.impact || '';
+
+      // Afficher le modal
+      const modal = document.getElementById('editImprovementModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+      }
+    } catch (error) {
+      logger.error('Erreur ouverture modal édition:', error);
+      alert('❌ Erreur lors du chargement de l\'amélioration.\n\n' + error.message);
+    }
+  }
+
+  /**
+   * Fermer le modal d'édition
+   */
+  function closeEditModal() {
+    logger.info('Fermeture modal édition');
+    const modal = document.getElementById('editImprovementModal');
+    if (modal) {
+      modal.classList.add('hidden');
+    }
+    state.editingId = null;
+  }
+
+  /**
+   * Sauvegarder les modifications
+   */
+  async function saveEdit() {
+    logger.info('Sauvegarde modifications...');
+
+    const id = document.getElementById('editImprovementId')?.value;
+    const date = document.getElementById('editDate')?.value;
+    const hour = document.getElementById('editHour')?.value;
+    const team = document.getElementById('editTeam')?.value;
+    const category = document.getElementById('editCategory')?.value;
+    const description = document.getElementById('editDescription')?.value;
+    const impact = document.getElementById('editImpact')?.value;
+
+    // Validation
+    if (!date || !hour || !team || !category || !description) {
+      alert('⚠️ Veuillez remplir tous les champs obligatoires (*)');
+      return;
+    }
+
+    const btn = document.getElementById('saveEditBtn');
+    const originalText = btn?.innerHTML;
+
+    try {
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Enregistrement...';
+      }
+
+      const response = await fetch(`/api/improvements/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          date,
+          hour: parseInt(hour),
+          team,
+          category,
+          description,
+          impact: impact || null
+        })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        logger.info('Amélioration mise à jour avec succès');
+        alert('✅ Amélioration mise à jour avec succès !');
+        closeEditModal();
+        loadImprovements(); // Recharger la liste
+        checkPendingImprovements();
+      } else {
+        throw new Error(data.error || 'Erreur lors de la mise à jour');
+      }
+    } catch (error) {
+      logger.error('Erreur sauvegarde édition:', error);
+      alert('❌ Erreur lors de la mise à jour de l\'amélioration.\n\n' + error.message);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }
+    }
+  }
+
+  /**
+   * Supprimer une amélioration
+   */
+  async function deleteImprovement(id) {
+    logger.info('Suppression amélioration ID:', id);
+
+    if (!confirm('⚠️ Êtes-vous sûr de vouloir supprimer cette amélioration ?\n\nCette action est irréversible.')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/improvements/${id}`, {
+        method: 'DELETE'
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        logger.info('Amélioration supprimée avec succès');
+        alert('✅ Amélioration supprimée avec succès !');
+        loadImprovements(); // Recharger la liste
+        checkPendingImprovements();
+      } else {
+        throw new Error(data.error || 'Erreur lors de la suppression');
+      }
+    } catch (error) {
+      logger.error('Erreur suppression:', error);
+      alert('❌ Erreur lors de la suppression de l\'amélioration.\n\n' + error.message);
+    }
+  }
+
+  /**
+   * Ouvrir le modal de validation manager
+   */
+  async function openValidateModal(id) {
+    logger.info('Ouverture modal validation pour ID:', id);
+    state.validatingId = id;
+
+    try {
+      // Récupérer les données de l'amélioration
+      const response = await fetch(`/api/improvements/${id}`);
+      const data = await response.json();
+
+      if (!data.success) {
+        throw new Error(data.error || 'Amélioration non trouvée');
+      }
+
+      const improvement = data.improvement;
+
+      // Pré-remplir le preview
+      document.getElementById('validateImprovementId').value = improvement.id;
+      document.getElementById('validateImprovementPreview').textContent = improvement.description;
+      document.getElementById('validateManagerName').value = '';
+
+      // Afficher le modal
+      const modal = document.getElementById('validateImprovementModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+      }
+    } catch (error) {
+      logger.error('Erreur ouverture modal validation:', error);
+      alert('❌ Erreur lors du chargement de l\'amélioration.\n\n' + error.message);
+    }
+  }
+
+  /**
+   * Fermer le modal de validation
+   */
+  function closeValidateModal() {
+    logger.info('Fermeture modal validation');
+    const modal = document.getElementById('validateImprovementModal');
+    if (modal) {
+      modal.classList.add('hidden');
+    }
+    state.validatingId = null;
+  }
+
+  /**
+   * Valider ou rejeter une amélioration
+   */
+  async function validateImprovement(status) {
+    logger.info('Validation amélioration avec statut:', status);
+
+    const id = document.getElementById('validateImprovementId')?.value;
+    const managerName = document.getElementById('validateManagerName')?.value.trim();
+
+    if (!managerName) {
+      alert('⚠️ Veuillez entrer votre nom de manager');
+      return;
+    }
+
+    const btnValidate = document.getElementById('confirmValidateBtn');
+    const btnReject = document.getElementById('rejectImprovementBtn');
+    const originalValidateText = btnValidate?.innerHTML;
+    const originalRejectText = btnReject?.innerHTML;
+
+    try {
+      if (btnValidate && btnReject) {
+        btnValidate.disabled = true;
+        btnReject.disabled = true;
+        if (status === 'validated') {
+          btnValidate.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Validation...';
+        } else {
+          btnReject.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Rejet...';
+        }
+      }
+
+      const response = await fetch(`/api/improvements/${id}/validate`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status,
+          validated_by: managerName
+        })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        logger.info('Amélioration validée/rejetée avec succès');
+        alert(status === 'validated' 
+          ? '✅ Amélioration validée avec succès !' 
+          : '❌ Amélioration rejetée');
+        closeValidateModal();
+        loadImprovements(); // Recharger la liste
+        checkPendingImprovements();
+      } else {
+        throw new Error(data.error || 'Erreur lors de la validation');
+      }
+    } catch (error) {
+      logger.error('Erreur validation:', error);
+      alert('❌ Erreur lors de la validation de l\'amélioration.\n\n' + error.message);
+    } finally {
+      if (btnValidate && btnReject) {
+        btnValidate.disabled = false;
+        btnReject.disabled = false;
+        btnValidate.innerHTML = originalValidateText;
+        btnReject.innerHTML = originalRejectText;
+      }
+    }
   }
 
   /**
@@ -456,6 +828,7 @@
       case 'safety': return '🛡️';
       case 'cost': return '💰';
       case 'environment': return '🌱';
+      case '5s': return '🧹';
       default: return '💡';
     }
   }
@@ -470,6 +843,7 @@
       case 'safety': return 'Sécurité';
       case 'cost': return 'Coût';
       case 'environment': return 'Environnement';
+      case '5s': return '5S';
       default: return 'Autre';
     }
   }

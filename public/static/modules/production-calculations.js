@@ -24,20 +24,29 @@
  */
 export function calculateDowntime(quantityProduced, hour = null, theoreticalHourlyTarget = 2400, isBreakHour = false, quantityCompliant = null) {
   // 🔧 v4.0.68: SYNCHRONISATION AVEC BACKEND
-  // Ignorer lignes COMPLÈTEMENT vides (quantity_produced=0 ET quantity_compliant=0)
-  // Correspond à la logique SQL: WHEN (p.quantity_produced = 0 AND p.quantity_compliant = 0) THEN 0
+  // 🔧 v1.0.4: CORRECTIF pour "00" (aucune production)
+  // "00" doit générer un downtime complet (60 min)
+  
+  // Détecter si c'est une saisie "00" (STRING)
+  const isDoubleZero = quantityProduced === '00' || quantityProduced === "00";
   
   const qty = Number(quantityProduced) || 0;
   const compliant = Number(quantityCompliant) || 0;
   
-  // 🚫 IGNORER lignes vides (0 produit ET 0 conforme)
-  if (qty === 0 && compliant === 0) {
-    return 0; // Pas de downtime pour lignes non travaillées
-  }
-  
-  // Si quantityProduced est null/undefined mais PAS quantityCompliant → continuer calcul
-  if (quantityProduced === null || quantityProduced === undefined) {
-    return 0; // Ligne non saisie
+  // 🔧 v1.0.4: NE PAS ignorer si "00" (saisie volontaire)
+  if (!isDoubleZero) {
+    // 🚫 IGNORER lignes vides (0 produit ET 0 conforme) SAUF si "00"
+    if (qty === 0 && compliant === 0) {
+      return 0; // Pas de downtime pour lignes non travaillées
+    }
+    
+    // Si quantityProduced est null/undefined mais PAS quantityCompliant → continuer calcul
+    if (quantityProduced === null || quantityProduced === undefined) {
+      return 0; // Ligne non saisie
+    }
+  } else {
+    // ✅ "00" détecté : forcer qty=0 pour calculer downtime complet
+    console.log(`✅ [v1.0.4] "00" détecté → Calcul downtime complet pour heure ${hour}`);
   }
   
   // Si qty > 0 ou qty=0 avec compliant > 0, continuer vers calcul normal

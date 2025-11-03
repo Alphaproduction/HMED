@@ -1332,7 +1332,7 @@ app.get('/', (c) => {
                   </button>
                   <button id="tabImprovementsList" class="px-6 py-3 font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition-all">
                     <i class="fas fa-list mr-2"></i>
-                    Mes Améliorations
+                    Historique
                   </button>
                 </div>
               </div>
@@ -1387,6 +1387,7 @@ app.get('/', (c) => {
                         <option value="safety">🛡️ Sécurité</option>
                         <option value="cost">💰 Coût</option>
                         <option value="environment">🌱 Environnement</option>
+                        <option value="5s">🧹 5S</option>
                       </select>
                     </div>
                   </div>
@@ -1449,6 +1450,7 @@ app.get('/', (c) => {
                           <option value="safety">🛡️ Sécurité</option>
                           <option value="cost">💰 Coût</option>
                           <option value="environment">🌱 Environnement</option>
+                          <option value="5s">🧹 5S</option>
                         </select>
                       </div>
                       <div>
@@ -1494,6 +1496,127 @@ app.get('/', (c) => {
                   <div id="improvementsList" class="space-y-4">
                     {/* Sera rempli dynamiquement via JavaScript */}
                   </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal d'édition d'amélioration */}
+        <div id="editImprovementModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60]">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-3xl">
+              <div class="p-6 border-b bg-gradient-to-r from-blue-500 to-indigo-500 text-white flex items-center justify-between">
+                <h3 class="text-xl font-bold flex items-center gap-2">
+                  <i class="fas fa-edit"></i>
+                  Modifier l'amélioration
+                </h3>
+                <button id="closeEditModal" class="text-white hover:text-gray-200">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+              
+              <div class="p-6 space-y-4">
+                <input type="hidden" id="editImprovementId" />
+                
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Date *</label>
+                    <input type="date" id="editDate" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Heure *</label>
+                    <select id="editHour" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required>
+                      <option value="">-- Sélectionner --</option>
+                    </select>
+                  </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Équipe *</label>
+                    <select id="editTeam" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required>
+                      <option value="">-- Sélectionner --</option>
+                      <option value="1">Équipe 1 (05h-13h)</option>
+                      <option value="2">Équipe 2 (13h-21h)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Catégorie *</label>
+                    <select id="editCategory" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required>
+                      <option value="">-- Sélectionner --</option>
+                      <option value="quality">🎯 Qualité</option>
+                      <option value="productivity">⚡ Productivité</option>
+                      <option value="safety">🛡️ Sécurité</option>
+                      <option value="cost">💰 Coût</option>
+                      <option value="environment">🌱 Environnement</option>
+                      <option value="5s">🧹 5S</option>
+                    </select>
+                  </div>
+                </div>
+                
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">Description *</label>
+                  <textarea id="editDescription" rows="4" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required></textarea>
+                </div>
+                
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">Impact estimé</label>
+                  <textarea id="editImpact" rows="2" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500"></textarea>
+                </div>
+                
+                <div class="flex gap-3 pt-4">
+                  <button id="saveEditBtn" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center gap-2">
+                    <i class="fas fa-save"></i>
+                    Enregistrer les modifications
+                  </button>
+                  <button id="cancelEditBtn" class="bg-gray-400 hover:bg-gray-500 text-white px-6 py-3 rounded-lg font-semibold">
+                    Annuler
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal de validation manager */}
+        <div id="validateImprovementModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60]">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-2xl">
+              <div class="p-6 border-b bg-gradient-to-r from-green-500 to-emerald-500 text-white flex items-center justify-between">
+                <h3 class="text-xl font-bold flex items-center gap-2">
+                  <i class="fas fa-check-circle"></i>
+                  Valider l'amélioration
+                </h3>
+                <button id="closeValidateModal" class="text-white hover:text-gray-200">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+              
+              <div class="p-6 space-y-4">
+                <input type="hidden" id="validateImprovementId" />
+                
+                <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
+                  <p class="text-sm text-gray-700" id="validateImprovementPreview"></p>
+                </div>
+                
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">Nom du Manager *</label>
+                  <input type="text" id="validateManagerName" placeholder="Entrez votre nom" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-green-500" required />
+                </div>
+                
+                <div class="flex gap-3 pt-4">
+                  <button id="confirmValidateBtn" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center gap-2">
+                    <i class="fas fa-check-circle"></i>
+                    Valider l'amélioration
+                  </button>
+                  <button id="rejectImprovementBtn" class="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2">
+                    <i class="fas fa-times-circle"></i>
+                    Rejeter
+                  </button>
+                  <button id="cancelValidateBtn" class="bg-gray-400 hover:bg-gray-500 text-white px-6 py-3 rounded-lg">
+                    Annuler
+                  </button>
                 </div>
               </div>
             </div>
@@ -1605,6 +1728,8 @@ app.get('/', (c) => {
         <script src={`/static/hourly-reminder-settings.js?${cacheBuster}`}></script>
         {/* 🆕 v2.6.2: CUSTOM DOWNTIME CAUSES - Causes d'arrêt personnalisées */}
         <script src={`/static/custom-downtime-causes.js?${cacheBuster}`}></script>
+        {/* 🔧 v1.0.0: CORRECTIFS - Double Zero & Persistance Justifications */}
+        <script src={`/static/fixes/double-zero-and-persistence.js?${cacheBuster}`}></script>
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
       </body>
@@ -1647,17 +1772,18 @@ app.post('/api/db-init', async (c) => {
         production_date DATE NOT NULL,
         hour TEXT NOT NULL,
         team_number INTEGER NOT NULL,
-        quantity_produced INTEGER DEFAULT 0,
-        quantity_compliant INTEGER DEFAULT 0,
-        quantity_rejected INTEGER GENERATED ALWAYS AS (quantity_produced - quantity_compliant) VIRTUAL,
+        quantity_produced TEXT DEFAULT NULL,
+        quantity_compliant TEXT DEFAULT NULL,
         downtime_minutes REAL DEFAULT 0,
         downtime_justified INTEGER DEFAULT 0,
         fabrication_order TEXT DEFAULT '',
         batch_number TEXT DEFAULT '',
         rework_quantity INTEGER DEFAULT 0,
         operator_comment TEXT,
+        hourly_objective INTEGER DEFAULT 2400,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(production_date, hour, team_number)
       );
       
       CREATE TABLE IF NOT EXISTS system_config (
@@ -3227,16 +3353,19 @@ app.get('/api/production/history/days', async (c) => {
         p.date,
         COUNT(DISTINCT p.id) as lines_count,
         COUNT(DISTINCT p.team_number) as teams_count,
-        COALESCE(SUM(p.quantity_produced), 0) as total_produced,
-        COALESCE(SUM(p.quantity_compliant), 0) as total_compliant,
-        COALESCE(SUM(CASE WHEN p.quantity_produced > 0 THEN p.quantity_produced - p.quantity_compliant ELSE 0 END), 0) as total_non_compliant,
+        COALESCE(SUM(CAST(p.quantity_produced AS INTEGER)), 0) as total_produced,
+        COALESCE(SUM(CAST(p.quantity_compliant AS INTEGER)), 0) as total_compliant,
+        COALESCE(SUM(CASE WHEN CAST(p.quantity_produced AS INTEGER) > 0 THEN CAST(p.quantity_produced AS INTEGER) - CAST(p.quantity_compliant AS INTEGER) ELSE 0 END), 0) as total_non_compliant,
         COALESCE(j.justifications_count, 0) as justifications_count,
         COALESCE(SUM(
           CASE 
-            -- 🔧 v4.0.67: Ignorer lignes vides (quantity_produced = 0 ET quantity_compliant = 0)
-            WHEN (p.quantity_produced = 0 AND p.quantity_compliant = 0) THEN 0
-            WHEN p.hourly_objective > p.quantity_produced 
-            THEN (p.hourly_objective - p.quantity_produced) * 60.0 / p.hourly_objective
+            -- 🔧 v4.0.67: Ignorer lignes vides (NULL ou '')
+            -- 🔧 v1.0.4: NE PAS ignorer "00" (aucune production saisie)
+            WHEN (p.quantity_produced IS NULL OR p.quantity_produced = '') AND (p.quantity_compliant IS NULL OR p.quantity_compliant = '') THEN 0
+            WHEN CAST(p.quantity_produced AS INTEGER) = 0 OR p.quantity_produced = '00'
+            THEN p.hourly_objective * 60.0 / p.hourly_objective  -- Downtime complet = 60 min
+            WHEN p.hourly_objective > CAST(p.quantity_produced AS INTEGER)
+            THEN (p.hourly_objective - CAST(p.quantity_produced AS INTEGER)) * 60.0 / p.hourly_objective
             ELSE 0
           END
         ), 0) as total_downtime_minutes,
@@ -3835,6 +3964,7 @@ app.get('/api/data/preservation/stats', async (c) => {
 /**
  * POST /api/improvements
  * Créer une nouvelle amélioration
+ * AUTO-CRÉATION DE TABLE: Crée automatiquement la table si elle n'existe pas
  */
 app.post('/api/improvements', async (c) => {
   try {
@@ -3849,6 +3979,34 @@ app.post('/api/improvements', async (c) => {
         success: false,
         error: 'Champs obligatoires manquants'
       }, 400)
+    }
+    
+    // AUTO-CRÉATION: Créer la table si elle n'existe pas (première utilisation)
+    try {
+      await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS continuous_improvements (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          date TEXT NOT NULL,
+          hour INTEGER NOT NULL,
+          team TEXT NOT NULL,
+          description TEXT NOT NULL,
+          category TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          validated_by TEXT,
+          validated_at TEXT,
+          impact TEXT,
+          created_at TEXT DEFAULT (datetime('now')),
+          updated_at TEXT DEFAULT (datetime('now'))
+        )
+      `).run()
+      
+      // Créer les index
+      await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_date ON continuous_improvements(date)`).run()
+      await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_status ON continuous_improvements(status)`).run()
+      await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_team ON continuous_improvements(team)`).run()
+    } catch (tableError) {
+      console.warn('⚠️ [API] Table déjà existante ou erreur création:', tableError.message)
+      // Continue même si erreur (table existe déjà)
     }
     
     // Insertion
@@ -3956,6 +4114,54 @@ app.get('/api/improvements/:id', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération amélioration:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * PUT /api/improvements/:id
+ * Mettre à jour une amélioration complète
+ */
+app.put('/api/improvements/:id', async (c) => {
+  try {
+    const { env } = c
+    const id = c.req.param('id')
+    const body = await c.req.json()
+    
+    const { date, hour, team, category, description, impact } = body
+    
+    // Validation
+    if (!date || hour === undefined || !team || !category || !description) {
+      return c.json({
+        success: false,
+        error: 'Champs obligatoires manquants'
+      }, 400)
+    }
+    
+    const result = await env.DB.prepare(`
+      UPDATE continuous_improvements
+      SET date = ?, hour = ?, team = ?, category = ?, description = ?, impact = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).bind(date, hour, team, category, description, impact, id).run()
+    
+    if (result.meta.changes === 0) {
+      return c.json({
+        success: false,
+        error: 'Amélioration non trouvée'
+      }, 404)
+    }
+    
+    return c.json({
+      success: true,
+      message: 'Amélioration mise à jour avec succès'
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur mise à jour amélioration:', error)
     return c.json({
       success: false,
       error: 'Erreur serveur',

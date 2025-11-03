@@ -560,17 +560,18 @@ class ProductionDashboard {
         const hour = row.dataset.hour || cells[0]?.textContent?.trim().split('\n')[0]?.trim() || '';
         
         // 🔥 FIX PROFOND: Distinguer null (non saisie) de 0 (vraiment zéro)
+        // 🔧 v1.0.5: Préserver "00" comme STRING pour différencier de 0
         const producedInput = cells[2]?.querySelector('input');
         const producedRawValue = producedInput ? producedInput.value : cells[2]?.textContent?.trim();
         const quantityProduced = (producedRawValue === null || producedRawValue === undefined || producedRawValue === '')
           ? null
-          : parseInt(producedRawValue) || 0;
+          : (window.safeParseValue ? window.safeParseValue(producedRawValue) : producedRawValue);
         
         const compliantInput = cells[3]?.querySelector('input');
         const compliantRawValue = compliantInput ? compliantInput.value : cells[3]?.textContent?.trim();
         const quantityCompliant = (compliantRawValue === null || compliantRawValue === undefined || compliantRawValue === '')
           ? null
-          : parseInt(compliantRawValue) || 0;
+          : (window.safeParseValue ? window.safeParseValue(compliantRawValue) : compliantRawValue);
         
         const rowData = {
           hour: hour,
@@ -873,10 +874,12 @@ class ProductionDashboard {
     }
     
     // Recalculer rebuts si nécessaire
+    // 🔧 v1.0.5: Préserver "00" comme STRING pour downtime, convertir en nombre pour rebuts
     if (hasChanges) {
-      const produced = parseInt(newProduced) || 0;
-      const compliant = parseInt(newCompliant) || 0;
-      const rejects = produced - compliant;
+      const produced = window.safeParseValue ? window.safeParseValue(newProduced) : newProduced;
+      const compliant = window.safeParseValue ? window.safeParseValue(newCompliant) : newCompliant;
+      const toNum = window.toNumber || ((v) => Number(v) || 0);
+      const rejects = toNum(produced) - toNum(compliant);
       const rejectsSpan = row.querySelector('.modern-rejects');
       if (rejectsSpan) {
         rejectsSpan.textContent = rejects;
@@ -888,6 +891,7 @@ class ProductionDashboard {
       // Recalculer arrêt
       const hour = row.dataset.hour;
       if (hour) {
+        // ✅ Passer la valeur STRING (peut être "00") à calculateDowntime
         const downtime = this.calculateDowntime(produced, hour);
         this.updateRowDowntimeDisplay(row, downtime, data.operator_comment, hour, data.team_number, produced, data.downtime_justified);
       }
@@ -1245,12 +1249,16 @@ class ProductionDashboard {
       const hour = row.dataset.hour;
       
       if (producedInput && compliantInput) {
-        const produced = parseInt(producedInput.value) || 0;
-        const compliant = parseInt(compliantInput.value) || 0;
+        // 🔧 v1.0.5: Préserver "00" comme STRING
+        const produced = window.safeParseValue ? window.safeParseValue(producedInput.value) : producedInput.value;
+        const compliant = window.safeParseValue ? window.safeParseValue(compliantInput.value) : compliantInput.value;
         
-        totalProduced += produced;
-        totalCompliant += compliant;
+        // Convertir en nombre pour les totaux, mais garder STRING pour calculateDowntime
+        const toNum = window.toNumber || ((v) => Number(v) || 0);
+        totalProduced += toNum(produced);
+        totalCompliant += toNum(compliant);
         // 🔧 v4.0.68: Passer quantityCompliant pour synchronisation avec backend
+        // ✅ Passer valeurs STRING (peuvent être "00") à calculateDowntime
         totalDowntime += this.calculateDowntime(produced, hour, compliant);
         
         logger.debug(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}`);
@@ -1358,13 +1366,14 @@ class ProductionDashboard {
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
     // 🚀 FIX v2.7.15: Distinguer input vide (null) vs 0 saisi explicitement
+    // 🔧 FIX v1.0.1: Utiliser safeParseInt pour préserver "00"
     if (producedInput) {
       const val = producedInput.value.trim();
-      cache.quantity_produced = val === '' ? null : parseInt(val) || 0;
+      cache.quantity_produced = val === '' ? null : (window.safeParseInt ? window.safeParseInt(val) : (parseInt(val) || 0));
     }
     if (compliantInput) {
       const val = compliantInput.value.trim();
-      cache.quantity_compliant = val === '' ? null : parseInt(val) || 0;
+      cache.quantity_compliant = val === '' ? null : (window.safeParseInt ? window.safeParseInt(val) : (parseInt(val) || 0));
     }
     if (commentInput) {
       cache.operator_comment = commentInput.value || '';
@@ -2378,8 +2387,8 @@ class ProductionDashboard {
           id: id,
           hour: hour,
           team_number: parseInt(team),
-          quantity_produced: producedVal === '' ? null : parseInt(producedVal) || 0,
-          quantity_compliant: compliantVal === '' ? null : parseInt(compliantVal) || 0,
+          quantity_produced: producedVal === '' ? null : (window.safeParseInt ? window.safeParseInt(producedVal) : (parseInt(producedVal) || 0)),
+          quantity_compliant: compliantVal === '' ? null : (window.safeParseInt ? window.safeParseInt(compliantVal) : (parseInt(compliantVal) || 0)),
           operator_comment: commentInput ? commentInput.value : '',
           _isUserInput: true, // Flag spécial pour indiquer priorité absolue
           _captureTime: now
@@ -2875,10 +2884,12 @@ class ProductionDashboard {
     const dynamicHourCell = this.generateDynamicHourCell(data.hour, timeStatus, isBreakTime);
     
     // Calcul de performance pour compatibilité (ancienne logique)
-    const performance = this.calculatePerformance(quantityProduced !== null ? quantityProduced : 0);
+    // 🔧 v1.0.5: Convertir en nombre pour calculs mathématiques
+    const toNum = window.toNumber || ((v) => Number(v) || 0);
+    const performance = this.calculatePerformance(quantityProduced !== null ? toNum(quantityProduced) : 0);
     const performanceClass = this.getPerformanceClass(performance, isBreakTime);
     const performanceBadge = this.getPerformanceBadge(performance, isBreakTime);
-    const rejects = (quantityProduced !== null ? quantityProduced : 0) - (quantityCompliant !== null ? quantityCompliant : 0);
+    const rejects = toNum(quantityProduced !== null ? quantityProduced : 0) - toNum(quantityCompliant !== null ? quantityCompliant : 0);
     
     // 🚀 v2.3.0: Appliquer styles intelligents basés sur performance réelle
     if (performanceAnalysis) {
@@ -3028,7 +3039,9 @@ class ProductionDashboard {
     row.className = performanceClass;
     
     // Version COMPLÈTE avec toutes les colonnes (identique à createTableRow)
-    const rejects = (quantityProduced !== null ? quantityProduced : 0) - (quantityCompliant !== null ? quantityCompliant : 0);
+    // 🔧 v1.0.5: Convertir en nombre pour calculs mathématiques
+    const toNum = window.toNumber || ((v) => Number(v) || 0);
+    const rejects = toNum(quantityProduced !== null ? quantityProduced : 0) - toNum(quantityCompliant !== null ? quantityCompliant : 0);
     
     row.innerHTML = `
       <td class="modern-hour-cell" ${overtimeTdStyle}>${overtimeBadge}${dynamicHourCell}</td>
@@ -3239,7 +3252,8 @@ class ProductionDashboard {
         
         const hour = hourCell.textContent.trim();
         const team = teamCell.textContent.trim().replace('Équipe ', '');
-        const quantityProduced = quantityInput.value !== '' && quantityInput.value !== null && quantityInput.value !== undefined ? parseFloat(quantityInput.value) : null;
+        // 🔧 v1.0.5: Préserver "00" comme STRING (pas de parseFloat)
+        const quantityProduced = quantityInput.value !== '' && quantityInput.value !== null && quantityInput.value !== undefined ? quantityInput.value : null;
         
         // Recalculer le temps d'arrêt avec le nouvel objectif
         const newDowntime = this.calculateDowntime(quantityProduced, hour);
@@ -3697,7 +3711,8 @@ class ProductionDashboard {
     const downtimeKey = `${hour}_${team}`;
     
     // Calculer le nouveau downtime basé sur la nouvelle quantité
-    const newQuantity = parseFloat(quantityInput.value) || 0;
+    // 🔧 v1.0.5: Préserver "00" comme STRING (pas de parseFloat)
+    const newQuantity = quantityInput.value !== '' ? quantityInput.value : 0;
     const newDowntime = this.calculateDowntime(newQuantity, hour);
     logger.info(`🔄 [validateJustification] newQuantity=${newQuantity}, newDowntime=${newDowntime.toFixed(2)}min`);
     
@@ -3935,10 +3950,12 @@ class ProductionDashboard {
     const category = causes[categoryKey];
     
     // 🔍 RÉCUPÉRER CONTEXTE COMPLET DE LA LIGNE POUR L'IA
+    // 🔧 v1.0.5: Utiliser toNumber au lieu de parseInt pour préserver "00"
     const row = document.querySelector(`tr[data-hour="${this.currentDowntimeData.hour}"][data-team="${this.currentDowntimeData.team}"]`);
     const operatorComment = row?.querySelector('[data-field="operator_comment"]')?.value || '';
-    const quantityProduced = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
-    const quantityCompliant = parseInt(row?.querySelector('[data-field="quantity_compliant"]')?.value) || 0;
+    const toNum = window.toNumber || ((v) => Number(v) || 0);
+    const quantityProduced = toNum(row?.querySelector('[data-field="quantity_produced"]')?.value);
+    const quantityCompliant = toNum(row?.querySelector('[data-field="quantity_compliant"]')?.value);
     const rejects = quantityProduced - quantityCompliant;
     
     // Sauvegarder la justification COMPLÈTE avec contexte opérateur
@@ -4165,27 +4182,39 @@ class ProductionDashboard {
             if (row) {
               const producedInput = row.querySelector('[data-field="quantity_produced"]');
               const producedValue = producedInput ? producedInput.value : '';
-              const produced = (producedValue !== '' && producedValue !== null && producedValue !== undefined) ? parseInt(producedValue) : null;
+              // 🔧 v1.0.2: Utiliser toNumber pour gérer "00" comme STRING
+              const parseFunc = window.toNumber || parseInt;
+              const produced = (producedValue !== '' && producedValue !== null && producedValue !== undefined) ? parseFunc(producedValue) : null;
+              
+              // 🔧 v1.0.3: CORRECTIF CRITIQUE pour "00"
+              // Si producedValue === "00", c'est une saisie volontaire (aucune production)
+              // La justification DOIT être préservée même si downtime calculé = 0
+              const isDoubleZero = producedValue === '00';
               
               // Calculer le downtime actuel
               const currentDowntime = this.calculateDowntime(produced, hour);
               
-              logger.debug(`🔍 [v2.6.35] Validation justification ${key}: produced=${produced}, currentDowntime=${currentDowntime.toFixed(2)}min, justifiedDowntime=${first.duration}min`);
+              logger.debug(`🔍 [v2.6.35] Validation justification ${key}: produced=${produced}, producedValue="${producedValue}", isDoubleZero=${isDoubleZero}, currentDowntime=${currentDowntime.toFixed(2)}min, justifiedDowntime=${first.duration}min`);
               
-              // Si pas d'arrêt réel (downtime <= 5 min ou production non saisie avec downtime faible)
-              if (currentDowntime <= 5) {
-                logger.warn(`⚠️ [v2.6.35] JUSTIFICATION OBSOLÈTE ${key}: downtime actuel ${currentDowntime.toFixed(1)}min < 5min → IGNORÉE`);
-                // NE PAS ajouter cette justification dans la Map
-                return; // Skip cette justification
-              }
-              
-              // Vérifier que le downtime justifié est cohérent avec le downtime actuel (tolérance 10 min)
-              const tolerance = 10;
-              const downtimeDiff = Math.abs(currentDowntime - first.duration);
-              if (downtimeDiff > tolerance) {
-                logger.warn(`⚠️ [v2.6.35] JUSTIFICATION INCOHÉRENTE ${key}: diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min → IGNORÉE`);
-                // NE PAS ajouter cette justification dans la Map
-                return; // Skip cette justification
+              // 🔧 v1.0.3: NE PAS supprimer justification si "00" (aucune production saisie)
+              if (!isDoubleZero) {
+                // Si pas d'arrêt réel (downtime <= 5 min ou production non saisie avec downtime faible)
+                if (currentDowntime <= 5) {
+                  logger.warn(`⚠️ [v2.6.35] JUSTIFICATION OBSOLÈTE ${key}: downtime actuel ${currentDowntime.toFixed(1)}min < 5min → IGNORÉE`);
+                  // NE PAS ajouter cette justification dans la Map
+                  return; // Skip cette justification
+                }
+                
+                // Vérifier que le downtime justifié est cohérent avec le downtime actuel (tolérance 10 min)
+                const tolerance = 10;
+                const downtimeDiff = Math.abs(currentDowntime - first.duration);
+                if (downtimeDiff > tolerance) {
+                  logger.warn(`⚠️ [v2.6.35] JUSTIFICATION INCOHÉRENTE ${key}: diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min → IGNORÉE`);
+                  // NE PAS ajouter cette justification dans la Map
+                  return; // Skip cette justification
+                }
+              } else {
+                logger.info(`✅ [v1.0.3] JUSTIFICATION PRÉSERVÉE pour "00" (aucune production): ${key}`);
               }
             }
             
@@ -4660,8 +4689,10 @@ class ProductionDashboard {
     
     if (!prodInput || !confInput) return;
     
-    const quantityProduced = parseInt(prodInput.value) || 0;
-    const quantityCompliant = parseInt(confInput.value) || 0;
+    // 🔧 v1.0.5: Utiliser toNumber au lieu de parseInt pour préserver "00"
+    const toNum = window.toNumber || ((v) => Number(v) || 0);
+    const quantityProduced = toNum(prodInput.value);
+    const quantityCompliant = toNum(confInput.value);
     const rejects = quantityProduced - quantityCompliant;
     
     // Mise à jour rebuts
@@ -4769,10 +4800,17 @@ class ProductionDashboard {
   }
   
   updateKPIs(data) {
-    const totalProduced = data.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
-    const totalCompliant = data.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
+    // 🔧 v1.0.5: Utiliser toNumber pour conversion numérique (préserve "00" en amont)
+    const toNum = window.toNumber || ((v) => Number(v) || 0);
+    const totalProduced = data.reduce((sum, d) => sum + toNum(d.quantity_produced), 0);
+    const totalCompliant = data.reduce((sum, d) => sum + toNum(d.quantity_compliant), 0);
     // 🔧 v4.0.68: Passer quantityCompliant pour synchronisation avec backend
-    const totalDowntime = data.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour, d.quantity_compliant || 0), 0);
+    // 🔧 v1.0.5: NE PAS convertir en 0, laisser calculateDowntime recevoir "00" si présent
+    const totalDowntime = data.reduce((sum, d) => sum + this.calculateDowntime(
+      d.quantity_produced !== null && d.quantity_produced !== undefined ? d.quantity_produced : 0, 
+      d.hour, 
+      d.quantity_compliant !== null && d.quantity_compliant !== undefined ? d.quantity_compliant : 0
+    ), 0);
     
     const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     const theoreticalTotal = data.length * 60 * 40; // 40 produits/min * 60 min/heure
@@ -4808,7 +4846,12 @@ class ProductionDashboard {
     const totalProduced = teamData.reduce((sum, d) => sum + (d.quantity_produced || 0), 0);
     const totalCompliant = teamData.reduce((sum, d) => sum + (d.quantity_compliant || 0), 0);
     // 🔧 v4.0.68: Passer quantityCompliant pour synchronisation avec backend
-    const totalDowntime = teamData.reduce((sum, d) => sum + this.calculateDowntime(d.quantity_produced || 0, d.hour, d.quantity_compliant || 0), 0);
+    // 🔧 v1.0.5: NE PAS convertir en 0, laisser calculateDowntime recevoir "00" si présent
+    const totalDowntime = teamData.reduce((sum, d) => sum + this.calculateDowntime(
+      d.quantity_produced !== null && d.quantity_produced !== undefined ? d.quantity_produced : 0,
+      d.hour,
+      d.quantity_compliant !== null && d.quantity_compliant !== undefined ? d.quantity_compliant : 0
+    ), 0);
     
     const conformityRate = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
     const theoreticalTotal = teamData.length * 60 * 40; // 40 produits/min * 60 min/heure
@@ -5892,11 +5935,12 @@ class ProductionDashboard {
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
     // ✅✅✅ VALIDATION RADICALE: Convertir en nombre et gérer valeurs invalides
+    // 🔧 v1.0.5: Préserver "00" comme STRING
     const producedValue = producedInput ? producedInput.value : '';
     const compliantValue = compliantInput ? compliantInput.value : '';
     
-    const produced = (producedValue !== '' && producedValue !== null && producedValue !== undefined) ? parseInt(producedValue) : null;
-    const compliant = (compliantValue !== '' && compliantValue !== null && compliantValue !== undefined) ? parseInt(compliantValue) : null;
+    const produced = (producedValue !== '' && producedValue !== null && producedValue !== undefined) ? (window.safeParseValue ? window.safeParseValue(producedValue) : producedValue) : null;
+    const compliant = (compliantValue !== '' && compliantValue !== null && compliantValue !== undefined) ? (window.safeParseValue ? window.safeParseValue(compliantValue) : compliantValue) : null;
     const comment = commentInput ? commentInput.value : '';
     const hour = row.dataset.hour;
     
@@ -6284,11 +6328,13 @@ class ProductionDashboard {
       const hour = row.dataset.hour; // ✅ CORRECTION: Récupérer l'heure de la ligne
       
       if (producedInput && compliantInput) {
-        const produced = parseInt(producedInput.value) || 0;
-        const compliant = parseInt(compliantInput.value) || 0;
+        // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+        const produced = window.safeParseValue ? window.safeParseValue(producedInput.value) : producedInput.value;
+        const compliant = window.safeParseValue ? window.safeParseValue(compliantInput.value) : compliantInput.value;
         
-        totalProduced += produced;
-        totalCompliant += compliant;
+        const toNum = window.toNumber || ((v) => Number(v) || 0);
+        totalProduced += toNum(produced);
+        totalCompliant += toNum(compliant);
         totalDowntime += this.calculateDowntime(produced, hour); // ✅ CORRECTION: Passer l'heure
       }
     });
@@ -6390,15 +6436,18 @@ class ProductionDashboard {
       let totalRows = 0;
       
       activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
-        const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
-        const compliant = parseInt(row.querySelector('[data-field="quantity_compliant"]')?.value) || 0;
+        // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+        const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
+        const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
         const hour = row.dataset.hour;
         
         // ✅ CORRECTION: Calculer le downtime au lieu de le lire
         const downtime = this.calculateDowntime(produced, hour);
         
-        totalProduced += produced;
-        totalCompliant += compliant;
+        // 🔧 v1.0.5: Convertir en nombre pour les totaux
+        const toNum = window.toNumber || ((v) => Number(v) || 0);
+        totalProduced += toNum(produced);
+        totalCompliant += toNum(compliant);
         totalDowntime += downtime;
         totalRows++;
       });
@@ -6448,15 +6497,18 @@ class ProductionDashboard {
       let totalDowntime = 0;
       
       activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
-        const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
-        const compliant = parseInt(row.querySelector('[data-field="quantity_compliant"]')?.value) || 0;
+        // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+        const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
+        const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
         const hour = row.dataset.hour;
         
         // ✅ CORRECTION: Calculer le downtime dynamiquement
         const downtime = this.calculateDowntime(produced, hour);
         
-        totalProducts += produced;
-        totalConformes += compliant;
+        // 🔧 v1.0.5: Convertir en nombre pour les totaux
+        const toNum = window.toNumber || ((v) => Number(v) || 0);
+        totalProducts += toNum(produced);
+        totalConformes += toNum(compliant);
         totalDowntime += downtime;
       });
       
@@ -6491,10 +6543,12 @@ class ProductionDashboard {
       let productionGaps = 0;
       
       activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
-        const produced = parseInt(row.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+        // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+        const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
         
         // 🚫 FILTRE CRITIQUE: Ne compter que les lignes avec production
-        if (produced > 0) {
+        const toNum = window.toNumber || ((v) => Number(v) || 0);
+        if (toNum(produced) > 0) {
           // Calculer le downtime pour cette ligne
           const hour = row.dataset.hour;
           const downtime = this.calculateDowntime(produced, hour);
@@ -6744,9 +6798,11 @@ class ProductionDashboard {
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       const commentInput = row.querySelector('[data-field="operator_comment"]');
       
-      const produced = parseInt(producedInput?.value || 0);
-      const compliant = parseInt(compliantInput?.value || 0);
-      const rejected = produced - compliant;
+      // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+      const produced = window.safeParseValue ? window.safeParseValue(producedInput?.value) : producedInput?.value || 0;
+      const compliant = window.safeParseValue ? window.safeParseValue(compliantInput?.value) : compliantInput?.value || 0;
+      const toNum = window.toNumber || ((v) => Number(v) || 0);
+      const rejected = toNum(produced) - toNum(compliant);
       const comment = commentInput?.value || '';
       
       // ✅ v1.4.33: CORRECTION BUG TOP 3 - Utiliser calculateDowntime() source de vérité
@@ -9629,7 +9685,8 @@ class ProductionDashboard {
       };
     }
     
-    const production = parseInt(row?.querySelector('[data-field="quantity_produced"]')?.value) || 0;
+    // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+    const production = window.safeParseValue ? window.safeParseValue(row?.querySelector('[data-field="quantity_produced"]')?.value) : row?.querySelector('[data-field="quantity_produced"]')?.value || 0;
     const comment = (row?.querySelector('[data-field="operator_comment"]')?.value || '').toLowerCase().trim();
     const downtime = this.calculateDowntime(production);
     
@@ -13766,8 +13823,13 @@ class ProductionDashboard {
         const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
         const commentInput = row.querySelector('[data-field="operator_comment"]');
         
-        if (producedInput) producedInput.value = rowData.quantity_produced;
-        if (compliantInput) compliantInput.value = rowData.quantity_compliant;
+        // 🔧 v1.0.1: Utiliser displayValue pour reconvertir les codes spéciaux "00"
+        if (producedInput) {
+          producedInput.value = window.displayValue ? window.displayValue(rowData.quantity_produced) : rowData.quantity_produced;
+        }
+        if (compliantInput) {
+          compliantInput.value = window.displayValue ? window.displayValue(rowData.quantity_compliant) : rowData.quantity_compliant;
+        }
         if (commentInput) commentInput.value = rowData.operator_comment;
         
         // Déclencher les événements pour mettre à jour l'UI
@@ -13998,13 +14060,16 @@ function updateMainTableStats(data) {
   let totalDowntime = 0;
   
   data.forEach(row => {
-    totalProducts += parseInt(row.quantity_produced) || 0;
-    totalConformes += parseInt(row.quantity_compliant) || 0;
+    // 🔧 v1.0.5: Convertir en nombre pour les totaux
+    const toNum = window.toNumber || ((v) => Number(v) || 0);
+    totalProducts += toNum(row.quantity_produced);
+    totalConformes += toNum(row.quantity_compliant);
     
     // ✅ CORRECTION: Calculer le downtime au lieu de le lire depuis l'API
+    // 🔧 v1.0.5: Passer la valeur STRING (peut être "00") à calculateDowntime
     if (window.dashboard && typeof window.dashboard.calculateDowntime === 'function') {
       const downtime = window.dashboard.calculateDowntime(
-        parseInt(row.quantity_produced) || 0, 
+        row.quantity_produced, 
         row.hour
       );
       totalDowntime += downtime;

@@ -1000,6 +1000,24 @@
       if (window.kvSync && typeof window.kvSync.triggerAutoSave === 'function') {
         window.kvSync.triggerAutoSave();
       }
+      
+      // 🔧 v1.0.0: Émettre événement pour persistence localStorage
+      try {
+        const event = new CustomEvent('downtimeJustificationSaved', {
+          detail: {
+            date: window.dashboard?.selectedDate || new Date().toISOString().split('T')[0],
+            team: this.currentDowntimeData.team,
+            hour: this.currentDowntimeData.hour,
+            justifications: this.justifications,
+            downtime: this.currentDowntimeData.downtime,
+            severity: this.currentDowntimeData.severity
+          }
+        });
+        window.dispatchEvent(event);
+        logger.info('✅ [PERSISTENCE] Événement downtimeJustificationSaved émis');
+      } catch (err) {
+        logger.error('❌ [PERSISTENCE] Erreur émission événement:', err);
+      }
     },
     
     /**

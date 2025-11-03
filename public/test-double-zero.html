@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Double Zero ("00")</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto bg-white rounded-lg shadow-lg p-6">
+        <h1 class="text-2xl font-bold text-gray-800 mb-4">
+            🔬 Test Double Zero ("00") - Calcul Downtime
+        </h1>
+        
+        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6">
+            <p class="text-sm text-blue-700">
+                <strong>Objectif:</strong> Vérifier que "00" (aucune production) génère bien 60 minutes de downtime
+            </p>
+        </div>
+
+        <div class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Valeur saisie:</label>
+                    <input type="text" id="testValue" value="00" 
+                           class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Heure:</label>
+                    <select id="testHour" class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="06:00">06:00 (normale)</option>
+                        <option value="10:00">10:00 (pause)</option>
+                        <option value="11h-11h45">11h-11h45 (vendredi 45min)</option>
+                    </select>
+                </div>
+            </div>
+
+            <button onclick="runTest()" 
+                    class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 rounded-lg transition">
+                🧪 Lancer le Test
+            </button>
+
+            <div id="results" class="space-y-4 hidden">
+                <h2 class="text-lg font-semibold text-gray-800 mt-6">Résultats:</h2>
+                
+                <div class="bg-gray-50 rounded p-4 font-mono text-sm">
+                    <div class="mb-2"><strong>Type de valeur:</strong> <span id="valueType" class="text-blue-600"></span></div>
+                    <div class="mb-2"><strong>Valeur après safeParseValue:</strong> <span id="parsedValue" class="text-green-600"></span></div>
+                    <div class="mb-2"><strong>Valeur après Number():</strong> <span id="numericValue" class="text-orange-600"></span></div>
+                    <div class="mb-2"><strong>isDoubleZero détecté:</strong> <span id="isDoubleZero" class="text-purple-600"></span></div>
+                    <div class="mb-2 text-xl"><strong>Downtime calculé:</strong> <span id="downtime" class="text-red-600 font-bold"></span> minutes</div>
+                </div>
+
+                <div id="validation" class="p-4 rounded-lg"></div>
+
+                <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4">
+                    <p class="text-sm text-yellow-700">
+                        <strong>Attendu:</strong> Pour "00" (aucune production), downtime devrait être <strong>60 minutes</strong> (ou moins pour heures de pause/partielles)
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Importer les fonctions de double-zero-and-persistence.js
+        import { safeParseValue, displayValue, toNumber } from '/static/fixes/double-zero-and-persistence.js';
+        
+        // Importer calculateDowntime depuis production-calculations.js
+        import { calculateDowntime } from '/static/modules/production-calculations.js';
+
+        // Exposer les fonctions globalement pour le test
+        window.safeParseValue = safeParseValue;
+        window.toNumber = toNumber;
+        window.calculateDowntime = calculateDowntime;
+        
+        window.runTest = function() {
+            const testValue = document.getElementById('testValue').value;
+            const testHour = document.getElementById('testHour').value;
+            
+            console.log('🧪 Test commencé:', { testValue, testHour });
+            
+            // Étape 1: safeParseValue (préserver "00")
+            const parsedValue = safeParseValue(testValue);
+            console.log('1️⃣ safeParseValue:', parsedValue, typeof parsedValue);
+            
+            // Étape 2: Vérifier si c'est "00"
+            const isDoubleZero = parsedValue === '00' || parsedValue === "00";
+            console.log('2️⃣ isDoubleZero:', isDoubleZero);
+            
+            // Étape 3: Conversion numérique (pour affichage)
+            const numericValue = toNumber(parsedValue);
+            console.log('3️⃣ toNumber:', numericValue, typeof numericValue);
+            
+            // Étape 4: Calcul du downtime
+            const downtime = calculateDowntime(parsedValue, testHour);
+            console.log('4️⃣ calculateDowntime:', downtime, 'minutes');
+            
+            // Affichage des résultats
+            document.getElementById('results').classList.remove('hidden');
+            document.getElementById('valueType').textContent = typeof testValue + ' - "' + testValue + '"';
+            document.getElementById('parsedValue').textContent = typeof parsedValue + ' - "' + parsedValue + '"';
+            document.getElementById('numericValue').textContent = typeof numericValue + ' - ' + numericValue;
+            document.getElementById('isDoubleZero').textContent = isDoubleZero ? '✅ OUI' : '❌ NON';
+            document.getElementById('downtime').textContent = downtime.toFixed(2);
+            
+            // Validation
+            const validation = document.getElementById('validation');
+            let expectedDowntime = 60;
+            
+            // Ajuster selon l'heure
+            if (testHour === '10:00') {
+                expectedDowntime = 30; // Pause
+            } else if (testHour === '11h-11h45') {
+                expectedDowntime = 45; // Vendredi 45 min
+            }
+            
+            const isValid = Math.abs(downtime - expectedDowntime) < 0.1;
+            
+            if (isValid) {
+                validation.className = 'p-4 rounded-lg bg-green-100 border-l-4 border-green-500';
+                validation.innerHTML = `
+                    <p class="text-green-800 font-semibold">✅ TEST RÉUSSI</p>
+                    <p class="text-sm text-green-700 mt-1">Le downtime de ${downtime.toFixed(2)} minutes correspond bien à l'attendu (${expectedDowntime} minutes)</p>
+                `;
+            } else {
+                validation.className = 'p-4 rounded-lg bg-red-100 border-l-4 border-red-500';
+                validation.innerHTML = `
+                    <p class="text-red-800 font-semibold">❌ TEST ÉCHOUÉ</p>
+                    <p class="text-sm text-red-700 mt-1">Downtime obtenu: ${downtime.toFixed(2)} min | Attendu: ${expectedDowntime} min</p>
+                    <p class="text-sm text-red-700 mt-2"><strong>Diagnostic:</strong> ${isDoubleZero ? 'isDoubleZero détecté mais downtime incorrect' : 'isDoubleZero NON détecté - la valeur a été convertie en nombre avant le test'}</p>
+                `;
+            }
+        };
+        
+        console.log('✅ Module de test chargé');
+    </script>
+</body>
+</html>
