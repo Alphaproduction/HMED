@@ -268,7 +268,7 @@
     const impact = document.getElementById('improvementImpact')?.value;
 
     // Validation
-    if (!date || !hour || !team || !category || !description) {
+    if (!date || !hour || !team || !category || !description || !impact) {
       alert('⚠️ Veuillez remplir tous les champs obligatoires (*)');
       return;
     }
@@ -487,9 +487,11 @@
         </div>
         
         ${improvement.impact ? `
-          <div class="mb-3 p-3 bg-blue-50 border-l-4 border-blue-400 rounded">
-            <div class="text-xs font-semibold text-blue-700 mb-1">💡 Impact estimé</div>
-            <p class="text-sm text-gray-700">${improvement.impact}</p>
+          <div class="mb-3 p-3 bg-gradient-to-r from-purple-50 to-pink-50 border-l-4 border-purple-400 rounded-lg">
+            <div class="text-xs font-semibold text-purple-700 mb-1 flex items-center gap-2">
+              <i class="fas fa-user"></i> Agent de conditionnement
+            </div>
+            <p class="text-sm text-gray-800 font-medium">${improvement.impact}</p>
           </div>
         ` : ''}
         
