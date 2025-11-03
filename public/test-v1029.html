@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test v1.0.29 - Forçage Cache</title>
+</head>
+<body>
+    <h1>Test Code v1.0.29</h1>
+    <div id="result"></div>
+    
+    <script>
+        const timestamp = Date.now();
+        console.log('🧪 TEST v1.0.29 avec timestamp:', timestamp);
+        
+        fetch(`/static/app.js?nocache=${timestamp}`)
+            .then(r => r.text())
+            .then(code => {
+                const has Console = code.includes('console.log') && code.includes('[v1.0.29 AIC]');
+                const count = (code.match(/console\.log.*v1\.0\.29 AIC/g) || []).length;
+                
+                const result = document.getElementById('result');
+                result.innerHTML = `
+                    <h2>${hasConsole ? '✅ SUCCÈS' : '❌ ÉCHEC'}</h2>
+                    <p>Logs console.log v1.0.29 trouvés: <strong>${count}</strong></p>
+                    <p>Timestamp: ${timestamp}</p>
+                    <pre>${code.substring(0, 500)}...</pre>
+                `;
+                
+                console.log(hasConsole ? '✅ Code v1.0.29 avec console.log chargé' : '❌ Code v1.0.29 ABSENT');
+                console.log(`Nombre de logs v1.0.29: ${count}`);
+            })
+            .catch(err => {
+                console.error('❌ Erreur:', err);
+                document.getElementById('result').innerHTML = `<h2>❌ ERREUR</h2><pre>${err}</pre>`;
+            });
+    </script>
+</body>
+</html>

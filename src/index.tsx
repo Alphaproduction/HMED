@@ -122,6 +122,18 @@ app.get('/', (c) => {
         <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
         <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
         <link href="/static/style.css" rel="stylesheet" />
+        
+        {/* 🔥 v1.0.29: Script d'invalidation de cache (exécuté UNE FOIS) */}
+        {`
+          <script>
+            if (!localStorage.getItem('cache-cleared-v1029')) {
+              localStorage.setItem('cache-cleared-v1029', 'true');
+              const script = document.createElement('script');
+              script.src = '/static/clear-cache.js';
+              document.head.appendChild(script);
+            }
+          </script>
+        `}
       </head>
       <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
         {/* VIDÉO D'INTRODUCTION - Réactivée v1.4.24 */}
@@ -1710,7 +1722,8 @@ app.get('/', (c) => {
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
         {/* Performance indicator loader moved to external file to avoid JSX escaping */}
         <script type="module" src={`/static/performance-indicator-loader.js?${cacheBuster}`}></script>
-        <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
+        {/* 🔥 v1.0.29: FORÇAGE CACHE - Nouveau nom de fichier */}
+        <script type="module" src="/static/app-v1029.js"></script>
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         <script src={`/static/empty-fields-fix.js?${cacheBuster}`}></script>

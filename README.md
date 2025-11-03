@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.84-blue)
+![Version](https://img.shields.io/badge/version-1.0.29-blue)
+![AICReport](https://img.shields.io/badge/AIC_Report-✅_00_FIX-success)
 ![UTF8Fix](https://img.shields.io/badge/UTF8_Encoding-✅_Fixed-success)
 ![RateLimitFix](https://img.shields.io/badge/Rate_Limit_Fix-✅_Backoff_Global-critical)
 ![Refactoring](https://img.shields.io/badge/Refactoring-Phase_4_Complete-success)
@@ -5581,6 +5582,10 @@ PUT /api/production/554 429 (Too Many Requests)
 Pour toute question ou problème:
 1. Vérifier les logs PM2: `pm2 logs tableau-production --nostream`
 2. Consulter la documentation des hotfix dans le dossier racine
+3. Utiliser le script de redémarrage propre: `./scripts/clean-restart.sh`
+
+---
+ix dans le dossier racine
 3. Utiliser le script de redémarrage propre: `./scripts/clean-restart.sh`
 
 ---

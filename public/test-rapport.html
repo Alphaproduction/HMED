@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Rapport AIC</title>
+    <script>
+        window.addEventListener('load', function() {
+            console.log('🧪 PAGE DE TEST CHARGÉE');
+            console.log('📊 Vérification du code v1.0.29...');
+            
+            fetch('/static/app.js?t=' + Date.now())
+                .then(r => r.text())
+                .then(code => {
+                    const hasV1029 = code.includes('v1.0.29 AIC');
+                    console.log(hasV1029 ? '✅ Code v1.0.29 présent dans app.js' : '❌ Code v1.0.29 ABSENT');
+                    
+                    if (hasV1029) {
+                        console.log('🔍 Recherche de la logique de filtrage...');
+                        const hasFilter = code.includes('isNonSaisie') && code.includes('producedRaw === \'0\'');
+                        console.log(hasFilter ? '✅ Filtre isNonSaisie trouvé' : '❌ Filtre isNonSaisie ABSENT');
+                        
+                        const hasLog = code.includes('console.log') && code.includes('[v1.0.29 AIC]');
+                        console.log(hasLog ? '✅ Logs console.log v1.0.29 trouvés' : '❌ Logs console.log ABSENTS');
+                    }
+                })
+                .catch(err => console.error('❌ Erreur chargement app.js:', err));
+        });
+    </script>
+</head>
+<body>
+    <h1>Test Rapport AIC v1.0.29</h1>
+    <p>Ouvre la console (F12) pour voir les résultats.</p>
+    <button onclick="window.open('/', '_blank')">Ouvrir le dashboard principal</button>
+</body>
+</html>

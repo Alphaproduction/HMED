@@ -2,6 +2,12 @@
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
 // MISE À JOUR: 2025-10-30 - REFACTORING PHASE 2: EVENT-DRIVEN WRAPPER
 // VERSION: v3.1.0 - Dashboard wrappé avec événements (migration progressive)
+// PATCH: v1.0.24 - Filtre périodes "non saisie" (qty='0' sans commentaire/entries)
+// PATCH: v1.0.25 - Rafraîchissement temps réel après justification/suppression
+// PATCH: v1.0.26 - Top 3 Arrêts synchronisé avec Alertes Prioritaires (avec justifications)
+// PATCH: v1.0.27 - Top 3 arrêts (limite 3), synchronisé avec Alertes Prioritaires
+// PATCH: v1.0.28 - Debug logs pour identifier pourquoi "00" n'apparaît pas
+// PATCH: v1.0.29 - FIX CRITIQUE: "00" ajouté au Top 3 Rapport AIC (corrigé filtre collectReportData)
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -4486,6 +4492,10 @@ class ProductionDashboard {
       
       logger.info('✅ [v1.4.22] Justification sauvegardée en DB:', result);
       
+      // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après sauvegarde justification
+      logger.info('🔄 [v1.0.25] Rafraîchissement alertes après justification...');
+      await this.loadProductionData();  // Recharge tout (données + alertes)
+      
     } catch (error) {
       logger.error('❌ Erreur sauvegarde justification DB:', error);
       
@@ -4505,6 +4515,10 @@ class ProductionDashboard {
       await apiClient.delete(`/api/downtime-justifications/${this.currentDate}/${hour}/${team}`);
       
       logger.info(`✅ [v2.5.5] Justification supprimée de la DB: ${hour} T${team}`);
+      
+      // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après suppression justification
+      logger.info('🔄 [v1.0.25] Rafraîchissement alertes après suppression...');
+      await this.loadProductionData();  // Recharge tout (données + alertes)
       
     } catch (error) {
       logger.error(`❌ [v2.5.5] Exception suppression justification DB:`, error);
@@ -6758,6 +6772,7 @@ class ProductionDashboard {
   
   // 📊 FONCTION CORRIGÉE: Collecter TOUTES les données directement du tableau
   async collectReportData() {
+    console.log('📊 [v1.0.29] Collecte des données AIC directement du tableau...');
     logger.debug('📊 Collecte des données AIC directement du tableau...');
     
     // 🔥 CHARGER TOUTES LES JUSTIFICATIONS DEPUIS LA DB AU DÉBUT
@@ -6826,8 +6841,12 @@ class ProductionDashboard {
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       const commentInput = row.querySelector('[data-field="operator_comment"]');
       
+      // 🔧 v1.0.29: Détecter "00" AVANT conversion pour Rapport AIC
+      const producedRaw = producedInput?.value || '';
+      const isDoubleZero = (producedRaw === '00' || producedRaw === "00");
+      
       // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
-      const produced = window.safeParseValue ? window.safeParseValue(producedInput?.value) : producedInput?.value || 0;
+      const produced = window.safeParseValue ? window.safeParseValue(producedRaw) : producedRaw || 0;
       const compliant = window.safeParseValue ? window.safeParseValue(compliantInput?.value) : compliantInput?.value || 0;
       const toNum = window.toNumber || ((v) => Number(v) || 0);
       const rejected = toNum(produced) - toNum(compliant);
@@ -6871,23 +6890,32 @@ class ProductionDashboard {
       data.productionData.push(hourData);
       data.tableDetails.push(hourData);
       
-      // Collecter les arrêts significatifs (>5 min, pas de pause, ET production > 0)
-      // ⚠️ IMPORTANT: Ne pas comptabiliser les arrêts sur lignes vides (produced = 0)
-      if (downtime > 5 && !isBreakTime && produced > 0) {
+      // 🔧 v1.0.29: FILTRAGE CORRIGÉ pour Rapport AIC
+      // Collecter arrêts >5 min, SAUF périodes "non saisies" (qty='0' sans comment/justifs)
+      // GARDER "00" car c'est un arrêt EXPLICITE (aucune production volontaire)
+      const hasComment = comment && comment.trim().length > 0;
+      const isNonSaisie = (producedRaw === '0' && !hasComment && downtime >= 60); // Période non renseignée
+      
+      if (downtime > 5 && !isBreakTime && !isNonSaisie) {
         // 🔥 UTILISER LES JUSTIFICATIONS DE LA DB (source de vérité)
         const downtimeKey = `${hour}_${team}`;
         const dbJusts = dbJustifications.get(downtimeKey) || [];
         
-        logger.debug(`🔍 [AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (produced=${produced}, pause=${isBreakTime}, justifs DB=${dbJusts.length})`);
+        // 🔧 v1.0.29: Log spécial pour "00"
+        if (isDoubleZero) {
+          console.log(`✅ [v1.0.29 AIC] "00" AJOUTÉ au rapport: ${hour} Équipe ${team} - ${downtime} min (justifs=${dbJusts.length})`);
+        }
+        
+        console.log(`🔍 [v1.0.29 AIC] Arrêt détecté: ${hour} Équipe ${team} - ${downtime} min (produced=${produced}, pause=${isBreakTime}, justifs DB=${dbJusts.length})`);
         
         data.downtimes.push({
           ...hourData,
           severity: downtime > 30 ? 'critical' : downtime > 15 ? 'high' : 'medium',
           justifications: dbJusts // ✅ Utiliser directement les justifications de la DB
         });
-      } else if (downtime > 5 && produced === 0 && !isBreakTime) {
-        // 🚫 Log explicite pour les lignes vides ignorées
-        logger.debug(`🚫 [Top3] Ligne ${hour} Équipe ${team} ignorée (Qté=0, downtime=${downtime}min calculé)`);
+      } else if (isNonSaisie) {
+        // 🚫 v1.0.29: Log pour périodes non saisies ignorées
+        console.log(`🚫 [v1.0.29 AIC] Période NON SAISIE ignorée: ${hour} Équipe ${team} (qty="${producedRaw}", downtime=${downtime}min)`);
       }
       
       // Collecter les problèmes qualité
@@ -7455,11 +7483,11 @@ class ProductionDashboard {
             </div>
           </div>
           
-          <!-- Top 3 des arrêts les plus impactants avec justifications -->
+          <!-- Arrêts les plus impactants avec justifications (synchronisé avec Alertes Prioritaires) -->
           <div class="bg-white p-4 rounded-lg shadow">
             <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
               <i class="fas fa-exclamation-triangle text-red-500"></i>
-              Top 3 Arrêts les Plus Impactants
+              Arrêts les Plus Impactants
             </h3>
             ${(() => {
               logger.debug('🎨 [HTML] Génération section Top 3 - Nombre d\'arrêts:', data.downtimes.length);
@@ -8478,10 +8506,31 @@ class ProductionDashboard {
         return;
       }
       
+      // 🔧 v1.0.24: FILTRE "non saisie" - NE PAS alerter sur périodes vides
+      // Une ligne est "non saisie" si: qty=0 (string) + pas de commentaire + pas de downtime entries
+      const qtyString = String(row.quantity_produced || '');
+      const hasComment = row.operator_comment && row.operator_comment.trim().length > 0;
+      const hasDowntimeEntries = row.downtime_entries && row.downtime_entries.length > 0;
+      
+      if (qtyString === '0' && !hasComment && !hasDowntimeEntries) {
+        console.log(`⏭️ [v1.0.24] SKIP période NON SAISIE: ${hour} Équipe ${team} (qty="${qtyString}")`);
+        return; // Ignorer cette ligne
+      }
+      
+      // 🔧 v1.0.28: Log DEBUG pour vérifier si "00" passe le filtre
+      console.log(`✅ [v1.0.28] LIGNE ACCEPTÉE: ${hour} Équipe ${team} (qty="${qtyString}")`);
+      
       // 🔧 v1.0.13: Détecter "00" AVANT conversion pour alertes
       const producedRaw = String(row.quantity_produced || '');
       const compliantRaw = String(row.quantity_compliant || '');
       const isDoubleZero = (producedRaw === '00' || producedRaw === "00");
+      
+      // 🔧 v1.0.24: Log explicite pour "00" (arrêt confirmé)
+      if (isDoubleZero) {
+        const downtimeKey = `${hour}_${team}`;
+        const isJustified = dbJustifications.has(downtimeKey);
+        console.log(`✅ [v1.0.24] "00" détecté (ARRÊT EXPLICITE): ${hour} Équipe ${team}, justifié=${isJustified}`);
+      }
       
       const produced = parseInt(producedRaw) || 0;
       const compliant = parseInt(compliantRaw) || 0;
@@ -8667,6 +8716,9 @@ class ProductionDashboard {
     
     // Mettre à jour l'affichage des alertes
     this.displayPriorityAlerts(alerts, actions);
+    
+    // 🔧 v1.0.26: SYNCHRONISER TOP 3 avec les alertes prioritaires
+    this.updateTopDowntimesFromAlerts(alerts);
   }
   
   displayPriorityAlerts(alerts, actions) {
@@ -8841,6 +8893,106 @@ class ProductionDashboard {
         }
       });
     }
+  }
+  
+  // 🔧 v1.0.26: SYNCHRONISER TOP 3 ARRÊTS avec Alertes Prioritaires
+  updateTopDowntimesFromAlerts(alerts) {
+    console.log(`🏆 [v1.0.26] Mise à jour Top 3 depuis ${alerts.length} alertes`);
+    
+    // Filtrer uniquement les arrêts (pas les messages globaux)
+    const downtimeAlerts = alerts.filter(alert => 
+      alert.needsJustification === true && 
+      alert.hour && 
+      alert.team !== undefined &&
+      alert.downtime > 0
+    );
+    
+    console.log(`📊 [v1.0.27] ${downtimeAlerts.length} arrêts trouvés après filtrage`);
+    
+    // 🔧 v1.0.27: Trier par downtime décroissant et prendre TOP 3
+    const top3 = downtimeAlerts
+      .sort((a, b) => b.downtime - a.downtime)
+      .slice(0, 3);
+    
+    console.log(`🔝 [v1.0.27] Top 3 arrêts:`, top3.map(a => `${a.hour} T${a.team} (${a.downtime}min, justifié=${a.isJustified})`));
+    
+    // Générer le HTML
+    const container = document.getElementById('topDowntimes');
+    if (!container) {
+      console.error('❌ [v1.0.26] #topDowntimes container non trouvé');
+      return;
+    }
+    
+    if (top3.length === 0) {
+      container.innerHTML = `
+        <div class="text-center py-6 text-gray-500">
+          <i class="fas fa-check-circle text-green-500 text-2xl mb-2"></i>
+          <p>Aucun arrêt significatif détecté</p>
+        </div>
+      `;
+      return;
+    }
+    
+    // 🔧 v1.0.29: LOG DÉTAILLÉ avant génération HTML
+    console.log(`🎨 [v1.0.29] GÉNÉRATION HTML pour Top 3:`);
+    top3.forEach((alert, i) => {
+      console.log(`   ${i+1}. ${alert.hour} T${alert.team}: ${alert.downtime}min (justifié=${alert.isJustified})`);
+    });
+    
+    container.innerHTML = top3.map((alert, index) => {
+      // Choisir la couleur selon justification
+      const bgColor = alert.isJustified 
+        ? 'from-green-50 to-emerald-50 border-green-200' 
+        : 'from-red-50 to-orange-50 border-red-200';
+      
+      const textColor = alert.isJustified ? 'text-green-600' : 'text-red-600';
+      const iconColor = alert.isJustified ? 'bg-green-500' : 'bg-red-500';
+      const statusIcon = alert.isJustified 
+        ? '<i class="fas fa-check-circle text-green-500 ml-2"></i>' 
+        : '<i class="fas fa-exclamation-triangle text-red-500 ml-2"></i>';
+      
+      // Détails des justifications si disponibles
+      let justificationDetails = '';
+      if (alert.isJustified && alert.justifications && alert.justifications.length > 0) {
+        justificationDetails = `
+          <div class="mt-2 space-y-1">
+            ${alert.justifications.map(j => `
+              <div class="text-xs text-gray-600 flex items-start gap-1">
+                <i class="fas fa-check text-green-500 mt-0.5"></i>
+                <span><strong>${j.category}:</strong> ${j.reason} (${j.duration}min)</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      
+      return `
+        <div class="bg-gradient-to-r ${bgColor} border rounded-lg p-4 mb-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="${iconColor} text-white w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">
+                ${index + 1}
+              </div>
+              <div class="flex-1">
+                <div class="font-semibold text-gray-800 flex items-center">
+                  ${alert.hour} - Équipe ${alert.team}
+                  ${statusIcon}
+                </div>
+                ${justificationDetails}
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-xl font-bold ${textColor}">${alert.downtime} min</div>
+              <div class="text-xs ${alert.isJustified ? 'text-green-500' : 'text-red-500'}">
+                ${alert.isJustified ? 'Justifié' : 'Non justifié'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    
+    console.log(`✅ [v1.0.27] Top 3 arrêts affichés avec succès`);
   }
 
   // 🔔 GÉNÉRATION AUTOMATIQUE DES NOTIFICATIONS IA
