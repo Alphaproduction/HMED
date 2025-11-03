@@ -326,9 +326,21 @@ app.get('/', (c) => {
                   <button id="ameliorationContinueBtn" class="group bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform relative" title="Système d&apos;amélioration continue (AIC)">
                     <i class="fas fa-lightbulb text-xl group-hover:scale-110 transition-transform"></i>
                     <span>Amélioration Continue</span>
-                    <span id="improvementStatusBadge" class="hidden absolute -top-1 -right-1 px-2 py-1 text-xs rounded-full bg-yellow-400 text-gray-800 font-bold animate-pulse">
-                      <i class="fas fa-clock"></i>
-                    </span>
+                    
+                    {/* 🔥 v1.1.0: Badges dynamiques intelligents */}
+                    <div class="absolute -top-2 -right-2 flex flex-col gap-1">
+                      {/* Badge En Attente (Orange/Jaune) */}
+                      <span id="improvementPendingBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-orange-400 to-yellow-400 text-gray-900 font-bold shadow-lg border-2 border-white animate-pulse">
+                        <i class="fas fa-clock mr-1"></i>
+                        <span id="improvementPendingCount">0</span>
+                      </span>
+                      
+                      {/* Badge Validées (Vert) */}
+                      <span id="improvementValidatedBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-green-400 to-emerald-500 text-white font-bold shadow-lg border-2 border-white">
+                        <i class="fas fa-check-circle mr-1"></i>
+                        <span id="improvementValidatedCount">0</span>
+                      </span>
+                    </div>
                   </button>
                   
                   {/* Ligne 2: Boutons d'alerte (2 boutons centrés) */}
@@ -4190,6 +4202,51 @@ app.get('/api/improvements/pending-count', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur comptage améliorations en attente:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * 🔥 v1.1.0: GET /api/improvements/stats
+ * Récupérer les statistiques pour les badges intelligents
+ */
+app.get('/api/improvements/stats', async (c) => {
+  try {
+    const { env } = c
+    
+    // Compter pending et validated en une seule requête
+    const results = await env.DB.prepare(`
+      SELECT 
+        status,
+        COUNT(*) as count
+      FROM continuous_improvements
+      WHERE status IN ('pending', 'validated')
+      GROUP BY status
+    `).all()
+    
+    const stats = {
+      pending: 0,
+      validated: 0
+    }
+    
+    results.results.forEach(row => {
+      if (row.status === 'pending') stats.pending = row.count
+      if (row.status === 'validated') stats.validated = row.count
+    })
+    
+    return c.json({
+      success: true,
+      pending: stats.pending,
+      validated: stats.validated,
+      total: stats.pending + stats.validated
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur récupération stats améliorations:', error)
     return c.json({
       success: false,
       error: 'Erreur serveur',

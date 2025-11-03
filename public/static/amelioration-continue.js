@@ -859,6 +859,43 @@
     document.getElementById('statPending').textContent = pending;
     document.getElementById('statValidated').textContent = validated;
     document.getElementById('statTotal').textContent = total;
+    
+    // 🔥 v1.1.0: Mettre à jour les badges intelligents
+    updateSmartBadges(pending, validated);
+  }
+  
+  /**
+   * 🔥 v1.1.0: Mettre à jour les badges dynamiques sur le bouton principal
+   */
+  function updateSmartBadges(pendingCount, validatedCount) {
+    logger.info(`Mise à jour badges: ${pendingCount} en attente, ${validatedCount} validées`);
+    
+    const pendingBadge = document.getElementById('improvementPendingBadge');
+    const pendingCountSpan = document.getElementById('improvementPendingCount');
+    const validatedBadge = document.getElementById('improvementValidatedBadge');
+    const validatedCountSpan = document.getElementById('improvementValidatedCount');
+    
+    // Badge En Attente (Orange/Jaune)
+    if (pendingBadge && pendingCountSpan) {
+      if (pendingCount > 0) {
+        pendingCountSpan.textContent = pendingCount;
+        pendingBadge.classList.remove('hidden');
+        logger.info(`✅ Badge "En Attente" affiché: ${pendingCount}`);
+      } else {
+        pendingBadge.classList.add('hidden');
+      }
+    }
+    
+    // Badge Validées (Vert)
+    if (validatedBadge && validatedCountSpan) {
+      if (validatedCount > 0) {
+        validatedCountSpan.textContent = validatedCount;
+        validatedBadge.classList.remove('hidden');
+        logger.info(`✅ Badge "Validées" affiché: ${validatedCount}`);
+      } else {
+        validatedBadge.classList.add('hidden');
+      }
+    }
   }
 
   /**
@@ -891,24 +928,33 @@
    */
   async function checkPendingImprovements() {
     try {
-      const response = await fetch('/api/improvements/pending-count');
+      // 🔥 v1.1.0: Récupérer toutes les stats (pending + validated)
+      const response = await fetch('/api/improvements/stats');
       const data = await response.json();
 
       if (data.success) {
-        const count = data.count || 0;
-        const badge = document.getElementById('improvementStatusBadge');
+        const pendingCount = data.pending || 0;
+        const validatedCount = data.validated || 0;
         
-        if (badge) {
-          if (count > 0) {
-            badge.textContent = count;
-            badge.classList.remove('hidden');
-          } else {
-            badge.classList.add('hidden');
-          }
-        }
+        // 🔥 v1.1.0: Utiliser la nouvelle fonction de badges intelligents
+        updateSmartBadges(pendingCount, validatedCount);
+        
+        logger.info(`Badges mis à jour: ${pendingCount} en attente, ${validatedCount} validées`);
       }
     } catch (error) {
       logger.error('Erreur vérification améliorations en attente:', error);
+      
+      // Fallback: essayer l'ancienne route
+      try {
+        const response = await fetch('/api/improvements/pending-count');
+        const data = await response.json();
+        if (data.success) {
+          const count = data.count || 0;
+          updateSmartBadges(count, 0); // Seulement pending
+        }
+      } catch (fallbackError) {
+        logger.error('Erreur fallback:', fallbackError);
+      }
     }
   }
 
