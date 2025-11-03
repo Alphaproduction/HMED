@@ -2195,8 +2195,21 @@ app.get('/api/production/:date', async (c) => {
       id,
       hour,
       team_number,
-      quantity_produced,
-      quantity_compliant,
+      -- 🔧 v1.0.7: Nettoyer .0 et virgules lors de la lecture
+      CASE 
+        WHEN quantity_produced = '00' THEN '00'
+        WHEN quantity_produced IS NULL OR quantity_produced = '' THEN NULL
+        WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
+          CAST(CAST(REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+        ELSE quantity_produced
+      END AS quantity_produced,
+      CASE 
+        WHEN quantity_compliant = '00' THEN '00'
+        WHEN quantity_compliant IS NULL OR quantity_compliant = '' THEN NULL
+        WHEN quantity_compliant LIKE '%.%' OR quantity_compliant LIKE '%,%' THEN 
+          CAST(CAST(REPLACE(REPLACE(quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+        ELSE quantity_compliant
+      END AS quantity_compliant,
       -- quantity_rejected n'existe pas, calculé dynamiquement côté frontend
       downtime_minutes,
       downtime_justified,
@@ -2266,8 +2279,21 @@ app.get('/api/production/:id', async (c) => {
         id,
         hour,
         team_number,
-        quantity_produced,
-        quantity_compliant,
+        -- 🔧 v1.0.7: Nettoyer .0 et virgules lors de la lecture
+        CASE 
+          WHEN quantity_produced = '00' THEN '00'
+          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN NULL
+          WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE quantity_produced
+        END AS quantity_produced,
+        CASE 
+          WHEN quantity_compliant = '00' THEN '00'
+          WHEN quantity_compliant IS NULL OR quantity_compliant = '' THEN NULL
+          WHEN quantity_compliant LIKE '%.%' OR quantity_compliant LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE quantity_compliant
+        END AS quantity_compliant,
         -- quantity_rejected n'existe pas, calculé dynamiquement côté frontend
         downtime_minutes,
         downtime_justified,
