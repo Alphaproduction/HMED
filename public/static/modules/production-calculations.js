@@ -228,18 +228,10 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
   const workingHours = tableData.length;
   const totalDowntime = tableData.reduce((sum, row) => sum + (row.downtime || 0), 0);
   
-  // 🔧 v1.0.8: Convertir explicitement en nombre pour éviter concaténation STRING
-  const totalProduced = tableData.reduce((sum, row) => {
-    const val = row.quantityProduced;
-    const numVal = (val === "00" || val === '00') ? 0 : (Number(val) || 0);
-    return sum + numVal;
-  }, 0);
-  
-  const totalCompliant = tableData.reduce((sum, row) => {
-    const val = row.quantityCompliant;
-    const numVal = (val === "00" || val === '00') ? 0 : (Number(val) || 0);
-    return sum + numVal;
-  }, 0);
+  // 🔧 v1.0.8: Utiliser toNumber() pour gérer "00" correctement
+  const toNum = window.toNumber || Number;
+  const totalProduced = tableData.reduce((sum, row) => sum + toNum(row.quantityProduced), 0);
+  const totalCompliant = tableData.reduce((sum, row) => sum + toNum(row.quantityCompliant), 0);
   
   // 🐛 v1.0.8: Logs de débogage
   console.log(`📊 [calculateTRSMetrics] Heures travaillées: ${workingHours}, Downtime total: ${totalDowntime} min`);

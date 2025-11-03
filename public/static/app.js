@@ -667,19 +667,21 @@ class ProductionDashboard {
     if (!this.chart) return;
     
     // Préparer les données pour le graphique
+    // 🔧 v1.0.8: Utiliser toNumber() pour gérer "00" correctement
+    const toNum = window.toNumber || Number;
     const chartData = {
       labels: tableData.map(row => row.hour),
       datasets: [
         {
           label: 'Production',
-          data: tableData.map(row => row.quantityProduced),
+          data: tableData.map(row => toNum(row.quantityProduced)),
           borderColor: 'rgb(59, 130, 246)',
           backgroundColor: 'rgba(59, 130, 246, 0.1)',
           tension: 0.4
         },
         {
           label: 'Conforme',
-          data: tableData.map(row => row.quantityCompliant),
+          data: tableData.map(row => toNum(row.quantityCompliant)),
           borderColor: 'rgb(16, 185, 129)',
           backgroundColor: 'rgba(16, 185, 129, 0.1)',
           tension: 0.4
@@ -711,7 +713,9 @@ class ProductionDashboard {
   // 🔧 FONCTIONS UTILITAIRES POUR LES CALCULS
   
   calculateEfficiency(tableData, hourlyTarget = null) {
-    const totalProduced = tableData.reduce((sum, row) => sum + row.quantityProduced, 0);
+    // 🔧 v1.0.8: Utiliser toNumber() pour gérer "00" correctement
+    const toNum = window.toNumber || Number;
+    const totalProduced = tableData.reduce((sum, row) => sum + toNum(row.quantityProduced), 0);
     
     // 🚀 OPTIMISATION v2.7.12: Accepter hourlyTarget en paramètre pour éviter lecture DOM multiple
     const theoreticalHourlyTarget = hourlyTarget !== null ? hourlyTarget : this.getCurrentHourlyTarget();
@@ -734,9 +738,11 @@ class ProductionDashboard {
   }
   
   calculateAdvancedStats(tableData) {
+    // 🔧 v1.0.8: Utiliser toNumber() pour gérer "00" correctement
+    const toNum = window.toNumber || Number;
     const totals = tableData.reduce((acc, row) => {
-      acc.totalProduced += row.quantityProduced;
-      acc.totalCompliant += row.quantityCompliant;
+      acc.totalProduced += toNum(row.quantityProduced);
+      acc.totalCompliant += toNum(row.quantityCompliant);
       acc.totalRejected += row.rejectedQuantity;
       acc.totalDowntime += row.downtime;
       return acc;
@@ -5508,8 +5514,10 @@ class ProductionDashboard {
             teams: []
           };
         }
-        hourlyData[item.hour].produced += item.quantity_produced;
-        hourlyData[item.hour].compliant += item.quantity_compliant;
+        // 🔧 v1.0.8: Utiliser toNumber() pour gérer "00" correctement
+        const toNum = window.toNumber || Number;
+        hourlyData[item.hour].produced += toNum(item.quantity_produced);
+        hourlyData[item.hour].compliant += toNum(item.quantity_compliant);
         hourlyData[item.hour].downtime += item.downtime_minutes || 0;
         hourlyData[item.hour].teams.push(item.team);
       });
