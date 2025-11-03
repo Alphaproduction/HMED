@@ -289,6 +289,14 @@ app.get('/', (c) => {
                     <span>Historique</span>
                   </button>
                   
+                  <button id="ameliorationContinueBtn" class="group bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform relative" title="Système d&apos;amélioration continue (AIC)">
+                    <i class="fas fa-lightbulb text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>Amélioration Continue</span>
+                    <span id="improvementStatusBadge" class="hidden absolute -top-1 -right-1 px-2 py-1 text-xs rounded-full bg-yellow-400 text-gray-800 font-bold animate-pulse">
+                      <i class="fas fa-clock"></i>
+                    </span>
+                  </button>
+                  
                   {/* Ligne 2: Boutons d'alerte (2 boutons centrés) */}
                   <button id="resetBtn" class="group bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform sm:col-span-1 lg:col-start-2">
                     <i class="fas fa-eraser text-xl group-hover:scale-110 transition-transform"></i>
@@ -1298,6 +1306,200 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* 💡 Modal Amélioration Continue (AIC) */}
+        <div id="ameliorationContinueModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-5xl max-h-[90vh] flex flex-col">
+              <div class="p-6 border-b bg-gradient-to-r from-teal-500 to-cyan-500 text-white flex items-center justify-between">
+                <div>
+                  <h3 class="text-2xl font-bold flex items-center gap-3">
+                    <i class="fas fa-lightbulb"></i>
+                    Amélioration Continue (AIC)
+                  </h3>
+                  <p class="text-sm opacity-90 mt-1">Enregistrez et suivez les améliorations proposées</p>
+                </div>
+                <button id="closeAmeliorationModal" class="text-white hover:text-gray-200 p-1">
+                  <i class="fas fa-times text-2xl"></i>
+                </button>
+              </div>
+              
+              {/* Onglets */}
+              <div class="border-b bg-gray-50">
+                <div class="flex gap-2 px-6">
+                  <button id="tabNewImprovement" class="px-6 py-3 font-semibold border-b-2 border-teal-500 text-teal-600 transition-all">
+                    <i class="fas fa-plus-circle mr-2"></i>
+                    Nouvelle Amélioration
+                  </button>
+                  <button id="tabImprovementsList" class="px-6 py-3 font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition-all">
+                    <i class="fas fa-list mr-2"></i>
+                    Mes Améliorations
+                  </button>
+                </div>
+              </div>
+              
+              <div class="p-6 flex-1 overflow-y-auto">
+                {/* Tab 1: Formulaire Nouvelle Amélioration */}
+                <div id="contentNewImprovement" class="space-y-6">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        Date <span class="text-red-500">*</span>
+                      </label>
+                      <input type="date" id="improvementDate" 
+                             class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
+                             required />
+                    </div>
+                    
+                    <div>
+                      <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        Heure <span class="text-red-500">*</span>
+                      </label>
+                      <select id="improvementHour" 
+                              class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
+                              required>
+                        <option value="">-- Sélectionner --</option>
+                      </select>
+                    </div>
+                    
+                    <div>
+                      <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        Équipe <span class="text-red-500">*</span>
+                      </label>
+                      <select id="improvementTeam" 
+                              class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
+                              required>
+                        <option value="">-- Sélectionner --</option>
+                        <option value="1">Équipe 1 (05h-13h)</option>
+                        <option value="2">Équipe 2 (13h-21h)</option>
+                      </select>
+                    </div>
+                    
+                    <div>
+                      <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        Catégorie <span class="text-red-500">*</span>
+                      </label>
+                      <select id="improvementCategory" 
+                              class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
+                              required>
+                        <option value="">-- Sélectionner --</option>
+                        <option value="quality">🎯 Qualité</option>
+                        <option value="productivity">⚡ Productivité</option>
+                        <option value="safety">🛡️ Sécurité</option>
+                        <option value="cost">💰 Coût</option>
+                        <option value="environment">🌱 Environnement</option>
+                      </select>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">
+                      Description de l'amélioration <span class="text-red-500">*</span>
+                    </label>
+                    <textarea id="improvementDescription" 
+                              rows="4"
+                              class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
+                              placeholder="Décrivez en détail l'amélioration proposée..."
+                              required></textarea>
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">
+                      Impact estimé (optionnel)
+                    </label>
+                    <textarea id="improvementImpact" 
+                              rows="2"
+                              class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
+                              placeholder="Quel sera l'impact de cette amélioration ?"></textarea>
+                  </div>
+                  
+                  <div class="flex gap-4 pt-4">
+                    <button id="saveImprovementBtn" 
+                            class="flex-1 bg-teal-500 hover:bg-teal-600 text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all">
+                      <i class="fas fa-save"></i>
+                      Enregistrer l'amélioration
+                    </button>
+                    <button id="resetImprovementFormBtn" 
+                            class="bg-gray-400 hover:bg-gray-500 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2 transition-all">
+                      <i class="fas fa-eraser"></i>
+                      Réinitialiser
+                    </button>
+                  </div>
+                </div>
+                
+                {/* Tab 2: Liste des Améliorations */}
+                <div id="contentImprovementsList" class="hidden">
+                  {/* Filtres */}
+                  <div class="mb-6 p-4 bg-gray-50 rounded-lg border">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                      <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Statut</label>
+                        <select id="filterStatus" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+                          <option value="all">Tous</option>
+                          <option value="pending">⏳ En attente</option>
+                          <option value="validated">✅ Validées</option>
+                          <option value="rejected">❌ Rejetées</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Catégorie</label>
+                        <select id="filterCategory" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+                          <option value="all">Toutes</option>
+                          <option value="quality">🎯 Qualité</option>
+                          <option value="productivity">⚡ Productivité</option>
+                          <option value="safety">🛡️ Sécurité</option>
+                          <option value="cost">💰 Coût</option>
+                          <option value="environment">🌱 Environnement</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Équipe</label>
+                        <select id="filterTeam" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+                          <option value="all">Toutes</option>
+                          <option value="1">Équipe 1</option>
+                          <option value="2">Équipe 2</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Date</label>
+                        <input type="date" id="filterDate" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+                      </div>
+                    </div>
+                    <div class="mt-3 flex gap-2">
+                      <button id="applyFiltersBtn" class="bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded text-sm font-semibold">
+                        <i class="fas fa-filter mr-1"></i> Appliquer
+                      </button>
+                      <button id="resetFiltersBtn" class="bg-gray-400 hover:bg-gray-500 text-white px-4 py-2 rounded text-sm font-semibold">
+                        <i class="fas fa-redo mr-1"></i> Réinitialiser
+                      </button>
+                    </div>
+                  </div>
+                  
+                  {/* Statistiques rapides */}
+                  <div class="grid grid-cols-3 gap-4 mb-6">
+                    <div class="bg-gradient-to-br from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-200">
+                      <div class="text-2xl font-bold text-orange-600" id="statPending">0</div>
+                      <div class="text-sm text-gray-600">⏳ En attente</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-green-50 to-emerald-50 p-4 rounded-lg border border-green-200">
+                      <div class="text-2xl font-bold text-green-600" id="statValidated">0</div>
+                      <div class="text-sm text-gray-600">✅ Validées</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-blue-50 to-cyan-50 p-4 rounded-lg border border-blue-200">
+                      <div class="text-2xl font-bold text-blue-600" id="statTotal">0</div>
+                      <div class="text-sm text-gray-600">📊 Total</div>
+                    </div>
+                  </div>
+                  
+                  {/* Liste des améliorations */}
+                  <div id="improvementsList" class="space-y-4">
+                    {/* Sera rempli dynamiquement via JavaScript */}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* 📅 Modal Historique des Jours avec Données */}
         <div id="historyDaysModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
           <div class="flex items-center justify-center min-h-screen p-4">
@@ -1403,6 +1605,8 @@ app.get('/', (c) => {
         <script src={`/static/hourly-reminder-settings.js?${cacheBuster}`}></script>
         {/* 🆕 v2.6.2: CUSTOM DOWNTIME CAUSES - Causes d'arrêt personnalisées */}
         <script src={`/static/custom-downtime-causes.js?${cacheBuster}`}></script>
+        {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
+        <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
@@ -3619,6 +3823,266 @@ app.get('/api/data/preservation/stats', async (c) => {
     return c.json({
       success: false,
       error: 'Stats Error',
+      message: error.message
+    }, 500)
+  }
+})
+
+// ============================================
+// 💡 AMÉLIORATION CONTINUE (AIC) - API Routes
+// ============================================
+
+/**
+ * POST /api/improvements
+ * Créer une nouvelle amélioration
+ */
+app.post('/api/improvements', async (c) => {
+  try {
+    const { env } = c
+    const body = await c.req.json()
+    
+    const { date, hour, team, category, description, impact, status = 'pending' } = body
+    
+    // Validation
+    if (!date || hour === undefined || !team || !category || !description) {
+      return c.json({
+        success: false,
+        error: 'Champs obligatoires manquants'
+      }, 400)
+    }
+    
+    // Insertion
+    const result = await env.DB.prepare(`
+      INSERT INTO continuous_improvements (date, hour, team, category, description, impact, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).bind(date, hour, team, category, description, impact, status).run()
+    
+    return c.json({
+      success: true,
+      improvement_id: result.meta.last_row_id,
+      message: 'Amélioration enregistrée avec succès'
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur création amélioration:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * GET /api/improvements
+ * Récupérer toutes les améliorations
+ */
+app.get('/api/improvements', async (c) => {
+  try {
+    const { env } = c
+    
+    const result = await env.DB.prepare(`
+      SELECT * FROM continuous_improvements
+      ORDER BY date DESC, hour DESC
+    `).all()
+    
+    return c.json({
+      success: true,
+      improvements: result.results || []
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur récupération améliorations:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * GET /api/improvements/pending-count
+ * Compter les améliorations en attente
+ */
+app.get('/api/improvements/pending-count', async (c) => {
+  try {
+    const { env } = c
+    
+    const result = await env.DB.prepare(`
+      SELECT COUNT(*) as count FROM continuous_improvements
+      WHERE status = 'pending'
+    `).first()
+    
+    return c.json({
+      success: true,
+      count: result?.count || 0
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur comptage améliorations en attente:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * GET /api/improvements/:id
+ * Récupérer une amélioration spécifique
+ */
+app.get('/api/improvements/:id', async (c) => {
+  try {
+    const { env } = c
+    const id = c.req.param('id')
+    
+    const result = await env.DB.prepare(`
+      SELECT * FROM continuous_improvements WHERE id = ?
+    `).bind(id).first()
+    
+    if (!result) {
+      return c.json({
+        success: false,
+        error: 'Amélioration non trouvée'
+      }, 404)
+    }
+    
+    return c.json({
+      success: true,
+      improvement: result
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur récupération amélioration:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * PUT /api/improvements/:id/validate
+ * Valider ou rejeter une amélioration (manager seulement)
+ */
+app.put('/api/improvements/:id/validate', async (c) => {
+  try {
+    const { env } = c
+    const id = c.req.param('id')
+    const body = await c.req.json()
+    
+    const { status, validated_by } = body
+    
+    if (!['validated', 'rejected'].includes(status)) {
+      return c.json({
+        success: false,
+        error: 'Statut invalide (validated ou rejected)'
+      }, 400)
+    }
+    
+    if (!validated_by) {
+      return c.json({
+        success: false,
+        error: 'validated_by requis'
+      }, 400)
+    }
+    
+    const result = await env.DB.prepare(`
+      UPDATE continuous_improvements
+      SET status = ?, validated_by = ?, validated_at = datetime('now'), updated_at = datetime('now')
+      WHERE id = ?
+    `).bind(status, validated_by, id).run()
+    
+    if (result.meta.changes === 0) {
+      return c.json({
+        success: false,
+        error: 'Amélioration non trouvée'
+      }, 404)
+    }
+    
+    return c.json({
+      success: true,
+      message: `Amélioration ${status === 'validated' ? 'validée' : 'rejetée'} avec succès`
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur validation amélioration:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * DELETE /api/improvements/:id
+ * Supprimer une amélioration
+ */
+app.delete('/api/improvements/:id', async (c) => {
+  try {
+    const { env } = c
+    const id = c.req.param('id')
+    
+    const result = await env.DB.prepare(`
+      DELETE FROM continuous_improvements WHERE id = ?
+    `).bind(id).run()
+    
+    if (result.meta.changes === 0) {
+      return c.json({
+        success: false,
+        error: 'Amélioration non trouvée'
+      }, 404)
+    }
+    
+    return c.json({
+      success: true,
+      message: 'Amélioration supprimée avec succès'
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur suppression amélioration:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
+      message: error.message
+    }, 500)
+  }
+})
+
+/**
+ * GET /api/improvements/stats/:date
+ * Statistiques des améliorations pour une date
+ */
+app.get('/api/improvements/stats/:date', async (c) => {
+  try {
+    const { env } = c
+    const date = c.req.param('date')
+    
+    const result = await env.DB.prepare(`
+      SELECT 
+        category,
+        COUNT(*) as count,
+        SUM(CASE WHEN status = 'validated' THEN 1 ELSE 0 END) as validated_count,
+        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count
+      FROM continuous_improvements
+      WHERE date = ?
+      GROUP BY category
+    `).bind(date).all()
+    
+    return c.json({
+      success: true,
+      stats: result.results || []
+    })
+    
+  } catch (error) {
+    console.error('❌ [API] Erreur stats amélioration:', error)
+    return c.json({
+      success: false,
+      error: 'Erreur serveur',
       message: error.message
     }, 500)
   }

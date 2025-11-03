@@ -42,6 +42,44 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ **IA Expert** avec solutions contextuelles
 - ✅ **Protocoles BPF/GMP** intégrés
 - ✅ **Traçabilité complète** production
+- ✅ **💡 Amélioration Continue (AIC)** - Nouveau système v1.0.0
+
+---
+
+## 💡 Amélioration Continue (AIC) - v1.0.0
+
+**Nouveau système complet de gestion des améliorations continues !**
+
+### Fonctionnalités principales
+- ✅ **Enregistrement d'améliorations** avec formulaire complet (date, heure, équipe, catégorie, description, impact)
+- ✅ **5 catégories d'amélioration** : Qualité 🎯, Productivité ⚡, Sécurité 🛡️, Coût 💰, Environnement 🌱
+- ✅ **Suivi des statuts** : En attente ⏳, Validée ✅, Rejetée ❌
+- ✅ **Badge de notification** sur le bouton principal (nombre d'améliorations en attente)
+- ✅ **Système de filtres avancé** par statut, catégorie, équipe et date
+- ✅ **Statistiques en temps réel** : Compteurs d'améliorations par statut
+- ✅ **Interface moderne** avec modal plein écran et 2 onglets (Nouvelle amélioration / Consultation)
+- ✅ **Validation manager** avec traçabilité complète (qui a validé et quand)
+- ✅ **API REST complète** (7 endpoints pour CRUD + statistiques)
+
+### Comment utiliser
+1. Cliquer sur le bouton **"Amélioration Continue"** dans les Actions Principales
+2. Remplir le formulaire avec tous les détails de l'amélioration proposée
+3. L'amélioration est enregistrée avec le statut "En attente"
+4. Le manager peut consulter et valider/rejeter les améliorations
+5. Le badge sur le bouton indique le nombre d'améliorations en attente
+
+### Documentation complète
+Voir `AMELIORATION_CONTINUE.md` pour :
+- Architecture technique détaillée
+- Routes API et exemples de requêtes
+- Structure de base de données
+- Guide d'utilisation complet
+- Évolutions futures possibles
+
+### Base de données
+- **Table** : `continuous_improvements` (migration 0010)
+- **Champs** : id, date, hour, team, category, description, impact, status, validated_by, validated_at
+- **Index** : Performance optimisée sur date, status, team
 
 ---
 
