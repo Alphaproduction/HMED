@@ -6405,7 +6405,8 @@ class ProductionDashboard {
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
       
       // 🚨 PRIORITÉ 3: Alertes et notifications - IMMÉDIAT
-      await this.updatePriorityAlerts();
+      // 🔧 v1.0.23: COMMENTÉ - Les alertes sont déjà mises à jour par loadProductionData()
+      // await this.updatePriorityAlerts();
       this.updateCriticalAlerts(); // 🆕 ALERTES CRITIQUES
       
       // 📋 PRIORITÉ 4: Top arrêts - LECTURE DIRECTE TABLEAU ACTIF
