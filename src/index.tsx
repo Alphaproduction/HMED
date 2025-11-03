@@ -2209,8 +2209,8 @@ app.post('/api/production/sync/push', async (c) => {
               updated_at = ?
           WHERE id = ?
         `).bind(
-          data.produced ?? data.quantity_produced ?? 0,
-          data.compliant ?? data.quantity_compliant ?? 0,
+          data.produced ?? data.quantity_produced ?? null,
+          data.compliant ?? data.quantity_compliant ?? null,
           data.comment ?? data.operator_comment ?? '',
           data.fabrication_order ?? '',
           data.batch_number ?? '',
