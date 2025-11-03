@@ -2059,11 +2059,11 @@ app.post('/api/production/ensure', async (c) => {
     `).bind(date, hour, team_number).first()
     
     if (!existing) {
-      // Créer l'entrée vierge avec valeurs à zéro
+      // 🔧 v1.1.9: Créer l'entrée vierge avec valeurs NULL (pas 0)
       await DB.prepare(`
         INSERT INTO production_data 
         (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
-        VALUES (?, ?, ?, 0, 0, '', '', '')
+        VALUES (?, ?, ?, NULL, NULL, '', '', '')
       `).bind(date, hour, team_number).run()
     }
     
