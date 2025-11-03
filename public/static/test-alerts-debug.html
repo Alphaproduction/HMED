@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔍 Debug Alertes v1.0.16</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Courier New', monospace; background: #1a1a1a; color: #fff; }
+        .log { padding: 0.5rem; margin: 0.25rem 0; border-radius: 0.25rem; }
+        .log-info { background: #1e40af; }
+        .log-success { background: #16a34a; }
+        .log-error { background: #dc2626; }
+        .log-warning { background: #ea580c; }
+        pre { background: #0a0a0a; padding: 1rem; border-radius: 0.5rem; overflow: auto; }
+    </style>
+</head>
+<body class="p-8">
+    <h1 class="text-3xl font-bold mb-6">🔍 Debug Alertes Prioritaires v1.0.16</h1>
+    
+    <div id="logs" class="space-y-2 mb-6"></div>
+    
+    <button onclick="runTest()" class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg font-bold mb-4">
+        🚀 Lancer le Test
+    </button>
+    
+    <div id="result" class="mt-6"></div>
+    
+    <script>
+        const logsDiv = document.getElementById('logs');
+        const resultDiv = document.getElementById('result');
+        
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = `log log-${type}`;
+            div.textContent = message;
+            logsDiv.appendChild(div);
+            console.log(message);
+        }
+        
+        async function runTest() {
+            logsDiv.innerHTML = '';
+            resultDiv.innerHTML = '';
+            
+            log('🚀 Démarrage du test v1.0.16', 'info');
+            
+            try {
+                // 1. Charger les données de production
+                const today = new Date().toISOString().split('T')[0];
+                const url = `/api/production/${today}`;
+                
+                log(`📡 Chargement: ${url}`, 'info');
+                
+                const response = await fetch(url);
+                if (!response.ok) {
+                    log(`❌ Erreur HTTP ${response.status}`, 'error');
+                    return;
+                }
+                
+                const result = await response.json();
+                log(`✅ Réponse reçue: ${JSON.stringify(result).substring(0, 100)}...`, 'success');
+                
+                if (!result.success || !result.data) {
+                    log(`❌ Format de réponse incorrect`, 'error');
+                    return;
+                }
+                
+                const data = result.data;
+                log(`📊 ${data.length} lignes de données`, 'info');
+                
+                // 2. Afficher un exemple de ligne
+                if (data.length > 0) {
+                    log(`📋 Exemple ligne 0:`, 'info');
+                    const pre = document.createElement('pre');
+                    pre.textContent = JSON.stringify(data[0], null, 2);
+                    logsDiv.appendChild(pre);
+                }
+                
+                // 3. Filtrer les lignes avec downtime >= 5 pour Équipe 1
+                log(`🔍 Filtrage: team_number=1 ET downtime_minutes>=5`, 'info');
+                
+                const alerts = data.filter(row => {
+                    const hasTeam = row.team_number === 1;
+                    const hasDowntime = row.downtime_minutes !== undefined && row.downtime_minutes !== null;
+                    const downtimeValue = hasDowntime ? row.downtime_minutes : 0;
+                    const meetsThreshold = downtimeValue >= 5;
+                    
+                    log(`   ${row.hour}: team=${row.team_number}, downtime=${downtimeValue}, passe=${hasTeam && meetsThreshold}`, 'info');
+                    
+                    return hasTeam && meetsThreshold;
+                });
+                
+                log(`📊 RÉSULTAT: ${alerts.length} alertes trouvées`, alerts.length > 0 ? 'success' : 'warning');
+                
+                // 4. Afficher les alertes
+                if (alerts.length > 0) {
+                    const table = document.createElement('div');
+                    table.className = 'bg-gray-800 p-4 rounded-lg mt-4';
+                    table.innerHTML = `
+                        <h2 class="text-xl font-bold mb-4">📋 ${alerts.length} Alertes Détectées</h2>
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="border-b border-gray-600">
+                                    <th class="p-2">Heure</th>
+                                    <th class="p-2">Équipe</th>
+                                    <th class="p-2">Produit</th>
+                                    <th class="p-2">Downtime (min)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${alerts.map(a => `
+                                    <tr class="border-b border-gray-700">
+                                        <td class="p-2">${a.hour}</td>
+                                        <td class="p-2">${a.team_number}</td>
+                                        <td class="p-2 ${a.quantity_produced === '00' ? 'bg-red-600 font-bold' : ''}">${a.quantity_produced}</td>
+                                        <td class="p-2">${a.downtime_minutes.toFixed(1)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    `;
+                    resultDiv.appendChild(table);
+                } else {
+                    log(`⚠️ PROBLÈME: Aucune alerte détectée alors que DB en contient 8`, 'error');
+                    log(`Vérifier:`, 'error');
+                    log(`  - Les données ont-elles une colonne 'downtime_minutes' ?`, 'error');
+                    log(`  - Les données ont-elles une colonne 'team_number' ?`, 'error');
+                    log(`  - Les valeurs sont-elles correctes ?`, 'error');
+                }
+                
+                // 5. Vérifier spécifiquement la ligne "00"
+                const doubleZeroLine = data.find(row => row.quantity_produced === '00');
+                if (doubleZeroLine) {
+                    log(`✅ Ligne "00" trouvée:`, 'success');
+                    const pre = document.createElement('pre');
+                    pre.textContent = JSON.stringify(doubleZeroLine, null, 2);
+                    logsDiv.appendChild(pre);
+                } else {
+                    log(`⚠️ Aucune ligne avec quantity_produced="00" trouvée`, 'warning');
+                }
+                
+            } catch (error) {
+                log(`❌ Erreur: ${error.message}`, 'error');
+                console.error(error);
+            }
+        }
+        
+        // Auto-lancement au chargement
+        window.addEventListener('load', () => {
+            setTimeout(runTest, 500);
+        });
+    </script>
+</body>
+</html>

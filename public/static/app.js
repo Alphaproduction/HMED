@@ -8425,6 +8425,7 @@ class ProductionDashboard {
     
     if (productionData && productionData.length > 0) {
       console.log(`✅ [updatePriorityAlerts] Utilisation des données passées: ${productionData.length} lignes`);
+      console.log(`📋 [updatePriorityAlerts] Exemple première ligne:`, JSON.stringify(productionData[0], null, 2));
       dataToProcess = productionData;
     } else {
       console.log(`⚠️ [updatePriorityAlerts] Lecture depuis le DOM (fallback)`);
@@ -8484,6 +8485,8 @@ class ProductionDashboard {
       
       // 🔧 v1.0.15: Utiliser downtime des DONNÉES si disponible (plus fiable)
       let downtime = 0;
+      console.log(`🔍 [Alerte] ${hour} Équipe ${team}: row.downtime_minutes = ${row.downtime_minutes} (type: ${typeof row.downtime_minutes})`);
+      
       if (row.downtime_minutes !== undefined && row.downtime_minutes !== null) {
         // Utiliser le downtime déjà calculé par le backend (source de vérité)
         downtime = row.downtime_minutes;
@@ -8561,6 +8564,8 @@ class ProductionDashboard {
     });
     
     // Alertes globales
+    console.log(`📊 [updatePriorityAlerts] FINAL: activeDowntimes=${activeDowntimes}, alerts.length=${alerts.length}`);
+    
     if (activeDowntimes === 0) {
       alerts.push({
         type: 'success',
