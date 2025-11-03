@@ -123,17 +123,39 @@ app.get('/', (c) => {
         <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
         <link href="/static/style.css" rel="stylesheet" />
         
-        {/* 🔥 v1.0.29: Script d'invalidation de cache (exécuté UNE FOIS) */}
-        {`
-          <script>
-            if (!localStorage.getItem('cache-cleared-v1029')) {
-              localStorage.setItem('cache-cleared-v1029', 'true');
-              const script = document.createElement('script');
-              script.src = '/static/clear-cache.js';
-              document.head.appendChild(script);
+        {/* 🔥 v1.0.29: Script d'invalidation de cache INLINE (AVANT tout autre script) */}
+        <script dangerouslySetInnerHTML={{__html: `
+          (async function forceV1029() {
+            console.log('🔥 [v1.0.29] INVALIDATION CACHE INLINE');
+            
+            // Supprimer Service Workers
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              for (const reg of regs) {
+                await reg.unregister();
+                console.log('✅ Service Worker désinstallé');
+              }
             }
-          </script>
-        `}
+            
+            // Supprimer caches
+            if ('caches' in window) {
+              const names = await caches.keys();
+              for (const name of names) {
+                await caches.delete(name);
+                console.log('✅ Cache supprimé: ' + name);
+              }
+            }
+            
+            // Si flag pas présent, recharger UNE FOIS
+            if (!sessionStorage.getItem('v1029-reloaded')) {
+              sessionStorage.setItem('v1029-reloaded', 'true');
+              console.log('🔄 Rechargement forcé v1.0.29...');
+              setTimeout(() => window.location.reload(true), 500);
+            } else {
+              console.log('✅ [v1.0.29] Cache nettoyé, chargement normal');
+            }
+          })();
+        `}} />
       </head>
       <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
         {/* VIDÉO D'INTRODUCTION - Réactivée v1.4.24 */}

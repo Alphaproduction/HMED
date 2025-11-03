@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Simple v1.0.29</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 30px;
+            background: #1a1a2e;
+            color: #eee;
+        }
+        .box {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 15px;
+            margin: 20px 0;
+            border: 3px solid #0f3460;
+        }
+        h1 { color: #e94560; font-size: 2.5em; margin-bottom: 10px; }
+        h2 { color: #00d4ff; }
+        .status {
+            padding: 20px;
+            border-radius: 10px;
+            font-size: 1.3em;
+            font-weight: bold;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .success { background: #10b981; color: white; }
+        .error { background: #ef4444; color: white; }
+        .info { background: #3b82f6; color: white; }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 20px 40px;
+            font-size: 1.2em;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            font-weight: bold;
+        }
+        button:hover { transform: scale(1.05); }
+        .code {
+            background: #0d1117;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            overflow-x: auto;
+            color: #58a6ff;
+            border: 1px solid #30363d;
+        }
+        #result { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>🔥 Test v1.0.29</h1>
+    
+    <div class="box">
+        <h2>📍 Étape 1 : Nettoyer le Cache</h2>
+        <p style="font-size: 1.1em;">Cliquez sur ce bouton AVANT de tester le dashboard :</p>
+        <button onclick="clearCache()">🧹 NETTOYER LE CACHE</button>
+        <div id="clear-status"></div>
+    </div>
+    
+    <div class="box">
+        <h2>📍 Étape 2 : Retour Dashboard</h2>
+        <p style="font-size: 1.1em;">Après avoir nettoyé le cache, retournez sur le dashboard :</p>
+        <button onclick="window.location.href='/'">🏠 RETOUR DASHBOARD</button>
+    </div>
+    
+    <div class="box">
+        <h2>📍 Étape 3 : Vérification</h2>
+        <p style="font-size: 1.1em;">Sur le dashboard, ouvrez la Console (F12) et générez le Rapport AIC.</p>
+        <p style="font-size: 1.1em;">Vous DEVEZ voir :</p>
+        <div class="code">
+✅ [v1.0.29 AIC] "00" AJOUTÉ au rapport: 06h-07h Équipe 1 - 60 min
+        </div>
+    </div>
+    
+    <div id="result"></div>
+    
+    <script>
+        async function clearCache() {
+            const statusDiv = document.getElementById('clear-status');
+            statusDiv.innerHTML = '<div class="status info">⏳ Nettoyage en cours...</div>';
+            
+            try {
+                // Supprimer Service Workers
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    for (const reg of regs) {
+                        await reg.unregister();
+                    }
+                }
+                
+                // Supprimer caches
+                if ('caches' in window) {
+                    const names = await caches.keys();
+                    for (const name of names) {
+                        await caches.delete(name);
+                    }
+                }
+                
+                // Supprimer sessionStorage et localStorage liés au cache
+                sessionStorage.removeItem('v1029-reloaded');
+                localStorage.removeItem('cache-cleared-v1029');
+                
+                statusDiv.innerHTML = `
+                    <div class="status success">
+                        ✅ CACHE NETTOYÉ !<br>
+                        <small style="font-size: 0.8em; font-weight: normal;">
+                        Vous pouvez maintenant retourner au dashboard
+                        </small>
+                    </div>
+                `;
+                
+                console.log('✅ [v1.0.29] Cache nettoyé avec succès');
+                
+            } catch (err) {
+                statusDiv.innerHTML = `
+                    <div class="status error">
+                        ❌ Erreur: ${err.message}<br>
+                        <small style="font-size: 0.8em; font-weight: normal;">
+                        Essayez de fermer tous les onglets et réessayer
+                        </small>
+                    </div>
+                `;
+            }
+        }
+        
+        // Info au chargement
+        window.addEventListener('load', () => {
+            console.log('🔥 [v1.0.29 TEST] Page de nettoyage chargée');
+            console.log('📋 Instructions:');
+            console.log('1. Cliquez sur "NETTOYER LE CACHE"');
+            console.log('2. Attendez la confirmation ✅');
+            console.log('3. Cliquez sur "RETOUR DASHBOARD"');
+            console.log('4. Ouvrez F12 et générez le Rapport AIC');
+            console.log('5. Vérifiez les logs [v1.0.29 AIC]');
+        });
+    </script>
+</body>
+</html>
