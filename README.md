@@ -87,7 +87,8 @@ Voir `AMELIORATION_CONTINUE.md` pour :
 
 ### Production
 **Cloudflare Pages :** https://ch09.pages.dev  
-**🆕 Déploiement v4.0.84 :** https://[À DÉPLOYER] ⚡ **VERSION 4.0.84 - NOUVEAU: Système de gestion configurable des heures de pause ✅**  
+**🆕 Déploiement v1.0.0 AIC :** https://ad4e1376.ch09.pages.dev ⚡ **VERSION 1.0.0 - NOUVEAU: Système d'Amélioration Continue (AIC) complet avec badge de notification ✅**  
+**Déploiement v4.0.84 :** https://[À DÉPLOYER] ⚡ **VERSION 4.0.84 - NOUVEAU: Système de gestion configurable des heures de pause ✅**  
 **Déploiement v4.0.74 FINAL :** https://fb348533.ch09.pages.dev ⚡ **VERSION 4.0.74 FINAL - VALIDÉ: Refresh historique manuel sur "Actualiser Données" (3 boutons couverts) ✅**  
 **Déploiement v4.0.74.2 (debug) :** https://8e159801.ch09.pages.dev ⚡ **VERSION 4.0.74.2 - FIX: Refresh historique dans production-chart.js ✅**  
 **Déploiement v4.0.74.1 (debug) :** https://40e10f4f.ch09.pages.dev ⚡ **VERSION 4.0.74.1 - DEBUG: Logs diagnostic dateNavigation ✅**  
