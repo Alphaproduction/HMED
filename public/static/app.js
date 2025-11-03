@@ -6896,6 +6896,11 @@ class ProductionDashboard {
       const hasComment = comment && comment.trim().length > 0;
       const isNonSaisie = (producedRaw === '0' && !hasComment && downtime >= 60); // Période non renseignée
       
+      // 🔥 v1.0.29.3: DEBUG - Log de la valeur downtime pour le "00"
+      if (isDoubleZero) {
+        console.log(`🔍 [v1.0.29.3 DEBUG] "00" détecté - downtime=${downtime}, isBreakTime=${isBreakTime}, isNonSaisie=${isNonSaisie}, hasComment=${hasComment}`);
+      }
+      
       if (downtime > 5 && !isBreakTime && !isNonSaisie) {
         // 🔥 UTILISER LES JUSTIFICATIONS DE LA DB (source de vérité)
         const downtimeKey = `${hour}_${team}`;
@@ -6916,6 +6921,9 @@ class ProductionDashboard {
       } else if (isNonSaisie) {
         // 🚫 v1.0.29: Log pour périodes non saisies ignorées
         console.log(`🚫 [v1.0.29 AIC] Période NON SAISIE ignorée: ${hour} Équipe ${team} (qty="${producedRaw}", downtime=${downtime}min)`);
+      } else if (isDoubleZero) {
+        // 🔥 v1.0.29.3: Log si "00" filtré pour une autre raison
+        console.log(`❌ [v1.0.29.3 DEBUG] "00" FILTRÉ: ${hour} Équipe ${team} - Raison: downtime=${downtime} (doit >5), isBreakTime=${isBreakTime}, isNonSaisie=${isNonSaisie}`);
       }
       
       // Collecter les problèmes qualité
