@@ -2922,8 +2922,10 @@ class ProductionDashboard {
         </span>
       </td>
       <td>
-        <input type="number" 
-               value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : ''}" 
+        <input type="text" 
+               inputmode="numeric"
+               pattern="[0-9]*"
+               value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? (window.displayValue ? window.displayValue(data.quantity_produced) : data.quantity_produced) : ''}" 
                min="0" 
                class="production-input"
                data-field="quantity_produced"
@@ -2935,8 +2937,10 @@ class ProductionDashboard {
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
-        <input type="number" 
-               value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
+        <input type="text" 
+               inputmode="numeric"
+               pattern="[0-9]*"
+               value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? (window.displayValue ? window.displayValue(data.quantity_compliant) : data.quantity_compliant) : ''}" 
                data-previous-value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
                min="0" 
                class="compliant-input"
@@ -3053,8 +3057,10 @@ class ProductionDashboard {
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
-        <input type="number" 
-               value="${quantityProduced !== null ? quantityProduced : ''}" 
+        <input type="text" 
+               inputmode="numeric"
+               pattern="[0-9]*"
+               value="${quantityProduced !== null ? (window.displayValue ? window.displayValue(quantityProduced) : quantityProduced) : ''}" 
                min="0" 
                class="production-input"
                data-field="quantity_produced"
@@ -3066,8 +3072,10 @@ class ProductionDashboard {
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
-        <input type="number" 
-               value="${quantityCompliant !== null ? quantityCompliant : ''}" 
+        <input type="text" 
+               inputmode="numeric"
+               pattern="[0-9]*"
+               value="${quantityCompliant !== null ? (window.displayValue ? window.displayValue(quantityCompliant) : quantityCompliant) : ''}" 
                min="0" 
                class="compliant-input"
                data-field="quantity_compliant"
@@ -6155,12 +6163,14 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
-    const produced = parseInt(producedInput?.value) || 0;
-    const compliant = parseInt(compliantInput?.value) || 0;
+    // 🔧 v1.0.5: Préserver "00" comme STRING pour calculer le downtime correctement
+    const produced = window.safeParseValue ? window.safeParseValue(producedInput?.value) : producedInput?.value || 0;
+    const compliant = window.safeParseValue ? window.safeParseValue(compliantInput?.value) : compliantInput?.value || 0;
     const comment = commentInput?.value || '';
     
-    // Validation
-    if (compliant > produced) {
+    // Validation (convertir en nombre pour comparaison)
+    const toNum = window.toNumber || ((v) => Number(v) || 0);
+    if (toNum(compliant) > toNum(produced)) {
       this.validateCompliantQuantity(row);
       return;
     }
@@ -6196,6 +6206,11 @@ class ProductionDashboard {
         logger.debug(`🔧 [v4.0.83] Heure ajustée (${hour}, ${adjustmentReason}): objectif ${baseHourlyTarget} → ${hourlyTarget}`);
       }
       
+      // 🔧 v1.0.5: CALCULER le downtime côté frontend (gère pauses déclarées + "00")
+      // ✅ produced est préservé comme STRING ("00" reste "00")
+      const downtime_minutes = this.calculateDowntime(produced, hour, compliant);
+      logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (produced="${produced}")`);
+      
       // 🚀 v3.3.12: Vérifier si arrêt est justifié
       const downtimeKey = `${hour}_${team}`;
       const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
@@ -6212,6 +6227,7 @@ class ProductionDashboard {
             fabrication_order: this.currentFabricationOrder || '',
             batch_number: this.currentBatchNumber || '',
             hourlyTarget: hourlyTarget,
+            downtime_minutes: downtime_minutes,  // 🔧 v1.0.5: Envoyer le downtime calculé
             downtime_justified: isJustified  // ✅ v3.3.12: Sauvegarder le statut de justification
           }
         });

@@ -241,15 +241,28 @@
   }
 
   /**
-   * 9️⃣ FONCTION: Afficher la valeur (déjà STRING, juste retourner)
+   * 9️⃣ FONCTION: Afficher la valeur (nettoyer les .0 sauf "00")
    */
   function displayValue(dbValue) {
     if (dbValue === null || dbValue === undefined || dbValue === '') {
       return '';
     }
     
-    // Déjà une STRING, retourner tel quel
-    return dbValue.toString();
+    const str = dbValue.toString();
+    
+    // Préserver "00" tel quel
+    if (str === '00') return '00';
+    
+    // Nettoyer les .0 : "500.0" → "500"
+    if (str.includes('.')) {
+      const num = parseFloat(str);
+      if (!isNaN(num) && Number.isFinite(num)) {
+        // Utiliser Math.floor pour enlever les décimales
+        return String(Math.floor(num));
+      }
+    }
+    
+    return str;
   }
 
   /**

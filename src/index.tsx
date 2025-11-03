@@ -2197,12 +2197,13 @@ app.get('/api/production/:date', async (c) => {
       team_number,
       quantity_produced,
       quantity_compliant,
-      quantity_rejected,
+      -- quantity_rejected n'existe pas, calculé dynamiquement côté frontend
       downtime_minutes,
       downtime_justified,
       operator_comment,
       fabrication_order,
       batch_number,
+      hourly_objective,
       created_at,
       updated_at
     FROM production_data 
@@ -2240,12 +2241,14 @@ app.get('/api/production/:date', async (c) => {
 
 // Schéma de validation pour les routes de production
 const productionUpdateSchema = z.object({
-  quantity_produced: z.number().min(0).optional(),
-  quantity_compliant: z.number().min(0).optional(),
+  // 🔧 v1.0.5: quantity_produced peut être STRING ("00") ou NUMBER
+  quantity_produced: z.union([z.number().min(0), z.string()]).optional(),
+  quantity_compliant: z.union([z.number().min(0), z.string()]).optional(),
   operator_comment: z.string().optional(),
   fabrication_order: z.string().optional(),
   batch_number: z.string().optional(),
   hourlyTarget: z.number().min(0).optional(),
+  downtime_minutes: z.number().min(0).optional(),  // 🔧 v1.0.5: Recevoir downtime calculé par frontend
   downtime_justified: z.number().min(0).max(1).optional()  // 0 = non justifié, 1 = justifié
 })
 
@@ -2265,7 +2268,7 @@ app.get('/api/production/:id', async (c) => {
         team_number,
         quantity_produced,
         quantity_compliant,
-        quantity_rejected,
+        -- quantity_rejected n'existe pas, calculé dynamiquement côté frontend
         downtime_minutes,
         downtime_justified,
         operator_comment,
@@ -2313,15 +2316,54 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
       fabrication_order,
       batch_number,
       hourlyTarget,
+      downtime_minutes,  // 🔧 v1.0.5: Recevoir le downtime calculé par le frontend
       downtime_justified
     } = validatedData
   
-  // Calculer le temps d'arrêt basé sur l'objectif horaire dynamique
-  const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
-  const theoreticalRate = safeHourlyTarget / 60 // produits par minute
-  const expectedProduction = safeHourlyTarget // production attendue par heure
-  const actualProduction = quantity_produced || 0
-  const downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+  // 🔧 v1.0.5: UTILISER le downtime envoyé par le frontend au lieu de le recalculer
+  // Le frontend utilise calculateDowntime() qui gère:
+  // - Les pauses déclarées par l'opérateur (getPauseMinutesForHour)
+  // - La différence entre "00" (aucune production) et 0
+  // - Les périodes partielles du vendredi
+  // Si le frontend n'envoie pas de downtime_minutes, fallback vers ancien calcul
+  let downtime;
+  if (downtime_minutes !== undefined && downtime_minutes !== null) {
+    downtime = downtime_minutes;
+    console.log(`✅ [v1.0.5] Utilisation downtime frontend: ${downtime.toFixed(2)} min`);
+  } else {
+    // Fallback: calculer côté backend (ancien comportement, moins précis)
+    const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
+    const theoreticalRate = safeHourlyTarget / 60
+    const expectedProduction = safeHourlyTarget
+    const actualProduction = quantity_produced || 0
+    downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+    console.log(`⚠️ [v1.0.5] Calcul downtime backend (fallback): ${downtime.toFixed(2)} min`);
+  }
+  
+  // 🔧 v1.0.5: NORMALISER les valeurs avant sauvegarde
+  // Convertir "500.0" → "500", préserver "00" → "00"
+  const normalizeValue = (val: any, fieldName: string = 'unknown'): string | null => {
+    const original = val;
+    if (val === null || val === undefined || val === '') {
+      console.log(`🔧 [normalizeValue] ${fieldName}: ${JSON.stringify(original)} → null (empty)`);
+      return null;
+    }
+    const str = String(val);
+    // Préserver "00" tel quel
+    if (str === '00') {
+      console.log(`✅ [normalizeValue] ${fieldName}: "${original}" → "00" (preserved)`);
+      return '00';
+    }
+    // Convertir en nombre puis retour en string sans décimale
+    const num = Number(str);
+    if (isNaN(num)) {
+      console.log(`⚠️ [normalizeValue] ${fieldName}: "${original}" → null (NaN)`);
+      return null;
+    }
+    const result = String(Math.floor(num));
+    console.log(`🔧 [normalizeValue] ${fieldName}: "${original}" → "${result}" (cleaned)`);
+    return result;
+  };
   
   // Construire la requête SQL dynamiquement selon les champs fournis
   const updates = [];
@@ -2329,12 +2371,12 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
   
   if (quantity_produced !== undefined) {
     updates.push('quantity_produced = ?');
-    bindings.push(quantity_produced);
+    bindings.push(normalizeValue(quantity_produced, 'quantity_produced'));
   }
   
   if (quantity_compliant !== undefined) {
     updates.push('quantity_compliant = ?');
-    bindings.push(quantity_compliant);
+    bindings.push(normalizeValue(quantity_compliant, 'quantity_compliant'));
   }
   
   if (downtime !== undefined) {
