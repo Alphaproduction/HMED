@@ -329,17 +329,17 @@ app.get('/', (c) => {
                     
                     {/* 🔥 v1.1.0: Badges dynamiques intelligents */}
                     <div class="absolute -top-2 -right-2 flex flex-col gap-1">
-                      {/* Badge En Attente (Orange/Jaune) */}
-                      <span id="improvementPendingBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-orange-400 to-yellow-400 text-gray-900 font-bold shadow-lg border-2 border-white animate-pulse">
+                      {/* Badge En Attente (Orange/Jaune) - v1.1.2: Cliquable */}
+                      <button id="improvementPendingBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-orange-400 to-yellow-400 text-gray-900 font-bold shadow-lg border-2 border-white animate-pulse hover:scale-110 transform transition-all cursor-pointer" title="Cliquez pour voir l&apos;historique">
                         <i class="fas fa-clock mr-1"></i>
                         <span id="improvementPendingCount">0</span>
-                      </span>
+                      </button>
                       
-                      {/* Badge Validées (Vert) */}
-                      <span id="improvementValidatedBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-green-400 to-emerald-500 text-white font-bold shadow-lg border-2 border-white">
+                      {/* Badge Validées (Vert) - v1.1.2: Cliquable */}
+                      <button id="improvementValidatedBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-green-400 to-emerald-500 text-white font-bold shadow-lg border-2 border-white hover:scale-110 transform transition-all cursor-pointer" title="Cliquez pour voir l&apos;historique">
                         <i class="fas fa-check-circle mr-1"></i>
                         <span id="improvementValidatedCount">0</span>
-                      </span>
+                      </button>
                     </div>
                   </button>
                   

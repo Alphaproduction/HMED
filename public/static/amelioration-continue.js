@@ -192,12 +192,19 @@
 
   /**
    * Ouvrir le modal
+   * @param {string} defaultTab - Onglet à ouvrir par défaut ('new' ou 'list')
    */
-  function openModal() {
-    logger.info('Ouverture du modal');
+  function openModal(defaultTab = null) {
+    logger.info('Ouverture du modal', defaultTab ? `sur onglet: ${defaultTab}` : '');
     const modal = document.getElementById('ameliorationContinueModal');
     if (modal) {
       modal.classList.remove('hidden');
+      
+      // 🔥 v1.1.2: Basculer sur l'onglet demandé
+      if (defaultTab) {
+        switchTab(defaultTab);
+      }
+      
       // Charger la liste si on est sur l'onglet liste
       if (state.currentTab === 'list') {
         loadImprovements();
@@ -912,8 +919,10 @@
   
   /**
    * 🔥 v1.1.1: Attacher événements click aux badges en haut de page
+   * 🔥 v1.1.2: + Badges sur le bouton aussi cliquables
    */
   function attachTopBadgeClickEvents() {
+    // Badges en haut de page
     const topPendingBadge = document.getElementById('topImprovementPendingBadge');
     const topValidatedBadge = document.getElementById('topImprovementValidatedBadge');
     
@@ -926,14 +935,38 @@
       topValidatedBadge.removeEventListener('click', handleTopBadgeClick);
       topValidatedBadge.addEventListener('click', handleTopBadgeClick);
     }
+    
+    // 🔥 v1.1.2: Badges sur le bouton aussi cliquables
+    const btnPendingBadge = document.getElementById('improvementPendingBadge');
+    const btnValidatedBadge = document.getElementById('improvementValidatedBadge');
+    
+    if (btnPendingBadge) {
+      btnPendingBadge.removeEventListener('click', handleBadgeOnButtonClick);
+      btnPendingBadge.addEventListener('click', handleBadgeOnButtonClick);
+    }
+    
+    if (btnValidatedBadge) {
+      btnValidatedBadge.removeEventListener('click', handleBadgeOnButtonClick);
+      btnValidatedBadge.addEventListener('click', handleBadgeOnButtonClick);
+    }
+  }
+  
+  /**
+   * 🔥 v1.1.2: Gérer le clic sur les badges du bouton
+   */
+  function handleBadgeOnButtonClick(event) {
+    event.stopPropagation(); // Empêcher le clic sur le bouton parent
+    logger.info('Clic sur badge du bouton → Ouverture modal AIC sur onglet Consultation');
+    openModal('list');
   }
   
   /**
    * 🔥 v1.1.1: Gérer le clic sur les badges en haut
+   * 🔥 v1.1.2: Ouvre sur l'onglet Consultation (Historique)
    */
   function handleTopBadgeClick(event) {
-    logger.info('Clic sur badge en haut → Ouverture modal AIC');
-    openModal();
+    logger.info('Clic sur badge en haut → Ouverture modal AIC sur onglet Consultation');
+    openModal('list'); // Ouvrir directement sur l'onglet historique
   }
 
   /**
