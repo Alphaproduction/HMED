@@ -6901,7 +6901,10 @@ class ProductionDashboard {
         console.log(`🔍 [v1.0.29.3 DEBUG] "00" détecté - downtime=${downtime}, isBreakTime=${isBreakTime}, isNonSaisie=${isNonSaisie}, hasComment=${hasComment}`);
       }
       
-      if (downtime > 5 && !isBreakTime && !isNonSaisie) {
+      // 🔥 v1.0.29.5: ACCEPTER "00" même si isBreakTime=true (pause complète = arrêt total)
+      const acceptDoubleZero = isDoubleZero && downtime >= 60;
+      
+      if (downtime > 5 && (acceptDoubleZero || !isBreakTime) && !isNonSaisie) {
         // 🔥 UTILISER LES JUSTIFICATIONS DE LA DB (source de vérité)
         const downtimeKey = `${hour}_${team}`;
         const dbJusts = dbJustifications.get(downtimeKey) || [];
