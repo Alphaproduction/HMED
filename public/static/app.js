@@ -6419,8 +6419,8 @@ class ProductionDashboard {
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
       
       // 🚨 PRIORITÉ 3: Alertes et notifications - IMMÉDIAT
-      // 🔥 v1.1.5: RÉACTIVÉ - Affichage temps réel des arrêts après modification
-      await this.updatePriorityAlerts();
+      // 🔥 v1.1.6: Les alertes prioritaires sont maintenant mises à jour directement dans save-success
+      // pour éviter le délai du debounce et garantir l'instantanéité
       this.updateCriticalAlerts(); // 🆕 ALERTES CRITIQUES
       
       // 📋 PRIORITÉ 4: Top arrêts - LECTURE DIRECTE TABLEAU ACTIF
@@ -14668,15 +14668,32 @@ if (window.queueManager) {
       dashboard.showSaveIndicator(row, 'saved');
     }
     
-    // MAINTENANT on peut faire les calculs lourds (en arrière-plan)
+    // 🔥 v1.1.6: PRIORITÉ ABSOLUE - Mettre à jour les alertes IMMÉDIATEMENT et AVANT tout
+    // Lire données fraîches DIRECTEMENT depuis le DOM (déjà mis à jour à ce stade)
+    const freshTableData = dashboard.getTableData();
+    const transformedData = freshTableData.map(row => ({
+      hour: row.hour,
+      team_number: row.team,
+      quantity_produced: row.quantityProduced,
+      quantity_compliant: row.quantityCompliant,
+      operator_comment: row.comment || '',
+      downtime_minutes: row.downtime, // 🔥 CRITIQUE: downtime déjà calculé par getTableData()
+      downtime_entries: []
+    }));
+    logger.info(`🚨 [v1.1.6] Lecture instantanée: ${transformedData.length} lignes, exemple:`, transformedData[0]);
+    
+    // Appel SYNCHRONE et IMMÉDIAT (pas de await pour ne pas bloquer)
+    dashboard.updatePriorityAlerts(transformedData).then(() => {
+      logger.info('✅ [v1.1.6] Alertes prioritaires INSTANTANÉES mises à jour');
+    }).catch(err => {
+      logger.error('❌ [v1.1.6] Erreur update alertes:', err);
+    });
+    
+    // ENSUITE les calculs lourds (en arrière-plan avec debounce)
     // 🚀 OPTIMISATION v2.7.13: Utiliser versions debounced pour regrouper mises à jour rapides
     dashboard.updateKPIsFromTable();
     dashboard.updateAllDashboardToolsDebounced();
     dashboard.scheduleChartUpdate('save_success', 'normal');
-    
-    // 🔥 v1.1.5: Mettre à jour les alertes prioritaires en temps réel
-    dashboard.updatePriorityAlerts();
-    logger.info('🚨 [v1.1.5] Alertes prioritaires mises à jour après sauvegarde');
     
     logger.debug(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
   });
