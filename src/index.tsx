@@ -1811,7 +1811,8 @@ app.get('/', (c) => {
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
         {/* 🔥 v1.1.7: APPLICATION PRINCIPALE - Dashboard + Listeners */}
-        <script src={`/static/app.js?${cacheBuster}`}></script>
+        {/* 🔧 v1.1.8: Chargé comme module ES6 (import statements) */}
+        <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
