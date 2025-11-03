@@ -8482,27 +8482,29 @@ class ProductionDashboard {
       const produced = parseInt(producedRaw) || 0;
       const compliant = parseInt(compliantRaw) || 0;
       
-      // 🚫 FILTRE CRITIQUE v1.0.11: Ignorer lignes vides SAUF "00" (arrêt total)
-      if (produced <= 0 && !isDoubleZero) {
-        console.log(`⏭️ [Alerte] ${hour} Équipe ${team}: Ignoré (produced=${produced}, isDoubleZero=${isDoubleZero})`);
-        return; // Passer à la ligne suivante
+      // 🔧 v1.0.15: Utiliser downtime des DONNÉES si disponible (plus fiable)
+      let downtime = 0;
+      if (row.downtime_minutes !== undefined && row.downtime_minutes !== null) {
+        // Utiliser le downtime déjà calculé par le backend (source de vérité)
+        downtime = row.downtime_minutes;
+        console.log(`✅ [Alerte] ${hour} Équipe ${team}: Downtime depuis données API = ${downtime.toFixed(1)} min (produced=${produced}, raw="${producedRaw}")`);
+      } else {
+        // Fallback: calculer nous-mêmes
+        downtime = this.calculateDowntime(isDoubleZero ? 0 : produced, hour);
+        console.log(`⚠️ [Alerte] ${hour} Équipe ${team}: Downtime calculé = ${downtime.toFixed(1)} min (fallback)`);
       }
       
-      console.log(`✅ [Alerte] ${hour} Équipe ${team}: Traitement (produced=${produced}, raw="${producedRaw}", isDoubleZero=${isDoubleZero})`);
-      
-      // 🔧 v1.0.11: Calculer temps d'arrêt avec pause opérateur dynamique
-      const hourlyTarget = this.getCurrentHourlyTarget();
-      const theoreticalRate = hourlyTarget / 60; // Convertir objectif horaire en unités/min
-      
-      // Utiliser calculateDowntime() du module pour respecter les pauses opérateur
-      const downtime = this.calculateDowntime(isDoubleZero ? 0 : produced, hour);
-      
-      console.log(`📊 [Alerte] ${hour} Équipe ${team}: Downtime calculé = ${downtime.toFixed(1)} min`);
+      // 🚫 FILTRE: Ignorer lignes avec downtime < 5 min (pas d'alerte nécessaire)
+      if (downtime < 5) {
+        console.log(`⏭️ [Alerte] ${hour} Équipe ${team}: Ignoré (downtime=${downtime.toFixed(1)} < 5 min)`);
+        return;
+      }
       
       logger.debug(`📊 [v2.6.36 updatePriorityAlerts] ${hour} Équipe ${team} - Objectif: ${hourlyTarget}/h (${theoreticalRate.toFixed(1)}/min), Produit: ${produced}, Temps d'arrêt: ${downtime.toFixed(1)}min`);
       
       totalDowntime += downtime;
       
+      // 🔧 v1.0.15: Si on arrive ici, downtime >= 5 (déjà filtré au-dessus)
       if (downtime >= 5) {
         activeDowntimes++;
         const downtimeKey = `${hour}_${team}`;
