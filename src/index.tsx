@@ -308,56 +308,52 @@ app.get('/', (c) => {
                 Actions Principales
               </h3>
               
-              {/* 🎨 v2.9.15: Layout amélioré - Centré et responsive avec grille dynamique */}
+              {/* 🎨 v1.1.4: Réorganisation selon image - Ligne unique avec badge petit */}
               <div class="flex justify-center">
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-w-7xl">
-                  {/* Ligne 1: Boutons principaux (4 boutons) */}
+                <div class="flex flex-wrap justify-center gap-4 max-w-7xl">
+                  {/* Bouton 1: Actualiser Données */}
                   <button id="updateDataBtn" class="group bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform">
                     <i class="fas fa-sync text-xl group-hover:rotate-180 transition-transform duration-500"></i>
                     <span>Actualiser Données</span>
                   </button>
                   
+                  {/* Bouton 2: Sauver Objectifs */}
                   <button id="saveTargetsBtn" class="group bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform">
                     <i class="fas fa-save text-xl group-hover:scale-110 transition-transform"></i>
                     <span>Sauver Objectifs</span>
                   </button>
                   
+                  {/* Bouton 3: Amélioration Continue avec badge PETIT */}
+                  <button id="ameliorationContinueBtn" class="group bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform relative" title="Système d&apos;amélioration continue (AIC)">
+                    <i class="fas fa-lightbulb text-xl group-hover:scale-110 transition-transform"></i>
+                    <span>Amélioration Continue</span>
+                    
+                    {/* 🔥 v1.1.4: Badge UNIQUE TRÈS PETIT (total en attente) */}
+                    <button id="improvementTotalBadge" class="hidden absolute top-1 right-1 px-1 py-0.5 text-[9px] rounded-full bg-gradient-to-r from-orange-400 to-yellow-400 text-gray-900 font-bold shadow-sm border border-white animate-pulse hover:scale-125 transform transition-all cursor-pointer" title="Cliquez pour voir l&apos;historique">
+                      <i class="fas fa-clock text-[8px]"></i>
+                      <span id="improvementTotalCount" class="ml-0.5">0</span>
+                    </button>
+                  </button>
+                  
+                  {/* Bouton 4: Rapport AIC */}
                   <button id="reportBtn" class="group bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform">
                     <i class="fas fa-file-chart-line text-xl group-hover:scale-110 transition-transform"></i>
                     <span>Rapport AIC</span>
                   </button>
                   
+                  {/* Bouton 5: Historique */}
                   <button id="historyDaysBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform" title="Ouvrir l&apos;historique complet (Ctrl+H)">
                     <i class="fas fa-history text-xl group-hover:scale-110 transition-transform"></i>
                     <span>Historique</span>
                   </button>
                   
-                  <button id="ameliorationContinueBtn" class="group bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform relative" title="Système d&apos;amélioration continue (AIC)">
-                    <i class="fas fa-lightbulb text-xl group-hover:scale-110 transition-transform"></i>
-                    <span>Amélioration Continue</span>
-                    
-                    {/* 🔥 v1.1.0: Badges dynamiques intelligents */}
-                    <div class="absolute -top-2 -right-2 flex flex-col gap-1">
-                      {/* Badge En Attente (Orange/Jaune) - v1.1.2: Cliquable */}
-                      <button id="improvementPendingBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-orange-400 to-yellow-400 text-gray-900 font-bold shadow-lg border-2 border-white animate-pulse hover:scale-110 transform transition-all cursor-pointer" title="Cliquez pour voir l&apos;historique">
-                        <i class="fas fa-clock mr-1"></i>
-                        <span id="improvementPendingCount">0</span>
-                      </button>
-                      
-                      {/* Badge Validées (Vert) - v1.1.2: Cliquable */}
-                      <button id="improvementValidatedBadge" class="hidden px-2 py-1 text-xs rounded-full bg-gradient-to-r from-green-400 to-emerald-500 text-white font-bold shadow-lg border-2 border-white hover:scale-110 transform transition-all cursor-pointer" title="Cliquez pour voir l&apos;historique">
-                        <i class="fas fa-check-circle mr-1"></i>
-                        <span id="improvementValidatedCount">0</span>
-                      </button>
-                    </div>
-                  </button>
-                  
-                  {/* Ligne 2: Boutons d'alerte (2 boutons centrés) */}
-                  <button id="resetBtn" class="group bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform sm:col-span-1 lg:col-start-2">
+                  {/* Bouton 6: Reset */}
+                  <button id="resetBtn" class="group bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform">
                     <i class="fas fa-eraser text-xl group-hover:scale-110 transition-transform"></i>
                     <span>Reset</span>
                   </button>
                   
+                  {/* Bouton 7: Réglages Alerte */}
                   <button id="reglagesAlerteBtn" class="group bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 font-semibold hover:scale-105 transform" title="Réglages système d&apos;alerte (Test Alerte disponible dans cette modale)">
                     <i class="fas fa-cog text-xl group-hover:rotate-90 transition-transform duration-500"></i>
                     <span>Réglages Alerte</span>

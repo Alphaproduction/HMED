@@ -972,6 +972,15 @@
   }
 
   /**
+   * 🔥 v1.1.4: Gérer le clic sur le badge total TRÈS PETIT (bouton Actions)
+   */
+  function handleTotalBadgeClick(event) {
+    event.stopPropagation(); // Empêcher le clic sur le bouton parent
+    logger.info('Clic sur badge total → Ouverture modal AIC sur onglet Consultation');
+    openModal('list');
+  }
+
+  /**
    * Appliquer les filtres
    */
   function applyFilters() {
