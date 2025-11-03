@@ -8559,10 +8559,18 @@ class ProductionDashboard {
         }
       }
       
-      // Performance faible
+      // 🔧 v1.0.21: Calculer expectedProduction LOCALEMENT (pas dans scope global)
+      // Gestion pauses (10:00, 17:00) vs heures normales
+      const isPauseHour = (hour === '10h-11h' || hour === '17h-18h');
+      const expectedProduction = isPauseHour 
+        ? (this.theoreticalRate * 30)   // Pause: 30 min de production
+        : (this.theoreticalRate * 60);  // Normal: 60 min de production
+      
+      // Performance faible (efficacité < 70%)
       const efficiency = produced > 0 ? (produced / expectedProduction) * 100 : 0;
       if (efficiency > 0 && efficiency < 70) {
         lowPerformance++;
+        console.log(`⚠️ [Alerte] ${hour} Équipe ${team}: Performance faible (efficacité ${efficiency.toFixed(1)}%)`);
       }
     });
     

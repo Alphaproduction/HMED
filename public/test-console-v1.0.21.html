@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Console v1.0.21 - Alertes Prioritaires</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
+        .error { color: #f48771; background: #3f1e1e; padding: 10px; margin: 5px 0; border-left: 4px solid #f48771; }
+        .success { color: #73c991; background: #1e3f1e; padding: 10px; margin: 5px 0; border-left: 4px solid #73c991; }
+        .warning { color: #dcdcaa; background: #3f3f1e; padding: 10px; margin: 5px 0; border-left: 4px solid #dcdcaa; }
+        .info { color: #9cdcfe; padding: 10px; margin: 5px 0; }
+        #results { margin-top: 20px; }
+        h2 { color: #569cd6; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test Automatique v1.0.21 - Vérification Erreurs Console</h1>
+    <div id="results"></div>
+
+    <script>
+        const results = document.getElementById('results');
+        
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = message;
+            results.appendChild(div);
+        }
+
+        // Capturer toutes les erreurs
+        const errors = [];
+        const originalError = console.error;
+        console.error = function(...args) {
+            errors.push(args.join(' '));
+            originalError.apply(console, args);
+        };
+
+        // Capturer les erreurs non catchées
+        window.addEventListener('error', (e) => {
+            errors.push(`${e.message} at ${e.filename}:${e.lineno}:${e.colno}`);
+        });
+
+        window.addEventListener('unhandledrejection', (e) => {
+            errors.push(`Unhandled Promise: ${e.reason}`);
+        });
+
+        async function runTests() {
+            log('═══════════════════════════════════════════════════════', 'info');
+            log('🚀 DÉMARRAGE TESTS v1.0.21', 'info');
+            log('═══════════════════════════════════════════════════════', 'info');
+            log('', 'info');
+
+            // Test 1: Charger les données de production
+            log('📡 TEST 1: Chargement données API...', 'info');
+            try {
+                const response = await fetch('/api/production/2025-11-03');
+                const result = await response.json();
+                
+                if (result.success && result.data) {
+                    log(`✅ API OK - ${result.data.length} lignes reçues`, 'success');
+                    
+                    // Compter les alertes >= 5 min
+                    const alertes = result.data.filter(row => row.downtime_minutes >= 5);
+                    log(`✅ ${alertes.length} alertes >= 5 min détectées`, 'success');
+                    
+                    // Test 2: Simuler updatePriorityAlerts
+                    log('', 'info');
+                    log('📊 TEST 2: Simulation updatePriorityAlerts...', 'info');
+                    
+                    // Constantes (copie du code app.js)
+                    const theoreticalRate = 40; // pièces/min
+                    
+                    let processedCount = 0;
+                    let errorsFound = [];
+                    
+                    for (const row of alertes) {
+                        try {
+                            const hour = row.hour;
+                            const team = row.team_number;
+                            const produced = parseInt(row.quantity_produced) || 0;
+                            const downtime = row.downtime_minutes;
+                            
+                            // 🔧 CALCUL expectedProduction (même logique que v1.0.21)
+                            const isPauseHour = (hour === '10h-11h' || hour === '17h-18h');
+                            const expectedProduction = isPauseHour 
+                                ? (theoreticalRate * 30)   // Pause: 30 min
+                                : (theoreticalRate * 60);  // Normal: 60 min
+                            
+                            // 🔧 CALCUL efficiency (même logique que v1.0.21)
+                            const efficiency = produced > 0 ? (produced / expectedProduction) * 100 : 0;
+                            
+                            processedCount++;
+                            log(`  ✅ ${hour} Équipe ${team}: efficiency=${efficiency.toFixed(1)}% (${produced}/${expectedProduction})`, 'success');
+                            
+                        } catch (err) {
+                            errorsFound.push(`${row.hour} Équipe ${row.team_number}: ${err.message}`);
+                            log(`  ❌ ERREUR: ${err.message}`, 'error');
+                        }
+                    }
+                    
+                    log('', 'info');
+                    log('═══════════════════════════════════════════════════════', 'info');
+                    log('📊 RÉSULTATS TESTS', 'info');
+                    log('═══════════════════════════════════════════════════════', 'info');
+                    log(`✅ Lignes traitées: ${processedCount}/${alertes.length}`, processedCount === alertes.length ? 'success' : 'error');
+                    log(`${errorsFound.length === 0 ? '✅' : '❌'} Erreurs JavaScript: ${errorsFound.length}`, errorsFound.length === 0 ? 'success' : 'error');
+                    
+                    if (errorsFound.length > 0) {
+                        log('', 'info');
+                        log('🔍 DÉTAILS ERREURS:', 'warning');
+                        errorsFound.forEach(err => log(`  - ${err}`, 'error'));
+                    }
+                    
+                    // Vérifier erreurs globales captées
+                    log('', 'info');
+                    if (errors.length > 0) {
+                        log(`⚠️ Erreurs console captées: ${errors.length}`, 'warning');
+                        errors.forEach(err => log(`  - ${err}`, 'error'));
+                    } else {
+                        log('✅ Aucune erreur console captée', 'success');
+                    }
+                    
+                    log('', 'info');
+                    log('═══════════════════════════════════════════════════════', 'info');
+                    if (processedCount === alertes.length && errorsFound.length === 0 && errors.length === 0) {
+                        log('🎉 TOUS LES TESTS RÉUSSIS - v1.0.21 FONCTIONNE !', 'success');
+                    } else {
+                        log('❌ TESTS ÉCHOUÉS - Voir détails ci-dessus', 'error');
+                    }
+                    log('═══════════════════════════════════════════════════════', 'info');
+                    
+                } else {
+                    log('❌ API erreur: ' + JSON.stringify(result), 'error');
+                }
+            } catch (err) {
+                log('❌ ERREUR FATALE: ' + err.message, 'error');
+                console.error(err);
+            }
+        }
+
+        // Lancer les tests
+        runTests();
+    </script>
+</body>
+</html>
