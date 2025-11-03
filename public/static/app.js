@@ -2521,10 +2521,10 @@ class ProductionDashboard {
           }
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
-          // 🔧 v1.0.13: Passer les données directement au lieu de lire le DOM
-          console.log(`🎯 [loadProductionData] Appel updatePriorityAlerts() avec ${mergedData.length} lignes`);
-          console.log(`📋 [loadProductionData] Première ligne:`, mergedData[0]);
-          await this.updatePriorityAlerts(mergedData); // 🚨 NOUVEAU: Mettre à jour les alertes prioritaires
+          // 🔧 v1.0.19: Passer result.data directement au lieu de mergedData pour garder downtime_minutes
+          console.log(`🎯 [loadProductionData] Appel updatePriorityAlerts() avec ${result.data.length} lignes`);
+          console.log(`📋 [loadProductionData] Première ligne:`, result.data[0]);
+          await this.updatePriorityAlerts(result.data); // 🚨 v1.0.19: result.data au lieu de mergedData
           
           // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la DB
           // ⚠️ AWAIT pour attendre la fin du chargement AVANT de scanner
