@@ -8532,7 +8532,7 @@ class ProductionDashboard {
         }
         
         if (!isValidJustification) {
-          alerts.push({
+          const alertObj = {
             type: 'critical',
             icon: 'fas fa-exclamation-triangle',
             message: `Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
@@ -8542,10 +8542,12 @@ class ProductionDashboard {
             team: parseInt(team),
             downtime: Math.round(downtime),
             justifications: []
-          });
+          };
+          alerts.push(alertObj);
+          console.log(`🔴 [v1.0.22 Alerte NON JUSTIFIÉE ajoutée] ${hour} Équipe ${team}: ${Math.round(downtime)}min`);
         } else {
           // ✅ Afficher avec DÉTAILS des justifications
-          alerts.push({
+          const alertObj = {
             type: 'success',
             icon: 'fas fa-check-circle',
             message: `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
@@ -8555,7 +8557,9 @@ class ProductionDashboard {
             team: parseInt(team),
             downtime: Math.round(downtime),
             justifications: justificationDetails  // 🔥 DÉTAILS depuis DB
-          });
+          };
+          alerts.push(alertObj);
+          console.log(`🟢 [v1.0.22 Alerte JUSTIFIÉE ajoutée] ${hour} Équipe ${team}: ${Math.round(downtime)}min, justifications=${justificationDetails.length}`);
         }
       }
       
@@ -8665,7 +8669,13 @@ class ProductionDashboard {
   }
   
   displayPriorityAlerts(alerts, actions) {
-    console.log(`🎨 [displayPriorityAlerts] Affichage de ${alerts.length} alertes`);
+    console.log(`🎨 [v1.0.22 displayPriorityAlerts] Affichage de ${alerts.length} alertes`);
+    
+    // 🔍 v1.0.22: LOG DÉTAILLÉ de chaque alerte reçue
+    alerts.forEach((alert, i) => {
+      console.log(`  📌 [v1.0.22] Alert ${i+1}/${alerts.length}: type="${alert.type}", isJustified=${alert.isJustified}, message="${alert.message}"`);
+    });
+    
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) {
       console.error('❌ [displayPriorityAlerts] #priorityAlertsContainer NON TROUVÉ dans le DOM');
