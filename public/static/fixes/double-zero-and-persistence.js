@@ -235,23 +235,45 @@
       return null;
     }
     
-    // 🔧 NOUVELLE STRATÉGIE: Retourner la STRING telle quelle
-    // Ne PAS convertir en INTEGER
-    return value.toString();
+    let str = value.toString();
+    
+    // 🔧 v1.0.6: Préserver "00" AVANT nettoyage
+    if (str === '00') return '00';
+    
+    // 🔧 v1.0.6: Nettoyer virgules locale française : "500,0" → "500"
+    if (str.includes(',')) {
+      str = str.replace(',', '.');
+      // Si après remplacement on a ".0", nettoyer
+      if (str.includes('.')) {
+        const num = parseFloat(str);
+        if (!isNaN(num) && Number.isFinite(num)) {
+          str = String(Math.floor(num));
+        }
+      }
+    }
+    
+    // Retourner la STRING propre
+    return str;
   }
 
   /**
    * 9️⃣ FONCTION: Afficher la valeur (nettoyer les .0 sauf "00")
+   * v1.0.6: Nettoie aussi les virgules de locale française
    */
   function displayValue(dbValue) {
     if (dbValue === null || dbValue === undefined || dbValue === '') {
       return '';
     }
     
-    const str = dbValue.toString();
+    let str = dbValue.toString();
     
     // Préserver "00" tel quel
     if (str === '00') return '00';
+    
+    // 🔧 v1.0.6: Nettoyer virgules locale française : "500,0" → "500"
+    if (str.includes(',')) {
+      str = str.replace(',', '.');
+    }
     
     // Nettoyer les .0 : "500.0" → "500"
     if (str.includes('.')) {
