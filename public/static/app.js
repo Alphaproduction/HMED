@@ -6853,8 +6853,8 @@ class ProductionDashboard {
       const comment = commentInput?.value || '';
       
       // ✅ v1.4.33: CORRECTION BUG TOP 3 - Utiliser calculateDowntime() source de vérité
-      // (au lieu du calcul simplifié hardcodé à 40 prod/min et 60 min)
-      const downtime = this.calculateDowntime(produced, hour);
+      // 🔥 v1.0.29: PASSER producedRaw (STRING) pour préserver "00" !
+      const downtime = this.calculateDowntime(producedRaw, hour);
       
       // ✅ v1.4.33: Utiliser isBreakTime() centralisé au lieu de code dupliqué
       const isBreakTime = this.isBreakTime(hour);
