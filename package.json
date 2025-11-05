@@ -34,8 +34,8 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
-    "@hono/vite-build": "^1.2.0",
-    "@hono/vite-dev-server": "^0.18.2",
+    "@hono/vite-build": "^1.7.0",
+    "@hono/vite-dev-server": "^0.18.3",
     "@playwright/test": "^1.56.1",
     "@types/jest": "^30.0.0",
     "autoprefixer": "^10.4.21",
