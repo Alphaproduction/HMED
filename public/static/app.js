@@ -3380,22 +3380,41 @@ class ProductionDashboard {
   
   // 🏭 NOUVEAU: Ouverture du modal de justification d'arrêt
   // 🎯 SYSTÈME UNIFIÉ: Ouverture justification d'arrêt (MULTI-CAUSES UNIQUEMENT)
-  // 🔧 v3.0.1: Appel direct - DOMContentLoaded garantit que le système est prêt
+  // 🔧 v4.0.74: Polling robuste pour attendre le chargement du module
   openDowntimeJustification(downtime, severity, hour, team) {
     this.currentDowntimeData = { downtime, severity, hour, team };
     
-    // Attendre 100ms pour laisser DOMContentLoaded se terminer si besoin
-    setTimeout(() => {
+    // 🛡️ v4.0.74: POLLING avec timeout pour attendre le module multi-downtime
+    const MAX_ATTEMPTS = 100; // 100 × 50ms = 5 secondes max
+    let attempts = 0;
+    
+    const waitForModule = () => {
+      attempts++;
+      
       if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
-        logger.info('✅ Ouverture système justifications multiples v3.0.1:', { downtime, severity, hour, team });
+        logger.info(`✅ [v4.0.74] Module multi-downtime prêt après ${attempts} tentatives (${attempts * 50}ms)`);
         window.multiDowntimeJustifications.open(downtime, severity, hour, team);
-      } else {
-        logger.error('❌ Système multi-justifications v3.0.1 non disponible');
+        return;
+      }
+      
+      if (attempts >= MAX_ATTEMPTS) {
+        logger.error(`❌ [v4.0.74] Module multi-downtime NON disponible après ${MAX_ATTEMPTS} tentatives (${MAX_ATTEMPTS * 50}ms)`);
         logger.error('❌ window.multiDowntimeJustifications existe ?', !!window.multiDowntimeJustifications);
+        logger.error('❌ typeof .open:', window.multiDowntimeJustifications ? typeof window.multiDowntimeJustifications.open : 'N/A');
         logger.error('❌ État DOMContentLoaded:', document.readyState);
         alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
+        return;
       }
-    }, 100);
+      
+      // Log tous les 10 tentatives
+      if (attempts % 10 === 0) {
+        logger.debug(`⏳ [v4.0.74] Attente module multi-downtime... ${attempts}/${MAX_ATTEMPTS}`);
+      }
+      
+      setTimeout(waitForModule, 50);
+    };
+    
+    waitForModule();
   }
 
   // 🏭 Ouverture du modal de justification depuis une alerte
