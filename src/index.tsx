@@ -1813,67 +1813,10 @@ app.get('/', (c) => {
         {/* 🔧 v1.1.8: Chargé comme module ES6 (import statements) */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
         
-        {/* 🔧 v4.0.74: FIX RACE CONDITION - Polling robuste avec timeout */}
-        <script dangerouslySetInnerHTML={{__html: `
-          // Attendre que window.dashboard soit initialisé avant de charger multi-downtime
-          (function waitForDashboard() {
-            const MAX_ATTEMPTS = 100; // 100 × 100ms = 10 secondes max
-            let attempts = 0;
-            
-            function checkDashboard() {
-              attempts++;
-              
-              // ✅ v4.0.74 FIX FINAL: Attendre que l'application soit COMPLÈTEMENT prête
-              // APP_STATE.isReady est set à la FIN de l'initialisation (3s après dashboard)
-              const isDashboardReady = window.APP_STATE && 
-                                      window.APP_STATE.isReady === true &&
-                                      window.dashboard &&
-                                      typeof window.dashboard.getDowntimeCauses === 'function';
-              
-              if (isDashboardReady) {
-                console.log(\`✅ [v4.0.74] Dashboard ready after \${attempts} attempts (\${attempts * 100}ms)\`);
-                console.log('✅ [v4.0.74] Loading multi-downtime-justification.js...');
-                
-                const script = document.createElement('script');
-                script.src = '/static/multi-downtime-justification.js?${cacheBuster}';
-                script.onload = () => {
-                  console.log('✅ [v4.0.74] multi-downtime-justification.js loaded successfully');
-                };
-                script.onerror = (error) => {
-                  console.error('❌ [v4.0.74] Failed to load multi-downtime-justification.js:', error);
-                };
-                document.body.appendChild(script);
-                return; // Arrêter le polling
-              }
-              
-              // ⏳ Dashboard pas encore prêt
-              if (attempts >= MAX_ATTEMPTS) {
-                console.error(\`❌ [v4.0.74] Dashboard NOT ready after \${MAX_ATTEMPTS} attempts (\${MAX_ATTEMPTS * 100}ms)\`);
-                console.error('❌ [v4.0.74] État actuel:');
-                console.error('  - window.dashboard:', !!window.dashboard);
-                console.error('  - getDowntimeCauses:', window.dashboard ? typeof window.dashboard.getDowntimeCauses : 'N/A');
-                console.error('  - APP_STATE.isDashboardLoaded:', window.APP_STATE ? window.APP_STATE.isDashboardLoaded : 'N/A');
-                console.error('❌ [v4.0.74] ÉCHEC chargement multi-downtime - Système de justification NON disponible');
-                return;
-              }
-              
-              // Log tous les 10 tentatives pour éviter le spam
-              if (attempts % 10 === 0) {
-                console.log(\`⏳ [v4.0.74] Waiting for dashboard... \${attempts}/\${MAX_ATTEMPTS} attempts\`);
-              }
-              
-              // Réessayer après 100ms
-              setTimeout(checkDashboard, 100);
-            }
-            
-            // 🚀 Démarrer le polling après DOMContentLoaded
-            if (document.readyState === 'loading') {
-              document.addEventListener('DOMContentLoaded', checkDashboard);
-            } else {
-              checkDashboard();
-            }
-          })();
-        `}}></script>
+        {/* 🔧 v4.0.74 SOLUTION FINALE: Chargement direct APRÈS app.js */}
+        {/* app.js (module) charge window.dashboard dans DOMContentLoaded de façon synchrone */}
+        {/* multi-downtime se charge en parallèle et attend window.logger dans son propre polling */}
+        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
