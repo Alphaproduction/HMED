@@ -2059,16 +2059,23 @@ app.post('/api/production/ensure', async (c) => {
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
     
+    let entryId;
     if (!existing) {
       // 🔧 v1.1.9: Créer l'entrée vierge avec valeurs NULL (pas 0)
-      await DB.prepare(`
+      const result = await DB.prepare(`
         INSERT INTO production_data 
         (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
         VALUES (?, ?, ?, NULL, NULL, '', '', '')
       `).bind(date, hour, team_number).run()
+      
+      entryId = result.meta.last_row_id;
+      console.log(`✅ [v4.0.78] Nouvelle entrée créée avec ID: ${entryId}`);
+    } else {
+      entryId = existing.id;
+      console.log(`✅ [v4.0.78] Entrée existante avec ID: ${entryId}`);
     }
     
-    return c.json({ success: true })
+    return c.json({ success: true, id: entryId })
   } catch (error) {
     console.error('❌ [/api/production/ensure] Database error:', error)
     return c.json({
@@ -2502,7 +2509,8 @@ const productionUpdateSchema = z.object({
   batch_number: z.string().optional(),
   hourlyTarget: z.number().min(0).optional(),
   downtime_minutes: z.number().min(0).optional(),  // 🔧 v1.0.5: Recevoir downtime calculé par frontend
-  downtime_justified: z.number().min(0).max(1).optional()  // 0 = non justifié, 1 = justifié
+  downtime_justified: z.number().min(0).max(1).optional(),  // 0 = non justifié, 1 = justifié
+  production_date: z.string().optional()  // 🔧 v4.0.78: Nécessaire pour résoudre les IDs temporaires
 })
 
 // 🔥 v4.0.49g: Obtenir une ligne de production par ID (pour détection changements)
@@ -2569,7 +2577,52 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
     if (!session) {
       throw new Error('D1 session non disponible');
     }
-    const id = c.req.param('id')
+    let id = c.req.param('id')
+    
+    // 🔧 v4.0.78: Gérer les IDs temporaires (temp-timestamp-hour-team)
+    if (id.startsWith('temp-')) {
+      console.log(`🔍 [v4.0.78] ID temporaire détecté: ${id}`);
+      
+      // Extraire les informations de l'ID temporaire: temp-1762385636094-05h-06h-1
+      const parts = id.split('-');
+      if (parts.length >= 4) {
+        const hour = parts[2] + '-' + parts[3];  // "05h-06h"
+        const team_number = parseInt(parts[4]);
+        
+        // Obtenir la date depuis les données validées
+        const validatedData = c.req.valid('json');
+        const date = validatedData.production_date;
+        
+        if (!date) {
+          console.error(`❌ [v4.0.78] production_date manquant pour ID temporaire: ${id}`);
+          return c.json({ success: false, error: 'production_date required for temporary ID' }, 400);
+        }
+        
+        // Trouver ou créer l'entrée
+        const existing = await session.prepare(`
+          SELECT id FROM production_data 
+          WHERE production_date = ? AND hour = ? AND team_number = ?
+        `).bind(date, hour, team_number).first();
+        
+        if (existing) {
+          id = String(existing.id);
+          console.log(`✅ [v4.0.78] ID temporaire ${parts[0]}-${parts[1]}... résolu → ID réel: ${id}`);
+        } else {
+          // Créer l'entrée
+          const result = await session.prepare(`
+            INSERT INTO production_data 
+            (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
+            VALUES (?, ?, ?, NULL, NULL, '', '', '')
+          `).bind(date, hour, team_number).run();
+          
+          id = String(result.meta.last_row_id);
+          console.log(`✅ [v4.0.78] Nouvelle entrée créée pour ID temporaire → ID réel: ${id}`);
+        }
+      } else {
+        console.error(`❌ [v4.0.78] Format d'ID temporaire invalide: ${id}`);
+        return c.json({ success: false, error: 'Invalid temporary ID format' }, 400);
+      }
+    }
     
     // 🔥 v4.0.48: Récupérer et logger les données validées
     const validatedData = c.req.valid('json');

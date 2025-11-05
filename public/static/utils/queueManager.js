@@ -447,6 +447,9 @@ class QueueManager {
       const hourlyReminderConfig = JSON.parse(localStorage.getItem('hourlyReminderConfig') || '{}');
       const autoFixEnabled = hourlyReminderConfig.autoFixEnabled !== false; // Par défaut: true
       
+      // 🔧 v4.0.78: Récupérer la date actuelle depuis le dashboard
+      const currentDate = window.dashboard?.currentDate || new Date().toISOString().split('T')[0];
+      
       // Préparer les données (nettoyer si auto-fix activé)
       const payloadData = autoFixEnabled ? {
         // 🔧 AUTO-FIX ACTIVÉ: Nettoyer automatiquement null/undefined
@@ -456,7 +459,8 @@ class QueueManager {
         fabrication_order: fabrication_order ?? '',
         batch_number: batch_number ?? '',
         hourlyTarget: hourlyTarget ?? 2400,
-        downtime_justified: downtime_justified ?? 0
+        downtime_justified: downtime_justified ?? 0,
+        production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       } : {
         // AUTO-FIX DÉSACTIVÉ: Envoyer les données telles quelles
         quantity_produced: produced,
@@ -465,7 +469,8 @@ class QueueManager {
         fabrication_order: fabrication_order,
         batch_number: batch_number,
         hourlyTarget: hourlyTarget,
-        downtime_justified: downtime_justified
+        downtime_justified: downtime_justified,
+        production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       };
       
       // 🔥 v4.0.49k: Utiliser cache local au lieu de GET pour éviter race conditions
