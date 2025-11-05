@@ -193,6 +193,14 @@ class ProductionDashboard {
       'updateAllToolsDebounceTimer'
     );
     
+    // 🛡️ v4.0.68: CORRECTION BOUCLE - Debounce updatePriorityAlerts
+    // Crée version "debouncée" qui ne s'exécute qu'une fois, 250ms APRÈS dernière sauvegarde
+    this.debouncedUpdatePriorityAlerts = this.debounce(
+      this.updatePriorityAlerts.bind(this),
+      250, // 250ms délai optimal
+      'updatePriorityAlertsDebounceTimer'
+    );
+    
     this.init();
   }
   
@@ -2577,9 +2585,9 @@ class ProductionDashboard {
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
           // 🔧 v1.0.19: Passer result.data directement au lieu de mergedData pour garder downtime_minutes
-          console.log(`🎯 [loadProductionData] Appel updatePriorityAlerts() avec ${result.data.length} lignes`);
+          console.log(`🎯 [loadProductionData] Appel debouncedUpdatePriorityAlerts() avec ${result.data.length} lignes`);
           console.log(`📋 [loadProductionData] Première ligne:`, result.data[0]);
-          await this.updatePriorityAlerts(result.data); // 🚨 v1.0.19: result.data au lieu de mergedData
+          this.debouncedUpdatePriorityAlerts(result.data); // 🛡️ v4.0.68: Version debouncée (250ms)
           
           // ✅ NOUVEAU v1.4.12: Charger les justifications depuis la DB
           // ⚠️ AWAIT pour attendre la fin du chargement AVANT de scanner
@@ -4174,8 +4182,8 @@ class ProductionDashboard {
       });
       
       // 6️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
-      setTimeout(async () => {
-        await this.updatePriorityAlerts();
+      setTimeout(() => {
+        this.debouncedUpdatePriorityAlerts(); // 🛡️ v4.0.68: Version debouncée (250ms)
         logger.info('🔄 Alertes prioritaires mises à jour après justification');
       }, 500);
       
@@ -8487,23 +8495,13 @@ class ProductionDashboard {
 
   
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
-  // 🛡️ v4.0.64: Debounce pour éviter appels multiples (save-success + loadData + SmartSync)
+  // 🛡️ v4.0.68: Debounce géré au niveau constructeur via this.debouncedUpdatePriorityAlerts
+  // Cette fonction originale ne change pas - elle est appelée par la version debouncée
   async updatePriorityAlerts(productionData = null) {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
     
-    // 🛡️ v4.0.64: Debounce 300ms - Regroupe appels multiples en 1 seul
-    if (this.updatePriorityAlertsTimeout) {
-      console.log(`⏸️ [updatePriorityAlerts v4.0.64] Appel ignoré (debounce actif, ${Date.now() - this.updatePriorityAlertsLastCall}ms depuis dernier)`);
-      return;
-    }
-    
-    this.updatePriorityAlertsTimeout = setTimeout(() => {
-      this.updatePriorityAlertsTimeout = null;
-    }, 300);
-    this.updatePriorityAlertsLastCall = Date.now();
-    
-    console.log(`🚀 [updatePriorityAlerts v4.0.64] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
+    console.log(`🚀 [updatePriorityAlerts v4.0.68] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
     
     // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
     const dbJustifications = new Map();
@@ -14808,12 +14806,9 @@ if (window.queueManager) {
     }));
     logger.info(`🚨 [v1.1.6] Lecture instantanée: ${transformedData.length} lignes, exemple:`, transformedData[0]);
     
-    // Appel SYNCHRONE et IMMÉDIAT (pas de await pour ne pas bloquer)
-    dashboard.updatePriorityAlerts(transformedData).then(() => {
-      logger.info('✅ [v1.1.6] Alertes prioritaires INSTANTANÉES mises à jour');
-    }).catch(err => {
-      logger.error('❌ [v1.1.6] Erreur update alertes:', err);
-    });
+    // Appel DEBOUNCED pour éviter appels multiples (v4.0.68)
+    dashboard.debouncedUpdatePriorityAlerts(transformedData);
+    logger.info('✅ [v4.0.68] Alertes prioritaires planifiées (debounce 250ms)');
     
     // ENSUITE les calculs lourds (en arrière-plan avec debounce)
     // 🚀 OPTIMISATION v2.7.13: Utiliser versions debounced pour regrouper mises à jour rapides
