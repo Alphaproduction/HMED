@@ -257,14 +257,27 @@
      * Ouvrir le modal de justifications multiples
      */
     open(downtime, severity, hour, team) {
-      logger.debug(`🔧 Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
+      logger.debug(`🔧 [v4.0.74] Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
       
-      // 🛡️ VÉRIFICATION CRITIQUE: Dashboard doit être initialisé
-      if (!window.dashboard || typeof window.dashboard.getDowntimeCauses !== 'function') {
-        logger.error('❌ OUVERTURE BLOQUÉE: Dashboard non initialisé');
-        alert('⚠️ Le système n\'est pas encore prêt. Veuillez attendre quelques secondes et réessayer.');
-        return;
-      }
+      // 🛡️ v4.0.74: ATTENTE DASHBOARD - Polling interne si nécessaire
+      const openWhenReady = () => {
+        if (!window.dashboard || typeof window.dashboard.getDowntimeCauses !== 'function') {
+          logger.debug('⏳ [v4.0.74] open() - Dashboard pas encore prêt, attente 50ms...');
+          setTimeout(openWhenReady, 50);
+          return;
+        }
+        
+        logger.info(`✅ [v4.0.74] open() - Dashboard prêt, ouverture modal...`);
+        this._executeOpen(downtime, severity, hour, team);
+      };
+      
+      openWhenReady();
+    },
+    
+    /**
+     * 🔧 v4.0.74: Exécution réelle de l'ouverture (après vérification dashboard)
+     */
+    _executeOpen(downtime, severity, hour, team) {
       
       // Sauvegarder les données de l'arrêt (conversion explicite en nombre)
       this.currentDowntimeData = { 
