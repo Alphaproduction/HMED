@@ -1811,12 +1811,9 @@ app.get('/', (c) => {
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
         {/* 🔥 v1.1.7: APPLICATION PRINCIPALE - Dashboard + Listeners */}
         {/* 🔧 v1.1.8: Chargé comme module ES6 (import statements) */}
+        {/* 🔧 v4.0.75: multi-downtime-justification.js maintenant chargé dynamiquement depuis app.js */}
+        {/* SOLUTION: app.js charge multi-downtime APRÈS que window.dashboard existe */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
-        
-        {/* 🔧 v4.0.74 SOLUTION FINALE: Chargement direct APRÈS app.js */}
-        {/* app.js (module) charge window.dashboard dans DOMContentLoaded de façon synchrone */}
-        {/* multi-downtime se charge en parallèle et attend window.logger dans son propre polling */}
-        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
       </body>
     </html>
   )

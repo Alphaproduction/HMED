@@ -14798,6 +14798,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     logger.error('❌ [v4.0.62] Erreur critique lors de l\'initialisation:', error);
     logger.error('❌ [v4.0.62] Stack:', error.stack);
   }
+  
+  // 🔧 v4.0.75: CHARGEMENT DYNAMIQUE multi-downtime APRÈS dashboard prêt
+  // SOLUTION FINALE: Charger le script APRÈS que window.dashboard existe
+  logger.info('🔧 [v4.0.75] Chargement multi-downtime-justification.js...');
+  const multiDowntimeScript = document.createElement('script');
+  multiDowntimeScript.src = `/static/multi-downtime-justification.js?v=${Date.now()}`;
+  multiDowntimeScript.onload = () => {
+    logger.info('✅ [v4.0.75] multi-downtime-justification.js chargé avec succès');
+  };
+  multiDowntimeScript.onerror = () => {
+    logger.error('❌ [v4.0.75] Échec chargement multi-downtime-justification.js');
+  };
+  document.body.appendChild(multiDowntimeScript);
 });
 
 // Exposer globalement pour les événements onclick et les modules ES6
