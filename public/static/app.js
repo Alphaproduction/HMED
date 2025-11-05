@@ -3380,38 +3380,39 @@ class ProductionDashboard {
   
   // 🏭 NOUVEAU: Ouverture du modal de justification d'arrêt
   // 🎯 SYSTÈME UNIFIÉ: Ouverture justification d'arrêt (MULTI-CAUSES UNIQUEMENT)
-  // 🔧 v4.0.74: Polling robuste pour attendre le chargement du module
+  // 🔧 v4.0.74: Polling robuste avec timeout ÉTENDU (20 secondes)
   openDowntimeJustification(downtime, severity, hour, team) {
     this.currentDowntimeData = { downtime, severity, hour, team };
     
-    // 🛡️ v4.0.74: POLLING avec timeout pour attendre le module multi-downtime
-    const MAX_ATTEMPTS = 100; // 100 × 50ms = 5 secondes max
+    // 🛡️ v4.0.74: POLLING ÉTENDU - 20 secondes pour attendre le chargement complet
+    const MAX_ATTEMPTS = 200; // 200 × 100ms = 20 secondes max
     let attempts = 0;
     
     const waitForModule = () => {
       attempts++;
       
       if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
-        logger.info(`✅ [v4.0.74] Module multi-downtime prêt après ${attempts} tentatives (${attempts * 50}ms)`);
+        logger.info(`✅ [v4.0.74] Module multi-downtime prêt après ${attempts} tentatives (${attempts * 100}ms)`);
         window.multiDowntimeJustifications.open(downtime, severity, hour, team);
         return;
       }
       
       if (attempts >= MAX_ATTEMPTS) {
-        logger.error(`❌ [v4.0.74] Module multi-downtime NON disponible après ${MAX_ATTEMPTS} tentatives (${MAX_ATTEMPTS * 50}ms)`);
+        logger.error(`❌ [v4.0.74] Module multi-downtime NON disponible après ${MAX_ATTEMPTS} tentatives (${MAX_ATTEMPTS * 100}ms = 20s)`);
         logger.error('❌ window.multiDowntimeJustifications existe ?', !!window.multiDowntimeJustifications);
         logger.error('❌ typeof .open:', window.multiDowntimeJustifications ? typeof window.multiDowntimeJustifications.open : 'N/A');
         logger.error('❌ État DOMContentLoaded:', document.readyState);
+        logger.error('❌ window.APP_STATE:', window.APP_STATE);
         alert('Erreur: Le système de justification n\'est pas disponible. Veuillez rafraîchir la page.');
         return;
       }
       
-      // Log tous les 10 tentatives
-      if (attempts % 10 === 0) {
-        logger.debug(`⏳ [v4.0.74] Attente module multi-downtime... ${attempts}/${MAX_ATTEMPTS}`);
+      // Log tous les 20 tentatives (toutes les 2 secondes)
+      if (attempts % 20 === 0) {
+        logger.info(`⏳ [v4.0.74] Attente module multi-downtime... ${attempts}/${MAX_ATTEMPTS} (${attempts * 100}ms écoulées)`);
       }
       
-      setTimeout(waitForModule, 50);
+      setTimeout(waitForModule, 100);
     };
     
     waitForModule();

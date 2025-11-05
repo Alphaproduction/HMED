@@ -1823,11 +1823,12 @@ app.get('/', (c) => {
             function checkDashboard() {
               attempts++;
               
-              // ✅ Vérification complète de l'initialisation
-              const isDashboardReady = window.dashboard && 
-                                      typeof window.dashboard.getDowntimeCauses === 'function' &&
-                                      window.APP_STATE && 
-                                      window.APP_STATE.isDashboardLoaded;
+              // ✅ v4.0.74 FIX FINAL: Attendre que l'application soit COMPLÈTEMENT prête
+              // APP_STATE.isReady est set à la FIN de l'initialisation (3s après dashboard)
+              const isDashboardReady = window.APP_STATE && 
+                                      window.APP_STATE.isReady === true &&
+                                      window.dashboard &&
+                                      typeof window.dashboard.getDowntimeCauses === 'function';
               
               if (isDashboardReady) {
                 console.log(\`✅ [v4.0.74] Dashboard ready after \${attempts} attempts (\${attempts * 100}ms)\`);
