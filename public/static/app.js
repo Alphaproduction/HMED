@@ -20,8 +20,16 @@ import * as Validators from './modules/validators.js';
 // 🛡️ v3.5.0: API Client avec gestion d'erreurs robuste
 import { apiClient, ApiError } from './utils/api-client.js';
 
+// 🛡️ v4.0.62: SIGNAL GLOBAL DE DÉMARRAGE - Orchestration centralisée
+window.APP_STATE = {
+  isReady: false,       // Application complètement initialisée
+  isD1Online: false,    // Base de données D1 accessible
+  isDashboardLoaded: false  // Dashboard UI chargé
+};
+
 logger.info('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
 logger.info('📦 [Modules] 5 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators');
+logger.info('🛡️ [v4.0.62] APP_STATE initialisé:', window.APP_STATE);
 
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
@@ -14596,19 +14604,25 @@ function closeTableSection() {
 }
 
 let dashboard;
-document.addEventListener('DOMContentLoaded', () => {
-  dashboard = new ProductionDashboard();
-  window.dashboard = dashboard; // Rendre disponible globalement
+document.addEventListener('DOMContentLoaded', async () => {
+  logger.info('🚀 [v4.0.62] DOMContentLoaded - Début initialisation orchestrée...');
   
-  // 🔥 v4.0.47: APPELER init() pour initialiser le champ de date automatiquement
-  dashboard.init();
-  logger.info('✅ [Init v4.0.47] Dashboard initialisé - champ date rempli automatiquement');
-  
-  // 🛡️ v2.8.6: Activer système de backup automatique
-  dashboard.setupDailyBackup();
-  logger.info('✅ [Init v2.8.6] Backup automatique activé');
-  
-  // 🎯 v2.6.13: INITIALISER LES JAUGES TRS/TRG À 0% AU CHARGEMENT
+  try {
+    // ===== ÉTAPE 1: Créer Dashboard (UI uniquement) =====
+    logger.info('📱 [v4.0.62] ÉTAPE 1/5: Création Dashboard UI...');
+    dashboard = new ProductionDashboard();
+    window.dashboard = dashboard; // Rendre disponible globalement
+    
+    // 🔥 v4.0.47: APPELER init() pour initialiser le champ de date automatiquement
+    dashboard.init();
+    window.APP_STATE.isDashboardLoaded = true;
+    logger.info('✅ [v4.0.62] ÉTAPE 1/5: Dashboard UI créé');
+    
+    // 🛡️ v2.8.6: Activer système de backup automatique
+    dashboard.setupDailyBackup();
+    logger.info('✅ [Init v2.8.6] Backup automatique activé');
+    
+    // 🎯 v2.6.13: INITIALISER LES JAUGES TRS/TRG À 0% AU CHARGEMENT
   setTimeout(() => {
     logger.info('🎯 [v2.6.13] Initialisation jauges TRS/TRG à 0%...');
     if (dashboard && typeof dashboard.animateGauge === 'function') {
@@ -14700,6 +14714,43 @@ document.addEventListener('DOMContentLoaded', () => {
   }).catch(error => {
     logger.error('❌ [v3.3.1] Erreur import dashboard module:', error);
   });
+  
+  // ===== 🛡️ v4.0.62: ORCHESTRATION FINALE - Démarrage QueueManager =====
+  setTimeout(async () => {
+    logger.info('🛡️ [v4.0.62] ÉTAPE 5/5: Vérification état application...');
+    
+    // Vérifier que tous les composants critiques sont prêts
+    const isDashboardReady = window.dashboard && window.APP_STATE.isDashboardLoaded;
+    const isQueueManagerReady = window.queueManager;
+    
+    logger.info('🛡️ [v4.0.62] État composants:', {
+      dashboard: isDashboardReady,
+      queueManager: isQueueManagerReady,
+      d1Session: !!window.d1Session
+    });
+    
+    if (isDashboardReady && isQueueManagerReady) {
+      // ✅ APPLICATION PRÊTE
+      window.APP_STATE.isReady = true;
+      logger.info('✅ [v4.0.62] ═══════════════════════════════════════');
+      logger.info('✅ [v4.0.62] APPLICATION COMPLÈTEMENT INITIALISÉE');
+      logger.info('✅ [v4.0.62] ═══════════════════════════════════════');
+      
+      // 🟢 DÉMARRER LE QUEUEMANAGER (contrôlé)
+      logger.info('🟢 [v4.0.62] Démarrage QueueManager...');
+      window.queueManager.startProcessing();
+      logger.info('✅ [v4.0.62] QueueManager démarré avec succès');
+      
+    } else {
+      logger.error('❌ [v4.0.62] Composants manquants, application non prête');
+      logger.error('❌ [v4.0.62] QueueManager NE SERA PAS démarré');
+    }
+  }, 3000); // 3 secondes après DOMContentLoaded pour stabilisation
+  
+  } catch (error) {
+    logger.error('❌ [v4.0.62] Erreur critique lors de l\'initialisation:', error);
+    logger.error('❌ [v4.0.62] Stack:', error.stack);
+  }
 });
 
 // Exposer globalement pour les événements onclick et les modules ES6

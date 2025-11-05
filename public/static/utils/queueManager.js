@@ -24,6 +24,7 @@ class QueueManager {
     this.MAX_RETRIES = 3;
     this.isProcessing = false;
     this.syncIntervalId = null;
+    this.isStarted = false; // 🛡️ v4.0.62: Flag pour éviter démarrages multiples
     
     // 🚀 v3.3.2: Système de backoff global pour erreurs 429
     this.isBackoffActive = false;
@@ -86,8 +87,9 @@ class QueueManager {
       this.processQueue();
     }, this.SYNC_INTERVAL);
 
-    // Traitement immédiat au démarrage
-    this.processQueue();
+    // 🛡️ v4.0.62: NE PLUS démarrer automatiquement
+    // Le traitement démarrera UNIQUEMENT via startProcessing() appelé depuis app.js
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Background sync configuré (en attente de startProcessing)');
   }
 
   /**
@@ -97,8 +99,36 @@ class QueueManager {
     if (this.syncIntervalId) {
       clearInterval(this.syncIntervalId);
       this.syncIntervalId = null;
+      this.isStarted = false;
       window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Background sync stopped');
     }
+  }
+  
+  /**
+   * 🛡️ v4.0.62: Démarre le traitement de la file d'attente (appelé depuis app.js)
+   * Cette fonction NE DOIT être appelée QUE lorsque APP_STATE.isReady = true
+   */
+  startProcessing() {
+    // Vérifier que l'application est prête
+    if (!window.APP_STATE || !window.APP_STATE.isReady) {
+      window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] ⚠️ Demande de démarrage REFUSÉE - APP_STATE n\'est pas prête');
+      window.logger?.warn?.bind(window.logger) || console.warn('[QueueManager] Attendez que window.APP_STATE.isReady = true');
+      return;
+    }
+    
+    // Éviter démarrages multiples
+    if (this.isStarted) {
+      window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Déjà démarré, ignoré');
+      return;
+    }
+    
+    this.isStarted = true;
+    window.logger?.info?.bind(window.logger) || console.log('[QueueManager] 🟢 Traitement autorisé par Core - Démarrage...');
+    
+    // Déclencher le premier traitement
+    this.processQueue();
+    
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] ✅ Traitement démarré avec succès');
   }
 
   /**
@@ -126,15 +156,10 @@ class QueueManager {
 
     window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Enqueued operation:', item.type, 'ID:', item.id);
     
-    // 🚀 v4.0.30: DÉCLENCHER TRAITEMENT IMMÉDIAT pour mise à jour temps réel
-    // Au lieu d'attendre le prochain intervalle (10s), traiter maintenant
-    if (!this.isProcessing) {
-      console.log('[QueueManager] 🚀 Déclenchement IMMÉDIAT du traitement...');
-      // Utiliser setTimeout(0) pour ne pas bloquer l'UI
-      setTimeout(() => this.processQueue(), 0);
-    } else {
-      console.log('[QueueManager] ⏳ Traitement déjà en cours, sera traité au prochain batch');
-    }
+    // 🛡️ v4.0.62: PLUS DE TRAITEMENT IMMÉDIAT AUTO
+    // Le traitement se fera uniquement via setInterval (après startProcessing)
+    // Cela évite les boucles infinies pendant l'initialisation
+    window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Opération ajoutée (sera traitée au prochain cycle)');
     
     return item.id;
   }
