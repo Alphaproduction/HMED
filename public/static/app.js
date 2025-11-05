@@ -14813,8 +14813,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.body.appendChild(multiDowntimeScript);
 });
 
-// Exposer globalement pour les événements onclick et les modules ES6
-window.dashboard = dashboard;
+// 🔧 v4.0.76: SUPPRESSION window.dashboard = dashboard (dashboard undefined hors DOMContentLoaded)
+// window.dashboard est déjà exposé dans le constructeur (ligne 301) et dans DOMContentLoaded (ligne 14661)
+// ❌ NE PAS réassigner ici car la variable 'dashboard' n'est pas accessible hors du scope DOMContentLoaded
 window.ProductionDashboard = ProductionDashboard;
 
 // 🚀 v2.6.36.6: ARCHITECTURE RÉACTIVE - Listener QueueManager
