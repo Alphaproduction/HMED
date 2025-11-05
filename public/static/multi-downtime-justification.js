@@ -244,6 +244,13 @@
     open(downtime, severity, hour, team) {
       logger.debug(`🔧 Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
       
+      // 🛡️ VÉRIFICATION CRITIQUE: Dashboard doit être initialisé
+      if (!window.dashboard || typeof window.dashboard.getDowntimeCauses !== 'function') {
+        logger.error('❌ OUVERTURE BLOQUÉE: Dashboard non initialisé');
+        alert('⚠️ Le système n\'est pas encore prêt. Veuillez attendre quelques secondes et réessayer.');
+        return;
+      }
+      
       // Sauvegarder les données de l'arrêt (conversion explicite en nombre)
       this.currentDowntimeData = { 
         downtime: parseInt(downtime), 
@@ -294,8 +301,23 @@
       
       logger.info('✅ equipmentCategoriesGrid trouvé');
       
+      // 🛡️ VÉRIFICATION CRITIQUE: Dashboard doit être initialisé
+      if (!window.dashboard || typeof window.dashboard.getDowntimeCauses !== 'function') {
+        logger.error('❌ Dashboard non initialisé ou getDowntimeCauses manquant');
+        categoriesContainer.innerHTML = `
+          <div class="col-span-full p-6 text-center text-red-600">
+            <i class="fas fa-exclamation-triangle text-3xl mb-3"></i>
+            <p class="font-bold text-lg mb-2">Impossible de charger les catégories</p>
+            <p class="text-sm">Le système de catégories n'est pas encore chargé.</p>
+            <p class="text-sm mt-2">Veuillez rafraîchir la page et réessayer.</p>
+          </div>
+        `;
+        this.showModal('addCauseModal');
+        return;
+      }
+      
       // Récupérer les catégories depuis le dashboard
-      const causes = window.dashboard?.getDowntimeCauses() || {};
+      const causes = window.dashboard.getDowntimeCauses();
       
       logger.debug('📊 Causes disponibles:', Object.keys(causes).length, 'catégories');
       

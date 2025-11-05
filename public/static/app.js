@@ -1063,18 +1063,58 @@ class ProductionDashboard {
         }
       }
       
-      // Boutons de justification
+      // Boutons de justification - SÉCURISÉ avec data-attributes
       if (e.target.closest('.justify-btn')) {
         e.preventDefault();
         const button = e.target.closest('.justify-btn');
-        const onclick = button.getAttribute('onclick');
-        if (onclick) {
-          // Extraire les paramètres
-          const match = onclick.match(/openDowntimeJustification\('([^']+)',\s*'([^']+)',\s*'([^']+)',\s*'([^']+)'\)/);
-          if (match) {
-            const [, downtime, severity, hour, team] = match;
-            this.openDowntimeJustification(downtime, severity, hour, team);
+        
+        try {
+          // Extraire les paramètres depuis data-attributes (100% fiable)
+          const downtime = button.dataset.downtime;
+          const severity = button.dataset.severity;
+          const hour = button.dataset.hour;
+          const team = button.dataset.team;
+          
+          if (!downtime || !severity || !hour || !team) {
+            logger.error('❌ [DÉLÉGATION] Données manquantes sur bouton justification:', {downtime, severity, hour, team});
+            alert('Erreur: Données de justification manquantes. Veuillez rafraîchir la page.');
+            return;
           }
+          
+          // Appeler la fonction de manière sécurisée (this est garanti)
+          logger.info(`✅ [DÉLÉGATION] Ouverture justification: ${downtime}min, ${severity}, ${hour}, Équipe ${team}`);
+          this.openDowntimeJustification(downtime, severity, hour, team);
+          
+        } catch (error) {
+          logger.error('❌ [DÉLÉGATION] Erreur ouverture justification:', error);
+          alert('Erreur à l\'ouverture de la modale. Veuillez réessayer.');
+        }
+      }
+      
+      // Boutons de justification depuis alertes - SÉCURISÉ avec data-attributes
+      if (e.target.closest('.alert-justify-btn, .justify-alert-button')) {
+        e.preventDefault();
+        const button = e.target.closest('.alert-justify-btn, .justify-alert-button');
+        
+        try {
+          // Extraire les paramètres depuis data-attributes (100% fiable)
+          const hour = button.dataset.hour;
+          const team = button.dataset.team;
+          const downtime = button.dataset.downtime;
+          
+          if (!hour || !team || !downtime) {
+            logger.error('❌ [DÉLÉGATION ALERTE] Données manquantes:', {hour, team, downtime});
+            alert('Erreur: Données de justification manquantes. Veuillez rafraîchir la page.');
+            return;
+          }
+          
+          // Appeler la fonction de manière sécurisée
+          logger.info(`✅ [DÉLÉGATION ALERTE] Ouverture justification: ${hour} Éq.${team} ${downtime}min`);
+          this.openDowntimeJustificationFromAlert(hour, parseInt(team), parseFloat(downtime));
+          
+        } catch (error) {
+          logger.error('❌ [DÉLÉGATION ALERTE] Erreur ouverture justification:', error);
+          alert('Erreur à l\'ouverture de la modale. Veuillez réessayer.');
         }
       }
     });
@@ -8817,7 +8857,10 @@ class ProductionDashboard {
           // ❌ Arrêt non justifié → Bouton normal
           justificationButton = `
             <button 
-              onclick="dashboard.openDowntimeJustificationFromAlert('${alert.hour}', ${alert.team}, ${alert.downtime})"
+              class="alert-justify-btn"
+              data-hour="${alert.hour}"
+              data-team="${alert.team}"
+              data-downtime="${alert.downtime}"
               class="justify-alert-button ml-auto px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs rounded-md font-medium transition-colors duration-200 flex items-center gap-1"
               title="Justifier cet arrêt">
               <i class="fas fa-edit"></i>
@@ -9389,8 +9432,11 @@ class ProductionDashboard {
             <span style="font-weight: bold; color: #dc2626;">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
-            <button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'critical', '${hour}', '${team}')" 
-                    class="justify-btn"
+            <button class="justify-btn"
+                    data-downtime="${roundedDowntime}"
+                    data-severity="critical"
+                    data-hour="${hour}"
+                    data-team="${team}"
                     style="background: #dc2626; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
                     title="URGENT: Justifier cet arrêt critique">
               <i class="fas fa-clipboard-list"></i>
@@ -9410,8 +9456,11 @@ class ProductionDashboard {
             <span style="font-weight: 600; color: #92400e;">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
-            <button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'warning', '${hour}', '${team}')" 
-                    class="justify-btn"
+            <button class="justify-btn"
+                    data-downtime="${roundedDowntime}"
+                    data-severity="warning"
+                    data-hour="${hour}"
+                    data-team="${team}"
                     style="background: #f59e0b; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
                     title="Justifier cet arrêt important">
               <i class="fas fa-clipboard-list"></i>
@@ -9431,8 +9480,11 @@ class ProductionDashboard {
             <span style="font-weight: 500;">${roundedDowntime}m</span>
           </div>
           <div style="display: flex; align-items: center; gap: 2px; margin-top: 2px;">
-            <button onclick="dashboard.openDowntimeJustification('${roundedDowntime}', 'standard', '${hour}', '${team}')" 
-                    class="justify-btn"
+            <button class="justify-btn"
+                    data-downtime="${roundedDowntime}"
+                    data-severity="standard"
+                    data-hour="${hour}"
+                    data-team="${team}"
                     style="background: #3b82f6; color: white; border: none; border-radius: 3px; padding: 2px 4px; font-size: 8px; cursor: pointer;" 
                     title="Justifier cet arrêt">
               <i class="fas fa-clipboard-list"></i>
