@@ -2078,6 +2078,164 @@ app.post('/api/production/ensure', async (c) => {
   }
 })
 
+// 🛡️ v4.0.66: ROUTES AUTO-RÉPARATRICES - Initialisation Base de Données
+// Ces routes permettent au serveur de créer/réparer automatiquement les tables
+
+// Route 1: Initialisation complète des tables (CREATE TABLE IF NOT EXISTS)
+app.post('/api/db-init', async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      return c.json({ success: false, error: 'D1 session non disponible' }, 503)
+    }
+
+    console.log('🔧 [db-init] Initialisation tables production_data...')
+
+    // Créer table production_data avec TOUS les champs
+    await session.prepare(`
+      CREATE TABLE IF NOT EXISTS production_data (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        hour TEXT NOT NULL,
+        team_number INTEGER NOT NULL,
+        quantity_produced TEXT,
+        quantity_compliant TEXT,
+        downtime_minutes REAL DEFAULT 0,
+        operator_comment TEXT DEFAULT '',
+        fabrication_order TEXT DEFAULT '',
+        batch_number TEXT DEFAULT '',
+        hourly_objective INTEGER DEFAULT 2400,
+        downtime_justified INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(date, hour, team_number)
+      )
+    `).run()
+
+    console.log('✅ [db-init] Table production_data créée/vérifiée')
+
+    // Créer table downtime_justifications
+    await session.prepare(`
+      CREATE TABLE IF NOT EXISTS downtime_justifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        hour TEXT NOT NULL,
+        team_number INTEGER NOT NULL,
+        category TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        duration_minutes REAL NOT NULL,
+        priority TEXT DEFAULT 'medium',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `).run()
+
+    console.log('✅ [db-init] Table downtime_justifications créée/vérifiée')
+
+    // Créer index pour performance
+    await session.prepare(`
+      CREATE INDEX IF NOT EXISTS idx_production_date ON production_data(date)
+    `).run()
+
+    await session.prepare(`
+      CREATE INDEX IF NOT EXISTS idx_production_date_team ON production_data(date, team_number)
+    `).run()
+
+    await session.prepare(`
+      CREATE INDEX IF NOT EXISTS idx_justifications_date ON downtime_justifications(date)
+    `).run()
+
+    console.log('✅ [db-init] Index créés')
+
+    return c.json({ 
+      success: true, 
+      message: 'Base de données initialisée avec succès',
+      tables_created: ['production_data', 'downtime_justifications'],
+      indexes_created: 3
+    })
+
+  } catch (error) {
+    console.error('❌ [db-init] Erreur:', error)
+    return c.json({ 
+      success: false, 
+      error: 'Erreur initialisation DB', 
+      message: error.message 
+    }, 500)
+  }
+})
+
+// Route 2: Migration des colonnes manquantes (ALTER TABLE ADD COLUMN)
+app.post('/api/db-migrate', async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      return c.json({ success: false, error: 'D1 session non disponible' }, 503)
+    }
+
+    console.log('🔧 [db-migrate] Migration colonnes manquantes...')
+
+    const migrations = []
+
+    // Liste des colonnes à vérifier/ajouter
+    const requiredColumns = [
+      { name: 'hourly_objective', type: 'INTEGER DEFAULT 2400' },
+      { name: 'downtime_justified', type: 'INTEGER DEFAULT 0' },
+      { name: 'fabrication_order', type: 'TEXT DEFAULT \'\'' },
+      { name: 'batch_number', type: 'TEXT DEFAULT \'\'' },
+      { name: 'updated_at', type: 'DATETIME DEFAULT CURRENT_TIMESTAMP' }
+    ]
+
+    // Récupérer colonnes existantes
+    const tableInfo = await session.prepare(`
+      PRAGMA table_info(production_data)
+    `).all()
+
+    const existingColumns = tableInfo.results.map((col: any) => col.name)
+    console.log('📋 [db-migrate] Colonnes existantes:', existingColumns)
+
+    // Ajouter colonnes manquantes
+    for (const col of requiredColumns) {
+      if (!existingColumns.includes(col.name)) {
+        try {
+          await session.prepare(`
+            ALTER TABLE production_data ADD COLUMN ${col.name} ${col.type}
+          `).run()
+          
+          migrations.push(`Ajouté: ${col.name}`)
+          console.log(`✅ [db-migrate] Colonne ${col.name} ajoutée`)
+        } catch (e) {
+          // Colonne existe déjà ou erreur SQL
+          console.warn(`⚠️ [db-migrate] Impossible d'ajouter ${col.name}:`, e.message)
+        }
+      } else {
+        console.log(`✓ [db-migrate] Colonne ${col.name} existe déjà`)
+      }
+    }
+
+    if (migrations.length === 0) {
+      return c.json({ 
+        success: true, 
+        message: 'Aucune migration nécessaire, schéma à jour',
+        migrations: []
+      })
+    }
+
+    return c.json({ 
+      success: true, 
+      message: `${migrations.length} colonne(s) ajoutée(s)`,
+      migrations
+    })
+
+  } catch (error) {
+    console.error('❌ [db-migrate] Erreur:', error)
+    return c.json({ 
+      success: false, 
+      error: 'Erreur migration DB', 
+      message: error.message 
+    }, 500)
+  }
+})
+
 // 🔥 v4.0.10: Health check endpoint pour DatabaseManager
 app.get('/api/health', async (c) => {
   try {
