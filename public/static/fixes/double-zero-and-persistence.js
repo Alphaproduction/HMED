@@ -240,9 +240,17 @@
     // 🔧 v1.0.6: Préserver "00" AVANT nettoyage
     if (str === '00') return '00';
     
-    // 🔧 v1.0.6: Nettoyer virgules locale française : "500,0" → "500"
+    // 🔧 v4.0.72: FIX CRITIQUE - Distinguer virgule décimale vs virgule de milliers
     if (str.includes(',')) {
-      str = str.replace(',', '.');
+      // Si virgule suivie de 3 chiffres exactement → virgule de milliers
+      if (/,\d{3}(?:\D|$)/.test(str)) {
+        // Supprimer la virgule de milliers : "1,700" → "1700"
+        str = str.replace(/,/g, '');
+      } else {
+        // Sinon, c'est une virgule décimale : "500,5" → "500.5"
+        str = str.replace(',', '.');
+      }
+      
       // Si après remplacement on a ".0", nettoyer
       if (str.includes('.')) {
         const num = parseFloat(str);
@@ -259,6 +267,7 @@
   /**
    * 9️⃣ FONCTION: Afficher la valeur (nettoyer les .0 sauf "00")
    * v1.0.6: Nettoie aussi les virgules de locale française
+   * v4.0.72: FIX ÉQUIPE 2 - Distinguer virgule décimale vs virgule de milliers
    */
   function displayValue(dbValue) {
     if (dbValue === null || dbValue === undefined || dbValue === '') {
@@ -270,9 +279,20 @@
     // Préserver "00" tel quel
     if (str === '00') return '00';
     
-    // 🔧 v1.0.6: Nettoyer virgules locale française : "500,0" → "500"
+    // 🔧 v4.0.72: FIX CRITIQUE - Distinguer virgule décimale vs virgule de milliers
+    // Exemples:
+    // - "1,700" = 1700 (virgule de milliers, 3 chiffres après virgule)
+    // - "500,5" = 500.5 (virgule décimale, 1-2 chiffres après virgule)
+    // - "1,700.5" = 1700.5 (virgule milliers + point décimal)
     if (str.includes(',')) {
-      str = str.replace(',', '.');
+      // Si virgule suivie de 3 chiffres exactement → virgule de milliers
+      if (/,\d{3}(?:\D|$)/.test(str)) {
+        // Supprimer la virgule de milliers : "1,700" → "1700"
+        str = str.replace(/,/g, '');
+      } else {
+        // Sinon, c'est une virgule décimale : "500,5" → "500.5"
+        str = str.replace(',', '.');
+      }
     }
     
     // Nettoyer les .0 : "500.0" → "500"
