@@ -1043,6 +1043,9 @@
   // Initialiser le module
   init();
 
+  // 🔥 v4.0.73: Charger les badges immédiatement au démarrage
+  checkPendingImprovements();
+
   // Vérifier périodiquement les améliorations en attente (toutes les 2 minutes)
   setInterval(checkPendingImprovements, 120000);
 
