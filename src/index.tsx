@@ -2529,15 +2529,38 @@ app.put('/api/production/:id', zValidator('json', productionUpdateSchema), async
   updates.push('updated_at = CURRENT_TIMESTAMP');
   bindings.push(id);
   
+  // 🛡️ v4.0.65: Protection contre requêtes malformées
+  if (updates.length === 0) {
+    console.warn(`⚠️ [API PUT /api/production/${id}] Aucun champ à mettre à jour`);
+    return c.json({ success: false, error: 'No fields to update' }, 400);
+  }
+  
+  // 🛡️ v4.0.65: Valider que tous les bindings sont définis
+  const invalidBindings = bindings.filter((b, i) => b === undefined);
+  if (invalidBindings.length > 0) {
+    console.error(`❌ [API PUT /api/production/${id}] Bindings invalides détectés:`, bindings);
+    return c.json({ success: false, error: 'Invalid bindings' }, 400);
+  }
+  
+  console.log(`🔍 [API PUT /api/production/${id}] SQL: UPDATE production_data SET ${updates.join(', ')} WHERE id = ?`);
+  console.log(`🔍 [API PUT /api/production/${id}] Bindings (${bindings.length}):`, bindings);
+  
   // 🚨 v2.3.11: Utiliser session au lieu de DB directement
   // Garantit que l'écriture sera visible aux lectures suivantes dans la même session
-  await session.prepare(`
+  const result = await session.prepare(`
     UPDATE production_data 
     SET ${updates.join(', ')}
     WHERE id = ?
   `).bind(...bindings).run()
   
-    return c.json({ success: true })
+  // 🛡️ v4.0.65: Vérifier que la ligne existe
+  if (result.meta && result.meta.changes === 0) {
+    console.warn(`⚠️ [API PUT /api/production/${id}] Aucune ligne affectée (ID introuvable)`);
+    return c.json({ success: false, error: 'Record not found' }, 404);
+  }
+  
+  console.log(`✅ [API PUT /api/production/${id}] Mise à jour réussie:`, result.meta);
+  return c.json({ success: true, meta: result.meta })
   } catch (error) {
     console.error('D1 Error:', error);
     return c.json({
