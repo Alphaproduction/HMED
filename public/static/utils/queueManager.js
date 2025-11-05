@@ -136,9 +136,11 @@ class QueueManager {
    * @param {Object} operation - L'opération à mettre en file
    * @param {string} operation.type - Type d'opération ('save', 'ensure', 'delete')
    * @param {Object} operation.data - Données de l'opération
+   * @param {Object} operation.options - Options (ex: {isSilent: true}) 🛡️ v4.0.63
    * @returns {string} - ID de l'opération
    * 
    * 🚀 v4.0.30: Traitement IMMÉDIAT après enqueue pour mise à jour temps réel
+   * 🛡️ v4.0.63: Support flag isSilent pour éviter boucle au démarrage
    */
   enqueue(operation) {
     const queue = this.getQueue();
@@ -559,6 +561,20 @@ class QueueManager {
       
       // 🔥 v4.0.49k: Mettre à jour le cache local après sauvegarde réussie
       this.lastSavedData.set(id, { ...payloadData });
+      
+      // 🛡️ v4.0.63: Respecter le flag isSilent pour éviter boucle au démarrage
+      if (item.options && item.options.isSilent) {
+        console.log(`🔇 [QueueManager v4.0.63] Sauvegarde silencieuse (isSilent=true) pour ID=${id} - SKIP save-success event`);
+        return true; // Succès mais sans événement
+      }
+      
+      // 🛡️ v4.0.63 AUTO-FIX SILENCIEUX: Détection AUTO-FIX au démarrage
+      // Si AUTO-FIX activé ET en phase de chargement initial → Silent
+      // Évite que les 16 PUT envoyés au démarrage déclenchent 16x updatePriorityAlerts
+      if (autoFixEnabled && window.APP_STATE && window.APP_STATE.isInitialDataLoad) {
+        console.log(`🔇 [QueueManager v4.0.63] AUTO-FIX au démarrage pour ID=${id} (isInitialDataLoad=true) - SKIP save-success event`);
+        return true; // Succès mais sans événement
+      }
       
       // 🚀 v2.6.36.6: Émettre événement pour mise à jour UI
       // Architecture correcte: QueueManager déclenche les calculs UI APRÈS sauvegarde

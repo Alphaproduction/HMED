@@ -24,7 +24,8 @@ import { apiClient, ApiError } from './utils/api-client.js';
 window.APP_STATE = {
   isReady: false,       // Application complètement initialisée
   isD1Online: false,    // Base de données D1 accessible
-  isDashboardLoaded: false  // Dashboard UI chargé
+  isDashboardLoaded: false,  // Dashboard UI chargé
+  isInitialDataLoad: true  // 🛡️ v4.0.63: Flag chargement initial (AUTO-FIX silencieux)
 };
 
 logger.info('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
@@ -2601,6 +2602,12 @@ class ProductionDashboard {
           
           // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" après chargement
           this.updateTableObjectivesColumn();
+          
+          // 🛡️ v4.0.63: Marquer fin du chargement initial (AUTO-FIX silencieux terminé)
+          setTimeout(() => {
+            window.APP_STATE.isInitialDataLoad = false;
+            console.log('✅ [v4.0.63] Chargement initial terminé - AUTO-FIX events normaux réactivés');
+          }, 1000); // Attendre 1s de plus pour laisser QueueManager traiter la queue initiale
         }, 500);
         
       } else if (result.success && result.fallback) {
@@ -6172,7 +6179,8 @@ class ProductionDashboard {
     }
   }
   
-  async autoSaveRow(row) {
+  // 🛡️ v4.0.63: Ajout paramètre options pour transmission à saveRowData
+  async autoSaveRow(row, options = {}) {
     const id = row.dataset.id;
     const hour = row.dataset.hour;
     const team = row.dataset.team;
@@ -6183,7 +6191,7 @@ class ProductionDashboard {
       return;
     }
     
-    await this.saveRowData(id, hour, team, true); // true = auto-save
+    await this.saveRowData(id, hour, team, true, options); // true = auto-save, options = {isSilent: true} si besoin
   }
   
   // 🚀 QUEUE-BASED ARCHITECTURE v2.0.0
@@ -6223,7 +6231,8 @@ class ProductionDashboard {
   
   // 🚀 QUEUE-BASED ARCHITECTURE v2.0.0
   // Version simplifiée et non-bloquante utilisant localStorage queue
-  saveRowData(id, hour, team, isAutoSave = false) {
+  // 🛡️ v4.0.63: Ajout paramètre options pour flag isSilent (AUTO-FIX silencieux au démarrage)
+  saveRowData(id, hour, team, isAutoSave = false, options = {}) {
     const row = document.querySelector(`tr[data-id="${id}"]`) || 
                 document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     
@@ -6289,6 +6298,7 @@ class ProductionDashboard {
       const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
       
       // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
+      // 🛡️ v4.0.63: Passer options (ex: {isSilent: true}) pour éviter event loop au démarrage
       if (window.queueManager) {
         window.queueManager.enqueue({
           type: 'save',
@@ -6302,7 +6312,8 @@ class ProductionDashboard {
             hourlyTarget: hourlyTarget,
             downtime_minutes: downtime_minutes,  // 🔧 v1.0.5: Envoyer le downtime calculé
             downtime_justified: isJustified  // ✅ v3.3.12: Sauvegarder le statut de justification
-          }
+          },
+          options: options  // 🛡️ v4.0.63: Transmettre options pour isSilent
         });
         
         logger.info(`🚀 [v2.6.36.6 saveRowData] Opération 'save' ajoutée à la queue: ID=${id}`);
