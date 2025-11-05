@@ -28,9 +28,15 @@
 
 ## 📥 TÉLÉCHARGEMENT
 
-**Fichier backup** : `webapp-queuemanager-fixed-20251105-174641.tar.gz`  
-**Taille** : 150 MB  
-**Localisation** : `/home/user/webapp-queuemanager-fixed-20251105-174641.tar.gz`
+**📦 TÉLÉCHARGER LE BACKUP** :
+- **Fichier** : `webapp-queuemanager-fixed-20251105-174641.tar.gz`  
+- **Taille** : 150 MB  
+- **Localisation AI Drive** : `/mnt/aidrive/webapp-queuemanager-fixed-20251105-174641.tar.gz`
+
+**🔗 Pour télécharger** :
+1. Ouvrir l'onglet **AI Drive** dans l'interface
+2. Chercher le fichier `webapp-queuemanager-fixed-20251105-174641.tar.gz`
+3. Cliquer sur le bouton de téléchargement
 
 **Commande pour restaurer** :
 ```bash
