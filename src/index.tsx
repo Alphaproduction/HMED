@@ -1856,11 +1856,11 @@ app.post('/api/db-init', async (c) => {
         team_number INTEGER NOT NULL,
         quantity_produced TEXT DEFAULT NULL,
         quantity_compliant TEXT DEFAULT NULL,
-        downtime_minutes REAL DEFAULT 0,
-        downtime_justified INTEGER DEFAULT 0,
+        downtime_minutes REAL DEFAULT NULL,
+        downtime_justified INTEGER DEFAULT NULL,
         fabrication_order TEXT DEFAULT '',
         batch_number TEXT DEFAULT '',
-        rework_quantity INTEGER DEFAULT 0,
+        rework_quantity INTEGER DEFAULT NULL,
         operator_comment TEXT,
         hourly_objective INTEGER DEFAULT 2400,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -1893,7 +1893,7 @@ app.post('/api/db-init', async (c) => {
         production_date DATE NOT NULL,
         hour TEXT NOT NULL,
         team_number INTEGER NOT NULL,
-        downtime_minutes REAL DEFAULT 0,
+        downtime_minutes REAL DEFAULT NULL,
         quantity_produced INTEGER,
         hourly_objective INTEGER,
         is_justified INTEGER DEFAULT 0,
@@ -1964,7 +1964,7 @@ app.post('/api/db-migrate', async (c) => {
     
     // 1. Ajouter colonne rework_quantity si manquante
     try {
-      await DB.prepare(`ALTER TABLE production_data ADD COLUMN rework_quantity INTEGER DEFAULT 0`).run()
+      await DB.prepare(`ALTER TABLE production_data ADD COLUMN rework_quantity INTEGER DEFAULT NULL`).run()
       results.push('✅ Colonne rework_quantity ajoutée')
     } catch (e) {
       if (e.message.includes('duplicate column')) {
@@ -1982,7 +1982,7 @@ app.post('/api/db-migrate', async (c) => {
           production_date DATE NOT NULL,
           hour TEXT NOT NULL,
           team_number INTEGER NOT NULL,
-          downtime_minutes REAL DEFAULT 0,
+          downtime_minutes REAL DEFAULT NULL,
           quantity_produced INTEGER,
           hourly_objective INTEGER,
           is_justified INTEGER DEFAULT 0,
@@ -2101,12 +2101,12 @@ app.post('/api/db-init', async (c) => {
         team_number INTEGER NOT NULL,
         quantity_produced TEXT,
         quantity_compliant TEXT,
-        downtime_minutes REAL DEFAULT 0,
+        downtime_minutes REAL DEFAULT NULL,
         operator_comment TEXT DEFAULT '',
         fabrication_order TEXT DEFAULT '',
         batch_number TEXT DEFAULT '',
         hourly_objective INTEGER DEFAULT 2400,
-        downtime_justified INTEGER DEFAULT 0,
+        downtime_justified INTEGER DEFAULT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(date, hour, team_number)
@@ -2180,7 +2180,7 @@ app.post('/api/db-migrate', async (c) => {
     // Liste des colonnes à vérifier/ajouter
     const requiredColumns = [
       { name: 'hourly_objective', type: 'INTEGER DEFAULT 2400' },
-      { name: 'downtime_justified', type: 'INTEGER DEFAULT 0' },
+      { name: 'downtime_justified', type: 'INTEGER DEFAULT NULL' },
       { name: 'fabrication_order', type: 'TEXT DEFAULT \'\'' },
       { name: 'batch_number', type: 'TEXT DEFAULT \'\'' },
       { name: 'updated_at', type: 'DATETIME DEFAULT CURRENT_TIMESTAMP' }
