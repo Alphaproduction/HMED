@@ -503,6 +503,16 @@ class QueueManager {
         console.warn(`💡 [v4.0.49k] Activez "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement.`);
       } else if (autoFixEnabled && hasDataChanged) {
         console.log(`✅ [v4.0.49k] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
+        
+        // 🛡️ v4.0.67: FORCER isSilent pour AUTO-FIX
+        // Si pas déjà dans item.options, ajouter automatiquement
+        if (!item.options) {
+          item.options = {};
+        }
+        if (!item.options.hasOwnProperty('isSilent') && autoFixEnabled && !lastSaved) {
+          item.options.isSilent = true;
+          console.log(`🔇 [v4.0.67] AUTO-FIX détecté (première sauvegarde) → isSilent=true forcé`);
+        }
       } else if (hasDataChanged) {
         console.log(`✅ [v4.0.49k] Envoi PUT /api/production/${id}:`, payloadData);
       }
