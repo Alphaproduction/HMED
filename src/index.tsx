@@ -1788,7 +1788,7 @@ app.get('/', (c) => {
         {/* Performance indicator loader moved to external file to avoid JSX escaping */}
         <script type="module" src={`/static/performance-indicator-loader.js?${cacheBuster}`}></script>
         {/* 🔥 v1.0.29: FORÇAGE CACHE - Nouveau nom de fichier */}
-        <script type="module" src="/static/app-v1029.js"></script>
+        <script type="module" src={`/static/app.js?v=${Date.now()}`}></script>
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         <script src={`/static/empty-fields-fix.js?${cacheBuster}`}></script>
