@@ -8487,11 +8487,23 @@ class ProductionDashboard {
 
   
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
+  // 🛡️ v4.0.64: Debounce pour éviter appels multiples (save-success + loadData + SmartSync)
   async updatePriorityAlerts(productionData = null) {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
     
-    console.log(`🚀 [updatePriorityAlerts] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
+    // 🛡️ v4.0.64: Debounce 300ms - Regroupe appels multiples en 1 seul
+    if (this.updatePriorityAlertsTimeout) {
+      console.log(`⏸️ [updatePriorityAlerts v4.0.64] Appel ignoré (debounce actif, ${Date.now() - this.updatePriorityAlertsLastCall}ms depuis dernier)`);
+      return;
+    }
+    
+    this.updatePriorityAlertsTimeout = setTimeout(() => {
+      this.updatePriorityAlertsTimeout = null;
+    }, 300);
+    this.updatePriorityAlertsLastCall = Date.now();
+    
+    console.log(`🚀 [updatePriorityAlerts v4.0.64] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
     
     // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
     const dbJustifications = new Map();
