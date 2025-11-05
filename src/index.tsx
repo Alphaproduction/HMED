@@ -1762,8 +1762,6 @@ app.get('/', (c) => {
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
         {/* Système d'authentification */}
         <script src={`/static/auth-check.js?${cacheBuster}`}></script>
-        {/* CRITIQUE: SANS defer pour exécution IMMÉDIATE après logger */}
-        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
         {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
         {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
@@ -1787,8 +1785,7 @@ app.get('/', (c) => {
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
         {/* Performance indicator loader moved to external file to avoid JSX escaping */}
         <script type="module" src={`/static/performance-indicator-loader.js?${cacheBuster}`}></script>
-        {/* 🔥 v1.0.29: FORÇAGE CACHE - Nouveau nom de fichier */}
-        <script type="module" src={`/static/app.js?v=${Date.now()}`}></script>
+        {/* 🔥 v4.0.69: RETRAIT duplication app.js (déjà chargé ligne ~1815) */}
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         <script src={`/static/empty-fields-fix.js?${cacheBuster}`}></script>
@@ -1813,6 +1810,10 @@ app.get('/', (c) => {
         {/* 🔥 v1.1.7: APPLICATION PRINCIPALE - Dashboard + Listeners */}
         {/* 🔧 v1.1.8: Chargé comme module ES6 (import statements) */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
+        
+        {/* 🔧 v4.0.69: FIX RACE CONDITION - Charger APRÈS app.js pour que window.dashboard existe */}
+        {/* Multi-downtime justification dépend de window.dashboard.getDowntimeCauses() */}
+        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
