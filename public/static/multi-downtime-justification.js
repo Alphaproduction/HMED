@@ -70,18 +70,33 @@
     
     /**
      * Initialiser le système
+     * 🔧 v4.0.74: ATTENTE DASHBOARD avant setupEventListeners
      */
     init() {
-      logger.info('🔧 Initialisation système justifications multiples...');
+      logger.info('🔧 [v4.0.74] Initialisation système justifications multiples...');
       
-      // Attendre que le DOM soit prêt
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
+      // 🛡️ v4.0.74: VÉRIFICATION CRITIQUE - Dashboard doit être prêt
+      const waitForDashboard = () => {
+        if (!window.dashboard || typeof window.dashboard.getDowntimeCauses !== 'function') {
+          logger.debug('⏳ [v4.0.74] init() - Dashboard pas encore prêt, attente 50ms...');
+          setTimeout(waitForDashboard, 50);
+          return;
+        }
+        
+        logger.info('✅ [v4.0.74] init() - Dashboard prêt, configuration event listeners...');
+        
+        // Dashboard prêt, configurer les event listeners
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', () => {
+            this.setupEventListeners();
+          });
+        } else {
           this.setupEventListeners();
-        });
-      } else {
-        this.setupEventListeners();
-      }
+        }
+      };
+      
+      // Démarrer l'attente
+      waitForDashboard();
     },
     
     /**
