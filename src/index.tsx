@@ -1767,6 +1767,8 @@ app.get('/', (c) => {
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
         {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
+        {/* 🛡️ v4.0.71: Wrapper fetch universel avec retry + timeout */}
+        <script src={`/static/utils/fetch-with-retry.js?${cacheBuster}`}></script>
         {/* 🗄️ v4.0.0: Gestionnaire de bases de données avec diagnostic et réactivation */}
         <script src={`/static/utils/DatabaseManager.js?${cacheBuster}`}></script>
         {/* 🚨 v3.3.13: Système de monitoring intelligent des sauvegardes */}

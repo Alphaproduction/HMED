@@ -8506,7 +8506,13 @@ class ProductionDashboard {
     // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
     const dbJustifications = new Map();
     try {
-      const response = await fetch(`/api/downtime-justifications/${this.currentDate}`);
+      // 🛡️ v4.0.71: Utiliser fetchWithRetry pour tolérer erreurs 502
+      const response = await window.fetchWithRetry(`/api/downtime-justifications/${this.currentDate}`, {}, {
+        maxRetries: 2,
+        timeout: 5000,
+        context: 'PriorityAlerts'
+      });
+      
       if (response.ok) {
         const result = await response.json();
         const justifications = result.justifications || result.data || [];

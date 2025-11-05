@@ -389,13 +389,18 @@ export class CrossDeviceSync {
     }
     
     try {
-      const response = await fetch('/api/production/sync/push', {
+      // 🛡️ v4.0.71: Utiliser fetchWithRetry pour tolérer erreurs 502
+      const response = await window.fetchWithRetry('/api/production/sync/push', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           deviceId: this.deviceId,
           changes: changes
         })
+      }, {
+        maxRetries: 2,
+        timeout: 5000,
+        context: 'CrossDeviceSync'
       });
       
       const data = await response.json();
