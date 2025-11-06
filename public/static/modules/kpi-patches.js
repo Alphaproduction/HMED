@@ -29,35 +29,56 @@ export function applyKPIPatches() {
   ProductionDashboard.prototype.updateAllDisplays = function() {
     logger.info('🔄 [kpi-patches] updateAllDisplays appelé - REDIRECTION vers méthodes natives');
     
-    try {
-      // 🎯 UTILISER LES MÉTHODES NATIVES qui utilisent this.theoreticalHourlyTarget
-      const tableData = this.getTableData(); // Méthode native
-      
-      logger.debug(`📊 [kpi-patches] getTableData() retourné ${tableData.length} lignes`);
-      logger.debug('📊 [kpi-patches] Objectif horaire actuel:', this.theoreticalHourlyTarget);
-      
-      // Appeler les méthodes natives qui utilisent this.theoreticalHourlyTarget
-      this.updateKPIsFromTableData(tableData);
-      this.updateMainDashboardCards(tableData);
-      this.updateTRSGauges(tableData);
-      
-      // 🆕 CRITIQUE: Mettre à jour les statistiques du tableau (les 4 cases en bas)
-      if (typeof updateMainTableStats === 'function') {
-        // Convertir tableData au format attendu par updateMainTableStats
-        const dataForStats = tableData.map(row => ({
-          quantity_produced: row.quantityProduced,
-          quantity_compliant: row.quantityCompliant,
-          downtime_minutes: row.downtime
-        }));
-        updateMainTableStats(dataForStats);
-        logger.info('✅ [kpi-patches] Statistiques du tableau mises à jour');
+    // 🔧 v4.0.86: DÉLAI pour laisser le DOM se mettre à jour AVANT de lire
+    // PROBLÈME: getTableData() lisait le DOM trop tôt → Total produit: 0
+    // SOLUTION: Attendre que le navigateur finisse de rendre le DOM
+    requestAnimationFrame(() => {
+      try {
+        // 🎯 UTILISER LES MÉTHODES NATIVES qui utilisent this.theoreticalHourlyTarget
+        const tableData = this.getTableData(); // Méthode native
+        
+        logger.debug(`📊 [kpi-patches] getTableData() retourné ${tableData.length} lignes`);
+        logger.debug('📊 [kpi-patches] Objectif horaire actuel:', this.theoreticalHourlyTarget);
+        
+        // Calculer total pour debug
+        const totalProduced = tableData.reduce((sum, row) => sum + (row.quantityProduced || 0), 0);
+        logger.info(`📊 [kpi-patches] Total produit calculé: ${totalProduced}`);
+        
+        if (totalProduced === 0 && tableData.length > 0) {
+          logger.warn('⚠️ [kpi-patches] ATTENTION: Total produit = 0 mais ${tableData.length} lignes présentes');
+          logger.warn('⚠️ [kpi-patches] Probable lecture DOM trop tôt, réessayer dans 100ms...');
+          
+          // Réessayer après un délai supplémentaire
+          setTimeout(() => {
+            logger.info('🔄 [kpi-patches] Réessai updateAllDisplays après délai...');
+            this.updateAllDisplays();
+          }, 100);
+          return;
+        }
+        
+        // Appeler les méthodes natives qui utilisent this.theoreticalHourlyTarget
+        this.updateKPIsFromTableData(tableData);
+        this.updateMainDashboardCards(tableData);
+        this.updateTRSGauges(tableData);
+        
+        // 🆕 CRITIQUE: Mettre à jour les statistiques du tableau (les 4 cases en bas)
+        if (typeof updateMainTableStats === 'function') {
+          // Convertir tableData au format attendu par updateMainTableStats
+          const dataForStats = tableData.map(row => ({
+            quantity_produced: row.quantityProduced,
+            quantity_compliant: row.quantityCompliant,
+            downtime_minutes: row.downtime
+          }));
+          updateMainTableStats(dataForStats);
+          logger.info('✅ [kpi-patches] Statistiques du tableau mises à jour');
+        }
+        
+        logger.info('✅ [kpi-patches] Tous les afficheurs mis à jour via méthodes natives');
+        
+      } catch (error) {
+        logger.error('❌ [kpi-patches] Erreur mise à jour afficheurs:', error);
       }
-      
-      logger.info('✅ [kpi-patches] Tous les afficheurs mis à jour via méthodes natives');
-      
-    } catch (error) {
-      logger.error('❌ [kpi-patches] Erreur mise à jour afficheurs:', error);
-    }
+    });
   };
 
   // ====================================================================
