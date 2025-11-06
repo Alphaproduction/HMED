@@ -19,6 +19,7 @@ import { initProductionChart, productionChartAPI } from '../production-chart.js'
 import { initCosmeticChat, cosmeticChatAPI } from '../cosmetic-ai-chat.js';
 import { initDoubleZeroPersistence, doubleZeroPersistenceAPI } from '../double-zero-persistence.js';
 import { initCustomDowntimeCauses, customDowntimeCausesAPI } from '../custom-downtime-causes.js';
+import { initHourlyReminderSettings, hourlyReminderSettingsAPI } from '../hourly-reminder-settings.js';
 
 /**
  * Configurer les chargeurs de modules événementiels
@@ -269,6 +270,34 @@ export function setupModuleLoaders() {
   });
   
   // ====================================================================
+  // 9. Hourly Reminder Settings (ES6 modulaire)
+  // ====================================================================
+  eventBus.on('bootstrap:modules:hourlysettings:load', async () => {
+    const start = Date.now();
+    logger.debug('[ModuleLoaders] Chargement Hourly Reminder Settings (ES6)...');
+    
+    try {
+      const result = initHourlyReminderSettings();
+      const duration = Date.now() - start;
+      
+      eventBus.emitSync('bootstrap:module:loaded', {
+        module: 'hourlysettings',
+        duration,
+        result: true,
+        api: hourlyReminderSettingsAPI
+      });
+      
+      logger.success(`✅ [ModuleLoaders] Hourly Reminder Settings ES6 initialisé (${duration}ms)`);
+    } catch (error) {
+      logger.error('[ModuleLoaders] Erreur Hourly Reminder Settings:', error);
+      eventBus.emitSync('bootstrap:module:error', {
+        module: 'hourlysettings',
+        error
+      });
+    }
+  });
+  
+  // ====================================================================
   // Gestionnaire d'erreurs global
   // ====================================================================
   eventBus.on('bootstrap:module:error', ({ module, error }) => {
@@ -282,7 +311,7 @@ export function setupModuleLoaders() {
     });
   });
   
-  logger.success('✅ [ModuleLoaders] 8 chargeurs configurés');
+  logger.success('✅ [ModuleLoaders] 9 chargeurs configurés');
 }
 
 /**
@@ -313,7 +342,8 @@ export function getModuleAPIs() {
     productionChart: productionChartAPI,
     cosmeticChat: cosmeticChatAPI,
     doubleZeroPersistence: doubleZeroPersistenceAPI,
-    customDowntimeCauses: customDowntimeCausesAPI
+    customDowntimeCauses: customDowntimeCausesAPI,
+    hourlyReminderSettings: hourlyReminderSettingsAPI
   };
 }
 
