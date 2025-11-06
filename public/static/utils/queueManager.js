@@ -534,7 +534,47 @@ class QueueManager {
         console.log(`✅ [v4.0.49k] Envoi PUT /api/production/${id}:`, payloadData);
       }
       
-      const response = await d1Fetch('/api/production/' + id, {
+      // 🔧 v4.0.85: FIX AUTO-FIX avec IDs temporaires
+      // Si l'ID est temporaire (commence par "temp-"), appeler /ensure d'abord
+      let finalId = id;
+      if (String(id).startsWith('temp-')) {
+        console.log(`🔧 [v4.0.85] ID temporaire détecté: ${id}, appel de /ensure...`);
+        
+        // Extraire date, hour, team depuis l'ID temporaire
+        // Format: temp-TIMESTAMP-STARTh-ENDh-TEAM
+        const parts = String(id).split('-');
+        if (parts.length >= 5) {
+          const startHour = parts[2].replace('h', '');
+          const endHour = parts[3].replace('h', '');
+          const team = parts[4];
+          const hour = `${startHour}h-${endHour}h`;
+          const date = payloadData.production_date || currentDate;
+          
+          const ensureResponse = await d1Fetch('/api/production/ensure', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              date: date,
+              hour: hour,
+              team_number: parseInt(team)
+            })
+          });
+          
+          if (ensureResponse.ok) {
+            const ensureData = await ensureResponse.json();
+            finalId = ensureData.id;
+            console.log(`✅ [v4.0.85] Entrée créée/trouvée avec ID: ${finalId}`);
+          } else {
+            console.error(`❌ [v4.0.85] Échec création entrée pour ${id}`);
+            return 'ERROR';
+          }
+        } else {
+          console.error(`❌ [v4.0.85] Format ID temporaire invalide: ${id}`);
+          return 'ERROR';
+        }
+      }
+      
+      const response = await d1Fetch('/api/production/' + finalId, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payloadData)
