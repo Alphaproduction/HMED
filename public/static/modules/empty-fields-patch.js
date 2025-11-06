@@ -9,7 +9,7 @@
 // - Patche createTableRow() et calculateDowntime()
 // ====================================================================
 
-import { logger } from './logger.js';
+import { logger } from '../logger.js';
 
 /**
  * Classe pour corriger l'affichage des cases vides

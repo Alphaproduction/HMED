@@ -10,7 +10,7 @@
 // - Fonctions console pour debug (forceUpdateDisplays, etc.)
 // ====================================================================
 
-import { logger } from './logger.js';
+import { logger } from '../logger.js';
 
 /**
  * Applique les patches aux méthodes de ProductionDashboard
