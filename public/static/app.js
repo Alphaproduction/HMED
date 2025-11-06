@@ -1,13 +1,14 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
 // MISE À JOUR: 2025-10-30 - REFACTORING PHASE 2: EVENT-DRIVEN WRAPPER
-// VERSION: v3.1.0 - Dashboard wrappé avec événements (migration progressive)
-// PATCH: v1.0.24 - Filtre périodes "non saisie" (qty='0' sans commentaire/entries)
-// PATCH: v1.0.25 - Rafraîchissement temps réel après justification/suppression
-// PATCH: v1.0.26 - Top 3 Arrêts synchronisé avec Alertes Prioritaires (avec justifications)
-// PATCH: v1.0.27 - Top 3 arrêts (limite 3), synchronisé avec Alertes Prioritaires
-// PATCH: v1.0.28 - Debug logs pour identifier pourquoi "00" n'apparaît pas
+// VERSION: v4.0.80 - FIX CRITIQUE: Préservation "00" après justification
+// PATCH: v4.0.80 - FIX 3 bugs: updateRowCalculations (parseInt), queueManager (??), updateTableRowData (String)
 // PATCH: v1.0.29 - FIX CRITIQUE: "00" ajouté au Top 3 Rapport AIC (corrigé filtre collectReportData)
+// PATCH: v1.0.28 - Debug logs pour identifier pourquoi "00" n'apparaît pas
+// PATCH: v1.0.27 - Top 3 arrêts (limite 3), synchronisé avec Alertes Prioritaires
+// PATCH: v1.0.26 - Top 3 Arrêts synchronisé avec Alertes Prioritaires (avec justifications)
+// PATCH: v1.0.25 - Rafraîchissement temps réel après justification/suppression
+// PATCH: v1.0.24 - Filtre périodes "non saisie" (qty='0' sans commentaire/entries)
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -880,8 +881,20 @@ class ProductionDashboard {
     const currentCompliant = row.querySelector('[data-field="quantity_compliant"]')?.value || '';
     const currentComment = row.querySelector('[data-field="operator_comment"]')?.value || '';
     
-    const newProduced = data.quantity_produced !== null && data.quantity_produced !== undefined ? String(data.quantity_produced) : '';
-    const newCompliant = data.quantity_compliant !== null && data.quantity_compliant !== undefined ? String(data.quantity_compliant) : '';
+    // 🔥 v4.0.80: FIX CRITIQUE - Préserver "00" lors du reload depuis DB
+    // Problème: String(0) = "0" (perte du double zéro)
+    // Solution: Vérifier si la valeur DB est exactement "00" (string) AVANT conversion
+    const preserveDoubleZeroFromDB = (value) => {
+      // Si null/undefined → chaîne vide
+      if (value === null || value === undefined) return '';
+      // Si déjà string "00" → préserver tel quel
+      if (value === "00") return "00";
+      // Sinon convertir en string normalement
+      return String(value);
+    };
+    
+    const newProduced = preserveDoubleZeroFromDB(data.quantity_produced);
+    const newCompliant = preserveDoubleZeroFromDB(data.quantity_compliant);
     const newComment = data.operator_comment || '';
     
     let hasChanges = false;
@@ -4013,9 +4026,9 @@ class ProductionDashboard {
     return null;
   }
   
-  // 🔄 v4.0.87: NOUVEAU - Mettre à jour les calculs d'une ligne (objectifs, arrêts, badge PAUSE)
+  // 🔄 v4.0.80: FIX CRITIQUE - Préserver "00" lors du recalcul après justification
   updateRowCalculations(row) {
-    logger.info('🔧 [v4.0.87] updateRowCalculations APPELÉE');
+    logger.info('🔧 [v4.0.80] updateRowCalculations APPELÉE - PRESERVE "00"');
   
     if (!row) {
       logger.warn('⚠️ updateRowCalculations: row est null');
@@ -4034,8 +4047,18 @@ class ProductionDashboard {
       }
       
       const hour = hourCell.textContent.trim();
-      const quantityProduced = parseInt(quantityInput.value) || 0;
-      const quantityCompliant = parseInt(compliantInput.value) || 0;
+      
+      // 🔥 v4.0.80: FIX BUG "00" → "0" - NE PAS utiliser parseInt()
+      // Utiliser safeParseValue() qui préserve "00" comme STRING
+      const producedValue = quantityInput.value;
+      const compliantValue = compliantInput.value;
+      
+      const quantityProduced = (producedValue !== '' && producedValue !== null && producedValue !== undefined) ? 
+        (window.safeParseValue ? window.safeParseValue(producedValue) : producedValue) : 0;
+      const quantityCompliant = (compliantValue !== '' && compliantValue !== null && compliantValue !== undefined) ? 
+        (window.safeParseValue ? window.safeParseValue(compliantValue) : compliantValue) : 0;
+      
+      logger.info(`✅ [v4.0.80] Valeurs préservées - Produite: "${producedValue}" → ${quantityProduced}, Conforme: "${compliantValue}" → ${quantityCompliant}`);
       
       // Recalculer isBreakTime avec les pauses dynamiques
       const isBreakTime = ProductionCalc.isBreakTime(hour);

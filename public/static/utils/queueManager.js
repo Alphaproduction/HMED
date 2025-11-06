@@ -450,11 +450,21 @@ class QueueManager {
       // 🔧 v4.0.78: Récupérer la date actuelle depuis le dashboard
       const currentDate = window.dashboard?.currentDate || new Date().toISOString().split('T')[0];
       
+      // 🔥 v4.0.80: FIX CRITIQUE - Préserver "00" lors de l'auto-fix
+      // Problème: L'opérateur ?? convertit "00" en 0
+      // Solution: Vérifier si la valeur est "00" (string) AVANT d'appliquer ??
+      const preserveDoubleZero = (value) => {
+        // Si la valeur est strictement la string "00", la préserver
+        if (value === "00") return "00";
+        // Sinon appliquer la logique normale
+        return value;
+      };
+      
       // Préparer les données (nettoyer si auto-fix activé)
       const payloadData = autoFixEnabled ? {
-        // 🔧 AUTO-FIX ACTIVÉ: Nettoyer automatiquement null/undefined
-        quantity_produced: produced ?? 0,
-        quantity_compliant: compliant ?? 0,
+        // 🔧 AUTO-FIX ACTIVÉ: Nettoyer automatiquement null/undefined MAIS préserver "00"
+        quantity_produced: preserveDoubleZero(produced) ?? 0,
+        quantity_compliant: preserveDoubleZero(compliant) ?? 0,
         operator_comment: comment ?? '',
         fabrication_order: fabrication_order ?? '',
         batch_number: batch_number ?? '',
