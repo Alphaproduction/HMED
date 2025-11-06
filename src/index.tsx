@@ -22,7 +22,8 @@ const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
 // 🔗 v4.0.83: Monter les routes modulaires (APRÈS déclaration de app)
 // Note: Routes production migrées vers src/routes/production.ts
-app.route("/api/production-NEW", productionRoutes)  // Test avec suffixe -NEW pour éviter conflits
+// 🔧 CRITICAL FIX: Monter sur /api/production (pas -NEW) pour compatibilité frontend
+app.route("/api/production", productionRoutes)
 app.route("/api/audit", auditRoutes)  // 📜 v4.0.84: Routes audit BPF/GMP
 
 // 🚨 v2.3.11: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
