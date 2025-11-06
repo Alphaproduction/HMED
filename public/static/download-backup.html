@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📦 Backup v4.0.84 - Téléchargement</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen flex items-center justify-center p-6">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-2xl w-full">
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full mb-4">
+                <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"></path>
+                </svg>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                📦 Backup v4.0.84
+            </h1>
+            <p class="text-gray-600">
+                Production Dashboard - Conformité BPF/GMP
+            </p>
+        </div>
+
+        <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                <svg class="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                Informations du Backup
+            </h2>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">📅 Date:</span>
+                    <span class="font-semibold text-gray-800">2025-11-06</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">🏷️ Version:</span>
+                    <span class="font-semibold text-gray-800">v4.0.84</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">📦 Taille:</span>
+                    <span class="font-semibold text-gray-800">5.6 MB</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">🔐 Commit:</span>
+                    <span class="font-mono font-semibold text-gray-800">b661fa4</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
+            <h3 class="text-sm font-semibold text-green-800 mb-2">✅ Contenu du Backup</h3>
+            <ul class="text-sm text-green-700 space-y-1">
+                <li>✓ Backend modulaire (src/routes/)</li>
+                <li>✓ Migration BPF/GMP (contraintes CHECK + audit trail)</li>
+                <li>✓ Frontend fixes (safeParseValue, boucle infinie)</li>
+                <li>✓ Configuration (package.json, wrangler.jsonc)</li>
+                <li>✓ Git history (commits v4.0.80-84)</li>
+            </ul>
+        </div>
+
+        <a href="/static/webapp_v4.0.84_COMPLETE.tar.gz" 
+           download="webapp_v4.0.84_COMPLETE.tar.gz"
+           class="block w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-center font-semibold py-4 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 mb-4">
+            <svg class="inline-block w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"></path>
+            </svg>
+            Télécharger le Backup (5.6 MB)
+        </a>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-amber-800 mb-2">📋 Restauration</h3>
+            <pre class="text-xs text-amber-900 bg-amber-100 rounded p-2 overflow-x-auto"><code>tar -xzf webapp_v4.0.84_COMPLETE.tar.gz
+cd webapp
+npm install
+npm run build</code></pre>
+        </div>
+
+        <div class="mt-6 text-center">
+            <a href="/" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                ← Retour au Dashboard
+            </a>
+        </div>
+    </div>
+</body>
+</html>
