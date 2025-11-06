@@ -164,18 +164,31 @@ productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (
 
     let id = c.req.param('id')
     
-    // 🔧 v4.0.78: Gérer les IDs temporaires "temp-YYYYMMDD-HH-TT"
+    // 🔧 v4.0.79: Gérer les IDs temporaires "temp-[TIMESTAMP]-[START_HOUR]h-[END_HOUR]h-[TEAM]"
     if (id.startsWith('temp-')) {
       const parts = id.split('-')
-      if (parts.length === 4) {
-        const [_, date, hour, team] = parts
-        const formattedHour = `${hour}h - ${(parseInt(hour) + 1).toString().padStart(2, '0')}h`
+      
+      // Format attendu: temp-1762467029736-14h-15h-2 (5 parties)
+      if (parts.length >= 5) {
+        const timestamp = parts[1]
+        const startHour = parts[2].replace('h', '')
+        const endHour = parts[3].replace('h', '')
+        const team = parts[4]
+        
+        // 🔧 v4.0.79b: Format sans espaces pour matcher la DB (13h-14h pas 13h - 14h)
+        const formattedHour = `${startHour}h-${endHour}h`
         
         const validatedData = c.req.valid('json');
-        const production_date = validatedData.production_date || date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
+        const production_date = validatedData.production_date
         
-        console.log(`🔧 [v4.0.78] ID temporaire détecté: ${id}`)
-        console.log(`🔍 [v4.0.78] Résolution: date=${production_date}, hour=${formattedHour}, team=${team}`)
+        if (!production_date) {
+          console.error(`❌ [v4.0.79] production_date manquant pour temp ID: ${id}`)
+          return c.json({ success: false, error: 'production_date required for temp IDs' }, 400)
+        }
+        
+        console.log(`🔧 [v4.0.79] ID temporaire détecté: ${id}`)
+        console.log(`🔍 [v4.0.79] Parsing: timestamp=${timestamp}, hour=${formattedHour}, team=${team}`)
+        console.log(`🔍 [v4.0.79] Résolution: date=${production_date}, hour=${formattedHour}, team=${team}`)
         
         const existing = await session.prepare(`
           SELECT id FROM production_data 
@@ -184,13 +197,13 @@ productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (
         
         if (existing) {
           id = String(existing.id)
-          console.log(`✅ [v4.0.78] ID résolu: ${id}`)
+          console.log(`✅ [v4.0.79] ID résolu: temp → ${id}`)
         } else {
-          console.error(`❌ [v4.0.78] Aucune entrée trouvée pour temp ID: ${id}`)
-          return c.json({ success: false, error: 'Entry not found' }, 404)
+          console.error(`❌ [v4.0.79] Aucune entrée trouvée pour: date=${production_date}, hour=${formattedHour}, team=${team}`)
+          return c.json({ success: false, error: 'Entry not found for temp ID' }, 404)
         }
       } else {
-        console.error(`❌ [v4.0.78] Format d'ID temporaire invalide: ${id}`)
+        console.error(`❌ [v4.0.79] Format d'ID temporaire invalide: ${id} (attendu: temp-TIMESTAMP-STARTh-ENDh-TEAM)`)
         return c.json({ success: false, error: 'Invalid temporary ID format' }, 400)
       }
     }
