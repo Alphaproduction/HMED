@@ -39,10 +39,8 @@ module.exports = {
   // Module paths
   moduleDirectories: ['node_modules', 'public/static'],
   
-  // Transform
-  transform: {
-    '^.+\\.js$': 'babel-jest'
-  },
+  // Transform - Désactivé pour utiliser ES modules natifs
+  transform: {},
   
   // Verbose output
   verbose: true,
