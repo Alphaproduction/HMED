@@ -21,6 +21,7 @@ import { initDoubleZeroPersistence, doubleZeroPersistenceAPI } from '../double-z
 import { initCustomDowntimeCauses, customDowntimeCausesAPI } from '../custom-downtime-causes.js';
 import { initHourlyReminderSettings, hourlyReminderSettingsAPI } from '../hourly-reminder-settings.js';
 import { initHourlyReminder, hourlyReminderAPI } from '../hourly-reminder.js';
+import { initPerformanceMonitor, performanceMonitorAPI } from '../performance-monitor.js';
 
 /**
  * Configurer les chargeurs de modules événementiels
@@ -340,7 +341,32 @@ export function setupModuleLoaders() {
     });
   });
   
-  logger.success('✅ [ModuleLoaders] 10 chargeurs configurés');
+  // ====================================================================
+  // 11. Performance Monitor (ES6 modulaire)
+  // ====================================================================
+  eventBus.on('bootstrap:modules:performancemonitor:load', async () => {
+    const start = Date.now();
+    logger.debug('[ModuleLoaders] Chargement Performance Monitor (ES6)...');
+    
+    try {
+      initPerformanceMonitor();
+      const duration = Date.now() - start;
+      
+      eventBus.emitSync('bootstrap:module:loaded', {
+        module: 'performancemonitor',
+        duration,
+        result: true,
+        api: performanceMonitorAPI
+      });
+      
+      logger.success(`✅ [ModuleLoaders] Performance Monitor ES6 initialisé (${duration}ms)`);
+    } catch (error) {
+      logger.error('[ModuleLoaders] Erreur Performance Monitor:', error);
+      eventBus.emitSync('bootstrap:module:error', { module: 'performancemonitor', error });
+    }
+  });
+  
+  logger.success('✅ [ModuleLoaders] 11 chargeurs configurés');
 }
 
 /**
@@ -373,7 +399,8 @@ export function getModuleAPIs() {
     doubleZeroPersistence: doubleZeroPersistenceAPI,
     customDowntimeCauses: customDowntimeCausesAPI,
     hourlyReminderSettings: hourlyReminderSettingsAPI,
-    hourlyReminder: hourlyReminderAPI
+    hourlyReminder: hourlyReminderAPI,
+    performanceMonitor: performanceMonitorAPI
   };
 }
 

@@ -143,6 +143,7 @@ export function setupBootstrapOrchestration() {
     eventBus.emitSync('bootstrap:modules:customdowntimecauses:load');
     eventBus.emitSync('bootstrap:modules:hourlysettings:load');
     eventBus.emitSync('bootstrap:modules:hourlyreminder:load');
+    eventBus.emitSync('bootstrap:modules:performancemonitor:load');
     
     recordLoadTime('modules-trigger', Date.now() - moduleLoadStart);
     
@@ -162,7 +163,8 @@ export function setupBootstrapOrchestration() {
     'hourlyreminder',
     'autocopy',
     'productionchart',
-    'cosmeticchat'
+    'cosmeticchat',
+    'performancemonitor'
   ];
   
   const modulesLoaded = new Set();

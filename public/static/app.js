@@ -26,6 +26,9 @@ import { apiClient, ApiError } from './utils/api-client.js';
 // 🚀 v4.0.88: Bootstrap événementiel pour chargement asynchrone des modules ES6
 import { initBootstrap } from './modules/bootstrap/index.js';
 
+// 📊 Performance Monitor Button
+import { addPerformanceMonitorButton } from './modules/performance-monitor-button.js';
+
 // 🛡️ v4.0.62: SIGNAL GLOBAL DE DÉMARRAGE - Orchestration centralisée
 window.APP_STATE = {
   isReady: false,       // Application complètement initialisée
@@ -14759,6 +14762,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     logger.info('📦 [v4.0.88] Initialisation du bootstrap événementiel...');
     initBootstrap();
     logger.info('✅ [v4.0.88] Bootstrap événementiel initialisé');
+    
+    // 📊 Ajouter bouton Performance Monitor
+    setTimeout(() => {
+      addPerformanceMonitorButton();
+      logger.info('📊 Bouton Performance Monitor ajouté');
+    }, 1000);
     
     // 🛡️ v2.8.6: Activer système de backup automatique
     dashboard.setupDailyBackup();
