@@ -519,14 +519,16 @@ class QueueManager {
       } else if (autoFixEnabled && hasDataChanged) {
         console.log(`✅ [v4.0.49k] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
         
-        // 🛡️ v4.0.67: FORCER isSilent pour AUTO-FIX
-        // Si pas déjà dans item.options, ajouter automatiquement
+        // 🔥 v4.0.82: FIX BOUCLE INFINIE - FORCER isSilent TOUJOURS pour AUTO-FIX
+        // PROBLÈME: Ligne 527 avait "!lastSaved" qui ne forçait isSilent que pour 1ère save
+        // RÉSULTAT: Boucle infinie → 942.5min → 882.5min → 42.5min → Système bloqué
+        // SOLUTION: TOUJOURS forcer isSilent=true quand autoFixEnabled
         if (!item.options) {
           item.options = {};
         }
-        if (!item.options.hasOwnProperty('isSilent') && autoFixEnabled && !lastSaved) {
+        if (!item.options.hasOwnProperty('isSilent') && autoFixEnabled) {
           item.options.isSilent = true;
-          console.log(`🔇 [v4.0.67] AUTO-FIX détecté (première sauvegarde) → isSilent=true forcé`);
+          console.log(`🔇 [v4.0.82] AUTO-FIX détecté → isSilent=true FORCÉ (casse boucle infinie)`);
         }
       } else if (hasDataChanged) {
         console.log(`✅ [v4.0.49k] Envoi PUT /api/production/${id}:`, payloadData);

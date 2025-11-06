@@ -1,7 +1,8 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-11-06 - RÈGLE ABSOLUE: Cases vides restent vides
-// VERSION: v4.0.81 - FIX CRITIQUE: safeParseValue() + Cases vides jamais auto-remplies
+// MISE À JOUR: 2025-11-06 - FIX BOUCLE INFINIE: AUTO-FIX silencieux
+// VERSION: v4.0.82 - FIX CRITIQUE: Boucle infinie AUTO-FIX cassée (isSilent TOUJOURS)
+// PATCH: v4.0.82 - AUTO-FIX toujours silencieux + save-success skip recalculs si isSilent
 // PATCH: v4.0.81 - safeParseValue() définie globalement, reset ne remplit plus avec '0'
 // PATCH: v4.0.80 - FIX 3 bugs: updateRowCalculations (parseInt), queueManager (??), updateTableRowData (String)
 // PATCH: v1.0.29 - FIX CRITIQUE: "00" ajouté au Top 3 Rapport AIC (corrigé filtre collectReportData)
@@ -4017,7 +4018,9 @@ class ProductionDashboard {
       
       // 🔍 VÉRIFIER LA QUANTITÉ PRODUITE: Ne clignoter QUE si production > 0
       const prodInput = row.querySelector('input[data-field="quantity_produced"]');
-      const quantityProduced = parseInt(prodInput?.value || 0);
+      // 🔥 v4.0.81: Utiliser safeParseValue au lieu de parseInt
+      const prodValue = prodInput?.value || '';
+      const quantityProduced = prodValue === '' ? 0 : (window.safeParseValue ? window.safeParseValue(prodValue) : prodValue);
       
       // 🚫 SKIP: Si pas de production, pas de clignotement (ligne vide normale)
       if (quantityProduced === 0) {
@@ -14907,6 +14910,23 @@ window.ProductionDashboard = ProductionDashboard;
 // Flux correct: Clic → Queue → Sauvegarde → Événement → Calculs UI
 if (window.queueManager) {
   window.queueManager.on('save-success', (data) => {
+    // 🔥 v4.0.82: FIX BOUCLE INFINIE - SKIP recalculs si AUTO-FIX silencieux
+    // PROBLÈME: AUTO-FIX déclenchait recalculs → Nouveaux AUTO-FIX → Boucle infinie
+    // SOLUTION: Si isSilent=true, on ne fait QUE l'indicateur visuel, RIEN d'autre
+    const isSilent = data.item?.options?.isSilent === true;
+    
+    if (isSilent) {
+      logger.info(`🔇 [v4.0.82] Save success SILENCIEUX pour ID=${data.id} (AUTO-FIX) - SKIP recalculs`);
+      // Juste retirer l'indicateur sync-pending
+      const row = document.querySelector(`tr[data-id="${data.id}"]`);
+      if (row) {
+        row.classList.remove('sync-pending');
+        // Pas d'indicateur "saved" pour ne pas polluer l'UI
+      }
+      return; // ⚠️ STOP ICI - Pas de recalculs !
+    }
+    
+    // 📢 SAVE NORMAL (pas AUTO-FIX) - Tous les calculs
     logger.info(`🎯 [v2.6.36.6 Event] Save success reçu pour ID=${data.id}, déclenchement calculs UI...`);
     
     // Retirer l'indicateur "sync-pending" de la ligne sauvegardée
