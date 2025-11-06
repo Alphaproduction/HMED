@@ -242,8 +242,25 @@ class DataPreservationManager {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('ProductionDataBackup', 1);
       
+      // 🔧 FIX: Ajouter onupgradeneeded pour créer object store si DB n'existe pas
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains('backups')) {
+          const store = db.createObjectStore('backups', { keyPath: 'date' });
+          store.createIndex('timestamp', 'timestamp', { unique: false });
+        }
+      };
+      
       request.onsuccess = () => {
         const db = request.result;
+        
+        // Vérifier que l'object store existe avant de l'utiliser
+        if (!db.objectStoreNames.contains('backups')) {
+          console.warn('⚠️ [DataPreservation] Object store "backups" n\'existe pas encore');
+          resolve(null);
+          return;
+        }
+        
         const transaction = db.transaction(['backups'], 'readonly');
         const store = transaction.objectStore('backups');
         const getAllRequest = store.getAll();
