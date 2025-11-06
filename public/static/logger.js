@@ -461,6 +461,9 @@
 
 })(window);
 
-// 🔧 v3.5.1 FIX DÉFINITIF: Export ES6 retiré
-// Logger disponible UNIQUEMENT via window.logger (global)
-// Compatible avec scripts legacy ET modules ES6 sans syntax error
+// 🔧 v3.5.1 FIX DÉFINITIF: Export ES6 ajouté pour modules
+// Logger disponible via window.logger (global) ET import ES6
+// Compatible avec scripts legacy ET modules ES6
+
+// Export ES6 pour modules (doit être en dehors de l'IIFE)
+export const logger = window.logger;
