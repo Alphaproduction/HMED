@@ -19,11 +19,60 @@ class DataPreservationManager {
     this.MAX_RETENTION_DAYS = 365; // 1 an
     this.COMPRESSION_THRESHOLD_DAYS = 30; // Compresser après 30 jours
     
+    // 🔧 FIX: Cache pour connexion DB partagée
+    this._dbConnectionPromise = null;
+    this._dbInstance = null;
+    
     // 🔇 v2.9.17: Log désactivé pour console propre
     if (window.CONFIG?.DEBUG) {
       console.log('🛡️ [DataPreservation] Initialisation système de préservation...');
     }
     this.init();
+  }
+  
+  /**
+   * 🔧 FIX CRITIQUE: Méthode centralisée pour ouvrir IndexedDB
+   * Évite les ouvertures multiples en parallèle et garantit l'existence des object stores
+   */
+  async openDatabase() {
+    // Si DB déjà ouverte, retourner l'instance en cache
+    if (this._dbInstance && this._dbInstance.objectStoreNames.contains('backups')) {
+      return this._dbInstance;
+    }
+    
+    // Si ouverture en cours, attendre la promesse existante
+    if (this._dbConnectionPromise) {
+      return this._dbConnectionPromise;
+    }
+    
+    // Créer nouvelle promesse d'ouverture
+    this._dbConnectionPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open('ProductionDataBackup', 1);
+      
+      request.onupgradeneeded = (event) => {
+        console.log('🔧 [DataPreservation] Création structure IndexedDB...');
+        const db = event.target.result;
+        
+        if (!db.objectStoreNames.contains('backups')) {
+          const store = db.createObjectStore('backups', { keyPath: 'date' });
+          store.createIndex('timestamp', 'timestamp', { unique: false });
+          console.log('✅ [DataPreservation] Object Store "backups" créé');
+        }
+      };
+      
+      request.onsuccess = () => {
+        this._dbInstance = request.result;
+        this._dbConnectionPromise = null; // Reset promesse pour future réouverture
+        resolve(this._dbInstance);
+      };
+      
+      request.onerror = () => {
+        this._dbConnectionPromise = null;
+        reject(request.error);
+      };
+    });
+    
+    return this._dbConnectionPromise;
   }
   
   async init() {
@@ -161,13 +210,10 @@ class DataPreservationManager {
    * 💾 Sauvegarde dans IndexedDB (plus grande capacité que localStorage)
    */
   async saveToIndexedDB(date, data) {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open('ProductionDataBackup', 1);
+    try {
+      const db = await this.openDatabase();
       
-      request.onerror = () => reject(request.error);
-      
-      request.onsuccess = () => {
-        const db = request.result;
+      return new Promise((resolve, reject) => {
         const transaction = db.transaction(['backups'], 'readwrite');
         const store = transaction.objectStore('backups');
         
@@ -179,16 +225,11 @@ class DataPreservationManager {
         };
         
         saveRequest.onerror = () => reject(saveRequest.error);
-      };
-      
-      request.onupgradeneeded = (event) => {
-        const db = event.target.result;
-        if (!db.objectStoreNames.contains('backups')) {
-          const store = db.createObjectStore('backups', { keyPath: 'date' });
-          store.createIndex('timestamp', 'timestamp', { unique: false });
-        }
-      };
-    });
+      });
+    } catch (error) {
+      console.error('❌ [DataPreservation] Erreur saveToIndexedDB:', error);
+      throw error;
+    }
   }
   
   /**
@@ -239,28 +280,10 @@ class DataPreservationManager {
    * 📂 Restaurer depuis IndexedDB
    */
   async restoreFromIndexedDB() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open('ProductionDataBackup', 1);
+    try {
+      const db = await this.openDatabase();
       
-      // 🔧 FIX: Ajouter onupgradeneeded pour créer object store si DB n'existe pas
-      request.onupgradeneeded = (event) => {
-        const db = event.target.result;
-        if (!db.objectStoreNames.contains('backups')) {
-          const store = db.createObjectStore('backups', { keyPath: 'date' });
-          store.createIndex('timestamp', 'timestamp', { unique: false });
-        }
-      };
-      
-      request.onsuccess = () => {
-        const db = request.result;
-        
-        // Vérifier que l'object store existe avant de l'utiliser
-        if (!db.objectStoreNames.contains('backups')) {
-          console.warn('⚠️ [DataPreservation] Object store "backups" n\'existe pas encore');
-          resolve(null);
-          return;
-        }
-        
+      return new Promise((resolve, reject) => {
         const transaction = db.transaction(['backups'], 'readonly');
         const store = transaction.objectStore('backups');
         const getAllRequest = store.getAll();
@@ -276,10 +299,11 @@ class DataPreservationManager {
         };
         
         getAllRequest.onerror = () => resolve(null);
-      };
-      
-      request.onerror = () => resolve(null);
-    });
+      });
+    } catch (error) {
+      console.warn('⚠️ [DataPreservation] Erreur restoreFromIndexedDB:', error);
+      return null;
+    }
   }
   
   /**
