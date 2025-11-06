@@ -1,0 +1,391 @@
+import { Hono } from 'hono'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
+
+type Bindings = {
+  DB: D1Database
+}
+
+type Variables = {
+  session: D1DatabaseSession
+}
+
+export const productionRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
+
+// 🔧 Schéma de validation pour PUT /api/production/:id
+const updateProductionSchema = z.object({
+  quantity_produced: z.union([z.string(), z.number(), z.null()]).optional(),
+  quantity_compliant: z.union([z.string(), z.number(), z.null()]).optional(),
+  operator_comment: z.string().optional(),
+  fabrication_order: z.string().optional(),
+  batch_number: z.string().optional(),
+  hourlyTarget: z.number().min(0).optional(),
+  downtime_minutes: z.number().optional(),
+  downtime_justified: z.union([z.number(), z.null()]).optional(),
+  production_date: z.string().optional()
+})
+
+// 🔧 Schéma de validation pour emergency-save
+const emergencySaveSchema = z.object({
+  id: z.number(),
+  quantity_produced: z.number().min(0).nullable().optional(),
+  quantity_compliant: z.number().min(0).nullable().optional(),
+  operator_comment: z.string().optional(),
+  fabrication_order: z.string().optional(),
+  batch_number: z.string().optional(),
+  hourlyTarget: z.number().min(0).optional(),
+  field: z.string().optional(),
+  value: z.any().optional(),
+  timestamp: z.number().optional(),
+  emergency: z.boolean().optional()
+})
+
+// Route: POST /api/production/ensure
+productionRoutes.post('/ensure', async (c) => {
+  try {
+    const { DB } = c.env
+    
+    if (!DB) {
+      console.error('❌ D1 Database binding not available')
+      return c.json({
+        success: false,
+        error: 'Database Unavailable',
+        message: 'Le service de base de données D1 n\'est pas configuré.'
+      }, 503)
+    }
+    
+    const { date, hour, team_number } = await c.req.json()
+    
+    if (!date || !hour || !team_number) {
+      console.warn('⚠️ [/api/production/ensure] Missing required parameters:', { date, hour, team_number })
+      return c.json({
+        success: false,
+        error: 'Invalid Request',
+        message: 'Les paramètres date, hour et team_number sont requis.'
+      }, 400)
+    }
+    
+    const existing = await DB.prepare(`
+      SELECT id FROM production_data 
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(date, hour, team_number).first()
+    
+    let entryId;
+    if (!existing) {
+      const result = await DB.prepare(`
+        INSERT INTO production_data 
+        (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
+        VALUES (?, ?, ?, NULL, NULL, '', '', '')
+      `).bind(date, hour, team_number).run()
+      
+      entryId = result.meta.last_row_id;
+      console.log(`✅ [v4.0.78] Nouvelle entrée créée avec ID: ${entryId}`);
+    } else {
+      entryId = existing.id;
+      console.log(`✅ [v4.0.78] Entrée existante avec ID: ${entryId}`);
+    }
+    
+    return c.json({ success: true, id: entryId })
+  } catch (error) {
+    console.error('❌ [/api/production/ensure] Database error:', error)
+    return c.json({
+      success: false,
+      error: 'Database Error',
+      message: 'Erreur lors de la création de l\'entrée de production.'
+    }, 500)
+  }
+})
+
+// Route: GET /api/production/:date
+productionRoutes.get('/:date', async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible');
+    }
+
+    const date = c.req.param('date')
+    const team = c.req.query('team') || 'all'
+    
+    console.log(`📊 [API GET /api/production/${date}] Team filter: ${team}`)
+    
+    let query = `
+      SELECT 
+        id, 
+        production_date as date,
+        hour, 
+        team_number, 
+        quantity_produced, 
+        quantity_compliant, 
+        downtime_minutes,
+        operator_comment,
+        fabrication_order,
+        batch_number,
+        hourly_objective,
+        downtime_justified,
+        created_at,
+        updated_at
+      FROM production_data 
+      WHERE production_date = ?
+    `
+    
+    const bindings = [date]
+    
+    if (team !== 'all') {
+      query += ' AND team_number = ?'
+      bindings.push(parseInt(team))
+    }
+    
+    query += ' ORDER BY team_number, hour'
+    
+    const result = await session.prepare(query).bind(...bindings).all()
+    
+    console.log(`✅ [API GET /api/production/${date}] ${result.results?.length || 0} entrées trouvées`)
+    return c.json({ success: true, data: result.results || [] })
+  } catch (error) {
+    console.error('D1 Error:', error);
+    return c.json({
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503);
+  }
+})
+
+// Route: PUT /api/production/:id
+productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible');
+    }
+
+    let id = c.req.param('id')
+    
+    // 🔧 v4.0.78: Gérer les IDs temporaires "temp-YYYYMMDD-HH-TT"
+    if (id.startsWith('temp-')) {
+      const parts = id.split('-')
+      if (parts.length === 4) {
+        const [_, date, hour, team] = parts
+        const formattedHour = `${hour}h - ${(parseInt(hour) + 1).toString().padStart(2, '0')}h`
+        
+        const validatedData = c.req.valid('json');
+        const production_date = validatedData.production_date || date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
+        
+        console.log(`🔧 [v4.0.78] ID temporaire détecté: ${id}`)
+        console.log(`🔍 [v4.0.78] Résolution: date=${production_date}, hour=${formattedHour}, team=${team}`)
+        
+        const existing = await session.prepare(`
+          SELECT id FROM production_data 
+          WHERE production_date = ? AND hour = ? AND team_number = ?
+        `).bind(production_date, formattedHour, parseInt(team)).first()
+        
+        if (existing) {
+          id = String(existing.id)
+          console.log(`✅ [v4.0.78] ID résolu: ${id}`)
+        } else {
+          console.error(`❌ [v4.0.78] Aucune entrée trouvée pour temp ID: ${id}`)
+          return c.json({ success: false, error: 'Entry not found' }, 404)
+        }
+      } else {
+        console.error(`❌ [v4.0.78] Format d'ID temporaire invalide: ${id}`)
+        return c.json({ success: false, error: 'Invalid temporary ID format' }, 400)
+      }
+    }
+    
+    const validatedData = c.req.valid('json')
+    console.log(`📝 [API PUT /api/production/${id}] Données validées:`, JSON.stringify(validatedData))
+    
+    const { 
+      quantity_produced, 
+      quantity_compliant, 
+      operator_comment,
+      fabrication_order,
+      batch_number,
+      hourlyTarget,
+      downtime_minutes,
+      downtime_justified
+    } = validatedData
+  
+    let downtime
+    if (downtime_minutes !== undefined && downtime_minutes !== null) {
+      downtime = downtime_minutes
+      console.log(`✅ [v1.0.5] Utilisation downtime frontend: ${downtime.toFixed(2)} min`)
+    } else {
+      const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
+      const theoreticalRate = safeHourlyTarget / 60
+      const expectedProduction = safeHourlyTarget
+      const actualProduction = quantity_produced || 0
+      downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+      console.log(`⚠️ [v1.0.5] Calcul downtime backend (fallback): ${downtime.toFixed(2)} min`)
+    }
+  
+    const normalizeValue = (val: any, fieldName: string = 'unknown'): string | null => {
+      const original = val
+      if (val === null || val === undefined || val === '') {
+        console.log(`🔧 [normalizeValue] ${fieldName}: ${JSON.stringify(original)} → null (empty)`)
+        return null
+      }
+      let str = String(val)
+      
+      if (str === '00') {
+        console.log(`✅ [normalizeValue] ${fieldName}: "${original}" → "00" (preserved)`)
+        return '00'
+      }
+      
+      if (str.includes(',')) {
+        str = str.replace(/,/g, '.')
+        console.log(`🔧 [normalizeValue] ${fieldName}: Virgule détectée "${original}" → "${str}"`)
+      }
+      
+      const num = Number(str)
+      if (isNaN(num)) {
+        console.log(`⚠️ [normalizeValue] ${fieldName}: "${original}" → null (NaN après nettoyage)`)
+        return null
+      }
+      const result = String(Math.floor(num))
+      console.log(`🔧 [normalizeValue] ${fieldName}: "${original}" → "${result}" (cleaned)`)
+      return result
+    }
+  
+    const updates = []
+    const bindings = []
+  
+    if (quantity_produced !== undefined) {
+      updates.push('quantity_produced = ?')
+      bindings.push(normalizeValue(quantity_produced, 'quantity_produced'))
+    }
+  
+    if (quantity_compliant !== undefined) {
+      updates.push('quantity_compliant = ?')
+      bindings.push(normalizeValue(quantity_compliant, 'quantity_compliant'))
+    }
+  
+    if (downtime !== undefined) {
+      updates.push('downtime_minutes = ?')
+      bindings.push(downtime)
+    }
+  
+    if (operator_comment !== undefined) {
+      updates.push('operator_comment = ?')
+      bindings.push(operator_comment)
+    }
+  
+    if (fabrication_order !== undefined) {
+      updates.push('fabrication_order = ?')
+      bindings.push(fabrication_order || '')
+    }
+  
+    if (batch_number !== undefined) {
+      updates.push('batch_number = ?')
+      bindings.push(batch_number || '')
+    }
+  
+    if (hourlyTarget !== undefined && hourlyTarget > 0) {
+      updates.push('hourly_objective = ?')
+      bindings.push(hourlyTarget)
+    }
+  
+    if (downtime_justified !== undefined) {
+      updates.push('downtime_justified = ?')
+      bindings.push(downtime_justified)
+    }
+  
+    updates.push('updated_at = CURRENT_TIMESTAMP')
+    bindings.push(id)
+  
+    if (updates.length === 0) {
+      console.warn(`⚠️ [API PUT /api/production/${id}] Aucun champ à mettre à jour`)
+      return c.json({ success: false, error: 'No fields to update' }, 400)
+    }
+  
+    const invalidBindings = bindings.filter((b, i) => b === undefined)
+    if (invalidBindings.length > 0) {
+      console.error(`❌ [API PUT /api/production/${id}] Bindings invalides détectés:`, bindings)
+      return c.json({ success: false, error: 'Invalid bindings' }, 400)
+    }
+  
+    console.log(`🔍 [API PUT /api/production/${id}] SQL: UPDATE production_data SET ${updates.join(', ')} WHERE id = ?`)
+    console.log(`🔍 [API PUT /api/production/${id}] Bindings (${bindings.length}):`, bindings)
+  
+    const result = await session.prepare(`
+      UPDATE production_data 
+      SET ${updates.join(', ')}
+      WHERE id = ?
+    `).bind(...bindings).run()
+  
+    if (result.meta && result.meta.changes === 0) {
+      console.warn(`⚠️ [API PUT /api/production/${id}] Aucune ligne affectée (ID introuvable)`)
+      return c.json({ success: false, error: 'Record not found' }, 404)
+    }
+  
+    console.log(`✅ [API PUT /api/production/${id}] Mise à jour réussie:`, result.meta)
+    return c.json({ success: true, meta: result.meta })
+  } catch (error) {
+    console.error('D1 Error:', error)
+    return c.json({
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503)
+  }
+})
+
+// Route: POST /api/production/emergency-save
+productionRoutes.post('/emergency-save', zValidator('json', emergencySaveSchema), async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible')
+    }
+    
+    const { id, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number, hourlyTarget } = c.req.valid('json')
+    
+    const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
+    const theoreticalRate = safeHourlyTarget / 60
+    const expectedProduction = safeHourlyTarget
+    const actualProduction = (quantity_produced !== null && quantity_produced !== undefined) ? quantity_produced : 0
+    const downtime = (quantity_produced === null || quantity_produced === undefined) ? null : Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+    
+    await session.prepare(`
+      UPDATE production_data 
+      SET quantity_produced = ?, 
+          quantity_compliant = ?, 
+          downtime_minutes = ?,
+          operator_comment = ?,
+          fabrication_order = ?,
+          batch_number = ?,
+          hourly_objective = ?,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(quantity_produced, quantity_compliant, downtime, operator_comment || '', fabrication_order || '', batch_number || '', safeHourlyTarget, id).run()
+    
+    return c.json({ success: true })
+  } catch (error) {
+    console.error('Emergency save error:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+// Route: POST /api/production/reset/:date
+productionRoutes.post('/reset/:date', async (c) => {
+  try {
+    const session = c.get('session')
+    if (!session) {
+      throw new Error('D1 session non disponible')
+    }
+
+    const date = c.req.param('date')
+    console.log(`🗑️ [API POST /api/production/reset/${date}] Suppression données...`)
+    
+    const result = await session.prepare(`
+      DELETE FROM production_data WHERE production_date = ?
+    `).bind(date).run()
+    
+    console.log(`✅ [API POST /api/production/reset/${date}] ${result.meta?.changes || 0} lignes supprimées`)
+    return c.json({ success: true, deleted: result.meta?.changes || 0 })
+  } catch (error) {
+    console.error('Reset error:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})

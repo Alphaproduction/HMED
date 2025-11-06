@@ -5,6 +5,8 @@ import { renderer } from './renderer'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
+// 🎯 v4.0.83: MODULARISATION - Import routes production
+import { productionRoutes } from "./routes/production"
 
 type Bindings = {
   DB: D1Database
@@ -14,6 +16,10 @@ type Bindings = {
 type Variables = {
   session: D1DatabaseSession // Session D1 avec bookmarks
 }
+
+// 🔗 v4.0.83: Monter les routes modulaires
+// Note: Routes production migrées vers src/routes/production.ts
+app.route("/api/production-NEW", productionRoutes)  // Test avec suffixe -NEW pour éviter conflits
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -2025,67 +2031,67 @@ app.post('/api/db-migrate', async (c) => {
     }, 500)
   }
 })
-
-// Créer une entrée de production si elle n'existe pas
-app.post('/api/production/ensure', async (c) => {
-  try {
-    const { DB } = c.env
-    
-    // 🔒 VÉRIFICATION: DB doit être disponible
-    if (!DB) {
-      console.error('❌ D1 Database binding not available')
-      return c.json({
-        success: false,
-        error: 'Database Unavailable',
-        message: 'Le service de base de données D1 n\'est pas configuré.'
-      }, 503)
-    }
-    
-    const { date, hour, team_number } = await c.req.json()
-    
-    // 🔒 VALIDATION: Paramètres requis
-    if (!date || !hour || !team_number) {
-      console.warn('⚠️ [/api/production/ensure] Missing required parameters:', { date, hour, team_number })
-      return c.json({
-        success: false,
-        error: 'Invalid Request',
-        message: 'Les paramètres date, hour et team_number sont requis.'
-      }, 400)
-    }
-    
-    // Vérifier si l'entrée existe
-    const existing = await DB.prepare(`
-      SELECT id FROM production_data 
-      WHERE production_date = ? AND hour = ? AND team_number = ?
-    `).bind(date, hour, team_number).first()
-    
-    let entryId;
-    if (!existing) {
-      // 🔧 v1.1.9: Créer l'entrée vierge avec valeurs NULL (pas 0)
-      const result = await DB.prepare(`
-        INSERT INTO production_data 
-        (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
-        VALUES (?, ?, ?, NULL, NULL, '', '', '')
-      `).bind(date, hour, team_number).run()
-      
-      entryId = result.meta.last_row_id;
-      console.log(`✅ [v4.0.78] Nouvelle entrée créée avec ID: ${entryId}`);
-    } else {
-      entryId = existing.id;
-      console.log(`✅ [v4.0.78] Entrée existante avec ID: ${entryId}`);
-    }
-    
-    return c.json({ success: true, id: entryId })
-  } catch (error) {
-    console.error('❌ [/api/production/ensure] Database error:', error)
-    return c.json({
-      success: false,
-      error: 'Database Error',
-      message: 'Erreur lors de la création de l\'entrée de production.'
-    }, 500)
-  }
-})
-
+// MIGRÉ vers routes/production.ts: 
+// MIGRÉ vers routes/production.ts: // Créer une entrée de production si elle n'existe pas
+// MIGRÉ vers routes/production.ts: app.post('/api/production/ensure', async (c) => {
+// MIGRÉ vers routes/production.ts:   try {
+// MIGRÉ vers routes/production.ts:     const { DB } = c.env
+// MIGRÉ vers routes/production.ts:     
+// MIGRÉ vers routes/production.ts:     // 🔒 VÉRIFICATION: DB doit être disponible
+// MIGRÉ vers routes/production.ts:     if (!DB) {
+// MIGRÉ vers routes/production.ts:       console.error('❌ D1 Database binding not available')
+// MIGRÉ vers routes/production.ts:       return c.json({
+// MIGRÉ vers routes/production.ts:         success: false,
+// MIGRÉ vers routes/production.ts:         error: 'Database Unavailable',
+// MIGRÉ vers routes/production.ts:         message: 'Le service de base de données D1 n\'est pas configuré.'
+// MIGRÉ vers routes/production.ts:       }, 503)
+// MIGRÉ vers routes/production.ts:     }
+// MIGRÉ vers routes/production.ts:     
+// MIGRÉ vers routes/production.ts:     const { date, hour, team_number } = await c.req.json()
+// MIGRÉ vers routes/production.ts:     
+// MIGRÉ vers routes/production.ts:     // 🔒 VALIDATION: Paramètres requis
+// MIGRÉ vers routes/production.ts:     if (!date || !hour || !team_number) {
+// MIGRÉ vers routes/production.ts:       console.warn('⚠️ [/api/production/ensure] Missing required parameters:', { date, hour, team_number })
+// MIGRÉ vers routes/production.ts:       return c.json({
+// MIGRÉ vers routes/production.ts:         success: false,
+// MIGRÉ vers routes/production.ts:         error: 'Invalid Request',
+// MIGRÉ vers routes/production.ts:         message: 'Les paramètres date, hour et team_number sont requis.'
+// MIGRÉ vers routes/production.ts:       }, 400)
+// MIGRÉ vers routes/production.ts:     }
+// MIGRÉ vers routes/production.ts:     
+// MIGRÉ vers routes/production.ts:     // Vérifier si l'entrée existe
+// MIGRÉ vers routes/production.ts:     const existing = await DB.prepare(`
+// MIGRÉ vers routes/production.ts:       SELECT id FROM production_data 
+// MIGRÉ vers routes/production.ts:       WHERE production_date = ? AND hour = ? AND team_number = ?
+// MIGRÉ vers routes/production.ts:     `).bind(date, hour, team_number).first()
+// MIGRÉ vers routes/production.ts:     
+// MIGRÉ vers routes/production.ts:     let entryId;
+// MIGRÉ vers routes/production.ts:     if (!existing) {
+// MIGRÉ vers routes/production.ts:       // 🔧 v1.1.9: Créer l'entrée vierge avec valeurs NULL (pas 0)
+// MIGRÉ vers routes/production.ts:       const result = await DB.prepare(`
+// MIGRÉ vers routes/production.ts:         INSERT INTO production_data 
+// MIGRÉ vers routes/production.ts:         (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
+// MIGRÉ vers routes/production.ts:         VALUES (?, ?, ?, NULL, NULL, '', '', '')
+// MIGRÉ vers routes/production.ts:       `).bind(date, hour, team_number).run()
+// MIGRÉ vers routes/production.ts:       
+// MIGRÉ vers routes/production.ts:       entryId = result.meta.last_row_id;
+// MIGRÉ vers routes/production.ts:       console.log(`✅ [v4.0.78] Nouvelle entrée créée avec ID: ${entryId}`);
+// MIGRÉ vers routes/production.ts:     } else {
+// MIGRÉ vers routes/production.ts:       entryId = existing.id;
+// MIGRÉ vers routes/production.ts:       console.log(`✅ [v4.0.78] Entrée existante avec ID: ${entryId}`);
+// MIGRÉ vers routes/production.ts:     }
+// MIGRÉ vers routes/production.ts:     
+// MIGRÉ vers routes/production.ts:     return c.json({ success: true, id: entryId })
+// MIGRÉ vers routes/production.ts:   } catch (error) {
+// MIGRÉ vers routes/production.ts:     console.error('❌ [/api/production/ensure] Database error:', error)
+// MIGRÉ vers routes/production.ts:     return c.json({
+// MIGRÉ vers routes/production.ts:       success: false,
+// MIGRÉ vers routes/production.ts:       error: 'Database Error',
+// MIGRÉ vers routes/production.ts:       message: 'Erreur lors de la création de l\'entrée de production.'
+// MIGRÉ vers routes/production.ts:     }, 500)
+// MIGRÉ vers routes/production.ts:   }
+// MIGRÉ vers routes/production.ts: })
+// MIGRÉ vers routes/production.ts: 
 // 🛡️ v4.0.66: ROUTES AUTO-RÉPARATRICES - Initialisation Base de Données
 // Ces routes permettent au serveur de créer/réparer automatiquement les tables
 
