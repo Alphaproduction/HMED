@@ -1,7 +1,8 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-10-30 - REFACTORING PHASE 2: EVENT-DRIVEN WRAPPER
-// VERSION: v4.0.80 - FIX CRITIQUE: Préservation "00" après justification
+// MISE À JOUR: 2025-11-06 - RÈGLE ABSOLUE: Cases vides restent vides
+// VERSION: v4.0.81 - FIX CRITIQUE: safeParseValue() + Cases vides jamais auto-remplies
+// PATCH: v4.0.81 - safeParseValue() définie globalement, reset ne remplit plus avec '0'
 // PATCH: v4.0.80 - FIX 3 bugs: updateRowCalculations (parseInt), queueManager (??), updateTableRowData (String)
 // PATCH: v1.0.29 - FIX CRITIQUE: "00" ajouté au Top 3 Rapport AIC (corrigé filtre collectReportData)
 // PATCH: v1.0.28 - Debug logs pour identifier pourquoi "00" n'apparaît pas
@@ -41,6 +42,53 @@ window.getLocalDateString = function() {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+};
+
+// 🔥 v4.0.81: FIX CRITIQUE - Définir safeParseValue() GLOBALEMENT
+// PROBLÈME: La fonction était dans fixes/double-zero-and-persistence.js mais jamais chargée
+// SOLUTION: Copier directement dans app.js pour garantir disponibilité
+window.safeParseValue = function(value) {
+  // Si vide ou null/undefined, retourner null
+  if (value === '' || value === null || value === undefined) {
+    return null;
+  }
+  
+  let str = value.toString();
+  
+  // 🔧 Préserver "00" AVANT tout traitement
+  if (str === '00') return '00';
+  
+  // 🔧 Nettoyer les virgules (françaises ou milliers)
+  if (str.includes(',')) {
+    // Si virgule suivie de 3 chiffres → milliers : "1,500" → "1500"
+    if (/,\d{3}(?:\D|$)/.test(str)) {
+      str = str.replace(/,/g, '');
+    } else {
+      // Sinon, virgule décimale : "500,5" → "500.5"
+      str = str.replace(',', '.');
+    }
+    
+    // Si après nettoyage on a des décimales, arrondir
+    if (str.includes('.')) {
+      const num = parseFloat(str);
+      if (!isNaN(num) && Number.isFinite(num)) {
+        str = String(Math.floor(num));
+      }
+    }
+  }
+  
+  // 🔥 v4.0.81: NE PAS CONVERTIR EN NOMBRE - Retourner STRING
+  // Raison: "1500" → parseFloat → 1500 → String → "1500" ✅
+  //         MAIS si déjà corrompu: "150" → reste "150" ❌
+  // Solution: Retourner directement la string nettoyée
+  return str;
+};
+
+// 🔥 v4.0.81: Fonction utilitaire pour afficher valeurs (null → vide, "00" → "00", "0" → "0")
+window.displayValue = function(value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (value === '00') return '00';  // Préserver double zéro
+  return String(value);
 };
 
 // Application de Tableau de Production Cosmétique
@@ -6873,7 +6921,9 @@ class ProductionDashboard {
       if (input.dataset.field === 'quantity_produced' || 
           input.dataset.field === 'quantity_compliant' ||
           input.dataset.field === 'operator_comment') {
-        input.value = input.dataset.field === 'operator_comment' ? '' : '0';
+        // 🔥 v4.0.81: FIX CRITIQUE - NE JAMAIS pré-remplir avec '0'
+        // RÈGLE: Les cases restent VIDES si l'opérateur n'a rien saisi
+        input.value = '';
         
         // Déclencher les événements pour mise à jour visuelle
         input.dispatchEvent(new Event('input', { bubbles: true }));
