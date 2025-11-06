@@ -17,6 +17,7 @@ import { initRealtimeSync, realtimeSyncAPI } from '../realtime-sync.js';
 import { initAutoCopy, autoCopyAPI } from '../auto-copy.js';
 import { initProductionChart, productionChartAPI } from '../production-chart.js';
 import { initCosmeticChat, cosmeticChatAPI } from '../cosmetic-ai-chat.js';
+import { initDoubleZeroPersistence, doubleZeroPersistenceAPI } from '../double-zero-persistence.js';
 
 /**
  * Configurer les chargeurs de modules événementiels
@@ -211,6 +212,34 @@ export function setupModuleLoaders() {
   });
   
   // ====================================================================
+  // 7. Double Zero Persistence (ES6 modulaire)
+  // ====================================================================
+  eventBus.on('bootstrap:modules:doublezeropersistence:load', async () => {
+    const start = Date.now();
+    logger.debug('[ModuleLoaders] Chargement Double Zero Persistence (ES6)...');
+    
+    try {
+      const result = initDoubleZeroPersistence();
+      const duration = Date.now() - start;
+      
+      eventBus.emitSync('bootstrap:module:loaded', {
+        module: 'doublezeropersistence',
+        duration,
+        result: true,
+        api: doubleZeroPersistenceAPI
+      });
+      
+      logger.success(`✅ [ModuleLoaders] Double Zero Persistence ES6 initialisé (${duration}ms)`);
+    } catch (error) {
+      logger.error('[ModuleLoaders] Erreur Double Zero Persistence:', error);
+      eventBus.emitSync('bootstrap:module:error', {
+        module: 'doublezeropersistence',
+        error
+      });
+    }
+  });
+  
+  // ====================================================================
   // Gestionnaire d'erreurs global
   // ====================================================================
   eventBus.on('bootstrap:module:error', ({ module, error }) => {
@@ -224,7 +253,7 @@ export function setupModuleLoaders() {
     });
   });
   
-  logger.success('✅ [ModuleLoaders] 6 chargeurs configurés');
+  logger.success('✅ [ModuleLoaders] 7 chargeurs configurés');
 }
 
 /**
@@ -253,7 +282,8 @@ export function getModuleAPIs() {
     realtimeSync: realtimeSyncAPI,
     autoCopy: autoCopyAPI,
     productionChart: productionChartAPI,
-    cosmeticChat: cosmeticChatAPI
+    cosmeticChat: cosmeticChatAPI,
+    doubleZeroPersistence: doubleZeroPersistenceAPI
   };
 }
 

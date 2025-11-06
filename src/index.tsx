@@ -1813,8 +1813,7 @@ app.get('/', (c) => {
         <script src={`/static/hourly-reminder-settings.js?${cacheBuster}`}></script>
         {/* 🆕 v2.6.2: CUSTOM DOWNTIME CAUSES - Causes d'arrêt personnalisées */}
         <script src={`/static/custom-downtime-causes.js?${cacheBuster}`}></script>
-        {/* 🔧 v1.0.0: CORRECTIFS - Double Zero & Persistance Justifications */}
-        <script src={`/static/fixes/double-zero-and-persistence.js?${cacheBuster}`}></script>
+        {/* ✅ double-zero-and-persistence.js migré vers modules/double-zero-persistence.js (ES6) */}
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
         {/* 🔥 v1.1.7: APPLICATION PRINCIPALE - Dashboard + Listeners */}

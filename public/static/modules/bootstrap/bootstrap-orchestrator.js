@@ -139,6 +139,7 @@ export function setupBootstrapOrchestration() {
     eventBus.emitSync('bootstrap:modules:autocopy:load');
     eventBus.emitSync('bootstrap:modules:productionchart:load');
     eventBus.emitSync('bootstrap:modules:cosmeticchat:load');
+    eventBus.emitSync('bootstrap:modules:doublezeropersistence:load');
     
     recordLoadTime('modules-trigger', Date.now() - moduleLoadStart);
     
@@ -152,6 +153,7 @@ export function setupBootstrapOrchestration() {
     'kpi',
     'emptyfields',
     'realtimesync',
+    'doublezeropersistence',
     'autocopy',
     'productionchart',
     'cosmeticchat'
