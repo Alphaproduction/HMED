@@ -18,6 +18,7 @@ import { initAutoCopy, autoCopyAPI } from '../auto-copy.js';
 import { initProductionChart, productionChartAPI } from '../production-chart.js';
 import { initCosmeticChat, cosmeticChatAPI } from '../cosmetic-ai-chat.js';
 import { initDoubleZeroPersistence, doubleZeroPersistenceAPI } from '../double-zero-persistence.js';
+import { initCustomDowntimeCauses, customDowntimeCausesAPI } from '../custom-downtime-causes.js';
 
 /**
  * Configurer les chargeurs de modules événementiels
@@ -240,6 +241,34 @@ export function setupModuleLoaders() {
   });
   
   // ====================================================================
+  // 8. Custom Downtime Causes (ES6 modulaire)
+  // ====================================================================
+  eventBus.on('bootstrap:modules:customdowntimecauses:load', async () => {
+    const start = Date.now();
+    logger.debug('[ModuleLoaders] Chargement Custom Downtime Causes (ES6)...');
+    
+    try {
+      const result = initCustomDowntimeCauses();
+      const duration = Date.now() - start;
+      
+      eventBus.emitSync('bootstrap:module:loaded', {
+        module: 'customdowntimecauses',
+        duration,
+        result: true,
+        api: customDowntimeCausesAPI
+      });
+      
+      logger.success(`✅ [ModuleLoaders] Custom Downtime Causes ES6 initialisé (${duration}ms)`);
+    } catch (error) {
+      logger.error('[ModuleLoaders] Erreur Custom Downtime Causes:', error);
+      eventBus.emitSync('bootstrap:module:error', {
+        module: 'customdowntimecauses',
+        error
+      });
+    }
+  });
+  
+  // ====================================================================
   // Gestionnaire d'erreurs global
   // ====================================================================
   eventBus.on('bootstrap:module:error', ({ module, error }) => {
@@ -253,7 +282,7 @@ export function setupModuleLoaders() {
     });
   });
   
-  logger.success('✅ [ModuleLoaders] 7 chargeurs configurés');
+  logger.success('✅ [ModuleLoaders] 8 chargeurs configurés');
 }
 
 /**
@@ -283,7 +312,8 @@ export function getModuleAPIs() {
     autoCopy: autoCopyAPI,
     productionChart: productionChartAPI,
     cosmeticChat: cosmeticChatAPI,
-    doubleZeroPersistence: doubleZeroPersistenceAPI
+    doubleZeroPersistence: doubleZeroPersistenceAPI,
+    customDowntimeCauses: customDowntimeCausesAPI
   };
 }
 

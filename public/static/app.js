@@ -23,6 +23,9 @@ import * as Validators from './modules/validators.js';
 // 🛡️ v3.5.0: API Client avec gestion d'erreurs robuste
 import { apiClient, ApiError } from './utils/api-client.js';
 
+// 🚀 v4.0.88: Bootstrap événementiel pour chargement asynchrone des modules ES6
+import { initBootstrap } from './modules/bootstrap/index.js';
+
 // 🛡️ v4.0.62: SIGNAL GLOBAL DE DÉMARRAGE - Orchestration centralisée
 window.APP_STATE = {
   isReady: false,       // Application complètement initialisée
@@ -14751,6 +14754,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     dashboard.init();
     window.APP_STATE.isDashboardLoaded = true;
     logger.info('✅ [v4.0.62] ÉTAPE 1/5: Dashboard UI créé');
+    
+    // 🚀 v4.0.88: Initialiser le bootstrap événementiel pour charger les modules ES6
+    logger.info('📦 [v4.0.88] Initialisation du bootstrap événementiel...');
+    initBootstrap();
+    logger.info('✅ [v4.0.88] Bootstrap événementiel initialisé');
     
     // 🛡️ v2.8.6: Activer système de backup automatique
     dashboard.setupDailyBackup();

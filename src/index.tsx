@@ -1811,8 +1811,7 @@ app.get('/', (c) => {
         <script src={`/static/hourly-reminder.js?${cacheBuster}`}></script>
         {/* 🔧 v2.6.1: HOURLY REMINDER SETTINGS - Interface de configuration */}
         <script src={`/static/hourly-reminder-settings.js?${cacheBuster}`}></script>
-        {/* 🆕 v2.6.2: CUSTOM DOWNTIME CAUSES - Causes d'arrêt personnalisées */}
-        <script src={`/static/custom-downtime-causes.js?${cacheBuster}`}></script>
+        {/* ✅ custom-downtime-causes.js migré vers modules/custom-downtime-causes.js (ES6) */}
         {/* ✅ double-zero-and-persistence.js migré vers modules/double-zero-persistence.js (ES6) */}
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
