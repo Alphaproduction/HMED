@@ -99,9 +99,10 @@ productionRoutes.post('/ensure', async (c) => {
 // Route: GET /api/production/:date
 productionRoutes.get('/:date', async (c) => {
   try {
-    const session = c.get('session')
+    // 🔧 FIX: Support DB direct (local) ET session (production)
+    const session = c.get('session') || c.env.DB
     if (!session) {
-      throw new Error('D1 session non disponible');
+      throw new Error('D1 Database non disponible');
     }
 
     const date = c.req.param('date')
@@ -155,9 +156,10 @@ productionRoutes.get('/:date', async (c) => {
 // Route: PUT /api/production/:id
 productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (c) => {
   try {
-    const session = c.get('session')
+    // 🔧 FIX: Support DB direct (local) ET session (production)
+    const session = c.get('session') || c.env.DB
     if (!session) {
-      throw new Error('D1 session non disponible');
+      throw new Error('D1 Database non disponible');
     }
 
     let id = c.req.param('id')
