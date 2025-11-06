@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
 import { productionRoutes } from "./routes/production"
+import { auditRoutes } from "./routes/audit"
 
 type Bindings = {
   DB: D1Database
@@ -20,6 +21,7 @@ type Variables = {
 // 🔗 v4.0.83: Monter les routes modulaires
 // Note: Routes production migrées vers src/routes/production.ts
 app.route("/api/production-NEW", productionRoutes)  // Test avec suffixe -NEW pour éviter conflits
+app.route("/api/audit", auditRoutes)  // 📜 v4.0.84: Routes audit BPF/GMP
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
