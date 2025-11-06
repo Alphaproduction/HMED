@@ -972,13 +972,31 @@ class ProductionDashboard {
       }
     }
     
-    // Mise à jour Commentaire
-    if (currentComment !== newComment) {
+    // 🔒 v4.0.88: PROTECTION CRITIQUE - JAMAIS écraser commentaire opérateur
+    // RÈGLE: Commentaire local PRIORITAIRE sur commentaire API
+    // Si opérateur a saisi localement, on garde sa saisie
+    // On met à jour UNIQUEMENT si:
+    // 1. Pas de commentaire local ET commentaire API non vide
+    // 2. Commentaire API plus récent (contient plus de texte)
+    if (currentComment.trim() === '' && newComment.trim() !== '') {
+      // Cas 1: Local vide, API a un commentaire → on prend l'API
       const input = row.querySelector('[data-field="operator_comment"]');
       if (input) {
         input.value = newComment;
         hasChanges = true;
+        logger.info(`📝 [updateTableRowData] Commentaire restauré depuis API: "${newComment}"`);
       }
+    } else if (currentComment.trim() !== '' && newComment.trim() !== '' && newComment.length > currentComment.length) {
+      // Cas 2: Les deux ont un commentaire, API plus long → probable mise à jour
+      const input = row.querySelector('[data-field="operator_comment"]');
+      if (input) {
+        input.value = newComment;
+        hasChanges = true;
+        logger.info(`📝 [updateTableRowData] Commentaire mis à jour (API plus complet): "${newComment}"`);
+      }
+    } else if (currentComment.trim() !== '') {
+      // Cas 3: Commentaire local existe → PRÉSERVER ABSOLUMENT
+      logger.info(`🔒 [updateTableRowData] Commentaire local PRÉSERVÉ: "${currentComment}" (API ignorée: "${newComment}")`);
     }
     
     // Recalculer rebuts si nécessaire
@@ -2814,11 +2832,12 @@ class ProductionDashboard {
             updatedCount++;
           }
         } else {
-          // Aucune donnée pour cette ligne, s'assurer que les inputs sont vides
+          // Aucune donnée pour cette ligne dans l'API
           const producedInput = row.querySelector('[data-field="quantity_produced"]');
           const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
           const commentInput = row.querySelector('[data-field="operator_comment"]');
           
+          // 🔒 v4.0.88: PROTECTION - Ne vider QUE les quantités, JAMAIS les commentaires
           if (producedInput && producedInput.value) {
             producedInput.value = '';
             updatedCount++;
@@ -2827,9 +2846,11 @@ class ProductionDashboard {
             compliantInput.value = '';
             updatedCount++;
           }
+          // ❌ NE JAMAIS VIDER LE COMMENTAIRE OPÉRATEUR
+          // Même si pas de données API, le commentaire local doit être préservé
           if (commentInput && commentInput.value) {
-            commentInput.value = '';
-            updatedCount++;
+            logger.warn(`🔒 [displayProductionData] Commentaire préservé pour ${row.dataset.hour} (pas de données API): "${commentInput.value}"`);
+            // PAS de commentInput.value = '' ici !
           }
         }
       });
@@ -14333,7 +14354,16 @@ class ProductionDashboard {
         if (compliantInput) {
           compliantInput.value = window.displayValue ? window.displayValue(rowData.quantity_compliant) : rowData.quantity_compliant;
         }
-        if (commentInput) commentInput.value = rowData.operator_comment;
+        // 🔒 v4.0.88: PROTECTION - Ne restaurer commentaire QUE si local est vide
+        if (commentInput) {
+          const currentComment = commentInput.value || '';
+          if (currentComment.trim() === '' && rowData.operator_comment) {
+            commentInput.value = rowData.operator_comment;
+            logger.info(`📝 [restoreSnapshot] Commentaire restauré: "${rowData.operator_comment}"`);
+          } else if (currentComment.trim() !== '') {
+            logger.info(`🔒 [restoreSnapshot] Commentaire local préservé: "${currentComment}"`);
+          }
+        }
         
         // Déclencher les événements pour mettre à jour l'UI
         if (producedInput) producedInput.dispatchEvent(new Event('input', { bubbles: true }));
