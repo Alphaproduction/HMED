@@ -10,9 +10,9 @@ import { eventBus } from '../../core/event-bus.js';
 // 🔧 v3.5.1: Logger accessible via window.logger
 const logger = window.logger;
 
-// Imports dynamiques des modules
-import { applyKpiPatches, kpiAPI } from '../kpi-patches.js';
-import { applyEmptyFieldsPatch, emptyFieldsAPI } from '../empty-fields-patch.js';
+// Imports dynamiques des modules (ES6 modulaires)
+import { initKPIPatches, activateKPIFixes } from '../kpi-patches.js';
+import { initEmptyFieldsPatch, EmptyFieldsFixer } from '../empty-fields-patch.js';
 import { initRealtimeSync, realtimeSyncAPI } from '../realtime-sync.js';
 import { initAutoCopy, autoCopyAPI } from '../auto-copy.js';
 import { initProductionChart, productionChartAPI } from '../production-chart.js';
@@ -25,24 +25,33 @@ export function setupModuleLoaders() {
   logger.info('[ModuleLoaders] Configuration des chargeurs...');
   
   // ====================================================================
-  // 1. KPI Patches
+  // 1. KPI Patches (ES6 modulaire)
   // ====================================================================
   eventBus.on('bootstrap:modules:kpi:load', async ({ dashboard }) => {
     const start = Date.now();
-    logger.debug('[ModuleLoaders] Chargement KPI Patches...');
+    logger.debug('[ModuleLoaders] Chargement KPI Patches (ES6)...');
     
     try {
-      const result = applyKpiPatches(dashboard);
+      // Initialiser les patches KPI (applique patches + active correctifs)
+      initKPIPatches();
       const duration = Date.now() - start;
+      
+      // API pour accès externe
+      const kpiAPI = {
+        forceUpdate: () => window.forceUpdateDisplays?.(),
+        disableAutoUpdates: () => window.disableAutoUpdates?.(),
+        enableAutoUpdates: (interval) => window.enableAutoUpdates?.(interval),
+        showTimersStatus: () => window.showTimersStatus?.()
+      };
       
       eventBus.emitSync('bootstrap:module:loaded', {
         module: 'kpi',
         duration,
-        result,
+        result: true,
         api: kpiAPI
       });
       
-      logger.success(`✅ [ModuleLoaders] KPI Patches appliqués (${duration}ms)`);
+      logger.success(`✅ [ModuleLoaders] KPI Patches ES6 appliqués (${duration}ms)`);
     } catch (error) {
       logger.error('[ModuleLoaders] Erreur KPI Patches:', error);
       eventBus.emitSync('bootstrap:module:error', {
@@ -53,24 +62,37 @@ export function setupModuleLoaders() {
   });
   
   // ====================================================================
-  // 2. Empty Fields Patch
+  // 2. Empty Fields Patch (ES6 modulaire)
   // ====================================================================
   eventBus.on('bootstrap:modules:emptyfields:load', async ({ dashboard }) => {
     const start = Date.now();
-    logger.debug('[ModuleLoaders] Chargement Empty Fields Patch...');
+    logger.debug('[ModuleLoaders] Chargement Empty Fields Patch (ES6)...');
     
     try {
-      const result = applyEmptyFieldsPatch(dashboard);
+      // Initialiser le patch empty fields
+      const fixer = initEmptyFieldsPatch();
       const duration = Date.now() - start;
+      
+      // API pour accès externe
+      const emptyFieldsAPI = {
+        fix: () => {
+          if (window.emptyFieldsFixer) {
+            window.emptyFieldsFixer.refreshTable();
+            return document.querySelectorAll('input[type="number"]').length;
+          }
+          return 0;
+        },
+        getInstance: () => window.emptyFieldsFixer
+      };
       
       eventBus.emitSync('bootstrap:module:loaded', {
         module: 'emptyfields',
         duration,
-        result,
+        result: true,
         api: emptyFieldsAPI
       });
       
-      logger.success(`✅ [ModuleLoaders] Empty Fields Patch appliqué (${duration}ms)`);
+      logger.success(`✅ [ModuleLoaders] Empty Fields Patch ES6 appliqué (${duration}ms)`);
     } catch (error) {
       logger.error('[ModuleLoaders] Erreur Empty Fields:', error);
       eventBus.emitSync('bootstrap:module:error', {
@@ -207,11 +229,27 @@ export function setupModuleLoaders() {
 
 /**
  * Obtenir la liste des APIs des modules chargés
+ * Note: kpiAPI et emptyFieldsAPI sont maintenant créés dynamiquement
+ * dans les event handlers lors du chargement des modules
  */
 export function getModuleAPIs() {
   return {
-    kpi: kpiAPI,
-    emptyFields: emptyFieldsAPI,
+    kpi: {
+      forceUpdate: () => window.forceUpdateDisplays?.(),
+      disableAutoUpdates: () => window.disableAutoUpdates?.(),
+      enableAutoUpdates: (interval) => window.enableAutoUpdates?.(interval),
+      showTimersStatus: () => window.showTimersStatus?.()
+    },
+    emptyFields: {
+      fix: () => {
+        if (window.emptyFieldsFixer) {
+          window.emptyFieldsFixer.refreshTable();
+          return document.querySelectorAll('input[type="number"]').length;
+        }
+        return 0;
+      },
+      getInstance: () => window.emptyFieldsFixer
+    },
     realtimeSync: realtimeSyncAPI,
     autoCopy: autoCopyAPI,
     productionChart: productionChartAPI,

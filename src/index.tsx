@@ -18,12 +18,12 @@ type Variables = {
   session: D1DatabaseSession // Session D1 avec bookmarks
 }
 
-// 🔗 v4.0.83: Monter les routes modulaires
+const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
+
+// 🔗 v4.0.83: Monter les routes modulaires (APRÈS déclaration de app)
 // Note: Routes production migrées vers src/routes/production.ts
 app.route("/api/production-NEW", productionRoutes)  // Test avec suffixe -NEW pour éviter conflits
 app.route("/api/audit", auditRoutes)  // 📜 v4.0.84: Routes audit BPF/GMP
-
-const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
 // 🚨 v2.3.11: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
 // Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
@@ -1798,8 +1798,8 @@ app.get('/', (c) => {
         {/* 🔥 v4.0.69: RETRAIT duplication app.js (déjà chargé ligne ~1815) */}
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
-        <script src={`/static/empty-fields-fix.js?${cacheBuster}`}></script>
-        <script src={`/static/kpi-fixes.js?${cacheBuster}`}></script>
+        {/* ✅ empty-fields-fix.js migré vers modules/empty-fields-patch.js (ES6) */}
+        {/* ✅ kpi-fixes.js migré vers modules/kpi-patches.js (ES6) */}
         {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ realtime-sync-v2.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ aic-report-complete.js converti en module ES6 - Plus chargé ici */}
@@ -2253,6 +2253,76 @@ app.post('/api/db-migrate', async (c) => {
 })
 
 // 🔥 v4.0.10: Health check endpoint pour DatabaseManager
+// 🎁 v4.0.84: Route pour obtenir les liens de backup
+app.get('/api/backups', (c) => {
+  const baseUrl = new URL(c.req.url).origin
+  return c.json({
+    version: '4.0.84',
+    date: '2025-11-06',
+    backups: {
+      full: {
+        name: 'FULL (COMPLET)',
+        size: '103 MB',
+        description: 'Application complète avec node_modules + dist - Prêt à déployer',
+        url: `${baseUrl}/static/webapp_v4.0.84_FULL_WITH_MODULES.tar.gz`,
+        includes: [
+          'node_modules/ (toutes les dépendances)',
+          'dist/ (build compilé prêt à déployer)',
+          'src/ (code source backend TypeScript)',
+          'public/static/ (code source frontend JavaScript)',
+          'migrations/ (schémas database)',
+          'Configuration files (package.json, wrangler.jsonc, etc.)',
+          'Git history (.git/)'
+        ],
+        installation: [
+          'tar -xzf webapp_v4.0.84_FULL_WITH_MODULES.tar.gz',
+          'cd webapp',
+          'npm run dev:d1  # Démarrage immédiat !'
+        ],
+        recommended: true
+      },
+      light: {
+        name: 'LÉGER (Source uniquement)',
+        size: '5.6 MB',
+        description: 'Code source uniquement - Requiert npm install',
+        url: `${baseUrl}/static/webapp_v4.0.84_COMPLETE.tar.gz`,
+        includes: [
+          'src/ (code source backend)',
+          'public/static/ (code source frontend)',
+          'migrations/ (schémas database)',
+          'Configuration files',
+          'Git history (.git/)'
+        ],
+        excludes: [
+          'node_modules/ (à installer avec npm install)',
+          'dist/ (à compiler avec npm run build)'
+        ],
+        installation: [
+          'tar -xzf webapp_v4.0.84_COMPLETE.tar.gz',
+          'cd webapp',
+          'npm install',
+          'npm run build',
+          'npm run dev:d1'
+        ],
+        recommended: false
+      }
+    },
+    fixes: [
+      '"00" reset bug - Préservation des doubles zéros',
+      '"1500" → "150" bug - Correction parsing valeurs',
+      'Empty cells auto-fill bug - Cases vides restent vides',
+      'Infinite loop AUTO-FIX - Boutons justification réactifs'
+    ],
+    improvements: [
+      'Backend modularisation (src/routes/production.ts)',
+      'BPF/GMP compliance (CHECK constraints + audit trail)',
+      'Database triggers automatiques',
+      'API routes pour audit trail'
+    ],
+    download_page: `${baseUrl}/static/download-backup.html`
+  })
+})
+
 app.get('/api/health', async (c) => {
   try {
     const session = c.get('session')
