@@ -1,8 +1,11 @@
 /**
  * 🔐 AUTH CHECK - Vérification d'Authentification
  * Vérifie que l'utilisateur est connecté avant d'accéder à l'application
- * Version: 1.4.44
+ * Version: 1.4.45 - ES6 Module
  */
+
+// 🔧 v1.4.45: Import ES6 pour garantir que logger est chargé
+import { logger } from './logger.js';
 
 (function() {
     'use strict';

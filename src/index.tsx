@@ -1770,8 +1770,8 @@ app.get('/', (c) => {
         <script type="module" src={`/static/logger.js?${cacheBuster}`}></script>
         
 {/* LEGACY SCRIPTS - Maintenu pour compatibilité */}
-        {/* Système d'authentification */}
-        <script src={`/static/auth-check.js?${cacheBuster}`}></script>
+        {/* Système d'authentification - v1.4.45: Converti en ES6 module pour import logger */}
+        <script type="module" src={`/static/auth-check.js?${cacheBuster}`}></script>
         {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
         {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
