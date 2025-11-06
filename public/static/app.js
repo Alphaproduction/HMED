@@ -32,10 +32,21 @@ logger.info('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
 logger.info('📦 [Modules] 5 modules importés : production-calculations, time-utils, ai-solutions, html-generators, validators');
 logger.info('🛡️ [v4.0.62] APP_STATE initialisé:', window.APP_STATE);
 
+// 🔧 v4.0.79: Fonction utilitaire pour obtenir la date locale (pas UTC)
+// Évite le décalage d'un jour causé par toISOString() qui utilise UTC
+window.getLocalDateString = function() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 // Application de Tableau de Production Cosmétique
 class ProductionDashboard {
   constructor() {
-    this.currentDate = new Date().toISOString().split('T')[0];
+    // 🔧 v4.0.79: Utiliser date locale au lieu d'UTC pour éviter décalage fuseau horaire
+    this.currentDate = window.getLocalDateString();
     // 🔧 v3.0.3: Restaurer l'équipe depuis localStorage
     this.currentTeam = localStorage.getItem('currentTeam') || 'all';
     this.currentFabricationOrder = ''; // 📋 NOUVEAU: Numéro OF
@@ -14348,7 +14359,7 @@ function toggleTableVisibility() {
     const dateFilter = document.getElementById('tableDateFilter');
     if (dateFilter) {
       // Utiliser la date du dashboard pour synchronisation
-      const currentDashboardDate = window.dashboard?.currentDate || new Date().toISOString().split('T')[0];
+      const currentDashboardDate = window.dashboard?.currentDate || window.getLocalDateString();
       dateFilter.value = currentDashboardDate;
       logger.debug('[toggleTableVisibility] tableDateFilter initialisé:', currentDashboardDate);
     }
@@ -14398,7 +14409,7 @@ function loadMainTableData() {
   }
   
   // 🔍 v4.0.39: Logs debug avec logger
-  const apiDate = window.dashboard.currentDate || new Date().toISOString().split('T')[0];
+  const apiDate = window.dashboard.currentDate || window.getLocalDateString();
   const testDate = new Date(apiDate);
   const dayName = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][testDate.getDay()];
   logger.debug('[loadMainTableData]', {
@@ -14864,7 +14875,7 @@ if (window.queueManager) {
 
 // 🔗 OUVERTURE FENÊTRES DÉDIÉES POUR ÉQUIPES 1 ET 2
 function openDedicatedTable() {
-  const currentDate = document.getElementById('productionDate')?.value || new Date().toISOString().split('T')[0];
+  const currentDate = document.getElementById('productionDate')?.value || window.getLocalDateString();
   
   // Configuration des fenêtres
   const team1WindowFeatures = [
@@ -14896,13 +14907,13 @@ function openDedicatedTable() {
   // URLs pour chaque équipe
   const team1Params = new URLSearchParams();
   team1Params.append('team', '1');
-  if (currentDate !== new Date().toISOString().split('T')[0]) {
+  if (currentDate !== window.getLocalDateString()) {
     team1Params.append('date', currentDate);
   }
   
   const team2Params = new URLSearchParams();
   team2Params.append('team', '2');
-  if (currentDate !== new Date().toISOString().split('T')[0]) {
+  if (currentDate !== window.getLocalDateString()) {
     team2Params.append('date', currentDate);
   }
   

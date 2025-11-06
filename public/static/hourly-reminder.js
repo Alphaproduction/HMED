@@ -617,8 +617,8 @@ class HourlyReminder {
   
   async checkIfDataEntered(hour, team) {
     try {
-      // Obtenir la date actuelle
-      const date = new Date().toISOString().split('T')[0]
+      // Obtenir la date actuelle (locale, pas UTC)
+      const date = window.getLocalDateString ? window.getLocalDateString() : new Date().toISOString().split('T')[0]
       
       // Formater l'heure au format "10h-11h"
       const hourStr = `${String(hour).padStart(2, '0')}h-${String(hour + 1).padStart(2, '0')}h`
@@ -664,7 +664,7 @@ class HourlyReminder {
     const isTestMode = !date || !hour || !team
     
     if (isTestMode) {
-      date = now.toISOString().split('T')[0]
+      date = window.getLocalDateString ? window.getLocalDateString() : now.toISOString().split('T')[0]
       hour = `${String(currentHour).padStart(2, '0')}h-${String(currentHour + 1).padStart(2, '0')}h`
       team = currentHour >= 6 && currentHour < 13 ? 1 : 2
       logger.info(`🧪 [HourlyReminder] MODE TEST activé avec valeurs par défaut`)
