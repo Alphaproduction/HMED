@@ -2138,13 +2138,18 @@ class ProductionDashboard {
         }
         
         // 📌 ÉTAPE 6: Mettre à jour tous les outils du dashboard (alertes, etc.)
-        if (typeof this.updateAllDisplays === 'function') {
-          logger.info('🔄 [6/6] Appel updateAllDisplays() avec objectif:', this.theoreticalHourlyTarget);
-          this.updateAllDisplays();
-        } else {
-          logger.info('🔄 [6/6] Appel updateAllDashboardTools() (fallback)');
-          this.updateAllDashboardTools();
-        }
+        // 🔧 v4.0.87: SUPPRIMÉ - Appel synchrone updateAllDisplays() causait race condition
+        // PROBLÈME: updateAllDisplays() appelé AVANT que le DOM soit rendu → Total: 0
+        // SOLUTION: Utiliser setTimeout pour garantir rendu DOM complet
+        setTimeout(() => {
+          if (typeof this.updateAllDisplays === 'function') {
+            logger.info('🔄 [6/6] Appel updateAllDisplays() avec objectif (après rendu):', this.theoreticalHourlyTarget);
+            this.updateAllDisplays();
+          } else {
+            logger.info('🔄 [6/6] Appel updateAllDashboardTools() (fallback)');
+            this.updateAllDashboardTools();
+          }
+        }, 200); // Délai de 200ms pour garantir rendu DOM
         
         logger.info(`✅✅✅ Objectif horaire complètement mis à jour: ${newTarget} unités/heure\n`);
       });
