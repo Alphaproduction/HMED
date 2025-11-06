@@ -20,6 +20,7 @@ import { initCosmeticChat, cosmeticChatAPI } from '../cosmetic-ai-chat.js';
 import { initDoubleZeroPersistence, doubleZeroPersistenceAPI } from '../double-zero-persistence.js';
 import { initCustomDowntimeCauses, customDowntimeCausesAPI } from '../custom-downtime-causes.js';
 import { initHourlyReminderSettings, hourlyReminderSettingsAPI } from '../hourly-reminder-settings.js';
+import { initHourlyReminder, hourlyReminderAPI } from '../hourly-reminder.js';
 
 /**
  * Configurer les chargeurs de modules événementiels
@@ -298,6 +299,34 @@ export function setupModuleLoaders() {
   });
   
   // ====================================================================
+  // 10. Hourly Reminder (ES6 modulaire)
+  // ====================================================================
+  eventBus.on('bootstrap:modules:hourlyreminder:load', async () => {
+    const start = Date.now();
+    logger.debug('[ModuleLoaders] Chargement Hourly Reminder (ES6)...');
+    
+    try {
+      initHourlyReminder();
+      const duration = Date.now() - start;
+      
+      eventBus.emitSync('bootstrap:module:loaded', {
+        module: 'hourlyreminder',
+        duration,
+        result: true,
+        api: hourlyReminderAPI
+      });
+      
+      logger.success(`✅ [ModuleLoaders] Hourly Reminder ES6 initialisé (${duration}ms)`);
+    } catch (error) {
+      logger.error('[ModuleLoaders] Erreur Hourly Reminder:', error);
+      eventBus.emitSync('bootstrap:module:error', {
+        module: 'hourlyreminder',
+        error
+      });
+    }
+  });
+  
+  // ====================================================================
   // Gestionnaire d'erreurs global
   // ====================================================================
   eventBus.on('bootstrap:module:error', ({ module, error }) => {
@@ -311,7 +340,7 @@ export function setupModuleLoaders() {
     });
   });
   
-  logger.success('✅ [ModuleLoaders] 9 chargeurs configurés');
+  logger.success('✅ [ModuleLoaders] 10 chargeurs configurés');
 }
 
 /**
@@ -343,7 +372,8 @@ export function getModuleAPIs() {
     cosmeticChat: cosmeticChatAPI,
     doubleZeroPersistence: doubleZeroPersistenceAPI,
     customDowntimeCauses: customDowntimeCausesAPI,
-    hourlyReminderSettings: hourlyReminderSettingsAPI
+    hourlyReminderSettings: hourlyReminderSettingsAPI,
+    hourlyReminder: hourlyReminderAPI
   };
 }
 

@@ -1807,8 +1807,7 @@ app.get('/', (c) => {
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
         <script type="module" src={`/static/main.js?${cacheBuster}`}></script>
         
-        {/* 🔔 v2.6.0: HOURLY REMINDER - Système d'alerte intelligent */}
-        <script src={`/static/hourly-reminder.js?${cacheBuster}`}></script>
+        {/* ✅ hourly-reminder.js migré vers modules/hourly-reminder.js (ES6) */}
         {/* ✅ hourly-reminder-settings.js migré vers modules/hourly-reminder-settings.js (ES6) */}
         {/* ✅ custom-downtime-causes.js migré vers modules/custom-downtime-causes.js (ES6) */}
         {/* ✅ double-zero-and-persistence.js migré vers modules/double-zero-persistence.js (ES6) */}

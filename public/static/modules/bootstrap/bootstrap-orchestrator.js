@@ -142,6 +142,7 @@ export function setupBootstrapOrchestration() {
     eventBus.emitSync('bootstrap:modules:doublezeropersistence:load');
     eventBus.emitSync('bootstrap:modules:customdowntimecauses:load');
     eventBus.emitSync('bootstrap:modules:hourlysettings:load');
+    eventBus.emitSync('bootstrap:modules:hourlyreminder:load');
     
     recordLoadTime('modules-trigger', Date.now() - moduleLoadStart);
     
@@ -158,6 +159,7 @@ export function setupBootstrapOrchestration() {
     'doublezeropersistence',
     'customdowntimecauses',
     'hourlysettings',
+    'hourlyreminder',
     'autocopy',
     'productionchart',
     'cosmeticchat'
