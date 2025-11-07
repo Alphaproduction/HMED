@@ -2888,11 +2888,11 @@ app.patch('/api/production/:id/justify', async (c) => {
     const data = await c.req.json();
 
     // 🔒 v4.0.97: WHITELIST STRICTE - Seuls ces champs sont autorisés
-    const allowedFields = ['downtime_justified', 'operator_comment', 'updated_by'];
+    // NOTE: updated_by retiré car colonne non existante dans production_data
+    const allowedFields = ['downtime_justified', 'operator_comment'];
     
     // 🛡️ v4.0.97: DÉTECTION PROACTIVE - Champs interdits dans le payload
-    // NOTE: updated_by RETIRÉ de la liste interdite (utilisé pour audit)
-    const forbiddenFields = ['downtime_minutes', 'quantity_produced', 'quantity_compliant', 'hourly_objective'];
+    const forbiddenFields = ['downtime_minutes', 'quantity_produced', 'quantity_compliant', 'hourly_objective', 'updated_by'];
     const receivedForbiddenFields = forbiddenFields.filter(field => field in data);
     
     // 🔥 v4.0.97: LOGGING DIAGNOSTIQUE AMÉLIORÉ avec timestamp et IP

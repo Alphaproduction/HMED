@@ -6693,8 +6693,8 @@ class ProductionDashboard {
       // 🛡️ v4.0.97: PAYLOAD MINIMAL - Seulement justification, pas de données production
       const payload = {
         downtime_justified: justified,
-        operator_comment: comment,
-        updated_by: 'justification_system'  // v4.0.97: Rétabli pour audit backend
+        operator_comment: comment
+        // updated_by retiré: colonne non existante dans production_data (v4.0.97)
       };
       
       // 🔍 v4.0.97: DIAGNOSTIC LOGGING - Log payload AVANT filtrage
