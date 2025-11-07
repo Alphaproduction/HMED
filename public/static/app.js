@@ -873,11 +873,19 @@ class ProductionDashboard {
     const hourlyTarget = this.getCurrentHourlyTarget();
     
     // Calculer les totaux
+    // 🔥 v4.0.114: EXCLURE les arrêts justifiés du total (cohérent avec TRS/TRG)
     const totals = tableData.reduce((acc, row) => {
       acc.totalProduced += row.quantityProduced;
       acc.totalCompliant += row.quantityCompliant;
       acc.totalRejected += row.rejectedQuantity;
-      acc.totalDowntime += row.downtime;
+      
+      // 🔥 v4.0.114: Ne compter QUE les arrêts NON justifiés
+      if (!row.hasJustification && !row.downtimeJustified) {
+        acc.totalDowntime += row.downtime;
+      } else {
+        console.log(`⏭️ [v4.0.114 KPI] Arrêt justifié EXCLU: ${row.hour} T${row.team} - ${row.downtime.toFixed(1)}min`);
+      }
+      
       return acc;
     }, { totalProduced: 0, totalCompliant: 0, totalRejected: 0, totalDowntime: 0 });
     
@@ -888,7 +896,7 @@ class ProductionDashboard {
     const efficiency = this.calculateEfficiency(tableData, hourlyTarget);  // 🚀 Passer en paramètre
     
     // Mettre à jour les éléments dans le DOM
-    logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min`);
+    logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (arrêts justifiés exclus)`);
     this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
     this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0));
@@ -7056,15 +7064,26 @@ class ProductionDashboard {
         const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
         const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
         const hour = row.dataset.hour;
+        const team = parseInt(row.dataset.team) || 1;
         
         // ✅ CORRECTION: Calculer le downtime dynamiquement
         const downtime = this.calculateDowntime(produced, hour);
+        
+        // 🔥 v4.0.114: EXCLURE les arrêts justifiés du total (comme dans TRS/TRG)
+        const downtimeKey = `${hour}_${team}`;
+        const hasJustification = this.justifiedDowntimes && this.justifiedDowntimes.has(downtimeKey);
         
         // 🔧 v1.0.5: Convertir en nombre pour les totaux
         const toNum = window.toNumber || ((v) => Number(v) || 0);
         totalProducts += toNum(produced);
         totalConformes += toNum(compliant);
-        totalDowntime += downtime;
+        
+        // 🔥 v4.0.114: Ne compter QUE les arrêts NON justifiés (cohérent avec TRS)
+        if (!hasJustification) {
+          totalDowntime += downtime;
+        } else {
+          console.log(`⏭️ [v4.0.114 Stats] Arrêt justifié EXCLU: ${hour} T${team} - ${downtime.toFixed(1)}min`);
+        }
       });
       
       totalRebuts = totalProducts - totalConformes;

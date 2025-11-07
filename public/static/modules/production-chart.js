@@ -8,7 +8,7 @@
  */
 
 const CONFIG = {
-  VERSION: '2.0',
+  VERSION: '2.0.1',          // 🔥 v4.0.115: Debug activé pour traçabilité
   UPDATE_DEBOUNCE: 200,      // ms - Délai avant mise à jour après input
   ANTI_OSCILLATION: 100,     // ms - Temps minimum entre updates
   CHART_RETRY_DELAY: 100,    // ms - Délai retry si Chart.js pas chargé
@@ -16,7 +16,7 @@ const CONFIG = {
   INITIAL_LOAD_DELAY: 500,   // ms - Délai chargement initial données
   MIN_CANVAS_HEIGHT: 400,    // px - Hauteur minimum canvas
   THEORETICAL_RATE: 40,      // unités/minute
-  DEBUG: false
+  DEBUG: true                // 🔥 v4.0.115: Activer logs pour traçabilité exclusion arrêts justifiés
 };
 
 // ================================================================
