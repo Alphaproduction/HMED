@@ -4,8 +4,15 @@
  * Permet de justifier un arrêt avec PLUSIEURS causes
  * et d'attribuer une durée spécifique à chaque cause
  * 
- * VERSION: v2.9.3 - Script Loading Order Fix (defer)
- * TIMESTAMP: 1761837500
+ * VERSION: v4.0.91 - État Immuable + Validation Robuste
+ * TIMESTAMP: 2025-11-07
+ * 
+ * CORRECTIFS v4.0.91:
+ * - État justification rendu IMMUABLE (Object.freeze)
+ * - Validation regex du format d'heure (XXh-XXh)
+ * - Détection de texte parasite dans hour (%, NaN, espaces)
+ * - Réutilisation des variables validées (pas de re-extraction)
+ * - Protection totale contre corruption de l'état
  */
 
 (function() {
@@ -293,36 +300,49 @@
         return;
       }
       
-      // 🔒 v4.0.89: Nettoyer hour (enlever tout texte parasite comme "100%")
+      // 🔒 v4.0.91: Nettoyer hour (enlever tout texte parasite comme "100%")
       const cleanHour = hour.trim().split(/\s/)[0]; // Prendre seulement la première partie avant espace
       
-      // Sauvegarder les données VALIDÉES et NETTOYÉES
-      this.currentDowntimeData = { 
+      // 🔒 v4.0.91: VALIDATION POST-NETTOYAGE - Vérifier format de l'heure
+      const hourRegex = /^\d{2}h-\d{2}h$/; // Format attendu: "05h-06h"
+      if (!cleanHour || !hourRegex.test(cleanHour)) {
+        logger.error('❌ [v4.0.91] HEURE INVALIDE APRÈS NETTOYAGE:', {
+          original: hour,
+          cleaned: cleanHour,
+          expected: 'Format "XXh-XXh"'
+        });
+        showToast("Erreur : format d'heure invalide", "error");
+        return;
+      }
+      
+      // 🔒 v4.0.91: Sauvegarder les données VALIDÉES et NETTOYÉES
+      // IMMUABLE : Object.freeze() empêche toute modification accidentelle
+      this.currentDowntimeData = Object.freeze({ 
         downtime: validatedDowntime, 
         severity, 
-        hour: cleanHour,  // 🔒 v4.0.89: Hour nettoyé
-        team: validatedTeam  // 🔒 v4.0.89: Team validé
-      };
+        hour: cleanHour,  // 🔒 v4.0.91: Hour nettoyé et validé
+        team: validatedTeam  // 🔒 v4.0.91: Team validé
+      });
       
-      logger.info('✅ [v4.0.89] État justification initialisé:', this.currentDowntimeData);
+      logger.info('✅ [v4.0.91] État justification initialisé (IMMUABLE):', this.currentDowntimeData);
       
       // Réinitialiser les justifications
       this.justifications = [];
       
-      // Mettre à jour le titre
+      // 🔧 v4.0.91: Mettre à jour le titre avec valeurs VALIDÉES
       const modal = document.getElementById('multiDowntimeJustificationModal');
       const titleEl = document.getElementById('multiDowntimeModalTitle');
       if (titleEl) {
         titleEl.innerHTML = `
           <i class="fas fa-tools text-orange-500 mr-2"></i>
-          Justifier arrêt de <span class="font-bold">${downtime} minutes</span> - ${hour} Équipe ${team}
+          Justifier arrêt de <span class="font-bold">${validatedDowntime} minutes</span> - ${cleanHour} Équipe ${validatedTeam}
         `;
       }
       
       // Afficher le temps total à justifier
       const totalEl = document.getElementById('multiDowntimeTotalDuration');
       if (totalEl) {
-        totalEl.textContent = `${downtime} min`;
+        totalEl.textContent = `${validatedDowntime} min`;
       }
       
       // Vider la liste actuelle
@@ -854,26 +874,33 @@
       
       const { hour, team, downtime, severity } = this.currentDowntimeData;
       
-      // 🛡️ v4.0.89: Validation stricte des valeurs
+      // 🛡️ v4.0.91: Validation stricte des valeurs
       if (!hour || typeof hour !== 'string') {
-        logger.error('❌ [v4.0.89] HEURE INVALIDE:', { hour, type: typeof hour }, 'critical');
+        logger.error('❌ [v4.0.91] HEURE INVALIDE:', { hour, type: typeof hour }, 'critical');
         showToast("Erreur : heure invalide dans la justification", "error");
         return;
       }
       
+      // 🛡️ v4.0.91: VALIDATION CRITIQUE - Vérifier que hour ne contient pas de texte parasite
+      if (hour.includes('%') || hour.includes('NaN') || hour.split(/\s/).length > 1) {
+        logger.error('❌ [v4.0.91] HEURE CORROMPUE (contient texte parasite):', { hour }, 'critical');
+        showToast("Erreur critique : heure corrompue. Rechargez la page.", "error");
+        return;
+      }
+      
       if (isNaN(team)) {
-        logger.error('❌ [v4.0.89] ÉQUIPE INVALIDE:', { team, type: typeof team }, 'critical');
+        logger.error('❌ [v4.0.91] ÉQUIPE INVALIDE:', { team, type: typeof team }, 'critical');
         showToast("Erreur : numéro d'équipe invalide", "error");
         return;
       }
       
       if (isNaN(downtime)) {
-        logger.error('❌ [v4.0.89] DOWNTIME INVALIDE:', { downtime, type: typeof downtime }, 'critical');
+        logger.error('❌ [v4.0.91] DOWNTIME INVALIDE:', { downtime, type: typeof downtime }, 'critical');
         showToast("Erreur : durée d'arrêt invalide", "error");
         return;
       }
       
-      logger.info('✅ [v4.0.89] État validé:', { hour, team, downtime, severity });
+      logger.info('✅ [v4.0.91] État validé:', { hour, team, downtime, severity });
       logger.debug('   - justifications:', this.justifications);
       
       const key = `downtime_${hour}_${team}`;
@@ -1082,29 +1109,29 @@
         logger.error("Erreur lors de la mise à jour du bouton d'alerte:", error);
       }
       
-      // 🧠 v4.0.89: AFFICHER LE CERVEAU IA avec structure CORRECTE
-      logger.debug('🧠 [v4.0.89] Tentative affichage cerveau IA...');
+      // 🧠 v4.0.91: AFFICHER LE CERVEAU IA avec structure CORRECTE
+      logger.debug('🧠 [v4.0.91] Tentative affichage cerveau IA...');
       if (window.dashboard && typeof window.dashboard.showAIBrainIcon === 'function') {
         setTimeout(() => {
-          // 🔧 v4.0.89: FIX CRITIQUE - Créer objet justification avec hour et team VALIDÉS
-          const { hour, team, downtime, severity } = this.currentDowntimeData;
+          // 🔧 v4.0.91: FIX CRITIQUE - RÉUTILISER les variables déjà validées (ligne 855)
+          // NE PAS re-extraire de this.currentDowntimeData qui peut être corrompu
           const justificationForBrain = {
-            hour: hour,
-            team: team,
-            downtime: downtime,
-            severity: severity,
+            hour: hour,              // Variables validées de la ligne 855
+            team: team,              // Variables validées de la ligne 855
+            downtime: downtime,      // Variables validées de la ligne 855
+            severity: severity,      // Variables validées de la ligne 855
             justifications: this.justifications
           };
-          logger.info('🧠 [v4.0.89] Appel showAIBrainIcon avec objet validé:', justificationForBrain);
+          logger.info('🧠 [v4.0.91] Appel showAIBrainIcon avec objet validé:', justificationForBrain);
           try {
             window.dashboard.showAIBrainIcon(justificationForBrain);
-            logger.info('✅ [v4.0.89] Cerveau IA affiché avec succès');
+            logger.info('✅ [v4.0.91] Cerveau IA affiché avec succès');
           } catch (err) {
-            logger.error('❌ [v4.0.89] Erreur showAIBrainIcon:', err);
+            logger.error('❌ [v4.0.91] Erreur showAIBrainIcon:', err);
           }
         }, 500);
       } else {
-        logger.warn('⚠️ [v4.0.89] window.dashboard.showAIBrainIcon n\'existe pas');
+        logger.warn('⚠️ [v4.0.91] window.dashboard.showAIBrainIcon n\'existe pas');
       }
       
       // Déclencher sauvegarde KV
