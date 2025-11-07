@@ -520,7 +520,7 @@ class QueueManager {
         operator_comment: comment ?? '',
         fabrication_order: fabrication_order ?? '',
         batch_number: batch_number ?? '',
-        hourlyTarget: hourlyTarget ?? 2400,
+        hourly_objective: hourlyTarget ?? 2400,  // 🔧 v4.0.99: FIX - hourly_objective (pas hourlyTarget)
         downtime_justified: downtime_justified ?? 0,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       } : {
@@ -530,7 +530,7 @@ class QueueManager {
         operator_comment: comment,
         fabrication_order: fabrication_order,
         batch_number: batch_number,
-        hourlyTarget: hourlyTarget,
+        hourly_objective: hourlyTarget,  // 🔧 v4.0.99: FIX - hourly_objective (pas hourlyTarget)
         downtime_justified: downtime_justified,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       };
@@ -682,6 +682,22 @@ class QueueManager {
           }
         } catch (e) {
           errorBody = { message: `Impossible de lire le corps de l'erreur: ${e.message}` };
+        }
+        
+        // 🚨 v4.0.99: ERREUR 404 - Ne PAS compter comme échec AUTO-FIX
+        // Raison: L'ID n'existe pas encore en base (ligne non créée)
+        // Action: Réinitialiser Circuit Breaker et retourner sans compter comme tentative
+        if (response.status === 404) {
+          console.warn(`⚠️ [v4.0.99] ID ${finalId} introuvable (404) - Ligne pas encore créée en base`);
+          console.warn(`   💡 SOLUTION: Attendre création automatique ou utiliser /api/production/ensure`);
+          
+          // NE PAS compter comme échec Circuit Breaker - réinitialiser le compteur
+          if (autoFixEnabled) {
+            console.log(`🔄 [v4.0.99] Reset Circuit Breaker (404 ≠ échec AUTO-FIX)`);
+            this.autoFixExecutions = 0; // Réinitialiser compteur
+          }
+          
+          return 'NOT_FOUND_404';
         }
         
         // 🔥 v4.0.48: Afficher détails erreur 400
