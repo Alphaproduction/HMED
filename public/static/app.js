@@ -1,16 +1,19 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// MISE À JOUR: 2025-11-06 - FIX BOUCLE INFINIE: AUTO-FIX silencieux
-// VERSION: v4.0.82 - FIX CRITIQUE: Boucle infinie AUTO-FIX cassée (isSilent TOUJOURS)
+// VERSION: v4.0.94 - CORRECTION TRS & DÉDUPLICATION DONNÉES
+// MISE À JOUR: 2025-11-07
+// 
+// 🔥 CORRECTIFS v4.0.94:
+// - Déduplication intelligente (DB > placeholder, recent > old, complete > partial)
+// - Normalisation heures vendredi (11h-12h → 11h-11h45 pour Équipe 1)
+// - Calcul TRS précis (405min vendredi, pas 420min)
+// - Cache + Mutex updatePriorityAlerts (anti-spam)
+// 
+// HISTORIQUE:
 // PATCH: v4.0.82 - AUTO-FIX toujours silencieux + save-success skip recalculs si isSilent
 // PATCH: v4.0.81 - safeParseValue() définie globalement, reset ne remplit plus avec '0'
 // PATCH: v4.0.80 - FIX 3 bugs: updateRowCalculations (parseInt), queueManager (??), updateTableRowData (String)
 // PATCH: v1.0.29 - FIX CRITIQUE: "00" ajouté au Top 3 Rapport AIC (corrigé filtre collectReportData)
-// PATCH: v1.0.28 - Debug logs pour identifier pourquoi "00" n'apparaît pas
-// PATCH: v1.0.27 - Top 3 arrêts (limite 3), synchronisé avec Alertes Prioritaires
-// PATCH: v1.0.26 - Top 3 Arrêts synchronisé avec Alertes Prioritaires (avec justifications)
-// PATCH: v1.0.25 - Rafraîchissement temps réel après justification/suppression
-// PATCH: v1.0.24 - Filtre périodes "non saisie" (qty='0' sans commentaire/entries)
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -175,6 +178,11 @@ class ProductionDashboard {
     this.hourlyPerformances = new Map();
     this.theoreticalHourlyTarget = 40 * 60; // 40 produits/min * 60 min = 2400 produits/heure
     
+    // 🔥 v4.0.94: CACHE & MUTEX pour updatePriorityAlerts (anti-spam)
+    this._updateAlertsLock = false;
+    this._lastAlertsDataHash = null;
+    this._lastAlertsTime = 0;
+    
     // ========================================
     // GESTION ERREURS API 503
     // ========================================
@@ -333,6 +341,157 @@ class ProductionDashboard {
     }
     
     return value;
+  }
+
+  /**
+   * 🔥 v4.0.94: DÉDUPLICATION INTELLIGENTE DES DONNÉES DE PRODUCTION
+   * Élimine les doublons (lignes DB + placeholders) avec règles de priorité
+   * 
+   * PRIORITÉ (du plus important au moins) :
+   * 1. Lignes DB (id présent) > Lignes placeholder (id=null)
+   * 2. Plus récentes (updated_at) > Plus anciennes
+   * 3. Données complètes (qty_produced + qty_compliant) > Partielles
+   * 
+   * @param {Array} rawData - Données brutes (peut contenir doublons)
+   * @returns {Array} - Données dédupliquées avec seulement les meilleures lignes
+   */
+  deduplicateProductionData(rawData) {
+    if (!rawData || rawData.length === 0) {
+      logger.debug('[v4.0.94 dedup] Aucune donnée à dédupliquer');
+      return [];
+    }
+
+    logger.info(`🔍 [v4.0.94 dedup] DÉMARRAGE - ${rawData.length} lignes entrantes`);
+
+    // 1. Normaliser TOUTES les heures d'abord (éviter doublons 11h-12h/11h-11h45)
+    const normalizedData = rawData.map(row => ({
+      ...row,
+      hour: this.normalizeHour(row.hour, row.production_date || this.currentDate)
+    }));
+
+    // 2. Grouper par clé unique : date|team|hour
+    const grouped = new Map();
+    
+    normalizedData.forEach(row => {
+      const date = row.production_date || this.currentDate;
+      const team = row.team_number;
+      const hour = row.hour;
+      
+      if (!hour || !team) {
+        logger.warn('[v4.0.94 dedup] Ligne ignorée (hour/team manquants):', row);
+        return;
+      }
+
+      const key = `${date}|${team}|${hour}`;
+      
+      if (!grouped.has(key)) {
+        grouped.set(key, []);
+      }
+      grouped.get(key).push(row);
+    });
+
+    logger.debug(`[v4.0.94 dedup] ${grouped.size} groupes de lignes détectés`);
+
+    // 3. Pour chaque groupe, sélectionner LA MEILLEURE ligne
+    const deduplicated = [];
+    let totalDuplicatesRemoved = 0;
+
+    grouped.forEach((rows, key) => {
+      if (rows.length === 1) {
+        // Pas de doublon, garder directement
+        deduplicated.push(rows[0]);
+        return;
+      }
+
+      // DOUBLONS DÉTECTÉS - Appliquer règles de priorité
+      totalDuplicatesRemoved += rows.length - 1;
+      logger.info(`🔴 [v4.0.94 dedup] DOUBLON ${key}: ${rows.length} lignes`);
+      rows.forEach((r, i) => {
+        logger.debug(`  ${i+1}. id=${r.id || 'null'}, qty="${r.quantity_produced}", updated=${r.updated_at}`);
+      });
+
+      // TRI PAR PRIORITÉ
+      rows.sort((a, b) => {
+        // Règle 1: DB (id présent) > placeholder (id=null)
+        const aHasId = a.id !== null && a.id !== undefined;
+        const bHasId = b.id !== null && b.id !== undefined;
+        if (aHasId && !bHasId) return -1; // a gagne
+        if (!aHasId && bHasId) return 1;  // b gagne
+
+        // Règle 2: Plus récent (updated_at) > Plus ancien
+        if (a.updated_at && b.updated_at) {
+          if (a.updated_at > b.updated_at) return -1; // a plus récent
+          if (a.updated_at < b.updated_at) return 1;  // b plus récent
+        }
+
+        // Règle 3: Données complètes > Partielles
+        const aComplete = (a.quantity_produced !== null && a.quantity_produced !== '' && a.quantity_produced !== undefined);
+        const bComplete = (b.quantity_produced !== null && b.quantity_produced !== '' && b.quantity_produced !== undefined);
+        if (aComplete && !bComplete) return -1;
+        if (!aComplete && bComplete) return 1;
+
+        // Égalité, garder ordre original
+        return 0;
+      });
+
+      // Garder la meilleure (index 0 après tri)
+      const winner = rows[0];
+      logger.info(`  ✅ GAGNANT: id=${winner.id || 'null'}, qty="${winner.quantity_produced}"`);
+      deduplicated.push(winner);
+    });
+
+    logger.info(`✅ [v4.0.94 dedup] TERMINÉ - ${deduplicated.length} lignes (${totalDuplicatesRemoved} doublons éliminés)`);
+    return deduplicated;
+  }
+
+  /**
+   * 🔥 v4.0.94: NORMALISATION DES CRÉNEAUX HORAIRES
+   * Corrige les formats legacy ET gère le cas spécial vendredi
+   * 
+   * PROBLÈME VENDREDI :
+   * - Équipe 1 : 11h-12h n'existe PAS (pause + fin à 11h45)
+   * - Phantom slot "11h-12h" → Doit devenir "11h-11h45" pour Équipe 1
+   * 
+   * @param {string} hour - Heure brute (peut être "11h-12h", "07:00", etc.)
+   * @param {string} date - Date production (YYYY-MM-DD)
+   * @returns {string} - Heure normalisée (format "HHh-HHh")
+   */
+  normalizeHour(hour, date) {
+    if (!hour) return hour;
+
+    // 1. Détecter si vendredi
+    const isFriday = new Date(date).getDay() === 5;
+
+    // 2. Conversion formats legacy (HH:MM → HHh-HHh)
+    const hourMap = {
+      '05:00': '05h-06h', '06:00': '06h-07h', '07:00': '07h-08h',
+      '08:00': '08h-09h', '09:00': '09h-10h', '10:00': '10h-11h',
+      '11:00': '11h-12h', '12:00': '12h-13h', '13:00': '13h-14h',
+      '14:00': '14h-15h', '15:00': '15h-16h', '16:00': '16h-17h',
+      '17:00': '17h-18h', '18:00': '18h-19h', '19:00': '19h-20h',
+      '20:00': '20h-21h', '21:00': '21h-22h',
+      '05:00-06:00': '05h-06h', '06:00-07:00': '06h-07h', '07:00-08:00': '07h-08h',
+      '08:00-09:00': '08h-09h', '09:00-10:00': '09h-10h', '10:00-11:00': '10h-11h',
+      '11:00-12:00': '11h-12h', '12:00-13:00': '12h-13h', '13:00-14:00': '13h-14h',
+      '14:00-15:00': '14h-15h', '15:00-16:00': '15h-16h', '16:00-17:00': '16h-17h',
+      '17:00-18:00': '17h-18h', '18:00-19:00': '18h-19h', '19:00-20:00': '19h-20h',
+      '20:00-21:00': '20h-21h', '21:00-22:00': '21h-22h'
+    };
+
+    let normalizedHour = hourMap[hour] || hour;
+
+    // 3. CAS SPÉCIAL VENDREDI : 11h-12h n'existe PAS pour Équipe 1
+    // (Équipe 1 finit à 11h45 le vendredi)
+    if (isFriday && normalizedHour === '11h-12h') {
+      logger.debug(`[v4.0.94 normalize] VENDREDI - Mapping 11h-12h → 11h-11h45 pour ${date}`);
+      normalizedHour = '11h-11h45';
+    }
+
+    if (normalizedHour !== hour) {
+      logger.debug(`[v4.0.94 normalize] ${hour} → ${normalizedHour} (isFriday=${isFriday})`);
+    }
+
+    return normalizedHour;
   }
 
   init() {
@@ -2652,10 +2811,14 @@ class ProductionDashboard {
         
         // 🚨 v2.3.10: FUSION AVEC CACHE LOCAL (eventual consistency D1)
         // Si des données ont été sauvegardées il y a moins de 5s, les fusionner
-        const mergedData = this.mergeWithRecentlySavedData(result.data);
+        let mergedData = this.mergeWithRecentlySavedData(result.data);
         if (mergedData.length !== result.data.length || mergedData !== result.data) {
           logger.info('🔄 [D1 Consistency] Données fusionnées avec cache local:', mergedData.length, 'lignes');
         }
+
+        // 🔥 v4.0.94: DÉDUPLICATION INTELLIGENTE - Éliminer doublons DB+placeholder
+        mergedData = this.deduplicateProductionData(mergedData);
+        logger.info('🎯 [v4.0.94] Déduplication appliquée:', mergedData.length, 'lignes finales');
         
         console.log(`📊 [loadProductionData] Affichage de ${mergedData.length} lignes dans le tableau`);
         this.displayProductionData(mergedData);
@@ -8635,12 +8798,29 @@ class ProductionDashboard {
   
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
   // 🛡️ v4.0.68: Debounce géré au niveau constructeur via this.debouncedUpdatePriorityAlerts
-  // Cette fonction originale ne change pas - elle est appelée par la version debouncée
+  // 🔥 v4.0.94: ANTI-SPAM - Cache + Mutex pour éviter exécutions multiples
   async updatePriorityAlerts(productionData = null) {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
+
+    // 🔥 v4.0.94: MUTEX - Bloquer si déjà en cours d'exécution
+    if (this._updateAlertsLock) {
+      logger.debug('[v4.0.94 mutex] updatePriorityAlerts déjà en cours, SKIP');
+      return;
+    }
+    this._updateAlertsLock = true;
+
+    // 🔥 v4.0.94: CACHE - Éviter recalcul si données identiques
+    const dataHash = productionData ? JSON.stringify(productionData.map(r => ({h:r.hour,t:r.team_number,d:r.downtime_minutes}))) : 'DOM';
+    if (this._lastAlertsDataHash === dataHash && Date.now() - this._lastAlertsTime < 3000) {
+      logger.debug('[v4.0.94 cache] Données identiques (cache 3s), SKIP');
+      this._updateAlertsLock = false;
+      return;
+    }
+    this._lastAlertsDataHash = dataHash;
+    this._lastAlertsTime = Date.now();
     
-    console.log(`🚀 [updatePriorityAlerts v4.0.68] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
+    console.log(`🚀 [updatePriorityAlerts v4.0.94] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
     
     // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
     const dbJustifications = new Map();
@@ -8944,6 +9124,10 @@ class ProductionDashboard {
     
     // 🔧 v1.0.26: SYNCHRONISER TOP 3 avec les alertes prioritaires
     this.updateTopDowntimesFromAlerts(alerts);
+
+    // 🔥 v4.0.94: MUTEX UNLOCK - Autoriser prochaine exécution
+    this._updateAlertsLock = false;
+    logger.debug('[v4.0.94 mutex] updatePriorityAlerts terminé, mutex relâché');
   }
   
   displayPriorityAlerts(alerts, actions) {

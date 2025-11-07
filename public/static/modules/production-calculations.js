@@ -230,7 +230,8 @@ export function calculateEfficiency(totalProduced, theoreticalTotal) {
 
 /**
  * Calcule les métriques TRS (Taux de Rendement Synthétique)
- * @param {Array} tableData - Données du tableau [{quantityProduced, quantityCompliant, downtime, ...}]
+ * 🔥 v4.0.94: CORRECTION - Calcul du temps RÉEL (périodes partielles vendredi)
+ * @param {Array} tableData - Données du tableau [{quantityProduced, quantityCompliant, downtime, hour?, ...}]
  * @param {number} hourlyTarget - Objectif horaire
  * @returns {Object} - {trs, trg, availability, performance, quality}
  */
@@ -243,17 +244,41 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
   const totalProduced = tableData.reduce((sum, row) => sum + toNum(row.quantityProduced), 0);
   const totalCompliant = tableData.reduce((sum, row) => sum + toNum(row.quantityCompliant), 0);
   
+  // 🔥 v4.0.94: CALCUL RÉEL DU TEMPS DE PRODUCTION (périodes partielles)
+  // Calculer le temps total en minutes basé sur les créneaux RÉELS
+  let totalProductionMinutes = 0;
+  tableData.forEach(row => {
+    const hour = row.hour;
+    if (!hour) {
+      totalProductionMinutes += 60; // Fallback: 60 minutes
+      return;
+    }
+
+    // Périodes partielles vendredi
+    if (hour === '11h-11h45') {
+      totalProductionMinutes += 45;
+    } else if (hour === '11h45-12h') {
+      totalProductionMinutes += 15;
+    } else if (hour === '18h-18h30') {
+      totalProductionMinutes += 30;
+    } else {
+      // Périodes normales: 60 minutes
+      totalProductionMinutes += 60;
+    }
+  });
+  
   // 🐛 v1.0.8: Logs de débogage
-  console.log(`📊 [calculateTRSMetrics] Heures travaillées: ${workingHours}, Downtime total: ${totalDowntime} min`);
+  console.log(`📊 [v4.0.94 calculateTRSMetrics] Créneaux: ${workingHours}, Temps RÉEL: ${totalProductionMinutes}min, Downtime: ${totalDowntime}min`);
   console.log(`📊 [calculateTRSMetrics] Total produit: ${totalProduced}, Total conforme: ${totalCompliant}`);
   
-  // Calcul disponibilité (temps sans arrêt / temps total)
-  const availability = workingHours > 0 
-    ? ((workingHours * 60 - totalDowntime) / (workingHours * 60) * 100) 
+  // Calcul disponibilité (temps sans arrêt / temps total RÉEL)
+  const availability = totalProductionMinutes > 0 
+    ? ((totalProductionMinutes - totalDowntime) / totalProductionMinutes * 100) 
     : 0;
   
-  // Calcul performance (production réelle / production théorique)
-  const theoreticalTotal = workingHours * hourlyTarget;
+  // Calcul performance (production réelle / production théorique AJUSTÉE)
+  // 🔥 v4.0.94: Objectif théorique basé sur temps RÉEL, pas nombre de créneaux
+  const theoreticalTotal = (totalProductionMinutes / 60) * hourlyTarget;
   const performance = theoreticalTotal > 0 
     ? (totalProduced / theoreticalTotal * 100) 
     : 0;
@@ -280,6 +305,7 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
 
 /**
  * Calcule les données TRS à partir d'un tableau de données
+ * 🔥 v4.0.94: Passe 'hour' pour calcul TRS précis (périodes partielles)
  * @param {Array} data - Tableau de données production
  * @param {number} hourlyTarget - Objectif horaire
  * @returns {Object} - Métriques TRS calculées
@@ -300,7 +326,8 @@ export function calculateTRSData(data, hourlyTarget = 2400) {
     .map(row => ({
       quantityProduced: Number(row.quantity_produced) || 0,
       quantityCompliant: Number(row.quantity_compliant) || 0,
-      downtime: calculateDowntime(row.quantity_produced, row.hour, hourlyTarget, isBreakTime(row.hour), row.quantity_compliant)
+      downtime: calculateDowntime(row.quantity_produced, row.hour, hourlyTarget, isBreakTime(row.hour), row.quantity_compliant),
+      hour: row.hour // 🔥 v4.0.94: PASSER hour pour calcul TRS précis
     }));
   
   return calculateTRSMetrics(tableData, hourlyTarget);

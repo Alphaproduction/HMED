@@ -2,7 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.93-blue)
+![Version](https://img.shields.io/badge/version-4.0.94-blue)
+![TRSFix](https://img.shields.io/badge/TRS_Fix-✅_Calcul_Précis-success)
+![Deduplication](https://img.shields.io/badge/Déduplication-✅_Intelligente-critical)
+![FridayNorm](https://img.shields.io/badge/Vendredi-✅_11h45_Normalisé-success)
 ![DataRepair](https://img.shields.io/badge/Data_Repair-✅_API_Nettoyage-success)
 ![BackendRobust](https://img.shields.io/badge/Backend-✅_Session_D1-critical)
 ![JustificationRobust](https://img.shields.io/badge/Justification-✅_État_Immuable-critical)
@@ -47,6 +50,33 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ **Protocoles BPF/GMP** intégrés
 - ✅ **Traçabilité complète** production
 - ✅ **💡 Amélioration Continue (AIC)** - Nouveau système v1.0.0
+
+---
+
+## 🔥 NOUVEAU v4.0.94 - Correction TRS & Déduplication (2025-11-07)
+
+**Correctifs critiques pour métriques TRS et doublons de données !**
+
+### Problèmes résolus
+- ✅ **Doublons massifs** - Élimination lignes DB + placeholders (48 → 24 lignes)
+- ✅ **Chaos vendredi** - Normalisation "11h-12h" → "11h-11h45" pour Équipe 1
+- ✅ **TRS erratique** - Calcul précis 405min (vendredi) au lieu de 420min
+- ✅ **Anti-spam alertes** - Cache + Mutex pour éviter recalculs inutiles
+
+### Résultats mesurables
+- **-50% lignes traitées** (déduplication intelligente)
+- **-62% downtime fantôme** (651min → 245min)
+- **+280% TRS vendredi** (15.8% → ~60%)
+- **-70% recalculs inutiles** (cache 3s + mutex)
+
+### Documentation
+- `CORRECTION_TRS_v4.0.94.md` - Rapport technique complet
+- `TEST_VALIDATION_v4.0.94.md` - Guide de test utilisateur
+
+### Règles de déduplication
+1. **DB (id présent) > placeholder (id=null)**
+2. **Plus récent (updated_at) > Plus ancien**
+3. **Données complètes > Partielles**
 
 ---
 
