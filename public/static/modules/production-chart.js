@@ -335,8 +335,13 @@ createCanvas() {
         // Utiliser objectif horaire actuel
         const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
         
-        // Calcul TRS
-        const availability = Math.max(0, (60 - downtime) / 60 * 100);
+        // 🔥 v4.0.111: Vérifier si cet arrêt a une justification
+        const downtimeKey = `${hour}_${team}`;
+        const hasJustification = window.dashboard?.justifiedDowntimes?.has(downtimeKey);
+        const effectiveDowntime = hasJustification ? 0 : downtime;
+        
+        // Calcul TRS (avec arrêts justifiés exclus)
+        const availability = Math.max(0, (60 - effectiveDowntime) / 60 * 100);
         const performance = produced > 0 ? (produced / currentTarget) * 100 : 0;
         const quality = produced > 0 ? (compliant / produced) * 100 : 100;
         const trs = (availability * performance * quality) / 10000;
@@ -344,6 +349,10 @@ createCanvas() {
         // Calcul TRG
         const globalPerformance = produced > 0 ? (produced / currentTarget) * 100 : 0;
         const trg = (globalPerformance * quality) / 100;
+        
+        if (hasJustification && CONFIG.DEBUG) {
+          console.log(`⏭️  [v4.0.111 Chart] Arrêt justifié EXCLU: ${hour} Équipe ${team} - ${downtime}min`);
+        }
         
         data.push({
           hour,

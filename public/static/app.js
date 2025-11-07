@@ -827,13 +827,22 @@ class ProductionDashboard {
           ? null
           : (window.safeParseValue ? window.safeParseValue(compliantRawValue) : compliantRawValue);
         
+        const team = parseInt(cells[1]?.textContent?.trim()) || 1;
+        const downtime = this.calculateDowntime(quantityProduced, hour);
+        
+        // 🔥 v4.0.111: Vérifier si cet arrêt a une justification
+        const downtimeKey = `${hour}_${team}`;
+        const hasJustification = this.justifiedDowntimes && this.justifiedDowntimes.has(downtimeKey);
+        
         const rowData = {
           hour: hour,
-          team: parseInt(cells[1]?.textContent?.trim()) || 1,
+          team: team,
           quantityProduced: quantityProduced,
           quantityCompliant: quantityCompliant,
           rejectedQuantity: 0, // Calculé automatiquement
-          downtime: this.calculateDowntime(quantityProduced, hour), // ✅ CORRECTION: Calculer dynamiquement
+          downtime: downtime,
+          hasJustification: hasJustification, // 🔥 v4.0.111: Nouveau champ pour TRS
+          downtimeJustified: hasJustification ? 1 : 0, // Alias pour compatibilité
           comment: cells[6]?.querySelector('input,textarea')?.value || cells[6]?.textContent?.trim() || '',
           fabricationOrder: this.currentFabricationOrder || '',
           batchNumber: this.currentBatchNumber || ''

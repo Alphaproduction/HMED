@@ -3,8 +3,14 @@
  * Version Dynamique avec Sections Sécurité et Reprise
  * Extension du ProductionDashboard pour générer rapports AIC
  * 
- * @version 4.0.110 - Section Sécurité Collapsible avec Animation
+ * @version 4.0.111 - TRS/TRG Corrigés - Exclusion Arrêts Justifiés
  * @date 2025-11-07
+ * 
+ * v4.0.111 (2025-11-07):
+ * - 🔥 CORRECTION CRITIQUE: TRS/TRG excluent maintenant les arrêts justifiés
+ * - ✅ Arrêts planifiés (pause, maintenance préventive) n'impactent plus la disponibilité
+ * - ✅ Seuls les arrêts NON justifiés comptent dans le calcul TRS
+ * - ✅ Calcul cohérent dans tous les graphiques (principal, rapport AIC, KPIs)
  * 
  * v4.0.110 (2025-11-07):
  * - ✅ Section sécurité collapsible avec animation de glissement
@@ -1761,15 +1767,23 @@ Ce rapport a été généré automatiquement.
     const downtimeData = productionData.map(d => d.downtime || 0);
     
     // Calculer TRS/TRG pour chaque créneau
+    // 🔥 v4.0.111: EXCLUSION ARRÊTS JUSTIFIÉS - Ne compte que les arrêts non planifiés
     const trsData = [];
     const trgData = [];
     
     productionData.forEach(row => {
-      const availability = row.downtime ? Math.max(0, (60 - row.downtime) / 60 * 100) : 100;
+      // 🔥 v4.0.111: Si l'arrêt est justifié, ne pas le compter dans la disponibilité
+      const effectiveDowntime = (row.hasJustification || row.downtimeJustified) ? 0 : (row.downtime || 0);
+      
+      const availability = effectiveDowntime ? Math.max(0, (60 - effectiveDowntime) / 60 * 100) : 100;
       const performance = row.quantityProduced > 0 ? (row.quantityProduced / currentTarget) * 100 : 0;
       const quality = row.quantityProduced > 0 ? (row.quantityCompliant / row.quantityProduced) * 100 : 100;
       const trs = (availability * performance * quality) / 10000;
       const trg = (performance * quality) / 100;
+      
+      if (effectiveDowntime !== row.downtime) {
+        console.log(`⏭️  [v4.0.111 AIC] Arrêt justifié EXCLU: ${row.hour} - ${row.downtime}min (TRS non impacté)`);
+      }
       
       trsData.push(Math.max(0, Math.min(100, trs)));
       trgData.push(Math.max(0, Math.min(100, trg)));
