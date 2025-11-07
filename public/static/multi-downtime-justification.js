@@ -275,17 +275,36 @@
     },
     
     /**
-     * 🔧 v4.0.74: Exécution réelle de l'ouverture (après vérification dashboard)
+     * 🔧 v4.0.89: Exécution réelle de l'ouverture avec VALIDATION STRICTE
      */
     _executeOpen(downtime, severity, hour, team) {
       
-      // Sauvegarder les données de l'arrêt (conversion explicite en nombre)
+      // 🔒 v4.0.89: VALIDATION STRICTE des paramètres AVANT sauvegarde
+      const validatedDowntime = parseInt(downtime);
+      const validatedTeam = parseInt(team);
+      
+      if (isNaN(validatedDowntime) || isNaN(validatedTeam) || !hour || typeof hour !== 'string') {
+        logger.error('❌ [v4.0.89] PARAMÈTRES INVALIDES pour justification:', {
+          downtime, validatedDowntime,
+          team, validatedTeam,
+          hour, hourType: typeof hour
+        });
+        showToast("Erreur : paramètres de justification invalides", "error");
+        return;
+      }
+      
+      // 🔒 v4.0.89: Nettoyer hour (enlever tout texte parasite comme "100%")
+      const cleanHour = hour.trim().split(/\s/)[0]; // Prendre seulement la première partie avant espace
+      
+      // Sauvegarder les données VALIDÉES et NETTOYÉES
       this.currentDowntimeData = { 
-        downtime: parseInt(downtime), 
+        downtime: validatedDowntime, 
         severity, 
-        hour, 
-        team: parseInt(team)  // 🔢 CRITICAL: Convertir team en nombre!
+        hour: cleanHour,  // 🔒 v4.0.89: Hour nettoyé
+        team: validatedTeam  // 🔒 v4.0.89: Team validé
       };
+      
+      logger.info('✅ [v4.0.89] État justification initialisé:', this.currentDowntimeData);
       
       // Réinitialiser les justifications
       this.justifications = [];
@@ -823,20 +842,49 @@
      * Sauvegarder dans le système principal
      */
     async saveToSystem() {
-      console.error('🔥🔥🔥 [v4.1.1] SAUVEGARDE JUSTIFICATION DEMARREE 🔥🔥🔥');
-      logger.info('🚀 [v2.3.22] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
-      logger.debug('   - currentDowntimeData:', this.currentDowntimeData);
+      console.error('🔥🔥🔥 [v4.0.89] SAUVEGARDE JUSTIFICATION DEMARREE 🔥🔥🔥');
+      logger.info('🚀 [v4.0.89] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
+      
+      // 🛡️ v4.0.89: VALIDATION CRITIQUE DE L'ÉTAT AVANT TOUTE OPÉRATION
+      if (!this.currentDowntimeData) {
+        logger.error('❌ [v4.0.89] ÉTAT CORROMPU: currentDowntimeData est null', 'critical');
+        showToast("Erreur critique : état de justification perdu. Rechargez la page.", "error");
+        return;
+      }
+      
+      const { hour, team, downtime, severity } = this.currentDowntimeData;
+      
+      // 🛡️ v4.0.89: Validation stricte des valeurs
+      if (!hour || typeof hour !== 'string') {
+        logger.error('❌ [v4.0.89] HEURE INVALIDE:', { hour, type: typeof hour }, 'critical');
+        showToast("Erreur : heure invalide dans la justification", "error");
+        return;
+      }
+      
+      if (isNaN(team)) {
+        logger.error('❌ [v4.0.89] ÉQUIPE INVALIDE:', { team, type: typeof team }, 'critical');
+        showToast("Erreur : numéro d'équipe invalide", "error");
+        return;
+      }
+      
+      if (isNaN(downtime)) {
+        logger.error('❌ [v4.0.89] DOWNTIME INVALIDE:', { downtime, type: typeof downtime }, 'critical');
+        showToast("Erreur : durée d'arrêt invalide", "error");
+        return;
+      }
+      
+      logger.info('✅ [v4.0.89] État validé:', { hour, team, downtime, severity });
       logger.debug('   - justifications:', this.justifications);
       
-      const key = `downtime_${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
-      const downtimeKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+      const key = `downtime_${hour}_${team}`;
+      const downtimeKey = `${hour}_${team}`;
       
-      // Créer une structure de données compatible
+      // 🛡️ v4.0.89: Créer structure de données avec valeurs VALIDÉES
       const downtimeData = {
-        hour: this.currentDowntimeData.hour,
-        team: this.currentDowntimeData.team,
-        downtime: this.currentDowntimeData.downtime,
-        severity: this.currentDowntimeData.severity,
+        hour: hour,  // Utiliser les variables validées
+        team: team,
+        downtime: downtime,
+        severity: severity,
         justifications: this.justifications.map(j => ({
           equipment: j.equipment,
           cause: j.cause,
@@ -853,61 +901,60 @@
       
       logger.info('💾 Données sauvegardées:', downtimeData);
       
-      // 🚨 v2.3.20: DÉPLACER LA SAUVEGARDE DES DÉTAILS EN DEHORS DU BLOC CONDITIONNEL
-      // Cela garantit que les détails sont TOUJOURS sauvegardés, même si window.dashboard n'est pas prêt
-      logger.info('💾 [v2.3.20] Sauvegarde INCONDITIONNELLE des détails justification...');
+      // 🛡️ v4.0.89: Sauvegarde détails avec valeurs VALIDÉES
+      logger.info('💾 [v4.0.89] Sauvegarde INCONDITIONNELLE des détails justification...');
       if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
         try {
-          // 🔧 v2.8.7: Pour chaque justification du formulaire multi-downtime
+          // 🔧 v4.0.89: Pour chaque justification, utiliser valeurs validées
           for (const justif of this.justifications) {
             const justificationData = {
-              hour: this.currentDowntimeData.hour,
-              team: this.currentDowntimeData.team,
-              downtime: justif.duration || this.currentDowntimeData.downtime,
-              duration: justif.duration || this.currentDowntimeData.downtime,  // ✅ v2.8.7: Ajouter duration
+              hour: hour,  // Utiliser variable validée
+              team: team,  // Utiliser variable validée
+              downtime: justif.duration || downtime,
+              duration: justif.duration || downtime,
               equipmentName: justif.equipment,
               equipmentKey: justif.equipment,
-              category: justif.equipment,  // ✅ v2.8.7: Ajouter category
+              category: justif.equipment,
               cause: justif.cause,
-              reason: justif.cause,  // ✅ v2.8.7: Ajouter reason
-              urgencyLevel: this.currentDowntimeData.severity || 'medium',
-              priority: this.currentDowntimeData.severity || 'medium'  // ✅ v2.8.7: Ajouter priority
+              reason: justif.cause,
+              urgencyLevel: severity || 'medium',
+              priority: severity || 'medium'
             };
             
             await window.dashboard.saveJustificationToDatabase(justificationData);
-            logger.info('✅ [v2.3.20] Détails justification sauvegardés:', justif.equipment, justif.cause);
+            logger.info('✅ [v4.0.89] Détails justification sauvegardés:', justif.equipment, justif.cause);
           }
         } catch (err) {
-          logger.error('❌ [v2.3.20] Erreur saveJustificationToDatabase:', err);
+          logger.error('❌ [v4.0.89] Erreur saveJustificationToDatabase:', err);
         }
       } else {
-        logger.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
+        logger.error('❌ [v4.0.89] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
         logger.debug('   - window.dashboard existe?', !!window.dashboard);
         logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
       }
       
-      // 💾 SAUVEGARDER LE STATUT DE JUSTIFICATION EN BASE DE DONNÉES
-      logger.info('💾 [v2.3.20] Sauvegarde du statut justifié en base D1...');
+      // 💾 v4.0.89: Sauvegarder statut avec valeurs VALIDÉES
+      logger.info('💾 [v4.0.89] Sauvegarde du statut justifié en base D1...');
       if (typeof window.dashboard?.saveDowntimeJustifiedToDB === 'function') {
         try {
           await window.dashboard.saveDowntimeJustifiedToDB(
-            this.currentDowntimeData.hour,
-            this.currentDowntimeData.team,
+            hour,  // Utiliser variable validée
+            team,  // Utiliser variable validée
             1  // 1 = justifié
           );
-          logger.info('✅ [v2.3.20] Statut justifié sauvegardé en base D1');
+          logger.info('✅ [v4.0.89] Statut justifié sauvegardé en base D1');
         } catch (err) {
-          logger.error('❌ [v2.3.20] Erreur saveDowntimeJustifiedToDB:', err);
+          logger.error('❌ [v4.0.89] Erreur saveDowntimeJustifiedToDB:', err);
         }
       } else {
-        logger.error('❌ [v2.3.20] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
+        logger.error('❌ [v4.0.89] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
       }
       
-      // IMPORTANT: Marquer l'arrêt comme justifié dans le dashboard
+      // IMPORTANT: v4.0.89 - Marquer l'arrêt comme justifié avec valeurs VALIDÉES
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
-        // 🔧 v2.8.8: Assurerque le team est bien un nombre pour la clé
-        const teamNumber = parseInt(this.currentDowntimeData.team);
-        const normalizedKey = `${this.currentDowntimeData.hour}_${teamNumber}`;
+        // 🔧 v4.0.89: team est déjà validé comme nombre
+        const teamNumber = team;  // Déjà parseInt() dans la validation
+        const normalizedKey = `${hour}_${teamNumber}`;  // Utiliser variables validées
         
         // justifiedDowntimes est un Map(), utiliser .set() pas .add()
         window.dashboard.justifiedDowntimes.set(normalizedKey, downtimeData);
@@ -928,20 +975,20 @@
         if (typeof window.dashboard.updateDowntimeCell === 'function') {
           try {
             window.dashboard.updateDowntimeCell(
-              this.currentDowntimeData.hour,
-              this.currentDowntimeData.team
+              hour,  // Utiliser variable validée
+              team   // Utiliser variable validée
             );
-            logger.info('✅ Cellule d\'arrêt mise à jour visuellement');
+            logger.info('✅ [v4.0.89] Cellule d\'arrêt mise à jour visuellement');
           } catch (err) {
-            logger.error('❌ Erreur updateDowntimeCell:', err);
+            logger.error('❌ [v4.0.89] Erreur updateDowntimeCell:', err);
           }
         } else {
-          logger.warn('⚠️ updateDowntimeCell n\'existe pas');
+          logger.warn('⚠️ [v4.0.89] updateDowntimeCell n\'existe pas');
         }
         
-        // 🔧 v2.8.8: Arrêter le clignotement immédiatement avec team normalisé
-        const elementId = `downtime_${this.currentDowntimeData.hour}_${teamNumber}`;
-        logger.debug('🔧 [v2.8.8] Tentative stopBlinking pour:', elementId);
+        // 🔧 v4.0.89: Arrêter le clignotement avec valeurs validées
+        const elementId = `downtime_${hour}_${teamNumber}`;
+        logger.debug('🔧 [v4.0.89] Tentative stopBlinking pour:', elementId);
         logger.debug('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
         logger.debug('   - Element existe?', !!document.getElementById(elementId));
         
@@ -966,19 +1013,19 @@
           }
         }
         
-        // 🔧 v4.0.87: RECALCUL COMPLET DE LA LIGNE (important pour PAUSE)
-        console.error('🎯🎯🎯 [v4.0.87] DEBUT RECALCUL PAUSE - SI VOUS VOYEZ CA = CODE OK 🎯🎯🎯');
-        logger.info('🎯 [v4.0.87] Début recalcul après justification PAUSE');
+        // 🔧 v4.0.89: RECALCUL COMPLET DE LA LIGNE avec valeurs VALIDÉES
+        console.error('🎯🎯🎯 [v4.0.89] DEBUT RECALCUL PAUSE - SI VOUS VOYEZ CA = CODE OK 🎯🎯🎯');
+        logger.info('🎯 [v4.0.89] Début recalcul après justification PAUSE');
         if (typeof window.dashboard.findRowByHourTeam === 'function' && 
             typeof window.dashboard.updateRowCalculations === 'function') {
           try {
-            const row = window.dashboard.findRowByHourTeam(this.currentDowntimeData.hour, teamNumber);
+            const row = window.dashboard.findRowByHourTeam(hour, teamNumber);  // Utiliser variables validées
             if (row) {
               window.dashboard.updateRowCalculations(row);
-              logger.info('✅ [v4.0.86] Ligne recalculée avec nouveaux objectifs');
+              logger.info('✅ [v4.0.89] Ligne recalculée avec nouveaux objectifs');
             }
           } catch (err) {
-            logger.error('❌ Erreur updateRowCalculations:', err);
+            logger.error('❌ [v4.0.89] Erreur updateRowCalculations:', err);
           }
         }
         
@@ -1010,10 +1057,10 @@
         logger.warn('⚠️ [v2.3.20] window.dashboard ou justifiedDowntimes n\'existe pas - skip mise à jour visuelle');
       }
       
-      // 🎯 MISE À JOUR DU BOUTON "JUSTIFIER" DANS LES ALERTES PRIORITAIRES
-      logger.info(`✅ Justification pour ${this.currentDowntimeData.hour}_${this.currentDowntimeData.team} validée. Mise à jour de l'alerte...`);
+      // 🎯 v4.0.89: MISE À JOUR DU BOUTON "JUSTIFIER" avec valeurs VALIDÉES
+      logger.info(`✅ [v4.0.89] Justification pour ${hour}_${team} validée. Mise à jour de l'alerte...`);
       try {
-        const alertKey = `${this.currentDowntimeData.hour}_${this.currentDowntimeData.team}`;
+        const alertKey = `${hour}_${team}`;  // Utiliser variables validées
         const alertElement = document.querySelector(`#priorityAlertsContainer [data-key="${alertKey}"]`);
         
         if (alertElement) {
@@ -1035,15 +1082,29 @@
         logger.error("Erreur lors de la mise à jour du bouton d'alerte:", error);
       }
       
-      // 🧠 AFFICHER LE CERVEAU IA PULSANT dans la colonne Actions
-      logger.debug('🧠 Tentative affichage cerveau IA...');
+      // 🧠 v4.0.89: AFFICHER LE CERVEAU IA avec structure CORRECTE
+      logger.debug('🧠 [v4.0.89] Tentative affichage cerveau IA...');
       if (window.dashboard && typeof window.dashboard.showAIBrainIcon === 'function') {
         setTimeout(() => {
-          logger.debug('🧠 Appel showAIBrainIcon pour:', this.currentDowntimeData.hour, 'Équipe', this.currentDowntimeData.team);
-          window.dashboard.showAIBrainIcon(downtimeData);
+          // 🔧 v4.0.89: FIX CRITIQUE - Créer objet justification avec hour et team VALIDÉS
+          const { hour, team, downtime, severity } = this.currentDowntimeData;
+          const justificationForBrain = {
+            hour: hour,
+            team: team,
+            downtime: downtime,
+            severity: severity,
+            justifications: this.justifications
+          };
+          logger.info('🧠 [v4.0.89] Appel showAIBrainIcon avec objet validé:', justificationForBrain);
+          try {
+            window.dashboard.showAIBrainIcon(justificationForBrain);
+            logger.info('✅ [v4.0.89] Cerveau IA affiché avec succès');
+          } catch (err) {
+            logger.error('❌ [v4.0.89] Erreur showAIBrainIcon:', err);
+          }
         }, 500);
       } else {
-        logger.warn('⚠️ window.dashboard.showAIBrainIcon n\'existe pas');
+        logger.warn('⚠️ [v4.0.89] window.dashboard.showAIBrainIcon n\'existe pas');
       }
       
       // Déclencher sauvegarde KV
@@ -1051,22 +1112,22 @@
         window.kvSync.triggerAutoSave();
       }
       
-      // 🔧 v1.0.0: Émettre événement pour persistence localStorage
+      // 🔧 v4.0.89: Émettre événement avec valeurs VALIDÉES
       try {
         const event = new CustomEvent('downtimeJustificationSaved', {
           detail: {
             date: window.dashboard?.selectedDate || new Date().toISOString().split('T')[0],
-            team: this.currentDowntimeData.team,
-            hour: this.currentDowntimeData.hour,
+            team: team,        // Utiliser variable validée
+            hour: hour,        // Utiliser variable validée
             justifications: this.justifications,
-            downtime: this.currentDowntimeData.downtime,
-            severity: this.currentDowntimeData.severity
+            downtime: downtime,  // Utiliser variable validée
+            severity: severity   // Utiliser variable validée
           }
         });
         window.dispatchEvent(event);
-        logger.info('✅ [PERSISTENCE] Événement downtimeJustificationSaved émis');
+        logger.info('✅ [v4.0.89 PERSISTENCE] Événement downtimeJustificationSaved émis');
       } catch (err) {
-        logger.error('❌ [PERSISTENCE] Erreur émission événement:', err);
+        logger.error('❌ [v4.0.89 PERSISTENCE] Erreur émission événement:', err);
       }
     },
     
