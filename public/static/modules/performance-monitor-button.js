@@ -47,8 +47,9 @@ export function addPerformanceMonitorButton() {
   });
   
   button.addEventListener('click', () => {
-    if (window.performanceMonitor) {
-      window.performanceMonitor.show();
+    // v4.0.101: Utiliser window.performanceMonitorAPI au lieu de window.performanceMonitor
+    if (window.performanceMonitorAPI) {
+      window.performanceMonitorAPI.show();
     } else {
       alert('⚠️ Performance Monitor non disponible');
     }
