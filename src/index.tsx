@@ -3320,7 +3320,138 @@ app.post('/api/production/save-rework', async (c) => {
 
 
 
+// 🔍 v4.0.93: API de Diagnostic des Données (Vérifier formats heures)
+app.get('/api/production/repair/check-hour-formats', async (c) => {
+  try {
+    const session = c.get('session') || c.env.DB;
+    if (!session) {
+      throw new Error('D1 session non disponible');
+    }
+    
+    console.log('🔍 [API Repair v4.0.93] Diagnostic des formats d\'heures...');
 
+    // Formats legacy à vérifier
+    const legacyFormats = [
+      '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
+      '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00',
+      '05:00-06:00', '06:00-07:00', '07:00-08:00', '08:00-09:00', '09:00-10:00',
+      '10:00-11:00', '11:00-12:00', '12:00-13:00', '13:00-14:00', '14:00-15:00',
+      '15:00-16:00', '16:00-17:00', '17:00-18:00', '18:00-19:00', '19:00-20:00',
+      '20:00-21:00', '21:00-22:00'
+    ];
+
+    const report: Record<string, number> = {};
+    let totalLegacy = 0;
+
+    for (const format of legacyFormats) {
+      const count = await session.prepare(
+        `SELECT COUNT(*) as count FROM production_data WHERE hour = ?`
+      ).bind(format).first();
+      
+      const num = (count as any)?.count || 0;
+      if (num > 0) {
+        report[format] = num;
+        totalLegacy += num;
+      }
+    }
+    
+    console.log(`✅ [API Repair v4.0.93] Diagnostic terminé: ${totalLegacy} lignes avec format legacy trouvées`);
+    return c.json({
+      success: true,
+      total_legacy_rows: totalLegacy,
+      formats_found: report,
+      message: totalLegacy > 0 
+        ? `${totalLegacy} ligne(s) avec format legacy détectée(s). Utilisez POST /api/production/repair/normalize-hour-formats pour nettoyer.`
+        : 'Aucune ligne avec format legacy. Base de données propre !'
+    });
+
+  } catch (error) {
+    console.error('❌ [API Repair v4.0.93] Erreur diagnostic:', error);
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500);
+  }
+});
+
+// 🔧 v4.0.93: API de Nettoyage des Données (Normalisation format heures)
+app.post('/api/production/repair/normalize-hour-formats', async (c) => {
+  try {
+    const session = c.get('session') || c.env.DB;
+    if (!session) {
+      throw new Error('D1 session non disponible');
+    }
+    
+    console.log('🔧 [API Repair v4.0.93] Début de la normalisation des formats d\'heures...');
+
+    // Liste de toutes les conversions HH:MM → HHh-HHh
+    const hourMappings: Record<string, string> = {
+      '05:00': '05h-06h', '06:00': '06h-07h', '07:00': '07h-08h',
+      '08:00': '08h-09h', '09:00': '09h-10h', '10:00': '10h-11h',
+      '11:00': '11h-12h', '12:00': '12h-13h', '13:00': '13h-14h',
+      '14:00': '14h-15h', '15:00': '15h-16h', '16:00': '16h-17h',
+      '17:00': '17h-18h', '18:00': '18h-19h', '19:00': '19h-20h',
+      '20:00': '20h-21h', '21:00': '21h-22h',
+      // Formats HH:MM-HH:MM
+      '05:00-06:00': '05h-06h', '06:00-07:00': '06h-07h', '07:00-08:00': '07h-08h',
+      '08:00-09:00': '08h-09h', '09:00-10:00': '09h-10h', '10:00-11:00': '10h-11h',
+      '11:00-12:00': '11h-12h', '12:00-13:00': '12h-13h', '13:00-14:00': '13h-14h',
+      '14:00-15:00': '14h-15h', '15:00-16:00': '15h-16h', '16:00-17:00': '16h-17h',
+      '17:00-18:00': '17h-18h', '18:00-19:00': '18h-19h', '19:00-20:00': '19h-20h',
+      '20:00-21:00': '20h-21h', '21:00-22:00': '21h-22h'
+    };
+
+    let totalDeleted = 0;
+    let totalUpdated = 0;
+
+    for (const [oldHour, newHour] of Object.entries(hourMappings)) {
+      // 1. Trouver les lignes "legacy" (ex: 05:00 ou 05:00-06:00)
+      const legacyRows = await session.prepare(
+        `SELECT * FROM production_data WHERE hour = ?`
+      ).bind(oldHour).all();
+
+      if (legacyRows.results && legacyRows.results.length > 0) {
+        console.log(`🔍 [API Repair v4.0.93] Trouvé ${legacyRows.results.length} ligne(s) avec format legacy "${oldHour}"`);
+      }
+
+      for (const legacyRow of (legacyRows.results || [])) {
+        // 2. Vérifier si une ligne "moderne" (05h-06h) existe déjà pour ce jour/équipe
+        const modernRow = await session.prepare(
+          `SELECT id FROM production_data WHERE production_date = ? AND hour = ? AND team_number = ?`
+        ).bind(legacyRow.production_date, newHour, legacyRow.team_number).first();
+
+        if (modernRow) {
+          // 3. Si doublon : supprimer la ligne legacy (05:00)
+          await session.prepare(`DELETE FROM production_data WHERE id = ?`).bind(legacyRow.id).run();
+          totalDeleted++;
+          console.log(`🗑️ [API Repair v4.0.93] Doublon supprimé: ${oldHour} → ${newHour} (date: ${legacyRow.production_date}, équipe: ${legacyRow.team_number})`);
+        } else {
+          // 4. Si pas de doublon : mettre à jour la ligne legacy (05:00 → 05h-06h)
+          await session.prepare(
+            `UPDATE production_data SET hour = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+          ).bind(newHour, legacyRow.id).run();
+          totalUpdated++;
+          console.log(`🔄 [API Repair v4.0.93] Ligne mise à jour: ${oldHour} → ${newHour} (date: ${legacyRow.production_date}, équipe: ${legacyRow.team_number})`);
+        }
+      }
+    }
+    
+    console.log(`✅ [API Repair v4.0.93] Normalisation terminée: ${totalDeleted} doublons supprimés, ${totalUpdated} lignes mises à jour.`);
+    return c.json({
+      success: true,
+      message: `Normalisation terminée avec succès`,
+      deleted_count: totalDeleted,
+      updated_count: totalUpdated
+    });
+
+  } catch (error) {
+    console.error('❌ [API Repair v4.0.93] Erreur normalisation:', error);
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500);
+  }
+});
 
 // Configuration des équipes
 app.get('/api/config/teams', async (c) => {
