@@ -2701,7 +2701,7 @@ class ProductionDashboard {
    * @returns {Array} - Données fusionnées (priorité au cache si récent)
    */
   mergeWithRecentlySavedData(dbData) {
-    const CACHE_VALIDITY_MS = 300000; // 🔥 v4.0.113: 5 minutes (au lieu de 30s) pour survivre à fermeture/réouverture navigateur
+    const CACHE_VALIDITY_MS = 3600000; // 🔥 v4.0.116: 1 heure (60 min) - Sécurité maximale après justifications
     const now = Date.now();
     
     // Cloner les données DB pour ne pas les modifier
@@ -2720,8 +2720,12 @@ class ProductionDashboard {
         try {
           const pending = JSON.parse(localStorage.getItem(key));
           
-          // Vérifier si la donnée est encore non sauvegardée
-          if (!pending.saved) {
+          // 🔥 v4.0.116: TOUJOURS restaurer si cache valide (< 1h), même si saved=true
+          // Car données D1 peuvent être corrompues/incomplètes après justification
+          const cacheAge = now - pending.timestamp;
+          const isCacheValid = cacheAge < CACHE_VALIDITY_MS;
+          
+          if (!pending.saved || isCacheValid) {
             // Extraire hour et team depuis la clé: production_pending_{date}_{hour}_{team}
             const parts = key.split('_');
             const hour = parts[parts.length - 2];
@@ -2735,7 +2739,8 @@ class ProductionDashboard {
             if (dbIndex !== -1) {
               // Fusionner avec PRIORITÉ ABSOLUE
               Object.assign(mergedData[dbIndex], pending.data);
-              logger.warn(`⚠️ [v4.0.113 PENDING] ${hour} T${team}: Données NON SAUVEGARDÉES restaurées (${Math.floor((now - pending.timestamp) / 1000)}s ago)`);
+              const cacheAgeSec = Math.floor(cacheAge / 1000);
+              logger.warn(`⚠️ [v4.0.116 PENDING] ${hour} T${team}: Données cache restaurées (saved=${pending.saved}, age=${cacheAgeSec}s)`);
               pendingCount++;
             } else {
               // Créer nouvelle ligne si pas dans DB
@@ -2744,7 +2749,7 @@ class ProductionDashboard {
                 hour: hour,
                 team_number: team
               });
-              logger.warn(`⚠️ [v4.0.113 PENDING] ${hour} T${team}: Nouvelle ligne NON SAUVEGARDÉE créée`);
+              logger.warn(`⚠️ [v4.0.116 PENDING] ${hour} T${team}: Nouvelle ligne cache créée (saved=${pending.saved})`);
               pendingCount++;
             }
           } else {
@@ -2752,7 +2757,7 @@ class ProductionDashboard {
             const age = now - pending.savedAt;
             if (age > 86400000) { // 24 heures
               localStorage.removeItem(key);
-              logger.debug(`🧹 [v4.0.113 Cleanup] Cache permanent sauvegardé nettoyé: ${key}`);
+              logger.debug(`🧹 [v4.0.116 Cleanup] Cache permanent sauvegardé nettoyé: ${key}`);
             }
           }
         } catch (e) {
@@ -2762,7 +2767,7 @@ class ProductionDashboard {
     }
     
     if (pendingCount > 0) {
-      logger.warn(`⚠️ [v4.0.113] ${pendingCount} données NON SAUVEGARDÉES restaurées (PROTECTION PERTE DE DONNÉES)`);
+      logger.warn(`⚠️ [v4.0.116] ${pendingCount} données restaurées depuis cache (PROTECTION PERTE DE DONNÉES)`);
     }
     
     // 🆕 v2.7.2: PRIORITÉ ABSOLUE aux saisies utilisateur actuelles
