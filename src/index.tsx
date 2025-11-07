@@ -2934,105 +2934,95 @@ app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchem
 // ==========================================
 
 // Sauvegarder les justifications d'arrêts (multiples causes par heure/équipe)
+// 💾 v4.0.92: Sauvegarder justifications (Session D1)
 app.post('/api/downtime-justifications', async (c) => {
-  const { DB } = c.env;
-  if (!DB) {
-    console.error('❌ [POST /api/downtime-justifications] D1 Database binding not available');
+  // ✅ Utiliser la session D1 avec fallback
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    console.error('❌ [POST /api/downtime-justifications v4.0.92] D1 session non disponible');
     return c.json({ success: false, error: 'Database Unavailable' }, 503);
   }
 
   try {
     const data = await c.req.json();
     
-    // 🔧 v3.3.1 FIX: Validation plus flexible
-    // Accepter les anciens appels qui n'envoient pas justifications array
+    // 🔧 v4.0.92: Validation stricte
     if (!data.date || !data.hour || !data.team) {
-      console.error('❌ [POST /api/downtime-justifications] Données invalides: manque date/hour/team', data);
+      console.error('❌ [POST /api/downtime-justifications v4.0.92] Données invalides: manque date/hour/team', data);
       return c.json({ success: false, error: 'Missing required fields: date, hour, team' }, 400);
     }
 
-    // Si pas de justifications array, on accepte quand même mais on log un warning
+    // Si pas de justifications array, accepter mais retourner succès vide
     if (!Array.isArray(data.justifications)) {
-      console.warn('⚠️ [POST /api/downtime-justifications] Format ancien détecté (pas de justifications array)', data);
-      // Retourner succès vide au lieu d'erreur pour ne pas bloquer l'ancien code
+      console.warn('⚠️ [POST /api/downtime-justifications v4.0.92] Format ancien détecté (pas de justifications array)', data);
       return c.json({ success: true, inserted: 0, message: 'No justifications provided' }, 200);
     }
 
     const { date, hour, team, justifications } = data;
 
-    // 🔥 v2.6.12 FIX: SUPPRIMER LES ANCIENNES JUSTIFICATIONS AVANT D'INSÉRER LES NOUVELLES
-    // Ceci évite les doublons quand on MODIFIE une justification existante
-    console.log(`🗑️ [v2.6.12] Suppression des anciennes justifications pour ${hour}_${team}...`);
-    await DB.prepare(
+    // 🗑️ v4.0.92: SUPPRIMER LES ANCIENNES JUSTIFICATIONS AVANT D'INSÉRER LES NOUVELLES
+    console.log(`🗑️ [v4.0.92] Suppression des anciennes justifications pour ${hour}_${team}...`);
+    await session.prepare(
       `DELETE FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
     ).bind(date, hour, team).run();
-    console.log(`✅ [v2.6.12] Anciennes justifications supprimées`);
+    console.log(`✅ [v4.0.92] Anciennes justifications supprimées`);
 
     // Préparer la requête d'insertion
-    const stmt = DB.prepare(
+    const stmt = session.prepare(
       `INSERT INTO downtime_justifications (production_date, hour, team_number, category, reason, duration_minutes, priority, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
     // Créer un batch de requêtes
     const batch = justifications.map(j => {
-      console.log(`💾 [API v2.4.0] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min)`);
-      console.log(`📦 [API v2.4.0] Données complètes:`, {
-        date,
-        hour,
-        team,
-        category: j.equipment || j.category,
-        reason: j.cause || j.reason,
-        duration: j.duration,
-        priority: j.priority || 'medium',
-        status: j.status || 'pending'
-      });
+      console.log(`💾 [API v4.0.92] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min)`);
       return stmt.bind(
         date,
         hour,
         team,
-        j.equipment || j.category, // Assurer la compatibilité
-        j.cause || j.reason,       // Assurer la compatibilité
+        j.equipment || j.category,
+        j.cause || j.reason,
         j.duration,
-        j.priority || 'medium',    // Valeur par défaut
-        j.status || 'pending'      // Valeur par défaut
+        j.priority || 'medium',
+        j.status || 'pending'
       );
     });
 
     // Exécuter toutes les insertions en une seule transaction
     if (batch.length > 0) {
-      await DB.batch(batch);
-      console.log(`✅ [API v2.4.0] ${batch.length} justification(s) sauvegardée(s) en DB pour ${hour}_${team}`);
+      await session.batch(batch);
+      console.log(`✅ [API v4.0.92] ${batch.length} justification(s) sauvegardée(s) en DB pour ${hour}_${team}`);
       
       // Vérifier immédiatement que les données ont été sauvegardées
-      const { results: verification } = await DB.prepare(
+      const { results: verification } = await session.prepare(
         `SELECT * FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
       ).bind(date, hour, team).all();
-      console.log(`🔎 [API v2.4.0] Vérification: ${verification ? verification.length : 0} justifications trouvées après sauvegarde`);
+      console.log(`🔎 [API v4.0.92] Vérification: ${verification ? verification.length : 0} justifications trouvées après sauvegarde`);
     }
 
     return c.json({ success: true, inserted: batch.length });
 
   } catch (error) {
     const err = error as Error;
-    console.error('❌ [POST /api/downtime-justifications] Erreur lors de la sauvegarde:', err.message, err.stack);
+    console.error('❌ [POST /api/downtime-justifications v4.0.92] Erreur:', err.message, err.stack);
     return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
   }
 })
 
-// Charger les justifications d'arrêts pour une date
+// 📖 v4.0.92: Charger les justifications d'arrêts pour une date (Session D1)
 app.get('/api/downtime-justifications/:date', async (c) => {
-  const { DB } = c.env;
-  if (!DB) {
-    console.error('❌ [GET /api/downtime-justifications] D1 Database binding not available');
+  // ✅ Utiliser la session D1 avec fallback
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    console.error('❌ [GET /api/downtime-justifications v4.0.92] D1 session non disponible');
     return c.json({ success: false, error: 'Database Unavailable' }, 503);
   }
 
   try {
     const { date } = c.req.param();
-    const team = c.req.query('team'); // Récupérer le paramètre team de l'URL
+    const team = c.req.query('team');
     
-    console.log(`🔍 [API v2.4.0] Chargement justifications pour date=${date}, team=${team}`);
+    console.log(`🔍 [API v4.0.92] Chargement justifications pour date=${date}, team=${team}`);
     
     let query: string;
     let bindings: (string | number)[];
@@ -3041,51 +3031,52 @@ app.get('/api/downtime-justifications/:date', async (c) => {
     if (team) {
       query = `SELECT * FROM downtime_justifications WHERE production_date = ? AND team_number = ?`;
       bindings = [date, parseInt(team)];
-      console.log(`📊 [API v2.4.0] Filtre par équipe appliqué: team ${team}`);
+      console.log(`📊 [API v4.0.92] Filtre par équipe appliqué: team ${team}`);
     } else {
       query = `SELECT * FROM downtime_justifications WHERE production_date = ?`;
       bindings = [date];
-      console.log(`📊 [API v2.4.0] Aucun filtre d'équipe, chargement de toutes les équipes`);
+      console.log(`📊 [API v4.0.92] Aucun filtre d'équipe, chargement de toutes les équipes`);
     }
     
-    const { results } = await DB.prepare(query).bind(...bindings).all();
+    const { results } = await session.prepare(query).bind(...bindings).all();
     
-    console.log(`✅ [API v2.4.0] ${results ? results.length : 0} justifications chargées depuis DB pour date ${date}`);
+    console.log(`✅ [API v4.0.92] ${results ? results.length : 0} justifications chargées depuis DB pour date ${date}`);
     
     if (results && results.length > 0) {
-      console.log(`📋 [API v2.4.0] Première justification:`, results[0]);
+      console.log(`📋 [API v4.0.92] Première justification:`, results[0]);
     }
     
     return c.json({ success: true, justifications: results || [] });
 
   } catch (error) {
     const err = error as Error;
-    console.error('❌ [GET /api/downtime-justifications] Erreur lors du chargement:', err.message);
+    console.error('❌ [GET /api/downtime-justifications v4.0.92] Erreur:', err.message);
     return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
   }
 })
 
-// DELETE /api/downtime-justifications/:date/:hour/:team - Supprimer justification
+// 🗑️ v4.0.92: DELETE /api/downtime-justifications/:date/:hour/:team - Supprimer justification (Session D1)
 app.delete('/api/downtime-justifications/:date/:hour/:team', async (c) => {
-  const { DB } = c.env;
-  if (!DB) {
-    console.error('❌ [DELETE /api/downtime-justifications] D1 Database binding not available');
+  // ✅ Utiliser la session D1 avec fallback
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    console.error('❌ [DELETE /api/downtime-justifications v4.0.92] D1 session non disponible');
     return c.json({ success: false, error: 'Database Unavailable' }, 503);
   }
 
   try {
     const { date, hour, team } = c.req.param();
     
-    console.log(`🗑️ [API v2.5.5] Suppression justification: date=${date}, hour=${hour}, team=${team}`);
+    console.log(`🗑️ [API v4.0.92] Suppression justification: date=${date}, hour=${hour}, team=${team}`);
     
-    const stmt = DB.prepare(`
+    const stmt = session.prepare(`
       DELETE FROM downtime_justifications 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `);
     
     const result = await stmt.bind(date, hour, parseInt(team)).run();
     
-    console.log(`✅ [API v2.5.5] Justification supprimée: ${result.meta.changes} ligne(s)`);
+    console.log(`✅ [API v4.0.92] Justification supprimée: ${result.meta.changes} ligne(s)`);
     
     return c.json({ 
       success: true, 
@@ -3095,7 +3086,7 @@ app.delete('/api/downtime-justifications/:date/:hour/:team', async (c) => {
     
   } catch (err) {
     const error = err as Error;
-    console.error('❌ [DELETE /api/downtime-justifications] Erreur lors de la suppression:', error.message);
+    console.error('❌ [DELETE /api/downtime-justifications v4.0.92] Erreur:', error.message);
     return c.json({ success: false, error: 'Database Error', message: error.message }, 500);
   }
 })
@@ -3229,50 +3220,75 @@ app.get('/api/top-downtimes/:date', async (c) => {
   })
 })
 
-// Réinitialiser les données de production pour une date
+// 🔄 v4.0.92: Réinitialiser les données de production pour une date (Session D1)
 app.post('/api/production/reset/:date', async (c) => {
-  const { DB } = c.env
-  const date = c.req.param('date')
-  
   try {
-    // Réinitialiser toutes les données pour la date donnée
-    const result = await DB.prepare(`
+    // 1. ✅ Utiliser la session D1 (Robuste)
+    const session = c.get('session');
+    if (!session) {
+      throw new Error('D1 session non disponible');
+    }
+    
+    const date = c.req.param('date');
+    console.log(`[API Reset v4.0.92] Début de la réinitialisation pour la date: ${date}`);
+
+    // 2. 🧹 Logique de réinitialisation (Intelligente)
+    // Mettre à NULL (non saisi) plutôt qu'à '0' (saisie explicite)
+    // L'AUTO-FIX du frontend gérera la conversion en '0' si nécessaire
+    const result = await session.prepare(`
       UPDATE production_data 
       SET 
-        quantity_produced = 0,
-        quantity_compliant = 0,
-        downtime_minutes = 60,
+        quantity_produced = NULL,
+        quantity_compliant = NULL,
+        downtime_minutes = 0,
         operator_comment = '',
+        fabrication_order = '',
+        batch_number = '',
+        rework_quantity = 0,
+        downtime_justified = 0,
         updated_at = CURRENT_TIMESTAMP
       WHERE production_date = ?
-    `).bind(date).run()
+    `).bind(date).run();
+
+    // 3. 🗑️ Supprimer également les justifications associées à cette date
+    const justifResult = await session.prepare(`
+      DELETE FROM downtime_justifications WHERE production_date = ?
+    `).bind(date).run();
+
+    console.log(`[API Reset v4.0.92] Succès: ${result.meta.changes} lignes de production et ${justifResult.meta.changes} justifications réinitialisées.`);
     
     return c.json({
       success: true,
-      message: `${result.changes} enregistrements réinitialisés pour le ${date}`,
-      rowsAffected: result.changes
-    })
+      message: `${result.meta.changes} enregistrements réinitialisés pour le ${date}`,
+      rowsAffected: result.meta.changes,
+      justificationsCleared: justifResult.meta.changes
+    });
+
   } catch (error) {
-    console.error('Erreur réinitialisation:', error)
+    // 4. 🚨 Gestion des erreurs (Robuste)
+    console.error('❌ [API Reset v4.0.92] Erreur lors de la réinitialisation:', error);
     return c.json({
       success: false,
-      error: error.message
-    }, 500)
+      error: error instanceof Error ? error.message : 'Erreur inconnue'
+    }, 500);
   }
 })
 
-// Sauvegarder quantité reprise
+// 💾 v4.0.92: Sauvegarder quantité reprise (Session D1)
 app.post('/api/production/save-rework', async (c) => {
   try {
-    const { DB } = c.env
-    if (!DB) {
-      throw new Error('D1 non disponible')
+    // ✅ Utiliser la session D1 avec fallback
+    const session = c.get('session') || c.env.DB;
+    if (!session) {
+      throw new Error('D1 session non disponible');
     }
     
-    const { date, hour, team_number, rework_quantity } = await c.req.json()
+    const { date, hour, team_number, rework_quantity } = await c.req.json();
+    
+    console.log(`[API Rework v4.0.92] Sauvegarde quantité reprise: ${rework_quantity} pour ${date} ${hour} équipe ${team_number}`);
     
     // Mettre à jour la quantité de reprise
-    await DB.prepare(`
+    const result = await session.prepare(`
       UPDATE production_data 
       SET 
         rework_quantity = ?,
@@ -3283,19 +3299,22 @@ app.post('/api/production/save-rework', async (c) => {
       date,
       hour,
       team_number
-    ).run()
+    ).run();
+    
+    console.log(`[API Rework v4.0.92] Succès: ${result.meta?.changes || 0} ligne(s) mise(s) à jour`);
     
     return c.json({ 
       success: true,
-      message: 'Quantité reprise sauvegardée'
-    })
+      message: 'Quantité reprise sauvegardée',
+      rowsAffected: result.meta?.changes || 0
+    });
   } catch (error) {
-    console.error('D1 Error:', error)
+    console.error('❌ [API Rework v4.0.92] Erreur D1:', error);
     return c.json({ 
       success: false,
       error: 'Database Unavailable',
       message: 'Le service de base de données D1 est inaccessible.'
-    }, 503)
+    }, 503);
   }
 })
 
