@@ -1844,19 +1844,30 @@ Ce rapport a été généré automatiquement.
     attachReworkInputListeners();
     
     // 🎯 v4.0.110: Forcer état initial collapsed de la section sécurité
+    console.log('🔧 [v4.0.110] Tentative initialisation section sécurité collapsed...');
     setTimeout(() => {
       const securityContent = document.getElementById('securityContent');
       const securityArrow = document.getElementById('securityArrowIcon');
+      
+      console.log('🐛 [v4.0.110] Debug:', {
+        securityContentExists: !!securityContent,
+        securityArrowExists: !!securityArrow,
+        reportContentExists: !!document.getElementById('reportContent')
+      });
       
       if (securityContent) {
         securityContent.style.maxHeight = '0';
         securityContent.style.opacity = '0';
         securityContent.style.overflow = 'hidden';
         console.log('✅ [v4.0.110] Section sécurité initialisée en mode collapsed');
+      } else {
+        console.error('❌ [v4.0.110] Élément #securityContent introuvable dans le DOM');
       }
       
       if (securityArrow) {
         securityArrow.style.transform = 'rotate(0deg)';
+      } else {
+        console.error('❌ [v4.0.110] Élément #securityArrowIcon introuvable dans le DOM');
       }
     }, 10); // Court délai pour garantir que le DOM est prêt
     
