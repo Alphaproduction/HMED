@@ -1,7 +1,13 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.94 - CORRECTION TRS & DÉDUPLICATION DONNÉES
+// VERSION: v4.0.95 - PROTECTION CRITIQUE downtime_minutes
 // MISE À JOUR: 2025-11-07
+// 
+// 🚨 CORRECTIFS URGENCE v4.0.95:
+// - Endpoint sécurisé /api/production/:id/justify (IMMUTABLE downtime_minutes)
+// - Whitelist stricte backend (bloquer toute tentative corruption)
+// - Rollback automatique si corruption détectée
+// - Frontend utilise PATCH au lieu de PUT (payload minimal)
 // 
 // 🔥 CORRECTIFS v4.0.94:
 // - Déduplication intelligente (DB > placeholder, recent > old, complete > partial)
@@ -13,7 +19,6 @@
 // PATCH: v4.0.82 - AUTO-FIX toujours silencieux + save-success skip recalculs si isSilent
 // PATCH: v4.0.81 - safeParseValue() définie globalement, reset ne remplit plus avec '0'
 // PATCH: v4.0.80 - FIX 3 bugs: updateRowCalculations (parseInt), queueManager (??), updateTableRowData (String)
-// PATCH: v1.0.29 - FIX CRITIQUE: "00" ajouté au Top 3 Rapport AIC (corrigé filtre collectReportData)
 // ====================================================================
 
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
@@ -6675,36 +6680,37 @@ class ProductionDashboard {
     const id = row.dataset.id;
     
     try {
-      logger.info(`💾 Sauvegarde downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
+      logger.info(`💾 [v4.0.95] Sauvegarde SÉCURISÉE downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
       
-      // Récupérer toutes les données de la ligne pour envoyer une mise à jour complète
-      const producedInput = row.querySelector('[data-field="quantity_produced"]');
-      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      // 🔥 v4.0.95: PROTECTION CRITIQUE - Utiliser endpoint dédié /justify
+      // AVANTAGE: downtime_minutes est GARANTI IMMUTABLE (whitelist backend)
+      // ANCIEN: PUT /api/production/:id recalculait downtime_minutes → CORRUPTION
+      // NOUVEAU: PATCH /api/production/:id/justify préserve downtime_minutes
+      
       const commentInput = row.querySelector('[data-field="operator_comment"]');
-      
-      const produced = parseInt(producedInput?.value) || 0;
-      const compliant = parseInt(compliantInput?.value) || 0;
       const comment = commentInput?.value || '';
       
-      // Récupérer l'objectif horaire dynamique
-      const hourlyTargetInput = document.getElementById('hourlyTarget');
-      const hourlyTarget = hourlyTargetInput ? parseInt(hourlyTargetInput.value) || 2400 : 2400;
-      
-      // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
-      await apiClient.put(`/api/production/${id}`, {
-        quantity_produced: produced,
-        quantity_compliant: compliant,
+      // 🛡️ v4.0.95: PAYLOAD MINIMAL - Seulement justification, pas de données production
+      const payload = {
+        downtime_justified: justified,
         operator_comment: comment,
-        fabrication_order: this.currentFabricationOrder || '',
-        batch_number: this.currentBatchNumber || '',
-        hourlyTarget: hourlyTarget,
-        downtime_justified: justified
-      });
+        updated_by: 'justification_system'
+      };
       
-      logger.info(`✅ downtime_justified=${justified} sauvegardé en base pour ${hour}_${team}`);
+      logger.debug(`🔒 [v4.0.95] Payload SÉCURISÉ (downtime_minutes ABSENT):`, payload);
+      
+      // 🔥 v4.0.95: ENDPOINT SÉCURISÉ avec vérification post-update
+      const response = await apiClient.patch(`/api/production/${id}/justify`, payload);
+      
+      // 🛡️ v4.0.95: VÉRIFICATION CRITIQUE - Backend retourne downtime préservé
+      if (response.preserved_downtime !== undefined) {
+        logger.info(`✅ [v4.0.95] downtime_justified=${justified} sauvegardé, downtime_minutes PRÉSERVÉ: ${response.preserved_downtime} min`);
+      } else {
+        logger.warn(`⚠️ [v4.0.95] Réponse inattendue (pas de preserved_downtime):`, response);
+      }
       
     } catch (error) {
-      logger.error('❌ Erreur sauvegarde downtime_justified:', error);
+      logger.error('❌ [v4.0.95] Erreur sauvegarde downtime_justified:', error);
       
       // 🛡️ v3.5.0: Message utilisateur friendly
       if (error instanceof ApiError) {

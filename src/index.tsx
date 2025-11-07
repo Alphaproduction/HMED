@@ -2874,6 +2874,126 @@ const emergencySaveSchema = z.object({
   emergency: z.boolean().optional()
 })
 
+// 🔥 v4.0.95: ENDPOINT SÉCURISÉ - Justification SANS toucher downtime_minutes
+// PROTECTION CRITIQUE: downtime_minutes est IMMUTABLE via cet endpoint
+app.patch('/api/production/:id/justify', async (c) => {
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    console.error('❌ [PATCH /api/production/:id/justify v4.0.95] D1 session non disponible');
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const id = c.req.param('id');
+    const data = await c.req.json();
+
+    // 🔒 WHITELIST STRICTE - Seuls ces champs sont autorisés
+    const allowedFields = ['downtime_justified', 'operator_comment', 'updated_by'];
+
+    // 🚨 SÉCURITÉ: Bloquer toute tentative de modifier downtime_minutes
+    if ('downtime_minutes' in data) {
+      console.error(`❌ [v4.0.95] TENTATIVE CORRUPTION BLOQUÉE - Endpoint /justify ne peut pas modifier downtime_minutes`);
+      console.error(`   Champs reçus:`, Object.keys(data));
+      return c.json({
+        success: false,
+        error: 'downtime_minutes is immutable via justification endpoint',
+        received_fields: Object.keys(data),
+        allowed_fields: allowedFields
+      }, 400);
+    }
+
+    // Lecture actuelle pour audit et vérification
+    const currentRow = await session.prepare(`
+      SELECT id, hour, team_number, downtime_minutes, downtime_justified, operator_comment
+      FROM production_data WHERE id = ?
+    `).bind(id).first();
+
+    if (!currentRow) {
+      return c.json({ success: false, error: 'Record not found' }, 404);
+    }
+
+    // Construire requête UPDATE avec SEULEMENT les champs autorisés
+    const updates = [];
+    const bindings = [];
+
+    if (data.downtime_justified !== undefined) {
+      updates.push('downtime_justified = ?');
+      bindings.push(data.downtime_justified);
+    }
+
+    if (data.operator_comment !== undefined) {
+      updates.push('operator_comment = ?');
+      bindings.push(data.operator_comment);
+    }
+
+    if (data.updated_by !== undefined) {
+      updates.push('updated_by = ?');
+      bindings.push(data.updated_by);
+    }
+
+    updates.push('updated_at = CURRENT_TIMESTAMP');
+    bindings.push(id);
+
+    if (updates.length === 0) {
+      return c.json({ success: false, error: 'No allowed fields to update' }, 400);
+    }
+
+    // 🔒 AUDIT LOG - Tracer TOUTE modification de justification
+    console.log(`🔒 [v4.0.95 JUSTIFICATION SÉCURISÉE]`);
+    console.log(`   ID: ${id}, Hour: ${currentRow.hour}, Team: ${currentRow.team_number}`);
+    console.log(`   downtime_minutes PRÉSERVÉ: ${currentRow.downtime_minutes} min`);
+    console.log(`   downtime_justified: ${currentRow.downtime_justified} → ${data.downtime_justified}`);
+    console.log(`   SQL: UPDATE production_data SET ${updates.join(', ')} WHERE id = ?`);
+
+    // Exécution UPDATE
+    const result = await session.prepare(`
+      UPDATE production_data 
+      SET ${updates.join(', ')}
+      WHERE id = ?
+    `).bind(...bindings).run();
+
+    // Vérification post-update
+    const updatedRow = await session.prepare(`
+      SELECT downtime_minutes, downtime_justified FROM production_data WHERE id = ?
+    `).bind(id).first();
+
+    // 🚨 VÉRIFICATION CRITIQUE: downtime_minutes DOIT être identique
+    if (updatedRow.downtime_minutes !== currentRow.downtime_minutes) {
+      console.error(`🚨🚨🚨 [v4.0.95] CORRUPTION DÉTECTÉE APRÈS UPDATE !`);
+      console.error(`   AVANT: ${currentRow.downtime_minutes}`);
+      console.error(`   APRÈS: ${updatedRow.downtime_minutes}`);
+      
+      // Rollback immédiat
+      await session.prepare(`
+        UPDATE production_data 
+        SET downtime_minutes = ?, downtime_justified = ?
+        WHERE id = ?
+      `).bind(currentRow.downtime_minutes, currentRow.downtime_justified, id).run();
+
+      return c.json({
+        success: false,
+        error: 'CRITICAL: downtime_minutes corruption detected and rolled back',
+        before: currentRow.downtime_minutes,
+        after: updatedRow.downtime_minutes
+      }, 500);
+    }
+
+    console.log(`✅ [v4.0.95] Justification enregistrée avec succès, downtime_minutes intact: ${updatedRow.downtime_minutes} min`);
+    
+    return c.json({
+      success: true,
+      preserved_downtime: updatedRow.downtime_minutes,
+      downtime_justified: updatedRow.downtime_justified,
+      meta: result.meta
+    });
+
+  } catch (error) {
+    const err = error as Error;
+    console.error('❌ [PATCH /api/production/:id/justify v4.0.95] Erreur:', err.message);
+    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+  }
+});
+
 // Route emergency-save (sauvegarde synchrone d'urgence)
 app.post('/api/production/emergency-save', zValidator('json', emergencySaveSchema), async (c) => {
   try {

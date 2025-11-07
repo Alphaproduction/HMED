@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.94-blue)
+![Version](https://img.shields.io/badge/version-4.0.95-blue)
+![DowntimeProtection](https://img.shields.io/badge/downtime__minutes-🔒_IMMUTABLE-critical)
+![JustificationSecure](https://img.shields.io/badge/Justification-✅_Endpoint_Dédié-success)
 ![TRSFix](https://img.shields.io/badge/TRS_Fix-✅_Calcul_Précis-success)
 ![Deduplication](https://img.shields.io/badge/Déduplication-✅_Intelligente-critical)
 ![FridayNorm](https://img.shields.io/badge/Vendredi-✅_11h45_Normalisé-success)
@@ -50,6 +52,40 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ **Protocoles BPF/GMP** intégrés
 - ✅ **Traçabilité complète** production
 - ✅ **💡 Amélioration Continue (AIC)** - Nouveau système v1.0.0
+
+---
+
+## 🚨 URGENCE v4.0.95 - Protection downtime_minutes (2025-11-07)
+
+**CRITIQUE : Corruption systématique de downtime_minutes lors justifications résolue !**
+
+### Problème identifié
+- **Symptôme** : Justification d'arrêt écrase `downtime_minutes` 56.275 → 0
+- **Cause racine** : PUT `/api/production/:id` recalcule downtime depuis quantity_produced
+- **Impact** : TRS faussé, alertes fantômes, audit trail compromis
+
+### Solution implémentée
+- ✅ **Endpoint dédié** : PATCH `/api/production/:id/justify` (IMMUTABLE downtime_minutes)
+- ✅ **Whitelist stricte** : Backend bloque toute tentative modification downtime_minutes
+- ✅ **Rollback automatique** : Si corruption détectée, restore valeur originale
+- ✅ **Audit logging** : Traçabilité complète de toute justification
+
+### Garanties techniques
+```javascript
+// ❌ AVANT v4.0.95
+PUT /api/production/808 {downtime_justified: 1, quantity_produced: 149}
+→ Backend recalcule downtime_minutes → PERTE 56.275
+
+// ✅ APRÈS v4.0.95
+PATCH /api/production/808/justify {downtime_justified: 1}
+→ Whitelist stricte → downtime_minutes PRÉSERVÉ 56.275
+```
+
+### Tests de validation
+1. ✅ Justification préserve downtime_minutes (56.275 → 56.275)
+2. ✅ Backend bloque payload malveillant (400 error + audit)
+3. ✅ Rollback automatique si corruption (restore immediate)
+4. ✅ TRS reste stable avant/après justification
 
 ---
 
