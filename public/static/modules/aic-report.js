@@ -1618,6 +1618,13 @@ Ce rapport a été généré automatiquement.
     if (!mainChart || !mainChart.data || !mainChart.data.labels || mainChart.data.labels.length === 0) {
       console.warn(`⚠️ [v4.0.106] Graphique principal non disponible ou vide (tentative ${retryCount + 1})`);
       
+      // 🔥 v4.0.108: Si graphique principal n'existe pas, créer depuis données tableau
+      if (retryCount === 0 && window.productionChart && !window.productionChart.chart) {
+        console.log('🔧 [v4.0.108] Graphique principal non initialisé, création depuis tableau...');
+        this._reportChartGenerating = false;
+        return this.generateReportChartFromTable();
+      }
+      
       // 🔄 Retry automatique jusqu'à 5 tentatives avec délai croissant
       if (retryCount < 5) {
         const retryDelay = 500 * (retryCount + 1); // 500ms, 1s, 1.5s, 2s, 2.5s
@@ -1671,6 +1678,86 @@ Ce rapport a été généré automatiquement.
       console.error('❌ Erreur import shared-chart-manager:', error);
       this._reportChartGenerating = false; // 🔒 v4.0.107: Libérer flag après erreur
       // Fallback vers ancienne méthode si module non disponible
+      return this.generateReportChartFallback();
+    }
+  };
+  
+  /**
+   * 🔥 v4.0.108: Créer graphique depuis données tableau (contournement graphique principal manquant)
+   */
+  window.ProductionDashboard.prototype.generateReportChartFromTable = async function() {
+    console.log('🔧 [v4.0.108] Création graphique AIC depuis données tableau...');
+    
+    const canvas = document.getElementById('reportProductionChart');
+    if (!canvas) {
+      console.warn('⚠️ Canvas reportProductionChart non trouvé');
+      return;
+    }
+    
+    // Détruire graphique existant
+    if (window.reportChart) {
+      window.reportChart.destroy();
+    }
+    
+    // Récupérer données depuis tableau
+    const productionData = this.getProductionDataForReport();
+    if (!productionData || productionData.length === 0) {
+      console.warn('⚠️ Aucune donnée disponible dans le tableau');
+      return this.generateReportChartFallback();
+    }
+    
+    console.log(`✅ [v4.0.108] ${productionData.length} lignes extraites du tableau`);
+    
+    // Préparer données pour Chart.js
+    const labels = productionData.map(d => d.hour);
+    const producedData = productionData.map(d => d.quantityProduced || 0);
+    const compliantData = productionData.map(d => d.quantityCompliant || 0);
+    const currentTarget = this.getCurrentHourlyTarget() || 2400;
+    const objectiveData = labels.map(() => currentTarget);
+    const downtimeData = productionData.map(d => d.downtime || 0);
+    
+    // Calculer TRS/TRG pour chaque créneau
+    const trsData = [];
+    const trgData = [];
+    
+    productionData.forEach(row => {
+      const availability = row.downtime ? Math.max(0, (60 - row.downtime) / 60 * 100) : 100;
+      const performance = row.quantityProduced > 0 ? (row.quantityProduced / currentTarget) * 100 : 0;
+      const quality = row.quantityProduced > 0 ? (row.quantityCompliant / row.quantityProduced) * 100 : 100;
+      const trs = (availability * performance * quality) / 10000;
+      const trg = (performance * quality) / 100;
+      
+      trsData.push(Math.max(0, Math.min(100, trs)));
+      trgData.push(Math.max(0, Math.min(100, trg)));
+    });
+    
+    // Import shared-chart-manager
+    try {
+      const { createProductionChartConfig } = await import('./shared-chart-manager.js');
+      
+      const ctx = canvas.getContext('2d');
+      const chartConfig = createProductionChartConfig({
+        maxDowntime: 60,
+        showLegend: true
+      });
+      
+      // Injecter les données
+      chartConfig.data.labels = labels;
+      chartConfig.data.datasets[0].data = producedData;
+      chartConfig.data.datasets[1].data = compliantData;
+      chartConfig.data.datasets[2].data = objectiveData;
+      chartConfig.data.datasets[3].data = downtimeData;
+      chartConfig.data.datasets[4].data = trsData;
+      chartConfig.data.datasets[5].data = trgData;
+      
+      // Créer graphique
+      window.reportChart = new Chart(ctx, chartConfig);
+      
+      console.log('✅ [v4.0.108] Graphique AIC créé depuis tableau avec succès');
+      console.log(`   - Labels: ${labels.length}, Production: ${producedData.reduce((a,b)=>a+b,0)} unités`);
+      
+    } catch (error) {
+      console.error('❌ [v4.0.108] Erreur création graphique depuis tableau:', error);
       return this.generateReportChartFallback();
     }
   };
@@ -1867,6 +1954,7 @@ export function initAICReport() {
     'emailReport',
     'printReport',
     'generateReportChart',
+    'generateReportChartFromTable',
     'generateReportChartFallback',
     'generateAICReport'
   ];
