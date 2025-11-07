@@ -3932,6 +3932,13 @@ class ProductionDashboard {
       return;
     }
     
+    // 🔥 v4.0.112: PROTECTION CRITIQUE - Ne PAS écraser justifications D1 avec KV vide
+    // Si KV-sync envoie un tableau vide MAIS que des justifications D1 existent, IGNORER
+    if (justifiedDowntimesArray.length === 0 && this.justifiedDowntimes.size > 0) {
+      logger.warn(`⚠️ [v4.0.112] KV-sync veut vider justifications (0 → ${this.justifiedDowntimes.size}) - IGNORÉ (source D1 prioritaire)`);
+      return;
+    }
+    
     // 🔍 OPTIMISATION: Vérifier si les justifications ont réellement changé
     const newKeys = new Set(justifiedDowntimesArray.map(item => item.key).filter(Boolean));
     const currentKeys = new Set(this.justifiedDowntimes.keys());
