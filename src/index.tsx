@@ -1811,6 +1811,10 @@ app.get('/', (c) => {
         {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ realtime-sync-v2.js converti en module ES6 - Plus chargé ici */}
         
+        {/* 🎯 v4.0.117: Configuration catégories arrêts PLANIFIÉS vs NON PLANIFIÉS */}
+        {/* DOIT être chargé AVANT app.js pour calculs TRS/TRG */}
+        <script src={`/static/config/downtime-categories.js?${cacheBuster}`}></script>
+        
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
         <script type="module" src={`/static/main.js?${cacheBuster}`}></script>
         
