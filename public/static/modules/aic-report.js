@@ -3,8 +3,16 @@
  * Version Dynamique avec Sections Sécurité et Reprise
  * Extension du ProductionDashboard pour générer rapports AIC
  * 
- * @version 2.0 - ES6 Module
- * @date 2025-10-24
+ * @version 4.0.110 - Section Sécurité Collapsible avec Animation
+ * @date 2025-11-07
+ * 
+ * v4.0.110 (2025-11-07):
+ * - ✅ Section sécurité collapsible avec animation de glissement
+ * - ✅ État réduit par défaut (collapsed)
+ * - ✅ Bouton toggle avec flèche rotative (▶️ → ▼)
+ * - ✅ Transitions CSS fluides (max-height + opacity)
+ * - ✅ Préservation données utilisateur lors du toggle
+ * - ✅ Design professionnel avec hover effects
  */
 
 // ====================================================================
@@ -144,6 +152,35 @@ export const state = {
     
     window.securityReports.set(fieldId, securityData);
     console.log(`✅ Sécurité dynamique sauvegardée: ${fieldId}`, securityData);
+  };
+
+  /**
+   * 🎯 v4.0.110: Toggle Section Sécurité avec animation de glissement
+   */
+  window.toggleSecuritySection = function() {
+    const content = document.getElementById('securityContent');
+    const arrowIcon = document.getElementById('securityArrowIcon');
+    
+    if (!content || !arrowIcon) {
+      console.error('❌ Éléments section sécurité non trouvés');
+      return;
+    }
+    
+    const isCollapsed = content.style.maxHeight === '0px' || content.style.maxHeight === '';
+    
+    if (isCollapsed) {
+      // ⬇️ EXPAND: Déplier la section
+      content.style.maxHeight = '2000px'; // Hauteur max pour animation fluide
+      content.style.opacity = '1';
+      arrowIcon.style.transform = 'rotate(90deg)'; // ▼
+      console.log('✅ Section sécurité dépliée');
+    } else {
+      // ⬆️ COLLAPSE: Replier la section
+      content.style.maxHeight = '0';
+      content.style.opacity = '0';
+      arrowIcon.style.transform = 'rotate(0deg)'; // ▶️
+      console.log('✅ Section sécurité repliée');
+    }
   };
 
   /**
@@ -795,50 +832,90 @@ export const state = {
           </div>
         </div>
 
-        <!-- ⚠️ SECTION SÉCURITÉ EN PREMIER (PRIORITÉ ABSOLUE - DYNAMIQUE) -->
+        <!-- ⚠️ SECTION SÉCURITÉ COLLAPSIBLE (v4.0.110) - État réduit par défaut -->
         <div class="report-section" style="background: linear-gradient(135deg, ${unresolvedSecurity > 0 ? '#fee2e2 0%, #fecaca 100%' : '#d1fae5 0%, #a7f3d0 100%'}); 
                     padding: 20px; 
                     border-radius: 12px; 
                     box-shadow: 0 4px 6px rgba(${unresolvedSecurity > 0 ? '220,38,38' : '16,185,129'},0.3); 
                     margin-bottom: 24px; 
                     border: 3px solid ${unresolvedSecurity > 0 ? '#dc2626' : '#10b981'};">
-          <h2 style="font-size: 22px; font-weight: bold; color: ${unresolvedSecurity > 0 ? '#991b1b' : '#065f46'}; margin: 0 0 16px 0;">
-            <i class="fas ${unresolvedSecurity > 0 ? 'fa-exclamation-triangle' : 'fa-shield-alt'}" 
-               style="color: ${unresolvedSecurity > 0 ? '#dc2626' : '#10b981'}; ${unresolvedSecurity > 0 ? 'animation: blink 1s infinite;' : ''}"></i> 
-            POINTS SÉCURITÉ PAR OPÉRATEUR (${securityCount} problème${securityCount > 1 ? 's' : ''} signalé${securityCount > 1 ? 's' : ''})
+          
+          <!-- Titre avec bouton toggle -->
+          <h2 style="font-size: 22px; 
+                     font-weight: bold; 
+                     color: ${unresolvedSecurity > 0 ? '#991b1b' : '#065f46'}; 
+                     margin: 0 0 16px 0; 
+                     display: flex; 
+                     justify-content: space-between; 
+                     align-items: center;
+                     cursor: pointer;"
+              onclick="toggleSecuritySection()">
+            <span>
+              <i class="fas ${unresolvedSecurity > 0 ? 'fa-exclamation-triangle' : 'fa-shield-alt'}" 
+                 style="color: ${unresolvedSecurity > 0 ? '#dc2626' : '#10b981'}; ${unresolvedSecurity > 0 ? 'animation: blink 1s infinite;' : ''}"></i> 
+              POINTS SÉCURITÉ PAR OPÉRATEUR (${securityCount} problème${securityCount > 1 ? 's' : ''} signalé${securityCount > 1 ? 's' : ''})
+            </span>
+            
+            <!-- Bouton toggle avec flèche -->
+            <button id="securityToggleBtn"
+                    style="background: ${unresolvedSecurity > 0 ? '#dc2626' : '#10b981'}; 
+                           color: white; 
+                           border: none; 
+                           border-radius: 8px; 
+                           width: 40px; 
+                           height: 40px; 
+                           cursor: pointer; 
+                           display: flex; 
+                           align-items: center; 
+                           justify-content: center;
+                           font-size: 18px;
+                           transition: all 0.3s ease;
+                           box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
+                    onmouseover="this.style.transform='scale(1.1)'"
+                    onmouseout="this.style.transform='scale(1)'">
+              <i id="securityArrowIcon" class="fas fa-chevron-right" style="transition: transform 0.3s ease;"></i>
+            </button>
           </h2>
           
-          <!-- Saisie Dynamique Sécurité -->
-          <div style="background: white; padding: 16px; border-radius: 8px;">
-            <h3 style="font-size: 16px; font-weight: bold; color: #991b1b; margin: 0 0 12px 0;">
-              📝 Renseignement Sécurité (Ajouter selon besoin)
-            </h3>
-            
-            <div id="securityFieldsContainer">
-              <!-- Les champs seront ajoutés dynamiquement ici -->
+          <!-- Conteneur collapsible avec animation de glissement -->
+          <div id="securityContent" 
+               style="max-height: 0; 
+                      overflow: hidden; 
+                      transition: max-height 0.4s ease-in-out;
+                      opacity: 0;
+                      transition: max-height 0.4s ease-in-out, opacity 0.3s ease;">
+            <!-- Saisie Dynamique Sécurité -->
+            <div style="background: white; padding: 16px; border-radius: 8px; margin-top: 16px;">
+              <h3 style="font-size: 16px; font-weight: bold; color: #991b1b; margin: 0 0 12px 0;">
+                📝 Renseignement Sécurité (Ajouter selon besoin)
+              </h3>
+              
+              <div id="securityFieldsContainer">
+                <!-- Les champs seront ajoutés dynamiquement ici -->
+              </div>
+              
+              <button onclick="addSecurityField()" 
+                      style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); 
+                             color: white; 
+                             padding: 12px 24px; 
+                             border-radius: 8px; 
+                             border: none; 
+                             cursor: pointer; 
+                             font-weight: 600; 
+                             box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
+                             transition: all 0.3s; 
+                             width: 100%; 
+                             margin-top: 12px;"
+                      onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                      onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+                <i class="fas fa-plus-circle" style="margin-right: 8px;"></i>
+                Ajouter un Point Sécurité
+              </button>
+              
+              <p style="margin-top: 12px; font-size: 12px; color: #6b7280; font-style: italic;">
+                💡 Conseil: Ajoutez uniquement les problèmes de sécurité rencontrés pour une traçabilité efficace
+              </p>
             </div>
-            
-            <button onclick="addSecurityField()" 
-                    style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); 
-                           color: white; 
-                           padding: 12px 24px; 
-                           border-radius: 8px; 
-                           border: none; 
-                           cursor: pointer; 
-                           font-weight: 600; 
-                           box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
-                           transition: all 0.3s; 
-                           width: 100%; 
-                           margin-top: 12px;"
-                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
-                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
-              <i class="fas fa-plus-circle" style="margin-right: 8px;"></i>
-              Ajouter un Point Sécurité
-            </button>
-            
-            <p style="margin-top: 12px; font-size: 12px; color: #6b7280; font-style: italic;">
-              💡 Conseil: Ajoutez uniquement les problèmes de sécurité rencontrés pour une traçabilité efficace
-            </p>
           </div>
         </div>
 
