@@ -304,12 +304,13 @@
       const cleanHour = hour.trim().split(/\s/)[0]; // Prendre seulement la première partie avant espace
       
       // 🔒 v4.0.91: VALIDATION POST-NETTOYAGE - Vérifier format de l'heure
-      const hourRegex = /^\d{2}h-\d{2}h$/; // Format attendu: "05h-06h"
+      // 🔥 v4.0.104: Regex étendue pour accepter format vendredi "11h-11h45" (45 minutes)
+      const hourRegex = /^\d{2}h-\d{2}h(?:\d{2})?$/; // Format: "05h-06h" OU "11h-11h45"
       if (!cleanHour || !hourRegex.test(cleanHour)) {
         logger.error('❌ [v4.0.91] HEURE INVALIDE APRÈS NETTOYAGE:', {
           original: hour,
           cleaned: cleanHour,
-          expected: 'Format "XXh-XXh"'
+          expected: 'Format "XXh-XXh" ou "XXh-XXhXX"'
         });
         showToast("Erreur : format d'heure invalide", "error");
         return;
