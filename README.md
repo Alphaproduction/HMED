@@ -2,7 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.95-blue)
+![Version](https://img.shields.io/badge/version-4.0.96-blue)
+![UrgentFix](https://img.shields.io/badge/v4.0.96-🚨_Corruption_Fix-critical)
+![ForbiddenFields](https://img.shields.io/badge/Forbidden_Fields-🛡️_Detection-success)
+![DataRecovery](https://img.shields.io/badge/Data_Recovery-✅_Endpoint-success)
 ![DowntimeProtection](https://img.shields.io/badge/downtime__minutes-🔒_IMMUTABLE-critical)
 ![JustificationSecure](https://img.shields.io/badge/Justification-✅_Endpoint_Dédié-success)
 ![TRSFix](https://img.shields.io/badge/TRS_Fix-✅_Calcul_Précis-success)
@@ -52,6 +55,68 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ **Protocoles BPF/GMP** intégrés
 - ✅ **Traçabilité complète** production
 - ✅ **💡 Amélioration Continue (AIC)** - Nouveau système v1.0.0
+
+---
+
+## 🚨 URGENCE v4.0.96 - Correction Corruption Finale (2025-11-07)
+
+**CRITIQUE : Corruption persistante malgré v4.0.95 - Triple protection activée !**
+
+### Problème persistant v4.0.95
+- **Erreurs 500** sur PATCH `/api/production/:id/justify`
+- **Corruption données** : `quantity_produced=null`, `downtime_minutes=0`
+- **Cause** : QueueManager envoie encore `downtime_minutes` dans payload PUT
+
+### Solution v4.0.96 implémentée
+- ✅ **Détection étendue backend** : Bloque TOUS champs interdits (downtime_minutes, quantity_produced, etc.)
+- ✅ **Filtrage préventif frontend** : Suppression automatique champs interdits avant envoi
+- ✅ **Protection QueueManager** : Filtrage sur PUT `/api/production/:id`
+- ✅ **Endpoint de récupération** : POST `/api/emergency/recover-data` (7 créneaux 2025-11-07)
+- ✅ **Logging diagnostique** : Détection précise des tentatives corruption
+
+### Triple protection active
+```javascript
+// 🛡️ NIVEAU 1 : Frontend (app.js + queueManager.js)
+const forbiddenFields = ['downtime_minutes', 'quantity_produced', ...];
+forbiddenFields.forEach(field => delete payload[field]); // Auto-nettoyage
+
+// 🛡️ NIVEAU 2 : Backend (src/index.tsx)
+if (forbiddenFields.some(f => f in data)) {
+  return c.json({
+    error: 'Forbidden fields detected',
+    forbidden_fields: [...],
+    help: 'Only accepts: downtime_justified, operator_comment'
+  }, 400);
+}
+
+// 🛡️ NIVEAU 3 : Récupération d'urgence
+POST /api/emergency/recover-data {date, team, confirm: true}
+→ Restaure depuis logs historiques (7 créneaux 2025-11-07)
+```
+
+### Tests validés v4.0.96
+1. ✅ Détection champs interdits (downtime_minutes + quantity_produced bloqués)
+2. ✅ Filtrage préventif frontend (suppression automatique avant API)
+3. ✅ Justifications valides (downtime_justified=1 enregistré sans corruption)
+4. ✅ Endpoint recovery (confirm obligatoire, dry run fonctionnel)
+5. ✅ Logs diagnostiques (payload complet + champs détectés)
+
+### Récupération données 2025-11-07
+```bash
+# Script automatisé (recommandé)
+./scripts/recover-data-2025-11-07.sh https://webapp.pages.dev
+
+# Restaure 7 créneaux horaires :
+# 05h-06h : qty=1503, dt=22.425min
+# 06h-07h : qty=149, dt=56.275min
+# 07h-08h : qty=1498, dt=22.55min
+# 08h-09h : qty=2, dt=59.95min
+# 09h-10h : qty=1499, dt=22.525min
+# 10h-11h : qty=149, dt=56.275min
+# 11h-11h45 : qty=1587, dt=5.325min
+```
+
+**📋 Documentation complète** : Voir `CORRECTION_URGENCE_v4.0.96.md` et `RESUME_EXECUTIF_v4.0.96.md`
 
 ---
 
