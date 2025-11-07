@@ -534,6 +534,31 @@ class QueueManager {
         console.log(`✅ [v4.0.49k] Envoi PUT /api/production/${id}:`, payloadData);
       }
       
+      // 🛡️ v4.0.97: FILTRAGE PRÉVENTIF RENFORCÉ - Détecter et supprimer champs dangereux
+      // Ces champs ne doivent JAMAIS passer par PUT /api/production/:id
+      // v4.0.97: Liste élargie pour inclure tous les champs calculés côté serveur
+      const dangerousFields = ['downtime_minutes', 'downtime_justified', 'updated_by']; 
+      const foundDangerousFields = dangerousFields.filter(field => field in payloadData);
+      
+      // 🔍 v4.0.97: DIAGNOSTIC LOGGING
+      console.log(`🔍 [v4.0.97 DIAGNOSTIC queueManager] Payload AVANT filtrage:`, JSON.stringify(payloadData, null, 2));
+      
+      if (foundDangerousFields.length > 0) {
+        console.error(`❌ [v4.0.97 QUEUEMANAGER] CHAMPS DANGEREUX DÉTECTÉS:`, foundDangerousFields);
+        console.error(`   Source: queueManager.js processItem()`);
+        console.error(`   Valeurs:`, foundDangerousFields.map(f => ({ field: f, value: payloadData[f] })));
+        console.error(`   💡 NOTE: downtime_justified doit utiliser /api/production/:id/justify`);
+        console.error(`   💡 NOTE: downtime_minutes est calculé automatiquement côté serveur`);
+        
+        // Supprimer les champs dangereux AVANT envoi
+        foundDangerousFields.forEach(field => {
+          console.warn(`🗑️ [v4.0.97] Suppression automatique: ${field} (calculé/géré côté serveur)`);
+          delete payloadData[field];
+        });
+        
+        console.log(`✅ [v4.0.97] Payload nettoyé:`, payloadData);
+      }
+      
       // 🔧 v4.0.85: FIX AUTO-FIX avec IDs temporaires
       // Si l'ID est temporaire (commence par "temp-"), appeler /ensure d'abord
       let finalId = id;

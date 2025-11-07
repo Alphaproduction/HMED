@@ -2874,12 +2874,12 @@ const emergencySaveSchema = z.object({
   emergency: z.boolean().optional()
 })
 
-// 🔥 v4.0.95: ENDPOINT SÉCURISÉ - Justification SANS toucher downtime_minutes
+// 🔥 v4.0.96: ENDPOINT SÉCURISÉ - Justification SANS toucher downtime_minutes
 // PROTECTION CRITIQUE: downtime_minutes est IMMUTABLE via cet endpoint
 app.patch('/api/production/:id/justify', async (c) => {
   const session = c.get('session') || c.env.DB;
   if (!session) {
-    console.error('❌ [PATCH /api/production/:id/justify v4.0.95] D1 session non disponible');
+    console.error('❌ [PATCH /api/production/:id/justify v4.0.96] D1 session non disponible');
     return c.json({ success: false, error: 'Database Unavailable' }, 503);
   }
 
@@ -2887,18 +2887,60 @@ app.patch('/api/production/:id/justify', async (c) => {
     const id = c.req.param('id');
     const data = await c.req.json();
 
-    // 🔒 WHITELIST STRICTE - Seuls ces champs sont autorisés
+    // 🔒 v4.0.97: WHITELIST STRICTE - Seuls ces champs sont autorisés
     const allowedFields = ['downtime_justified', 'operator_comment', 'updated_by'];
+    
+    // 🛡️ v4.0.97: DÉTECTION PROACTIVE - Champs interdits dans le payload
+    // NOTE: updated_by RETIRÉ de la liste interdite (utilisé pour audit)
+    const forbiddenFields = ['downtime_minutes', 'quantity_produced', 'quantity_compliant', 'hourly_objective'];
+    const receivedForbiddenFields = forbiddenFields.filter(field => field in data);
+    
+    // 🔥 v4.0.97: LOGGING DIAGNOSTIQUE AMÉLIORÉ avec timestamp et IP
+    const clientIP = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || 'unknown';
+    const timestamp = new Date().toISOString();
+    
+    console.log(`🔍 [v4.0.97 DIAGNOSTIC] Payload reçu pour ID=${id}:`, {
+      timestamp,
+      client_ip: clientIP,
+      all_fields: Object.keys(data),
+      allowed_fields_present: Object.keys(data).filter(k => allowedFields.includes(k)),
+      forbidden_fields_present: receivedForbiddenFields,
+      payload_values: data,
+      payload_size: JSON.stringify(data).length
+    });
 
-    // 🚨 SÉCURITÉ: Bloquer toute tentative de modifier downtime_minutes
-    if ('downtime_minutes' in data) {
-      console.error(`❌ [v4.0.95] TENTATIVE CORRUPTION BLOQUÉE - Endpoint /justify ne peut pas modifier downtime_minutes`);
-      console.error(`   Champs reçus:`, Object.keys(data));
+    // 🚨 SÉCURITÉ: Bloquer toute tentative de modifier des champs interdits
+    if (receivedForbiddenFields.length > 0) {
+      console.error(`❌❌❌ [v4.0.97] TENTATIVE CORRUPTION BLOQUÉE ❌❌❌`);
+      console.error(`   Timestamp: ${timestamp}`);
+      console.error(`   Client IP: ${clientIP}`);
+      console.error(`   ID: ${id}`);
+      console.error(`   Champs interdits détectés:`, receivedForbiddenFields);
+      console.error(`   Valeurs reçues:`, receivedForbiddenFields.map(f => ({ field: f, value: data[f] })));
+      console.error(`   Tous les champs reçus:`, Object.keys(data));
+      console.error(`   Payload complet:`, JSON.stringify(data, null, 2));
+      console.error(`   💡 ACTION REQUISE: Frontend envoie des champs interdits - vérifier le code`);
+      console.error(`   📄 Fichiers suspects: multi-downtime-justification.js, app.js, queueManager.js`);
+      
       return c.json({
         success: false,
-        error: 'downtime_minutes is immutable via justification endpoint',
+        error: 'Forbidden fields detected in justification payload',
+        timestamp,
+        client_ip: clientIP,
+        record_id: id,
+        forbidden_fields_detected: receivedForbiddenFields,
+        forbidden_values: receivedForbiddenFields.reduce((acc, f) => ({ ...acc, [f]: data[f] }), {}),
         received_fields: Object.keys(data),
-        allowed_fields: allowedFields
+        received_payload: data,
+        allowed_fields: allowedFields,
+        help: 'Justification endpoint only accepts: downtime_justified, operator_comment, updated_by',
+        debug_info: {
+          frontend_files_to_check: [
+            'public/static/multi-downtime-justification.js (saveToSystem)',
+            'public/static/app.js (saveDowntimeJustifiedToDB)',
+            'public/static/utils/queueManager.js (processItem)'
+          ]
+        }
       }, 400);
     }
 
@@ -2926,11 +2968,6 @@ app.patch('/api/production/:id/justify', async (c) => {
       bindings.push(data.operator_comment);
     }
 
-    if (data.updated_by !== undefined) {
-      updates.push('updated_by = ?');
-      bindings.push(data.updated_by);
-    }
-
     updates.push('updated_at = CURRENT_TIMESTAMP');
     bindings.push(id);
 
@@ -2938,12 +2975,17 @@ app.patch('/api/production/:id/justify', async (c) => {
       return c.json({ success: false, error: 'No allowed fields to update' }, 400);
     }
 
-    // 🔒 AUDIT LOG - Tracer TOUTE modification de justification
-    console.log(`🔒 [v4.0.95 JUSTIFICATION SÉCURISÉE]`);
+    // 🔒 v4.0.97: AUDIT LOG COMPLET - Tracer TOUTE modification de justification
+    console.log(`🔒 [v4.0.97 JUSTIFICATION SÉCURISÉE]`);
+    console.log(`   Timestamp: ${timestamp}`);
+    console.log(`   Client IP: ${clientIP}`);
     console.log(`   ID: ${id}, Hour: ${currentRow.hour}, Team: ${currentRow.team_number}`);
     console.log(`   downtime_minutes PRÉSERVÉ: ${currentRow.downtime_minutes} min`);
     console.log(`   downtime_justified: ${currentRow.downtime_justified} → ${data.downtime_justified}`);
+    console.log(`   operator_comment: "${currentRow.operator_comment}" → "${data.operator_comment || ''}"`); 
+    console.log(`   updated_by: ${data.updated_by || 'not_provided'}`);
     console.log(`   SQL: UPDATE production_data SET ${updates.join(', ')} WHERE id = ?`);
+    console.log(`   Bindings:`, bindings);
 
     // Exécution UPDATE
     const result = await session.prepare(`
@@ -2978,19 +3020,169 @@ app.patch('/api/production/:id/justify', async (c) => {
       }, 500);
     }
 
-    console.log(`✅ [v4.0.95] Justification enregistrée avec succès, downtime_minutes intact: ${updatedRow.downtime_minutes} min`);
+    console.log(`✅ [v4.0.97] Justification enregistrée avec succès, downtime_minutes intact: ${updatedRow.downtime_minutes} min`);
     
     return c.json({
       success: true,
-      preserved_downtime: updatedRow.downtime_minutes,
-      downtime_justified: updatedRow.downtime_justified,
+      timestamp,
+      record_id: id,
+      preserved_data: {
+        downtime_minutes: updatedRow.downtime_minutes,
+        downtime_justified: updatedRow.downtime_justified
+      },
       meta: result.meta
     });
 
   } catch (error) {
     const err = error as Error;
-    console.error('❌ [PATCH /api/production/:id/justify v4.0.95] Erreur:', err.message);
+    console.error('❌ [PATCH /api/production/:id/justify v4.0.96] Erreur:', err.message);
     return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+  }
+});
+
+// 🚨 v4.0.96: ENDPOINT D'URGENCE - Récupération de données corrompues
+// Utilise les données historiques des logs pour restaurer les valeurs correctes
+app.post('/api/emergency/recover-data', async (c) => {
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    console.error('❌ [POST /api/emergency/recover-data] D1 session non disponible');
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const { date, team, confirm } = await c.req.json();
+
+    // Sécurité: Confirmation obligatoire
+    if (!confirm) {
+      return c.json({
+        success: false,
+        error: 'Confirmation required',
+        help: 'Set confirm: true to execute recovery'
+      }, 400);
+    }
+
+    // Validation des paramètres
+    if (!date || !team) {
+      return c.json({
+        success: false,
+        error: 'Missing required parameters',
+        required: ['date', 'team', 'confirm']
+      }, 400);
+    }
+
+    console.log(`🚨 [v4.0.96 EMERGENCY RECOVERY] Début récupération pour ${date}, Équipe ${team}`);
+
+    // 📊 DONNÉES HISTORIQUES (7 Novembre 2025, Équipe 1)
+    // Source: Logs applicatifs fournis par l'utilisateur
+    const logRecoveryData: Record<string, { quantity_produced: number; downtime_minutes: number; quantity_compliant: number }> = {
+      '05h-06h': { quantity_produced: 1503, downtime_minutes: 22.425, quantity_compliant: 1503 },
+      '06h-07h': { quantity_produced: 149, downtime_minutes: 56.275, quantity_compliant: 149 },
+      '07h-08h': { quantity_produced: 1498, downtime_minutes: 22.55, quantity_compliant: 1498 },
+      '08h-09h': { quantity_produced: 2, downtime_minutes: 59.95, quantity_compliant: 2 },
+      '09h-10h': { quantity_produced: 1499, downtime_minutes: 22.525, quantity_compliant: 1499 },
+      '10h-11h': { quantity_produced: 149, downtime_minutes: 56.275, quantity_compliant: 149 },
+      '11h-11h45': { quantity_produced: 1587, downtime_minutes: 5.325, quantity_compliant: 1587 }
+    };
+
+    const recoveryResults: Array<{ hour: string; status: string; before: any; after: any }> = [];
+
+    // Itérer sur chaque créneau horaire
+    for (const [hour, correctData] of Object.entries(logRecoveryData)) {
+      console.log(`🔧 [v4.0.96] Traitement ${hour}...`);
+
+      // Trouver l'entrée existante
+      const currentRow = await session.prepare(`
+        SELECT id, hour, team_number, quantity_produced, quantity_compliant, downtime_minutes, operator_comment
+        FROM production_data
+        WHERE production_date = ? AND hour = ? AND team_number = ?
+      `).bind(date, hour, parseInt(team)).first();
+
+      if (!currentRow) {
+        console.warn(`⚠️ [v4.0.96] Aucune entrée trouvée pour ${hour}, création ignorée`);
+        recoveryResults.push({
+          hour,
+          status: 'SKIPPED',
+          before: null,
+          after: null
+        });
+        continue;
+      }
+
+      // Sauvegarder état avant
+      const before = {
+        quantity_produced: currentRow.quantity_produced,
+        quantity_compliant: currentRow.quantity_compliant,
+        downtime_minutes: currentRow.downtime_minutes,
+        operator_comment: currentRow.operator_comment
+      };
+
+      // Détecter corruption
+      const isCorrupted = 
+        currentRow.quantity_produced === null ||
+        currentRow.downtime_minutes === 0 ||
+        (typeof currentRow.operator_comment === 'string' && currentRow.operator_comment.includes('2400'));
+
+      if (!isCorrupted) {
+        console.log(`✅ [v4.0.96] ${hour} - Données OK, pas de récupération nécessaire`);
+        recoveryResults.push({
+          hour,
+          status: 'ALREADY_OK',
+          before,
+          after: before
+        });
+        continue;
+      }
+
+      // Restaurer données correctes
+      await session.prepare(`
+        UPDATE production_data
+        SET 
+          quantity_produced = ?,
+          quantity_compliant = ?,
+          downtime_minutes = ?,
+          operator_comment = ?,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(
+        correctData.quantity_produced,
+        correctData.quantity_compliant,
+        correctData.downtime_minutes,
+        '', // Effacer operator_comment corrompu
+        currentRow.id
+      ).run();
+
+      console.log(`✅ [v4.0.96] ${hour} - RÉCUPÉRÉ: qty=${correctData.quantity_produced}, dt=${correctData.downtime_minutes}min`);
+
+      recoveryResults.push({
+        hour,
+        status: 'RECOVERED',
+        before,
+        after: correctData
+      });
+    }
+
+    // Statistiques
+    const stats = {
+      total: recoveryResults.length,
+      recovered: recoveryResults.filter(r => r.status === 'RECOVERED').length,
+      already_ok: recoveryResults.filter(r => r.status === 'ALREADY_OK').length,
+      skipped: recoveryResults.filter(r => r.status === 'SKIPPED').length
+    };
+
+    console.log(`✅ [v4.0.96 RECOVERY COMPLETE]`, stats);
+
+    return c.json({
+      success: true,
+      date,
+      team,
+      stats,
+      details: recoveryResults
+    });
+
+  } catch (error) {
+    const err = error as Error;
+    console.error('❌ [POST /api/emergency/recover-data] Erreur:', err.message);
+    return c.json({ success: false, error: 'Recovery Error', message: err.message }, 500);
   }
 });
 

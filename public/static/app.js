@@ -6680,7 +6680,7 @@ class ProductionDashboard {
     const id = row.dataset.id;
     
     try {
-      logger.info(`💾 [v4.0.95] Sauvegarde SÉCURISÉE downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
+      logger.info(`💾 [v4.0.96] Sauvegarde SÉCURISÉE downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
       
       // 🔥 v4.0.95: PROTECTION CRITIQUE - Utiliser endpoint dédié /justify
       // AVANTAGE: downtime_minutes est GARANTI IMMUTABLE (whitelist backend)
@@ -6690,23 +6690,50 @@ class ProductionDashboard {
       const commentInput = row.querySelector('[data-field="operator_comment"]');
       const comment = commentInput?.value || '';
       
-      // 🛡️ v4.0.95: PAYLOAD MINIMAL - Seulement justification, pas de données production
+      // 🛡️ v4.0.97: PAYLOAD MINIMAL - Seulement justification, pas de données production
       const payload = {
         downtime_justified: justified,
         operator_comment: comment,
-        updated_by: 'justification_system'
+        updated_by: 'justification_system'  // v4.0.97: Rétabli pour audit backend
       };
       
-      logger.debug(`🔒 [v4.0.95] Payload SÉCURISÉ (downtime_minutes ABSENT):`, payload);
+      // 🔍 v4.0.97: DIAGNOSTIC LOGGING - Log payload AVANT filtrage
+      logger.debug(`🔍 [v4.0.97 DIAGNOSTIC app.js] Payload AVANT filtrage:`, JSON.stringify(payload, null, 2));
       
-      // 🔥 v4.0.95: ENDPOINT SÉCURISÉ avec vérification post-update
+      // 🔍 v4.0.97: FILTRAGE PRÉVENTIF - Détection champs interdits (ne devrait jamais arriver)
+      const forbiddenFields = ['downtime_minutes', 'quantity_produced', 'quantity_compliant', 'hourly_objective'];
+      const presentForbiddenFields = forbiddenFields.filter(field => field in payload);
+      
+      if (presentForbiddenFields.length > 0) {
+        logger.error(`❌ [v4.0.97 FILTRAGE] CHAMPS INTERDITS DÉTECTÉS DANS PAYLOAD:`, presentForbiddenFields);
+        logger.error(`   Source: app.js saveDowntimeJustifiedToDB()`);
+        logger.error(`   Valeurs:`, presentForbiddenFields.map(f => ({ field: f, value: payload[f] })));
+        logger.error(`   Action: Suppression automatique des champs interdits`);
+        
+        // Supprimer les champs interdits
+        presentForbiddenFields.forEach(field => {
+          logger.warn(`🗑️ [v4.0.97] Suppression automatique du champ interdit: ${field}`);
+          delete payload[field];
+        });
+        
+        logger.info(`✅ [v4.0.97] Payload nettoyé:`, payload);
+      }
+      
+      logger.debug(`🔒 [v4.0.97] Payload SÉCURISÉ (downtime_minutes ABSENT):`, payload);
+      
+      // 🔥 v4.0.97: ENDPOINT SÉCURISÉ avec vérification post-update
       const response = await apiClient.patch(`/api/production/${id}/justify`, payload);
       
-      // 🛡️ v4.0.95: VÉRIFICATION CRITIQUE - Backend retourne downtime préservé
-      if (response.preserved_downtime !== undefined) {
-        logger.info(`✅ [v4.0.95] downtime_justified=${justified} sauvegardé, downtime_minutes PRÉSERVÉ: ${response.preserved_downtime} min`);
+      // 🛡️ v4.0.97: VÉRIFICATION CRITIQUE - Backend retourne données préservées
+      if (response.preserved_data) {
+        logger.info(`✅ [v4.0.97] downtime_justified=${justified} sauvegardé`);
+        logger.info(`   downtime_minutes PRÉSERVÉ: ${response.preserved_data.downtime_minutes} min`);
+        logger.info(`   downtime_justified: ${response.preserved_data.downtime_justified}`);
+      } else if (response.preserved_downtime !== undefined) {
+        // Rétrocompatibilité v4.0.96
+        logger.info(`✅ [v4.0.97] downtime_justified=${justified} sauvegardé, downtime_minutes PRÉSERVÉ: ${response.preserved_downtime} min`);
       } else {
-        logger.warn(`⚠️ [v4.0.95] Réponse inattendue (pas de preserved_downtime):`, response);
+        logger.warn(`⚠️ [v4.0.97] Réponse inattendue (pas de preserved_data):`, response);
       }
       
     } catch (error) {
