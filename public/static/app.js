@@ -2693,13 +2693,69 @@ class ProductionDashboard {
    * @returns {Array} - Données fusionnées (priorité au cache si récent)
    */
   mergeWithRecentlySavedData(dbData) {
-    const CACHE_VALIDITY_MS = 30000; // 🆕 30 secondes au lieu de 5 (garantir fusion même si sauvegarde lente)
+    const CACHE_VALIDITY_MS = 300000; // 🔥 v4.0.113: 5 minutes (au lieu de 30s) pour survivre à fermeture/réouverture navigateur
     const now = Date.now();
     
     // Cloner les données DB pour ne pas les modifier
     const mergedData = [...dbData];
     
-    logger.info('🔄 [v2.7.2 Merge] Fusion des données DB avec cache local...');
+    logger.info('🔄 [v4.0.113 Merge] Fusion des données DB avec cache local...');
+    
+    // 🔥 v4.0.113: PRIORITÉ 1 - Cache permanent des données NON SAUVEGARDÉES
+    // Ces données ont été saisies mais pas encore confirmées par D1
+    // Elles doivent TOUJOURS être préservées, même après fermeture navigateur
+    let pendingCount = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      
+      if (key && key.startsWith('production_pending_')) {
+        try {
+          const pending = JSON.parse(localStorage.getItem(key));
+          
+          // Vérifier si la donnée est encore non sauvegardée
+          if (!pending.saved) {
+            // Extraire hour et team depuis la clé: production_pending_{date}_{hour}_{team}
+            const parts = key.split('_');
+            const hour = parts[parts.length - 2];
+            const team = parseInt(parts[parts.length - 1]);
+            
+            // Trouver la ligne correspondante dans dbData
+            const dbIndex = mergedData.findIndex(row => 
+              row.hour === hour && row.team_number === team
+            );
+            
+            if (dbIndex !== -1) {
+              // Fusionner avec PRIORITÉ ABSOLUE
+              Object.assign(mergedData[dbIndex], pending.data);
+              logger.warn(`⚠️ [v4.0.113 PENDING] ${hour} T${team}: Données NON SAUVEGARDÉES restaurées (${Math.floor((now - pending.timestamp) / 1000)}s ago)`);
+              pendingCount++;
+            } else {
+              // Créer nouvelle ligne si pas dans DB
+              mergedData.push({
+                ...pending.data,
+                hour: hour,
+                team_number: team
+              });
+              logger.warn(`⚠️ [v4.0.113 PENDING] ${hour} T${team}: Nouvelle ligne NON SAUVEGARDÉE créée`);
+              pendingCount++;
+            }
+          } else {
+            // Nettoyer les données sauvegardées après 24h
+            const age = now - pending.savedAt;
+            if (age > 86400000) { // 24 heures
+              localStorage.removeItem(key);
+              logger.debug(`🧹 [v4.0.113 Cleanup] Cache permanent sauvegardé nettoyé: ${key}`);
+            }
+          }
+        } catch (e) {
+          logger.warn(`⚠️ [v4.0.113] Erreur parsing cache pending ${key}:`, e);
+        }
+      }
+    }
+    
+    if (pendingCount > 0) {
+      logger.warn(`⚠️ [v4.0.113] ${pendingCount} données NON SAUVEGARDÉES restaurées (PROTECTION PERTE DE DONNÉES)`);
+    }
     
     // 🆕 v2.7.2: PRIORITÉ ABSOLUE aux saisies utilisateur actuelles
     // Avant de fusionner avec le cache, capturer les valeurs actuelles des inputs
@@ -4745,35 +4801,37 @@ class ProductionDashboard {
   }
   
   // 🔥 NOUVEAU v2.5.0: Restaurer l'état visuel d'une cellule d'arrêt
+  // 🚫 v4.0.113: DÉSACTIVÉ - Cette fonction peut écraser les données fraîches de D1
   async restoreDowntimeCellState(state) {
     try {
       const hour = state.hour;
       const team = state.team_number;
       const key = `${hour}_${team}`;
       
-      logger.info(`🔄 [v2.5.0] Restauration cellule ${key}:`, {
+      // 🚫 v4.0.113: PROTECTION CRITIQUE - Ne JAMAIS restaurer états obsolètes
+      // PROBLÈME IDENTIFIÉ:
+      // 1. Cette fonction est appelée APRÈS displayProductionData()
+      // 2. Elle peut restaurer un état visuel OBSOLÈTE depuis downtime_state
+      // 3. Cela écrase les données FRAÎCHES chargées depuis D1
+      // 
+      // SOLUTION:
+      // - Les justifications viennent de loadJustificationsFromDatabase() ✅
+      // - L'affichage visuel est géré par displayProductionData() ✅
+      // - updateDowntimeCell() recalcule depuis les inputs actuels ✅
+      // - Cette restauration est REDONDANTE et DANGEREUSE ❌
+      
+      logger.info(`⏭️ [v4.0.113] Cellule ${key}: Restauration IGNORÉE (données D1 prioritaires)`);
+      logger.debug(`ℹ️ [v4.0.113] État obsolète ignoré:`, {
         downtime: state.downtime_minutes,
         justified: state.is_justified,
         text: state.justification_text
       });
       
-      // 🔥 v2.6.34: NE PLUS ajouter de justifications ici
-      // Les justifications doivent venir UNIQUEMENT de loadJustificationsFromDatabase()
-      // qui lit la table downtime_justifications (source de vérité)
-      // Le flag state.is_justified peut être corrompu et ne doit pas être utilisé
-      
-      // 🚨 DÉSACTIVÉ: Ne plus polluer this.justifiedDowntimes avec des flags corrompus
-      // if (state.is_justified && state.justification_text) {
-      //   this.justifiedDowntimes.set(key, {...});
-      // }
-      
-      logger.info(`ℹ️ [v2.6.34] Cellule ${key}: Justifications chargées depuis downtime_justifications uniquement`);
-      
-      // Forcer la mise à jour visuelle de la cellule
-      this.updateDowntimeCell(hour, team);
+      // ❌ NE PLUS APPELER updateDowntimeCell() ici
+      // Les cellules sont déjà mises à jour par displayProductionData()
       
     } catch (error) {
-      logger.error(`❌ [v2.5.0] Erreur restauration cellule:`, error);
+      logger.error(`❌ [v4.0.113] Erreur skip restauration cellule:`, error);
     }
   }
   

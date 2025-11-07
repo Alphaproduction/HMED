@@ -210,6 +210,36 @@ class QueueManager {
 
     window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Enqueued operation:', item.type, 'ID:', item.id);
     
+    // 🔥 v4.0.113: CACHE PERMANENT pour données non sauvegardées
+    // Ce cache survit à la fermeture du navigateur jusqu'à confirmation de sauvegarde
+    if (operation.type === 'save' && operation.data) {
+      const data = operation.data;
+      // Extraire hour et team depuis l'ID (format: {date}_{hour}_{team})
+      const rowId = data.id || '';
+      const parts = String(rowId).split('_');
+      
+      if (parts.length >= 2) {
+        const hour = parts[parts.length - 2];
+        const team = parts[parts.length - 1];
+        const date = window.dashboardApp?.currentDate || new Date().toISOString().split('T')[0];
+        
+        // Créer cache permanent avec flag saved = false
+        const pendingKey = `production_pending_${date}_${hour}_${team}`;
+        const pendingCache = {
+          data: {
+            quantity_produced: data.produced,
+            quantity_compliant: data.compliant,
+            operator_comment: data.comment || ''
+          },
+          timestamp: Date.now(),
+          saved: false // 🔥 CRITIQUE: Flag indiquant que la donnée n'est PAS encore en D1
+        };
+        
+        localStorage.setItem(pendingKey, JSON.stringify(pendingCache));
+        window.logger?.warn?.bind(window.logger) || console.warn(`⚠️ [v4.0.113 PENDING] ${hour} T${team}: Cache permanent créé (protection perte)`);
+      }
+    }
+    
     // 🛡️ v4.0.62: PLUS DE TRAITEMENT IMMÉDIAT AUTO
     // Le traitement se fera uniquement via setInterval (après startProcessing)
     // Cela évite les boucles infinies pendant l'initialisation
@@ -736,6 +766,31 @@ class QueueManager {
       
       // 🔥 v4.0.49k: Mettre à jour le cache local après sauvegarde réussie
       this.lastSavedData.set(id, { ...payloadData });
+      
+      // 🔥 v4.0.113: Marquer le cache permanent comme sauvegardé
+      // Extraire hour et team depuis l'ID pour trouver le cache correspondant
+      const rowId = id || '';
+      const parts = String(rowId).split('_');
+      
+      if (parts.length >= 2) {
+        const hour = parts[parts.length - 2];
+        const team = parts[parts.length - 1];
+        const date = window.dashboardApp?.currentDate || new Date().toISOString().split('T')[0];
+        const pendingKey = `production_pending_${date}_${hour}_${team}`;
+        
+        const pendingCache = localStorage.getItem(pendingKey);
+        if (pendingCache) {
+          try {
+            const cache = JSON.parse(pendingCache);
+            cache.saved = true; // 🔥 Marquer comme sauvegardé
+            cache.savedAt = Date.now(); // Timestamp de sauvegarde
+            localStorage.setItem(pendingKey, JSON.stringify(cache));
+            window.logger?.info?.bind(window.logger) || console.log(`✅ [v4.0.113] ${hour} T${team}: Cache permanent marqué saved=true`);
+          } catch (e) {
+            window.logger?.warn?.bind(window.logger) || console.warn(`⚠️ [v4.0.113] Erreur mise à jour cache pending:`, e);
+          }
+        }
+      }
       
       // 🛡️ v4.0.63: Respecter le flag isSilent pour éviter boucle au démarrage
       if (item.options && item.options.isSilent) {
