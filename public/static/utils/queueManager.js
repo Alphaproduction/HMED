@@ -38,6 +38,12 @@ class QueueManager {
     
     // 🔥 v4.0.49k: Cache local des dernières données sauvegardées (évite GET répétitifs)
     this.lastSavedData = new Map(); // Map<id, payloadData>
+    
+    // 🚨 v4.0.98: CIRCUIT BREAKER AUTO-FIX - Stop boucles infinies
+    this.autoFixExecutions = 0;
+    this.AUTO_FIX_MAX_EXECUTIONS = 3;
+    this.autoFixBlocked = false;
+    this.autoFixBlockedUntil = 0;
   }
   
   /**
@@ -102,6 +108,52 @@ class QueueManager {
       this.isStarted = false;
       window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Background sync stopped');
     }
+  }
+  
+  /**
+   * 🚨 v4.0.98: CIRCUIT BREAKER - Vérifie si AUTO-FIX peut être exécuté
+   * Protection contre boucles infinies
+   */
+  shouldExecuteAutoFix(rowId) {
+    const now = Date.now();
+    
+    // Vérifier si circuit breaker actif
+    if (this.autoFixBlocked) {
+      if (now < this.autoFixBlockedUntil) {
+        const remainingSeconds = Math.ceil((this.autoFixBlockedUntil - now) / 1000);
+        console.warn(`🚫 [v4.0.98 CIRCUIT BREAKER] AUTO-FIX BLOQUÉ - Cooldown actif (${remainingSeconds}s restantes)`);
+        return false;
+      } else {
+        // Cooldown terminé, réinitialiser
+        console.log(`✅ [v4.0.98 CIRCUIT BREAKER] AUTO-FIX réactivé après cooldown`);
+        this.autoFixBlocked = false;
+        this.autoFixExecutions = 0;
+      }
+    }
+    
+    // Incrémenter compteur
+    this.autoFixExecutions++;
+    console.log(`🔧 [v4.0.98 CIRCUIT BREAKER] AUTO-FIX execution #${this.autoFixExecutions}/${this.AUTO_FIX_MAX_EXECUTIONS} pour row ${rowId}`);
+    
+    // Vérifier limite atteinte
+    if (this.autoFixExecutions >= this.AUTO_FIX_MAX_EXECUTIONS) {
+      this.autoFixBlocked = true;
+      this.autoFixBlockedUntil = now + (5 * 60 * 1000); // 5 minutes
+      
+      console.error(`🚫 [v4.0.98 CIRCUIT BREAKER] AUTO-FIX DÉSACTIVÉ`);
+      console.error(`   Raison: ${this.autoFixExecutions} exécutions détectées - Boucle infinie probable`);
+      console.error(`   Cooldown: 5 minutes`);
+      console.error(`   Réactivation: ${new Date(this.autoFixBlockedUntil).toLocaleTimeString()}`);
+      
+      // Notification utilisateur
+      if (window.showToast) {
+        window.showToast('⚠️ AUTO-FIX temporairement désactivé (trop d\'exécutions)', 'warning');
+      }
+      
+      return false;
+    }
+    
+    return true;
   }
   
   /**
@@ -517,6 +569,12 @@ class QueueManager {
         console.error(`❌ [v4.0.49k] Données invalides pour ID ${id}:`, payloadData);
         console.warn(`💡 [v4.0.49k] Activez "Dépannage Automatique" dans Réglages Alerte pour corriger automatiquement.`);
       } else if (autoFixEnabled && hasDataChanged) {
+        // 🚨 v4.0.98: CIRCUIT BREAKER - Vérifier avant AUTO-FIX
+        if (!this.shouldExecuteAutoFix(id)) {
+          console.error(`🚫 [v4.0.98] AUTO-FIX BLOQUÉ pour ID ${id} - Circuit breaker actif`);
+          return 'CIRCUIT_BREAKER_BLOCKED';
+        }
+        
         console.log(`✅ [v4.0.49k] 🔧 AUTO-FIX: Envoi PUT /api/production/${id}:`, payloadData);
         
         // 🔥 v4.0.82: FIX BOUCLE INFINIE - FORCER isSilent TOUJOURS pour AUTO-FIX

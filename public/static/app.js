@@ -6668,6 +6668,45 @@ class ProductionDashboard {
     }
   }
   
+  // 🚨 v4.0.98: PROTECTION JUSTIFICATION - Bloquer AUTO-FIX pendant justifications
+  async protectedJustification(hour, team, justified, comment = '') {
+    if (window._justificationInProgress) {
+      logger.warn('🚫 [v4.0.98] Justification déjà en cours, attente...');
+      return;
+    }
+    
+    window._justificationInProgress = true;
+    
+    try {
+      // Bloquer AUTO-FIX temporairement
+      const queueManager = window.queueManager;
+      if (queueManager) {
+        const wasBlocked = queueManager.autoFixBlocked;
+        queueManager.autoFixBlocked = true;
+        logger.info('🛡️ [v4.0.98] AUTO-FIX bloqué pendant justification');
+        
+        // Exécuter justification
+        const result = await this.saveDowntimeJustifiedToDB(hour, team, justified);
+        
+        // Attendre 2 secondes avant de réactiver AUTO-FIX
+        setTimeout(() => {
+          if (!wasBlocked) {
+            queueManager.autoFixBlocked = false;
+            logger.info('✅ [v4.0.98] AUTO-FIX réactivé après justification');
+          }
+        }, 2000);
+        
+        return result;
+      } else {
+        // Pas de queue manager, exécution directe
+        return await this.saveDowntimeJustifiedToDB(hour, team, justified);
+      }
+      
+    } finally {
+      window._justificationInProgress = false;
+    }
+  }
+  
   // 💾 NOUVELLE FONCTION: Sauvegarder le statut de justification en base
   async saveDowntimeJustifiedToDB(hour, team, justified) {
     const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);

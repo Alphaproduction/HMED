@@ -55,23 +55,64 @@ const state = {
 
 /**
  * Initialiser le monitoring
+ * 🚨 v4.0.98: TEMPORAIREMENT DÉSACTIVÉ - Boucle infinie détectée
  */
 export function initPerformanceMonitor() {
-  logger.info('🚀 [PerformanceMonitor] Initialisation...');
+  console.warn('🚫 [v4.0.98] Performance Monitor TEMPORAIREMENT DÉSACTIVÉ');
+  console.warn('   Raison: Boucle infinie détectée (calculs NaN/undefined)');
+  console.warn('   Réactivation: Après correction des calculs');
   
-  // Charger l'historique
-  loadHistory();
+  // Indicateur visuel pour l'équipe
+  try {
+    const statusDiv = document.createElement('div');
+    statusDiv.id = 'perfmon-disabled-notice';
+    statusDiv.innerHTML = '<i class="fas fa-wrench"></i> Performance Monitor désactivé (maintenance)';
+    statusDiv.style.cssText = `
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background: linear-gradient(135deg, #ff6b6b, #feca57);
+      color: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 9999;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    `;
+    
+    // Attendre que DOM soit prêt
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.body.appendChild(statusDiv);
+      });
+    } else {
+      document.body.appendChild(statusDiv);
+    }
+  } catch (err) {
+    console.error('[PerformanceMonitor] Erreur affichage notice:', err);
+  }
   
-  // Écouter les événements de bootstrap
-  setupBootstrapListeners();
+  // Exposer API vide pour éviter erreurs
+  window.performanceMonitor = {
+    getMetrics: () => ({ disabled: true }),
+    getHistory: () => [],
+    clearHistory: () => console.warn('[PerformanceMonitor] Désactivé'),
+    showDashboard: () => console.warn('[PerformanceMonitor] Désactivé')
+  };
   
-  // Démarrer la sauvegarde automatique
-  startAutoSave();
+  return; // ARRÊT COMPLET TEMPORAIRE
   
-  // Exposer l'API
-  window.performanceMonitor = performanceMonitorAPI;
-  
-  logger.success('✅ [PerformanceMonitor] Initialisé');
+  // ============ CODE ORIGINAL (DÉSACTIVÉ) ============
+  // logger.info('🚀 [PerformanceMonitor] Initialisation...');
+  // loadHistory();
+  // setupBootstrapListeners();
+  // startAutoSave();
+  // window.performanceMonitor = performanceMonitorAPI;
+  // logger.success('✅ [PerformanceMonitor] Initialisé');
 }
 
 /**
