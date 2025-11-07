@@ -1578,13 +1578,23 @@ Ce rapport a été généré automatiquement.
    * 📊 Générer le graphique d'évolution dans le rapport AIC
    * 🚀 v2.2.0: Refactorisé pour utiliser shared-chart-manager.js
    * 🔥 v4.0.106: Fix attente graphique principal + retry automatique
+   * 🔒 v4.0.107: Protection contre appels multiples simultanés
    */
   window.ProductionDashboard.prototype.generateReportChart = async function(retryCount = 0) {
+    // 🔒 v4.0.107: Empêcher appels multiples simultanés
+    if (!this._reportChartGenerating) {
+      this._reportChartGenerating = true;
+    } else if (retryCount === 0) {
+      console.warn('⚠️ [v4.0.107] Génération graphique déjà en cours, appel ignoré');
+      return;
+    }
+    
     console.log(`📊 [v4.0.106] Création graphique rapport AIC (tentative ${retryCount + 1})...`);
     
     const canvas = document.getElementById('reportProductionChart');
     if (!canvas) {
       console.warn('⚠️ Canvas reportProductionChart non trouvé');
+      this._reportChartGenerating = false;
       return;
     }
     
@@ -1595,6 +1605,16 @@ Ce rapport a été généré automatiquement.
     
     // 🔥 v4.0.106: Vérifier que le graphique principal existe avec retry
     const mainChart = window.productionChart?.chart;
+    
+    // 🐛 v4.0.107: Debug détaillé
+    console.log(`🐛 [v4.0.107] État graphique principal:`, {
+      productionChartExists: !!window.productionChart,
+      chartExists: !!(window.productionChart?.chart),
+      dataExists: !!(mainChart?.data),
+      labelsExists: !!(mainChart?.data?.labels),
+      labelsLength: mainChart?.data?.labels?.length || 0
+    });
+    
     if (!mainChart || !mainChart.data || !mainChart.data.labels || mainChart.data.labels.length === 0) {
       console.warn(`⚠️ [v4.0.106] Graphique principal non disponible ou vide (tentative ${retryCount + 1})`);
       
@@ -1622,6 +1642,7 @@ Ce rapport a été généré automatiquement.
         return;
       } else {
         console.error('❌ [v4.0.106] Échec après 5 tentatives - fallback');
+        this._reportChartGenerating = false; // 🔒 v4.0.107: Libérer flag
         return this.generateReportChartFallback();
       }
     }
@@ -1639,6 +1660,8 @@ Ce rapport a été généré automatiquement.
       const ctx = canvas.getContext('2d');
       window.reportChart = new Chart(ctx, chartConfig);
       
+      this._reportChartGenerating = false; // 🔒 v4.0.107: Libérer flag après succès
+      
       console.log('✅ [v4.0.106] Graphique rapport AIC créé avec succès');
       console.log(`   - Labels: ${chartConfig.data.labels.length}`);
       console.log(`   - Datasets: ${chartConfig.data.datasets.length}`);
@@ -1646,6 +1669,7 @@ Ce rapport a été généré automatiquement.
       
     } catch (error) {
       console.error('❌ Erreur import shared-chart-manager:', error);
+      this._reportChartGenerating = false; // 🔒 v4.0.107: Libérer flag après erreur
       // Fallback vers ancienne méthode si module non disponible
       return this.generateReportChartFallback();
     }
