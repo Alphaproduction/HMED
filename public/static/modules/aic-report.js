@@ -1577,9 +1577,10 @@ Ce rapport a été généré automatiquement.
   /**
    * 📊 Générer le graphique d'évolution dans le rapport AIC
    * 🚀 v2.2.0: Refactorisé pour utiliser shared-chart-manager.js
+   * 🔥 v4.0.106: Fix attente graphique principal + retry automatique
    */
-  window.ProductionDashboard.prototype.generateReportChart = async function() {
-    console.log('📊 [v2.2.0] Création graphique rapport AIC avec shared-chart-manager...');
+  window.ProductionDashboard.prototype.generateReportChart = async function(retryCount = 0) {
+    console.log(`📊 [v4.0.106] Création graphique rapport AIC (tentative ${retryCount + 1})...`);
     
     const canvas = document.getElementById('reportProductionChart');
     if (!canvas) {
@@ -1592,11 +1593,37 @@ Ce rapport a été généré automatiquement.
       window.reportChart.destroy();
     }
     
-    // Vérifier que le graphique principal existe
+    // 🔥 v4.0.106: Vérifier que le graphique principal existe avec retry
     const mainChart = window.productionChart?.chart;
-    if (!mainChart || !mainChart.data) {
-      console.warn('⚠️ Graphique principal non disponible, utilisation fallback');
-      return this.generateReportChartFallback();
+    if (!mainChart || !mainChart.data || !mainChart.data.labels || mainChart.data.labels.length === 0) {
+      console.warn(`⚠️ [v4.0.106] Graphique principal non disponible ou vide (tentative ${retryCount + 1})`);
+      
+      // 🔄 Retry automatique jusqu'à 5 tentatives avec délai croissant
+      if (retryCount < 5) {
+        const retryDelay = 500 * (retryCount + 1); // 500ms, 1s, 1.5s, 2s, 2.5s
+        console.log(`🔄 [v4.0.106] Nouvelle tentative dans ${retryDelay}ms...`);
+        
+        // Afficher message d'attente dans le canvas
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f3f4f6';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#3b82f6';
+        ctx.font = 'bold 18px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('⏳ Chargement du graphique...', canvas.width / 2, canvas.height / 2 - 20);
+        ctx.font = '14px Arial';
+        ctx.fillStyle = '#6b7280';
+        ctx.fillText(`Tentative ${retryCount + 1}/5`, canvas.width / 2, canvas.height / 2 + 10);
+        ctx.fillText('Veuillez patienter...', canvas.width / 2, canvas.height / 2 + 35);
+        
+        setTimeout(() => {
+          this.generateReportChart(retryCount + 1);
+        }, retryDelay);
+        return;
+      } else {
+        console.error('❌ [v4.0.106] Échec après 5 tentatives - fallback');
+        return this.generateReportChartFallback();
+      }
     }
     
     // 🚀 v2.2.0: Import du module shared-chart-manager
@@ -1612,7 +1639,7 @@ Ce rapport a été généré automatiquement.
       const ctx = canvas.getContext('2d');
       window.reportChart = new Chart(ctx, chartConfig);
       
-      console.log('✅ [v2.2.0] Graphique rapport AIC créé via shared-chart-manager');
+      console.log('✅ [v4.0.106] Graphique rapport AIC créé avec succès');
       console.log(`   - Labels: ${chartConfig.data.labels.length}`);
       console.log(`   - Datasets: ${chartConfig.data.datasets.length}`);
       console.log(`   - Source: createChartConfigFromSource(mainChart)`);
@@ -1625,20 +1652,30 @@ Ce rapport a été généré automatiquement.
   };
   
   // ✅ v1.4.32: Fallback si graphique principal non disponible
+  // 🔥 v4.0.106: Amélioration message utilisateur
   window.ProductionDashboard.prototype.generateReportChartFallback = function() {
-    console.warn('⚠️ [v1.4.32] Fallback: génération graphique depuis données tableau');
+    console.warn('⚠️ [v4.0.106] Fallback: graphique non disponible après 5 tentatives');
     
     const canvas = document.getElementById('reportProductionChart');
     const ctx = canvas.getContext('2d');
     
-    // Afficher message d'erreur dans le canvas
-    ctx.fillStyle = '#ef4444';
-    ctx.font = '16px Arial';
+    // Afficher message d'erreur explicatif dans le canvas
+    ctx.fillStyle = '#fef3c7'; // Fond jaune pâle
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    ctx.fillStyle = '#f59e0b'; // Texte orange
+    ctx.font = 'bold 18px Arial';
     ctx.textAlign = 'center';
-    ctx.fillText('Graphique principal non disponible', canvas.width / 2, canvas.height / 2);
+    ctx.fillText('⚠️ Graphique temporairement indisponible', canvas.width / 2, canvas.height / 2 - 30);
+    
     ctx.font = '14px Arial';
+    ctx.fillStyle = '#92400e';
+    ctx.fillText('Le graphique principal n\'a pas encore chargé', canvas.width / 2, canvas.height / 2 + 5);
+    ctx.fillText('Veuillez fermer et rouvrir le rapport dans quelques secondes', canvas.width / 2, canvas.height / 2 + 30);
+    
+    ctx.font = '12px Arial';
     ctx.fillStyle = '#6b7280';
-    ctx.fillText('Veuillez recharger la page', canvas.width / 2, canvas.height / 2 + 30);
+    ctx.fillText('💡 Astuce : Attendez que le graphique s\'affiche dans l\'écran principal', canvas.width / 2, canvas.height / 2 + 60);
   };
 
   window.ProductionDashboard.prototype.generateAICReport = async function() {
@@ -1759,10 +1796,11 @@ Ce rapport a été généré automatiquement.
     
     document.getElementById('reportModal').classList.remove('hidden');
     
+    // 🔥 v4.0.106: Augmenter délai pour garantir canvas prêt + graphique principal chargé
     // Générer graphique après affichage (attendre que le canvas soit dans le DOM)
     setTimeout(() => {
       this.generateReportChart();
-    }, 100);
+    }, 300); // 100ms → 300ms pour plus de robustesse
     
     console.log('✅ Rapport dynamique affiché');
   };
