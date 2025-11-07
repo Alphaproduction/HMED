@@ -581,7 +581,7 @@ function showDashboard() {
           <h3 style="margin: 0; font-size: 18px; font-weight: 600;">📊 Performance Monitor</h3>
           <p style="margin: 5px 0 0 0; opacity: 0.9; font-size: 12px;">${stats.count} boots enregistrés</p>
         </div>
-        <button onclick="window.performanceMonitor.hide()" style="
+        <button onclick="window.performanceMonitorAPI.hide()" style="
           background: rgba(255,255,255,0.2);
           border: none;
           color: white;
@@ -667,7 +667,7 @@ function showDashboard() {
         justify-content: space-between;
         align-items: center;
       ">
-        <button onclick="window.performanceMonitor.clearHistory()" style="
+        <button onclick="window.performanceMonitorAPI.clearHistory()" style="
           background: #ef4444;
           color: white;
           border: none;
@@ -678,7 +678,7 @@ function showDashboard() {
           font-weight: 500;
         ">🗑️ Effacer historique</button>
         
-        <button onclick="window.performanceMonitor.exportData()" style="
+        <button onclick="window.performanceMonitorAPI.exportData()" style="
           background: #3b82f6;
           color: white;
           border: none;
