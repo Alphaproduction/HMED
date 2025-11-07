@@ -1803,12 +1803,13 @@ app.get('/', (c) => {
         <script type="module" src={`/static/modules/smart-improvements.js?${cacheBuster}`}></script>
         {/* 📊 v4.0.101: Performance Monitor (réactivé avec protections anti-boucles) */}
         <script type="module" src={`/static/modules/performance-monitor.js?${cacheBuster}`}></script>
+        {/* 📊 v4.0.110: AIC Report Module - Système de rapport d'amélioration continue */}
+        <script type="module" src={`/static/modules/aic-report.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ empty-fields-fix.js migré vers modules/empty-fields-patch.js (ES6) */}
         {/* ✅ kpi-fixes.js migré vers modules/kpi-patches.js (ES6) */}
         {/* ✅ force-auto-copie.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ realtime-sync-v2.js converti en module ES6 - Plus chargé ici */}
-        {/* ✅ aic-report-complete.js converti en module ES6 - Plus chargé ici */}
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
         <script type="module" src={`/static/main.js?${cacheBuster}`}></script>
