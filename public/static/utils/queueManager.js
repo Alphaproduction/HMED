@@ -320,6 +320,15 @@ class QueueManager {
             break; // Arrêter le traitement immédiatement
           }
           
+          // 🚨 v4.0.100: Gérer les erreurs 404 - SUPPRIMER de la queue
+          // Raison: L'ID n'existe pas en base, inutile de réessayer
+          if (result === 'NOT_FOUND_404') {
+            console.warn(`🗑️ [v4.0.100] Item ID ${item.id} supprimé de la queue (404 - n'existe pas en base)`);
+            console.warn(`   💡 L'item sera recréé automatiquement quand l'utilisateur modifiera la ligne`);
+            // NE PAS ajouter à remainingQueue = suppression automatique
+            continue; // Passer à l'item suivant
+          }
+          
           if (!result) {
             // Échec : incrémenter les tentatives
             item.retries = (item.retries || 0) + 1;
