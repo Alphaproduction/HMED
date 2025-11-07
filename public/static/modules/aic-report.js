@@ -1843,6 +1843,23 @@ Ce rapport a été généré automatiquement.
     attachSecurityInputListeners();
     attachReworkInputListeners();
     
+    // 🎯 v4.0.110: Forcer état initial collapsed de la section sécurité
+    setTimeout(() => {
+      const securityContent = document.getElementById('securityContent');
+      const securityArrow = document.getElementById('securityArrowIcon');
+      
+      if (securityContent) {
+        securityContent.style.maxHeight = '0';
+        securityContent.style.opacity = '0';
+        securityContent.style.overflow = 'hidden';
+        console.log('✅ [v4.0.110] Section sécurité initialisée en mode collapsed');
+      }
+      
+      if (securityArrow) {
+        securityArrow.style.transform = 'rotate(0deg)';
+      }
+    }, 10); // Court délai pour garantir que le DOM est prêt
+    
     // 🔥 v4.0.45: RESTAURER les champs de reprise existants après régénération HTML
     if (window.reworkDetailedData && window.reworkDetailedData.size > 0) {
       console.log(`🔄 [v4.0.45] Restauration de ${window.reworkDetailedData.size} champs de reprise...`);
