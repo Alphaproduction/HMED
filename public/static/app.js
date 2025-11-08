@@ -9973,24 +9973,30 @@ class ProductionDashboard {
     // 🔧 v2.6.34: PRIORITÉ #1 - Si JUSTIFIÉ (vérifié dans source de vérité), afficher comme justifié
     if (isJustifiedBool) {
       // ✅ Affichage justifié standard (vert) - TOUJOURS
-      // 🔥 v2.6.32: Si quantité NON SAISIE (null), afficher SEULEMENT "✓ Justifié" SANS durée
-      if (quantityProduced === null) {
-        logger.info(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ mais quantité non saisie → Affichage "✓ Justifié" SANS durée`);
-        return `
-          <div class="downtime-display" style="background: #dcfce7 !important; border: 2px solid #22c55e !important; color: #166534; padding: 8px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-            <div style="display: flex; align-items: center; gap: 4px;">
-              <i class="fas fa-check-circle" style="color: #22c55e;"></i>
-              <span style="color: #166534; font-size: 10px; font-weight: 600;">✓ Justifié</span>
-            </div>
-          </div>
-        `;
+      // 🔧 v4.0.126: TOUJOURS afficher la durée d'arrêt même si production non saisie
+      // Raison: L'utilisateur a justifié un arrêt RÉEL, il doit voir la durée
+      
+      // Calculer le downtime pour affichage
+      let downtimeNum = Number(downtime) || 0;
+      
+      // Si quantité non saisie MAIS justifié, utiliser durée max (60min) ou durée de justification
+      if (quantityProduced === null && downtimeNum === 0) {
+        // Récupérer la durée depuis les justifications si disponible
+        const justificationData = this.justifiedDowntimes.get(downtimeKey);
+        if (justificationData && justificationData.justifications && justificationData.justifications.length > 0) {
+          // Somme des durées de toutes les justifications
+          downtimeNum = justificationData.justifications.reduce((sum, j) => sum + (j.duration || 0), 0);
+          logger.info(`✅ [v4.0.126 getSmartDowntimeDisplay] ${hour} T${team}: Durée depuis justifications = ${downtimeNum}min`);
+        } else {
+          // Fallback: 60min (arrêt complet si non saisie)
+          downtimeNum = 60;
+          logger.warn(`⚠️ [v4.0.126 getSmartDowntimeDisplay] ${hour} T${team}: Pas de durée justification, fallback 60min`);
+        }
       }
       
-      logger.info(`✅ [getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ avec quantité saisie → Affichage avec durée`);
-      
-      // Calculer le downtime pour affichage (si quantité saisie)
-      const downtimeNum = Number(downtime) || 0;
       const roundedDowntime = Math.round(downtimeNum);
+      
+      logger.info(`✅ [v4.0.126 getSmartDowntimeDisplay] ${hour} T${team}: JUSTIFIÉ → Affichage ${roundedDowntime}min`);
       
       return `
         <div class="downtime-display" style="background: #dcfce7 !important; border: 2px solid #22c55e !important; color: #166534; padding: 8px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
