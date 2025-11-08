@@ -3070,17 +3070,19 @@ class ProductionDashboard {
         // ÉTAPE 5: Mettre à jour les performances
         this.updateHourlyPerformances();
         
-        // ÉTAPE 7: Restaurer cerveaux IA
+        // ÉTAPE 6: Restaurer cerveaux IA
         logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
         this.restoreAllAIBrainIcons();
         
-        // ÉTAPE 8: Scanner arrêts non justifiés
+        // ÉTAPE 7: Scanner arrêts non justifiés
         this.scanAndBlinkDowntimes();
         
-        // ÉTAPE 9: S'assurer que tous les outils dashboard sont à jour
-        this.updateAllDashboardTools();
+        // 🔥 v4.0.140: SUPPRIMÉ - updateAllDashboardTools() recalcule TRS (doublon)
+        // PROBLÈME: updateTRSGauges() appelé une deuxième fois → Double calcul
+        // SOLUTION: Tout est déjà fait par updateAllDisplaysSync() (ÉTAPE 4)
+        // this.updateAllDashboardTools(); // ❌ SUPPRIMÉ
         
-        // ÉTAPE 10: Forcer la mise à jour de la colonne "Objectif"
+        // ÉTAPE 8: Forcer la mise à jour de la colonne "Objectif"
         this.updateTableObjectivesColumn();
         
         // 🛡️ v4.0.63: Marquer fin du chargement initial (AUTO-FIX silencieux terminé)
@@ -15542,6 +15544,19 @@ if (window.queueManager) {
   });
   
   window.queueManager.on('save-success', (data) => {
+    // 🔥 v4.0.140: PROTECTION CHARGEMENT INITIAL - SKIP TOUT pendant isInitialDataLoad
+    // PROBLÈME: Au chargement, save-success émis AVANT fin restructuration v4.0.139
+    // SOLUTION: BLOQUER tous les calculs si isInitialDataLoad=true
+    if (window.APP_STATE && window.APP_STATE.isInitialDataLoad === true) {
+      console.log(`🔇 [v4.0.140] CHARGEMENT INITIAL - SKIP save-success pour ID=${data.id}`);
+      // Juste retirer l'indicateur sync-pending
+      const row = document.querySelector(`tr[data-id="${data.id}"]`);
+      if (row) {
+        row.classList.remove('sync-pending');
+      }
+      return; // ⚠️ STOP ICI - Restructuration v4.0.139 gère tout
+    }
+    
     // 🔥 v4.0.82: FIX BOUCLE INFINIE - SKIP recalculs si AUTO-FIX silencieux
     // PROBLÈME: AUTO-FIX déclenchait recalculs → Nouveaux AUTO-FIX → Boucle infinie
     // SOLUTION: Si isSilent=true, on ne fait QUE l'indicateur visuel, RIEN d'autre
@@ -15558,7 +15573,7 @@ if (window.queueManager) {
       return; // ⚠️ STOP ICI - Pas de recalculs !
     }
     
-    // 📢 SAVE NORMAL (pas AUTO-FIX) - Tous les calculs
+    // 📢 SAVE NORMAL (pas AUTO-FIX, pas chargement initial) - Tous les calculs
     logger.info(`🎯 [v2.6.36.6 Event] Save success reçu pour ID=${data.id}, déclenchement calculs UI...`);
     
     // Retirer l'indicateur "sync-pending" de la ligne sauvegardée
