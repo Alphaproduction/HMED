@@ -3019,59 +3019,54 @@ class ProductionDashboard {
         // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes sans ID (CAUSE RACINE)
         await this.ensureAllRowIds();
         
-        // 🔥 v4.0.137: SUPPRESSION setTimeout - CHARGER JUSTIFICATIONS AVANT CALCULS
-        // ❌ PROBLÈME v4.0.136: setTimeout(500ms) créait DEUX calculs TRS:
-        //    1. Calcul prématuré (sans justifications) → 42.8% ❌
-        //    2. Calcul correct (avec justifications) → 57.4% ✅
-        // ✅ SOLUTION v4.0.137: Ordre séquentiel AVANT tout calcul
-        console.log(`🔧 [v4.0.137] Chargement justifications AVANT calculs (pas de setTimeout)`);
-        
-        // ÉTAPE 1: Charger justifications depuis DB (AVANT tout calcul)
+        // 🔥 v4.0.138: ORDRE STRICT OBLIGATOIRE
+        // ÉTAPE 1: Charger justifications AVANT tout calcul
+        console.log(`🔧 [v4.0.138] ÉTAPE 1: Chargement justifications depuis DB...`);
         await this.loadJustificationsFromDatabase();
         
         // ÉTAPE 2: Charger état cellules d'arrêt
+        console.log(`🔧 [v4.0.138] ÉTAPE 2: Chargement états cellules...`);
         await this.loadDowntimeColumnStates();
         
-        // ÉTAPE 3: Maintenant que TOUTES les données sont chargées, calculer UNE SEULE FOIS
-        console.log(`🔄 [v4.0.137] Appel updateAllDisplays() APRÈS justifications...`);
-        if (typeof this.updateAllDisplays === 'function') {
-          this.updateAllDisplays();
-          console.log('✅ [v4.0.137] updateAllDisplays() terminé (UN SEUL calcul TRS)');
-          logger.info('✅ KPIs mis à jour après chargement complet');
-        } else {
-          console.error('❌ [loadProductionData] updateAllDisplays() non disponible !');
-        }
-        
-        // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
-        // this.updateKPIs(result.data);
+        // ÉTAPE 3: Initialiser graphique (NE calcule PAS TRS, juste initialise)
+        console.log(`🔧 [v4.0.138] ÉTAPE 3: Initialisation graphique...`);
         this.updateChart(result.data);
         
-        // ÉTAPE 4: Mettre à jour les performances
-        this.updateHourlyPerformances();
-        
-        // ÉTAPE 5: Calculer alertes (APRÈS TRS calculé avec justifications)
-        console.log(`🔧 [v4.0.137] Calcul alertes APRÈS TRS complet`);
-        await this.updatePriorityAlerts(null); // ✅ Lecture DOM + calculateDowntime()
-        
-        // ÉTAPE 6: Restaurer cerveaux IA
-        logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
-        this.restoreAllAIBrainIcons();
-        
-        // ÉTAPE 7: Scanner arrêts non justifiés
-        this.scanAndBlinkDowntimes();
-        
-        // ÉTAPE 8: S'assurer que tous les outils dashboard sont à jour
-        this.updateAllDashboardTools();
-        
-        // ÉTAPE 9: Forcer la mise à jour de la colonne "Objectif"
-        this.updateTableObjectivesColumn();
-        
-        // Rendre le tableau visible après TOUT calcul terminé
+        // Rendre le tableau visible MAINTENANT (avant calculs)
         const tableWrapper = document.querySelector('.modern-table-wrapper');
         if (tableWrapper) {
           tableWrapper.style.display = 'block';
           logger.debug('📊 Tableau rendu visible');
         }
+        
+        // ÉTAPE 4: ATTENDRE que DOM soit prêt, puis calculer UNE SEULE FOIS
+        console.log(`🔧 [v4.0.138] ÉTAPE 4: Calcul TRS avec justifications (UN SEUL APPEL)...`);
+        if (typeof this.updateAllDisplays === 'function') {
+          this.updateAllDisplays();
+          console.log('✅ [v4.0.138] updateAllDisplays() terminé');
+        } else {
+          console.error('❌ [loadProductionData] updateAllDisplays() non disponible !');
+        }
+        
+        // ÉTAPE 5: Mettre à jour les performances
+        this.updateHourlyPerformances();
+        
+        // ÉTAPE 6: Calculer alertes (APRÈS TRS)
+        console.log(`🔧 [v4.0.138] ÉTAPE 5: Calcul alertes APRÈS TRS...`);
+        await this.updatePriorityAlerts(null);
+        
+        // ÉTAPE 7: Restaurer cerveaux IA
+        logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
+        this.restoreAllAIBrainIcons();
+        
+        // ÉTAPE 8: Scanner arrêts non justifiés
+        this.scanAndBlinkDowntimes();
+        
+        // ÉTAPE 9: S'assurer que tous les outils dashboard sont à jour
+        this.updateAllDashboardTools();
+        
+        // ÉTAPE 10: Forcer la mise à jour de la colonne "Objectif"
+        this.updateTableObjectivesColumn();
         
         // 🛡️ v4.0.63: Marquer fin du chargement initial (AUTO-FIX silencieux terminé)
         setTimeout(() => {
