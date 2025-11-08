@@ -411,9 +411,6 @@ import { apiClient, ApiError } from './utils/api-client.js';
         logger.error('❌ Erreur rafraîchissement:', error);
         updateSyncIndicator('error');
       }
-      } catch (error) {
-        logger.error('❌ Erreur rafraîchissement:', error);
-      }
     }, REFRESH_INTERVAL); // ⚡ Rafraîchir toutes les 3 secondes pour temps réel
   }
 

@@ -208,6 +208,7 @@ Les phases suivantes seront analysées après correction de l'erreur #1:
 2. **ERREUR #2**: Route POST `/api/downtime-justifications` - INSERT sans type/impactTRS/impactTRG → **CORRIGÉE**
 3. **ERREUR #3**: `app.js` fonction `saveJustificationToDatabase()` - Ne transmet pas les 3 colonnes → **CORRIGÉE**
 4. **ERREUR #4**: `app.js` fonction `loadJustificationsFromDatabase()` - N'extrait pas les 3 colonnes → **CORRIGÉE**
+5. **ERREUR #5**: `kv-sync.js` ligne 414 - Bloc `catch` dupliqué (SyntaxError) → **CORRIGÉE**
 
 ### 🔗 CHAÎNE DE DÉFAILLANCE
 
