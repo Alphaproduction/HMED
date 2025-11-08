@@ -1708,15 +1708,27 @@ class ProductionDashboard {
         const produced = window.safeParseValue ? window.safeParseValue(producedInput.value) : producedInput.value;
         const compliant = window.safeParseValue ? window.safeParseValue(compliantInput.value) : compliantInput.value;
         
-        // Convertir en nombre pour les totaux, mais garder STRING pour calculateDowntime
+        // Convertir en nombre pour les totaux
         const toNum = window.toNumber || ((v) => Number(v) || 0);
         totalProduced += toNum(produced);
         totalCompliant += toNum(compliant);
-        // 🔧 v4.0.68: Passer quantityCompliant pour synchronisation avec backend
-        // ✅ Passer valeurs STRING (peuvent être "00") à calculateDowntime
-        totalDowntime += this.calculateDowntime(produced, hour, compliant);
         
-        logger.debug(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}`);
+        // 🔥 v4.0.152: LIRE les arrêts RÉELS depuis la colonne (cells[5]) au lieu de les calculer
+        const cells = row.children;
+        const downtimeCell = cells[5]; // nth-child(6) = cells[5]
+        let downtime = 0;
+        
+        if (downtimeCell) {
+          const downtimeInput = downtimeCell.querySelector('input');
+          const downtimeSpan = downtimeCell.querySelector('.display-value');
+          const downtimeRawValue = downtimeInput ? downtimeInput.value : (downtimeSpan ? downtimeSpan.textContent : downtimeCell.textContent);
+          const downtimeStr = String(downtimeRawValue).trim().replace(',', '.').replace('m', '');
+          downtime = parseFloat(downtimeStr) || 0;
+        }
+        
+        totalDowntime += downtime;
+        
+        logger.debug(`  📌 ${hour}: Produite=${produced}, Conforme=${compliant}, Arrêts=${downtime.toFixed(1)}min`);
       }
     });
     
