@@ -1128,8 +1128,8 @@ app.get('/', (c) => {
               <div class="p-4 border-b bg-gradient-to-r from-purple-600 to-indigo-600 text-white flex items-center justify-between sticky top-0 z-10">
                 <div>
                   <h3 class="text-lg font-semibold">
-                    <i class="fas fa-list-alt mr-2"></i>
-                    Sélectionnez la cause de l'arrêt
+                    <i class="fas fa-industry mr-2"></i>
+                    Sélectionnez la catégorie d'équipement
                   </h3>
                   <p class="text-sm opacity-90 mt-1">🔴 Arrêts Non Planifiés (Impact TRS ✓) | 🟢 Arrêts Planifiés (Impact TRS ✗)</p>
                 </div>
@@ -1814,6 +1814,7 @@ app.get('/', (c) => {
         {/* 🎯 v4.0.117: Configuration catégories arrêts PLANIFIÉS vs NON PLANIFIÉS */}
         {/* DOIT être chargé AVANT app.js pour calculs TRS/TRG */}
         <script src={`/static/config/downtime-categories.js?${cacheBuster}`}></script>
+        <script src={`/static/config/equipment-categories-classified.js?${cacheBuster}`}></script>
         
         {/* MODULAR ENTRY POINT - Architecture ES6 */}
         <script type="module" src={`/static/main.js?${cacheBuster}`}></script>

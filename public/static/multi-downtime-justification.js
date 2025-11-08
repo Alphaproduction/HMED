@@ -356,12 +356,14 @@
     },
     
     /**
-     * 🎯 v4.0.117 Phase 3: Afficher le modal d'ajout de cause avec 2 SECTIONS COLORÉES
-     * ❌ ARRÊTS NON PLANIFIÉS (rouge) - Impact TRS ✓
-     * ✅ ARRÊTS PLANIFIÉS (vert) - Impact TRS ✗
+     * 🎯 v4.0.117 Phase 3 RECTIFIÉE: Modal avec CATÉGORIES organisées en 2 sections
+     * ❌ CATÉGORIES NON PLANIFIÉES (rouge) - Impact TRS ✓
+     * ✅ CATÉGORIES PLANIFIÉES (vert) - Impact TRS ✗
+     * 
+     * FLUX: Catégorie → Causes spécifiques → Durée (ANCIEN SYSTÈME RESTAURÉ)
      */
     showAddCauseModal() {
-      logger.debug('🔧 [v4.0.117] Affichage modal ajout cause avec sections PLANIFIÉS vs NON PLANIFIÉS');
+      logger.debug('🔧 [v4.0.117 RECTIFIÉ] Affichage modal CATÉGORIES organisées PLANIFIÉES vs NON PLANIFIÉES');
       
       const modal = document.getElementById('addCauseModal');
       const categoriesContainer = document.getElementById('equipmentCategoriesGrid');
@@ -373,14 +375,14 @@
       
       logger.info('✅ equipmentCategoriesGrid trouvé');
       
-      // 🛡️ VÉRIFICATION CRITIQUE: window.DOWNTIME_CATEGORIES doit être chargé
-      if (!window.DOWNTIME_CATEGORIES) {
-        logger.error('❌ window.DOWNTIME_CATEGORIES non chargé');
+      // 🛡️ VÉRIFICATION CRITIQUE: window.EQUIPMENT_CATEGORIES_CLASSIFIED doit être chargé
+      if (!window.EQUIPMENT_CATEGORIES_CLASSIFIED) {
+        logger.error('❌ window.EQUIPMENT_CATEGORIES_CLASSIFIED non chargé');
         categoriesContainer.innerHTML = `
           <div class="col-span-full p-6 text-center text-red-600">
             <i class="fas fa-exclamation-triangle text-3xl mb-3"></i>
             <p class="font-bold text-lg mb-2">Impossible de charger les catégories</p>
-            <p class="text-sm">Le fichier downtime-categories.js n'est pas encore chargé.</p>
+            <p class="text-sm">Le fichier equipment-categories-classified.js n'est pas encore chargé.</p>
             <p class="text-sm mt-2">Veuillez rafraîchir la page et réessayer.</p>
           </div>
         `;
@@ -388,8 +390,8 @@
         return;
       }
       
-      const categories = window.DOWNTIME_CATEGORIES;
-      logger.debug('📊 [v4.0.117] DOWNTIME_CATEGORIES chargé:', categories);
+      const classified = window.EQUIPMENT_CATEGORIES_CLASSIFIED;
+      logger.debug('📊 [v4.0.117 RECTIFIÉ] EQUIPMENT_CATEGORIES_CLASSIFIED chargé:', classified);
       
       // Vider le container
       categoriesContainer.innerHTML = '';
@@ -397,39 +399,39 @@
       // Référence stable à this
       const self = this;
       
-      // 🎨 CRÉER LE HTML AVEC 2 SECTIONS COLORÉES
+      // 🎨 CRÉER LE HTML AVEC 2 SECTIONS COLORÉES (CATÉGORIES)
       const sectionsHTML = `
         <div class="col-span-full space-y-6">
           
-          <!-- ❌ SECTION ARRÊTS NON PLANIFIÉS (ROUGE) -->
+          <!-- ❌ SECTION CATÉGORIES NON PLANIFIÉES (ROUGE) -->
           <div class="section-unplanned border-l-4 border-red-600 bg-red-50 rounded-lg p-4">
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-xl font-bold text-red-700 flex items-center gap-2">
-                ${categories.unplanned.icon}
-                ${categories.unplanned.label}
+                ${classified.unplanned.icon}
+                ${classified.unplanned.label}
               </h3>
               <span class="badge bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-semibold">
                 Impact TRS ✓
               </span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" id="unplanned-causes">
-              <!-- Les causes non planifiées seront ajoutées ici -->
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3" id="unplanned-categories">
+              <!-- Les catégories non planifiées seront ajoutées ici -->
             </div>
           </div>
           
-          <!-- ✅ SECTION ARRÊTS PLANIFIÉS (VERT) -->
+          <!-- ✅ SECTION CATÉGORIES PLANIFIÉES (VERT) -->
           <div class="section-planned border-l-4 border-green-600 bg-green-50 rounded-lg p-4">
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-xl font-bold text-green-700 flex items-center gap-2">
-                ${categories.planned.icon}
-                ${categories.planned.label}
+                ${classified.planned.icon}
+                ${classified.planned.label}
               </h3>
               <span class="badge bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-semibold">
                 Impact TRS ✗
               </span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" id="planned-causes">
-              <!-- Les causes planifiées seront ajoutées ici -->
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3" id="planned-categories">
+              <!-- Les catégories planifiées seront ajoutées ici -->
             </div>
           </div>
           
@@ -438,42 +440,48 @@
       
       categoriesContainer.innerHTML = sectionsHTML;
       
-      // 🔴 REMPLIR LES CAUSES NON PLANIFIÉES
-      const unplannedContainer = document.getElementById('unplanned-causes');
-      categories.unplanned.reasons.forEach((reason) => {
+      // 🔴 REMPLIR LES CATÉGORIES NON PLANIFIÉES
+      const unplannedContainer = document.getElementById('unplanned-categories');
+      classified.unplanned.categories.forEach((category) => {
         const btn = document.createElement('button');
-        btn.className = 'cause-btn bg-white hover:bg-red-100 p-3 rounded-lg border-2 border-red-300 hover:border-red-500 transition-all flex items-center gap-2 text-left shadow-sm hover:shadow-md';
+        btn.className = 'category-btn bg-white hover:bg-red-100 p-4 rounded-lg border-2 border-red-300 hover:border-red-500 transition-all flex flex-col items-center gap-2 shadow-sm hover:shadow-md';
         btn.innerHTML = `
-          <span class="text-2xl">${reason.icon}</span>
-          <span class="font-medium text-gray-800 text-sm">${reason.label}</span>
+          <i class="${category.icon} text-2xl text-red-600"></i>
+          <span class="font-medium text-gray-800 text-sm text-center">${category.name}</span>
         `;
         btn.onclick = () => {
-          logger.debug('🔴 [v4.0.117] Clic sur cause NON PLANIFIÉE:', reason.label);
-          self.showDurationInput('Arrêt Non Planifié', reason.label);
+          logger.debug('🔴 [v4.0.117 RECTIFIÉ] Clic sur catégorie NON PLANIFIÉE:', category.name);
+          // Récupérer les causes depuis window.dashboard.getDowntimeCauses()
+          const causes = window.dashboard.getDowntimeCauses();
+          const categoryData = causes[category.key];
+          self.selectCategory(category.key, categoryData, 'unplanned');
         };
         unplannedContainer.appendChild(btn);
       });
       
-      logger.info(`✅ [v4.0.117] ${categories.unplanned.reasons.length} causes NON PLANIFIÉES ajoutées`);
+      logger.info(`✅ [v4.0.117 RECTIFIÉ] ${classified.unplanned.categories.length} catégories NON PLANIFIÉES ajoutées`);
       
-      // 🟢 REMPLIR LES CAUSES PLANIFIÉES
-      const plannedContainer = document.getElementById('planned-causes');
-      categories.planned.reasons.forEach((reason) => {
+      // 🟢 REMPLIR LES CATÉGORIES PLANIFIÉES
+      const plannedContainer = document.getElementById('planned-categories');
+      classified.planned.categories.forEach((category) => {
         const btn = document.createElement('button');
-        btn.className = 'cause-btn bg-white hover:bg-green-100 p-3 rounded-lg border-2 border-green-300 hover:border-green-500 transition-all flex items-center gap-2 text-left shadow-sm hover:shadow-md';
+        btn.className = 'category-btn bg-white hover:bg-green-100 p-4 rounded-lg border-2 border-green-300 hover:border-green-500 transition-all flex flex-col items-center gap-2 shadow-sm hover:shadow-md';
         btn.innerHTML = `
-          <span class="text-2xl">${reason.icon}</span>
-          <span class="font-medium text-gray-800 text-sm">${reason.label}</span>
+          <i class="${category.icon} text-2xl text-green-600"></i>
+          <span class="font-medium text-gray-800 text-sm text-center">${category.name}</span>
         `;
         btn.onclick = () => {
-          logger.debug('🟢 [v4.0.117] Clic sur cause PLANIFIÉE:', reason.label);
-          self.showDurationInput('Arrêt Planifié', reason.label);
+          logger.debug('🟢 [v4.0.117 RECTIFIÉ] Clic sur catégorie PLANIFIÉE:', category.name);
+          // Récupérer les causes depuis window.dashboard.getDowntimeCauses()
+          const causes = window.dashboard.getDowntimeCauses();
+          const categoryData = causes[category.key];
+          self.selectCategory(category.key, categoryData, 'planned');
         };
         plannedContainer.appendChild(btn);
       });
       
-      logger.info(`✅ [v4.0.117] ${categories.planned.reasons.length} causes PLANIFIÉES ajoutées`);
-      logger.info(`✅ [v4.0.117] Modal prêt avec ${categories.unplanned.reasons.length + categories.planned.reasons.length} causes au total`);
+      logger.info(`✅ [v4.0.117 RECTIFIÉ] ${classified.planned.categories.length} catégories PLANIFIÉES ajoutées`);
+      logger.info(`✅ [v4.0.117 RECTIFIÉ] Modal prêt avec ${classified.unplanned.categories.length + classified.planned.categories.length} catégories au total`);
       
       // Afficher le modal
       this.showModal('addCauseModal');
@@ -482,7 +490,16 @@
     /**
      * Sélectionner une catégorie d'équipement
      */
-    selectCategory(categoryKey, category) {
+    selectCategory(categoryKey, category, categoryType) {
+      // 🎯 v4.0.117 RECTIFIÉ: Stocker le type de catégorie
+      this.currentCategoryType = categoryType; // 'planned' ou 'unplanned'
+      
+      logger.debug('🎯 [v4.0.117 RECTIFIÉ] Catégorie sélectionnée:', {
+        key: categoryKey,
+        name: category?.name,
+        type: categoryType
+      });
+      
       // Fermer le modal des catégories
       const addModal = document.getElementById('addCauseModal');
       if (addModal) {
@@ -969,32 +986,24 @@
       const downtimeKey = `${hour}_${team}`;
       
       // 🛡️ v4.0.89: Créer structure de données avec valeurs VALIDÉES
-      // 🎯 v4.0.117: Déterminer le type d'arrêt (planned/unplanned) depuis la première justification
-      let categoryType = null;
+      // 🎯 v4.0.117 RECTIFIÉ: Utiliser le type de catégorie sélectionnée par l'utilisateur
+      let categoryType = this.currentCategoryType || 'legacy'; // 'planned', 'unplanned', ou 'legacy'
       let impactTRS = false;
       let impactTRG = true;
       
-      if (this.justifications.length > 0 && window.DOWNTIME_CATEGORIES) {
-        const firstJustif = this.justifications[0];
-        const causeId = firstJustif.cause; // ex: "panne_machine" ou "changement_lot"
-        
-        // Chercher dans quelle catégorie se trouve cette raison
-        if (window.DOWNTIME_CATEGORIES.unplanned.reasons.some(r => r.id === causeId || r.label === causeId)) {
-          categoryType = 'unplanned';
-          impactTRS = true;
-          impactTRG = true;
-          logger.debug(`🎯 [v4.0.117] Arrêt NON PLANIFIÉ détecté: ${causeId}`);
-        } else if (window.DOWNTIME_CATEGORIES.planned.reasons.some(r => r.id === causeId || r.label === causeId)) {
-          categoryType = 'planned';
-          impactTRS = false;
-          impactTRG = true;
-          logger.debug(`🎯 [v4.0.117] Arrêt PLANIFIÉ détecté: ${causeId}`);
-        } else {
-          logger.warn(`⚠️ [v4.0.117] Cause inconnue: ${causeId}, utilisation type legacy`);
-          categoryType = 'legacy';
-          impactTRS = true;
-          impactTRG = true;
-        }
+      if (categoryType === 'unplanned') {
+        impactTRS = true;
+        impactTRG = true;
+        logger.debug(`🎯 [v4.0.117 RECTIFIÉ] Arrêt NON PLANIFIÉ (catégorie rouge sélectionnée)`);
+      } else if (categoryType === 'planned') {
+        impactTRS = false;
+        impactTRG = true;
+        logger.debug(`🎯 [v4.0.117 RECTIFIÉ] Arrêt PLANIFIÉ (catégorie verte sélectionnée)`);
+      } else {
+        logger.warn(`⚠️ [v4.0.117 RECTIFIÉ] Type inconnu, utilisation type legacy`);
+        categoryType = 'legacy';
+        impactTRS = true;
+        impactTRG = true;
       }
       
       const downtimeData = {
