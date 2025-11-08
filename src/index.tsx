@@ -3541,11 +3541,16 @@ app.get('/api/top-downtimes/:date', async (c) => {
   })
 })
 
-// 🔄 v4.0.92: Réinitialiser les données de production pour une date (Session D1)
+// 🔄 v4.0.119: Route RESET déplacée vers src/routes/production.ts
+// Cette route est maintenant gérée par le module production routes
+// Voir: src/routes/production.ts - POST /api/production/reset/:date
+// 
+// La route ci-dessous est commentée pour éviter les conflits de routage
+// L'implémentation dans production.ts utilise directement c.env.DB pour compatibilité locale
+/*
 app.post('/api/production/reset/:date', async (c) => {
   try {
-    // 1. ✅ Utiliser la session D1 (Robuste)
-    const session = c.get('session');
+    const session = c.get('session') || c.env.DB;
     if (!session) {
       throw new Error('D1 session non disponible');
     }
@@ -3553,9 +3558,6 @@ app.post('/api/production/reset/:date', async (c) => {
     const date = c.req.param('date');
     console.log(`[API Reset v4.0.92] Début de la réinitialisation pour la date: ${date}`);
 
-    // 2. 🧹 Logique de réinitialisation (Intelligente)
-    // Mettre à NULL (non saisi) plutôt qu'à '0' (saisie explicite)
-    // L'AUTO-FIX du frontend gérera la conversion en '0' si nécessaire
     const result = await session.prepare(`
       UPDATE production_data 
       SET 
@@ -3571,7 +3573,6 @@ app.post('/api/production/reset/:date', async (c) => {
       WHERE production_date = ?
     `).bind(date).run();
 
-    // 3. 🗑️ Supprimer également les justifications associées à cette date
     const justifResult = await session.prepare(`
       DELETE FROM downtime_justifications WHERE production_date = ?
     `).bind(date).run();
@@ -3586,7 +3587,6 @@ app.post('/api/production/reset/:date', async (c) => {
     });
 
   } catch (error) {
-    // 4. 🚨 Gestion des erreurs (Robuste)
     console.error('❌ [API Reset v4.0.92] Erreur lors de la réinitialisation:', error);
     return c.json({
       success: false,
@@ -3594,6 +3594,7 @@ app.post('/api/production/reset/:date', async (c) => {
     }, 500);
   }
 })
+*/
 
 // 💾 v4.0.92: Sauvegarder quantité reprise (Session D1)
 app.post('/api/production/save-rework', async (c) => {

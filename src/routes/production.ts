@@ -381,24 +381,58 @@ productionRoutes.post('/emergency-save', zValidator('json', emergencySaveSchema)
 })
 
 // Route: POST /api/production/reset/:date
+// 🔄 v4.0.119: Réinitialiser les données de production pour une date
 productionRoutes.post('/reset/:date', async (c) => {
   try {
-    const session = c.get('session')
-    if (!session) {
-      throw new Error('D1 session non disponible')
+    // 🔧 v4.0.119: Utiliser DB avec fallback pour mode local
+    const { DB } = c.env
+    if (!DB) {
+      console.error('❌ D1 Database binding not available')
+      return c.json({
+        success: false,
+        error: 'Database Unavailable',
+        message: 'Le service de base de données D1 n\'est pas configuré.'
+      }, 503)
     }
 
     const date = c.req.param('date')
-    console.log(`🗑️ [API POST /api/production/reset/${date}] Suppression données...`)
+    console.log(`🔄 [API POST /api/production/reset/${date}] Réinitialisation...`)
     
-    const result = await session.prepare(`
-      DELETE FROM production_data WHERE production_date = ?
+    // 1. UPDATE au lieu de DELETE pour conserver les lignes
+    // Mettre à NULL (non saisi) plutôt qu'à '0' (saisie explicite)
+    const result = await DB.prepare(`
+      UPDATE production_data 
+      SET 
+        quantity_produced = NULL,
+        quantity_compliant = NULL,
+        downtime_minutes = 0,
+        operator_comment = '',
+        fabrication_order = '',
+        batch_number = '',
+        rework_quantity = 0,
+        downtime_justified = 0,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE production_date = ?
     `).bind(date).run()
     
-    console.log(`✅ [API POST /api/production/reset/${date}] ${result.meta?.changes || 0} lignes supprimées`)
-    return c.json({ success: true, deleted: result.meta?.changes || 0 })
+    // 2. Supprimer les justifications associées
+    const justifResult = await DB.prepare(`
+      DELETE FROM downtime_justifications WHERE production_date = ?
+    `).bind(date).run()
+    
+    console.log(`✅ [API POST /api/production/reset/${date}] ${result.meta?.changes || 0} lignes réinitialisées, ${justifResult.meta?.changes || 0} justifications supprimées`)
+    
+    return c.json({ 
+      success: true, 
+      rowsAffected: result.meta?.changes || 0,
+      justificationsCleared: justifResult.meta?.changes || 0,
+      message: `${result.meta?.changes || 0} enregistrements réinitialisés pour le ${date}`
+    })
   } catch (error) {
-    console.error('Reset error:', error)
-    return c.json({ success: false, error: String(error) }, 500)
+    console.error('❌ Reset error:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500)
   }
 })

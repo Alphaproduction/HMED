@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.117-blue)
+![Version](https://img.shields.io/badge/version-4.0.119-blue)
+![RESET_Fix](https://img.shields.io/badge/v4.0.119-🔧_RESET_Button_Fixed-success)
 ![TRS_TRG_Fix](https://img.shields.io/badge/v4.0.117-🎯_TRS/TRG_Planned_vs_Unplanned-critical)
 ![JustificationFix](https://img.shields.io/badge/v4.0.116-🛡️_Justification_Fix-success)
 ![TRS_Coherence](https://img.shields.io/badge/TRS_coherence-100%25-brightgreen)
@@ -59,6 +60,108 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ **Protocoles BPF/GMP** intégrés
 - ✅ **Traçabilité complète** production
 - ✅ **💡 Amélioration Continue (AIC)** - Nouveau système v1.0.0
+
+---
+
+## 🔧 v4.0.119 - Fix Bouton RESET 500 Error (2025-11-08)
+
+**CRITIQUE : Bouton RESET retournait erreur 500 "D1 session non disponible" - RÉSOLU !**
+
+### Problème résolu
+- **Erreur** : POST `/api/production/reset/2025-11-08` retournait `500 Internal Server Error`
+- **Message** : "D1 session non disponible"
+- **Impact** : Impossible de réinitialiser les données de production pour une date donnée
+- **Cause racine** : 
+  - Route RESET dupliquée dans `index.tsx` utilisait `c.get('session') || c.env.DB` 
+  - Mais `c.get('session')` retournait `undefined` en local car middleware D1 Session ne s'appliquait pas
+  - `c.env.DB` aussi `undefined` dans `index.tsx` (contexte différent des routes modulaires)
+  - Route dans `production.ts` utilisait seulement `c.get('session')` sans fallback
+
+### Solution v4.0.119 implémentée
+- ✅ **Utilisation directe de `c.env.DB`** dans route `/api/production/reset/:date` (src/routes/production.ts)
+- ✅ **Vérification explicite DB disponible** : Retourne 503 si `c.env.DB` undefined
+- ✅ **UPDATE au lieu de DELETE** : Préserve les lignes mais réinitialise les valeurs à NULL/0
+- ✅ **Suppression justifications** : DELETE des justifications associées à la date
+- ✅ **Route dupliquée commentée** : Route dans `index.tsx` commentée pour éviter conflits
+- ✅ **Logging détaillé** : Affiche nombre de lignes réinitialisées et justifications supprimées
+
+### Code modifié (src/routes/production.ts lignes 383-436)
+```typescript
+// Route: POST /api/production/reset/:date
+// 🔄 v4.0.119: Réinitialiser les données de production pour une date
+productionRoutes.post('/reset/:date', async (c) => {
+  try {
+    // 🔧 v4.0.119: Utiliser DB avec fallback pour mode local
+    const { DB } = c.env
+    if (!DB) {
+      console.error('❌ D1 Database binding not available')
+      return c.json({
+        success: false,
+        error: 'Database Unavailable',
+        message: 'Le service de base de données D1 n\'est pas configuré.'
+      }, 503)
+    }
+
+    const date = c.req.param('date')
+    console.log(`🔄 [API POST /api/production/reset/${date}] Réinitialisation...`)
+    
+    // 1. UPDATE au lieu de DELETE pour conserver les lignes
+    const result = await DB.prepare(`
+      UPDATE production_data 
+      SET 
+        quantity_produced = NULL,
+        quantity_compliant = NULL,
+        downtime_minutes = 0,
+        operator_comment = '',
+        fabrication_order = '',
+        batch_number = '',
+        rework_quantity = 0,
+        downtime_justified = 0,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE production_date = ?
+    `).bind(date).run()
+    
+    // 2. Supprimer les justifications associées
+    const justifResult = await DB.prepare(`
+      DELETE FROM downtime_justifications WHERE production_date = ?
+    `).bind(date).run()
+    
+    console.log(`✅ [API POST /api/production/reset/${date}] ${result.meta?.changes || 0} lignes réinitialisées, ${justifResult.meta?.changes || 0} justifications supprimées`)
+    
+    return c.json({ 
+      success: true, 
+      rowsAffected: result.meta?.changes || 0,
+      justificationsCleared: justifResult.meta?.changes || 0,
+      message: `${result.meta?.changes || 0} enregistrements réinitialisés pour le ${date}`
+    })
+  } catch (error) {
+    console.error('❌ Reset error:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500)
+  }
+})
+```
+
+### Test validé v4.0.119
+```bash
+$ curl -X POST http://localhost:3000/api/production/reset/2025-11-08 -H "Content-Type: application/json"
+{
+  "success": true,
+  "rowsAffected": 16,
+  "justificationsCleared": 10,
+  "message": "16 enregistrements réinitialisés pour le 2025-11-08"
+}
+```
+
+### Résultats
+- ✅ **16 lignes production réinitialisées** (quantity_produced=NULL, downtime_minutes=0, etc.)
+- ✅ **10 justifications supprimées** de la table downtime_justifications
+- ✅ **Aucune erreur 500** - Endpoint opérationnel
+- ✅ **Logs PM2 propres** - Pas d'erreur "D1 session non disponible"
+
+**📋 Documentation** : Voir logs PM2 (lignes success) et tests curl ci-dessus
 
 ---
 
