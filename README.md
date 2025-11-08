@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.132-blue)
+![Version](https://img.shields.io/badge/version-4.0.133-blue)
+![DynamicDowntime](https://img.shields.io/badge/v4.0.133-🔥_Dynamic_Downtime-success)
 ![ValidationFix](https://img.shields.io/badge/v4.0.132-🔧_Validation_Disabled-success)
 ![AlertLogic](https://img.shields.io/badge/v4.0.131-🔧_Alert_Logic_Fixed-success)
 ![Reversion](https://img.shields.io/badge/v4.0.130-🚨_v4.0.129_Reverted-critical)
@@ -54,6 +55,57 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🔥 v4.0.133 - FIX DÉFINITIF : Calcul Dynamique downtime_minutes (2025-11-08)
+
+**SOLUTION DÉFINITIVE : Backend calcule downtime_minutes en temps réel, élimine les "données passées"**
+
+### Problème Critique Résolu
+```
+AVANT v4.0.133:
+  Module TRS (lit DOM HTML)    : 35.0 min d'arrêt ✅
+  Module Alertes (lit API)     : 60 min d'arrêt   ❌  ← INCOHÉRENCE !
+
+APRÈS v4.0.133:
+  Module TRS (lit DOM HTML)    : 35.0 min d'arrêt ✅
+  Module Alertes (lit API)     : 35.0 min d'arrêt ✅  ← COHÉRENT !
+```
+
+### Cause Racine Identifiée
+- **downtime_minutes** dans DB : Valeur **statique** calculée une seule fois à la saisie
+- **Jamais recalculée** après modification de production ou justifications
+- Résultat : API retournait **données périmées** (60min) alors que production avait changé
+
+### Solution Implémentée
+**Backend SQL** : Calcul dynamique à chaque GET `/api/production/:date`
+```sql
+-- ✅ v4.0.133 : Calcul en temps réel
+CASE
+  WHEN quantity_produced = '00' THEN 60.0
+  WHEN quantity_produced IS NULL THEN 0
+  ELSE ROUND((1.0 - qty/objectif) × 60.0, 2)
+END AS downtime_minutes
+```
+
+### Résultats Validés
+- ✅ **Backend API** : downtime_minutes calculé dynamiquement (vérifié via curl)
+- ✅ **Test 06h-07h T1** : 1000/2400 pièces → 35 min (correct)
+- ✅ **Test 08h-09h T1** : 150/2400 pièces → 56.25 min (correct)
+- ⏳ **Tests frontend** : En attente validation utilisateur (voir TESTS_v4.0.133.md)
+
+### Architecture Avant/Après
+**AVANT** : `production_data.downtime_minutes` = stocké statiquement  
+**APRÈS** : `SELECT CASE ... (1 - qty/obj) × 60` = calculé dynamiquement
+
+### Avantages
+1. **Single Source of Truth** : Une seule formule SQL pour tous les modules
+2. **Cohérence garantie** : TRS, Alertes, Graphiques utilisent mêmes données
+3. **Maintenance simple** : Une modification backend = tous modules mis à jour
+4. **Performance** : Calcul SQL optimisé
+
+**Documentation** : Voir `v4.0.133_FIX_DOWNTIME_DYNAMIQUE.md` et `TESTS_v4.0.133.md`
 
 ---
 

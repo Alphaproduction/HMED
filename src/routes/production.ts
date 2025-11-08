@@ -109,6 +109,7 @@ productionRoutes.get('/:date', async (c) => {
     console.log(`📊 [API GET /api/production/${date}] Team filter: ${team}`)
     
     // 🔧 v4.0.127: CAST INTEGER pour retirer .0 des quantités (1503.0 → 1503)
+    // 🔥 v4.0.133: Calculer downtime_minutes DYNAMIQUEMENT basé sur quantity_produced et hourly_objective
     let query = `
       SELECT 
         id, 
@@ -129,7 +130,20 @@ productionRoutes.get('/:date', async (c) => {
             CAST(CAST(REPLACE(REPLACE(quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
           ELSE quantity_compliant
         END AS quantity_compliant,
-        downtime_minutes,
+        CASE
+          WHEN quantity_produced = '00' THEN 60.0
+          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN 0
+          WHEN hourly_objective IS NULL OR hourly_objective <= 0 THEN 0
+          ELSE ROUND((1.0 - (
+            CAST(
+              CASE 
+                WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
+                  REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '')
+                ELSE quantity_produced
+              END AS REAL
+            ) / CAST(hourly_objective AS REAL)
+          )) * 60.0, 2)
+        END AS downtime_minutes,
         operator_comment,
         fabrication_order,
         batch_number,
