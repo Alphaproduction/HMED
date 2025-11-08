@@ -79,6 +79,81 @@
 
 ---
 
+## ✅ v4.0.147 - FIX CRITIQUE : Total Arrêts Inclut TOUS les Arrêts (2025-11-08)
+
+**OBJECTIF : Afficher le TOTAL RÉEL de TOUS les arrêts (justifiés + non justifiés)**
+
+### 🚨 Bug Détecté dans v4.0.146 et Versions Antérieures
+
+**Le total des arrêts affichait SEULEMENT les arrêts NON justifiés !**
+
+```javascript
+// ❌ ANCIEN CODE (v4.0.114 - v4.0.146):
+// EXCLUAIT les arrêts justifiés du total
+if (!row.hasJustification && !row.downtimeJustified) {
+  acc.totalDowntime += row.downtime;
+} else {
+  console.log(`⏭️ Arrêt justifié EXCLU: ${row.downtime.toFixed(1)}min`);
+}
+
+// Résultat: Si TOUS les arrêts sont justifiés → Affiche 0 min ❌
+// Mais affichait quand même 58 min (bug de cohérence)
+```
+
+### ✅ Solution v4.0.147
+
+**Modification dans 2 fonctions critiques :**
+
+1. **`updateKPIsFromTableData()` (ligne 884-899)**
+2. **`updateMainDashboardCards()` (ligne 7359-7374)**
+
+```javascript
+// ✅ NOUVEAU CODE v4.0.147:
+// INCLUT TOUS les arrêts (justifiés + non justifiés)
+acc.totalDowntime += row.downtime; // Toujours additionner
+
+if (row.hasJustification || row.downtimeJustified) {
+  console.log(`✅ [v4.0.147] Arrêt justifié INCLUS: ${row.downtime.toFixed(1)}min`);
+}
+
+// Résultat: 
+// - 58 min d'arrêts dont 58 min justifiés → Affiche 58 min ✅
+// - 58 min d'arrêts dont 20 min justifiés → Affiche 58 min ✅
+// - TOTAL RÉEL de TOUS les arrêts, peu importe justification
+```
+
+### 📊 Comportement Avant/Après
+
+| Situation | v4.0.146 (Bugué) | v4.0.147 (Corrigé) |
+|-----------|------------------|---------------------|
+| 58 min arrêts, 0 justifiés | 58 min | 58 min ✅ |
+| 58 min arrêts, 58 justifiés | ~~0 min~~ ❌ (mais affichait 58) | 58 min ✅ |
+| 80 min arrêts, 20 justifiés | 60 min | 80 min ✅ |
+
+### 🎯 Impact
+
+- ✅ **Cartes Dashboard** : Affichent le total RÉEL
+- ✅ **KPIs Temps Réel** : Cohérents avec le tableau
+- ✅ **Transparence** : On voit TOUS les arrêts, justifiés ou non
+- ✅ **Traçabilité** : Le total correspond aux minutes réellement arrêtées
+
+### 🔧 Fichiers Modifiés
+
+- `public/static/app.js` (4 modifications)
+  - Ligne 884-899 : `updateKPIsFromTableData()`
+  - Ligne 908 : Log descriptif
+  - Ligne 7359-7374 : `updateMainDashboardCards()`
+  - Ligne 7407 : Log descriptif
+
+### 🏷️ Commit
+
+```bash
+git commit -m "v4.0.147 - FIX: Total arrêts inclut TOUS les arrêts (justifiés + non justifiés)"
+# Commit: e28117d
+```
+
+---
+
 ## ✅ v4.0.146 - FIX CRITIQUE : TRG ≠ TRS (Formules Différentes) (2025-11-08)
 
 **OBJECTIF : TRS et TRG doivent avoir des valeurs DIFFÉRENTES (formules différentes)**
