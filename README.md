@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.134-blue)
+![Version](https://img.shields.io/badge/version-4.0.135-blue)
+![RaceConditionFix](https://img.shields.io/badge/v4.0.135-🚀_One_Call_Only-success)
 ![CoherenceDowntime](https://img.shields.io/badge/v4.0.134-✅_TRS=Alerts_Coherence-success)
 ![DynamicDowntime](https://img.shields.io/badge/v4.0.133-🔥_Dynamic_Downtime-success)
 ![ValidationFix](https://img.shields.io/badge/v4.0.132-🔧_Validation_Disabled-success)
@@ -56,6 +57,77 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🚀 v4.0.135 - FIX RACE CONDITION : Un Seul Appel (2025-11-08)
+
+**SOLUTION RADICALE : Supprimer appel redondant, garder uniquement événement save-success**
+
+### Problème v4.0.134
+```
+Timeline:
+T=250ms: save-success → debouncedUpdatePriorityAlerts (données incomplètes) ❌
+T=750ms: loadProductionData → debouncedUpdatePriorityAlerts (données complètes) ✅
+
+Résultat: DEUX appels, race condition, chaos ordre d'exécution
+```
+
+### Diagnostic Utilisateur
+> "Le problème fondamental est un **chaos dans l'ordre d'exécution**."
+> 
+> "**Le système calcule les alertes deux fois** : une fois avec des données périmées, et une fois avec les bonnes données."
+
+**Logs Prouvant le Problème** :
+```
+(Appel n°1 - PÉRIMÉ):
+🚀 [updatePriorityAlerts] DÉMARRAGE avec données passées  ← Appel fantôme
+
+(Latence 500ms)
+
+(Appel n°2 - CORRECT):
+🔧 [v4.0.134] Calcul alertes depuis DOM
+🚀 [updatePriorityAlerts] DÉMARRAGE avec lecture DOM  ← Bon appel
+```
+
+### Solution v4.0.135
+**Supprimer l'appel dans loadProductionData()** :
+```javascript
+// AVANT v4.0.134: Deux appels
+setTimeout(() => {
+  this.debouncedUpdatePriorityAlerts(null); // ❌ Appel n°1 (redondant)
+}, 500);
+
+window.queueManager.on('save-success', () => {
+  dashboard.debouncedUpdatePriorityAlerts(null); // ❌ Appel n°2 (race condition)
+});
+
+// APRÈS v4.0.135: Un seul appel
+setTimeout(() => {
+  // ✅ SUPPRIMÉ - événement save-success s'en occupe
+}, 500);
+
+window.queueManager.on('save-success', () => {
+  dashboard.debouncedUpdatePriorityAlerts(null); // ✅ UN SEUL APPEL
+});
+```
+
+### Résultats Garantis
+- ✅ **Un seul appel** updatePriorityAlerts (pas deux)
+- ✅ **Pas de race condition** (timing unique et prévisible)
+- ✅ **Ordre d'exécution maîtrisé** (événement save-success uniquement)
+- ✅ **Logs propres** : "lecture DOM" uniquement (jamais "données passées")
+
+**Tests Console** :
+```
+✅ [v4.0.135] Alertes gérées par événement save-success uniquement
+
+🚀 [updatePriorityAlerts] DÉMARRAGE avec lecture DOM  ← UN SEUL LOG !
+```
+
+**Vérification Critique** : Ne DOIT voir qu'**UN SEUL** log "DÉMARRAGE" (pas deux)
+
+**Documentation** : Voir `v4.0.135_FIX_RACE_CONDITION.md`
 
 ---
 

@@ -3054,12 +3054,11 @@ class ProductionDashboard {
           // ÉTAPE 2: Charger état cellules d'arrêt
           await this.loadDowntimeColumnStates();
           
-          // ÉTAPE 3: Calculer alertes avec données DOM (calcul frais via calculateDowntime)
-          // 🔥 v4.0.134: FIX DÉFINITIF - Ne PLUS passer result.data (périmé après modifications utilisateur)
-          // updatePriorityAlerts() lit le DOM HTML et recalcule downtime avec calculateDowntime()
-          // Cela garantit cohérence avec calculateTRSMetrics (même source de données)
-          console.log(`🔧 [v4.0.134] Calcul alertes depuis DOM (calculateDowntime() - source fraîche)`);
-          this.debouncedUpdatePriorityAlerts(null); // 🛡️ v4.0.68: Version debouncée (250ms)
+          // 🔥 v4.0.135: SUPPRESSION APPEL REDONDANT
+          // ❌ PROBLÈME: Cet appel créait une race condition avec l'événement save-success (ligne 15571)
+          // ✅ SOLUTION: L'événement save-success s'occupe déjà de mettre à jour les alertes
+          // Résultat: Un seul appel updatePriorityAlerts au lieu de deux
+          console.log(`✅ [v4.0.135] Alertes gérées par événement save-success uniquement (pas d'appel redondant)`);
           
           // ÉTAPE 4: Restaurer cerveaux IA
           logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
@@ -15553,22 +15552,14 @@ if (window.queueManager) {
       dashboard.showSaveIndicator(row, 'saved');
     }
     
-    // 🔥 v1.1.6: PRIORITÉ ABSOLUE - Mettre à jour les alertes IMMÉDIATEMENT et AVANT tout
-    // Lire données fraîches DIRECTEMENT depuis le DOM (déjà mis à jour à ce stade)
-    const freshTableData = dashboard.getTableData();
-    const transformedData = freshTableData.map(row => ({
-      hour: row.hour,
-      team_number: row.team,
-      quantity_produced: row.quantityProduced,
-      quantity_compliant: row.quantityCompliant,
-      operator_comment: row.comment || '',
-      downtime_minutes: row.downtime, // 🔥 CRITIQUE: downtime déjà calculé par getTableData()
-      downtime_entries: []
-    }));
-    logger.info(`🚨 [v1.1.6] Lecture instantanée: ${transformedData.length} lignes, exemple:`, transformedData[0]);
+    // 🔥 v4.0.135: CORRECTION DÉFINITIVE - Ne PLUS passer données transformées
+    // ❌ PROBLÈME: transformedData contenait row.downtime (getTableData) qui pouvait être périmé
+    // ✅ SOLUTION: Passer NULL → updatePriorityAlerts lit DOM et calcule avec calculateDowntime()
+    // Résultat: Cohérence garantie avec calculateTRSMetrics (même formule)
+    logger.info(`🚨 [v4.0.135] Mise à jour alertes après save-success (lecture DOM + calculateDowntime)`);
     
     // Appel DEBOUNCED pour éviter appels multiples (v4.0.68)
-    dashboard.debouncedUpdatePriorityAlerts(transformedData);
+    dashboard.debouncedUpdatePriorityAlerts(null); // ✅ null = lecture DOM + calculateDowntime()
     logger.info('✅ [v4.0.68] Alertes prioritaires planifiées (debounce 250ms)');
     
     // ENSUITE les calculs lourds (en arrière-plan avec debounce)
