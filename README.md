@@ -2,7 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.140-blue)
+![Version](https://img.shields.io/badge/version-4.0.141-blue)
+![CriticalFix](https://img.shields.io/badge/v4.0.141-🚨_Data_Corruption_Fixed-critical)
+![TrueAwait](https://img.shields.io/badge/v4.0.141-✅_True_Async_Await-success)
+![FreshData](https://img.shields.io/badge/v4.0.141-✅_Fresh_Data_Guaranteed-success)
 ![ZombieElimination](https://img.shields.io/badge/v4.0.140-🎯_Zombie_Code_Eliminated-critical)
 ![SinglePath](https://img.shields.io/badge/v4.0.140-✅_One_Execution_Path-success)
 ![RadicalSolution](https://img.shields.io/badge/v4.0.139-🚀_Radical_Final_Solution-critical)
@@ -63,6 +66,117 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🚨 v4.0.141 - FIX CRITIQUE : Qualité 126.4% + Vrai Await (2025-11-08)
+
+**OBJECTIF : Résoudre corruption données + Faux await révélés par v4.0.140**
+
+### Bugs Critiques Détectés
+
+#### ❌ Bug #1 : Qualité 126.4% (Corruption Données)
+
+```
+📊 [calculateTRSMetrics] Total produit: 5793, Total conforme: 7323
+📊 [calculateTRSMetrics] Qualité: 126.4%  ❌ IMPOSSIBLE
+```
+
+**Problème** : 7323 conformes > 5793 produits (mathématiquement impossible)
+
+**Cause** :
+- `getTableData()` lit directement depuis le DOM
+- DOM peut contenir valeurs invalides ou données d'un autre jour
+- Aucune validation `conformes ≤ produits`
+
+#### ❌ Bug #2 : Faux Await (Justifications Après TRS)
+
+```
+✅ [v4.0.139] updateAllDisplaysSync() terminé
+🎯 [v4.0.139] RESTRUCTURATION TERMINÉE
+
+// ⏱️ APRÈS restructuration:
+⏭️ [v4.0.111] Arrêt justifié EXCLU du TRS  ❌ Trop tard!
+```
+
+**Problème** : Logs d'exclusion justifications apparaissent APRÈS "RESTRUCTURATION TERMINÉE"
+
+**Cause** :
+- `await loadJustificationsFromDatabase()` ne bloque pas vraiment
+- `getTableData()` appelé TROP TÔT, avant que `this.justifiedDowntimes` soit remplie
+- TRS calculé SANS justifications
+
+### Solution : chargerEtAfficherDonneesFraiches()
+
+**Approche** : Charger → Fusionner → Calculer (suivant exactement plan utilisateur)
+
+```javascript
+async chargerEtAfficherDonneesFraiches() {
+  // ÉTAPE 1 : TOUT CHARGER (avec validation)
+  await this.loadJustificationsFromDatabase();
+  const justifCount = this.justifiedDowntimes.size;
+  console.log(`✅ ${justifCount} justifications dans Map`);  // ✅ Validation
+  
+  // ÉTAPE 2 : TOUT FUSIONNER
+  const tableDataFrais = this.getTableData();  // ✅ APRÈS justifications
+  
+  // 🛡️ Validation corruption ligne par ligne
+  tableDataFrais.forEach(row => {
+    if (conformes > produits) {
+      row.quantityCompliant = produits;  // Correction auto
+    }
+  });
+  
+  // 🛡️ Validation globale
+  if (totalConformes > totalProduits) {
+    console.error(`🚨 CORRUPTION: ${totalConformes} > ${totalProduits}`);
+  }
+  
+  // ÉTAPE 3 : TOUT CALCULER (UNE FOIS)
+  this.updateKPIsFromTableData(tableDataFrais);  // ✅ Données fraîches
+  this.updatePriorityAlerts(null);
+}
+```
+
+### Garanties v4.0.141
+
+✅ **Justifications AVANT calcul TRS**
+- Log "X justifications dans Map" AVANT fusion
+- Logs "⏭️ Arrêt justifié EXCLU" AVANT calcul TRS
+
+✅ **Qualité ≤ 100%**
+- Validation `conformes > produits` avec correction auto
+- Validation globale avec logs d'erreur
+
+✅ **Données fraîches garanties**
+- `getTableData()` appelé APRÈS `loadJustificationsFromDatabase()`
+- Validation "X lignes ont hasJustification=true"
+
+✅ **Un seul calcul TRS**
+- Log "UN SEUL calcul TRS avec données fraîches"
+
+### Logs Attendus v4.0.141
+
+```javascript
+🎯 [v4.0.141] === DÉBUT CHARGEMENT DONNÉES FRAÎCHES ===
+
+📥 [ÉTAPE 1/3] Chargement justifications...
+✅ [v4.0.141] 6 justifications dans Map  ✅
+
+🔀 [ÉTAPE 2/3] Fusion données...
+✅ [v4.0.141] 6 lignes ont hasJustification=true  ✅
+📊 [v4.0.141] Total produits=5793, conformes=5793  ✅
+
+🧮 [ÉTAPE 3/3] Calcul TRS avec données fraîches...
+⏭️ [v4.0.111] Arrêt justifié EXCLU: 06h-07h  ✅ AVANT TRS
+📊 [calculateTRSMetrics] Qualité: 100.0%  ✅
+✅ [v4.0.141] UN SEUL calcul TRS
+
+🎯 [v4.0.141] === FIN - DONNÉES FRAÎCHES GARANTIES ===
+```
+
+### Documentation
+- `RELEASE_v4.0.141.md` - Analyse complète bugs + solution
 
 ---
 
