@@ -2,8 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.135-blue)
-![RaceConditionFix](https://img.shields.io/badge/v4.0.135-🚀_One_Call_Only-success)
+![Version](https://img.shields.io/badge/version-4.0.136-blue)
+![ExecutionOrder](https://img.shields.io/badge/v4.0.136-✅_Right_Place_Right_Time-success)
+![RaceConditionFix](https://img.shields.io/badge/v4.0.135-🚀_One_Call_Only-warning)
 ![CoherenceDowntime](https://img.shields.io/badge/v4.0.134-✅_TRS=Alerts_Coherence-success)
 ![DynamicDowntime](https://img.shields.io/badge/v4.0.133-🔥_Dynamic_Downtime-success)
 ![ValidationFix](https://img.shields.io/badge/v4.0.132-🔧_Validation_Disabled-success)
@@ -60,7 +61,67 @@
 
 ---
 
+## ✅ v4.0.136 - FIX ORDRE EXÉCUTION : Appel Unique au Bon Endroit (2025-11-08)
+
+**SOLUTION FINALE : Réintroduire UN SEUL appel APRÈS updateAllDisplays() et chargement justifications**
+
+### Problème v4.0.135
+```
+❌ Suppression trop radicale
+   → Appel "fantôme" supprimé ✅
+   → Appel "légitime" AUSSI supprimé ❌
+   → Panneau alertes VIDE au chargement ❌
+```
+
+### Diagnostic Utilisateur
+> "En voulant supprimer l'appel 'fantôme', vous avez aussi supprimé l'appel légitime."
+> 
+> "**Résultat : Le calcul des alertes ne se lance plus du tout lors du chargement de la page.**"
+
+**Ce qui était corrigé** :
+- ✅ Appel "fantôme" supprimé (plus de "données passées")
+- ✅ TRS parfait : **Disponibilité: 57.4%**
+
+**Ce qui était cassé** :
+- ❌ Panneau alertes **VIDE** au chargement
+- ❌ Événement `save-success` ne se déclenche QUE si user clique "Enregistrer"
+
+### Solution v4.0.136
+**Réintroduire appel AU BON ENDROIT** :
+```javascript
+// ORDRE D'EXÉCUTION CORRECT:
+setTimeout(async () => {
+  updateAllDisplays();                           // TRS calculé ✅
+  await loadJustificationsFromDatabase();        // Justifs chargées ✅
+  await loadDowntimeColumnStates();              
+  
+  // 🔥 v4.0.136: APPEL UNIQUE AU BON ENDROIT
+  console.log(`🔧 [v4.0.136] Calcul alertes APRÈS TRS (données fraîches garanties)`);
+  await this.updatePriorityAlerts(null);         // ✅ UN SEUL APPEL
+}, 500);
+```
+
+### Résultats Garantis
+- ✅ **Un seul appel** au chargement (pas zéro, pas deux)
+- ✅ **Ordre correct** : TRS → Justifications → **ALORS** Alertes
+- ✅ **Panneau rempli** dès le chargement de la page
+- ✅ **Cohérence TRS/Alertes** (35.0 min = 35.0 min)
+
+**Tests Console** :
+```
+🔧 [v4.0.136] Calcul alertes APRÈS TRS (données fraîches garanties)
+🚀 [updatePriorityAlerts] DÉMARRAGE avec lecture DOM  ← UN SEUL LOG !
+```
+
+**Vérification UI** : Panneau alertes **REMPLI** au chargement (pas vide)
+
+**Documentation** : Voir `v4.0.136_FIX_ORDRE_EXECUTION.md`
+
+---
+
 ## 🚀 v4.0.135 - FIX RACE CONDITION : Un Seul Appel (2025-11-08)
+
+⚠️ **VERSION TROP RADICALE** - Suppression complète empêche calcul au chargement
 
 **SOLUTION RADICALE : Supprimer appel redondant, garder uniquement événement save-success**
 

@@ -3019,66 +3019,65 @@ class ProductionDashboard {
         // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes sans ID (CAUSE RACINE)
         await this.ensureAllRowIds();
         
+        // 🔥 v4.0.137: SUPPRESSION setTimeout - CHARGER JUSTIFICATIONS AVANT CALCULS
+        // ❌ PROBLÈME v4.0.136: setTimeout(500ms) créait DEUX calculs TRS:
+        //    1. Calcul prématuré (sans justifications) → 42.8% ❌
+        //    2. Calcul correct (avec justifications) → 57.4% ✅
+        // ✅ SOLUTION v4.0.137: Ordre séquentiel AVANT tout calcul
+        console.log(`🔧 [v4.0.137] Chargement justifications AVANT calculs (pas de setTimeout)`);
+        
+        // ÉTAPE 1: Charger justifications depuis DB (AVANT tout calcul)
+        await this.loadJustificationsFromDatabase();
+        
+        // ÉTAPE 2: Charger état cellules d'arrêt
+        await this.loadDowntimeColumnStates();
+        
+        // ÉTAPE 3: Maintenant que TOUTES les données sont chargées, calculer UNE SEULE FOIS
+        console.log(`🔄 [v4.0.137] Appel updateAllDisplays() APRÈS justifications...`);
+        if (typeof this.updateAllDisplays === 'function') {
+          this.updateAllDisplays();
+          console.log('✅ [v4.0.137] updateAllDisplays() terminé (UN SEUL calcul TRS)');
+          logger.info('✅ KPIs mis à jour après chargement complet');
+        } else {
+          console.error('❌ [loadProductionData] updateAllDisplays() non disponible !');
+        }
+        
         // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
         // this.updateKPIs(result.data);
         this.updateChart(result.data);
         
-        // Rendre le tableau visible après chargement
+        // ÉTAPE 4: Mettre à jour les performances
+        this.updateHourlyPerformances();
+        
+        // ÉTAPE 5: Calculer alertes (APRÈS TRS calculé avec justifications)
+        console.log(`🔧 [v4.0.137] Calcul alertes APRÈS TRS complet`);
+        await this.updatePriorityAlerts(null); // ✅ Lecture DOM + calculateDowntime()
+        
+        // ÉTAPE 6: Restaurer cerveaux IA
+        logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
+        this.restoreAllAIBrainIcons();
+        
+        // ÉTAPE 7: Scanner arrêts non justifiés
+        this.scanAndBlinkDowntimes();
+        
+        // ÉTAPE 8: S'assurer que tous les outils dashboard sont à jour
+        this.updateAllDashboardTools();
+        
+        // ÉTAPE 9: Forcer la mise à jour de la colonne "Objectif"
+        this.updateTableObjectivesColumn();
+        
+        // Rendre le tableau visible après TOUT calcul terminé
         const tableWrapper = document.querySelector('.modern-table-wrapper');
         if (tableWrapper) {
           tableWrapper.style.display = 'block';
           logger.debug('📊 Tableau rendu visible');
         }
         
-        // Actualiser l'état global après chargement des données
-        setTimeout(async () => {
-          // 🆕 CRITIQUE: Mettre à jour les KPIs après chargement des données
-          console.log(`🔄 [loadProductionData] Appel updateAllDisplays() après 500ms...`);
-          if (typeof this.updateAllDisplays === 'function') {
-            this.updateAllDisplays();
-            console.log('✅ [loadProductionData] updateAllDisplays() terminé');
-            logger.info('✅ KPIs mis à jour après chargement initial');
-          } else {
-            console.error('❌ [loadProductionData] updateAllDisplays() non disponible !');
-          }
-          
-          this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
-          
-          // 🔥 v4.0.130: CORRECTION RACINE - updatePriorityAlerts doit recharger depuis API
-          // ❌ v4.0.129 ERREUR: Utilisait getTableData() qui lisait DOM périmé → justifications auto
-          // ✅ v4.0.130 SOLUTION: Passer result.data qui contient downtime_justified depuis DB
-          
-          // ÉTAPE 1: Charger justifications depuis DB (pour affichage visuel)
-          await this.loadJustificationsFromDatabase();
-          
-          // ÉTAPE 2: Charger état cellules d'arrêt
-          await this.loadDowntimeColumnStates();
-          
-          // 🔥 v4.0.135: SUPPRESSION APPEL REDONDANT
-          // ❌ PROBLÈME: Cet appel créait une race condition avec l'événement save-success (ligne 15571)
-          // ✅ SOLUTION: L'événement save-success s'occupe déjà de mettre à jour les alertes
-          // Résultat: Un seul appel updatePriorityAlerts au lieu de deux
-          console.log(`✅ [v4.0.135] Alertes gérées par événement save-success uniquement (pas d'appel redondant)`);
-          
-          // ÉTAPE 4: Restaurer cerveaux IA
-          logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
-          this.restoreAllAIBrainIcons();
-          
-          // ÉTAPE 5: Scanner arrêts non justifiés
-          this.scanAndBlinkDowntimes();
-          
-          // S'assurer que tous les outils dashboard sont à jour
-          this.updateAllDashboardTools();
-          
-          // 🆕 SYNCHRONISATION: Forcer la mise à jour de la colonne "Objectif" après chargement
-          this.updateTableObjectivesColumn();
-          
-          // 🛡️ v4.0.63: Marquer fin du chargement initial (AUTO-FIX silencieux terminé)
-          setTimeout(() => {
-            window.APP_STATE.isInitialDataLoad = false;
-            console.log('✅ [v4.0.63] Chargement initial terminé - AUTO-FIX events normaux réactivés');
-          }, 1000); // Attendre 1s de plus pour laisser QueueManager traiter la queue initiale
-        }, 500);
+        // 🛡️ v4.0.63: Marquer fin du chargement initial (AUTO-FIX silencieux terminé)
+        setTimeout(() => {
+          window.APP_STATE.isInitialDataLoad = false;
+          console.log('✅ [v4.0.63] Chargement initial terminé - AUTO-FIX events normaux réactivés');
+        }, 1000); // Attendre 1s de plus pour laisser QueueManager traiter la queue initiale
         
       } else if (result.success && result.fallback) {
         // Cas 2: Mode Fallback (ancienne logique D1), 'data' est un tableau
