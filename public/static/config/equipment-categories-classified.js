@@ -38,12 +38,7 @@ window.EQUIPMENT_CATEGORIES_CLASSIFIED = {
         icon: 'fas fa-power-off',
         type: 'planned'
       },
-      {
-        key: 'pause_reglementaire',
-        name: 'Pauses Réglementaires',
-        icon: 'fas fa-coffee',
-        type: 'planned'
-      },
+
       {
         key: 'pause',
         name: 'Pause',
