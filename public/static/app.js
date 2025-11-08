@@ -775,6 +775,8 @@ class ProductionDashboard {
 
   // 🆕 NOUVELLE FONCTION: Mettre à jour tous les outils du dashboard
   async updateAllDashboardTools() {
+    console.log(`🚨🚨🚨 [v4.0.151] updateAllDashboardTools() APPELÉ (peut ÉCRASER les valeurs)`);
+    console.trace('🔍 Stack trace:');
     logger.info('🔄 Mise à jour de tous les outils du dashboard...');
     try {
       // 1. Récupérer les données du tableau (y compris tableau détaché)
@@ -933,6 +935,7 @@ class ProductionDashboard {
     
     // Mettre à jour les éléments dans le DOM
     logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (TOUS arrêts inclus)`);
+    console.log(`🔥🔥🔥 [v4.0.151 updateKPIsFromTableData] ÉCRITURE AFFICHEUR: ${totals.totalDowntime.toFixed(0)} min`);
     this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
     this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0));
@@ -7426,6 +7429,7 @@ class ProductionDashboard {
       const hourlyTarget = this.getCurrentHourlyTarget();
       
       // Mettre à jour les cartes avec animation
+      console.log(`🔥🔥🔥 [v4.0.151 updateMainDashboardCards] ÉCRITURE AFFICHEUR: ${Math.round(totalDowntime)} min`);
       this.updateCardWithAnimation('totalProduction', totalProduced.toLocaleString());
       this.updateCardWithAnimation('conformityRate', totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) + '%' : '0.0%');
       this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime));
