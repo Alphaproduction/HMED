@@ -1,6 +1,6 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.156 - FIX TRS/TRG AVEC impactTRS
+// VERSION: v4.0.157 - FIX CALCUL TRS SUR DONNÉES AGRÉGÉES
 // MISE À JOUR: 2025-11-08
 // 
 // 🔥 FIX CRITIQUE v4.0.156:
@@ -992,83 +992,71 @@ class ProductionDashboard {
       row.quantityProduced !== undefined
     );
     
-    console.log(`\n🏍️ [v4.0.145 updateTRSGauges] === CALCUL JAUGES TRS/TRG (MÊME LOGIQUE QUE GRAPHIQUE) ===`);
+    console.log(`\n🏍️ [v4.0.157 updateTRSGauges] === CALCUL JAUGES TRS/TRG SUR DONNÉES AGRÉGÉES ===`);
     console.log(`📊 Lignes totales: ${tableData.length}, Lignes saisies: ${filteredData.length}`);
     console.log(`🎯 Objectif horaire: ${hourlyTarget}`);
     
-    // 🔥 v4.0.145: CALCULER LIGNE PAR LIGNE comme le graphique (ligne 5700-5720)
-    const trsPerLine = [];
-    const trgPerLine = [];
-    const availabilityPerLine = [];
-    const performancePerLine = [];
-    const qualityPerLine = [];
+    // 🔥 v4.0.157: FIX CRITIQUE - Calculer TRS sur TOUTES les données agrégées
+    // Au lieu de faire la moyenne des TRS ligne par ligne (incorrect mathématiquement)
+    // On calcule les métriques globales PUIS on en déduit le TRS
     
-    filteredData.forEach((row, index) => {
-      // 🔥 CALCUL TRS: MÊME LOGIQUE que le graphique
-      const singleLineData = [{
-        quantityProduced: row.quantityProduced,
-        quantityCompliant: row.quantityCompliant,
-        downtime: row.downtime,
-        hour: row.hour,
-        team: row.team,
-        hasJustification: row.hasJustification,
-        downtimeJustified: row.downtimeJustified
-      }];
-      
-      // Calcul TRS via ProductionCalc (SOURCE UNIQUE)
-      const metrics = ProductionCalc.calculateTRSMetrics(singleLineData, hourlyTarget);
-      
-      trsPerLine.push(metrics.trs);
-      availabilityPerLine.push(metrics.availability);
-      performancePerLine.push(metrics.performance);
-      qualityPerLine.push(metrics.quality);
-      
-      // 🔥 v4.0.154: TRG = Performance × Qualité / 100 (SANS Disponibilité)
-      // CORRECTION: Utiliser metrics.performance (qui exclut arrêts justifiés)
-      // au lieu de recalculer globalPerformance (qui les inclut)
-      const trg = (metrics.performance * metrics.quality) / 100;
-      
-      trgPerLine.push(Math.max(0, Math.min(100, trg)));
-      
-      if (index < 2) {
-        console.log(`   ${row.hour} T${row.team}: TRS=${metrics.trs.toFixed(1)}%, TRG=${trg.toFixed(1)}%, Disp=${metrics.availability.toFixed(1)}%, Perf=${metrics.performance.toFixed(1)}%, Qual=${metrics.quality.toFixed(1)}%`);
-      }
-    });
+    // Préparer les données pour le calcul agrégé (inclure impactTRS)
+    const aggregatedData = filteredData.map(row => ({
+      quantityProduced: row.quantityProduced,
+      quantityCompliant: row.quantityCompliant,
+      downtime: row.downtime,
+      hour: row.hour,
+      team: row.team,
+      hasJustification: row.hasJustification,
+      downtimeJustified: row.downtimeJustified,
+      impactTRS: row.impactTRS,  // 🔥 v4.0.157: Inclure impactTRS
+      isPlannedDowntime: row.isPlannedDowntime,
+      justificationType: row.justificationType
+    }));
     
-    // 🔥 v4.0.145: MOYENNE des TRS/TRG ligne par ligne (comme le graphique)
-    const avgTRS = trsPerLine.length > 0 ? trsPerLine.reduce((sum, val) => sum + val, 0) / trsPerLine.length : 0;
-    const avgTRG = trgPerLine.length > 0 ? trgPerLine.reduce((sum, val) => sum + val, 0) / trgPerLine.length : 0;
-    const avgAvailability = availabilityPerLine.length > 0 ? availabilityPerLine.reduce((sum, val) => sum + val, 0) / availabilityPerLine.length : 0;
-    const avgPerformance = performancePerLine.length > 0 ? performancePerLine.reduce((sum, val) => sum + val, 0) / performancePerLine.length : 0;
-    const avgQuality = qualityPerLine.length > 0 ? qualityPerLine.reduce((sum, val) => sum + val, 0) / qualityPerLine.length : 0;
+    // Calcul TRS via ProductionCalc sur TOUTES les données agrégées
+    const globalMetrics = ProductionCalc.calculateTRSMetrics(aggregatedData, hourlyTarget);
     
-    console.log(`\n✅ [v4.0.156 JAUGES] RÉSULTATS MOYENNES (comme graphique):`);
-    console.log(`   🔵 TRS moyen = ${avgTRS.toFixed(1)}% (avec Disponibilité)`);
-    console.log(`   🟢 TRG moyen = ${avgTRG.toFixed(1)}% (sans Disponibilité)`);
-    console.log(`   ⚪ Disponibilité moyenne = ${avgAvailability.toFixed(1)}%`);
-    console.log(`   🟡 Performance moyenne = ${avgPerformance.toFixed(1)}%`);
-    console.log(`   🟠 Qualité moyenne = ${avgQuality.toFixed(1)}%`);
+    // Extraire les valeurs calculées
+    const { trs, trg, availability, performance, quality } = globalMetrics;
     
-    // 🔥 v4.0.156: DEBUG TRS vs TRG
-    if (Math.abs(avgTRS - avgTRG) < 0.1) {
-      console.warn(`⚠️  [v4.0.156] TRS ≈ TRG (${avgTRS.toFixed(1)}%) → Disponibilité ≈ 100%`);
+    console.log(`\n✅ [v4.0.157 JAUGES] RÉSULTATS AGRÉGÉS GLOBAUX:`);
+    console.log(`   🔵 TRS = ${trs.toFixed(1)}% (Disponibilité × Performance × Qualité / 10000)`);
+    console.log(`   🟢 TRG = ${trg.toFixed(1)}% (Performance × Qualité / 100)`);
+    console.log(`   ⚪ Disponibilité = ${availability.toFixed(1)}%`);
+    console.log(`   🟡 Performance = ${performance.toFixed(1)}%`);
+    console.log(`   🟠 Qualité = ${quality.toFixed(1)}%`);
+    
+    // 🔥 v4.0.157: Vérification mathématique
+    const verificationTRS = (availability * performance * quality) / 10000;
+    const verificationTRG = (performance * quality) / 100;
+    
+    console.log(`\n🧮 [v4.0.157] VÉRIFICATION MATHÉMATIQUE:`);
+    console.log(`   TRS calculé = ${trs.toFixed(1)}%`);
+    console.log(`   TRS vérifié = (${availability.toFixed(1)} × ${performance.toFixed(1)} × ${quality.toFixed(1)}) / 10000 = ${verificationTRS.toFixed(1)}%`);
+    console.log(`   TRG calculé = ${trg.toFixed(1)}%`);
+    console.log(`   TRG vérifié = (${performance.toFixed(1)} × ${quality.toFixed(1)}) / 100 = ${verificationTRG.toFixed(1)}%`);
+    
+    // 🔥 v4.0.157: DEBUG TRS vs TRG
+    if (Math.abs(trs - trg) < 0.1) {
+      console.warn(`⚠️  [v4.0.157] TRS ≈ TRG (${trs.toFixed(1)}%) → Disponibilité ≈ 100%`);
       console.warn(`⚠️  Vérifiez que les arrêts NON PLANIFIÉS ont bien impactTRS=1`);
     } else {
-      console.log(`✅ [v4.0.156] TRS ≠ TRG → Disponibilité = ${avgAvailability.toFixed(1)}% → Arrêts impactant TRS détectés`);
+      console.log(`✅ [v4.0.157] TRS ≠ TRG → Disponibilité = ${availability.toFixed(1)}% → Arrêts impactant TRS détectés`);
     }
     
     console.log(`🏍️ === FIN CALCUL JAUGES ===\n`);
     
-    // Mettre à jour les valeurs avec les MOYENNES
-    this.updateElement('trsValue', avgTRS.toFixed(1) + '%');
-    this.updateElement('trgValue', avgTRG.toFixed(1) + '%');
-    this.updateElement('availabilityValue', avgAvailability.toFixed(1) + '%');
-    this.updateElement('performanceValue', avgPerformance.toFixed(1) + '%');
-    this.updateElement('qualityValue', avgQuality.toFixed(1) + '%');
+    // Mettre à jour les valeurs avec les DONNÉES AGRÉGÉES
+    this.updateElement('trsValue', trs.toFixed(1) + '%');
+    this.updateElement('trgValue', trg.toFixed(1) + '%');
+    this.updateElement('availabilityValue', availability.toFixed(1) + '%');
+    this.updateElement('performanceValue', performance.toFixed(1) + '%');
+    this.updateElement('qualityValue', quality.toFixed(1) + '%');
     
     // Animer les compteurs circulaires
-    this.animateGauge('trs', avgTRS);
-    this.animateGauge('trg', avgTRG);
+    this.animateGauge('trs', trs);
+    this.animateGauge('trg', trg);
   }
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour le graphique à partir des données du tableau
