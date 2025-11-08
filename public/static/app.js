@@ -882,17 +882,17 @@ class ProductionDashboard {
     const hourlyTarget = this.getCurrentHourlyTarget();
     
     // Calculer les totaux
-    // 🔥 v4.0.114: EXCLURE les arrêts justifiés du total (cohérent avec TRS/TRG)
+    // 🔥 v4.0.147: INCLURE TOUS les arrêts (justifiés + non justifiés)
     const totals = tableData.reduce((acc, row) => {
       acc.totalProduced += row.quantityProduced;
       acc.totalCompliant += row.quantityCompliant;
       acc.totalRejected += row.rejectedQuantity;
       
-      // 🔥 v4.0.114: Ne compter QUE les arrêts NON justifiés
-      if (!row.hasJustification && !row.downtimeJustified) {
-        acc.totalDowntime += row.downtime;
-      } else {
-        console.log(`⏭️ [v4.0.114 KPI] Arrêt justifié EXCLU: ${row.hour} T${row.team} - ${row.downtime.toFixed(1)}min`);
+      // 🔥 v4.0.147: TOTAL = TOUS les arrêts (justifiés + non justifiés)
+      acc.totalDowntime += row.downtime;
+      
+      if (row.hasJustification || row.downtimeJustified) {
+        console.log(`✅ [v4.0.147 KPI] Arrêt justifié INCLUS: ${row.hour} T${row.team} - ${row.downtime.toFixed(1)}min`);
       }
       
       return acc;
@@ -905,7 +905,7 @@ class ProductionDashboard {
     const efficiency = this.calculateEfficiency(tableData, hourlyTarget);  // 🚀 Passer en paramètre
     
     // Mettre à jour les éléments dans le DOM
-    logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (arrêts justifiés exclus)`);
+    logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (TOUS arrêts inclus)`);
     this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
     this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0));
@@ -7356,17 +7356,17 @@ class ProductionDashboard {
       if (tableData && tableData.length > 0) {
         console.log(`✅ [v4.0.144 updateMainDashboardCards] Utilisation tableData passé: ${tableData.length} lignes`);
         
-        // 🔥 v4.0.144: MÊME LOGIQUE que updateKPIsFromTableData
+        // 🔥 v4.0.147: INCLURE TOUS les arrêts (justifiés + non justifiés)
         const toNum = window.toNumber || Number;
         tableData.forEach(row => {
           totalProduced += toNum(row.quantityProduced);
           totalCompliant += toNum(row.quantityCompliant);
           
-          // 🔥 v4.0.144: EXCLURE arrêts justifiés (cohérence avec updateKPIsFromTableData)
-          if (!row.hasJustification && !row.downtimeJustified) {
-            totalDowntime += row.downtime;
-          } else {
-            console.log(`⏭️ [v4.0.144 Cards] Arrêt justifié EXCLU: ${row.hour} T${row.team} - ${row.downtime.toFixed(1)}min`);
+          // 🔥 v4.0.147: TOTAL = TOUS les arrêts (justifiés + non justifiés)
+          totalDowntime += row.downtime;
+          
+          if (row.hasJustification || row.downtimeJustified) {
+            console.log(`✅ [v4.0.147 Cards] Arrêt justifié INCLUS: ${row.hour} T${row.team} - ${row.downtime.toFixed(1)}min`);
           }
           
           totalRows++;
@@ -7404,7 +7404,7 @@ class ProductionDashboard {
       this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime));
       this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * hourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
       
-      console.log(`✅ [v4.0.144 updateMainDashboardCards] Cartes mises à jour: prod=${totalProduced}, conf=${totalCompliant}, downtime=${totalDowntime.toFixed(0)}min`);
+      console.log(`✅ [v4.0.147 updateMainDashboardCards] Cartes mises à jour: prod=${totalProduced}, conf=${totalCompliant}, downtime=${totalDowntime.toFixed(0)}min (TOUS arrêts)`);
       
     } catch (error) {
       logger.error('❌ Erreur mise à jour cartes principales:', error);
