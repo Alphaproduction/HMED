@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.145-blue)
+![Version](https://img.shields.io/badge/version-4.0.146-blue)
+![TRGFormula](https://img.shields.io/badge/v4.0.146-✅_TRG_≠_TRS_Correct-success)
 ![GraphGaugesSync](https://img.shields.io/badge/v4.0.145-✅_Gauges_Sync_With_Graph-success)
 ![LineByLine](https://img.shields.io/badge/v4.0.145-📊_Line_By_Line_Average-success)
 ![SingleSource](https://img.shields.io/badge/v4.0.144-✅_Single_Data_Source_All_Displays-success)
@@ -74,6 +75,105 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.146 - FIX CRITIQUE : TRG ≠ TRS (Formules Différentes) (2025-11-08)
+
+**OBJECTIF : TRS et TRG doivent avoir des valeurs DIFFÉRENTES (formules différentes)**
+
+### Bug Détecté dans v4.0.145
+
+**TRS = TRG (ERREUR MATHÉMATIQUE) !**
+
+```javascript
+// ❌ v4.0.145: TRG utilisait la même formule que TRS
+const metrics = ProductionCalc.calculateTRSMetrics(singleLineData, hourlyTarget);
+trsPerLine.push(metrics.trs);
+trgPerLine.push(metrics.trg); // ❌ metrics.trg = metrics.trs (ligne 306)
+
+// Résultat: TRS = 59.4%, TRG = 59.4% ❌ IMPOSSIBLE !
+```
+
+**Pourquoi c'est une erreur ?**
+
+| Indicateur | Formule | Composants |
+|------------|---------|------------|
+| **TRS** | (Disp × Perf × Qual) / 10000 | Disponibilité + Performance + Qualité |
+| **TRG** | (Perf × Qual) / 100 | Performance + Qualité (SANS Disponibilité) |
+
+**Différence fondamentale** :
+- **TRS** : Mesure l'efficacité en tenant compte des **arrêts NON justifiés** (Disponibilité)
+- **TRG** : Mesure la performance globale en **incluant tous les arrêts** (planifiés + non planifiés)
+
+**Conséquence** : TRG ≥ TRS (toujours, car pas de pénalité Disponibilité)
+
+### Solution v4.0.146
+
+**Calcul TRG identique au graphique** (ligne 5771-5783) :
+
+```javascript
+// ✅ v4.0.146: CALCUL TRG comme le graphique
+filteredData.forEach(row => {
+  // 1. Calcul TRS via ProductionCalc
+  const metrics = ProductionCalc.calculateTRSMetrics(singleLineData, hourlyTarget);
+  trsPerLine.push(metrics.trs);
+  
+  // 2. Calcul TRG SÉPARÉ (MÊME logique que graphique)
+  const produced = row.quantityProduced;
+  const compliant = row.quantityCompliant;
+  
+  const globalPerformance = produced > 0 
+    ? (produced / hourlyTarget) * 100 
+    : 0;
+  const quality = produced > 0 
+    ? (compliant / produced) * 100 
+    : 100;
+  const trg = (globalPerformance * quality) / 100;
+  
+  trgPerLine.push(Math.max(0, Math.min(100, trg)));
+});
+
+// Moyennes
+const avgTRS = moyenne(trsPerLine); // Ex: 59.4%
+const avgTRG = moyenne(trgPerLine); // Ex: 79.2% ✅ DIFFÉRENT !
+```
+
+**Garanties v4.0.146** :
+
+1. ✅ **TRS ≠ TRG** : Formules mathématiques différentes
+2. ✅ **TRG ≥ TRS** : TRG toujours supérieur ou égal (pas de pénalité Disponibilité)
+3. ✅ **Calcul identique au graphique** : Ligne par ligne puis moyenne
+4. ✅ **Source unique** : ProductionCalc pour TRS, formule graphique pour TRG
+
+**Exemple Concret** :
+
+```
+Ligne 8h-9h:
+- Produit: 2000 unités
+- Conforme: 1900 unités
+- Objectif: 2400 unités
+- Downtime: 15 min (non justifié)
+
+TRS:
+  Disponibilité = (60-15)/60 = 75%
+  Performance = 2000/2400 = 83.3%
+  Qualité = 1900/2000 = 95%
+  TRS = 75% × 83.3% × 95% / 10000 = 59.4%
+
+TRG:
+  Performance = 2000/2400 = 83.3%
+  Qualité = 1900/2000 = 95%
+  TRG = 83.3% × 95% / 100 = 79.1% ✅
+
+✅ TRG (79.1%) > TRS (59.4%)
+```
+
+**Impact** :
+- ✅ TRS affiche la vraie performance (avec arrêts non justifiés)
+- ✅ TRG affiche la performance globale (tous arrêts inclus)
+- ✅ Cohérence mathématique restaurée
+- ✅ Graphique et Jauges synchronisés avec formules correctes
 
 ---
 

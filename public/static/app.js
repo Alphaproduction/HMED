@@ -939,7 +939,7 @@ class ProductionDashboard {
     const qualityPerLine = [];
     
     filteredData.forEach((row, index) => {
-      // 🔥 MÊME LOGIQUE que le graphique: calculer TRS pour UNE ligne
+      // 🔥 CALCUL TRS: MÊME LOGIQUE que le graphique
       const singleLineData = [{
         quantityProduced: row.quantityProduced,
         quantityCompliant: row.quantityCompliant,
@@ -950,21 +950,32 @@ class ProductionDashboard {
         downtimeJustified: row.downtimeJustified
       }];
       
-      // Calcul via ProductionCalc (SOURCE UNIQUE)
+      // Calcul TRS via ProductionCalc (SOURCE UNIQUE)
       const metrics = ProductionCalc.calculateTRSMetrics(singleLineData, hourlyTarget);
       
       trsPerLine.push(metrics.trs);
-      trgPerLine.push(metrics.trg);
       availabilityPerLine.push(metrics.availability);
       performancePerLine.push(metrics.performance);
       qualityPerLine.push(metrics.quality);
       
+      // 🔥 v4.0.146: CALCUL TRG comme le graphique (ligne 5771-5783)
+      // TRG = Performance × Qualité / 100 (SANS Disponibilité)
+      const toNum = window.toNumber || Number;
+      const produced = toNum(row.quantityProduced);
+      const compliant = toNum(row.quantityCompliant);
+      
+      const globalPerformance = produced > 0 ? (produced / hourlyTarget) * 100 : 0;
+      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
+      const trg = (globalPerformance * quality) / 100;
+      
+      trgPerLine.push(Math.max(0, Math.min(100, trg)));
+      
       if (index < 2) {
-        console.log(`   ${row.hour} T${row.team}: TRS=${metrics.trs.toFixed(1)}%, Disp=${metrics.availability.toFixed(1)}%, Perf=${metrics.performance.toFixed(1)}%, Qual=${metrics.quality.toFixed(1)}%`);
+        console.log(`   ${row.hour} T${row.team}: TRS=${metrics.trs.toFixed(1)}%, TRG=${trg.toFixed(1)}%, Disp=${metrics.availability.toFixed(1)}%, Perf=${metrics.performance.toFixed(1)}%, Qual=${metrics.quality.toFixed(1)}%`);
       }
     });
     
-    // 🔥 v4.0.145: MOYENNE des TRS ligne par ligne (comme le graphique)
+    // 🔥 v4.0.145: MOYENNE des TRS/TRG ligne par ligne (comme le graphique)
     const avgTRS = trsPerLine.length > 0 ? trsPerLine.reduce((sum, val) => sum + val, 0) / trsPerLine.length : 0;
     const avgTRG = trgPerLine.length > 0 ? trgPerLine.reduce((sum, val) => sum + val, 0) / trgPerLine.length : 0;
     const avgAvailability = availabilityPerLine.length > 0 ? availabilityPerLine.reduce((sum, val) => sum + val, 0) / availabilityPerLine.length : 0;
