@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.139-blue)
+![Version](https://img.shields.io/badge/version-4.0.140-blue)
+![ZombieElimination](https://img.shields.io/badge/v4.0.140-🎯_Zombie_Code_Eliminated-critical)
+![SinglePath](https://img.shields.io/badge/v4.0.140-✅_One_Execution_Path-success)
 ![RadicalSolution](https://img.shields.io/badge/v4.0.139-🚀_Radical_Final_Solution-critical)
 ![SyncFunction](https://img.shields.io/badge/v4.0.139-✅_Synchronous_TRS_Calc-success)
 ![QualityValidation](https://img.shields.io/badge/v4.0.139-✅_Quality_≤_100%25-success)
@@ -61,6 +63,98 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🎯 v4.0.140 - ÉLIMINATION CODE ZOMBIE : Un Seul Chemin d'Exécution (2025-11-08)
+
+**OBJECTIF : Éliminer le conflit entre deux systèmes parallèles causant flash d'alertes**
+
+### Problème Détecté
+
+**Deux systèmes s'exécutaient en parallèle au chargement** :
+
+```
+🧟 PROCESSUS A (ZOMBIE):
+  └─> save-success events → updatePriorityAlerts()
+      └─> Affiche alertes INCORRECTES ❌ (avant justifications)
+
+🦸 PROCESSUS B (BON):
+  └─> Restructuration v4.0.139
+      └─> Affiche alertes CORRECTES ✅ (après justifications)
+
+Résultat: FLASH visible (incorrectes → correctes)
+```
+
+### Solutions Appliquées
+
+#### 1️⃣ Protection `isInitialDataLoad` dans save-success
+
+```javascript
+// ✅ v4.0.140: BLOQUER save-success pendant chargement initial
+window.queueManager.on('save-success', (data) => {
+  if (window.APP_STATE && window.APP_STATE.isInitialDataLoad === true) {
+    console.log(`🔇 [v4.0.140] CHARGEMENT INITIAL - SKIP save-success`);
+    return; // ⚠️ STOP - Restructuration v4.0.139 gère tout
+  }
+  
+  // Reste du code (user input uniquement)
+  dashboard.debouncedUpdatePriorityAlerts(null);
+});
+```
+
+**Bénéfice** :
+- ✅ updatePriorityAlerts() **bloqué** pendant restructuration
+- ✅ Un seul chemin d'exécution au chargement
+- ✅ **Aucun flash** visible
+
+#### 2️⃣ Suppression doublon TRS dans updateAllDashboardTools()
+
+```javascript
+// ❌ AVANT v4.0.140:
+updateAllDisplaysSync(); // ÉTAPE 4 - Calcul TRS #1
+updateAllDashboardTools(); // ❌ Calcul TRS #2 (doublon)
+
+// ✅ APRÈS v4.0.140:
+updateAllDisplaysSync(); // ÉTAPE 4 - Calcul TRS #1
+// updateAllDashboardTools() supprimé (doublon inutile)
+```
+
+**Bénéfice** :
+- ✅ **UN SEUL calcul TRS** (au lieu de 2)
+- ✅ Performance améliorée
+
+### Architecture Simplifiée
+
+```
+┌─────────────────────────────────────────┐
+│ CHARGEMENT PAGE                         │
+├─────────────────────────────────────────┤
+│ ✅ isInitialDataLoad = true              │
+│                                          │
+│ 🧟 save-success events → 🛡️ BLOQUÉS     │
+│                                          │
+│ 🦸 Restructuration v4.0.139 (SEUL):     │
+│ ├─> loadJustifications()                │
+│ ├─> updateAllDisplaysSync() (TRS)       │
+│ └─> updatePriorityAlerts() (Alertes)    │
+│                                          │
+│ ✅ isInitialDataLoad = false             │
+│ (save-success maintenant actifs)        │
+└─────────────────────────────────────────┘
+```
+
+### Résultats v4.0.140
+
+| Métrique | v4.0.139 | v4.0.140 |
+|----------|----------|----------|
+| **Flash visible** | Oui ❌ | Non ✅ |
+| **Systèmes parallèles** | 2 ❌ | 1 ✅ |
+| **Calculs TRS** | 2 ❌ | 1 ✅ |
+| **Appels updatePriorityAlerts** | 2 ❌ | 1 ✅ |
+
+### Documentation
+- `RELEASE_v4.0.140.md` - Analyse complète conflit deux systèmes
 
 ---
 
