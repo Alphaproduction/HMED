@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.142-blue)
+![Version](https://img.shields.io/badge/version-4.0.143-blue)
+![AlertsPanelFix](https://img.shields.io/badge/v4.0.143-✅_Alerts_Panel_Displayed-success)
+![MutexReset](https://img.shields.io/badge/v4.0.143-🔓_Mutex_Cache_Reset-success)
 ![TrueSync](https://img.shields.io/badge/v4.0.142-✅_True_Sync_200ms-success)
 ![ValidationEnhanced](https://img.shields.io/badge/v4.0.142-🛡️_Enhanced_Validation-success)
 ![CriticalFix](https://img.shields.io/badge/v4.0.141-🚨_Data_Corruption_Fixed-critical)
@@ -68,6 +70,79 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.143 - FIX PANNEAU ALERTES : Réinitialisation Mutex et Cache (2025-11-08)
+
+**OBJECTIF : Afficher le panneau d'alertes prioritaires avec indicateurs 🟢/🔴**
+
+### Problème Détecté dans v4.0.142
+
+#### ❌ Symptôme : Panneau d'Alertes Non Affiché
+
+```
+🚨 [v4.0.142] Calcul alertes avec données fraîches...
+✅ [v4.0.142] Alertes calculées
+```
+
+**Diagnostic** :
+- Logs de `chargerEtAfficherDonneesFraiches()` apparaissent ✅
+- **MAIS** `updatePriorityAlerts()` ne s'exécute JAMAIS (aucun log `🚀 [updatePriorityAlerts]`)
+- Le panneau reste vide malgré l'appel `await this.updatePriorityAlerts(null)`
+
+**Cause Racine** :
+```javascript
+// Ligne 9258-9262 : Mutex empêche exécution multiple
+if (this._updateAlertsLock) {
+  logger.debug('[v4.0.94 mutex] updatePriorityAlerts déjà en cours, SKIP');
+  return;  // ❌ Retour prématuré
+}
+
+// Ligne 9264-9270 : Cache évite recalcul si données identiques
+if (this._lastAlertsDataHash === dataHash && Date.now() - this._lastAlertsTime < 3000) {
+  logger.debug('[v4.0.94 cache] Données identiques (cache 3s), SKIP');
+  return;  // ❌ Retour prématuré
+}
+```
+
+**Problème** : Lors du chargement initial, le mutex/cache peut être activé par des appels précédents
+
+### Solution v4.0.143
+
+**Réinitialisation Forcée Avant Calcul Alertes**
+
+```javascript
+// 🔥 v4.0.143: FORCER RÉINITIALISATION mutex et cache avant appel alertes
+this._updateAlertsLock = false;
+this._lastAlertsDataHash = null;
+this._lastAlertsTime = 0;
+console.log(`🔓 [v4.0.143] Mutex et cache réinitialisés pour forcer exécution alertes`);
+
+await this.updatePriorityAlerts(null);
+```
+
+**Garanties** :
+- ✅ Mutex déverrouillé : `_updateAlertsLock = false`
+- ✅ Cache invalidé : `_lastAlertsDataHash = null`
+- ✅ Timestamp réinitialisé : `_lastAlertsTime = 0`
+- ✅ `updatePriorityAlerts()` s'exécute TOUJOURS après restructuration
+
+**Résultat Attendu** :
+```
+🚨 [v4.0.143] Calcul alertes avec données fraîches...
+🔓 [v4.0.143] Mutex et cache réinitialisés pour forcer exécution alertes
+🚀 [updatePriorityAlerts v4.0.94] DÉMARRAGE avec lecture DOM
+✅ [Alertes] XX justifications chargées depuis DB
+🎨 [displayPriorityAlerts] Affichage de XX alertes
+✅ [v4.0.143] Alertes calculées
+```
+
+**Impact** :
+- 🟢 Alertes justifiées avec détails dépliables
+- 🔴 Alertes non justifiées avec bouton "Justifier"
+- 📊 Top 3 arrêts synchronisé avec alertes prioritaires
+- ✅ Panneau d'alertes visible immédiatement après chargement
 
 ---
 

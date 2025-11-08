@@ -3101,9 +3101,16 @@ class ProductionDashboard {
       console.log(`✅ [v4.0.142] UN SEUL calcul TRS effectué avec données fraîches`);
       
       // 🎯 CALCULER ALERTES (avec MÊMES données fraîches)
-      console.log(`🚨 [v4.0.142] Calcul alertes avec données fraîches...`);
+      console.log(`🚨 [v4.0.143] Calcul alertes avec données fraîches...`);
+      
+      // 🔥 v4.0.143: FORCER RÉINITIALISATION mutex et cache avant appel alertes
+      this._updateAlertsLock = false;
+      this._lastAlertsDataHash = null;
+      this._lastAlertsTime = 0;
+      console.log(`🔓 [v4.0.143] Mutex et cache réinitialisés pour forcer exécution alertes`);
+      
       await this.updatePriorityAlerts(null); // null = va relire getTableData() qui est maintenant frais
-      console.log(`✅ [v4.0.142] Alertes calculées`);
+      console.log(`✅ [v4.0.143] Alertes calculées`);
       
       // 🎯 Finalisation
       this.updateHourlyPerformances();
