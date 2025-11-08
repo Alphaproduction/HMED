@@ -8,7 +8,7 @@
  */
 
 const CONFIG = {
-  VERSION: '2.0.1',          // 🔥 v4.0.115: Debug activé pour traçabilité
+  VERSION: '2.0.2',          // 🎯 v4.0.118: Suppression pauses hardcodées 10h-11h/17h-18h
   UPDATE_DEBOUNCE: 200,      // ms - Délai avant mise à jour après input
   ANTI_OSCILLATION: 100,     // ms - Temps minimum entre updates
   CHART_RETRY_DELAY: 100,    // ms - Délai retry si Chart.js pas chargé
@@ -242,15 +242,10 @@ createCanvas() {
     const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
     const theoreticalRate = currentTarget / 60; // Taux par minute DYNAMIQUE
     
-    // 🔧 v1.0.10: Utiliser la durée de pause DÉCLARÉE par l'opérateur
-    const isPauseHour = (hour === '10:00' || hour === '17:00' || hour === '10h-11h' || hour === '17h-18h');
-    let productionMinutes = 60;
-    
-    if (isPauseHour) {
-      // Lire la durée de pause déclarée par l'opérateur depuis les justifications
-      const pauseMinutes = this.getPauseMinutesForHour(hour);
-      productionMinutes = pauseMinutes > 0 ? Math.max(0, 60 - pauseMinutes) : 30; // Fallback 30 si pas de justification
-    }
+    // 🎯 v4.0.118: NE PLUS utiliser les pauses hardcodées (10h-11h, 17h-18h)
+    // L'opérateur déclare ses pauses via les justifications à n'importe quel moment
+    // Les calculs TRS/TRG utilisent UNIQUEMENT les justifications déclarées
+    const productionMinutes = 60; // Toujours 60 minutes - les pauses sont gérées par justifications
     
     const expectedProduction = productionMinutes * theoreticalRate;
     
@@ -259,38 +254,12 @@ createCanvas() {
     
     // 🔇 v2.9.11.2: Log uniquement en mode DEBUG pour éviter spam console
     if (CONFIG.DEBUG) {
-      console.log(`📊 [calculateDowntime] ${hour}: Produit=${produced}, Attendu=${expectedProduction.toFixed(0)}, Arrêt=${downtime.toFixed(1)}min (objectif=${currentTarget}/h, pause=${isPauseHour ? 60-productionMinutes : 0}min)`);
+      console.log(`📊 [calculateDowntime] ${hour}: Produit=${produced}, Attendu=${expectedProduction.toFixed(0)}, Arrêt=${downtime.toFixed(1)}min (objectif=${currentTarget}/h)`);
     }
     
     return downtime;
   }
-  
-  /**
-   * 🔧 v1.0.10: Obtenir la durée de pause déclarée par l'opérateur pour une heure
-   */
-  getPauseMinutesForHour(hour) {
-    let totalPauseMinutes = 0;
-    
-    // Parcourir les justifications pour trouver les pauses de cette heure
-    if (window.dashboard && window.dashboard.justifiedDowntimes) {
-      for (let [key, value] of window.dashboard.justifiedDowntimes) {
-        const [justifiedHour, team] = key.split('_');
-        if (justifiedHour === hour) {
-          // Vérifier si au moins une justification est de type "PAUSE"
-          if (value.justifications && Array.isArray(value.justifications)) {
-            for (const justif of value.justifications) {
-              // Vérifier si equipment contient "Pause" (catégorie PAUSE)
-              if (justif.equipment && justif.equipment.toLowerCase().includes('pause')) {
-                totalPauseMinutes += (justif.duration || 0);
-              }
-            }
-          }
-        }
-      }
-    }
-    
-    return totalPauseMinutes;
-  }
+
 
   loadDataFromTable() {
     if (CONFIG.DEBUG) console.log('📊 Chargement données depuis le tableau...');
