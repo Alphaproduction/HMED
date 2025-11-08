@@ -2,8 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.129-blue)
-![AlertSync](https://img.shields.io/badge/v4.0.129-🔧_Alert_Synchronization_Fixed-success)
+![Version](https://img.shields.io/badge/version-4.0.130-blue)
+![Reversion](https://img.shields.io/badge/v4.0.130-🚨_v4.0.129_Reverted-critical)
+![AlertSync](https://img.shields.io/badge/v4.0.129-❌_Reverted-red)
 ![JustifiedFix](https://img.shields.io/badge/v4.0.128-🔧_Downtime_Justified_Fixed-success)
 ![DecimalFix](https://img.shields.io/badge/v4.0.127-🔧_Decimal_Display_Fixed-success)
 ![RESET_Fix](https://img.shields.io/badge/v4.0.119-🔧_RESET_Button_Fixed-success)
@@ -54,7 +55,50 @@
 
 ---
 
-## 🔧 v4.0.129 - Fix Synchronisation Alertes vs TRS (2025-11-08)
+## 🚨 v4.0.130 - RÉVERSION COMPLÈTE v4.0.129 (2025-11-08)
+
+**CRITIQUE : v4.0.129 a introduit 3 bugs majeurs - COMPLÈTEMENT RÉVERTÉ !**
+
+### Problèmes causés par v4.0.129
+- ❌ **Bug #1** : Justifications multiples automatiques (utilisateur justifie 1 créneau, système en justifie 3)
+- ❌ **Bug #2** : TRS = 0% (données corrompues `downtime_minutes = 0`)
+- ❌ **Bug #3** : Alertes = 0 (aucune alerte générée, toutes données à 0)
+
+### Cause racine v4.0.129
+- **Violation architecturale** : `getTableData()` lisait `row.dataset.downtimeJustified` depuis DOM périmé
+- **DOM ≠ source de vérité** : DOM doit refléter les données, pas l'inverse
+- **Lecture états visuels** : Justifications obsolètes ou périmées lues comme actuelles
+
+### Solution v4.0.130 appliquée
+- ✅ **SUPPRIMÉ** : `row.dataset.downtimeJustified` (3 emplacements)
+- ✅ **SUPPRIMÉ** : Fonction `getTableData()` complète (causait données corrompues)
+- ✅ **SUPPRIMÉ** : Tous les DOM sync (`loadJustificationsFromDatabase`, `saveJustificationToTable`)
+- ✅ **RESTAURÉ** : `updatePriorityAlerts(result.data)` utilise données API uniquement
+- ✅ **SOURCE UNIQUE** : `production_data.downtime_justified` (DB) via GET `/api/production/:date`
+
+### Code corrigé (public/static/app.js)
+```javascript
+// ❌ v4.0.129 (INCORRECT - CAUSAIT BUGS)
+const freshDataFromDOM = this.getTableData(); // Lit DOM périmé
+this.debouncedUpdatePriorityAlerts(freshDataFromDOM);
+
+// ✅ v4.0.130 (CORRECT - DONNÉES API)
+this.debouncedUpdatePriorityAlerts(result.data); // Lit API production_data
+```
+
+### Résultats v4.0.130
+- ✅ **Plus de justifications automatiques** : Seul le créneau sélectionné est justifié
+- ✅ **TRS correct** : Données `downtime_minutes` depuis API
+- ✅ **Alertes correctes** : `downtime_justified` depuis API (production_data table)
+- ✅ **Architecture respectée** : DB = source unique de vérité, DOM = affichage
+
+**📋 Documentation complète** : Voir `v4.0.130_REVERSION_DOM_SYNC.md` (10 KB)
+
+**⚠️ NOTE IMPORTANTE** : v4.0.129 est **COMPLÈTEMENT RÉVERTÉ**. Ne pas utiliser. Utiliser v4.0.130.
+
+---
+
+## ❌ v4.0.129 - REVERTÉE (NE PAS UTILISER)
 
 **CRITIQUE : Désynchronisation données - Alertes utilisaient données périmées !**
 
