@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.130-blue)
+![Version](https://img.shields.io/badge/version-4.0.131-blue)
+![AlertLogic](https://img.shields.io/badge/v4.0.131-🔧_Alert_Logic_Fixed-success)
 ![Reversion](https://img.shields.io/badge/v4.0.130-🚨_v4.0.129_Reverted-critical)
 ![AlertSync](https://img.shields.io/badge/v4.0.129-❌_Reverted-red)
 ![JustifiedFix](https://img.shields.io/badge/v4.0.128-🔧_Downtime_Justified_Fixed-success)
@@ -52,6 +53,48 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🔧 v4.0.131 - Fix Logique Alertes (2025-11-08)
+
+**CRITIQUE : Alertes généraient fausses alertes rouges pour arrêts justifiés**
+
+### Problème v4.0.130
+- **TRS parfait** ✅ : Calcule correctement (exclut arrêts justifiés)
+- **Alertes fausses** ❌ : Génère alertes rouges pour MÊMES arrêts justifiés
+- **Contradiction** : Système SAIT que justifié (`dbJustifications=true`) mais alerte rouge
+
+### Exemple incohérence
+```
+🔍 [v4.0.130] 12h-13h_1: 
+    downtime_justified (API)=0,    ← Données périmées
+    dbJustifications=true          ← Données fraîches (DB)
+    isJustified=false              ← FAUX ❌
+
+Résultat v4.0.130: 🔴 Arrêt NON JUSTIFIÉ ❌
+Résultat attendu:  🟢 Arrêt JUSTIFIÉ ✅
+```
+
+### Cause racine
+- Logique v4.0.130 : `isJustified = isJustifiedFromAPI` (périmé)
+- Ignorait `dbJustifications=true` (fraîche depuis table downtime_justifications)
+
+### Solution v4.0.131
+```javascript
+// ❌ v4.0.130 (INCORRECT)
+const isJustified = isJustifiedFromAPI; // Ignore dbJustifications
+
+// ✅ v4.0.131 (CORRECT)
+const isJustified = isJustifiedFromDB || isJustifiedFromAPI; // DB PRIME
+```
+
+### Résultats
+- ✅ **Alertes vertes** pour arrêts justifiés (06h-07h, 11h-12h, 12h-13h)
+- ✅ **Cohérence TRS/Alertes** : Même source de vérité (`dbJustifications`)
+- ✅ **Logique correcte** : DB fraîche prioritaire sur API périmée
+
+**📋 Documentation complète** : Voir `v4.0.131_FIX_LOGIQUE_ALERTES.md` (9 KB)
 
 ---
 
