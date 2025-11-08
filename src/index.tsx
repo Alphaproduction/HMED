@@ -3007,6 +3007,15 @@ app.post('/api/downtime-justifications', async (c) => {
         `SELECT * FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
       ).bind(date, hour, team).all();
       console.log(`🔎 [API v4.0.92] Vérification: ${verification ? verification.length : 0} justifications trouvées après sauvegarde`);
+      
+      // 🔥 v4.0.128: CAUSE RACINE - Mettre à jour downtime_justified dans production_data
+      console.log(`🔧 [v4.0.128] Mise à jour downtime_justified=1 dans production_data pour ${hour}_${team}...`);
+      const updateResult = await session.prepare(
+        `UPDATE production_data 
+         SET downtime_justified = 1, updated_at = CURRENT_TIMESTAMP 
+         WHERE production_date = ? AND hour = ? AND team_number = ?`
+      ).bind(date, hour, team).run();
+      console.log(`✅ [v4.0.128] downtime_justified mis à jour:`, updateResult.meta);
     }
 
     return c.json({ success: true, inserted: batch.length });
