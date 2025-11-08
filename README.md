@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.148-blue)
+![Version](https://img.shields.io/badge/version-4.0.149-blue)
+![ColumnIndexFix](https://img.shields.io/badge/v4.0.149-🔥_Column_Index_Fixed-critical)
 ![ReadRealDowntime](https://img.shields.io/badge/v4.0.148-✅_Read_Real_Downtime_From_Column-critical)
 ![TotalDowntime](https://img.shields.io/badge/v4.0.147-✅_Total_Arrêts_All_Included-success)
 ![TRGFormula](https://img.shields.io/badge/v4.0.146-✅_TRG_≠_TRS_Correct-success)
@@ -77,6 +78,56 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.149 - FIX CRITIQUE : Index Colonne Arrêts Corrigé (2025-11-08)
+
+**OBJECTIF : Corriger l'index de la colonne "Arrêts" pour lire les vraies valeurs**
+
+### 🚨 Bug Majeur dans v4.0.148
+
+**L'index de la colonne était INCORRECT !**
+
+```javascript
+// ❌ v4.0.148 (ligne 842):
+const downtimeCell = cells[4]; // ❌ Lisait la colonne "Objectif" !
+
+// Structure réelle du tableau:
+// cells[0] = Heure
+// cells[1] = Équipe
+// cells[2] = Production
+// cells[3] = Conforme
+// cells[4] = Objectif     ← v4.0.148 lisait ICI (FAUX)
+// cells[5] = Arrêts       ← Devait lire ICI (CORRECT)
+// cells[6] = Commentaire
+```
+
+### ✅ Solution v4.0.149
+
+```javascript
+// ✅ v4.0.149 (ligne 842):
+const downtimeCell = cells[5]; // ✅ Lit maintenant la BONNE colonne !
+
+console.log(`📊 [v4.0.148 getTableData] ${hour} T${team}: downtime LU = ${downtime}min`);
+// Maintenant lit les VRAIES valeurs depuis la colonne Arrêts !
+```
+
+### 🎯 Impact
+
+**Maintenant le compteur "Arrêts (min)" affiche le VRAI TOTAL de TOUS les arrêts lus depuis la colonne !**
+
+### 🔧 Fichiers Modifiés
+
+- `public/static/app.js`
+  - Ligne 842 : `cells[4]` → `cells[5]`
+
+### 🏷️ Commit
+
+```bash
+Commit: 04ded16
+Message: "v4.0.149 - FIX CRITIQUE: Index colonne Arrêts corrigé (cells[5])"
+```
 
 ---
 
