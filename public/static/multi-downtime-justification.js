@@ -356,10 +356,12 @@
     },
     
     /**
-     * Afficher le modal d'ajout de cause
+     * 🎯 v4.0.117 Phase 3: Afficher le modal d'ajout de cause avec 2 SECTIONS COLORÉES
+     * ❌ ARRÊTS NON PLANIFIÉS (rouge) - Impact TRS ✓
+     * ✅ ARRÊTS PLANIFIÉS (vert) - Impact TRS ✗
      */
     showAddCauseModal() {
-      logger.debug('🔧 Affichage modal ajout cause');
+      logger.debug('🔧 [v4.0.117] Affichage modal ajout cause avec sections PLANIFIÉS vs NON PLANIFIÉS');
       
       const modal = document.getElementById('addCauseModal');
       const categoriesContainer = document.getElementById('equipmentCategoriesGrid');
@@ -371,14 +373,14 @@
       
       logger.info('✅ equipmentCategoriesGrid trouvé');
       
-      // 🛡️ VÉRIFICATION CRITIQUE: Dashboard doit être initialisé
-      if (!window.dashboard || typeof window.dashboard.getDowntimeCauses !== 'function') {
-        logger.error('❌ Dashboard non initialisé ou getDowntimeCauses manquant');
+      // 🛡️ VÉRIFICATION CRITIQUE: window.DOWNTIME_CATEGORIES doit être chargé
+      if (!window.DOWNTIME_CATEGORIES) {
+        logger.error('❌ window.DOWNTIME_CATEGORIES non chargé');
         categoriesContainer.innerHTML = `
           <div class="col-span-full p-6 text-center text-red-600">
             <i class="fas fa-exclamation-triangle text-3xl mb-3"></i>
             <p class="font-bold text-lg mb-2">Impossible de charger les catégories</p>
-            <p class="text-sm">Le système de catégories n'est pas encore chargé.</p>
+            <p class="text-sm">Le fichier downtime-categories.js n'est pas encore chargé.</p>
             <p class="text-sm mt-2">Veuillez rafraîchir la page et réessayer.</p>
           </div>
         `;
@@ -386,35 +388,92 @@
         return;
       }
       
-      // Récupérer les catégories depuis le dashboard
-      const causes = window.dashboard.getDowntimeCauses();
+      const categories = window.DOWNTIME_CATEGORIES;
+      logger.debug('📊 [v4.0.117] DOWNTIME_CATEGORIES chargé:', categories);
       
-      logger.debug('📊 Causes disponibles:', Object.keys(causes).length, 'catégories');
-      
-      // Remplir les catégories
+      // Vider le container
       categoriesContainer.innerHTML = '';
       
       // Référence stable à this
       const self = this;
       
-      Object.keys(causes).forEach(key => {
-        const category = causes[key];
-        logger.debug('  📁 Catégorie:', key, category.name, 'causes:', category.causes?.length);
-        
+      // 🎨 CRÉER LE HTML AVEC 2 SECTIONS COLORÉES
+      const sectionsHTML = `
+        <div class="col-span-full space-y-6">
+          
+          <!-- ❌ SECTION ARRÊTS NON PLANIFIÉS (ROUGE) -->
+          <div class="section-unplanned border-l-4 border-red-600 bg-red-50 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-xl font-bold text-red-700 flex items-center gap-2">
+                ${categories.unplanned.icon}
+                ${categories.unplanned.label}
+              </h3>
+              <span class="badge bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-semibold">
+                Impact TRS ✓
+              </span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" id="unplanned-causes">
+              <!-- Les causes non planifiées seront ajoutées ici -->
+            </div>
+          </div>
+          
+          <!-- ✅ SECTION ARRÊTS PLANIFIÉS (VERT) -->
+          <div class="section-planned border-l-4 border-green-600 bg-green-50 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-xl font-bold text-green-700 flex items-center gap-2">
+                ${categories.planned.icon}
+                ${categories.planned.label}
+              </h3>
+              <span class="badge bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-semibold">
+                Impact TRS ✗
+              </span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" id="planned-causes">
+              <!-- Les causes planifiées seront ajoutées ici -->
+            </div>
+          </div>
+          
+        </div>
+      `;
+      
+      categoriesContainer.innerHTML = sectionsHTML;
+      
+      // 🔴 REMPLIR LES CAUSES NON PLANIFIÉES
+      const unplannedContainer = document.getElementById('unplanned-causes');
+      categories.unplanned.reasons.forEach((reason) => {
         const btn = document.createElement('button');
-        btn.className = 'category-btn bg-white hover:bg-blue-50 p-4 rounded-lg border-2 border-blue-200 hover:border-blue-400 transition-all flex flex-col items-center gap-2';
+        btn.className = 'cause-btn bg-white hover:bg-red-100 p-3 rounded-lg border-2 border-red-300 hover:border-red-500 transition-all flex items-center gap-2 text-left shadow-sm hover:shadow-md';
         btn.innerHTML = `
-          <i class="${category.icon} text-2xl text-blue-600"></i>
-          <span class="font-medium text-gray-800">${category.name}</span>
+          <span class="text-2xl">${reason.icon}</span>
+          <span class="font-medium text-gray-800 text-sm">${reason.label}</span>
         `;
         btn.onclick = () => {
-          logger.debug('🔸 Clic sur catégorie:', key, category.name);
-          self.selectCategory(key, category);
+          logger.debug('🔴 [v4.0.117] Clic sur cause NON PLANIFIÉE:', reason.label);
+          self.showDurationInput('Arrêt Non Planifié', reason.label);
         };
-        categoriesContainer.appendChild(btn);
+        unplannedContainer.appendChild(btn);
       });
       
-      logger.info('✅ Modal addCauseModal prêt avec', Object.keys(causes).length, 'catégories');
+      logger.info(`✅ [v4.0.117] ${categories.unplanned.reasons.length} causes NON PLANIFIÉES ajoutées`);
+      
+      // 🟢 REMPLIR LES CAUSES PLANIFIÉES
+      const plannedContainer = document.getElementById('planned-causes');
+      categories.planned.reasons.forEach((reason) => {
+        const btn = document.createElement('button');
+        btn.className = 'cause-btn bg-white hover:bg-green-100 p-3 rounded-lg border-2 border-green-300 hover:border-green-500 transition-all flex items-center gap-2 text-left shadow-sm hover:shadow-md';
+        btn.innerHTML = `
+          <span class="text-2xl">${reason.icon}</span>
+          <span class="font-medium text-gray-800 text-sm">${reason.label}</span>
+        `;
+        btn.onclick = () => {
+          logger.debug('🟢 [v4.0.117] Clic sur cause PLANIFIÉE:', reason.label);
+          self.showDurationInput('Arrêt Planifié', reason.label);
+        };
+        plannedContainer.appendChild(btn);
+      });
+      
+      logger.info(`✅ [v4.0.117] ${categories.planned.reasons.length} causes PLANIFIÉES ajoutées`);
+      logger.info(`✅ [v4.0.117] Modal prêt avec ${categories.unplanned.reasons.length + categories.planned.reasons.length} causes au total`);
       
       // Afficher le modal
       this.showModal('addCauseModal');

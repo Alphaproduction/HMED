@@ -1125,21 +1125,21 @@ app.get('/', (c) => {
         <div id="addCauseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[60] flex items-center justify-center p-4 pointer-events-none">
           <div class="pointer-events-none">
             <div class="bg-white rounded-lg w-full max-w-4xl max-h-[85vh] overflow-y-auto pointer-events-auto">
-              <div class="p-4 border-b bg-gradient-to-r from-blue-500 to-indigo-500 text-white flex items-center justify-between sticky top-0 z-10">
+              <div class="p-4 border-b bg-gradient-to-r from-purple-600 to-indigo-600 text-white flex items-center justify-between sticky top-0 z-10">
                 <div>
                   <h3 class="text-lg font-semibold">
-                    <i class="fas fa-industry mr-2"></i>
-                    Sélectionnez l'équipement concerné
+                    <i class="fas fa-list-alt mr-2"></i>
+                    Sélectionnez la cause de l'arrêt
                   </h3>
-                  <p class="text-sm opacity-90 mt-1">Choisissez la catégorie d'équipement à l'origine de l'arrêt</p>
+                  <p class="text-sm opacity-90 mt-1">🔴 Arrêts Non Planifiés (Impact TRS ✓) | 🟢 Arrêts Planifiés (Impact TRS ✗)</p>
                 </div>
                 <button id="closeAddCauseModalBtn" class="text-white hover:text-gray-200 text-xl">
                   <i class="fas fa-times"></i>
                 </button>
               </div>
               
-              <div id="equipmentCategoriesGrid" class="p-6 grid grid-cols-2 md:grid-cols-3 gap-4">
-                {/* Sera rempli dynamiquement via JavaScript */}
+              <div id="equipmentCategoriesGrid" class="p-6">
+                {/* 🎯 v4.0.117 Phase 3: Sera rempli avec 2 sections colorées (NON PLANIFIÉS rouge + PLANIFIÉS vert) */}
               </div>
             </div>
           </div>
