@@ -843,20 +843,27 @@ class ProductionDashboard {
         let downtime = 0;
         
         if (downtimeCell) {
+          // 🔍 v4.0.150: DEBUG - Afficher la structure HTML de la cellule
+          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - HTML cellule:`, downtimeCell.outerHTML.substring(0, 200));
+          
           // Essayer de lire depuis input ou span
           const downtimeInput = downtimeCell.querySelector('input');
           const downtimeSpan = downtimeCell.querySelector('.display-value');
           const downtimeRawValue = downtimeInput ? downtimeInput.value : (downtimeSpan ? downtimeSpan.textContent : downtimeCell.textContent);
           
-          // Parser la valeur (peut être "10.5" ou "10,5" ou "10")
-          const downtimeStr = String(downtimeRawValue).trim().replace(',', '.');
+          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - Input:`, downtimeInput ? 'OUI' : 'NON');
+          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - Span:`, downtimeSpan ? 'OUI' : 'NON');
+          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - RawValue:`, downtimeRawValue);
+          
+          // Parser la valeur (peut être "10.5" ou "10,5" ou "10" ou "22m")
+          const downtimeStr = String(downtimeRawValue).trim().replace(',', '.').replace('m', '');
           downtime = parseFloat(downtimeStr) || 0;
           
-          console.log(`📊 [v4.0.148 getTableData] ${hour} T${team}: downtime LU = ${downtime.toFixed(1)}min (raw="${downtimeRawValue}")`);
+          console.log(`📊 [v4.0.150 getTableData] ${hour} T${team}: downtime LU = ${downtime.toFixed(1)}min (raw="${downtimeRawValue}")`);
         } else {
           // Fallback: calculer si colonne absente
           downtime = this.calculateDowntime(quantityProduced, hour);
-          console.log(`⚠️ [v4.0.148 getTableData] ${hour} T${team}: downtime CALCULÉ = ${downtime.toFixed(1)}min (colonne absente)`);
+          console.log(`⚠️ [v4.0.150 getTableData] ${hour} T${team}: downtime CALCULÉ = ${downtime.toFixed(1)}min (colonne absente)`);
         }
         
         // 🔥 v4.0.111: Vérifier si cet arrêt a une justification
