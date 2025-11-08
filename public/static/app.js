@@ -3054,10 +3054,12 @@ class ProductionDashboard {
           // ÉTAPE 2: Charger état cellules d'arrêt
           await this.loadDowntimeColumnStates();
           
-          // ÉTAPE 3: Calculer alertes avec données API (contiennent downtime_justified depuis v4.0.128)
-          console.log(`🔧 [v4.0.130] Calcul alertes avec result.data (source: DB production_data)`);
-          console.log(`📋 [v4.0.130] Données: ${result.data.length} lignes, exemple:`, result.data[0]);
-          this.debouncedUpdatePriorityAlerts(result.data); // 🛡️ v4.0.68: Version debouncée (250ms)
+          // ÉTAPE 3: Calculer alertes avec données DOM (calcul frais via calculateDowntime)
+          // 🔥 v4.0.134: FIX DÉFINITIF - Ne PLUS passer result.data (périmé après modifications utilisateur)
+          // updatePriorityAlerts() lit le DOM HTML et recalcule downtime avec calculateDowntime()
+          // Cela garantit cohérence avec calculateTRSMetrics (même source de données)
+          console.log(`🔧 [v4.0.134] Calcul alertes depuis DOM (calculateDowntime() - source fraîche)`);
+          this.debouncedUpdatePriorityAlerts(null); // 🛡️ v4.0.68: Version debouncée (250ms)
           
           // ÉTAPE 4: Restaurer cerveaux IA
           logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
@@ -9274,19 +9276,12 @@ class ProductionDashboard {
       const produced = parseInt(producedRaw) || 0;
       const compliant = parseInt(compliantRaw) || 0;
       
-      // 🔧 v1.0.15: Utiliser downtime des DONNÉES si disponible (plus fiable)
+      // 🔥 v4.0.134: TOUJOURS calculer downtime avec calculateDowntime() (source de vérité)
+      // Ne JAMAIS utiliser row.downtime_minutes de l'API (peut être périmé après modifications utilisateur)
+      // Cohérence garantie avec calculateTRSMetrics qui utilise aussi calculateDowntime()
       let downtime = 0;
-      console.log(`🔍 [Alerte] ${hour} Équipe ${team}: row.downtime_minutes = ${row.downtime_minutes} (type: ${typeof row.downtime_minutes})`);
-      
-      if (row.downtime_minutes !== undefined && row.downtime_minutes !== null) {
-        // Utiliser le downtime déjà calculé par le backend (source de vérité)
-        downtime = row.downtime_minutes;
-        console.log(`✅ [Alerte] ${hour} Équipe ${team}: Downtime depuis données API = ${downtime.toFixed(1)} min (produced=${produced}, raw="${producedRaw}")`);
-      } else {
-        // Fallback: calculer nous-mêmes
-        downtime = this.calculateDowntime(isDoubleZero ? 0 : produced, hour);
-        console.log(`⚠️ [Alerte] ${hour} Équipe ${team}: Downtime calculé = ${downtime.toFixed(1)} min (fallback)`);
-      }
+      downtime = this.calculateDowntime(isDoubleZero ? 0 : produced, hour);
+      console.log(`🔍 [Alerte v4.0.134] ${hour} Équipe ${team}: Downtime calculé = ${downtime.toFixed(1)} min (produced=${produced}, raw="${producedRaw}")`);
       
       // 🚫 FILTRE: Ignorer lignes avec downtime < 5 min (pas d'alerte nécessaire)
       if (downtime < 5) {

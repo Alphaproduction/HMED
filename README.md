@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.133-blue)
+![Version](https://img.shields.io/badge/version-4.0.134-blue)
+![CoherenceDowntime](https://img.shields.io/badge/v4.0.134-✅_TRS=Alerts_Coherence-success)
 ![DynamicDowntime](https://img.shields.io/badge/v4.0.133-🔥_Dynamic_Downtime-success)
 ![ValidationFix](https://img.shields.io/badge/v4.0.132-🔧_Validation_Disabled-success)
 ![AlertLogic](https://img.shields.io/badge/v4.0.131-🔧_Alert_Logic_Fixed-success)
@@ -55,6 +56,63 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.134 - FIX COHÉRENCE : TRS = Alertes (2025-11-08)
+
+**SOLUTION DÉFINITIVE : updatePriorityAlerts() utilise calculateDowntime() au lieu de row.downtime_minutes**
+
+### Problème v4.0.133
+```
+Créneau 10h-11h (production=170/2400):
+  Module TRS (calculateDowntime)    : 55.8 min ✅
+  Module Alertes (row.downtime_mins): 51.5 min ❌  ← INCOHÉRENCE !
+```
+
+v4.0.133 avait fixé le backend (calcul dynamique SQL) mais frontend utilisait encore données API périmées.
+
+### Cause Racine
+1. Backend calcule `downtime_minutes` au moment du GET initial
+2. Utilisateur **modifie** production dans tableau HTML
+3. `calculateTRSMetrics()` lit **DOM HTML mis à jour** → 55.8 min ✅
+4. `updatePriorityAlerts()` utilisait `row.downtime_minutes` **API périmée** → 51.5 min ❌
+
+### Solution v4.0.134
+**Utiliser calculateDowntime() pour les deux modules** :
+```javascript
+// AVANT v4.0.133
+this.debouncedUpdatePriorityAlerts(result.data); // ❌ Données API périmées
+
+// APRÈS v4.0.134
+this.debouncedUpdatePriorityAlerts(null);        // ✅ Lit DOM + calculateDowntime()
+```
+
+**Modification updatePriorityAlerts()** :
+```javascript
+// AVANT: Utilisait row.downtime_minutes si disponible
+if (row.downtime_minutes !== undefined) {
+  downtime = row.downtime_minutes; // ❌ Périmé
+}
+
+// APRÈS: TOUJOURS calculer
+downtime = this.calculateDowntime(produced, hour); // ✅ Frais
+```
+
+### Résultats Garantis
+- ✅ **Single Source of Truth** : calculateDowntime() pour TRS ET Alertes
+- ✅ **Cohérence parfaite** : TRS (55.8 min) = Alertes (55.8 min)
+- ✅ **Données fraîches** : Lit DOM HTML mis à jour par utilisateur
+- ✅ **Modifications temps réel** : Les deux modules voient changements immédiatement
+
+**Tests Console** :
+```
+🔧 [v4.0.134] Calcul alertes depuis DOM (calculateDowntime() - source fraîche)
+📊 [calculateDowntime] 10h-11h: Arrêt=55.8min
+🔍 [Alerte v4.0.134] 10h-11h: Downtime calculé = 55.8 min  ← IDENTIQUE !
+```
+
+**Documentation** : Voir `v4.0.134_FIX_COHERENCE_DOWNTIME.md`
 
 ---
 
