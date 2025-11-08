@@ -1,9 +1,16 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.155 - FIX TRS ≠ TRG (MODULE)
+// VERSION: v4.0.156 - FIX TRS/TRG AVEC impactTRS
 // MISE À JOUR: 2025-11-08
 // 
-// 🔥 FIX CRITIQUE v4.0.155:
+// 🔥 FIX CRITIQUE v4.0.156:
+// - getTableData() lit maintenant impactTRS depuis justifications
+// - production-calculations.js vérifie impactTRS (pas juste hasJustification)
+// - impactTRS = 0 → Arrêt PLANIFIÉ → N'impacte PAS TRS (mais compte dans total downtime)
+// - impactTRS = 1 → Arrêt NON PLANIFIÉ → Impacte TRS
+// - TRS maintenant correct avec arrêts planifiés exclus
+// 
+// 🔥 FIX v4.0.155:
 // - MODULE production-calculations.js retournait trg = trs (ligne 306)
 // - Correction: trg = (performance × quality) / 100 dans le MODULE
 // - TRS = Disponibilité × Performance × Qualité / 10000
@@ -888,9 +895,13 @@ class ProductionDashboard {
           console.log(`⚠️ [v4.0.150 getTableData] ${hour} T${team}: downtime CALCULÉ = ${downtime.toFixed(1)}min (colonne absente)`);
         }
         
-        // 🔥 v4.0.111: Vérifier si cet arrêt a une justification
+        // 🔥 v4.0.156: Lire les informations de justification (type, impactTRS, impactTRG)
         const downtimeKey = `${hour}_${team}`;
-        const hasJustification = this.justifiedDowntimes && this.justifiedDowntimes.has(downtimeKey);
+        const justificationData = this.justifiedDowntimes && this.justifiedDowntimes.get(downtimeKey);
+        const hasJustification = !!justificationData;
+        
+        // 🔥 v4.0.156: Vérifier si c'est un arrêt PLANIFIÉ (impact TRS = 0)
+        const isPlannedDowntime = hasJustification && justificationData.impactTRS === 0;
         
         const rowData = {
           hour: hour,
@@ -901,6 +912,10 @@ class ProductionDashboard {
           downtime: downtime,
           hasJustification: hasJustification, // 🔥 v4.0.111: Nouveau champ pour TRS
           downtimeJustified: hasJustification ? 1 : 0, // Alias pour compatibilité
+          isPlannedDowntime: isPlannedDowntime, // 🔥 v4.0.156: Arrêt planifié (n'impacte pas TRS)
+          justificationType: justificationData ? justificationData.type : null, // 🔥 v4.0.156: Type (planned/unplanned)
+          impactTRS: justificationData ? justificationData.impactTRS : 1, // 🔥 v4.0.156: Impact TRS (0=planifié, 1=impacte)
+          impactTRG: justificationData ? justificationData.impactTRG : 1, // 🔥 v4.0.156: Impact TRG
           comment: cells[6]?.querySelector('input,textarea')?.value || cells[6]?.textContent?.trim() || '',
           fabricationOrder: this.currentFabricationOrder || '',
           batchNumber: this.currentBatchNumber || ''
@@ -1027,12 +1042,21 @@ class ProductionDashboard {
     const avgPerformance = performancePerLine.length > 0 ? performancePerLine.reduce((sum, val) => sum + val, 0) / performancePerLine.length : 0;
     const avgQuality = qualityPerLine.length > 0 ? qualityPerLine.reduce((sum, val) => sum + val, 0) / qualityPerLine.length : 0;
     
-    console.log(`\n✅ [v4.0.145 JAUGES] RÉSULTATS MOYENNES (comme graphique):`);
-    console.log(`   TRS moyen = ${avgTRS.toFixed(1)}%`);
-    console.log(`   TRG moyen = ${avgTRG.toFixed(1)}%`);
-    console.log(`   Disponibilité moyenne = ${avgAvailability.toFixed(1)}%`);
-    console.log(`   Performance moyenne = ${avgPerformance.toFixed(1)}%`);
-    console.log(`   Qualité moyenne = ${avgQuality.toFixed(1)}%`);
+    console.log(`\n✅ [v4.0.156 JAUGES] RÉSULTATS MOYENNES (comme graphique):`);
+    console.log(`   🔵 TRS moyen = ${avgTRS.toFixed(1)}% (avec Disponibilité)`);
+    console.log(`   🟢 TRG moyen = ${avgTRG.toFixed(1)}% (sans Disponibilité)`);
+    console.log(`   ⚪ Disponibilité moyenne = ${avgAvailability.toFixed(1)}%`);
+    console.log(`   🟡 Performance moyenne = ${avgPerformance.toFixed(1)}%`);
+    console.log(`   🟠 Qualité moyenne = ${avgQuality.toFixed(1)}%`);
+    
+    // 🔥 v4.0.156: DEBUG TRS vs TRG
+    if (Math.abs(avgTRS - avgTRG) < 0.1) {
+      console.warn(`⚠️  [v4.0.156] TRS ≈ TRG (${avgTRS.toFixed(1)}%) → Disponibilité ≈ 100%`);
+      console.warn(`⚠️  Vérifiez que les arrêts NON PLANIFIÉS ont bien impactTRS=1`);
+    } else {
+      console.log(`✅ [v4.0.156] TRS ≠ TRG → Disponibilité = ${avgAvailability.toFixed(1)}% → Arrêts impactant TRS détectés`);
+    }
+    
     console.log(`🏍️ === FIN CALCUL JAUGES ===\n`);
     
     // Mettre à jour les valeurs avec les MOYENNES

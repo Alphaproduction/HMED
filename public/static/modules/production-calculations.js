@@ -239,14 +239,20 @@ export function calculateEfficiency(totalProduced, theoreticalTotal) {
 export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
   const workingHours = tableData.length;
   
-  // 🔥 v4.0.111: Ne compter QUE les arrêts NON justifiés
-  // Les arrêts planifiés/justifiés (pause, maintenance préventive, etc.) ne doivent PAS impacter la disponibilité
+  // 🔥 v4.0.156: Compter UNIQUEMENT les arrêts qui impactent TRS
+  // impactTRS = 0 → Arrêt PLANIFIÉ (pause, changement de série) → N'impacte PAS TRS
+  // impactTRS = 1 → Arrêt NON PLANIFIÉ (panne, attente) → Impacte TRS
   const totalDowntime = tableData.reduce((sum, row) => {
-    // Si l'arrêt a une justification, on ne le compte PAS dans la disponibilité
-    if (row.hasJustification || row.downtimeJustified) {
-      console.log(`⏭️  [v4.0.111] Arrêt justifié EXCLU du TRS: ${row.hour} Équipe ${row.team} - ${row.downtime}min`);
+    const impactTRS = row.impactTRS !== undefined ? row.impactTRS : 1;
+    
+    // Si impactTRS = 0, c'est un arrêt PLANIFIÉ qui ne doit PAS impacter la disponibilité
+    if (impactTRS === 0) {
+      console.log(`⏭️  [v4.0.156] Arrêt PLANIFIÉ EXCLU du TRS: ${row.hour} Équipe ${row.team} - ${row.downtime}min (impactTRS=0)`);
       return sum; // Ne pas ajouter au downtime
     }
+    
+    // Si impactTRS = 1, c'est un arrêt qui impacte le TRS
+    console.log(`🔴 [v4.0.156] Arrêt impactant TRS: ${row.hour} Équipe ${row.team} - ${row.downtime}min (impactTRS=${impactTRS})`);
     return sum + (row.downtime || 0);
   }, 0);
   
