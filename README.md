@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.147-blue)
+![Version](https://img.shields.io/badge/version-4.0.148-blue)
+![ReadRealDowntime](https://img.shields.io/badge/v4.0.148-✅_Read_Real_Downtime_From_Column-critical)
 ![TotalDowntime](https://img.shields.io/badge/v4.0.147-✅_Total_Arrêts_All_Included-success)
 ![TRGFormula](https://img.shields.io/badge/v4.0.146-✅_TRG_≠_TRS_Correct-success)
 ![GraphGaugesSync](https://img.shields.io/badge/v4.0.145-✅_Gauges_Sync_With_Graph-success)
@@ -76,6 +77,78 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.148 - FIX ULTRA CRITIQUE : Lire VRAIS Arrêts depuis Colonne (2025-11-08)
+
+**OBJECTIF : L'afficheur doit calculer le total des VRAIS arrêts lus depuis la colonne du tableau, PAS calculés !**
+
+### 🚨 Bug Majeur Détecté dans getTableData()
+
+**`getTableData()` CALCULAIT les arrêts au lieu de les LIRE depuis la colonne !**
+
+```javascript
+// ❌ ANCIEN CODE (ligne 840):
+const downtime = this.calculateDowntime(quantityProduced, hour);
+// Résultat: Calcule objectif - production = arrêts théoriques
+// MAIS ignore les arrêts supplémentaires saisis manuellement !
+
+// Exemple:
+// - Objectif: 2400, Production: 2200 → Calcul: 10 min
+// - MAIS la colonne Arrêts contient: 58 min (avec pauses, pannes, etc.)
+// → L'afficheur montrait 58 min au lieu de 158 min ! ❌
+```
+
+### ✅ Solution v4.0.148
+
+**Lire les arrêts RÉELS depuis la colonne "Arrêts" (cell[4]) :**
+
+```javascript
+// ✅ NOUVEAU CODE v4.0.148 (ligne 839-863):
+const downtimeCell = cells[4];
+let downtime = 0;
+
+if (downtimeCell) {
+  // LIRE depuis input ou span
+  const downtimeInput = downtimeCell.querySelector('input');
+  const downtimeSpan = downtimeCell.querySelector('.display-value');
+  const downtimeRawValue = downtimeInput ? downtimeInput.value 
+    : (downtimeSpan ? downtimeSpan.textContent : downtimeCell.textContent);
+  
+  // Parser (gère "10.5", "10,5", "10")
+  const downtimeStr = String(downtimeRawValue).trim().replace(',', '.');
+  downtime = parseFloat(downtimeStr) || 0;
+  
+  console.log(`📊 [v4.0.148] ${hour} T${team}: downtime LU = ${downtime}min`);
+} else {
+  // Fallback: calculer si colonne absente
+  downtime = this.calculateDowntime(quantityProduced, hour);
+}
+```
+
+### 📊 Impact
+
+| Situation | v4.0.147 (Bugué) | v4.0.148 (Corrigé) |
+|-----------|------------------|---------------------|
+| Arrêts calculés: 10 min<br>Arrêts saisis colonne: 58 min | Affiche 10 min ❌ | Affiche 58 min ✅ |
+| Arrêts calculés: 15 min<br>Arrêts saisis colonne: 120 min | Affiche 15 min ❌ | Affiche 120 min ✅ |
+| Plusieurs lignes avec arrêts réels | Total incorrect ❌ | Total correct ✅ |
+
+### 🎯 Comportement Attendu
+
+**Maintenant, l'afficheur montre le TOTAL RÉEL de TOUS les arrêts (calculés + saisis manuellement) !**
+
+### 🔧 Fichiers Modifiés
+
+- `public/static/app.js`
+  - Ligne 839-863 : `getTableData()` - Lecture arrêts depuis colonne
+
+### 🏷️ Commit
+
+```bash
+git commit -m "v4.0.148 - FIX ULTRA CRITIQUE: Lire VRAIS arrêts depuis colonne tableau"
+```
 
 ---
 
