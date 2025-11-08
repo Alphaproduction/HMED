@@ -2979,6 +2979,131 @@ class ProductionDashboard {
   
   // ❌ v4.0.130: SUPPRIMÉ fonction getTableData() - causait lecture DOM périmé
   
+  /**
+   * 🔥 v4.0.141: SOLUTION RADICALE FINALE
+   * Charger → Fusionner → Calculer (une seule fois, avec données fraîches garanties)
+   */
+  async chargerEtAfficherDonneesFraiches(mergedData, rawData) {
+    console.log(`\n🎯 [v4.0.141] === DÉBUT CHARGEMENT DONNÉES FRAÎCHES ===\n`);
+    
+    try {
+      // ═══════════════════════════════════════════════════════════════
+      // ÉTAPE 1 : TOUT CHARGER (avec VRAIES Promises qui bloquent)
+      // ═══════════════════════════════════════════════════════════════
+      console.log(`📥 [v4.0.141 ÉTAPE 1/3] Chargement justifications depuis DB...`);
+      
+      // 🛡️ Attendre que les justifications soient VRAIMENT chargées
+      await this.loadJustificationsFromDatabase();
+      
+      // 🔍 VALIDATION: Vérifier que justifications sont bien dans this.justifiedDowntimes
+      const justifCount = this.justifiedDowntimes ? this.justifiedDowntimes.size : 0;
+      console.log(`✅ [v4.0.141] ${justifCount} justifications chargées dans Map`);
+      
+      console.log(`📥 [v4.0.141 ÉTAPE 1/3] Chargement états cellules...`);
+      await this.loadDowntimeColumnStates();
+      console.log(`✅ [v4.0.141] États cellules chargés`);
+      
+      // ═══════════════════════════════════════════════════════════════
+      // ÉTAPE 2 : TOUT FUSIONNER (créer UN SEUL jeu de données)
+      // ═══════════════════════════════════════════════════════════════
+      console.log(`🔀 [v4.0.141 ÉTAPE 2/3] Fusion données production + justifications...`);
+      
+      // 🎯 Lire les données FRAÎCHES du tableau (APRÈS justifications chargées)
+      const tableDataFrais = this.getTableData();
+      console.log(`📊 [v4.0.141] Données fraîches lues: ${tableDataFrais.length} lignes`);
+      
+      // 🔍 VALIDATION CRITIQUE: Vérifier que justifications sont appliquées
+      const lignesJustifiees = tableDataFrais.filter(row => row.hasJustification).length;
+      console.log(`✅ [v4.0.141] ${lignesJustifiees} lignes ont hasJustification=true`);
+      
+      // 🔍 VALIDATION CORRUPTION: Vérifier conformes ≤ produits
+      let corruptionDetectee = false;
+      tableDataFrais.forEach(row => {
+        const toNum = window.toNumber || Number;
+        const produits = toNum(row.quantityProduced) || 0;
+        const conformes = toNum(row.quantityCompliant) || 0;
+        
+        if (conformes > produits && produits > 0) {
+          console.error(`❌ [v4.0.141] CORRUPTION: ${row.hour} T${row.team} - ${conformes} conformes > ${produits} produits`);
+          corruptionDetectee = true;
+          // 🛡️ Correction automatique
+          row.quantityCompliant = produits;
+        }
+      });
+      
+      if (corruptionDetectee) {
+        console.error(`🚨 [v4.0.141] CORRUPTION DÉTECTÉE et CORRIGÉE dans tableData`);
+      }
+      
+      const totalProduits = tableDataFrais.reduce((sum, row) => sum + (window.toNumber ? window.toNumber(row.quantityProduced) : Number(row.quantityProduced) || 0), 0);
+      const totalConformes = tableDataFrais.reduce((sum, row) => sum + (window.toNumber ? window.toNumber(row.quantityCompliant) : Number(row.quantityCompliant) || 0), 0);
+      console.log(`📊 [v4.0.141] VALIDATION: Total produits=${totalProduits}, conformes=${totalConformes}`);
+      
+      if (totalConformes > totalProduits) {
+        console.error(`🚨 [v4.0.141] CORRUPTION GLOBALE: ${totalConformes} > ${totalProduits}`);
+      }
+      
+      // ═══════════════════════════════════════════════════════════════
+      // ÉTAPE 3 : TOUT CALCULER (UNE SEULE FOIS avec données fraîches)
+      // ═══════════════════════════════════════════════════════════════
+      console.log(`🧮 [v4.0.141 ÉTAPE 3/3] Calcul TRS avec données fraîches...`);
+      
+      // 🎯 Initialiser graphique (ne calcule PAS TRS)
+      this.updateChart(rawData);
+      
+      // 🎯 Rendre tableau visible
+      const tableWrapper = document.querySelector('.modern-table-wrapper');
+      if (tableWrapper) {
+        tableWrapper.style.display = 'block';
+      }
+      
+      // 🎯 CALCULER TRS UNE SEULE FOIS (avec tableDataFrais qui contient justifications)
+      console.log(`📊 [v4.0.141] Appel updateKPIsFromTableData() avec données fraîches...`);
+      this.updateKPIsFromTableData(tableDataFrais);
+      
+      console.log(`📊 [v4.0.141] Appel updateMainDashboardCards() avec données fraîches...`);
+      this.updateMainDashboardCards(tableDataFrais);
+      
+      console.log(`📊 [v4.0.141] Appel updateTRSGauges() avec données fraîches...`);
+      this.updateTRSGauges(tableDataFrais);
+      
+      console.log(`📊 [v4.0.141] Appel updateMainTableStats() avec données fraîches...`);
+      if (typeof updateMainTableStats === 'function') {
+        const dataForStats = tableDataFrais.map(row => ({
+          quantity_produced: row.quantityProduced,
+          quantity_compliant: row.quantityCompliant,
+          downtime_minutes: row.downtime
+        }));
+        updateMainTableStats(dataForStats);
+      }
+      
+      console.log(`✅ [v4.0.141] UN SEUL calcul TRS effectué avec données fraîches`);
+      
+      // 🎯 CALCULER ALERTES (avec MÊMES données fraîches)
+      console.log(`🚨 [v4.0.141] Calcul alertes avec données fraîches...`);
+      await this.updatePriorityAlerts(null); // null = va relire getTableData() qui est maintenant frais
+      console.log(`✅ [v4.0.141] Alertes calculées`);
+      
+      // 🎯 Finalisation
+      this.updateHourlyPerformances();
+      this.restoreAllAIBrainIcons();
+      this.scanAndBlinkDowntimes();
+      this.updateTableObjectivesColumn();
+      
+      console.log(`\n🎯 [v4.0.141] === FIN - DONNÉES FRAÎCHES GARANTIES ===\n`);
+      
+      // 🛡️ Marquer fin du chargement initial
+      setTimeout(() => {
+        window.APP_STATE.isInitialDataLoad = false;
+        console.log('✅ [v4.0.141] Chargement initial terminé');
+      }, 1000);
+      
+    } catch (error) {
+      console.error('❌ [v4.0.141] Erreur chargement données fraîches:', error);
+      throw error;
+    }
+  }
+  
   async loadProductionData() {
     try {
       console.log(`🔄 [loadProductionData] Chargement pour date=${this.currentDate}, équipe=${this.currentTeam}`);
@@ -3019,53 +3144,12 @@ class ProductionDashboard {
         // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes sans ID (CAUSE RACINE)
         await this.ensureAllRowIds();
         
-        // 🔥 v4.0.139: RESTRUCTURATION COMPLÈTE - ORDRE STRICT AVEC CALCUL SYNCHRONE
-        console.log(`🎯 [v4.0.139] ============================================`);
-        console.log(`🎯 [v4.0.139] DÉBUT RESTRUCTURATION RADICALE`);
-        console.log(`🎯 [v4.0.139] ============================================`);
+        // 🔥 v4.0.141: SOLUTION RADICALE FINALE - CHARGER → FUSIONNER → CALCULER
+        console.log(`🎯 [v4.0.141] ============================================`);
+        console.log(`🎯 [v4.0.141] SOLUTION RADICALE FINALE`);
+        console.log(`🎯 [v4.0.141] ============================================`);
         
-        // ÉTAPE 1: CHARGER TOUTES LES DONNÉES (await = BLOCAGE jusqu'à fin)
-        console.log(`🔧 [v4.0.139] ÉTAPE 1/5: Chargement justifications depuis DB...`);
-        await this.loadJustificationsFromDatabase();
-        console.log(`✅ [v4.0.139] Justifications chargées`);
-        
-        console.log(`🔧 [v4.0.139] ÉTAPE 2/5: Chargement états cellules...`);
-        await this.loadDowntimeColumnStates();
-        console.log(`✅ [v4.0.139] États cellules chargés`);
-        
-        // ÉTAPE 2: INITIALISER GRAPHIQUE (ne calcule PAS TRS)
-        console.log(`🔧 [v4.0.139] ÉTAPE 3/5: Initialisation graphique...`);
-        this.updateChart(result.data);
-        console.log(`✅ [v4.0.139] Graphique initialisé`);
-        
-        // Rendre le tableau visible MAINTENANT
-        const tableWrapper = document.querySelector('.modern-table-wrapper');
-        if (tableWrapper) {
-          tableWrapper.style.display = 'block';
-          logger.debug('📊 Tableau rendu visible');
-        }
-        
-        // ÉTAPE 3: CALCULER TRS UNE SEULE FOIS (SYNCHRONE - SANS requestAnimationFrame)
-        console.log(`🔧 [v4.0.139] ÉTAPE 4/5: Calcul TRS SYNCHRONE (UN SEUL calcul avec justifications)...`);
-        if (typeof this.updateAllDisplaysSync === 'function') {
-          this.updateAllDisplaysSync(); // ✅ VERSION SYNCHRONE
-          console.log('✅ [v4.0.139] updateAllDisplaysSync() terminé - UN SEUL calcul TRS effectué');
-        } else {
-          console.error('❌ [v4.0.139] updateAllDisplaysSync() non disponible !');
-          // Fallback sur version async (cas de transition)
-          if (typeof this.updateAllDisplays === 'function') {
-            this.updateAllDisplays();
-          }
-        }
-        
-        // ÉTAPE 4: CALCULER ALERTES (APRÈS TRS)
-        console.log(`🔧 [v4.0.139] ÉTAPE 5/5: Calcul alertes APRÈS TRS...`);
-        await this.updatePriorityAlerts(null);
-        console.log(`✅ [v4.0.139] Alertes calculées`);
-        
-        console.log(`🎯 [v4.0.139] ============================================`);
-        console.log(`🎯 [v4.0.139] RESTRUCTURATION TERMINÉE - DONNÉES FRAÎCHES`);
-        console.log(`🎯 [v4.0.139] ============================================`);
+        await this.chargerEtAfficherDonneesFraiches(mergedData, result.data);
         
         // ÉTAPE 5: Mettre à jour les performances
         this.updateHourlyPerformances();
