@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.128-blue)
+![Version](https://img.shields.io/badge/version-4.0.129-blue)
+![AlertSync](https://img.shields.io/badge/v4.0.129-🔧_Alert_Synchronization_Fixed-success)
 ![JustifiedFix](https://img.shields.io/badge/v4.0.128-🔧_Downtime_Justified_Fixed-success)
 ![DecimalFix](https://img.shields.io/badge/v4.0.127-🔧_Decimal_Display_Fixed-success)
 ![RESET_Fix](https://img.shields.io/badge/v4.0.119-🔧_RESET_Button_Fixed-success)
@@ -50,6 +51,48 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🔧 v4.0.129 - Fix Synchronisation Alertes vs TRS (2025-11-08)
+
+**CRITIQUE : Désynchronisation données - Alertes utilisaient données périmées !**
+
+### Problème résolu
+- **Symptôme** : Après justification, TRS correct MAIS alertes toujours rouges (arrêts marqués "non justifiés")
+- **Impact** : Incohérence visible utilisateur - TRS exclut arrêt justifié mais alerte reste rouge
+- **Cause racine** : `updatePriorityAlerts()` appelé AVANT `loadJustificationsFromDatabase()`
+  - Les alertes recevaient `result.data` avec `downtime_justified = 0` (valeurs par défaut)
+  - TRS correct car il lit le DOM APRÈS chargement des justifications
+
+### Solution v4.0.129 implémentée
+- ✅ **Inversion ordre d'exécution** : `loadJustifications()` → `getTableData()` → `updatePriorityAlerts()`
+- ✅ **Nouvelle fonction `getTableData()`** : Lit données fraîches depuis DOM après chargement justifications
+- ✅ **Synchronisation DOM** : `row.dataset.downtimeJustified` mis à jour par :
+  - `createTableRow()` - Création initiale
+  - `loadJustificationsFromDatabase()` - Chargement depuis DB
+  - `saveJustificationToTable()` - Nouvelle justification
+- ✅ **Source unique de vérité** : `updatePriorityAlerts()` utilise `row.downtime_justified` depuis données synchronisées
+
+### Code modifié (public/static/app.js)
+```javascript
+// AVANT v4.0.129 (INCORRECT)
+this.debouncedUpdatePriorityAlerts(result.data);  // Données SANS justifications
+await this.loadJustificationsFromDatabase();      // Chargé APRÈS
+
+// APRÈS v4.0.129 (CORRECT)
+await this.loadJustificationsFromDatabase();      // Chargé D'ABORD
+const freshDataFromDOM = this.getTableData();     // Lit DOM mis à jour
+this.debouncedUpdatePriorityAlerts(freshDataFromDOM); // Données AVEC justifications
+```
+
+### Résultats
+- ✅ **TRS et Alertes synchronisés** : Même source de vérité (DOM)
+- ✅ **Alertes vertes immédiatement** après justification
+- ✅ **Cohérence complète** après F5 ou rechargement
+- ✅ **6 points de synchronisation** : createTableRow, loadJustifications, saveJustification, getTableData, updatePriorityAlerts, dataset
+
+**📋 Documentation complète** : Voir `v4.0.129_FIX_SYNC_ALERTES.md` (10 KB)
 
 ---
 
