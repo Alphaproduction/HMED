@@ -491,8 +491,18 @@ class QueueManager {
       const result = await response.json();
       window.logger?.debug?.bind(window.logger) || console.log('[QueueManager] Ensure success:', item.data.hour, item.data.team);
       
-      // 🚀 v2.6.36.6: Émettre événement
-      this.emitEvent('ensure-success', { item });
+      // ✅ v4.0.122: CRITIQUE - Retourner ID réel pour remplacer ID temporaire
+      const realId = result.id;
+      window.logger?.info?.bind(window.logger) || console.log(`✅ [v4.0.122] ID réel obtenu: ${realId} pour ${item.data.hour} T${item.data.team}`);
+      
+      // 🚀 v4.0.122: Émettre événement avec ID réel
+      this.emitEvent('ensure-success', { 
+        item, 
+        realId,  // ✅ AJOUTÉ: ID réel pour remplacer temp ID
+        date: item.data.date,
+        hour: item.data.hour,
+        team: item.data.team_number
+      });
       
       return true;
     } catch (error) {
@@ -528,6 +538,7 @@ class QueueManager {
         fabrication_order, 
         batch_number, 
         hourlyTarget, 
+        downtime_minutes,  // ✅ v4.0.121: AJOUTÉ pour synchroniser avec frontend
         downtime_justified 
       } = item.data;
 
@@ -540,7 +551,7 @@ class QueueManager {
       
       // 🔥 v4.0.49: Vérifier si auto-fix est activé
       const hourlyReminderConfig = JSON.parse(localStorage.getItem('hourlyReminderConfig') || '{}');
-      const autoFixEnabled = hourlyReminderConfig.autoFixEnabled !== false; // Par défaut: true
+      const autoFixEnabled = hourlyReminderConfig.autoFixEnabled === true; // ✅ v4.0.122: Par défaut DÉSACTIVÉ
       
       // 🔧 v4.0.78: Récupérer la date actuelle depuis le dashboard
       const currentDate = window.dashboard?.currentDate || new Date().toISOString().split('T')[0];
@@ -564,6 +575,7 @@ class QueueManager {
         fabrication_order: fabrication_order ?? '',
         batch_number: batch_number ?? '',
         hourlyTarget: hourlyTarget ?? 2400,  // 🔧 v4.0.120: FIX - hourlyTarget (compatible backend)
+        downtime_minutes: downtime_minutes,  // ✅ v4.0.121: AJOUTÉ - Utiliser calcul frontend
         downtime_justified: downtime_justified ?? 0,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       } : {
@@ -574,6 +586,7 @@ class QueueManager {
         fabrication_order: fabrication_order,
         batch_number: batch_number,
         hourlyTarget: hourlyTarget,  // 🔧 v4.0.120: FIX - hourlyTarget (compatible backend)
+        downtime_minutes: downtime_minutes,  // ✅ v4.0.121: AJOUTÉ - Utiliser calcul frontend
         downtime_justified: downtime_justified,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       };

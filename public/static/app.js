@@ -15326,6 +15326,36 @@ window.ProductionDashboard = ProductionDashboard;
 // Le QueueManager déclenche les calculs UI APRÈS sauvegarde réussie
 // Flux correct: Clic → Queue → Sauvegarde → Événement → Calculs UI
 if (window.queueManager) {
+  // ✅ v4.0.122: CRITIQUE - Remplacer ID temporaire par ID réel après ensure
+  window.queueManager.on('ensure-success', (data) => {
+    const { realId, date, hour, team } = data;
+    
+    if (!realId) {
+      logger.error(`❌ [v4.0.122] ensure-success sans realId pour ${hour} T${team}`);
+      return;
+    }
+    
+    // Trouver la ligne avec ID temporaire
+    const tempId = `temp-${hour}-${team}`;
+    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+    
+    if (row) {
+      const oldId = row.dataset.id;
+      row.dataset.id = realId;
+      logger.info(`✅ [v4.0.122] ID remplacé: ${oldId} → ${realId} pour ${hour} T${team}`);
+      
+      // Retirer l'indicateur sync-pending
+      row.classList.remove('sync-pending');
+      
+      // Maintenant sauvegarder les données avec l'ID réel
+      if (dashboard && typeof dashboard.saveRowData === 'function') {
+        dashboard.saveRowData(realId, hour, team, false, { isSilent: true });
+      }
+    } else {
+      logger.warn(`⚠️ [v4.0.122] Ligne introuvable pour ${hour} T${team}`);
+    }
+  });
+  
   window.queueManager.on('save-success', (data) => {
     // 🔥 v4.0.82: FIX BOUCLE INFINIE - SKIP recalculs si AUTO-FIX silencieux
     // PROBLÈME: AUTO-FIX déclenchait recalculs → Nouveaux AUTO-FIX → Boucle infinie

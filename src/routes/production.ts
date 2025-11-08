@@ -220,17 +220,16 @@ productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (
       downtime_justified
     } = validatedData
   
-    let downtime
-    if (downtime_minutes !== undefined && downtime_minutes !== null) {
-      downtime = downtime_minutes
-      console.log(`✅ [v1.0.5] Utilisation downtime frontend: ${downtime.toFixed(2)} min`)
+    // ✅ v4.0.122: SINGLE SOURCE OF TRUTH - Frontend calcule TOUJOURS downtime_minutes
+    // Backend utilise UNIQUEMENT la valeur envoyée (pas de fallback)
+    const downtime = downtime_minutes !== undefined && downtime_minutes !== null 
+      ? downtime_minutes 
+      : undefined;  // ✅ Si absent, ne pas calculer (laisser undefined)
+    
+    if (downtime !== undefined) {
+      console.log(`✅ [v4.0.122] Downtime reçu du frontend: ${downtime.toFixed(2)} min`);
     } else {
-      const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
-      const theoreticalRate = safeHourlyTarget / 60
-      const expectedProduction = safeHourlyTarget
-      const actualProduction = quantity_produced || 0
-      downtime = Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
-      console.log(`⚠️ [v1.0.5] Calcul downtime backend (fallback): ${downtime.toFixed(2)} min`)
+      console.warn(`⚠️ [v4.0.122] downtime_minutes absent - ligne non mise à jour`);
     }
   
     const normalizeValue = (val: any, fieldName: string = 'unknown'): string | null => {
