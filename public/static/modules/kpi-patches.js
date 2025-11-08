@@ -82,6 +82,56 @@ export function applyKPIPatches() {
   };
 
   // ====================================================================
+  // 🆕 v4.0.139: FONCTION SYNCHRONE pour calcul TRS (SANS requestAnimationFrame)
+  // ====================================================================
+  ProductionDashboard.prototype.updateAllDisplaysSync = function() {
+    logger.info('🔄 [v4.0.139] updateAllDisplaysSync appelé - CALCUL SYNCHRONE (UN SEUL calcul TRS)');
+    
+    try {
+      // 🎯 LECTURE SYNCHRONE DES DONNÉES DOM
+      const tableData = this.getTableData();
+      
+      logger.debug(`📊 [v4.0.139] getTableData() retourné ${tableData.length} lignes`);
+      
+      // Calculer total pour validation
+      const totalProduced = tableData.reduce((sum, row) => sum + (row.quantityProduced || 0), 0);
+      logger.info(`📊 [v4.0.139] Total produit calculé: ${totalProduced}`);
+      
+      if (totalProduced === 0 && tableData.length > 0) {
+        logger.warn('⚠️ [v4.0.139] ATTENTION: Total produit = 0 avec lignes présentes');
+        return; // Ne pas calculer si pas de données
+      }
+      
+      // 🎯 APPELER TOUTES LES MISES À JOUR DE MANIÈRE SYNCHRONE
+      logger.info('📊 [v4.0.139] Calcul TRS avec justifications chargées...');
+      this.updateKPIsFromTableData(tableData);
+      logger.info('✅ [v4.0.139] updateKPIsFromTableData() terminé');
+      
+      this.updateMainDashboardCards(tableData);
+      logger.info('✅ [v4.0.139] updateMainDashboardCards() terminé');
+      
+      this.updateTRSGauges(tableData);
+      logger.info('✅ [v4.0.139] updateTRSGauges() terminé');
+      
+      // 🆕 Mettre à jour les statistiques du tableau avec VALIDATION
+      if (typeof updateMainTableStats === 'function') {
+        const dataForStats = tableData.map(row => ({
+          quantity_produced: row.quantityProduced,
+          quantity_compliant: row.quantityCompliant,
+          downtime_minutes: row.downtime
+        }));
+        updateMainTableStats(dataForStats);
+        logger.info('✅ [v4.0.139] Statistiques du tableau mises à jour');
+      }
+      
+      logger.info('✅ [v4.0.139] UN SEUL calcul TRS effectué de manière synchrone');
+      
+    } catch (error) {
+      logger.error('❌ [v4.0.139] Erreur mise à jour synchrone:', error);
+    }
+  };
+
+  // ====================================================================
   // PATCH 2: updateElementWithAnimation - Mise à jour optimisée
   // ====================================================================
   ProductionDashboard.prototype.updateElementWithAnimation = function(elementId, value) {

@@ -3019,41 +3019,56 @@ class ProductionDashboard {
         // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes sans ID (CAUSE RACINE)
         await this.ensureAllRowIds();
         
-        // 🔥 v4.0.138: ORDRE STRICT OBLIGATOIRE
-        // ÉTAPE 1: Charger justifications AVANT tout calcul
-        console.log(`🔧 [v4.0.138] ÉTAPE 1: Chargement justifications depuis DB...`);
+        // 🔥 v4.0.139: RESTRUCTURATION COMPLÈTE - ORDRE STRICT AVEC CALCUL SYNCHRONE
+        console.log(`🎯 [v4.0.139] ============================================`);
+        console.log(`🎯 [v4.0.139] DÉBUT RESTRUCTURATION RADICALE`);
+        console.log(`🎯 [v4.0.139] ============================================`);
+        
+        // ÉTAPE 1: CHARGER TOUTES LES DONNÉES (await = BLOCAGE jusqu'à fin)
+        console.log(`🔧 [v4.0.139] ÉTAPE 1/5: Chargement justifications depuis DB...`);
         await this.loadJustificationsFromDatabase();
+        console.log(`✅ [v4.0.139] Justifications chargées`);
         
-        // ÉTAPE 2: Charger état cellules d'arrêt
-        console.log(`🔧 [v4.0.138] ÉTAPE 2: Chargement états cellules...`);
+        console.log(`🔧 [v4.0.139] ÉTAPE 2/5: Chargement états cellules...`);
         await this.loadDowntimeColumnStates();
+        console.log(`✅ [v4.0.139] États cellules chargés`);
         
-        // ÉTAPE 3: Initialiser graphique (NE calcule PAS TRS, juste initialise)
-        console.log(`🔧 [v4.0.138] ÉTAPE 3: Initialisation graphique...`);
+        // ÉTAPE 2: INITIALISER GRAPHIQUE (ne calcule PAS TRS)
+        console.log(`🔧 [v4.0.139] ÉTAPE 3/5: Initialisation graphique...`);
         this.updateChart(result.data);
+        console.log(`✅ [v4.0.139] Graphique initialisé`);
         
-        // Rendre le tableau visible MAINTENANT (avant calculs)
+        // Rendre le tableau visible MAINTENANT
         const tableWrapper = document.querySelector('.modern-table-wrapper');
         if (tableWrapper) {
           tableWrapper.style.display = 'block';
           logger.debug('📊 Tableau rendu visible');
         }
         
-        // ÉTAPE 4: ATTENDRE que DOM soit prêt, puis calculer UNE SEULE FOIS
-        console.log(`🔧 [v4.0.138] ÉTAPE 4: Calcul TRS avec justifications (UN SEUL APPEL)...`);
-        if (typeof this.updateAllDisplays === 'function') {
-          this.updateAllDisplays();
-          console.log('✅ [v4.0.138] updateAllDisplays() terminé');
+        // ÉTAPE 3: CALCULER TRS UNE SEULE FOIS (SYNCHRONE - SANS requestAnimationFrame)
+        console.log(`🔧 [v4.0.139] ÉTAPE 4/5: Calcul TRS SYNCHRONE (UN SEUL calcul avec justifications)...`);
+        if (typeof this.updateAllDisplaysSync === 'function') {
+          this.updateAllDisplaysSync(); // ✅ VERSION SYNCHRONE
+          console.log('✅ [v4.0.139] updateAllDisplaysSync() terminé - UN SEUL calcul TRS effectué');
         } else {
-          console.error('❌ [loadProductionData] updateAllDisplays() non disponible !');
+          console.error('❌ [v4.0.139] updateAllDisplaysSync() non disponible !');
+          // Fallback sur version async (cas de transition)
+          if (typeof this.updateAllDisplays === 'function') {
+            this.updateAllDisplays();
+          }
         }
+        
+        // ÉTAPE 4: CALCULER ALERTES (APRÈS TRS)
+        console.log(`🔧 [v4.0.139] ÉTAPE 5/5: Calcul alertes APRÈS TRS...`);
+        await this.updatePriorityAlerts(null);
+        console.log(`✅ [v4.0.139] Alertes calculées`);
+        
+        console.log(`🎯 [v4.0.139] ============================================`);
+        console.log(`🎯 [v4.0.139] RESTRUCTURATION TERMINÉE - DONNÉES FRAÎCHES`);
+        console.log(`🎯 [v4.0.139] ============================================`);
         
         // ÉTAPE 5: Mettre à jour les performances
         this.updateHourlyPerformances();
-        
-        // ÉTAPE 6: Calculer alertes (APRÈS TRS)
-        console.log(`🔧 [v4.0.138] ÉTAPE 5: Calcul alertes APRÈS TRS...`);
-        await this.updatePriorityAlerts(null);
         
         // ÉTAPE 7: Restaurer cerveaux IA
         logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
@@ -15136,6 +15151,13 @@ function updateMainTableStats(data) {
       totalDowntime += downtime;
     }
   });
+  
+  // 🆕 v4.0.139: VALIDATION CRITIQUE - Les conformes NE PEUVENT PAS dépasser les produits
+  if (totalConformes > totalProducts) {
+    console.error(`❌ [v4.0.139] CORRUPTION DÉTECTÉE: ${totalConformes} conformes > ${totalProducts} produits`);
+    console.error('❌ [v4.0.139] Forcer conformes = produits pour éviter qualité > 100%');
+    totalConformes = totalProducts; // ✅ Correction automatique
+  }
   
   totalRebuts = totalProducts - totalConformes;
   
