@@ -223,20 +223,24 @@ class QueueManager {
         const team = parts[parts.length - 1];
         const date = window.dashboardApp?.currentDate || new Date().toISOString().split('T')[0];
         
-        // Créer cache permanent avec flag saved = false
+        // 🔥 v4.0.120 FIX DÉFINITIF: Créer cache permanent avec TOUS LES 7 CHAMPS
         const pendingKey = `production_pending_${date}_${hour}_${team}`;
         const pendingCache = {
           data: {
             quantity_produced: data.produced,
             quantity_compliant: data.compliant,
-            operator_comment: data.comment || ''
+            operator_comment: data.comment || '',
+            fabrication_order: data.fabrication_order || '',          // ✅ AJOUTÉ v4.0.120
+            batch_number: data.batch_number || '',                    // ✅ AJOUTÉ v4.0.120
+            downtime_justified: data.downtime_justified || 0,         // ✅ AJOUTÉ v4.0.120
+            hourlyTarget: data.hourlyTarget || 2400                   // ✅ AJOUTÉ v4.0.120 (compatible backend)
           },
           timestamp: Date.now(),
           saved: false // 🔥 CRITIQUE: Flag indiquant que la donnée n'est PAS encore en D1
         };
         
         localStorage.setItem(pendingKey, JSON.stringify(pendingCache));
-        window.logger?.warn?.bind(window.logger) || console.warn(`⚠️ [v4.0.113 PENDING] ${hour} T${team}: Cache permanent créé (protection perte)`);
+        window.logger?.warn?.bind(window.logger) || console.warn(`⚠️ [v4.0.120 PENDING] ${hour} T${team}: Cache permanent créé avec 7 champs (protection perte totale)`);
       }
     }
     
@@ -559,7 +563,7 @@ class QueueManager {
         operator_comment: comment ?? '',
         fabrication_order: fabrication_order ?? '',
         batch_number: batch_number ?? '',
-        hourly_objective: hourlyTarget ?? 2400,  // 🔧 v4.0.99: FIX - hourly_objective (pas hourlyTarget)
+        hourlyTarget: hourlyTarget ?? 2400,  // 🔧 v4.0.120: FIX - hourlyTarget (compatible backend)
         downtime_justified: downtime_justified ?? 0,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       } : {
@@ -569,7 +573,7 @@ class QueueManager {
         operator_comment: comment,
         fabrication_order: fabrication_order,
         batch_number: batch_number,
-        hourly_objective: hourlyTarget,  // 🔧 v4.0.99: FIX - hourly_objective (pas hourlyTarget)
+        hourlyTarget: hourlyTarget,  // 🔧 v4.0.120: FIX - hourlyTarget (compatible backend)
         downtime_justified: downtime_justified,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       };

@@ -120,7 +120,7 @@ productionRoutes.get('/:date', async (c) => {
         operator_comment,
         fabrication_order,
         batch_number,
-        hourly_objective,
+        hourly_objective as hourlyTarget,
         downtime_justified,
         created_at,
         updated_at
