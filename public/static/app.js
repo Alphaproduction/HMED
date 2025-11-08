@@ -1,14 +1,20 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.154 - FIX TRS ≠ TRG
+// VERSION: v4.0.155 - FIX TRS ≠ TRG (MODULE)
 // MISE À JOUR: 2025-11-08
 // 
-// 🔥 FIX CRITIQUE v4.0.154:
+// 🔥 FIX CRITIQUE v4.0.155:
+// - MODULE production-calculations.js retournait trg = trs (ligne 306)
+// - Correction: trg = (performance × quality) / 100 dans le MODULE
+// - TRS = Disponibilité × Performance × Qualité / 10000
+// - TRG = Performance × Qualité / 100 (SANS Disponibilité)
+// - TRS ≠ TRG maintenant GARANTI à la SOURCE
+// 
+// 🔥 FIX v4.0.154:
 // - TRG utilisait globalPerformance (calcul brut SANS exclusion arrêts justifiés)
 // - Correction: TRG = metrics.performance × metrics.quality / 100
 // - metrics.performance exclut CORRECTEMENT les arrêts justifiés
 // - Fix appliqué dans updateTRSGauges() ET updateChart()
-// - TRS ≠ TRG maintenant GARANTI (TRS inclut Disponibilité, TRG non)
 // 
 // 🔥 RECONSTRUCTION v4.0.153:
 // - Fonction centrale readDowntimeFromCell() - LIRE depuis cells[5]

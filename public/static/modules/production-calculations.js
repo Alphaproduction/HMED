@@ -301,9 +301,14 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
   
   console.log(`📊 [calculateTRSMetrics] Disponibilité: ${availability.toFixed(1)}%, Performance: ${performance.toFixed(1)}%, Qualité: ${quality.toFixed(1)}%`);
   
-  // TRS = Disponibilité × Performance × Qualité / 10000
+  // 🔥 v4.0.155: TRS = Disponibilité × Performance × Qualité / 10000
   const trs = (availability * performance * quality) / 10000;
-  const trg = trs; // Pour simplification (TRG peut être ajusté selon contexte)
+  
+  // 🔥 v4.0.155: TRG = Performance × Qualité / 100 (SANS Disponibilité)
+  // DIFFÉRENCE CRITIQUE: TRS inclut Disponibilité, TRG non
+  const trg = (performance * quality) / 100;
+  
+  console.log(`✅ [v4.0.155] TRS=${trs.toFixed(1)}% (avec Disp), TRG=${trg.toFixed(1)}% (sans Disp)`);
   
   return {
     trs: Math.max(0, Math.min(100, trs)),
