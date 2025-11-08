@@ -64,7 +64,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 
 ## 🎯 v4.0.117 - Réorganisation Arrêts PLANIFIÉS vs NON PLANIFIÉS (2025-11-08)
 
-**PHASE 2 COMPLÉTÉE : Calculs TRS/TRG différenciés selon type d'arrêt !**
+**PHASE 3 COMPLÉTÉE : Interface utilisateur avec 2 sections colorées !** 🎨
 
 ### Objectif atteint
 - **Problème résolu** : Tous les arrêts justifiés traités identiquement → TRS faussé
@@ -72,6 +72,7 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - **Solution implémentée** : Distinction **PLANIFIÉE** vs **NON PLANIFIÉE** pour calculs corrects
   - **TRS**: Exclut UNIQUEMENT arrêts NON PLANIFIÉS (pannes, incidents) ✅
   - **TRG**: Exclut TOUS arrêts (planifiés + non planifiés) ✅
+- **Interface améliorée** : Modal avec 2 sections colorées (rouge + vert) pour guider opérateurs ✅
 
 ### Architecture v4.0.117
 
@@ -95,6 +96,27 @@ const categoryType = DOWNTIME_CATEGORIES.unplanned.reasons.some(r => r.id === ca
   : 'planned';
 ```
 
+**Interface Utilisateur (Phase 3) ✅**:
+```
+┌────────────────────────────────────────────────┐
+│ 🔴 ARRÊTS NON PLANIFIÉS    [Impact TRS ✓]     │
+│ ⚙️ Panne machine  🔴 Défaut qualité  📦 Pénurie │
+│ ... (15 causes total)                          │
+└────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────┐
+│ 🟢 ARRÊTS PLANIFIÉS        [Impact TRS ✗]     │
+│ 🔧 Maintenance  🔄 Changement lot  ☕ Pause    │
+│ ... (18 causes total)                          │
+└────────────────────────────────────────────────┘
+```
+
+**Avantages UX** :
+- ✅ Distinction visuelle immédiate (rouge vs vert)
+- ✅ Badges "Impact TRS ✓/✗" pour compréhension opérateur
+- ✅ Flux simplifié : 1 étape au lieu de 2 (catégorie → cause)
+- ✅ Interface pédagogique guidant les bonnes pratiques
+
 ### Exemples concrets
 
 **Scénario 1: Panne Machine (NON PLANIFIÉ) ❌**
@@ -116,15 +138,17 @@ const categoryType = DOWNTIME_CATEGORIES.unplanned.reasons.some(r => r.id === ca
 - `SOLUTION_v4.0.117.md` (10.2 KB)
 - `MODIFICATIONS_v4.0.117_PHASE2.md` (13.4 KB)
 - `RESUME_v4.0.117_PHASE2_COMPLETE.md` (14.2 KB)
+- `MODIFICATIONS_v4.0.117_PHASE3.md` (7.3 KB) 🆕
+- `GUIDE_VISUEL_v4.0.117_PHASE3.md` (12.3 KB) 🆕
 
 ### Fichiers modifiés
 - `downtime-categories.js` (créé) - 33 catégories
 - `production-chart.js` L338-375 - Calculs TRS/TRG différenciés
-- `multi-downtime-justification.js` L912-988 - Champs type/impactTRS/impactTRG
+- `multi-downtime-justification.js` L358-421 - Interface 2 sections colorées 🆕
+- `index.tsx` L1128-1142 - Titre modal + container 🆕
 - `index.tsx` L1813 - Chargement configuration
 
-### Prochaines étapes (Phase 3)
-- ⏳ Interface modale justification (2 sections: planned vs unplanned)
+### Prochaines étapes (Phase 4)
 - ⏳ Tests fonctionnels (3 scénarios: panne, changement lot, maintenance)
 - ⏳ Déploiement production + formation opérateurs
 
