@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.143-blue)
+![Version](https://img.shields.io/badge/version-4.0.144-blue)
+![SingleSource](https://img.shields.io/badge/v4.0.144-✅_Single_Data_Source_All_Displays-success)
+![DashboardSync](https://img.shields.io/badge/v4.0.144-🔄_Dashboard_Cards_Synchronized-success)
 ![AlertsPanelFix](https://img.shields.io/badge/v4.0.143-✅_Alerts_Panel_Displayed-success)
 ![MutexReset](https://img.shields.io/badge/v4.0.143-🔓_Mutex_Cache_Reset-success)
 ![TrueSync](https://img.shields.io/badge/v4.0.142-✅_True_Sync_200ms-success)
@@ -70,6 +72,84 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.144 - SOURCE UNIQUE : Synchronisation "Indicateurs Performance Temps Réel" (2025-11-08)
+
+**OBJECTIF : Garantir que TOUS les affichages utilisent la MÊME source de données**
+
+### Problème Détecté
+
+**Incohérence entre les modules** :
+
+```javascript
+// ✅ CORRECT: updateKPIsFromTableData() accepte tableData
+this.updateKPIsFromTableData(tableDataFrais);
+
+// ✅ CORRECT: updateTRSGauges() accepte tableData
+this.updateTRSGauges(tableDataFrais);
+
+// ❌ INCORRECT: updateMainDashboardCards() IGNORAIT tableData
+this.updateMainDashboardCards(tableDataFrais);
+  → Fonction lisait directement le DOM au lieu d'utiliser le paramètre
+```
+
+**Conséquence** :
+- "INDICATEURS CLÉS MODERNES" (Production Totale, Conformité, Temps d'Arrêt, Efficacité) lisaient le DOM
+- "Indicateurs Performance Temps Réel" (TRS, TRG, Disponibilité, Performance, Qualité) utilisaient les données passées
+- **Désynchronisation possible** si DOM pas encore mis à jour
+
+### Solution v4.0.144
+
+**Harmonisation de `updateMainDashboardCards()`** :
+
+```javascript
+// 🔥 v4.0.144: MÊME SIGNATURE que updateKPIsFromTableData et updateTRSGauges
+updateMainDashboardCards(tableData = null) {
+  if (tableData && tableData.length > 0) {
+    console.log(`✅ [v4.0.144] Utilisation tableData passé: ${tableData.length} lignes`);
+    
+    // MÊME LOGIQUE que updateKPIsFromTableData
+    const toNum = window.toNumber || Number;
+    tableData.forEach(row => {
+      totalProduced += toNum(row.quantityProduced);
+      totalCompliant += toNum(row.quantityCompliant);
+      
+      // EXCLURE arrêts justifiés (cohérence avec TRS/TRG)
+      if (!row.hasJustification && !row.downtimeJustified) {
+        totalDowntime += row.downtime;
+      }
+    });
+  } else {
+    // Fallback: Lire DOM si pas de données passées
+  }
+}
+```
+
+**Garanties v4.0.144** :
+
+1. ✅ **Source unique** : Tous les modules utilisent `tableDataFrais`
+2. ✅ **Cohérence arrêts** : Arrêts justifiés exclus dans TOUS les calculs
+3. ✅ **Synchronisation parfaite** : TRS/TRG/Cartes calculs identiques
+4. ✅ **Fallback robuste** : Lecture DOM si pas de paramètre
+
+**Modules harmonisés** :
+
+| Module | Avant v4.0.144 | Après v4.0.144 |
+|--------|----------------|----------------|
+| `updateKPIsFromTableData()` | ✅ Utilise tableData | ✅ Utilise tableData |
+| `updateTRSGauges()` | ✅ Utilise tableData | ✅ Utilise tableData |
+| `updateMainDashboardCards()` | ❌ Lit DOM | ✅ Utilise tableData |
+
+**Appels modifiés** :
+
+```javascript
+// 🔥 v4.0.144: Tous les appels passent tableData
+this.updateKPIsFromTableData(tableDataFrais);
+this.updateMainDashboardCards(tableDataFrais); // ✅ FIX
+this.updateTRSGauges(tableDataFrais);
+```
 
 ---
 

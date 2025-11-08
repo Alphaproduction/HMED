@@ -783,8 +783,9 @@ class ProductionDashboard {
       // 2. Mettre à jour tous les KPIs
       this.updateKPIsFromTableData(tableData);
       
-      // 3. Mettre à jour les cartes principales (pas de paramètre - lit directement le DOM)
-      this.updateMainDashboardCards();
+      // 3. Mettre à jour les cartes principales avec MÊME source que KPIs
+      // 🔥 v4.0.144: Passer tableData pour cohérence source unique
+      this.updateMainDashboardCards(tableData);
       
       // 4. Mettre à jour les compteurs TRS/TRG
       this.updateTRSGauges(tableData);
@@ -7218,16 +7219,17 @@ class ProductionDashboard {
     
     try {
       // ⚡ SYSTÈME UNIFIÉ - DONNÉES TOUJOURS SYNCHRONISÉES
+      // 🔥 v4.0.144: SOURCE UNIQUE - Récupérer tableData UNE FOIS pour tous
+      const tableData = this.getTableData();
       
       // 📈 PRIORITÉ 1: KPIs TEMPS RÉEL (cartes page d'accueil) - ULTRA RÉACTIF
       this.updateKPIsFromTable();
-      this.updateMainDashboardCards(); // 🆕 NOUVELLES CARTES DYNAMIQUES
+      this.updateMainDashboardCards(tableData); // 🔥 v4.0.144: Passer tableData
       this.updateTableBottomStats(); // 🆕 STATISTIQUES EN BAS DU TABLEAU
       
       // 🏍️ PRIORITÉ 1.5: ✅ AJOUT CRITIQUE - Compteurs TRS/TRG - TEMPS RÉEL
-      const tableData = this.getTableData();
       this.updateTRSGauges(tableData);
-      logger.debug('✅ [updateAllDashboardTools] TRS/TRG mis à jour en temps réel');
+      logger.debug('✅ [updateAllDashboardTools v4.0.144] TRS/TRG/Cartes mis à jour avec MÊME source');
       
       // 📊 PRIORITÉ 2: Graphiques temps réel - STABILISÉ MAIS RÉACTIF
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
@@ -7282,37 +7284,67 @@ class ProductionDashboard {
 
   
   // 🆕 NOUVELLE FONCTION: Mise à jour cartes principales du dashboard
-  updateMainDashboardCards() {
+  // 🔥 v4.0.144: UTILISER DONNÉES PASSÉES (comme updateKPIsFromTableData et updateTRSGauges)
+  updateMainDashboardCards(tableData = null) {
     try {
-      // Calculer les totaux depuis le tableau actif
-      const activeTableBody = this.getActiveTableBody();
       let totalProduced = 0;
       let totalCompliant = 0;
       let totalDowntime = 0;
       let totalRows = 0;
       
-      activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
-        // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
-        const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
-        const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
-        const hour = row.dataset.hour;
+      // 🔥 v4.0.144: SOURCE UNIQUE - Utiliser tableData passé en paramètre
+      if (tableData && tableData.length > 0) {
+        console.log(`✅ [v4.0.144 updateMainDashboardCards] Utilisation tableData passé: ${tableData.length} lignes`);
         
-        // ✅ CORRECTION: Calculer le downtime au lieu de le lire
-        const downtime = this.calculateDowntime(produced, hour);
+        // 🔥 v4.0.144: MÊME LOGIQUE que updateKPIsFromTableData
+        const toNum = window.toNumber || Number;
+        tableData.forEach(row => {
+          totalProduced += toNum(row.quantityProduced);
+          totalCompliant += toNum(row.quantityCompliant);
+          
+          // 🔥 v4.0.144: EXCLURE arrêts justifiés (cohérence avec updateKPIsFromTableData)
+          if (!row.hasJustification && !row.downtimeJustified) {
+            totalDowntime += row.downtime;
+          } else {
+            console.log(`⏭️ [v4.0.144 Cards] Arrêt justifié EXCLU: ${row.hour} T${row.team} - ${row.downtime.toFixed(1)}min`);
+          }
+          
+          totalRows++;
+        });
         
-        // 🔧 v1.0.5: Convertir en nombre pour les totaux
-        const toNum = window.toNumber || ((v) => Number(v) || 0);
-        totalProduced += toNum(produced);
-        totalCompliant += toNum(compliant);
-        totalDowntime += downtime;
-        totalRows++;
-      });
+      } else {
+        // Fallback: Lire depuis DOM (ancien comportement)
+        console.log(`⚠️ [v4.0.144 updateMainDashboardCards] Fallback vers lecture DOM`);
+        const activeTableBody = this.getActiveTableBody();
+        
+        activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
+          // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+          const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
+          const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
+          const hour = row.dataset.hour;
+          
+          // ✅ CORRECTION: Calculer le downtime au lieu de le lire
+          const downtime = this.calculateDowntime(produced, hour);
+          
+          // 🔧 v1.0.5: Convertir en nombre pour les totaux
+          const toNum = window.toNumber || ((v) => Number(v) || 0);
+          totalProduced += toNum(produced);
+          totalCompliant += toNum(compliant);
+          totalDowntime += downtime;
+          totalRows++;
+        });
+      }
+      
+      // 🚀 v4.0.144: Lire hourlyTarget UNE FOIS (comme updateKPIsFromTableData)
+      const hourlyTarget = this.getCurrentHourlyTarget();
       
       // Mettre à jour les cartes avec animation
       this.updateCardWithAnimation('totalProduction', totalProduced.toLocaleString());
       this.updateCardWithAnimation('conformityRate', totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) + '%' : '0.0%');
       this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime));
-      this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * this.theoreticalHourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
+      this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * hourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
+      
+      console.log(`✅ [v4.0.144 updateMainDashboardCards] Cartes mises à jour: prod=${totalProduced}, conf=${totalCompliant}, downtime=${totalDowntime.toFixed(0)}min`);
       
     } catch (error) {
       logger.error('❌ Erreur mise à jour cartes principales:', error);
