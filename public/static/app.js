@@ -916,6 +916,7 @@ class ProductionDashboard {
 
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les compteurs TRS/TRG
+  // 🔥 v4.0.145: MÊME LOGIQUE QUE LE GRAPHIQUE (ligne par ligne puis moyenne)
   updateTRSGauges(tableData) {
     // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
     const hourlyTarget = this.getCurrentHourlyTarget();
@@ -926,20 +927,68 @@ class ProductionDashboard {
       row.quantityProduced !== undefined
     );
     
-    logger.debug(`📊 [updateTRSGauges] Lignes totales: ${tableData.length}, Lignes saisies: ${filteredData.length}`);
+    console.log(`\n🏍️ [v4.0.145 updateTRSGauges] === CALCUL JAUGES TRS/TRG (MÊME LOGIQUE QUE GRAPHIQUE) ===`);
+    console.log(`📊 Lignes totales: ${tableData.length}, Lignes saisies: ${filteredData.length}`);
+    console.log(`🎯 Objectif horaire: ${hourlyTarget}`);
     
-    const metrics = this.calculateTRSMetrics(filteredData, hourlyTarget);  // 🚀 Passer en paramètre
+    // 🔥 v4.0.145: CALCULER LIGNE PAR LIGNE comme le graphique (ligne 5700-5720)
+    const trsPerLine = [];
+    const trgPerLine = [];
+    const availabilityPerLine = [];
+    const performancePerLine = [];
+    const qualityPerLine = [];
     
-    // Mettre à jour les valeurs
-    this.updateElement('trsValue', metrics.trs.toFixed(1) + '%');
-    this.updateElement('trgValue', metrics.trg.toFixed(1) + '%');
-    this.updateElement('availabilityValue', metrics.availability.toFixed(1) + '%');
-    this.updateElement('performanceValue', metrics.performance.toFixed(1) + '%');
-    this.updateElement('qualityValue', metrics.quality.toFixed(1) + '%');
+    filteredData.forEach((row, index) => {
+      // 🔥 MÊME LOGIQUE que le graphique: calculer TRS pour UNE ligne
+      const singleLineData = [{
+        quantityProduced: row.quantityProduced,
+        quantityCompliant: row.quantityCompliant,
+        downtime: row.downtime,
+        hour: row.hour,
+        team: row.team,
+        hasJustification: row.hasJustification,
+        downtimeJustified: row.downtimeJustified
+      }];
+      
+      // Calcul via ProductionCalc (SOURCE UNIQUE)
+      const metrics = ProductionCalc.calculateTRSMetrics(singleLineData, hourlyTarget);
+      
+      trsPerLine.push(metrics.trs);
+      trgPerLine.push(metrics.trg);
+      availabilityPerLine.push(metrics.availability);
+      performancePerLine.push(metrics.performance);
+      qualityPerLine.push(metrics.quality);
+      
+      if (index < 2) {
+        console.log(`   ${row.hour} T${row.team}: TRS=${metrics.trs.toFixed(1)}%, Disp=${metrics.availability.toFixed(1)}%, Perf=${metrics.performance.toFixed(1)}%, Qual=${metrics.quality.toFixed(1)}%`);
+      }
+    });
+    
+    // 🔥 v4.0.145: MOYENNE des TRS ligne par ligne (comme le graphique)
+    const avgTRS = trsPerLine.length > 0 ? trsPerLine.reduce((sum, val) => sum + val, 0) / trsPerLine.length : 0;
+    const avgTRG = trgPerLine.length > 0 ? trgPerLine.reduce((sum, val) => sum + val, 0) / trgPerLine.length : 0;
+    const avgAvailability = availabilityPerLine.length > 0 ? availabilityPerLine.reduce((sum, val) => sum + val, 0) / availabilityPerLine.length : 0;
+    const avgPerformance = performancePerLine.length > 0 ? performancePerLine.reduce((sum, val) => sum + val, 0) / performancePerLine.length : 0;
+    const avgQuality = qualityPerLine.length > 0 ? qualityPerLine.reduce((sum, val) => sum + val, 0) / qualityPerLine.length : 0;
+    
+    console.log(`\n✅ [v4.0.145 JAUGES] RÉSULTATS MOYENNES (comme graphique):`);
+    console.log(`   TRS moyen = ${avgTRS.toFixed(1)}%`);
+    console.log(`   TRG moyen = ${avgTRG.toFixed(1)}%`);
+    console.log(`   Disponibilité moyenne = ${avgAvailability.toFixed(1)}%`);
+    console.log(`   Performance moyenne = ${avgPerformance.toFixed(1)}%`);
+    console.log(`   Qualité moyenne = ${avgQuality.toFixed(1)}%`);
+    console.log(`🏍️ === FIN CALCUL JAUGES ===\n`);
+    
+    // Mettre à jour les valeurs avec les MOYENNES
+    this.updateElement('trsValue', avgTRS.toFixed(1) + '%');
+    this.updateElement('trgValue', avgTRG.toFixed(1) + '%');
+    this.updateElement('availabilityValue', avgAvailability.toFixed(1) + '%');
+    this.updateElement('performanceValue', avgPerformance.toFixed(1) + '%');
+    this.updateElement('qualityValue', avgQuality.toFixed(1) + '%');
     
     // Animer les compteurs circulaires
-    this.animateGauge('trs', metrics.trs);
-    this.animateGauge('trg', metrics.trg);
+    this.animateGauge('trs', avgTRS);
+    this.animateGauge('trg', avgTRG);
   }
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour le graphique à partir des données du tableau

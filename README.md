@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.144-blue)
+![Version](https://img.shields.io/badge/version-4.0.145-blue)
+![GraphGaugesSync](https://img.shields.io/badge/v4.0.145-✅_Gauges_Sync_With_Graph-success)
+![LineByLine](https://img.shields.io/badge/v4.0.145-📊_Line_By_Line_Average-success)
 ![SingleSource](https://img.shields.io/badge/v4.0.144-✅_Single_Data_Source_All_Displays-success)
 ![DashboardSync](https://img.shields.io/badge/v4.0.144-🔄_Dashboard_Cards_Synchronized-success)
 ![AlertsPanelFix](https://img.shields.io/badge/v4.0.143-✅_Alerts_Panel_Displayed-success)
@@ -72,6 +74,114 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.145 - SYNCHRONISATION PARFAITE : Jauges = Graphique (2025-11-08)
+
+**OBJECTIF : Les "Indicateurs Performance Temps Réel" doivent afficher les MÊMES valeurs que les courbes du graphique**
+
+### Problème Détecté dans v4.0.144
+
+**Incohérence de méthode de calcul** :
+
+```javascript
+// ❌ JAUGES (v4.0.144): Calcul TRS GLOBAL sur toutes les lignes
+const metrics = this.calculateTRSMetrics(filteredData, hourlyTarget);
+// Résultat: TRS global = (Disp_globale × Perf_globale × Qual_globale) / 10000
+
+// ✅ GRAPHIQUE: Calcul TRS LIGNE PAR LIGNE puis moyenne
+const trsData = data.map(d => {
+  const singleLineData = [{ /* une ligne */ }];
+  const metrics = ProductionCalc.calculateTRSMetrics(singleLineData, target);
+  return metrics.trs; // TRS pour cette ligne
+});
+const avgTRS = moyenne(trsData); // Moyenne des TRS ligne par ligne
+```
+
+**Pourquoi c'est différent ?**
+
+| Méthode | Calcul | Exemple Résultat |
+|---------|--------|------------------|
+| **TRS Global** | Agrégation puis calcul | (90% × 85% × 95%) / 10000 = 72.7% |
+| **TRS Ligne par Ligne** | Calcul puis moyenne | moyenne([75%, 70%, 73%]) = 72.7% |
+
+Les deux méthodes donnent des résultats **légèrement différents** car :
+- TRS global = performance moyenne sur toute la journée
+- TRS ligne par ligne = moyenne des performances horaires
+
+**Le graphique utilise la méthode ligne par ligne**, donc les jauges doivent faire pareil.
+
+### Solution v4.0.145
+
+**Harmonisation avec la logique du graphique** :
+
+```javascript
+// 🔥 v4.0.145: MÊME LOGIQUE QUE LE GRAPHIQUE (ligne par ligne puis moyenne)
+updateTRSGauges(tableData) {
+  const trsPerLine = [];
+  const availabilityPerLine = [];
+  const performancePerLine = [];
+  const qualityPerLine = [];
+  
+  // 🔥 CALCULER LIGNE PAR LIGNE (comme graphique ligne 5700-5720)
+  filteredData.forEach(row => {
+    const singleLineData = [{
+      quantityProduced: row.quantityProduced,
+      quantityCompliant: row.quantityCompliant,
+      downtime: row.downtime,
+      hour: row.hour,
+      // ... autres champs
+    }];
+    
+    // Calcul via ProductionCalc (SOURCE UNIQUE)
+    const metrics = ProductionCalc.calculateTRSMetrics(singleLineData, hourlyTarget);
+    
+    trsPerLine.push(metrics.trs);
+    availabilityPerLine.push(metrics.availability);
+    // ... autres métriques
+  });
+  
+  // 🔥 MOYENNE des TRS ligne par ligne (comme le graphique)
+  const avgTRS = moyenne(trsPerLine);
+  const avgAvailability = moyenne(availabilityPerLine);
+  // ... autres moyennes
+  
+  // Mettre à jour les jauges avec les MOYENNES
+  this.updateElement('trsValue', avgTRS.toFixed(1) + '%');
+  this.updateElement('availabilityValue', avgAvailability.toFixed(1) + '%');
+  // ...
+}
+```
+
+**Garanties v4.0.145** :
+
+1. ✅ **Même source de calcul** : `ProductionCalc.calculateTRSMetrics()`
+2. ✅ **Même logique** : Calcul ligne par ligne puis moyenne
+3. ✅ **Mêmes valeurs** : Jauges = Graphique (synchronisation parfaite)
+4. ✅ **Cohérence visuelle** : Utilisateur voit les mêmes chiffres partout
+
+**Architecture de calcul** :
+
+```
+📊 GRAPHIQUE (updateChart ligne 5700-5720)
+    │
+    ├─► Pour chaque ligne:
+    │      └─► ProductionCalc.calculateTRSMetrics([ligne])
+    │           └─► Retourne: {trs, availability, performance, quality}
+    │
+    └─► Moyenne de tous les TRS → Courbe TRS
+
+🏍️ JAUGES (updateTRSGauges v4.0.145)
+    │
+    ├─► Pour chaque ligne:
+    │      └─► ProductionCalc.calculateTRSMetrics([ligne])  ✅ MÊME APPEL
+    │           └─► Retourne: {trs, availability, performance, quality}
+    │
+    └─► Moyenne de tous les TRS → Jauge TRS  ✅ MÊME CALCUL
+```
+
+**Résultat** : Graphique et Jauges affichent **exactement les mêmes valeurs**.
 
 ---
 
