@@ -2871,6 +2871,95 @@ class ProductionDashboard {
     return mergedData;
   }
   
+  // 🔧 v4.0.125: ENSURE ID pour UNE ligne (fallback si ensure global raté)
+  async ensureSingleRowId(row, hour, team) {
+    try {
+      const response = await fetch('/api/production/ensure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          production_date: this.currentDate,
+          hour: hour,
+          team_number: team
+        })
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        const realId = data.id;
+        
+        // Mettre à jour le data-id dans le DOM
+        row.dataset.id = realId;
+        
+        logger.info(`✅ [v4.0.125 ensureSingleRowId] ID créé: ${hour} T${team} → ID=${realId}`);
+        return realId;
+      } else {
+        logger.error(`❌ [v4.0.125 ensureSingleRowId] Échec ensure:`, response.status);
+        return null;
+      }
+    } catch (error) {
+      logger.error(`❌ [v4.0.125 ensureSingleRowId] Erreur:`, error);
+      return null;
+    }
+  }
+  
+  // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes (CAUSE RACINE fix pour 404 null)
+  async ensureAllRowIds() {
+    try {
+      logger.info('🔧 [v4.0.125] ENSURE IDs pour toutes les lignes du tableau...');
+      
+      const tbody = document.getElementById('productionTableBody');
+      if (!tbody) return;
+      
+      const rows = tbody.querySelectorAll('tr[data-hour][data-team]');
+      let ensuredCount = 0;
+      let skippedCount = 0;
+      
+      for (const row of rows) {
+        const currentId = row.dataset.id;
+        const hour = row.dataset.hour;
+        const team = parseInt(row.dataset.team);
+        
+        // Si pas d'ID ou ID vide, appeler ensure
+        if (!currentId || currentId === '' || currentId === 'null') {
+          try {
+            const response = await fetch('/api/production/ensure', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                production_date: this.currentDate,
+                hour: hour,
+                team_number: team
+              })
+            });
+            
+            if (response.ok) {
+              const data = await response.json();
+              const realId = data.id;
+              
+              // Mettre à jour le data-id dans le DOM
+              row.dataset.id = realId;
+              
+              ensuredCount++;
+              logger.debug(`✅ [v4.0.125] ID créé: ${hour} T${team} → ID=${realId}`);
+            } else {
+              logger.error(`❌ [v4.0.125] Échec ensure pour ${hour} T${team}:`, response.status);
+            }
+          } catch (error) {
+            logger.error(`❌ [v4.0.125] Erreur ensure pour ${hour} T${team}:`, error);
+          }
+        } else {
+          skippedCount++;
+        }
+      }
+      
+      logger.info(`✅ [v4.0.125] Ensure terminé: ${ensuredCount} IDs créés, ${skippedCount} déjà présents`);
+      
+    } catch (error) {
+      logger.error('❌ [v4.0.125] Erreur ensureAllRowIds:', error);
+    }
+  }
+  
   async loadProductionData() {
     try {
       console.log(`🔄 [loadProductionData] Chargement pour date=${this.currentDate}, équipe=${this.currentTeam}`);
@@ -2907,6 +2996,9 @@ class ProductionDashboard {
         this.displayProductionData(mergedData);
         console.log(`✅ [loadProductionData] Tableau affiché, total produit dans les données:`, 
           mergedData.reduce((sum, row) => sum + (parseInt(row.quantity_produced) || 0), 0));
+        
+        // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes sans ID (CAUSE RACINE)
+        await this.ensureAllRowIds();
         
         // ❌ DÉSACTIVÉ: updateKPIs écrase les valeurs calculées par updateKPIsFromTableData
         // this.updateKPIs(result.data);
@@ -6664,6 +6756,24 @@ class ProductionDashboard {
     if (!row) {
       logger.warn(`⚠️ [saveRowData] Ligne introuvable pour ID=${id}, hour=${hour}, team=${team}`);
       return;
+    }
+    
+    // 🔧 v4.0.125: Si pas d'ID, récupérer depuis le DOM (ensure a déjà créé l'ID)
+    if (!id || id === '' || id === 'null' || id === 'undefined') {
+      id = row.dataset.id;
+      if (!id || id === '' || id === 'null') {
+        logger.error(`❌ [v4.0.125 saveRowData] ID manquant APRÈS ensure pour hour=${hour}, team=${team}`);
+        logger.warn(`💡 [v4.0.125] Appel /ensure requis. Déclenchement automatique...`);
+        
+        // Appeler ensure et réessayer
+        this.ensureSingleRowId(row, hour, team).then(newId => {
+          if (newId) {
+            logger.info(`✅ [v4.0.125] ID créé: ${newId}, réessai sauvegarde...`);
+            this.saveRowData(newId, hour, team, isAutoSave, options);
+          }
+        });
+        return;
+      }
     }
     
     const producedInput = row.querySelector('[data-field="quantity_produced"]');
