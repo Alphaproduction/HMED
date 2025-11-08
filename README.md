@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.131-blue)
+![Version](https://img.shields.io/badge/version-4.0.132-blue)
+![ValidationFix](https://img.shields.io/badge/v4.0.132-🔧_Validation_Disabled-success)
 ![AlertLogic](https://img.shields.io/badge/v4.0.131-🔧_Alert_Logic_Fixed-success)
 ![Reversion](https://img.shields.io/badge/v4.0.130-🚨_v4.0.129_Reverted-critical)
 ![AlertSync](https://img.shields.io/badge/v4.0.129-❌_Reverted-red)
@@ -53,6 +54,46 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🔧 v4.0.132 - Désactivation Validation Obsolète (2025-11-08)
+
+**CRITIQUE : Validation durée causait fausses alertes rouges malgré isJustified=true**
+
+### Problème v4.0.131
+```
+🔍 [v4.0.131] 09h-10h_1: isJustified=true   ← Calcul CORRECT ✅
+🔴 [Alerte NON JUSTIFIÉE ajoutée]           ← Alerte ROUGE ❌
+```
+
+**Contradiction** : Système calcule `isJustified=true` mais génère alerte rouge
+
+### Cause racine
+- **Validation obsolète (v2.6.36)** : Comparait `downtime` vs `justifiedDuration` (tolérance 10min)
+- **Données périmées** : `row.downtime_minutes` (API) souvent périmé ou 0
+- **Validation échoue** : Diff > 10min → `isValidJustification=false` → Alerte rouge
+
+### Solution v4.0.132
+```javascript
+// ❌ v2.6.36 (VALIDATION STRICTE)
+if (isJustified && justificationDetails.length > 0) {
+  const downtimeDiff = Math.abs(downtime - justifiedDuration);
+  if (downtimeDiff > tolerance) {
+    isValidJustification = false; // Force alerte rouge
+  }
+}
+
+// ✅ v4.0.132 (PAS DE VALIDATION)
+let isValidJustification = isJustified; // Si justifié → Alerte verte
+```
+
+### Résultats
+- ✅ **isJustified=true → Alerte verte garantie**
+- ✅ **Plus de validation durée** (causait fausses alertes)
+- ✅ **dbJustifications seule source de vérité**
+
+**⚠️ NOTE** : Solution Priorité 1 (rechargement données API) toujours recommandée pour fix définitif.
 
 ---
 
