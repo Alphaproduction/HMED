@@ -2977,48 +2977,7 @@ class ProductionDashboard {
     }
   }
   
-  /**
-   * 🔥 v4.0.129: Nouvelle fonction - Lire données complètes depuis DOM
-   * Utilisée après chargement des justifications pour synchronisation alertes
-   * @returns {Array} Tableau de données avec downtime_justified synchronisé
-   */
-  getTableData() {
-    const activeTableBody = this.getActiveTableBody();
-    if (!activeTableBody) {
-      console.error('❌ [getTableData] activeTableBody NON TROUVÉ');
-      return [];
-    }
-    
-    const rows = activeTableBody.querySelectorAll('tr[data-hour][data-team]');
-    const data = [];
-    
-    rows.forEach(row => {
-      const hour = row.dataset.hour;
-      const team = parseInt(row.dataset.team);
-      const id = row.dataset.id || '';
-      const downtimeJustified = parseInt(row.dataset.downtimeJustified || 0);
-      
-      const producedInput = row.querySelector('[data-field="quantity_produced"]');
-      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-      const commentInput = row.querySelector('[data-field="operator_comment"]');
-      
-      if (producedInput && compliantInput) {
-        data.push({
-          id,
-          hour,
-          team_number: team,
-          quantity_produced: producedInput.value || '',
-          quantity_compliant: compliantInput.value || '',
-          operator_comment: commentInput ? commentInput.value : '',
-          downtime_justified: downtimeJustified, // 🔥 FLAG SYNCHRONISÉ
-          downtime_minutes: 0 // Sera calculé par updatePriorityAlerts si nécessaire
-        });
-      }
-    });
-    
-    console.log(`📊 [v4.0.129 getTableData] ${data.length} lignes lues depuis DOM`);
-    return data;
-  }
+  // ❌ v4.0.130: SUPPRIMÉ fonction getTableData() - causait lecture DOM périmé
   
   async loadProductionData() {
     try {
@@ -3085,34 +3044,26 @@ class ProductionDashboard {
           
           this.updateHourlyPerformances(); // Mettre à jour les performances après chargement
           
-          // 🔥 v4.0.129: CAUSE RACINE SYNC ALERTES - Charger justifications AVANT calcul alertes
-          // ⚠️ ANCIEN ORDRE (INCORRECT): updatePriorityAlerts() → loadJustifications()
-          //    Résultat: Alertes utilisaient données sans justifications (downtime_justified=0)
-          // ✅ NOUVEL ORDRE (CORRECT): loadJustifications() → updatePriorityAlerts()
-          //    Résultat: Alertes utilisent données AVEC justifications synchronisées
+          // 🔥 v4.0.130: CORRECTION RACINE - updatePriorityAlerts doit recharger depuis API
+          // ❌ v4.0.129 ERREUR: Utilisait getTableData() qui lisait DOM périmé → justifications auto
+          // ✅ v4.0.130 SOLUTION: Passer result.data qui contient downtime_justified depuis DB
           
-          // ÉTAPE 1: Charger les justifications depuis la DB D'ABORD
-          console.log(`🔧 [v4.0.129] ÉTAPE 1: Chargement justifications AVANT calcul alertes`);
+          // ÉTAPE 1: Charger justifications depuis DB (pour affichage visuel)
           await this.loadJustificationsFromDatabase();
           
-          // ÉTAPE 2: Charger l'état complet des cellules d'arrêt (ROBUSTE)
-          // Cela restaure l'affichage EXACT de la colonne d'arrêt
+          // ÉTAPE 2: Charger état cellules d'arrêt
           await this.loadDowntimeColumnStates();
           
-          // ÉTAPE 3: MAINTENANT calculer les alertes avec données FRAÎCHES incluant justifications
-          // 🚀 v4.0.129: Lire données fraîches depuis DOM (incluent downtime_justified mis à jour)
-          console.log(`🔧 [v4.0.129] ÉTAPE 3: Calcul alertes avec données fraîches (post-justifications)`);
-          const freshDataFromDOM = this.getTableData(); // Lit DOM après loadJustifications
-          console.log(`🎯 [v4.0.129] Données fraîches: ${freshDataFromDOM.length} lignes`);
-          console.log(`📋 [v4.0.129] Exemple première ligne (avec justification):`, freshDataFromDOM[0]);
-          this.debouncedUpdatePriorityAlerts(freshDataFromDOM); // 🛡️ v4.0.68: Version debouncée (250ms)
+          // ÉTAPE 3: Calculer alertes avec données API (contiennent downtime_justified depuis v4.0.128)
+          console.log(`🔧 [v4.0.130] Calcul alertes avec result.data (source: DB production_data)`);
+          console.log(`📋 [v4.0.130] Données: ${result.data.length} lignes, exemple:`, result.data[0]);
+          this.debouncedUpdatePriorityAlerts(result.data); // 🛡️ v4.0.68: Version debouncée (250ms)
           
-          // ÉTAPE 4: Restaurer les cerveaux IA après chargement complet
+          // ÉTAPE 4: Restaurer cerveaux IA
           logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
           this.restoreAllAIBrainIcons();
           
-          // ÉTAPE 5: Scanner et faire clignoter les arrêts non justifiés
-          // Maintenant exécuté APRÈS le chargement complet des justifications
+          // ÉTAPE 5: Scanner arrêts non justifiés
           this.scanAndBlinkDowntimes();
           
           // S'assurer que tous les outils dashboard sont à jour
@@ -3433,8 +3384,7 @@ class ProductionDashboard {
     row.dataset.id = data.id || '';
     row.dataset.hour = data.hour;
     row.dataset.team = data.team_number;
-    // 🔥 v4.0.129: Stocker downtime_justified dans DOM pour lecture synchronisée
-    row.dataset.downtimeJustified = data.downtime_justified || 0;
+    // ❌ v4.0.130: SUPPRIMÉ row.dataset.downtimeJustified (causait justifications auto)
     
     // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
     const hourlyTarget = this.getCurrentHourlyTarget();
@@ -4684,9 +4634,8 @@ class ProductionDashboard {
         return;
       }
       
-      // 🔥 v4.0.129: SYNC DOM - Mettre à jour dataset.downtimeJustified immédiatement
-      row.dataset.downtimeJustified = '1';
-      console.log(`✅ [v4.0.129] DOM sync après justification: ${justification.hour}_${justification.team} → downtime_justified=1`);
+      // ❌ v4.0.130: SUPPRIMÉ DOM sync (causait justifications auto)
+      // Au lieu de mettre à jour le DOM, on va recharger les données depuis l'API
       
       // 2️⃣ Mettre à jour le champ commentaire dans le tableau
       const commentInput = row.querySelector('input[data-field="operator_comment"]');
@@ -4906,12 +4855,8 @@ class ProductionDashboard {
             downtime: justification.downtime
           });
           
-          // 🔥 v4.0.129: SYNC DOM - Mettre à jour dataset.downtimeJustified dans le DOM
-          const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
-          if (row) {
-            row.dataset.downtimeJustified = '1'; // Marquer comme justifié
-            console.log(`✅ [v4.0.129] DOM sync: ${key} → downtime_justified=1`);
-          }
+          // ❌ v4.0.130: SUPPRIMÉ DOM sync (causait justifications auto)
+          // La source de vérité est la DB, pas le DOM
           
           this.updateDowntimeCell(hour, parseInt(team));
         });
@@ -9359,19 +9304,20 @@ class ProductionDashboard {
         activeDowntimes++;
         const downtimeKey = `${hour}_${team}`;
         
-        // 🔥 v4.0.129: UTILISER row.downtime_justified COMME SOURCE DE VÉRITÉ
-        // Ce flag est synchronisé par loadJustificationsFromDatabase() et saveJustificationToTable()
-        const downtimeJustifiedFromData = row.downtime_justified || 0;
-        const isJustifiedFromFlag = (downtimeJustifiedFromData === 1 || downtimeJustifiedFromData === '1');
+        // 🔥 v4.0.130: SOURCE DE VÉRITÉ = row.downtime_justified DEPUIS API (production_data table)
+        // ✅ v4.0.128 a corrigé le backend pour UPDATE downtime_justified=1 après justification
+        // ❌ v4.0.129 tentait de lire DOM (causait justifications auto) → SUPPRIMÉ
+        const downtimeJustifiedFromAPI = row.downtime_justified || 0;
+        const isJustifiedFromAPI = (downtimeJustifiedFromAPI === 1 || downtimeJustifiedFromAPI === '1');
         
-        // Fallback: vérifier aussi dans la DB (pour rétrocompatibilité)
+        // Fallback: vérifier aussi table downtime_justifications (rétrocompatibilité)
         const isJustifiedFromDB = dbJustifications.has(downtimeKey);
         const justificationDetails = dbJustifications.get(downtimeKey) || [];
         
-        // 🔥 v4.0.129: Combiner les deux sources (priorité au flag downtime_justified)
-        const isJustified = isJustifiedFromFlag || isJustifiedFromDB;
+        // 🔥 v4.0.130: Source unique = API production_data.downtime_justified
+        const isJustified = isJustifiedFromAPI;
         
-        console.log(`🔍 [v4.0.129] ${downtimeKey}: downtime_justified=${downtimeJustifiedFromData}, isJustifiedFromFlag=${isJustifiedFromFlag}, isJustifiedFromDB=${isJustifiedFromDB}, final=${isJustified}`);
+        console.log(`🔍 [v4.0.130] ${downtimeKey}: downtime_justified (API)=${downtimeJustifiedFromAPI}, isJustified=${isJustified}, dbJustifications=${isJustifiedFromDB}`);
         
         // 🔥 v2.6.36: VALIDATION JUSTIFICATIONS OBSOLÈTES (même logique que loadJustificationsFromDatabase)
         let isValidJustification = isJustified;
