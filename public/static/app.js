@@ -4638,7 +4638,10 @@ class ProductionDashboard {
             reason: just.reason,
             duration: just.duration_minutes,
             priority: just.priority,
-            status: just.status
+            status: just.status,
+            type: just.type || 'legacy',              // 🎯 v4.0.117: Type d'arrêt
+            impactTRS: just.impactTRS !== undefined ? just.impactTRS : 1,  // 🎯 v4.0.117: Impact TRS
+            impactTRG: just.impactTRG !== undefined ? just.impactTRG : 1   // 🎯 v4.0.117: Impact TRG
           });
         });
         
@@ -4695,6 +4698,7 @@ class ProductionDashboard {
             }
             
             // ☕ v2.9.9: NOUVELLE STRUCTURE avec tableau justifications
+            // 🎯 v4.0.117: Ajouter type, impactTRS, impactTRG depuis la première justification
             const justificationData = {
               hour: hour,
               team: parseInt(team),
@@ -4702,6 +4706,9 @@ class ProductionDashboard {
               equipmentKey: first.category,
               cause: first.reason, // Garde la compatibilité ancienne
               urgencyLevel: first.priority,
+              type: first.type || 'legacy',              // 🎯 v4.0.117: Type d'arrêt (planned/unplanned/legacy)
+              impactTRS: first.impactTRS !== undefined ? first.impactTRS : 1,  // 🎯 v4.0.117: Impact TRS
+              impactTRG: first.impactTRG !== undefined ? first.impactTRG : 1,  // 🎯 v4.0.117: Impact TRG
               // ☕ v2.9.9: AJOUTER le tableau justifications pour badge PAUSE
               justifications: justs.map(j => ({
                 equipment: j.category,
@@ -4919,6 +4926,7 @@ class ProductionDashboard {
       
       // 🚨 v2.3.13: FIX - Utiliser les bons noms de propriétés (equipmentName, cause)
       // 🔧 v2.8.7: Meilleure extraction des données de justification
+      // 🎯 v4.0.117: Ajouter type, impactTRS, impactTRG pour différenciation planned/unplanned
       // Préparer les données pour l'API (format compatible avec justifications multiples)
       const justifications = [{
         equipment: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
@@ -4927,7 +4935,10 @@ class ProductionDashboard {
         reason: justification.cause || justification.reason || 'Non spécifié',
         duration: justification.downtime || justification.duration || 0,
         priority: justification.urgencyLevel || justification.priority || 'medium',
-        status: 'justified'
+        status: 'justified',
+        type: justification.type || 'legacy',              // 🎯 v4.0.117: Type d'arrêt
+        impactTRS: justification.impactTRS !== undefined ? justification.impactTRS : true,  // 🎯 v4.0.117: Impact TRS
+        impactTRG: justification.impactTRG !== undefined ? justification.impactTRG : true   // 🎯 v4.0.117: Impact TRG
       }];
       
       logger.info('📦 [v1.4.40] Payload à envoyer:', { 

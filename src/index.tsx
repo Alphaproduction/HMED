@@ -2956,15 +2956,15 @@ app.post('/api/downtime-justifications', async (c) => {
     ).bind(date, hour, team).run();
     console.log(`✅ [v4.0.92] Anciennes justifications supprimées`);
 
-    // Préparer la requête d'insertion
+    // 🎯 v4.0.117: Préparer la requête d'insertion AVEC colonnes type/impactTRS/impactTRG
     const stmt = session.prepare(
-      `INSERT INTO downtime_justifications (production_date, hour, team_number, category, reason, duration_minutes, priority, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO downtime_justifications (production_date, hour, team_number, category, reason, duration_minutes, priority, status, type, impactTRS, impactTRG)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
     // Créer un batch de requêtes
     const batch = justifications.map(j => {
-      console.log(`💾 [API v4.0.92] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min)`);
+      console.log(`💾 [API v4.0.117] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min, type=${j.type || 'legacy'})`);
       return stmt.bind(
         date,
         hour,
@@ -2973,7 +2973,10 @@ app.post('/api/downtime-justifications', async (c) => {
         j.cause || j.reason,
         j.duration,
         j.priority || 'medium',
-        j.status || 'pending'
+        j.status || 'pending',
+        j.type || 'legacy',                        // 🎯 v4.0.117: Type (planned/unplanned/legacy)
+        j.impactTRS !== undefined ? (j.impactTRS ? 1 : 0) : 1,  // 🎯 v4.0.117: Impact TRS (booléen → integer)
+        j.impactTRG !== undefined ? (j.impactTRG ? 1 : 0) : 1   // 🎯 v4.0.117: Impact TRG (booléen → integer)
       );
     });
 
