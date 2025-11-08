@@ -4123,11 +4123,10 @@ class ProductionDashboard {
           ? null  // Non saisie → null
           : parseFloat(rawValue) || 0;  // Saisie → valeur numérique (peut être 0)
         
-        const theoreticalProduction = this.theoreticalHourlyTarget;
-        const theoreticalRate = this.theoreticalHourlyTarget / 60; // taux par minute
-        const downtime = quantityProduced === null ? null : (quantityProduced > 0 ? ((theoreticalProduction - quantityProduced) / theoreticalRate) : 60);
+        // ✅ v4.0.123: SINGLE SOURCE OF TRUTH - Utiliser calculateDowntime() au lieu de calcul direct
+        const downtime = quantityProduced === null ? null : this.calculateDowntime(quantityProduced, hour);
         
-        logger.debug(`🔧 [updateDowntimeCell] Calcul: qtyProd=${quantityProduced}, downtime=${downtime !== null ? downtime.toFixed(2) : 'null'}min`);
+        logger.debug(`✅ [v4.0.123 updateDowntimeCell] Calcul via ProductionCalc: qtyProd=${quantityProduced}, downtime=${downtime !== null ? downtime.toFixed(2) : 'null'}min`);
         
         // Récupérer le commentaire
         const commentInput = row.querySelector('[data-field="operator_comment"]');
@@ -5451,22 +5450,27 @@ class ProductionDashboard {
     logger.debug('🟠 Données temps d\'arrêt:', downtimeData);
     logger.debug('🟠 Downtime min:', Math.min(...downtimeData).toFixed(1), 'max:', Math.max(...downtimeData).toFixed(1));
     
-    // Calculer TRS et TRG pour chaque heure
+    // 🔧 v4.0.124: UTILISER ProductionCalc pour TRS (SOURCE UNIQUE)
     const trsData = data.map((d, index) => {
-      const produced = d.quantity_produced || 0;
-      const compliant = d.quantity_compliant || 0;
-      const downtime = d.downtime_minutes || 0;
+      // Préparer les données pour ProductionCalc
+      const tableData = [{
+        quantityProduced: d.quantity_produced || 0,
+        quantityCompliant: d.quantity_compliant || 0,
+        downtime: d.downtime_minutes || 0,
+        hour: d.hour,
+        team: d.team_number,
+        hasJustification: d.downtime_justified === 1,
+        downtimeJustified: d.downtime_justified === 1
+      }];
       
-      const availability = Math.max(0, (60 - downtime) / 60 * 100);
-      const performance = produced > 0 ? (produced / this.theoreticalHourlyTarget) * 100 : 0;
-      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
-      const trs = (availability * performance * quality) / 10000;
+      // ✅ Calcul via ProductionCalc (SOURCE UNIQUE)
+      const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
       
       if (index === 0) {
-        logger.debug(`🟣 TRS[${d.hour}]: Disp=${availability.toFixed(1)}%, Perf=${performance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRS=${trs.toFixed(1)}%`);
+        logger.debug(`✅ [v4.0.124 updateChart] TRS[${d.hour}]: Disp=${metrics.availability.toFixed(1)}%, Perf=${metrics.performance.toFixed(1)}%, Qual=${metrics.quality.toFixed(1)}% => TRS=${metrics.trs.toFixed(1)}%`);
       }
       
-      return Math.max(0, Math.min(100, trs));
+      return metrics.trs;
     });
     
     const trgData = data.map((d, index) => {
@@ -5807,27 +5811,17 @@ class ProductionDashboard {
   }
   
   // 📊 NOUVELLES FONCTIONS: Calcul des données TRS et TRG pour le graphique
+  // 🔧 v4.0.124: DÉLÉGUER à ProductionCalc.calculateTRSData() (SOURCE UNIQUE)
   calculateTRSData(data) {
     if (!data || data.length === 0) return [];
     
-    return data.map(row => {
-      const produced = parseFloat(row.quantity_produced) || 0;
-      const compliant = parseFloat(row.quantity_compliant) || 0;
-      const downtime = parseFloat(row.downtime_minutes) || 0;
-      
-      // Calcul TRS horaire
-      const availableTime = 60 - downtime; // Minutes disponibles
-      const availability = availableTime / 60 * 100;
-      
-      const theoreticalProduction = 60 * 40; // 40 unités/min * 60 min
-      const performance = theoreticalProduction > 0 ? (produced / theoreticalProduction) * 100 : 0;
-      
-      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
-      
-      const trs = (availability * performance * quality) / 10000;
-      
-      return Math.max(0, Math.min(100, trs));
-    });
+    // ✅ Utiliser ProductionCalc au lieu de calcul direct
+    const hourlyTarget = this.getCurrentHourlyTarget();
+    const metrics = ProductionCalc.calculateTRSData(data, hourlyTarget);
+    
+    logger.debug(`✅ [v4.0.124 calculateTRSData] Calcul TRS via ProductionCalc: ${data.length} lignes`);
+    
+    return [metrics.trs]; // Retourner TRS global
   }
   
   calculateTRGData(data) {
@@ -6013,21 +6007,41 @@ class ProductionDashboard {
       const downtimeData = labels.map(hour => hourlyData[hour].downtime);
       
       // Calculer TRS et TRG pour chaque heure
+      // 🔧 v4.0.124: UTILISER ProductionCalc pour TRS/TRG (SOURCE UNIQUE)
       const trsData = labels.map(hour => {
         const hData = hourlyData[hour];
-        const availability = Math.max(0, (60 - hData.downtime) / 60 * 100);
-        const performance = hData.produced > 0 ? (hData.produced / this.theoreticalHourlyTarget) * 100 : 0;
-        const quality = hData.produced > 0 ? (hData.compliant / hData.produced) * 100 : 100;
-        const trs = (availability * performance * quality) / 10000;
-        return Math.max(0, Math.min(100, trs));
+        
+        // Préparer les données pour ProductionCalc
+        const tableData = [{
+          quantityProduced: hData.produced,
+          quantityCompliant: hData.compliant,
+          downtime: hData.downtime,
+          hour: hour,
+          hasJustification: false, // TODO: Ajouter si disponible
+          downtimeJustified: false
+        }];
+        
+        // ✅ Calcul via ProductionCalc (SOURCE UNIQUE)
+        const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
+        return metrics.trs;
       });
       
       const trgData = labels.map(hour => {
         const hData = hourlyData[hour];
-        const globalPerformance = hData.produced > 0 ? (hData.produced / this.theoreticalHourlyTarget) * 100 : 0;
-        const quality = hData.produced > 0 ? (hData.compliant / hData.produced) * 100 : 100;
-        const trg = (globalPerformance * quality) / 100;
-        return Math.max(0, Math.min(100, trg));
+        
+        // Préparer les données pour ProductionCalc
+        const tableData = [{
+          quantityProduced: hData.produced,
+          quantityCompliant: hData.compliant,
+          downtime: hData.downtime,
+          hour: hour,
+          hasJustification: false,
+          downtimeJustified: false
+        }];
+        
+        // ✅ Calcul via ProductionCalc (SOURCE UNIQUE)
+        const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
+        return metrics.trg;
       });
       
       // Mettre à jour le graphique avec animation fluide

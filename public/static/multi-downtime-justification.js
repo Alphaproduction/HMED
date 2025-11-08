@@ -1024,13 +1024,10 @@
       
       logger.info(`✅ [v4.0.117] Justification créée avec type: ${categoryType}, impactTRS=${impactTRS}, impactTRG=${impactTRG}`);
       
-      // Sauvegarder dans window.downtimeJustifications (compatible avec le système existant)
-      if (!window.downtimeJustifications) {
-        window.downtimeJustifications = new Map();
-      }
-      window.downtimeJustifications.set(key, downtimeData);
+      // 🗑️ v4.0.124: SUPPRIMÉ - window.downtimeJustifications n'est utilisé nulle part
+      // SOURCE UNIQUE: window.dashboard.justifiedDowntimes (ligne 1089)
       
-      logger.info('💾 Données sauvegardées:', downtimeData);
+      logger.info('💾 Données prêtes pour sauvegarde:', downtimeData);
       
       // 🛡️ v4.0.89: Sauvegarde détails avec valeurs VALIDÉES
       logger.info('💾 [v4.0.89] Sauvegarde INCONDITIONNELLE des détails justification...');
