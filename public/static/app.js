@@ -9322,16 +9322,17 @@ class ProductionDashboard {
         
         console.log(`🔍 [v4.0.131] ${downtimeKey}: downtime_justified (API)=${downtimeJustifiedFromAPI}, dbJustifications=${isJustifiedFromDB} → isJustified=${isJustified}`);
         
-        // 🔥 v2.6.36: VALIDATION JUSTIFICATIONS OBSOLÈTES (même logique que loadJustificationsFromDatabase)
+        // 🔥 v4.0.132: DÉSACTIVER VALIDATION OBSOLÈTE (causait fausses alertes rouges)
+        // ❌ v2.6.36 validation était trop stricte: comparait downtime avec justifiedDuration
+        //    mais row.downtime_minutes (API) est souvent périmé ou 0
+        // ✅ v4.0.132: Si dbJustifications=true → JUSTIFIÉ, sans validation durée
         let isValidJustification = isJustified;
-        if (isJustified && justificationDetails.length > 0) {
-          const tolerance = 10;
-          const justifiedDuration = justificationDetails[0].duration || 0;
-          const downtimeDiff = Math.abs(downtime - justifiedDuration);
-          
-          if (downtimeDiff > tolerance) {
-            logger.warn(`⚠️ [v2.6.36 updatePriorityAlerts] ${downtimeKey}: Justification obsolète (diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min) → ALERTE CRITIQUE`);
-            isValidJustification = false; // ❌ Justification obsolète, traiter comme non justifié
+        
+        // 🔧 v4.0.132: Log debug pour comprendre pourquoi alertes rouges
+        if (isJustified) {
+          console.log(`✅ [v4.0.132 DEBUG] ${downtimeKey}: isJustified=true, justificationDetails.length=${justificationDetails.length}`);
+          if (justificationDetails.length > 0) {
+            console.log(`   → duration=${justificationDetails[0].duration}min, downtime=${downtime.toFixed(1)}min`);
           }
         }
         
