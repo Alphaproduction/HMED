@@ -2,8 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.116-blue)
-![JustificationFix](https://img.shields.io/badge/v4.0.116-🛡️_Justification_Fix-critical)
+![Version](https://img.shields.io/badge/version-4.0.117-blue)
+![TRS_TRG_Fix](https://img.shields.io/badge/v4.0.117-🎯_TRS/TRG_Planned_vs_Unplanned-critical)
+![JustificationFix](https://img.shields.io/badge/v4.0.116-🛡️_Justification_Fix-success)
 ![TRS_Coherence](https://img.shields.io/badge/TRS_coherence-100%25-brightgreen)
 ![DataPersistence](https://img.shields.io/badge/v4.0.113-🛡️_Persistence_Fix-critical)
 ![UrgentFix](https://img.shields.io/badge/v4.0.96-🚨_Corruption_Fix-critical)
@@ -58,6 +59,74 @@ Application web temps réel pour le suivi et la gestion de production cosmétiqu
 - ✅ **Protocoles BPF/GMP** intégrés
 - ✅ **Traçabilité complète** production
 - ✅ **💡 Amélioration Continue (AIC)** - Nouveau système v1.0.0
+
+---
+
+## 🎯 v4.0.117 - Réorganisation Arrêts PLANIFIÉS vs NON PLANIFIÉS (2025-11-08)
+
+**PHASE 2 COMPLÉTÉE : Calculs TRS/TRG différenciés selon type d'arrêt !**
+
+### Objectif atteint
+- **Problème résolu** : Tous les arrêts justifiés traités identiquement → TRS faussé
+- **Exemple impact** : Changement de lot (opération normale) excluait les minutes d'arrêt → TRS gonflé artificiellement
+- **Solution implémentée** : Distinction **PLANIFIÉE** vs **NON PLANIFIÉE** pour calculs corrects
+  - **TRS**: Exclut UNIQUEMENT arrêts NON PLANIFIÉS (pannes, incidents) ✅
+  - **TRG**: Exclut TOUS arrêts (planifiés + non planifiés) ✅
+
+### Architecture v4.0.117
+
+**Configuration (Phase 1) ✅**:
+- 33 catégories classifiées (15 unplanned + 18 planned)
+- Fichier: `downtime-categories.js` (12.7 KB)
+- Champs: `impactTRS`, `impactTRG`, `type`
+
+**Implémentation Code (Phase 2) ✅**:
+```javascript
+// production-chart.js - Calculs différenciés
+if (downtimeType === 'unplanned') {
+  effectiveDowntimeTRS = 0; // ✅ Exclusion arrêt non planifié
+} else if (downtimeType === 'planned') {
+  effectiveDowntimeTRS = downtime; // ✅ Arrêt planifié = opération normale
+}
+
+// multi-downtime-justification.js - Détection type
+const categoryType = DOWNTIME_CATEGORIES.unplanned.reasons.some(r => r.id === causeId) 
+  ? 'unplanned' 
+  : 'planned';
+```
+
+### Exemples concrets
+
+**Scénario 1: Panne Machine (NON PLANIFIÉ) ❌**
+- Production: 40 pièces (objectif: 50)
+- Arrêt: 10 minutes → type='unplanned'
+- **TRS**: 80% (exclut 10min) ✅
+- **TRG**: 80% (exclut 10min) ✅
+
+**Scénario 2: Changement de Lot (PLANIFIÉ) ✅**
+- Production: 45 pièces (objectif: 50)
+- Arrêt: 15 minutes → type='planned'
+- **TRS**: 67.5% (INCLUT 15min - opération normale) ✅
+- **TRG**: 90% (exclut 15min) ✅
+
+**Interprétation**: TRS < TRG prouve que le changement de lot IMPACTE le TRS (temps travail), ce qui est correct !
+
+### Documentation technique
+- `ANALYSE_TRS_TRG_ARRETS_v4.0.117.md` (11 KB)
+- `SOLUTION_v4.0.117.md` (10.2 KB)
+- `MODIFICATIONS_v4.0.117_PHASE2.md` (13.4 KB)
+- `RESUME_v4.0.117_PHASE2_COMPLETE.md` (14.2 KB)
+
+### Fichiers modifiés
+- `downtime-categories.js` (créé) - 33 catégories
+- `production-chart.js` L338-375 - Calculs TRS/TRG différenciés
+- `multi-downtime-justification.js` L912-988 - Champs type/impactTRS/impactTRG
+- `index.tsx` L1813 - Chargement configuration
+
+### Prochaines étapes (Phase 3)
+- ⏳ Interface modale justification (2 sections: planned vs unplanned)
+- ⏳ Tests fonctionnels (3 scénarios: panne, changement lot, maintenance)
+- ⏳ Déploiement production + formation opérateurs
 
 ---
 
