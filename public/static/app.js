@@ -838,8 +838,8 @@ class ProductionDashboard {
         
         const team = parseInt(cells[1]?.textContent?.trim()) || 1;
         
-        // 🔥 v4.0.148: LIRE les arrêts RÉELS depuis la colonne (cell 4) au lieu de les calculer
-        const downtimeCell = cells[4];
+        // 🔥 v4.0.148: LIRE les arrêts RÉELS depuis la colonne (cell 5 = nth-child(6)) au lieu de les calculer
+        const downtimeCell = cells[5];
         let downtime = 0;
         
         if (downtimeCell) {
