@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.127-blue)
+![Version](https://img.shields.io/badge/version-4.0.128-blue)
+![JustifiedFix](https://img.shields.io/badge/v4.0.128-🔧_Downtime_Justified_Fixed-success)
 ![DecimalFix](https://img.shields.io/badge/v4.0.127-🔧_Decimal_Display_Fixed-success)
 ![RESET_Fix](https://img.shields.io/badge/v4.0.119-🔧_RESET_Button_Fixed-success)
 ![TRS_TRG_Fix](https://img.shields.io/badge/v4.0.117-🎯_TRS/TRG_Planned_vs_Unplanned-critical)
@@ -49,6 +50,61 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🔧 v4.0.128 - Fix downtime_justified UPDATE après justification (2025-01-08)
+
+**CRITIQUE : downtime_justified restait à 0 après justification - RÉSOLU À LA RACINE !**
+
+### Problème résolu
+- **Symptôme** : Après justification d'un arrêt, `downtime_justified` restait à `0` au lieu de `1`
+- **Impact** : TRS/TRG incorrects, alertes erronées, arrêts justifiés comptés comme non justifiés
+- **Cause racine** : POST `/api/downtime-justifications` sauvegardait dans `downtime_justifications` table MAIS ne mettait PAS à jour `production_data.downtime_justified`
+
+### Solution v4.0.128 implémentée
+- ✅ **Ajout UPDATE backend** : Après INSERT justifications, UPDATE `downtime_justified = 1` dans `production_data`
+- ✅ **Synchronisation automatique** : Plus de désynchronisation entre les deux tables
+- ✅ **Test validé** : Nouvelle justification → `downtime_justified = 1` immédiatement
+
+### Code modifié (src/index.tsx ligne 3010-3018)
+```typescript
+// Après sauvegarde des justifications
+if (batch.length > 0) {
+  await session.batch(batch);
+  
+  // 🔥 v4.0.128: CAUSE RACINE - Mettre à jour downtime_justified
+  console.log(`🔧 [v4.0.128] Mise à jour downtime_justified=1...`);
+  const updateResult = await session.prepare(
+    `UPDATE production_data 
+     SET downtime_justified = 1, updated_at = CURRENT_TIMESTAMP 
+     WHERE production_date = ? AND hour = ? AND team_number = ?`
+  ).bind(date, hour, team).run();
+  console.log(`✅ [v4.0.128] downtime_justified mis à jour`);
+}
+```
+
+### Test validé
+```bash
+# POST justification 06h-07h
+$ curl -X POST /api/downtime-justifications -d '{"date":"2025-11-08","hour":"06h-07h",...}'
+{"success":true,"inserted":1}
+
+# Vérification immédiate
+$ curl /api/production/2025-11-08 | jq '.data[] | select(.hour == "06h-07h")'
+{
+  "hour": "06h-07h",
+  "downtime_justified": 1  ✅ MIS À JOUR CORRECTEMENT
+}
+```
+
+### Résultats
+- ✅ **downtime_justified = 1** automatiquement après justification
+- ✅ **TRS/TRG corrects** : Arrêts justifiés exclus des calculs
+- ✅ **Alertes vertes** : Arrêts justifiés affichés correctement
+- ⚠️ **Note** : Justifications créées AVANT v4.0.128 nécessitent rejustification
+
+**📋 Documentation complète** : Voir `v4.0.128_FIX_DOWNTIME_JUSTIFIED.md` (9 KB)
 
 ---
 
