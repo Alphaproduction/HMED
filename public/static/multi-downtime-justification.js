@@ -910,11 +910,42 @@
       const downtimeKey = `${hour}_${team}`;
       
       // 🛡️ v4.0.89: Créer structure de données avec valeurs VALIDÉES
+      // 🎯 v4.0.117: Déterminer le type d'arrêt (planned/unplanned) depuis la première justification
+      let categoryType = null;
+      let impactTRS = false;
+      let impactTRG = true;
+      
+      if (this.justifications.length > 0 && window.DOWNTIME_CATEGORIES) {
+        const firstJustif = this.justifications[0];
+        const causeId = firstJustif.cause; // ex: "panne_machine" ou "changement_lot"
+        
+        // Chercher dans quelle catégorie se trouve cette raison
+        if (window.DOWNTIME_CATEGORIES.unplanned.reasons.some(r => r.id === causeId || r.label === causeId)) {
+          categoryType = 'unplanned';
+          impactTRS = true;
+          impactTRG = true;
+          logger.debug(`🎯 [v4.0.117] Arrêt NON PLANIFIÉ détecté: ${causeId}`);
+        } else if (window.DOWNTIME_CATEGORIES.planned.reasons.some(r => r.id === causeId || r.label === causeId)) {
+          categoryType = 'planned';
+          impactTRS = false;
+          impactTRG = true;
+          logger.debug(`🎯 [v4.0.117] Arrêt PLANIFIÉ détecté: ${causeId}`);
+        } else {
+          logger.warn(`⚠️ [v4.0.117] Cause inconnue: ${causeId}, utilisation type legacy`);
+          categoryType = 'legacy';
+          impactTRS = true;
+          impactTRG = true;
+        }
+      }
+      
       const downtimeData = {
         hour: hour,  // Utiliser les variables validées
         team: team,
         downtime: downtime,
         severity: severity,
+        type: categoryType,        // ⭐ v4.0.117 NEW: 'planned', 'unplanned', ou 'legacy'
+        impactTRS: impactTRS,      // ⭐ v4.0.117 NEW: true si impact TRS
+        impactTRG: impactTRG,      // ⭐ v4.0.117 NEW: true si impact TRG
         justifications: this.justifications.map(j => ({
           equipment: j.equipment,
           cause: j.cause,
@@ -922,6 +953,8 @@
         })),
         timestamp: new Date().toISOString()
       };
+      
+      logger.info(`✅ [v4.0.117] Justification créée avec type: ${categoryType}, impactTRS=${impactTRS}, impactTRG=${impactTRG}`);
       
       // Sauvegarder dans window.downtimeJustifications (compatible avec le système existant)
       if (!window.downtimeJustifications) {
@@ -936,6 +969,7 @@
       if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
         try {
           // 🔧 v4.0.89: Pour chaque justification, utiliser valeurs validées
+          // 🎯 v4.0.117: Ajouter type/impactTRS/impactTRG à chaque justification
           for (const justif of this.justifications) {
             const justificationData = {
               hour: hour,  // Utiliser variable validée
@@ -947,12 +981,15 @@
               category: justif.equipment,
               cause: justif.cause,
               reason: justif.cause,
+              type: categoryType,        // ⭐ v4.0.117 NEW: 'planned'/'unplanned'/'legacy'
+              impactTRS: impactTRS,      // ⭐ v4.0.117 NEW: true si impact TRS
+              impactTRG: impactTRG,      // ⭐ v4.0.117 NEW: true si impact TRG
               urgencyLevel: severity || 'medium',
               priority: severity || 'medium'
             };
             
             await window.dashboard.saveJustificationToDatabase(justificationData);
-            logger.info('✅ [v4.0.89] Détails justification sauvegardés:', justif.equipment, justif.cause);
+            logger.info(`✅ [v4.0.117] Détails justification sauvegardés: ${justif.equipment} - ${justif.cause} (type=${categoryType})`);
           }
         } catch (err) {
           logger.error('❌ [v4.0.89] Erreur saveJustificationToDatabase:', err);

@@ -335,23 +335,47 @@ createCanvas() {
         // Utiliser objectif horaire actuel
         const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
         
-        // 🔥 v4.0.111: Vérifier si cet arrêt a une justification
+        // 🎯 v4.0.117: Distinction PLANIFIÉ vs NON PLANIFIÉ pour calculs TRS/TRG
         const downtimeKey = `${hour}_${team}`;
-        const hasJustification = window.dashboard?.justifiedDowntimes?.has(downtimeKey);
-        const effectiveDowntime = hasJustification ? 0 : downtime;
+        const justification = window.dashboard?.justifiedDowntimes?.get(downtimeKey);
         
-        // Calcul TRS (avec arrêts justifiés exclus)
-        const availability = Math.max(0, (60 - effectiveDowntime) / 60 * 100);
+        // Déterminer le type d'arrêt (planned/unplanned)
+        let downtimeType = null;
+        if (justification && justification.type) {
+          downtimeType = justification.type; // 'planned' ou 'unplanned'
+        }
+        
+        // TRS : Exclut UNIQUEMENT les arrêts NON PLANIFIÉS
+        // Les arrêts planifiés (maintenance, changement lot, pauses) ne pénalisent PAS le TRS
+        let effectiveDowntimeTRS = downtime;
+        if (downtimeType === 'unplanned') {
+          // Arrêt NON PLANIFIÉ (panne, problème) → EXCLURE du TRS
+          effectiveDowntimeTRS = 0;
+        } else if (downtimeType === 'planned') {
+          // Arrêt PLANIFIÉ (maintenance, changement lot) → GARDER dans TRS
+          effectiveDowntimeTRS = downtime;
+        } else if (justification) {
+          // Justification sans type (compatibilité anciennes données) → EXCLURE
+          effectiveDowntimeTRS = 0;
+        }
+        
+        // TRG : Exclut TOUS les arrêts justifiés (planifiés + non planifiés)
+        const effectiveDowntimeTRG = justification ? 0 : downtime;
+        
+        // Calcul TRS (mesure performance machine sans pannes/incidents)
+        const availabilityTRS = Math.max(0, (60 - effectiveDowntimeTRS) / 60 * 100);
         const performance = produced > 0 ? (produced / currentTarget) * 100 : 0;
         const quality = produced > 0 ? (compliant / produced) * 100 : 100;
-        const trs = (availability * performance * quality) / 10000;
+        const trs = (availabilityTRS * performance * quality) / 10000;
         
-        // Calcul TRG
-        const globalPerformance = produced > 0 ? (produced / currentTarget) * 100 : 0;
-        const trg = (globalPerformance * quality) / 100;
+        // Calcul TRG (mesure productivité globale)
+        const availabilityTRG = Math.max(0, (60 - effectiveDowntimeTRG) / 60 * 100);
+        const trg = (availabilityTRG * performance * quality) / 10000;
         
-        if (hasJustification && CONFIG.DEBUG) {
-          console.log(`⏭️  [v4.0.111 Chart] Arrêt justifié EXCLU: ${hour} Équipe ${team} - ${downtime}min`);
+        if (justification && CONFIG.DEBUG) {
+          const typeLabel = downtimeType === 'planned' ? 'PLANIFIÉ ✅' : 
+                           downtimeType === 'unplanned' ? 'NON PLANIFIÉ ❌' : 'LEGACY';
+          console.log(`🎯 [v4.0.117 Chart] ${hour} T${team}: ${typeLabel} - ${downtime}min | TRS=${effectiveDowntimeTRS}min | TRG=${effectiveDowntimeTRG}min`);
         }
         
         data.push({
