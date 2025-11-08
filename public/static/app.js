@@ -100,9 +100,17 @@ window.safeParseValue = function(value) {
 };
 
 // 🔥 v4.0.81: Fonction utilitaire pour afficher valeurs (null → vide, "00" → "00", "0" → "0")
+// 🔧 v4.0.127: FIX DÉCIMALES - Retirer .0 des nombres (1503.0 → 1503)
 window.displayValue = function(value) {
   if (value === null || value === undefined || value === '') return '';
   if (value === '00') return '00';  // Préserver double zéro
+  
+  // 🔧 v4.0.127: Si nombre avec décimales, retirer .0
+  const num = Number(value);
+  if (!isNaN(num) && Number.isFinite(num)) {
+    return String(Math.floor(num));
+  }
+  
   return String(value);
 };
 
@@ -1118,13 +1126,22 @@ class ProductionDashboard {
     const currentComment = row.querySelector('[data-field="operator_comment"]')?.value || '';
     
     // 🔥 v4.0.80: FIX CRITIQUE - Préserver "00" lors du reload depuis DB
-    // Problème: String(0) = "0" (perte du double zéro)
-    // Solution: Vérifier si la valeur DB est exactement "00" (string) AVANT conversion
+    // 🔧 v4.0.127: FIX DÉCIMALES - Retirer .0 des nombres (1503.0 → 1503)
+    // Problème: String(1503.0) = "1503.0", D1 peut retourner des floats JavaScript
+    // Solution: Vérifier "00" PUIS nettoyer décimales avec Math.floor
     const preserveDoubleZeroFromDB = (value) => {
       // Si null/undefined → chaîne vide
       if (value === null || value === undefined) return '';
       // Si déjà string "00" → préserver tel quel
       if (value === "00") return "00";
+      
+      // 🔧 v4.0.127: Si nombre avec décimales, retirer .0
+      const num = Number(value);
+      if (!isNaN(num) && Number.isFinite(num)) {
+        // Utiliser Math.floor pour retirer décimales
+        return String(Math.floor(num));
+      }
+      
       // Sinon convertir en string normalement
       return String(value);
     };

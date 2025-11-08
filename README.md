@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.119-blue)
+![Version](https://img.shields.io/badge/version-4.0.127-blue)
+![DecimalFix](https://img.shields.io/badge/v4.0.127-🔧_Decimal_Display_Fixed-success)
 ![RESET_Fix](https://img.shields.io/badge/v4.0.119-🔧_RESET_Button_Fixed-success)
 ![TRS_TRG_Fix](https://img.shields.io/badge/v4.0.117-🎯_TRS/TRG_Planned_vs_Unplanned-critical)
 ![JustificationFix](https://img.shields.io/badge/v4.0.116-🛡️_Justification_Fix-success)
@@ -48,6 +49,85 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🔧 v4.0.127 - Fix Décimales dans Quantités (2025-01-08)
+
+**CRITIQUE : Affichage de quantités avec décimales (1503.0 au lieu de 1503) - RÉSOLU À LA RACINE !**
+
+### Problème résolu
+- **Symptôme** : Quantités produites/conformes affichées avec `.0` (ex: `1503.0`, `2400.0`)
+- **Demande utilisateur** : "CORRIGER A LA RACINE ET SUPPRIME TOUT LES FONCTIONS QUI CAUSES CETTE ERREUR"
+- **Impact** : Affichage non professionnel, confusion opérateurs
+- **Cause racine** : 
+  - Backend retournait floats JavaScript depuis D1 (pas de CAST INTEGER dans SELECT)
+  - Frontend utilisait `String(value)` qui préservait les décimales
+  - Fonctions `preserveDoubleZeroFromDB()` et `window.displayValue()` ne nettoyaient pas `.0`
+
+### Solution v4.0.127 implémentée
+- ✅ **Frontend - 2 corrections** :
+  - `preserveDoubleZeroFromDB()` : Ajout `Math.floor()` pour retirer décimales
+  - `window.displayValue()` : Ajout `Math.floor()` pour retirer décimales
+- ✅ **Backend - 2 corrections** :
+  - GET `/api/production/:date` : CAST INTEGER dans SELECT (production.ts)
+  - Recovery route SELECT : CAST INTEGER dans SELECT (index.tsx)
+- ✅ **Protection "00"** : Code spécial `"00"` préservé dans tous les cas
+- ✅ **Nettoyage complet** : Virgules + décimales retirées à la source
+
+### Code modifié
+
+**Frontend (public/static/app.js)** :
+```javascript
+// Ligne 1123-1138 - preserveDoubleZeroFromDB()
+const preserveDoubleZeroFromDB = (value) => {
+  if (value === null || value === undefined) return '';
+  if (value === "00") return "00";
+  
+  // 🔧 v4.0.127: Si nombre avec décimales, retirer .0
+  const num = Number(value);
+  if (!isNaN(num) && Number.isFinite(num)) {
+    return String(Math.floor(num));  // 1503.0 → "1503"
+  }
+  
+  return String(value);
+};
+
+// Ligne 103-113 - window.displayValue()
+window.displayValue = function(value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (value === '00') return '00';
+  
+  const num = Number(value);
+  if (!isNaN(num) && Number.isFinite(num)) {
+    return String(Math.floor(num));  // 1503.0 → "1503"
+  }
+  
+  return String(value);
+};
+```
+
+**Backend (src/routes/production.ts ligne 112-140)** :
+```typescript
+// CAST INTEGER dans SELECT principal
+CASE 
+  WHEN quantity_produced = '00' THEN '00'
+  WHEN quantity_produced IS NULL OR quantity_produced = '' THEN NULL
+  WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
+    CAST(CAST(REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+  ELSE quantity_produced
+END AS quantity_produced,
+```
+
+### Résultats
+- ✅ **Affichage propre** : `1503` au lieu de `1503.0`
+- ✅ **"00" préservé** : Code spécial pour arrêt justifiable intact
+- ✅ **Couverture complète** : Toutes sources de données corrigées
+- ✅ **Locations corrigées** :
+  - Frontend : `preserveDoubleZeroFromDB()`, `window.displayValue()`
+  - Backend : GET `/api/production/:date`, Recovery route SELECT
+
+**📋 Documentation complète** : Voir `v4.0.127_FIX_DECIMALES.md` (13 KB)
 
 ---
 

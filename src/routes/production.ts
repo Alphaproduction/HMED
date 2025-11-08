@@ -108,14 +108,27 @@ productionRoutes.get('/:date', async (c) => {
     
     console.log(`📊 [API GET /api/production/${date}] Team filter: ${team}`)
     
+    // 🔧 v4.0.127: CAST INTEGER pour retirer .0 des quantités (1503.0 → 1503)
     let query = `
       SELECT 
         id, 
         production_date as date,
         hour, 
         team_number, 
-        quantity_produced, 
-        quantity_compliant, 
+        CASE 
+          WHEN quantity_produced = '00' THEN '00'
+          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN NULL
+          WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE quantity_produced
+        END AS quantity_produced,
+        CASE 
+          WHEN quantity_compliant = '00' THEN '00'
+          WHEN quantity_compliant IS NULL OR quantity_compliant = '' THEN NULL
+          WHEN quantity_compliant LIKE '%.%' OR quantity_compliant LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE quantity_compliant
+        END AS quantity_compliant,
         downtime_minutes,
         operator_comment,
         fabrication_order,
