@@ -65,27 +65,25 @@ productionRoutes.post('/ensure', async (c) => {
       }, 400)
     }
     
-    const existing = await DB.prepare(`
+    // 🔧 v4.0.119: Utiliser INSERT OR IGNORE pour éviter race condition
+    // Tente d'insérer, ignore si existe déjà (contrainte UNIQUE)
+    await DB.prepare(`
+      INSERT OR IGNORE INTO production_data 
+      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
+      VALUES (?, ?, ?, NULL, NULL, '', '', '')
+    `).bind(date, hour, team_number).run()
+    
+    // Récupérer l'ID (existant ou nouvellement créé)
+    const entry = await DB.prepare(`
       SELECT id FROM production_data 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
     
-    let entryId;
-    if (!existing) {
-      const result = await DB.prepare(`
-        INSERT INTO production_data 
-        (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
-        VALUES (?, ?, ?, NULL, NULL, '', '', '')
-      `).bind(date, hour, team_number).run()
-      
-      entryId = result.meta.last_row_id;
-      console.log(`✅ [v4.0.78] Nouvelle entrée créée avec ID: ${entryId}`);
-    } else {
-      entryId = existing.id;
-      console.log(`✅ [v4.0.78] Entrée existante avec ID: ${entryId}`);
+    if (!entry) {
+      throw new Error('Failed to create or retrieve entry')
     }
     
-    return c.json({ success: true, id: entryId })
+    return c.json({ success: true, id: entry.id })
   } catch (error) {
     console.error('❌ [/api/production/ensure] Database error:', error)
     return c.json({
