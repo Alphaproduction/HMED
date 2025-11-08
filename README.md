@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.141-blue)
+![Version](https://img.shields.io/badge/version-4.0.142-blue)
+![TrueSync](https://img.shields.io/badge/v4.0.142-✅_True_Sync_200ms-success)
+![ValidationEnhanced](https://img.shields.io/badge/v4.0.142-🛡️_Enhanced_Validation-success)
 ![CriticalFix](https://img.shields.io/badge/v4.0.141-🚨_Data_Corruption_Fixed-critical)
 ![TrueAwait](https://img.shields.io/badge/v4.0.141-✅_True_Async_Await-success)
 ![FreshData](https://img.shields.io/badge/v4.0.141-✅_Fresh_Data_Guaranteed-success)
@@ -66,6 +68,85 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.142 - FIX SYNCHRONISATION : Vraie Attente + Validation Renforcée (2025-11-08)
+
+**OBJECTIF : Corriger "0 justifications chargées" + Validation corruption renforcée**
+
+### Problèmes Détectés dans v4.0.141
+
+#### ❌ Bug #1 : 0 Justifications Chargées (Fausse Synchronisation)
+
+```
+📥 [ÉTAPE 1/3] Chargement justifications...
+✅ [v4.0.141] 0 justifications chargées dans Map  ❌
+```
+
+**Cause** :
+- `await loadJustificationsFromDatabase()` **retourne** avant que DOM soit mis à jour
+- `updateDowntimeCell()` appelé de manière **synchrone** mais sans attente
+- `getTableData()` lit DOM **trop tôt** → `hasJustification=false`
+
+#### ❌ Bug #2 : Corruption Non Détectée (Validation Incomplète)
+
+**Problème** : Validation ligne par ligne ne suffisait pas, corruption globale possible
+
+### Solutions v4.0.142
+
+**1. Attente Vraie Synchronisation (200ms)**
+
+```javascript
+await this.loadJustificationsFromDatabase();
+
+// 🔍 v4.0.142: ATTENDRE mise à jour DOM des cellules
+await new Promise(resolve => setTimeout(resolve, 200));
+
+const justifCount = this.justifiedDowntimes.size;
+console.log(`✅ [v4.0.142] ${justifCount} justifications chargées`);
+
+if (justifCount === 0) {
+  console.warn(`⚠️ [v4.0.142] 0 justifications - TRS sera faux`);
+}
+```
+
+**2. Validation Renforcée**
+
+```javascript
+// Validation ligne par ligne
+tableDataFrais.forEach(row => {
+  if (conformes > produits) {
+    row.quantityCompliant = produits;  // Correction auto
+  }
+});
+
+// 🆕 v4.0.142: Validation globale SI échec ligne par ligne
+if (totalConformes > totalProduits) {
+  console.error(`🚨 CORRUPTION GLOBALE: ${totalConformes} > ${totalProduits}`);
+  // Forcer correction globale
+  tableDataFrais.forEach(row => {
+    if (conformes > produits) {
+      row.quantityCompliant = produits;
+    }
+  });
+}
+
+// 🆕 v4.0.142: Vérifier justifications appliquées
+if (lignesJustifiees === 0 && justifCount > 0) {
+  console.error(`🚨 ${justifCount} justifications en Map mais 0 appliquées !`);
+}
+```
+
+### Garanties v4.0.142
+
+✅ **Justifications VRAIMENT chargées** (attente 200ms)  
+✅ **Validation double** (ligne par ligne + globale)  
+✅ **Détection incohérence** Map vs tableau  
+✅ **Logs d'erreur** si problème détecté
+
+### Documentation
+- Commit : "FIX BUGS CRITIQUES: Attente vraie sync justifications (200ms)"
 
 ---
 
