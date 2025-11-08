@@ -1210,9 +1210,8 @@ app.get('/', (c) => {
                          id="durationInput" 
                          class="w-full border border-gray-300 rounded-lg px-4 py-3 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-green-500" 
                          min="1" 
-                         max="60" 
                          step="1"
-                         placeholder="Ex: 15" />
+                         placeholder="Ex: 15, 30, 45, 60..." />
                   <p class="text-xs text-gray-500 mt-1">
                     <i class="fas fa-info-circle mr-1"></i>
                     Durée restante à justifier : <span id="remainingToJustify" class="font-semibold text-orange-600">0 min</span>
