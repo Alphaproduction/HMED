@@ -1,7 +1,14 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.153 - RECONSTRUCTION CALCULATEUR DOWNTIME
+// VERSION: v4.0.154 - FIX TRS ≠ TRG
 // MISE À JOUR: 2025-11-08
+// 
+// 🔥 FIX CRITIQUE v4.0.154:
+// - TRG utilisait globalPerformance (calcul brut SANS exclusion arrêts justifiés)
+// - Correction: TRG = metrics.performance × metrics.quality / 100
+// - metrics.performance exclut CORRECTEMENT les arrêts justifiés
+// - Fix appliqué dans updateTRSGauges() ET updateChart()
+// - TRS ≠ TRG maintenant GARANTI (TRS inclut Disponibilité, TRG non)
 // 
 // 🔥 RECONSTRUCTION v4.0.153:
 // - Fonction centrale readDowntimeFromCell() - LIRE depuis cells[5]
@@ -995,15 +1002,10 @@ class ProductionDashboard {
       performancePerLine.push(metrics.performance);
       qualityPerLine.push(metrics.quality);
       
-      // 🔥 v4.0.146: CALCUL TRG comme le graphique (ligne 5771-5783)
-      // TRG = Performance × Qualité / 100 (SANS Disponibilité)
-      const toNum = window.toNumber || Number;
-      const produced = toNum(row.quantityProduced);
-      const compliant = toNum(row.quantityCompliant);
-      
-      const globalPerformance = produced > 0 ? (produced / hourlyTarget) * 100 : 0;
-      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
-      const trg = (globalPerformance * quality) / 100;
+      // 🔥 v4.0.154: TRG = Performance × Qualité / 100 (SANS Disponibilité)
+      // CORRECTION: Utiliser metrics.performance (qui exclut arrêts justifiés)
+      // au lieu de recalculer globalPerformance (qui les inclut)
+      const trg = (metrics.performance * metrics.quality) / 100;
       
       trgPerLine.push(Math.max(0, Math.min(100, trg)));
       
@@ -5828,16 +5830,27 @@ class ProductionDashboard {
       return metrics.trs;
     });
     
+    // 🔥 v4.0.154: TRG doit utiliser metrics.performance (qui exclut arrêts justifiés)
     const trgData = data.map((d, index) => {
-      const produced = d.quantity_produced || 0;
-      const compliant = d.quantity_compliant || 0;
+      // Préparer les données pour ProductionCalc (MÊME STRUCTURE que TRS)
+      const tableData = [{
+        quantityProduced: d.quantity_produced || 0,
+        quantityCompliant: d.quantity_compliant || 0,
+        downtime: d.downtime_minutes || 0,
+        hour: d.hour,
+        team: d.team_number,
+        hasJustification: d.downtime_justified === 1,
+        downtimeJustified: d.downtime_justified === 1
+      }];
       
-      const globalPerformance = produced > 0 ? (produced / this.theoreticalHourlyTarget) * 100 : 0;
-      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
-      const trg = (globalPerformance * quality) / 100;
+      // ✅ Calcul via ProductionCalc pour obtenir metrics.performance correct
+      const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
+      
+      // 🔥 v4.0.154: TRG = Performance × Qualité / 100 (SANS Disponibilité)
+      const trg = (metrics.performance * metrics.quality) / 100;
       
       if (index === 0) {
-        logger.debug(`🔴 TRG[${d.hour}]: Perf=${globalPerformance.toFixed(1)}%, Qual=${quality.toFixed(1)}% => TRG=${trg.toFixed(1)}%`);
+        logger.debug(`🔴 [v4.0.154] TRG[${d.hour}]: Perf=${metrics.performance.toFixed(1)}%, Qual=${metrics.quality.toFixed(1)}% => TRG=${trg.toFixed(1)}%`);
       }
       
       return Math.max(0, Math.min(100, trg));
