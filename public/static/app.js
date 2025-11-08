@@ -2984,39 +2984,50 @@ class ProductionDashboard {
    * Charger → Fusionner → Calculer (une seule fois, avec données fraîches garanties)
    */
   async chargerEtAfficherDonneesFraiches(mergedData, rawData) {
-    console.log(`\n🎯 [v4.0.141] === DÉBUT CHARGEMENT DONNÉES FRAÎCHES ===\n`);
+    console.log(`\n🎯 [v4.0.142] === DÉBUT CHARGEMENT DONNÉES FRAÎCHES ===\n`);
     
     try {
       // ═══════════════════════════════════════════════════════════════
       // ÉTAPE 1 : TOUT CHARGER (avec VRAIES Promises qui bloquent)
       // ═══════════════════════════════════════════════════════════════
-      console.log(`📥 [v4.0.141 ÉTAPE 1/3] Chargement justifications depuis DB...`);
+      console.log(`📥 [v4.0.142 ÉTAPE 1/3] Chargement justifications depuis DB...`);
       
-      // 🛡️ Attendre que les justifications soient VRAIMENT chargées
+      // 🛡️ v4.0.142: Attendre que justifications soient VRAIMENT chargées ET appliquées
       await this.loadJustificationsFromDatabase();
+      
+      // 🔍 v4.0.142: ATTENDRE mise à jour DOM des cellules (100ms délai)
+      await new Promise(resolve => setTimeout(resolve, 200));
       
       // 🔍 VALIDATION: Vérifier que justifications sont bien dans this.justifiedDowntimes
       const justifCount = this.justifiedDowntimes ? this.justifiedDowntimes.size : 0;
-      console.log(`✅ [v4.0.141] ${justifCount} justifications chargées dans Map`);
+      console.log(`✅ [v4.0.142] ${justifCount} justifications chargées dans Map`);
       
-      console.log(`📥 [v4.0.141 ÉTAPE 1/3] Chargement états cellules...`);
+      if (justifCount === 0) {
+        console.warn(`⚠️ [v4.0.142] ATTENTION: 0 justifications chargées - TRS sera faux`);
+      }
+      
+      console.log(`📥 [v4.0.142 ÉTAPE 1/3] Chargement états cellules...`);
       await this.loadDowntimeColumnStates();
-      console.log(`✅ [v4.0.141] États cellules chargés`);
+      console.log(`✅ [v4.0.142] États cellules chargés`);
       
       // ═══════════════════════════════════════════════════════════════
       // ÉTAPE 2 : TOUT FUSIONNER (créer UN SEUL jeu de données)
       // ═══════════════════════════════════════════════════════════════
-      console.log(`🔀 [v4.0.141 ÉTAPE 2/3] Fusion données production + justifications...`);
+      console.log(`🔀 [v4.0.142 ÉTAPE 2/3] Fusion données production + justifications...`);
       
       // 🎯 Lire les données FRAÎCHES du tableau (APRÈS justifications chargées)
       const tableDataFrais = this.getTableData();
-      console.log(`📊 [v4.0.141] Données fraîches lues: ${tableDataFrais.length} lignes`);
+      console.log(`📊 [v4.0.142] Données fraîches lues: ${tableDataFrais.length} lignes`);
       
       // 🔍 VALIDATION CRITIQUE: Vérifier que justifications sont appliquées
       const lignesJustifiees = tableDataFrais.filter(row => row.hasJustification).length;
-      console.log(`✅ [v4.0.141] ${lignesJustifiees} lignes ont hasJustification=true`);
+      console.log(`✅ [v4.0.142] ${lignesJustifiees} lignes ont hasJustification=true`);
       
-      // 🔍 VALIDATION CORRUPTION: Vérifier conformes ≤ produits
+      if (lignesJustifiees === 0 && justifCount > 0) {
+        console.error(`🚨 [v4.0.142] ERREUR: ${justifCount} justifications dans Map mais 0 appliquées au tableau !`);
+      }
+      
+      // 🔍 v4.0.142: VALIDATION CORRUPTION ligne par ligne
       let corruptionDetectee = false;
       tableDataFrais.forEach(row => {
         const toNum = window.toNumber || Number;
@@ -3024,7 +3035,7 @@ class ProductionDashboard {
         const conformes = toNum(row.quantityCompliant) || 0;
         
         if (conformes > produits && produits > 0) {
-          console.error(`❌ [v4.0.141] CORRUPTION: ${row.hour} T${row.team} - ${conformes} conformes > ${produits} produits`);
+          console.error(`❌ [v4.0.142] CORRUPTION: ${row.hour} T${row.team} - ${conformes} conformes > ${produits} produits`);
           corruptionDetectee = true;
           // 🛡️ Correction automatique
           row.quantityCompliant = produits;
@@ -3032,21 +3043,31 @@ class ProductionDashboard {
       });
       
       if (corruptionDetectee) {
-        console.error(`🚨 [v4.0.141] CORRUPTION DÉTECTÉE et CORRIGÉE dans tableData`);
+        console.error(`🚨 [v4.0.142] CORRUPTION DÉTECTÉE et CORRIGÉE dans tableData`);
       }
       
       const totalProduits = tableDataFrais.reduce((sum, row) => sum + (window.toNumber ? window.toNumber(row.quantityProduced) : Number(row.quantityProduced) || 0), 0);
       const totalConformes = tableDataFrais.reduce((sum, row) => sum + (window.toNumber ? window.toNumber(row.quantityCompliant) : Number(row.quantityCompliant) || 0), 0);
-      console.log(`📊 [v4.0.141] VALIDATION: Total produits=${totalProduits}, conformes=${totalConformes}`);
+      console.log(`📊 [v4.0.142] VALIDATION: Total produits=${totalProduits}, conformes=${totalConformes}`);
       
       if (totalConformes > totalProduits) {
-        console.error(`🚨 [v4.0.141] CORRUPTION GLOBALE: ${totalConformes} > ${totalProduits}`);
+        console.error(`🚨 [v4.0.142] CORRUPTION GLOBALE: ${totalConformes} > ${totalProduits}`);
+        console.error(`🚨 [v4.0.142] Forcer correction globale: conformes = produits`);
+        // 🛡️ v4.0.142: Correction globale si échec ligne par ligne
+        tableDataFrais.forEach(row => {
+          const toNum = window.toNumber || Number;
+          const produits = toNum(row.quantityProduced) || 0;
+          const conformes = toNum(row.quantityCompliant) || 0;
+          if (conformes > produits) {
+            row.quantityCompliant = produits;
+          }
+        });
       }
       
       // ═══════════════════════════════════════════════════════════════
       // ÉTAPE 3 : TOUT CALCULER (UNE SEULE FOIS avec données fraîches)
       // ═══════════════════════════════════════════════════════════════
-      console.log(`🧮 [v4.0.141 ÉTAPE 3/3] Calcul TRS avec données fraîches...`);
+      console.log(`🧮 [v4.0.142 ÉTAPE 3/3] Calcul TRS avec données fraîches...`);
       
       // 🎯 Initialiser graphique (ne calcule PAS TRS)
       this.updateChart(rawData);
@@ -3058,16 +3079,16 @@ class ProductionDashboard {
       }
       
       // 🎯 CALCULER TRS UNE SEULE FOIS (avec tableDataFrais qui contient justifications)
-      console.log(`📊 [v4.0.141] Appel updateKPIsFromTableData() avec données fraîches...`);
+      console.log(`📊 [v4.0.142] Appel updateKPIsFromTableData() avec données fraîches...`);
       this.updateKPIsFromTableData(tableDataFrais);
       
-      console.log(`📊 [v4.0.141] Appel updateMainDashboardCards() avec données fraîches...`);
+      console.log(`📊 [v4.0.142] Appel updateMainDashboardCards() avec données fraîches...`);
       this.updateMainDashboardCards(tableDataFrais);
       
-      console.log(`📊 [v4.0.141] Appel updateTRSGauges() avec données fraîches...`);
+      console.log(`📊 [v4.0.142] Appel updateTRSGauges() avec données fraîches...`);
       this.updateTRSGauges(tableDataFrais);
       
-      console.log(`📊 [v4.0.141] Appel updateMainTableStats() avec données fraîches...`);
+      console.log(`📊 [v4.0.142] Appel updateMainTableStats() avec données fraîches...`);
       if (typeof updateMainTableStats === 'function') {
         const dataForStats = tableDataFrais.map(row => ({
           quantity_produced: row.quantityProduced,
@@ -3077,12 +3098,12 @@ class ProductionDashboard {
         updateMainTableStats(dataForStats);
       }
       
-      console.log(`✅ [v4.0.141] UN SEUL calcul TRS effectué avec données fraîches`);
+      console.log(`✅ [v4.0.142] UN SEUL calcul TRS effectué avec données fraîches`);
       
       // 🎯 CALCULER ALERTES (avec MÊMES données fraîches)
-      console.log(`🚨 [v4.0.141] Calcul alertes avec données fraîches...`);
+      console.log(`🚨 [v4.0.142] Calcul alertes avec données fraîches...`);
       await this.updatePriorityAlerts(null); // null = va relire getTableData() qui est maintenant frais
-      console.log(`✅ [v4.0.141] Alertes calculées`);
+      console.log(`✅ [v4.0.142] Alertes calculées`);
       
       // 🎯 Finalisation
       this.updateHourlyPerformances();
@@ -3090,16 +3111,16 @@ class ProductionDashboard {
       this.scanAndBlinkDowntimes();
       this.updateTableObjectivesColumn();
       
-      console.log(`\n🎯 [v4.0.141] === FIN - DONNÉES FRAÎCHES GARANTIES ===\n`);
+      console.log(`\n🎯 [v4.0.142] === FIN - DONNÉES FRAÎCHES GARANTIES ===\n`);
       
       // 🛡️ Marquer fin du chargement initial
       setTimeout(() => {
         window.APP_STATE.isInitialDataLoad = false;
-        console.log('✅ [v4.0.141] Chargement initial terminé');
+        console.log('✅ [v4.0.142] Chargement initial terminé');
       }, 1000);
       
     } catch (error) {
-      console.error('❌ [v4.0.141] Erreur chargement données fraîches:', error);
+      console.error('❌ [v4.0.142] Erreur chargement données fraîches:', error);
       throw error;
     }
   }
@@ -3144,10 +3165,10 @@ class ProductionDashboard {
         // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes sans ID (CAUSE RACINE)
         await this.ensureAllRowIds();
         
-        // 🔥 v4.0.141: SOLUTION RADICALE FINALE - CHARGER → FUSIONNER → CALCULER
-        console.log(`🎯 [v4.0.141] ============================================`);
-        console.log(`🎯 [v4.0.141] SOLUTION RADICALE FINALE`);
-        console.log(`🎯 [v4.0.141] ============================================`);
+        // 🔥 v4.0.142: FIX BUGS CRITIQUES - Vraie synchronisation + Correction corruption
+        console.log(`🎯 [v4.0.142] ============================================`);
+        console.log(`🎯 [v4.0.142] FIX BUGS CRITIQUES`);
+        console.log(`🎯 [v4.0.142] ============================================`);
         
         await this.chargerEtAfficherDonneesFraiches(mergedData, result.data);
         
