@@ -9304,20 +9304,23 @@ class ProductionDashboard {
         activeDowntimes++;
         const downtimeKey = `${hour}_${team}`;
         
-        // 🔥 v4.0.130: SOURCE DE VÉRITÉ = row.downtime_justified DEPUIS API (production_data table)
-        // ✅ v4.0.128 a corrigé le backend pour UPDATE downtime_justified=1 après justification
-        // ❌ v4.0.129 tentait de lire DOM (causait justifications auto) → SUPPRIMÉ
+        // 🔥 v4.0.131: CORRECTION LOGIQUE INVERSÉE
+        // ❌ v4.0.130 ERREUR: Utilisait API périmé (downtime_justified=0) au lieu de DB fraîche
+        // ✅ v4.0.131 SOLUTION: dbJustifications=true DOIT PRIMER (source DB downtime_justifications)
+        
         const downtimeJustifiedFromAPI = row.downtime_justified || 0;
         const isJustifiedFromAPI = (downtimeJustifiedFromAPI === 1 || downtimeJustifiedFromAPI === '1');
         
-        // Fallback: vérifier aussi table downtime_justifications (rétrocompatibilité)
+        // 🔥 v4.0.131: SOURCE DE VÉRITÉ = dbJustifications (table downtime_justifications)
+        // Cette table est chargée FRAÎCHE au début de updatePriorityAlerts (ligne 9151)
         const isJustifiedFromDB = dbJustifications.has(downtimeKey);
         const justificationDetails = dbJustifications.get(downtimeKey) || [];
         
-        // 🔥 v4.0.130: Source unique = API production_data.downtime_justified
-        const isJustified = isJustifiedFromAPI;
+        // 🔥 v4.0.131: PRIORITÉ À LA DB (données fraîches) sur API (périmé)
+        // Si dbJustifications=true → JUSTIFIÉ, peu importe l'API
+        const isJustified = isJustifiedFromDB || isJustifiedFromAPI;
         
-        console.log(`🔍 [v4.0.130] ${downtimeKey}: downtime_justified (API)=${downtimeJustifiedFromAPI}, isJustified=${isJustified}, dbJustifications=${isJustifiedFromDB}`);
+        console.log(`🔍 [v4.0.131] ${downtimeKey}: downtime_justified (API)=${downtimeJustifiedFromAPI}, dbJustifications=${isJustifiedFromDB} → isJustified=${isJustified}`);
         
         // 🔥 v2.6.36: VALIDATION JUSTIFICATIONS OBSOLÈTES (même logique que loadJustificationsFromDatabase)
         let isValidJustification = isJustified;
