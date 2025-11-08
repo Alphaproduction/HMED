@@ -1,7 +1,14 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.95 - PROTECTION CRITIQUE downtime_minutes
-// MISE À JOUR: 2025-11-07
+// VERSION: v4.0.153 - RECONSTRUCTION CALCULATEUR DOWNTIME
+// MISE À JOUR: 2025-11-08
+// 
+// 🔥 RECONSTRUCTION v4.0.153:
+// - Fonction centrale readDowntimeFromCell() - LIRE depuis cells[5]
+// - updateMainDashboardCards() - LIRE au lieu de CALCULER
+// - updateTableBottomStats() - SUPPRIMER exclusion arrêts justifiés + LIRE
+// - updateMainTableStats() - LIRE au lieu de CALCULER
+// - TOUS les afficheurs incluent TOUS les arrêts (justifiés + non justifiés)
 // 
 // 🚨 CORRECTIFS URGENCE v4.0.95:
 // - Endpoint sécurisé /api/production/:id/justify (IMMUTABLE downtime_minutes)
@@ -7384,6 +7391,41 @@ class ProductionDashboard {
     this.updateAllDashboardTools();
   }
 
+  // 🔥 v4.0.153: FONCTION CENTRALE DE LECTURE - SINGLE SOURCE OF TRUTH
+  // Lire le downtime RÉEL depuis la colonne Arrêts (cells[5])
+  // ✅ TOUS les afficheurs DOIVENT utiliser cette fonction (pas calculateDowntime)
+  readDowntimeFromCell(row) {
+    try {
+      const cells = row.children || row.cells;
+      if (!cells || cells.length < 6) {
+        console.warn('⚠️ [readDowntimeFromCell] Ligne sans 6 colonnes:', row);
+        return 0;
+      }
+
+      // Colonne 5 = Arrêts (cells[0]=Heure, cells[1]=Équipe, cells[2]=Prod, cells[3]=Conf, cells[4]=Obj, cells[5]=Arrêts)
+      const downtimeCell = cells[5];
+      if (!downtimeCell) {
+        console.warn('⚠️ [readDowntimeFromCell] Cellule Arrêts manquante');
+        return 0;
+      }
+
+      // Lire depuis input, span ou textContent
+      const downtimeInput = downtimeCell.querySelector('input');
+      const downtimeSpan = downtimeCell.querySelector('.display-value');
+      const downtimeRawValue = downtimeInput ? downtimeInput.value : 
+        (downtimeSpan ? downtimeSpan.textContent : downtimeCell.textContent);
+
+      // Nettoyer et parser
+      const downtimeStr = String(downtimeRawValue).trim().replace(',', '.').replace('m', '');
+      const downtime = parseFloat(downtimeStr) || 0;
+
+      return downtime;
+    } catch (error) {
+      console.error('❌ [readDowntimeFromCell] Erreur lecture:', error);
+      return 0;
+    }
+  }
+
   
   // 🆕 NOUVELLE FONCTION: Mise à jour cartes principales du dashboard
   // 🔥 v4.0.144: UTILISER DONNÉES PASSÉES (comme updateKPIsFromTableData et updateTRSGauges)
@@ -7415,25 +7457,26 @@ class ProductionDashboard {
         });
         
       } else {
-        // Fallback: Lire depuis DOM (ancien comportement)
-        console.log(`⚠️ [v4.0.144 updateMainDashboardCards] Fallback vers lecture DOM`);
+        // 🔥 v4.0.153: Fallback CORRIGÉ - LIRE depuis cells[5] (pas calculer)
+        console.log(`⚠️ [v4.0.153 updateMainDashboardCards] Fallback vers lecture DOM`);
         const activeTableBody = this.getActiveTableBody();
         
         activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
-          // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+          // 🔥 v4.0.153: LIRE les arrêts depuis la colonne (pas calculer)
+          const downtime = this.readDowntimeFromCell(row);
+          
+          // Lire production et conformes
           const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
           const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
-          const hour = row.dataset.hour;
           
-          // ✅ CORRECTION: Calculer le downtime au lieu de le lire
-          const downtime = this.calculateDowntime(produced, hour);
-          
-          // 🔧 v1.0.5: Convertir en nombre pour les totaux
+          // 🔥 v4.0.153: INCLURE TOUS les arrêts (justifiés + non justifiés)
           const toNum = window.toNumber || ((v) => Number(v) || 0);
           totalProduced += toNum(produced);
           totalCompliant += toNum(compliant);
           totalDowntime += downtime;
           totalRows++;
+          
+          console.log(`📊 [v4.0.153 Cards DOM] ${row.dataset.hour} T${row.dataset.team}: ${downtime.toFixed(1)}min`);
         });
       }
       
@@ -7441,13 +7484,13 @@ class ProductionDashboard {
       const hourlyTarget = this.getCurrentHourlyTarget();
       
       // Mettre à jour les cartes avec animation
-      console.log(`🔥🔥🔥 [v4.0.151 updateMainDashboardCards] ÉCRITURE AFFICHEUR: ${Math.round(totalDowntime)} min`);
+      console.log(`🔥🔥🔥 [v4.0.153 updateMainDashboardCards] ÉCRITURE AFFICHEUR totalDowntime: ${Math.round(totalDowntime)} min`);
       this.updateCardWithAnimation('totalProduction', totalProduced.toLocaleString());
       this.updateCardWithAnimation('conformityRate', totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) + '%' : '0.0%');
       this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime));
       this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * hourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
       
-      console.log(`✅ [v4.0.147 updateMainDashboardCards] Cartes mises à jour: prod=${totalProduced}, conf=${totalCompliant}, downtime=${totalDowntime.toFixed(0)}min (TOUS arrêts)`);
+      console.log(`✅ [v4.0.153 updateMainDashboardCards] Cartes mises à jour: prod=${totalProduced}, conf=${totalCompliant}, downtime=${totalDowntime.toFixed(0)}min (TOUS arrêts INCLUS)`);
       
     } catch (error) {
       logger.error('❌ Erreur mise à jour cartes principales:', error);
@@ -7477,6 +7520,7 @@ class ProductionDashboard {
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour statistiques en bas du tableau
+  // 🔥 v4.0.153: RECONSTRUCTION COMPLÈTE - LIRE depuis cells[5], INCLURE TOUS arrêts
   updateTableBottomStats() {
     try {
       const activeTableBody = this.getActiveTableBody();
@@ -7488,35 +7532,25 @@ class ProductionDashboard {
       let totalDowntime = 0;
       
       activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
-        // 🔧 v1.0.5: Préserver "00" comme STRING pour calculateDowntime
+        // 🔥 v4.0.153: LIRE les arrêts depuis cells[5] (pas calculer)
+        const downtime = this.readDowntimeFromCell(row);
+        
+        // Lire production et conformes
         const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
         const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
-        const hour = row.dataset.hour;
-        const team = parseInt(row.dataset.team) || 1;
         
-        // ✅ CORRECTION: Calculer le downtime dynamiquement
-        const downtime = this.calculateDowntime(produced, hour);
-        
-        // 🔥 v4.0.114: EXCLURE les arrêts justifiés du total (comme dans TRS/TRG)
-        const downtimeKey = `${hour}_${team}`;
-        const hasJustification = this.justifiedDowntimes && this.justifiedDowntimes.has(downtimeKey);
-        
-        // 🔧 v1.0.5: Convertir en nombre pour les totaux
+        // 🔥 v4.0.153: INCLURE TOUS les arrêts (justifiés + non justifiés)
         const toNum = window.toNumber || ((v) => Number(v) || 0);
         totalProducts += toNum(produced);
         totalConformes += toNum(compliant);
+        totalDowntime += downtime;
         
-        // 🔥 v4.0.114: Ne compter QUE les arrêts NON justifiés (cohérent avec TRS)
-        if (!hasJustification) {
-          totalDowntime += downtime;
-        } else {
-          console.log(`⏭️ [v4.0.114 Stats] Arrêt justifié EXCLU: ${hour} T${team} - ${downtime.toFixed(1)}min`);
-        }
+        console.log(`📊 [v4.0.153 TableBottomStats] ${row.dataset.hour} T${row.dataset.team}: ${downtime.toFixed(1)}min`);
       });
       
       totalRebuts = totalProducts - totalConformes;
       
-      // Mettre à jour les affichages avec protection contre les éléments manquants
+      // Mettre à jour les affichages
       const statProducts = document.getElementById('tableStatProducts');
       const statConformes = document.getElementById('tableStatConformes');
       const statRebuts = document.getElementById('tableStatRebuts');
@@ -7525,7 +7559,10 @@ class ProductionDashboard {
       if (statProducts) statProducts.textContent = totalProducts;
       if (statConformes) statConformes.textContent = totalConformes;
       if (statRebuts) statRebuts.textContent = totalRebuts;
-      if (statDowntime) statDowntime.textContent = Math.round(totalDowntime);
+      if (statDowntime) {
+        statDowntime.textContent = Math.round(totalDowntime);
+        console.log(`🔥🔥🔥 [v4.0.153 updateTableBottomStats] ÉCRITURE tableStatDowntime: ${Math.round(totalDowntime)} min`);
+      }
       
     } catch (error) {
       logger.error('❌ Erreur mise à jour stats tableau:', error);
@@ -15378,28 +15415,42 @@ function renderMainTableData(data) {
 }
 
 // 📈 FONCTION POUR METTRE À JOUR LES STATISTIQUES DU TABLEAU
+// 🔥 v4.0.153: RECONSTRUCTION - LIRE depuis cells[5] au lieu de calculer
 function updateMainTableStats(data) {
   let totalProducts = 0;
   let totalConformes = 0;
   let totalRebuts = 0;
   let totalDowntime = 0;
   
-  data.forEach(row => {
-    // 🔧 v1.0.5: Convertir en nombre pour les totaux
-    const toNum = window.toNumber || ((v) => Number(v) || 0);
-    totalProducts += toNum(row.quantity_produced);
-    totalConformes += toNum(row.quantity_compliant);
-    
-    // ✅ CORRECTION: Calculer le downtime au lieu de le lire depuis l'API
-    // 🔧 v1.0.5: Passer la valeur STRING (peut être "00") à calculateDowntime
-    if (window.dashboard && typeof window.dashboard.calculateDowntime === 'function') {
-      const downtime = window.dashboard.calculateDowntime(
-        row.quantity_produced, 
-        row.hour
-      );
+  // 🔥 v4.0.153: LIRE depuis le DOM (pas depuis data API qui peut être périmé)
+  const activeTableBody = window.dashboard?.getActiveTableBody();
+  if (activeTableBody) {
+    activeTableBody.querySelectorAll('tr[data-hour]').forEach(row => {
+      // 🔥 v4.0.153: LIRE les arrêts depuis cells[5]
+      const downtime = window.dashboard.readDowntimeFromCell(row);
+      
+      // Lire production et conformes
+      const produced = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_produced"]')?.value) : row.querySelector('[data-field="quantity_produced"]')?.value || 0;
+      const compliant = window.safeParseValue ? window.safeParseValue(row.querySelector('[data-field="quantity_compliant"]')?.value) : row.querySelector('[data-field="quantity_compliant"]')?.value || 0;
+      
+      // 🔥 v4.0.153: INCLURE TOUS les arrêts (justifiés + non justifiés)
+      const toNum = window.toNumber || ((v) => Number(v) || 0);
+      totalProducts += toNum(produced);
+      totalConformes += toNum(compliant);
       totalDowntime += downtime;
-    }
-  });
+      
+      console.log(`📊 [v4.0.153 updateMainTableStats] ${row.dataset.hour} T${row.dataset.team}: ${downtime.toFixed(1)}min`);
+    });
+  } else {
+    // Fallback (ne devrait jamais arriver)
+    console.warn('⚠️ [v4.0.153 updateMainTableStats] Fallback API data (dashboard non disponible)');
+    data.forEach(row => {
+      const toNum = window.toNumber || ((v) => Number(v) || 0);
+      totalProducts += toNum(row.quantity_produced);
+      totalConformes += toNum(row.quantity_compliant);
+      totalDowntime += toNum(row.downtime_minutes || 0);
+    });
+  }
   
   // 🆕 v4.0.139: VALIDATION CRITIQUE - Les conformes NE PEUVENT PAS dépasser les produits
   if (totalConformes > totalProducts) {
@@ -15414,7 +15465,11 @@ function updateMainTableStats(data) {
   document.getElementById('tableStatProducts').textContent = totalProducts;
   document.getElementById('tableStatConformes').textContent = totalConformes;
   document.getElementById('tableStatRebuts').textContent = totalRebuts;
-  document.getElementById('tableStatDowntime').textContent = Math.round(totalDowntime);
+  const statDowntime = document.getElementById('tableStatDowntime');
+  if (statDowntime) {
+    statDowntime.textContent = Math.round(totalDowntime);
+    console.log(`🔥🔥🔥 [v4.0.153 updateMainTableStats] ÉCRITURE tableStatDowntime: ${Math.round(totalDowntime)} min`);
+  }
   document.getElementById('tableTotalLines').textContent = data.length;
   document.getElementById('tableActiveLines').textContent = data.filter(row => 
     (parseInt(row.quantity_produced) || 0) > 0
