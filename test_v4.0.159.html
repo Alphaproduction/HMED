@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test v4.0.159 - Single Source of Truth</title>
+    <script>
+    async function testAppContext() {
+        console.log('🧪 TEST v4.0.159 - Vérification AppContext');
+        
+        // 1. Charger la page principale
+        const response = await fetch('http://localhost:3000');
+        if (!response.ok) {
+            console.error('❌ Serveur non accessible');
+            return;
+        }
+        console.log('✅ Serveur accessible');
+        
+        // 2. Créer quelques données de test
+        const testDate = new Date().toISOString().split('T')[0];
+        
+        const testData = {
+            date: testDate,
+            hour: '06h-07h',
+            team_number: 1,
+            quantity_produced: 100,
+            quantity_compliant: 95
+        };
+        
+        console.log('📤 Envoi données test:', testData);
+        
+        const ensureResponse = await fetch('http://localhost:3000/api/production/ensure', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(testData)
+        });
+        
+        const result = await ensureResponse.json();
+        console.log('📥 Résultat:', result);
+        
+        // 3. Charger les données pour déclencher loadProductionData()
+        const dataResponse = await fetch(`http://localhost:3000/api/production/${testDate}?team=1`);
+        const data = await dataResponse.json();
+        
+        console.log('✅ Données chargées:', data.data.length, 'lignes');
+        console.log('🎯 Maintenant, vérifiez les logs PM2 pour voir:');
+        console.log('   - ✅ [AppContext] Données stockées');
+        console.log('   - ✅ [v4.0.159] Graphique chargé depuis AppContext');
+        console.log('   - ❌ AUCUN log "lignes extraites du tableau"');
+    }
+    
+    testAppContext().catch(console.error);
+    </script>
+</head>
+<body>
+    <h1>Test v4.0.159</h1>
+    <p>Ouvrez la console pour voir les résultats</p>
+</body>
+</html>

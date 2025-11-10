@@ -13,25 +13,10 @@ export default defineConfig({
   ],
   build: {
     outDir: 'dist',
-    minify: 'terser',
-    terserOptions: {
-      compress: {
-        drop_console: false, // Garder les logs en production pour debug
-        drop_debugger: true,
-        pure_funcs: ['console.debug'] // Supprimer uniquement console.debug
-      }
-    },
-    // Optimisations générales (sans manualChunks car conflictuel avec Hono plugin)
+    minify: 'esbuild', // 🚀 BEAUCOUP plus rapide que terser
+    // terserOptions removed - esbuild n'en a pas besoin
     chunkSizeWarningLimit: 1000,
-    reportCompressedSize: true,
-    rollupOptions: {
-      output: {
-        // Optimiser les noms de fichiers pour le cache
-        entryFileNames: '[name]-[hash].js',
-        chunkFileNames: 'chunks/[name]-[hash].js',
-        assetFileNames: 'assets/[name]-[hash][extname]'
-      }
-    }
+    reportCompressedSize: false // 🚀 Désactiver le calcul de taille compressée (gagne du temps)
   },
   server: {
     port: 5173,

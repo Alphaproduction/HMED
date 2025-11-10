@@ -1786,16 +1786,13 @@ app.get('/', (c) => {
         <script src={`/static/components/SaveStatusIndicator.js?${cacheBuster}`}></script>
         {/* 📅 v2.6.38: Gestionnaire de navigation dans l'historique des dates */}
         <script src={`/static/utils/date-navigation.js?${cacheBuster}`}></script>
-        {/* 🚀 v4.0.77: Système intelligent de synchronisation temps réel (MutationObserver + IntersectionObserver + BroadcastChannel) */}
-        <script src={`/static/utils/smart-sync-manager.js?${cacheBuster}`}></script>
+        {/* 🚀 v4.0.77: Système intelligent de synchronisation temps réel - SUPPRIMÉ v4.0.122 (obsolète) */}
         {/* 🛡️ v2.6.40: Système ultra-robuste de préservation des données (1 an) */}
         <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
-        {/* 🌐 v2.9.18: Système de synchronisation cross-device intelligent */}
-        <script type="module" src={`/static/utils/cross-device-sync.js?${cacheBuster}`}></script>
+        {/* 🌐 v2.9.18: Système de synchronisation cross-device - SUPPRIMÉ v4.0.122 (obsolète) */}
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
-        {/* Performance indicator loader moved to external file to avoid JSX escaping */}
-        <script type="module" src={`/static/performance-indicator-loader.js?${cacheBuster}`}></script>
+        {/* Performance indicator loader - SUPPRIMÉ v4.0.122 (obsolète) */}
         {/* 🔥 v4.0.69: RETRAIT duplication app.js (déjà chargé ligne ~1815) */}
         <script type="module" src={`/static/modules/production-chart.js?${cacheBuster}`}></script>
         {/* 🧠 v4.0.101: Améliorations intelligentes (cache, debouncing, retry, prefetch, compression) */}

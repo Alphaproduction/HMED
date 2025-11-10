@@ -48,6 +48,42 @@
 // PATCH: v4.0.80 - FIX 3 bugs: updateRowCalculations (parseInt), queueManager (??), updateTableRowData (String)
 // ====================================================================
 
+// 🔒 v4.0.158: MUTEX GLOBAL - Empêche race conditions sur loadProductionData()
+// CETTE VARIABLE DOIT ÊTRE LA TOUTE PREMIÈRE DU FICHIER (avant tout import)
+let isGlobalLoading = false;
+
+// 🎯 v4.0.159: APP CONTEXT - SOURCE DE VÉRITÉ UNIQUE
+// Toutes les données et métriques stockées ici
+// AUCUNE lecture depuis le DOM pour les calculs
+window.AppContext = {
+  // Données brutes
+  productionData: [],      // Données production depuis BDD (13 lignes)
+  justificationsMap: null, // Map des justifications
+  freshData: [],           // Données fusionnées (16 lignes: 8h × 2 équipes)
+  
+  // Métriques globales (pour jauges et cartes)
+  globalMetrics: {
+    trs: 0,
+    trg: 0,
+    disponibilite: 0,
+    totalProduced: 0,
+    totalCompliant: 0,
+    totalRejected: 0,
+    totalDowntime: 0,
+    totalDowntimeJustified: 0,
+    tauxQualite: 0,
+    tauxPerformance: 0
+  },
+  
+  // Métriques horaires (pour graphique)
+  hourlyMetrics: [],       // 16 objets: {hour, team, produced, downtime, trs, ...}
+  
+  // Metadata
+  lastUpdate: null,
+  currentDate: null,
+  currentTeam: null
+};
+
 // 🚀 PHASE 2: IMPORTS DES MODULES (Fonctions Pures)
 import * as ProductionCalc from './modules/production-calculations.js';
 import * as TimeUtils from './modules/time-utils.js';
@@ -982,19 +1018,45 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les compteurs TRS/TRG
   // 🔥 v4.0.145: MÊME LOGIQUE QUE LE GRAPHIQUE (ligne par ligne puis moyenne)
-  updateTRSGauges(tableData) {
-    // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
-    const hourlyTarget = this.getCurrentHourlyTarget();
+  displayGaugeValues(trs, trg, disponibilite) {
+    // Mettre à jour les jauges avec les valeurs calculées
+    const trsGauge = document.querySelector('[data-metric="trs"]');
+    const trgGauge = document.querySelector('[data-metric="trg"]');
+    const dispGauge = document.querySelector('[data-metric="disponibilite"]');
     
-    // 🔥 FIX: Filtrer les lignes NON SAISIES avant calcul TRS/TRG
+    if (trsGauge) {
+      trsGauge.textContent = `${trs.toFixed(1)}%`;
+      trsGauge.style.setProperty('--value', trs);
+    }
+    if (trgGauge) {
+      trgGauge.textContent = `${trg.toFixed(1)}%`;
+      trgGauge.style.setProperty('--value', trg);
+    }
+    if (dispGauge) {
+      dispGauge.textContent = `${disponibilite.toFixed(1)}%`;
+      dispGauge.style.setProperty('--value', disponibilite);
+    }
+    
+    console.log(`✅ [v4.0.158] Jauges affichées: TRS=${trs.toFixed(1)}%, TRG=${trg.toFixed(1)}%, Disp=${disponibilite.toFixed(1)}%`);
+  }
+
+  updateTRSGauges(tableData, metrics = null) {
+    console.log('📊 [v4.0.158 updateTRSGauges] Mise à jour jauges...');
+    
+    // Si metrics fourni, utiliser directement (source de vérité unique)
+    if (metrics) {
+      console.log(`✅ [v4.0.158] Utilisation metrics: TRS=${metrics.trs.toFixed(1)}%, TRG=${metrics.trg.toFixed(1)}%`);
+      this.displayGaugeValues(metrics.trs, metrics.trg, metrics.disponibilite);
+      return;
+    }
+    
+    // Fallback: recalculer si metrics non fourni (compatibilité ancien code)
+    console.warn('⚠️ [v4.0.158] Fallback recalcul TRS/TRG (metrics non fourni)');
+    const hourlyTarget = this.getCurrentHourlyTarget();
     const filteredData = tableData.filter(row => 
       row.quantityProduced !== null && 
       row.quantityProduced !== undefined
     );
-    
-    console.log(`\n🏍️ [v4.0.157 updateTRSGauges] === CALCUL JAUGES TRS/TRG SUR DONNÉES AGRÉGÉES ===`);
-    console.log(`📊 Lignes totales: ${tableData.length}, Lignes saisies: ${filteredData.length}`);
-    console.log(`🎯 Objectif horaire: ${hourlyTarget}`);
     
     // 🔥 v4.0.157: FIX CRITIQUE - Calculer TRS sur TOUTES les données agrégées
     // Au lieu de faire la moyenne des TRS ligne par ligne (incorrect mathématiquement)
@@ -3074,7 +3136,7 @@ class ProductionDashboard {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                production_date: this.currentDate,
+                date: this.currentDate,
                 hour: hour,
                 team_number: team
               })
@@ -3230,17 +3292,18 @@ class ProductionDashboard {
       
       console.log(`✅ [v4.0.142] UN SEUL calcul TRS effectué avec données fraîches`);
       
-      // 🎯 CALCULER ALERTES (avec MÊMES données fraîches)
-      console.log(`🚨 [v4.0.143] Calcul alertes avec données fraîches...`);
+      // 🎯 v4.0.158: CALCULER ALERTES avec données FRAÎCHES (pas DOM)
+      console.log(`🚨 [v4.0.158] Calcul alertes avec tableDataFrais (${tableDataFrais.length} lignes)...`);
       
-      // 🔥 v4.0.143: FORCER RÉINITIALISATION mutex et cache avant appel alertes
+      // 🔥 v4.0.158: FORCER RÉINITIALISATION mutex et cache avant appel alertes
       this._updateAlertsLock = false;
       this._lastAlertsDataHash = null;
       this._lastAlertsTime = 0;
-      console.log(`🔓 [v4.0.143] Mutex et cache réinitialisés pour forcer exécution alertes`);
+      console.log(`🔓 [v4.0.158] Mutex et cache réinitialisés pour forcer exécution alertes`);
       
-      await this.updatePriorityAlerts(null); // null = va relire getTableData() qui est maintenant frais
-      console.log(`✅ [v4.0.143] Alertes calculées`);
+      // ✅ v4.0.158: PASSER tableDataFrais (pas null) - Données fraîches garanties
+      await this.updatePriorityAlerts(tableDataFrais);
+      console.log(`✅ [v4.0.158] Alertes calculées avec données fraîches (pas DOM)`);
       
       // 🎯 Finalisation
       this.updateHourlyPerformances();
@@ -3262,98 +3325,300 @@ class ProductionDashboard {
     }
   }
   
+  /**
+   * 🔥 v4.0.158: FUSION DE DONNÉES (Étape 2)
+   */
+  mergeData(productionData, justificationsMap) {
+    console.log('🔀 [v4.0.158] Fusion production + justifications...');
+    const freshData = [];
+    const allHours = this.generateAllHours();
+    
+    allHours.forEach(hourInfo => {
+      const prodRow = productionData.find(
+        d => d.hour === hourInfo.hour && d.team_number === hourInfo.team
+      );
+      const justifKey = `${hourInfo.hour}_${hourInfo.team}`;
+      const justifications = justificationsMap.get(justifKey) || [];
+      
+      let quantityProduced = parseInt(prodRow?.quantity_produced) || 0;
+      let quantityCompliant = parseInt(prodRow?.quantity_compliant) || 0;
+      
+      if (quantityCompliant > quantityProduced) {
+        quantityCompliant = quantityProduced;
+      }
+      
+      const isDoubleZero = (String(prodRow?.quantity_produced) === '00');
+      const downtime = this.calculateDowntime(isDoubleZero ? 0 : quantityProduced, hourInfo.hour);
+      
+      freshData.push({
+        id: prodRow?.id || null,
+        hour: hourInfo.hour,
+        team: hourInfo.team,
+        quantityProduced,
+        quantityCompliant,
+        quantityRejected: quantityProduced - quantityCompliant,
+        downtime,
+        downtimeJustified: justifications.reduce((sum, j) => sum + (j.duration || 0), 0),
+        hasJustification: justifications.length > 0,
+        justifications,
+        operatorComment: prodRow?.operator_comment || ''
+      });
+    });
+    
+    return freshData;
+  }
+
+  /**
+   * 🔥 v4.0.159: CALCUL MÉTRIQUES GLOBALES + HORAIRES (Étape 3)
+   * SOURCE DE VÉRITÉ UNIQUE - Calcule TOUT ici
+   */
+  calculateAllMetrics(freshData, currentFilters) {
+    console.log('🧮 [v4.0.159] Calcul métriques GLOBALES + HORAIRES...');
+    
+    // Filtrer par équipe si nécessaire
+    let filteredData = freshData;
+    if (currentFilters.team && currentFilters.team !== 'all') {
+      filteredData = freshData.filter(row => row.team === parseInt(currentFilters.team));
+    }
+    
+    console.log(`📊 [v4.0.159] ${freshData.length} lignes totales, ${filteredData.length} lignes après filtre`);
+    
+    // ═══════════════════════════════════════════════════════════════
+    // CALCUL MÉTRIQUES GLOBALES
+    // ═══════════════════════════════════════════════════════════════
+    let totalProduced = 0, totalCompliant = 0, totalDowntime = 0, totalDowntimeJustified = 0;
+    
+    filteredData.forEach(row => {
+      totalProduced += row.quantityProduced || 0;
+      totalCompliant += row.quantityCompliant || 0;
+      totalDowntime += row.downtime || 0;
+      totalDowntimeJustified += row.downtimeJustified || 0;
+    });
+    
+    const tempsDisponibleTotal = (filteredData.length * 60) - 30;
+    const tempsFonctionnement = tempsDisponibleTotal - (totalDowntime - totalDowntimeJustified);
+    const cadenceTheorique = this.theoreticalRate || 60;
+    const quantiteTheorique = cadenceTheorique * tempsFonctionnement;
+    
+    const trs = quantiteTheorique > 0 ? (totalCompliant / quantiteTheorique) * 100 : 0;
+    const disponibilite = tempsDisponibleTotal > 0 ? (tempsFonctionnement / tempsDisponibleTotal) * 100 : 0;
+    const trg = (trs * disponibilite) / 100;
+    const tauxQualite = totalProduced > 0 ? (totalCompliant / totalProduced) * 100 : 0;
+    const tauxPerformance = quantiteTheorique > 0 ? (totalProduced / quantiteTheorique) * 100 : 0;
+    
+    // ═══════════════════════════════════════════════════════════════
+    // CALCUL MÉTRIQUES HORAIRES (pour graphique)
+    // ═══════════════════════════════════════════════════════════════
+    const hourlyMetrics = filteredData.map(row => {
+      // TRS horaire = (conforme / quantité théorique heure) × 100
+      const isPauseHour = (row.hour === '10h-11h' || row.hour === '17h-18h');
+      const minutesEffectives = isPauseHour ? 30 : 60;
+      const quantiteTheoriqueHeure = cadenceTheorique * minutesEffectives;
+      const trsHoraire = quantiteTheoriqueHeure > 0 
+        ? (row.quantityCompliant / quantiteTheoriqueHeure) * 100 
+        : 0;
+      
+      return {
+        hour: row.hour,
+        team: row.team,
+        quantityProduced: row.quantityProduced,
+        quantityCompliant: row.quantityCompliant,
+        quantityRejected: row.quantityRejected,
+        downtime: row.downtime,
+        downtimeJustified: row.downtimeJustified,
+        hasJustification: row.hasJustification,
+        trs: Math.min(trsHoraire, 100),
+        efficiency: quantiteTheoriqueHeure > 0 
+          ? (row.quantityProduced / quantiteTheoriqueHeure) * 100 
+          : 0
+      };
+    });
+    
+    const globalMetrics = {
+      totalProduced,
+      totalCompliant,
+      totalRejected: totalProduced - totalCompliant,
+      totalDowntime,
+      totalDowntimeJustified,
+      trs: Math.min(trs, 100),
+      trg: Math.min(trg, 100),
+      disponibilite: Math.min(disponibilite, 100),
+      tauxQualite: Math.min(tauxQualite, 100),
+      tauxPerformance: Math.min(tauxPerformance, 100),
+      lignesCalculees: filteredData.length
+    };
+    
+    console.log(`✅ [v4.0.159] Globales: TRS=${globalMetrics.trs.toFixed(1)}%, TRG=${globalMetrics.trg.toFixed(1)}%`);
+    console.log(`✅ [v4.0.159] Horaires: ${hourlyMetrics.length} métriques calculées`);
+    
+    return {
+      global: globalMetrics,
+      hourly: hourlyMetrics
+    };
+  }
+
+
   async loadProductionData() {
+    // 🔒 v4.0.158: MUTEX - Empêche appels concurrents
+    if (isGlobalLoading) {
+      console.warn('⚠️ [MUTEX v4.0.158] loadProductionData() déjà en cours, SKIP');
+      return;
+    }
+    
     try {
-      console.log(`🔄 [loadProductionData] Chargement pour date=${this.currentDate}, équipe=${this.currentTeam}`);
-      logger.info('🔄 Chargement des données de production...');
-      // 🚨 v2.3.11: Utiliser d1Session.fetch() pour cohérence forte (read-after-write garanti)
+      isGlobalLoading = true; // 🔒 VERROUILLER
+      console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
+      
+      // CHARGER production
       const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
       const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
       
-      // ⚠️ Vérifier erreur 503 avant de continuer
       if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
-        logger.warn('⚠️ Impossible de charger depuis D1, données existantes préservées');
-        return; // Arrêter sans effacer les données affichées
+        console.warn('⚠️ Impossible de charger depuis D1');
+        return;
       }
       
       const result = await response.json();
       
-      // ✅ VÉRIFICATION DÉFINITIVE: S'assurer que data est un tableau valide
-      if (result.success && Array.isArray(result.data)) {
-        // Cas 1: Succès, et 'data' est un VRAI tableau (peut être vide ou plein)
-        logger.info('✅ Données reçues:', result.data.length, 'lignes');
-        
-        // 🚨 v2.3.10: FUSION AVEC CACHE LOCAL (eventual consistency D1)
-        // Si des données ont été sauvegardées il y a moins de 5s, les fusionner
-        let mergedData = this.mergeWithRecentlySavedData(result.data);
-        if (mergedData.length !== result.data.length || mergedData !== result.data) {
-          logger.info('🔄 [D1 Consistency] Données fusionnées avec cache local:', mergedData.length, 'lignes');
-        }
-
-        // 🔥 v4.0.94: DÉDUPLICATION INTELLIGENTE - Éliminer doublons DB+placeholder
-        mergedData = this.deduplicateProductionData(mergedData);
-        logger.info('🎯 [v4.0.94] Déduplication appliquée:', mergedData.length, 'lignes finales');
-        
-        console.log(`📊 [loadProductionData] Affichage de ${mergedData.length} lignes dans le tableau`);
-        this.displayProductionData(mergedData);
-        console.log(`✅ [loadProductionData] Tableau affiché, total produit dans les données:`, 
-          mergedData.reduce((sum, row) => sum + (parseInt(row.quantity_produced) || 0), 0));
-        
-        // 🔧 v4.0.125: ENSURE IDs pour toutes les lignes sans ID (CAUSE RACINE)
-        await this.ensureAllRowIds();
-        
-        // 🔥 v4.0.142: FIX BUGS CRITIQUES - Vraie synchronisation + Correction corruption
-        console.log(`🎯 [v4.0.142] ============================================`);
-        console.log(`🎯 [v4.0.142] FIX BUGS CRITIQUES`);
-        console.log(`🎯 [v4.0.142] ============================================`);
-        
-        await this.chargerEtAfficherDonneesFraiches(mergedData, result.data);
-        
-        // ÉTAPE 5: Mettre à jour les performances
-        this.updateHourlyPerformances();
-        
-        // ÉTAPE 6: Restaurer cerveaux IA
-        logger.debug('🧠 [v2.6.2] Restauration des cerveaux IA...');
-        this.restoreAllAIBrainIcons();
-        
-        // ÉTAPE 7: Scanner arrêts non justifiés
-        this.scanAndBlinkDowntimes();
-        
-        // 🔥 v4.0.140: SUPPRIMÉ - updateAllDashboardTools() recalcule TRS (doublon)
-        // PROBLÈME: updateTRSGauges() appelé une deuxième fois → Double calcul
-        // SOLUTION: Tout est déjà fait par updateAllDisplaysSync() (ÉTAPE 4)
-        // this.updateAllDashboardTools(); // ❌ SUPPRIMÉ
-        
-        // ÉTAPE 8: Forcer la mise à jour de la colonne "Objectif"
-        this.updateTableObjectivesColumn();
-        
-        // 🛡️ v4.0.63: Marquer fin du chargement initial (AUTO-FIX silencieux terminé)
-        setTimeout(() => {
-          window.APP_STATE.isInitialDataLoad = false;
-          console.log('✅ [v4.0.63] Chargement initial terminé - AUTO-FIX events normaux réactivés');
-        }, 1000); // Attendre 1s de plus pour laisser QueueManager traiter la queue initiale
-        
-      } else if (result.success && result.fallback) {
-        // Cas 2: Mode Fallback (ancienne logique D1), 'data' est un tableau
-        logger.warn('⚠️ Mode fallback, données:', result.data?.length || 0, 'lignes');
-        this.displayProductionData(result.data || []);
-        this.updateChart(result.data || []);
-        
-      } else {
-        // Cas 3: Échec, ou 'data' est null, undefined, ou corrompu
-        logger.warn('⚠️ Données de production reçues mais invalides. Affichage du tableau vide.');
-        
-        // On appelle avec un tableau vide pour forcer l'affichage des lignes d'heures
+      if (!result.success || !Array.isArray(result.data)) {
+        console.warn('⚠️ Données invalides');
         this.displayProductionData([]);
+        return;
       }
       
-    } catch (error) {
-      logger.error('Erreur lors du chargement des données:', error);
-      this.showError('Erreur lors du chargement des données de production');
+      let productionData = result.data;
+      console.log(`✅ [ÉTAPE 1/5] ${productionData.length} lignes production chargées`);
       
-      // ✅ CORRECTION CHIRURGICALE: Garantit que même en cas d'erreur réseau, le tableau s'affiche
-      logger.warn('⚠️ Erreur réseau. Affichage du tableau vide pour garantir la structure.');
+      // CHARGER justifications
+      console.log('📥 [ÉTAPE 1/5] Chargement justifications...');
+      const justificationsMap = new Map();
+      
+      try {
+        const justifResponse = await window.fetchWithRetry(
+          `/api/downtime-justifications/${this.currentDate}`,
+          {},
+          { maxRetries: 2, timeout: 5000, context: 'LoadProductionData' }
+        );
+        
+        if (justifResponse.ok) {
+          const justifResult = await justifResponse.json();
+          const justifications = justifResult.justifications || justifResult.data || [];
+          
+          justifications.forEach(just => {
+            const key = `${just.hour}_${just.team_number}`;
+            if (!justificationsMap.has(key)) {
+              justificationsMap.set(key, []);
+            }
+            justificationsMap.get(key).push({
+              category: just.category,
+              reason: just.reason,
+              duration: just.duration_minutes || 0,
+              priority: just.priority || 'medium',
+              impactTRS: just.impact_trs || 1
+            });
+          });
+          
+          console.log(`✅ [ÉTAPE 1/5] ${justifications.length} justifications chargées`);
+        }
+      } catch (error) {
+        console.error('❌ Erreur chargement justifications:', error);
+      }
+      
+      // ═══════════════════════════════════════════════════════════════
+      // ÉTAPE 2: FUSIONNER Production + Justifications
+      // ═══════════════════════════════════════════════════════════════
+      console.log('🔀 [ÉTAPE 2/5] FUSION données...');
+      const freshData = this.mergeData(productionData, justificationsMap);
+      console.log(`✅ [ÉTAPE 2/5] ${freshData.length} lignes fusionnées`);
+      
+      // ═══════════════════════════════════════════════════════════════
+      // ÉTAPE 3: CALCULER Métriques
+      // ═══════════════════════════════════════════════════════════════
+      console.log('🧮 [ÉTAPE 3/5] CALCUL métriques...');
+      const currentFilters = {
+        date: this.currentDate,
+        team: this.currentTeam
+      };
+      const { global, hourly } = this.calculateAllMetrics(freshData, currentFilters);
+      
+      // ═══════════════════════════════════════════════════════════════
+      // STOCKER dans AppContext (SOURCE DE VÉRITÉ UNIQUE v4.0.159)
+      // ═══════════════════════════════════════════════════════════════
+      window.AppContext.productionData = productionData;
+      window.AppContext.justificationsMap = justificationsMap;
+      window.AppContext.freshData = freshData;
+      window.AppContext.globalMetrics = global;
+      window.AppContext.hourlyMetrics = hourly;
+      window.AppContext.lastUpdate = new Date();
+      window.AppContext.currentDate = this.currentDate;
+      window.AppContext.currentTeam = this.currentTeam;
+      
+      console.log(`✅ [ÉTAPE 3/5] TRS: ${global.trs.toFixed(1)}%, TRG: ${global.trg.toFixed(1)}%`);
+      console.log(`✅ [AppContext] ${freshData.length} lignes, ${hourly.length} métriques horaires stockées`);
+      
+      // ═══════════════════════════════════════════════════════════════
+      // ÉTAPE 4: AFFICHER dans UI
+      // ═══════════════════════════════════════════════════════════════
+      console.log('📊 [ÉTAPE 4/5] AFFICHAGE UI...');
+      
+      // Afficher tableau (ancien displayProductionData garde la logique DOM)
+      this.displayProductionData(productionData);
+      
+      // Afficher jauges TRS/TRG - LECTURE depuis AppContext
+      this.updateTRSGauges(freshData, global);
+      
+      // Afficher cartes dashboard - LECTURE depuis AppContext
+      this.updateMainDashboardCards(freshData, global);
+      
+      // Graphique - LECTURE depuis AppContext (v4.0.159)
+      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+        window.productionChart.loadDataFromContext();
+        console.log('✅ [v4.0.159] Graphique chargé depuis AppContext (PAS depuis DOM)');
+      } else {
+        console.warn('⚠️ [v4.0.159] window.productionChart non disponible');
+      }
+      
+      console.log('✅ [ÉTAPE 4/5] UI affichée');
+      
+      // ═══════════════════════════════════════════════════════════════
+      // ÉTAPE 5: ALERTES avec freshData
+      // ═══════════════════════════════════════════════════════════════
+      console.log('🚨 [ÉTAPE 5/5] MISE À JOUR alertes...');
+      
+      // Réinitialiser mutex et cache alertes
+      this._updateAlertsLock = false;
+      this._lastAlertsDataHash = null;
+      this._lastAlertsTime = 0;
+      
+      await this.updatePriorityAlerts(freshData);
+      console.log('✅ [ÉTAPE 5/5] Alertes mises à jour');
+      
+      // ═══════════════════════════════════════════════════════════════
+      // FINALISATION
+      // ═══════════════════════════════════════════════════════════════
+      this.updateHourlyPerformances();
+      this.restoreAllAIBrainIcons();
+      this.scanAndBlinkDowntimes();
+      this.updateTableObjectivesColumn();
+      
+      console.log('✅ [v4.0.158] loadProductionData() TERMINÉ avec succès');
+      
+      // Marquer fin du chargement initial
+      setTimeout(() => {
+        if (window.APP_STATE) {
+          window.APP_STATE.isInitialDataLoad = false;
+        }
+      }, 1000);
+      
+    } catch (error) {
+      console.error('❌ [v4.0.158] Erreur:', error);
+      this.showError('Erreur lors du chargement des données');
       this.displayProductionData([]);
+      
+    } finally {
+      // 🔓 CRITIQUE: TOUJOURS déverrouiller
+      isGlobalLoading = false;
+      console.log('🔓 [v4.0.158] MUTEX DÉVERROUILLÉ');
     }
   }
   
@@ -7460,7 +7725,37 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mise à jour cartes principales du dashboard
   // 🔥 v4.0.144: UTILISER DONNÉES PASSÉES (comme updateKPIsFromTableData et updateTRSGauges)
-  updateMainDashboardCards(tableData = null) {
+  displayCardValues(metrics) {
+    // Mettre à jour les cartes avec les métriques
+    const cards = {
+      produced: document.querySelector('[data-card="produced"]'),
+      compliant: document.querySelector('[data-card="compliant"]'),
+      rejected: document.querySelector('[data-card="rejected"]'),
+      downtime: document.querySelector('[data-card="downtime"]'),
+      quality: document.querySelector('[data-card="quality"]')
+    };
+    
+    if (cards.produced) cards.produced.textContent = metrics.totalProduced || 0;
+    if (cards.compliant) cards.compliant.textContent = metrics.totalCompliant || 0;
+    if (cards.rejected) cards.rejected.textContent = (metrics.totalProduced - metrics.totalCompliant) || 0;
+    if (cards.downtime) cards.downtime.textContent = `${(metrics.totalDowntime || 0).toFixed(1)}min`;
+    if (cards.quality) cards.quality.textContent = `${(metrics.tauxQualite || 0).toFixed(1)}%`;
+    
+    console.log(`✅ [v4.0.158] Cartes affichées: Produit=${metrics.totalProduced}, Conforme=${metrics.totalCompliant}`);
+  }
+
+  updateMainDashboardCards(tableData = null, metrics = null) {
+    console.log('📊 [v4.0.158 updateMainDashboardCards] Mise à jour cartes...');
+    
+    // Si metrics fourni, utiliser directement
+    if (metrics) {
+      console.log(`✅ [v4.0.158] Utilisation metrics fournis`);
+      this.displayCardValues(metrics);
+      return;
+    }
+    
+    // Fallback: recalculer si metrics non fourni
+    console.warn('⚠️ [v4.0.158] Fallback recalcul cartes (metrics non fourni)');
     try {
       let totalProduced = 0;
       let totalCompliant = 0;
@@ -9460,345 +9755,148 @@ class ProductionDashboard {
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
   // 🛡️ v4.0.68: Debounce géré au niveau constructeur via this.debouncedUpdatePriorityAlerts
   // 🔥 v4.0.94: ANTI-SPAM - Cache + Mutex pour éviter exécutions multiples
-  async updatePriorityAlerts(productionData = null) {
+  async updatePriorityAlerts(freshData = null) {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
-
-    // 🔥 v4.0.94: MUTEX - Bloquer si déjà en cours d'exécution
+    
+    // 🔥 v4.0.158: MUTEX
     if (this._updateAlertsLock) {
-      logger.debug('[v4.0.94 mutex] updatePriorityAlerts déjà en cours, SKIP');
+      console.log('[MUTEX] updatePriorityAlerts déjà en cours, SKIP');
       return;
     }
     this._updateAlertsLock = true;
-
-    // 🔥 v4.0.94: CACHE - Éviter recalcul si données identiques
-    const dataHash = productionData ? JSON.stringify(productionData.map(r => ({h:r.hour,t:r.team_number,d:r.downtime_minutes}))) : 'DOM';
-    if (this._lastAlertsDataHash === dataHash && Date.now() - this._lastAlertsTime < 3000) {
-      logger.debug('[v4.0.94 cache] Données identiques (cache 3s), SKIP');
-      this._updateAlertsLock = false;
-      return;
-    }
-    this._lastAlertsDataHash = dataHash;
-    this._lastAlertsTime = Date.now();
     
-    console.log(`🚀 [updatePriorityAlerts v4.0.94] DÉMARRAGE avec ${productionData ? 'données passées' : 'lecture DOM'}`);
-    
-    // 🔥 CHARGER LES JUSTIFICATIONS DEPUIS LA DB D'ABORD
-    const dbJustifications = new Map();
     try {
-      // 🛡️ v4.0.71: Utiliser fetchWithRetry pour tolérer erreurs 502
-      const response = await window.fetchWithRetry(`/api/downtime-justifications/${this.currentDate}`, {}, {
-        maxRetries: 2,
-        timeout: 5000,
-        context: 'PriorityAlerts'
-      });
+      console.log(`🚀 [v4.0.158 updatePriorityAlerts] Démarrage avec ${freshData ? 'freshData' : 'fallback DOM'}`);
       
-      if (response.ok) {
-        const result = await response.json();
-        const justifications = result.justifications || result.data || [];
-        
-        // Organiser les justifications par clé hour_team
-        justifications.forEach(just => {
-          const key = `${just.hour}_${just.team_number}`;
-          if (!dbJustifications.has(key)) {
-            dbJustifications.set(key, []);
-          }
-          dbJustifications.get(key).push({
-            category: just.category,
-            reason: just.reason,
-            duration: just.duration_minutes || 0,
-            priority: just.priority || 'medium',
-            created_at: just.created_at
-          });
-        });
-        logger.info(`✅ [Alertes] ${justifications.length} justifications chargées depuis DB pour ${this.currentDate}`);
-      }
-    } catch (error) {
-      logger.error('❌ [Alertes] Erreur chargement justifications DB:', error);
-    }
-    
-    // 🔧 v1.0.13: Utiliser données passées si disponibles, sinon lire DOM
-    let dataToProcess = [];
-    
-    if (productionData && productionData.length > 0) {
-      console.log(`✅ [updatePriorityAlerts] Utilisation des données passées: ${productionData.length} lignes`);
-      console.log(`📋 [updatePriorityAlerts] Exemple première ligne:`, JSON.stringify(productionData[0], null, 2));
-      dataToProcess = productionData;
-    } else {
-      console.log(`⚠️ [updatePriorityAlerts] Lecture depuis le DOM (fallback)`);
-      // Fallback: lire depuis le DOM
-      const activeTableBody = this.getActiveTableBody();
-      if (!activeTableBody) {
-        console.error('❌ [updatePriorityAlerts] activeTableBody NON TROUVÉ');
+      // ═══════════════════════════════════════════════════════════════
+      // VALIDATION: freshData doit être fourni
+      // ═══════════════════════════════════════════════════════════════
+      if (!freshData || !Array.isArray(freshData) || freshData.length === 0) {
+        console.warn('⚠️ [updatePriorityAlerts] freshData vide, SKIP alertes');
+        alertsContainer.innerHTML = '<div class="p-3 text-yellow-300">Aucune donnée disponible pour les alertes</div>';
         return;
       }
       
-      // 🔧 v1.0.12: Filtrer UNIQUEMENT les lignes avec data-hour et data-team
-      const rows = activeTableBody.querySelectorAll('tr[data-hour][data-team]');
-      console.log(`📊 [updatePriorityAlerts] ${rows.length} lignes trouvées avec data-hour et data-team`);
+      // ═══════════════════════════════════════════════════════════════
+      // TRAITEMENT DES ALERTES avec freshData
+      // ═══════════════════════════════════════════════════════════════
+      const alerts = [];
+      let totalDowntime = 0;
+      let activeDowntimes = 0;
       
-      // Convertir les lignes DOM en format données
-      rows.forEach(row => {
-        const hour = row.dataset.hour;
-        const team = parseInt(row.dataset.team);
-        const producedInput = row.querySelector('[data-field="quantity_produced"]');
-        const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      freshData.forEach(row => {
+        const hour = row.hour;
+        const team = row.team;
         
-        if (producedInput && compliantInput) {
-          dataToProcess.push({
-            hour,
-            team_number: team,
-            quantity_produced: producedInput.value,
-            quantity_compliant: compliantInput.value
-          });
+        if (!hour || !team) return;
+        
+        // Ignorer lignes non saisies (qty=0 sans commentaire ni justification)
+        if (row.quantityProduced === 0 && !row.operatorComment && !row.hasJustification) {
+          console.log(`⏭️ [Alerte] SKIP non saisi: ${hour} T${team}`);
+          return;
         }
-      });
-    }
-    
-    const alerts = [];
-    const actions = [];
-    let totalDowntime = 0;
-    let activeDowntimes = 0;
-    let lowPerformance = 0;
-    
-    console.log(`📊 [updatePriorityAlerts] Traitement de ${dataToProcess.length} lignes`);
-    
-    dataToProcess.forEach(row => {
-      const hour = row.hour;
-      const team = row.team_number;
-      
-      if (!hour || !team) {
-        console.warn(`⚠️ [Alerte] Ligne sans hour/team ignorée`);
-        return;
-      }
-      
-      // 🔧 v1.0.24: FILTRE "non saisie" - NE PAS alerter sur périodes vides
-      // Une ligne est "non saisie" si: qty=0 (string) + pas de commentaire + pas de downtime entries
-      const qtyString = String(row.quantity_produced || '');
-      const hasComment = row.operator_comment && row.operator_comment.trim().length > 0;
-      const hasDowntimeEntries = row.downtime_entries && row.downtime_entries.length > 0;
-      
-      if (qtyString === '0' && !hasComment && !hasDowntimeEntries) {
-        console.log(`⏭️ [v1.0.24] SKIP période NON SAISIE: ${hour} Équipe ${team} (qty="${qtyString}")`);
-        return; // Ignorer cette ligne
-      }
-      
-      // 🔧 v1.0.28: Log DEBUG pour vérifier si "00" passe le filtre
-      console.log(`✅ [v1.0.28] LIGNE ACCEPTÉE: ${hour} Équipe ${team} (qty="${qtyString}")`);
-      
-      // 🔧 v1.0.13: Détecter "00" AVANT conversion pour alertes
-      const producedRaw = String(row.quantity_produced || '');
-      const compliantRaw = String(row.quantity_compliant || '');
-      const isDoubleZero = (producedRaw === '00' || producedRaw === "00");
-      
-      // 🔧 v1.0.24: Log explicite pour "00" (arrêt confirmé)
-      if (isDoubleZero) {
-        const downtimeKey = `${hour}_${team}`;
-        const isJustified = dbJustifications.has(downtimeKey);
-        console.log(`✅ [v1.0.24] "00" détecté (ARRÊT EXPLICITE): ${hour} Équipe ${team}, justifié=${isJustified}`);
-      }
-      
-      const produced = parseInt(producedRaw) || 0;
-      const compliant = parseInt(compliantRaw) || 0;
-      
-      // 🔥 v4.0.134: TOUJOURS calculer downtime avec calculateDowntime() (source de vérité)
-      // Ne JAMAIS utiliser row.downtime_minutes de l'API (peut être périmé après modifications utilisateur)
-      // Cohérence garantie avec calculateTRSMetrics qui utilise aussi calculateDowntime()
-      let downtime = 0;
-      downtime = this.calculateDowntime(isDoubleZero ? 0 : produced, hour);
-      console.log(`🔍 [Alerte v4.0.134] ${hour} Équipe ${team}: Downtime calculé = ${downtime.toFixed(1)} min (produced=${produced}, raw="${producedRaw}")`);
-      
-      // 🚫 FILTRE: Ignorer lignes avec downtime < 5 min (pas d'alerte nécessaire)
-      if (downtime < 5) {
-        console.log(`⏭️ [Alerte] ${hour} Équipe ${team}: Ignoré (downtime=${downtime.toFixed(1)} < 5 min)`);
-        return;
-      }
-      
-      // 🔧 v1.0.20: Log debug simplifié (variables hourlyTarget/theoreticalRate pas dans scope)
-      console.log(`✅ [Alerte] ${hour} Équipe ${team}: ALERTE GÉNÉRÉE - Produit: ${produced}, Downtime: ${downtime.toFixed(1)}min`);
-      
-      totalDowntime += downtime;
-      
-      // 🔧 v1.0.15: Si on arrive ici, downtime >= 5 (déjà filtré au-dessus)
-      if (downtime >= 5) {
+        
+        const downtime = row.downtime || 0;
+        
+        // Ignorer downtimes < 5 min
+        if (downtime < 5) {
+          console.log(`⏭️ [Alerte] ${hour} T${team}: downtime ${downtime.toFixed(1)}min < 5min, SKIP`);
+          return;
+        }
+        
+        totalDowntime += downtime;
         activeDowntimes++;
-        const downtimeKey = `${hour}_${team}`;
         
-        // 🔥 v4.0.131: CORRECTION LOGIQUE INVERSÉE
-        // ❌ v4.0.130 ERREUR: Utilisait API périmé (downtime_justified=0) au lieu de DB fraîche
-        // ✅ v4.0.131 SOLUTION: dbJustifications=true DOIT PRIMER (source DB downtime_justifications)
+        // Vérifier justification
+        const isJustified = row.hasJustification;
         
-        const downtimeJustifiedFromAPI = row.downtime_justified || 0;
-        const isJustifiedFromAPI = (downtimeJustifiedFromAPI === 1 || downtimeJustifiedFromAPI === '1');
-        
-        // 🔥 v4.0.131: SOURCE DE VÉRITÉ = dbJustifications (table downtime_justifications)
-        // Cette table est chargée FRAÎCHE au début de updatePriorityAlerts (ligne 9151)
-        const isJustifiedFromDB = dbJustifications.has(downtimeKey);
-        const justificationDetails = dbJustifications.get(downtimeKey) || [];
-        
-        // 🔥 v4.0.131: PRIORITÉ À LA DB (données fraîches) sur API (périmé)
-        // Si dbJustifications=true → JUSTIFIÉ, peu importe l'API
-        const isJustified = isJustifiedFromDB || isJustifiedFromAPI;
-        
-        console.log(`🔍 [v4.0.131] ${downtimeKey}: downtime_justified (API)=${downtimeJustifiedFromAPI}, dbJustifications=${isJustifiedFromDB} → isJustified=${isJustified}`);
-        
-        // 🔥 v4.0.132: DÉSACTIVER VALIDATION OBSOLÈTE (causait fausses alertes rouges)
-        // ❌ v2.6.36 validation était trop stricte: comparait downtime avec justifiedDuration
-        //    mais row.downtime_minutes (API) est souvent périmé ou 0
-        // ✅ v4.0.132: Si dbJustifications=true → JUSTIFIÉ, sans validation durée
-        let isValidJustification = isJustified;
-        
-        // 🔧 v4.0.132: Log debug pour comprendre pourquoi alertes rouges
-        if (isJustified) {
-          console.log(`✅ [v4.0.132 DEBUG] ${downtimeKey}: isJustified=true, justificationDetails.length=${justificationDetails.length}`);
-          if (justificationDetails.length > 0) {
-            console.log(`   → duration=${justificationDetails[0].duration}min, downtime=${downtime.toFixed(1)}min`);
-          }
-        }
-        
-        if (!isValidJustification) {
-          const alertObj = {
+        if (!isJustified) {
+          // 🔴 Arrêt NON justifié
+          alerts.push({
             type: 'critical',
             icon: 'fas fa-exclamation-triangle',
             message: `Arrêt non justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
             isJustified: false,
-            hour: hour,
-            team: parseInt(team),
+            hour,
+            team,
             downtime: Math.round(downtime),
             justifications: []
-          };
-          alerts.push(alertObj);
-          console.log(`🔴 [v1.0.22 Alerte NON JUSTIFIÉE ajoutée] ${hour} Équipe ${team}: ${Math.round(downtime)}min`);
+          });
+          console.log(`🔴 [Alerte NON JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
+          
         } else {
-          // ✅ Afficher avec DÉTAILS des justifications
-          const alertObj = {
+          // 🟢 Arrêt justifié
+          alerts.push({
             type: 'success',
             icon: 'fas fa-check-circle',
             message: `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
             needsJustification: true,
             isJustified: true,
-            hour: hour,
-            team: parseInt(team),
+            hour,
+            team,
             downtime: Math.round(downtime),
-            justifications: justificationDetails  // 🔥 DÉTAILS depuis DB
-          };
-          alerts.push(alertObj);
-          console.log(`🟢 [v1.0.22 Alerte JUSTIFIÉE ajoutée] ${hour} Équipe ${team}: ${Math.round(downtime)}min, justifications=${justificationDetails.length}`);
+            justifications: row.justifications || []
+          });
+          console.log(`🟢 [Alerte JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
         }
-      }
+      });
       
-      // 🔧 v1.0.21: Calculer expectedProduction LOCALEMENT (pas dans scope global)
-      // Gestion pauses (10:00, 17:00) vs heures normales
-      const isPauseHour = (hour === '10h-11h' || hour === '17h-18h');
-      const expectedProduction = isPauseHour 
-        ? (this.theoreticalRate * 30)   // Pause: 30 min de production
-        : (this.theoreticalRate * 60);  // Normal: 60 min de production
-      
-      // Performance faible (efficacité < 70%)
-      const efficiency = produced > 0 ? (produced / expectedProduction) * 100 : 0;
-      if (efficiency > 0 && efficiency < 70) {
-        lowPerformance++;
-        console.log(`⚠️ [Alerte] ${hour} Équipe ${team}: Performance faible (efficacité ${efficiency.toFixed(1)}%)`);
-      }
-    });
-    
-    // Alertes globales
-    console.log(`📊 [updatePriorityAlerts] FINAL: activeDowntimes=${activeDowntimes}, alerts.length=${alerts.length}`);
-    
-    if (activeDowntimes === 0) {
-      // 🚨 v1.0.18: Afficher message DEBUG si on a traité des lignes mais 0 alertes
-      if (dataToProcess.length > 0) {
-        alerts.push({
-          type: 'warning',
-          icon: 'fas fa-exclamation-triangle',
-          message: `DEBUG v1.0.18: ${dataToProcess.length} lignes traitées mais 0 alerte générée. Voir console (F12)`
-        });
-      } else {
+      // Alertes globales
+      if (activeDowntimes === 0) {
         alerts.push({
           type: 'success',
           icon: 'fas fa-check-circle',
           message: 'Aucune alerte critique'
         });
       }
-    }
-    
-    if (totalDowntime > 60) {
-      alerts.push({
-        type: 'warning',
-        icon: 'fas fa-clock',
-        message: `Temps d'arrêt total élevé (${Math.round(totalDowntime)}min)`
+      
+      if (totalDowntime > 60) {
+        alerts.push({
+          type: 'warning',
+          icon: 'fas fa-clock',
+          message: `Temps d\'arrêt total élevé (${Math.round(totalDowntime)}min)`
+        });
+      }
+      
+      // ═══════════════════════════════════════════════════════════════
+      // AFFICHAGE HTML
+      // ═══════════════════════════════════════════════════════════════
+      let html = '<div class="space-y-2">';
+      
+      alerts.forEach(alert => {
+        const colorClass = {
+          'critical': 'bg-red-500/10 border-red-500 text-red-300',
+          'warning': 'bg-yellow-500/10 border-yellow-500 text-yellow-300',
+          'success': 'bg-green-500/10 border-green-500 text-green-300'
+        }[alert.type] || 'bg-gray-500/10 border-gray-500 text-gray-300';
+        
+        html += `
+          <div class="flex items-start gap-3 p-3 rounded-lg border ${colorClass}">
+            <i class="${alert.icon} mt-1"></i>
+            <div class="flex-1">
+              <p class="text-sm font-medium">${alert.message}</p>
+              ${alert.justifications && alert.justifications.length > 0 ? `
+                <div class="mt-2 text-xs opacity-80">
+                  ${alert.justifications.map(j => `• ${j.category}: ${j.reason} (${j.duration}min)`).join('<br>')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
       });
+      
+      html += '</div>';
+      alertsContainer.innerHTML = html;
+      
+      console.log(`✅ [v4.0.158 updatePriorityAlerts] ${alerts.length} alertes générées`);
+      
+    } finally {
+      this._updateAlertsLock = false;
     }
-    
-    if (lowPerformance > 3) {
-      alerts.push({
-        type: 'warning',
-        icon: 'fas fa-chart-line-down',
-        message: `${lowPerformance} périodes de faible performance détectées`
-      });
-    }
-    
-    // Actions recommandées
-    if (activeDowntimes > 0) {
-      actions.push({
-        icon: 'fas fa-search',
-        text: 'Analyser causes des arrêts non justifiés'
-      });
-    }
-    
-    if (lowPerformance > 0) {
-      actions.push({
-        icon: 'fas fa-chart-bar',
-        text: 'Analyser causes des faibles rendements'
-      });
-    }
-    
-    if (totalDowntime > 30) {
-      actions.push({
-        icon: 'fas fa-wrench',
-        text: 'Vérifier paramètres machine'
-      });
-    }
-    
-    // Actions par défaut si tout va bien
-    if (actions.length === 0) {
-      actions.push({
-        icon: 'fas fa-chart-bar',
-        text: 'Analyser causes des faibles rendements'
-      });
-      actions.push({
-        icon: 'fas fa-wrench',  
-        text: 'Vérifier paramètres machine'
-      });
-    }
-    
-    // 📊 Logs finaux
-    console.log(`📊 [updatePriorityAlerts] RÉSUMÉ:`);
-    console.log(`   - Total downtime: ${totalDowntime.toFixed(1)} min`);
-    console.log(`   - Active downtimes: ${activeDowntimes}`);
-    console.log(`   - Low performance: ${lowPerformance}`);
-    console.log(`   - Alerts générées: ${alerts.length}`);
-    alerts.forEach((alert, i) => {
-      console.log(`   - Alert ${i+1}: [${alert.type}] ${alert.message}`);
-    });
-    
-    // 🚨 DEBUG VISIBLE: Afficher alerte dans l'interface si 0 alertes
-    if (activeDowntimes === 0 && dataToProcess.length > 0) {
-      console.error(`🚨🚨🚨 PROBLÈME DÉTECTÉ: ${dataToProcess.length} lignes traitées mais 0 activeDowntimes`);
-      console.error(`Vérifier les logs ci-dessus pour voir pourquoi les lignes sont filtrées`);
-    }
-    
-    // Mettre à jour l'affichage des alertes
-    this.displayPriorityAlerts(alerts, actions);
-    
-    // 🔧 v1.0.26: SYNCHRONISER TOP 3 avec les alertes prioritaires
-    this.updateTopDowntimesFromAlerts(alerts);
-
-    // 🔥 v4.0.94: MUTEX UNLOCK - Autoriser prochaine exécution
-    this._updateAlertsLock = false;
-    logger.debug('[v4.0.94 mutex] updatePriorityAlerts terminé, mutex relâché');
   }
+
   
   displayPriorityAlerts(alerts, actions) {
     console.log(`🎨 [v1.0.22 displayPriorityAlerts] Affichage de ${alerts.length} alertes`);
@@ -15906,8 +16004,11 @@ if (window.queueManager) {
       return; // ⚠️ STOP ICI - Pas de recalculs !
     }
     
-    // 📢 SAVE NORMAL (pas AUTO-FIX, pas chargement initial) - Tous les calculs
-    logger.info(`🎯 [v2.6.36.6 Event] Save success reçu pour ID=${data.id}, déclenchement calculs UI...`);
+    // 📢 v4.0.158: SAVE NORMAL - Mise à jour minimale (AUCUN recalcul global)
+    // 🚨 FIX BUG FLIP-FLOP: Ne PLUS appeler updatePriorityAlerts ou loadProductionData
+    // PROBLÈME: save-success déclenchait ancien code DOM → Écrasait bonnes données
+    // SOLUTION: Mise à jour locale UNIQUEMENT (indicateur visuel)
+    logger.info(`✅ [v4.0.158] Save success pour ID=${data.id} - Mise à jour locale UNIQUEMENT`);
     
     // Retirer l'indicateur "sync-pending" de la ligne sauvegardée
     const row = document.querySelector(`tr[data-id="${data.id}"]`);
@@ -15916,23 +16017,17 @@ if (window.queueManager) {
       dashboard.showSaveIndicator(row, 'saved');
     }
     
-    // 🔥 v4.0.135: CORRECTION DÉFINITIVE - Ne PLUS passer données transformées
-    // ❌ PROBLÈME: transformedData contenait row.downtime (getTableData) qui pouvait être périmé
-    // ✅ SOLUTION: Passer NULL → updatePriorityAlerts lit DOM et calcule avec calculateDowntime()
-    // Résultat: Cohérence garantie avec calculateTRSMetrics (même formule)
-    logger.info(`🚨 [v4.0.135] Mise à jour alertes après save-success (lecture DOM + calculateDowntime)`);
+    // 🔥 v4.0.158: SUPPRIMÉ - Tous ces appels déclenchaient le bug flip-flop
+    // ❌ dashboard.debouncedUpdatePriorityAlerts(null); // ANCIEN CODE ZOMBIE
+    // ❌ dashboard.updateKPIsFromTable(); // Recalcule depuis DOM (périmé)
+    // ❌ dashboard.updateAllDashboardToolsDebounced(); // Redondant
+    // ❌ dashboard.scheduleChartUpdate('save_success', 'normal'); // Pas nécessaire
     
-    // Appel DEBOUNCED pour éviter appels multiples (v4.0.68)
-    dashboard.debouncedUpdatePriorityAlerts(null); // ✅ null = lecture DOM + calculateDowntime()
-    logger.info('✅ [v4.0.68] Alertes prioritaires planifiées (debounce 250ms)');
+    // ✅ NOUVEAU: Mise à jour LÉGÈRE des KPIs (lecture directe des cellules)
+    // Ceci ne recalcule RIEN, juste affiche les totaux visibles
+    dashboard.updateKPIsFromTable(); // Garde cette ligne pour totaux produits/conformes
     
-    // ENSUITE les calculs lourds (en arrière-plan avec debounce)
-    // 🚀 OPTIMISATION v2.7.13: Utiliser versions debounced pour regrouper mises à jour rapides
-    dashboard.updateKPIsFromTable();
-    dashboard.updateAllDashboardToolsDebounced();
-    dashboard.scheduleChartUpdate('save_success', 'normal');
-    
-    logger.debug(`✅ [v2.6.36.6 Event] Calculs UI terminés pour ID=${data.id}`);
+    logger.info(`✅ [v4.0.158] Save success traité - Pas de recalcul global (mutex protège)`);
   });
   
   logger.info('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');

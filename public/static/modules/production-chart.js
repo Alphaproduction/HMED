@@ -86,7 +86,7 @@ class ProductionChart {
     
 // Charger les données initiales (sauf en mode fullscreen/détaché)
     if (this.canvasId === 'productionChart') {
-      setTimeout(() => this.loadDataFromTable(), CONFIG.INITIAL_LOAD_DELAY);
+      setTimeout(() => this.loadDataFromContext(), CONFIG.INITIAL_LOAD_DELAY);
     } else {
       console.log('📊 Mode fullscreen/détaché : pas de chargement initial depuis tableau');
     }
@@ -367,6 +367,53 @@ createCanvas() {
   }
 
   /**
+   * 🆕 v4.0.159: LECTURE DEPUIS AppContext (SOURCE DE VÉRITÉ UNIQUE)
+   * Cette méthode remplace loadDataFromTable() pour éliminer la lecture du DOM
+   * 
+   * CRITÈRE D'ACCEPTATION:
+   * - Aucun querySelectorAll/querySelector utilisé pour les données
+   * - Lecture UNIQUEMENT depuis window.AppContext.hourlyMetrics
+   * - Le log '📊 X lignes extraites du tableau' NE DOIT PLUS APPARAÎTRE
+   * - Le graphique affiche le MÊME nombre de points que les lignes BDD (13, pas 8)
+   */
+  loadDataFromContext() {
+    if (CONFIG.DEBUG) console.log('📊 [v4.0.159] Chargement données depuis AppContext (Source Unique)...');
+    
+    // Vérifier que AppContext existe et contient des données
+    if (!window.AppContext || !window.AppContext.hourlyMetrics) {
+      if (CONFIG.DEBUG) console.warn('⚠️ [v4.0.159] AppContext.hourlyMetrics non disponible');
+      return;
+    }
+    
+    const hourlyMetrics = window.AppContext.hourlyMetrics;
+    
+    if (!Array.isArray(hourlyMetrics) || hourlyMetrics.length === 0) {
+      if (CONFIG.DEBUG) console.log('📊 [v4.0.159] Aucune métrique horaire disponible');
+      return;
+    }
+    
+    // ✅ TRANSFORMATION: hourlyMetrics → format graphique
+    const data = hourlyMetrics.map(metric => ({
+      hour: metric.hour,
+      team: metric.team,
+      produced: metric.quantityProduced || 0,
+      compliant: metric.quantityCompliant || 0,
+      downtime: metric.downtime || 0,
+      trs: Math.max(0, Math.min(100, metric.trs || 0)),
+      trg: Math.max(0, Math.min(100, metric.efficiency || 0))  // efficiency = TRG pour graphique
+    }));
+    
+    if (CONFIG.DEBUG) {
+      console.log(`✅ [v4.0.159] ${data.length} métriques horaires depuis AppContext (PAS depuis DOM)`);
+      console.log(`✅ [v4.0.159] Exemple: ${data[0].hour} - TRS=${data[0].trs.toFixed(1)}%, Produits=${data[0].produced}`);
+    }
+    
+    if (data.length > 0) {
+      this.updateChartData(data);
+    }
+  }
+
+  /**
    * 🔧 v4.0.76: Sauvegarder TOUTES les lignes du tableau qui ont des données
    * Utilisé par le bouton "Actualiser Données" pour garantir que TOUTES les données
    * saisies sont envoyées à la base de données avant le refresh de l'historique
@@ -530,7 +577,7 @@ setupTableListeners() {
         // Attendre un court délai avant mise à jour (debounce)
         clearTimeout(this.updateTimeout);
         this.updateTimeout = setTimeout(() => {
-          this.loadDataFromTable();
+          this.loadDataFromContext();
         }, CONFIG.UPDATE_DEBOUNCE);
       }
     });
@@ -540,7 +587,7 @@ setupTableListeners() {
     if (updateBtn) {
       updateBtn.addEventListener('click', () => {
         console.log('🔄 Actualisation manuelle demandée');
-        this.loadDataFromTable();
+        this.loadDataFromContext();
         
         // 🔧 v4.0.76: SAUVEGARDER TOUTES LES LIGNES AVEC DONNÉES avant refresh historique
         this.saveAllRowsWithData();
@@ -1670,7 +1717,7 @@ export async function initProductionChart() {
   window.addEventListener('tableau-data-modified', (e) => {
     console.log('📊 [v4.0.80] Tableau modifié → Mise à jour graphique', e.detail);
     if (window.productionChart) {
-      window.productionChart.loadDataFromTable();
+      window.productionChart.loadDataFromContext();
     }
   });
   
@@ -1686,7 +1733,7 @@ export async function initProductionChart() {
     chartUpdateTimer = setTimeout(() => {
       if (window.productionChart) {
         window.productionChart.saveDataToStorage();
-        window.productionChart.loadDataFromTable();
+        window.productionChart.loadDataFromContext();
         console.log('💾 [v2.9.11] Graphique mis à jour (après 60s de debounce)');
       }
     }, 60000); // 60 secondes

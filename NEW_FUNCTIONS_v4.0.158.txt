@@ -1,0 +1,148 @@
+=== INSTRUCTIONS D'INTÉGRATION v4.0.158 ===
+
+Ce fichier contient les modifications EXACTES à appliquer dans app.js
+
+MODIFICATIONS REQUISES:
+1. Variable mutex déjà ajoutée ✅ (ligne 51)
+2. Ajouter mergeData() avant loadProductionData()
+3. Ajouter calculateAllMetrics() avant loadProductionData()  
+4. Remplacer COMPLÈTEMENT loadProductionData() (lignes 3270-3375)
+5. Remplacer COMPLÈTEMENT updatePriorityAlerts() (lignes 9479+)
+6. Modifier listener save-success (ligne 15895+)
+
+=== ÉTAPE 2.1: Insérer mergeData() à la ligne 3269 ===
+
+  /**
+   * 🔥 v4.0.158: FUSION DE DONNÉES (Étape 2)
+   * Fusionne production + justifications, corrige bugs qualité
+   */
+  mergeData(productionData, justificationsMap) {
+    console.log('🔀 [v4.0.158 mergeData] Fusion production + justifications...');
+    
+    const freshData = [];
+    const allHours = this.generateAllHours();
+    
+    allHours.forEach(hourInfo => {
+      const prodRow = productionData.find(
+        d => d.hour === hourInfo.hour && d.team_number === hourInfo.team
+      );
+      
+      const justifKey = `${hourInfo.hour}_${hourInfo.team}`;
+      const justifications = justificationsMap.get(justifKey) || [];
+      
+      let quantityProduced = parseInt(prodRow?.quantity_produced) || 0;
+      let quantityCompliant = parseInt(prodRow?.quantity_compliant) || 0;
+      
+      // 🔥 CORRECTION BUG QUALITÉ
+      if (quantityCompliant > quantityProduced) {
+        console.warn(`⚠️ [mergeData] ${hourInfo.hour} T${hourInfo.team}: conformes>${produits}, correction`);
+        quantityCompliant = quantityProduced;
+      }
+      
+      const isDoubleZero = (String(prodRow?.quantity_produced) === '00');
+      const downtime = this.calculateDowntime(isDoubleZero ? 0 : quantityProduced, hourInfo.hour);
+      
+      freshData.push({
+        id: prodRow?.id || null,
+        hour: hourInfo.hour,
+        team: hourInfo.team,
+        quantityProduced,
+        quantityCompliant,
+        quantityRejected: quantityProduced - quantityCompliant,
+        downtime,
+        downtimeJustified: justifications.reduce((sum, j) => sum + (j.duration || 0), 0),
+        hasJustification: justifications.length > 0,
+        justifications,
+        operatorComment: prodRow?.operator_comment || ''
+      });
+    });
+    
+    console.log(`✅ [v4.0.158 mergeData] ${freshData.length} lignes fusionnées`);
+    return freshData;
+  }
+
+=== ÉTAPE 2.2: Insérer calculateAllMetrics() après mergeData() ===
+
+  /**
+   * 🔥 v4.0.158: CALCUL MÉTRIQUES (Étape 3)
+   * Source de vérité unique pour TRS/TRG
+   */
+  calculateAllMetrics(freshData, currentFilters) {
+    console.log('🧮 [v4.0.158 calculateAllMetrics] Calcul avec freshData...');
+    
+    // 🔥 CORRECTION FILTRE ÉQUIPE
+    let filteredData = freshData;
+    if (currentFilters.team && currentFilters.team !== 'all') {
+      const teamNum = parseInt(currentFilters.team);
+      filteredData = freshData.filter(row => row.team === teamNum);
+      console.log(`🎯 [calculateAllMetrics] Filtre équipe ${teamNum}: ${filteredData.length} lignes`);
+    }
+    
+    let totalProduced = 0;
+    let totalCompliant = 0;
+    let totalRejected = 0;
+    let totalDowntime = 0;
+    let totalDowntimeJustified = 0;
+    
+    filteredData.forEach(row => {
+      totalProduced += row.quantityProduced || 0;
+      totalCompliant += row.quantityCompliant || 0;
+      totalRejected += row.quantityRejected || 0;
+      totalDowntime += row.downtime || 0;
+      totalDowntimeJustified += row.downtimeJustified || 0;
+    });
+    
+    const hoursCount = filteredData.length;
+    const pauseMinutes = 30;
+    const tempsDisponibleTotal = (hoursCount * 60) - pauseMinutes;
+    
+    const arretsNonJustifies = totalDowntime - totalDowntimeJustified;
+    const tempsFonctionnement = tempsDisponibleTotal - arretsNonJustifies;
+    
+    const cadenceTheorique = this.theoreticalRate || 60;
+    const quantiteTheorique = cadenceTheorique * tempsFonctionnement;
+    
+    const trs = quantiteTheorique > 0 ? (totalCompliant / quantiteTheorique) * 100 : 0;
+    
+    // 🔥 CORRECTION FORMULE TRG (inclut Disponibilité)
+    const disponibilite = tempsDisponibleTotal > 0 
+      ? (tempsFonctionnement / tempsDisponibleTotal) * 100 
+      : 0;
+    
+    const trg = (trs * disponibilite) / 100;
+    
+    const tauxQualite = totalProduced > 0 
+      ? (totalCompliant / totalProduced) * 100 
+      : 0;
+    
+    const tauxPerformance = quantiteTheorique > 0
+      ? (totalProduced / quantiteTheorique) * 100
+      : 0;
+    
+    const metrics = {
+      totalProduced,
+      totalCompliant,
+      totalRejected,
+      totalDowntime,
+      totalDowntimeJustified,
+      arretsNonJustifies,
+      tempsDisponibleTotal,
+      tempsFonctionnement,
+      trs: Math.min(trs, 100),
+      trg: Math.min(trg, 100),
+      disponibilite: Math.min(disponibilite, 100),
+      tauxQualite: Math.min(tauxQualite, 100),
+      tauxPerformance: Math.min(tauxPerformance, 100),
+      lignesCalculees: filteredData.length,
+      equipeFiltre: currentFilters.team || 'all'
+    };
+    
+    console.log('✅ [v4.0.158] Métriques:', {
+      TRS: `${metrics.trs.toFixed(1)}%`,
+      TRG: `${metrics.trg.toFixed(1)}%`,
+      Disp: `${metrics.disponibilite.toFixed(1)}%`
+    });
+    
+    return metrics;
+  }
+
