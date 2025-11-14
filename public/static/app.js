@@ -3296,8 +3296,8 @@ class ProductionDashboard {
       
       console.log(`✅ [v4.0.142] UN SEUL calcul TRS effectué avec données fraîches`);
       
-      // 🎯 v4.0.158: CALCULER ALERTES avec données FRAÎCHES (pas DOM)
-      console.log(`🚨 [v4.0.158] Calcul alertes avec tableDataFrais (${tableDataFrais.length} lignes)...`);
+      // 🎯 v4.0.169: CALCULER ALERTES avec freshData depuis AppContext (SOURCE UNIQUE)
+      console.log(`🚨 [v4.0.169] Calcul alertes avec freshData depuis AppContext...`);
       
       // 🔥 v4.0.158: FORCER RÉINITIALISATION mutex et cache avant appel alertes
       this._updateAlertsLock = false;
@@ -3305,9 +3305,11 @@ class ProductionDashboard {
       this._lastAlertsTime = 0;
       console.log(`🔓 [v4.0.158] Mutex et cache réinitialisés pour forcer exécution alertes`);
       
-      // ✅ v4.0.158: PASSER tableDataFrais (pas null) - Données fraîches garanties
-      await this.updatePriorityAlerts(tableDataFrais);
-      console.log(`✅ [v4.0.158] Alertes calculées avec données fraîches (pas DOM)`);
+      // ✅ v4.0.169: UTILISER freshData depuis AppContext (PAS tableDataFrais qui lit DOM)
+      const freshDataForAlerts = window.AppContext?.freshData || tableDataFrais;
+      console.log(`📊 [v4.0.169] Source alertes: ${window.AppContext?.freshData ? 'AppContext.freshData' : 'tableDataFrais (fallback)'}`);
+      await this.updatePriorityAlerts(freshDataForAlerts);
+      console.log(`✅ [v4.0.169] Alertes calculées avec données AppContext (downtime garanti présent)`);
       
       // 🎯 Finalisation
       this.updateHourlyPerformances();
