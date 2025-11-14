@@ -3989,7 +3989,7 @@ class ProductionDashboard {
                pattern="[0-9]*"
                value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? (window.displayValue ? window.displayValue(data.quantity_produced) : data.quantity_produced) : ''}" 
                min="0" 
-               class="production-input"
+               class="production-input ${data.quantity_produced === null || data.quantity_produced === undefined ? 'show-zero-placeholder' : ''}"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                data-previous-value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : ''}"
@@ -4005,7 +4005,7 @@ class ProductionDashboard {
                value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? (window.displayValue ? window.displayValue(data.quantity_compliant) : data.quantity_compliant) : ''}" 
                data-previous-value="${data.quantity_compliant !== null && data.quantity_compliant !== undefined ? data.quantity_compliant : ''}" 
                min="0" 
-               class="compliant-input"
+               class="compliant-input ${data.quantity_compliant === null || data.quantity_compliant === undefined ? 'show-zero-placeholder' : ''}"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                placeholder="0"
@@ -4067,12 +4067,18 @@ class ProductionDashboard {
         // 🔄 INVALIDATION: Vérifier si justification doit être invalidée
         this.validateJustificationOnDowntimeChange(data.hour, data.team_number, quantityInput);
       });
+      
+      // 🔢 v4.0.163: Gérer affichage "0" fictif
+      this.addZeroPlaceholderHandlers(quantityInput);
     }
     
     if (compliantInput) {
       compliantInput.addEventListener('input', () => {
         this.updateDynamicHourCell(row, data.hour);
       });
+      
+      // 🔢 v4.0.163: Gérer affichage "0" fictif
+      this.addZeroPlaceholderHandlers(compliantInput);
     }
     
     return row;
@@ -4124,7 +4130,7 @@ class ProductionDashboard {
                pattern="[0-9]*"
                value="${quantityProduced !== null ? (window.displayValue ? window.displayValue(quantityProduced) : quantityProduced) : ''}" 
                min="0" 
-               class="production-input"
+               class="production-input ${quantityProduced === null ? 'show-zero-placeholder' : ''}"
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                data-previous-value="${quantityProduced !== null ? quantityProduced : ''}"
@@ -4139,7 +4145,7 @@ class ProductionDashboard {
                pattern="[0-9]*"
                value="${quantityCompliant !== null ? (window.displayValue ? window.displayValue(quantityCompliant) : quantityCompliant) : ''}" 
                min="0" 
-               class="compliant-input"
+               class="compliant-input ${quantityCompliant === null ? 'show-zero-placeholder' : ''}"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                data-previous-value="${quantityCompliant !== null ? quantityCompliant : ''}"
@@ -4864,6 +4870,40 @@ class ProductionDashboard {
       logger.info(`🔄 Scan forcé après modification quantité ${hour} T${team}`);
       this.scanAndBlinkDowntimes();
     }, 200);
+  }
+  
+  // 🔢 v4.0.163: Gérer affichage "0" fictif pour cases non saisies
+  addZeroPlaceholderHandlers(input) {
+    if (!input) return;
+    
+    // Afficher "0" en gris quand vide et data-previous-value est vide (non saisi)
+    const showZeroPlaceholder = () => {
+      const previousValue = input.dataset.previousValue || '';
+      if (input.value === '' && previousValue === '') {
+        input.value = '0';
+        input.style.color = '#9CA3AF';
+        input.style.fontStyle = 'italic';
+        input.dataset.isPlaceholder = 'true';
+      }
+    };
+    
+    // Effacer le "0" fictif au focus
+    input.addEventListener('focus', () => {
+      if (input.dataset.isPlaceholder === 'true') {
+        input.value = '';
+        input.style.color = '';
+        input.style.fontStyle = '';
+        input.dataset.isPlaceholder = 'false';
+      }
+    });
+    
+    // Remettre le "0" fictif au blur si toujours vide
+    input.addEventListener('blur', () => {
+      showZeroPlaceholder();
+    });
+    
+    // Initialiser au chargement
+    showZeroPlaceholder();
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément

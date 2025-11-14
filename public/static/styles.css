@@ -3,6 +3,16 @@
  * Animations et styles pour les composants smart
  */
 
+/* 🔢 v4.0.163: Afficher "0" fictif en gris pour cases non saisies */
+input.show-zero-placeholder[value=""]:not(:focus) {
+  color: #9CA3AF;
+  font-style: italic;
+}
+
+input.show-zero-placeholder[value=""]:not(:focus)::placeholder {
+  color: transparent;
+}
+
 /* Animations de toast */
 @keyframes fade-in {
   from {
