@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📦 Backup v4.0.159 - STABLE</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+        }
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .info {
+            background: #f7fafc;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .download-btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 18px;
+            margin: 20px 0;
+            transition: transform 0.2s;
+        }
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        .warning {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .features {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .feature {
+            padding: 10px;
+            background: #f7fafc;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .emoji {
+            font-size: 20px;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📦 Backup v4.0.159 - STABLE</h1>
+        <p><strong>SINGLE SOURCE OF TRUTH COMPLÈTE</strong></p>
+        
+        <div class="info">
+            <p><strong>Version :</strong> v4.0.159</p>
+            <p><strong>Commit Git :</strong> <code>f0a33bc</code></p>
+            <p><strong>Date :</strong> 2025-11-14 00:03</p>
+            <p><strong>Taille :</strong> 559 KB (fichiers essentiels)</p>
+        </div>
+
+        <h2>✅ Caractéristiques</h2>
+        <div class="features">
+            <div class="feature"><span class="emoji">✅</span> Tableau fonctionnel</div>
+            <div class="feature"><span class="emoji">📊</span> TRS = 97.7%</div>
+            <div class="feature"><span class="emoji">📈</span> TRG = 99.3%</div>
+            <div class="feature"><span class="emoji">🔧</span> Corrections TRS/TRG</div>
+            <div class="feature"><span class="emoji">🎯</span> Arrêts planifiés</div>
+            <div class="feature"><span class="emoji">💾</span> Single Source</div>
+        </div>
+
+        <div class="warning">
+            <p><strong>⚠️ Note :</strong> Les justifications disparaissent après F5 (problème non résolu dans cette version).</p>
+        </div>
+
+        <h2>📥 Téléchargement</h2>
+        <p>Le fichier ZIP est disponible localement dans le sandbox :</p>
+        <div class="info">
+            <code>/home/user/webapp_v4.0.159_ESSENTIAL.zip</code>
+        </div>
+
+        <h2>🔄 Restauration</h2>
+        <h3>Option 1 : Depuis le ZIP</h3>
+        <pre style="background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto;"><code>unzip webapp_v4.0.159_ESSENTIAL.zip -d webapp/
+cd webapp
+npm install
+npm run build
+pm2 start ecosystem.config.cjs</code></pre>
+
+        <h3>Option 2 : Depuis Git (Recommandé)</h3>
+        <pre style="background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto;"><code>git clone &lt;votre-repo&gt; webapp
+cd webapp
+git checkout f0a33bc
+npm install
+npm run build
+pm2 start ecosystem.config.cjs</code></pre>
+
+        <h2>📂 Contenu</h2>
+        <ul>
+            <li>✅ <code>src/</code> - Code backend TypeScript</li>
+            <li>✅ <code>public/static/*.js</code> - Code frontend</li>
+            <li>✅ <code>package.json</code> - Dépendances</li>
+            <li>✅ <code>wrangler.jsonc</code> - Config Cloudflare</li>
+            <li>✅ <code>migrations/</code> - Migrations DB</li>
+            <li>❌ <code>node_modules/</code> - À réinstaller</li>
+            <li>❌ <code>.wrangler/</code> - À rebuilder</li>
+        </ul>
+
+        <p style="text-align: center; margin-top: 40px; color: #666;">
+            🔒 Backup sécurisé et prêt à restaurer
+        </p>
+    </div>
+</body>
+</html>

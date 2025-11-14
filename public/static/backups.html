@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📦 Backups v4.0.159 - COMPLETS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            font-size: 36px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .subtitle {
+            color: #666;
+            font-size: 18px;
+            margin-bottom: 30px;
+        }
+        .backup-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin: 30px 0;
+        }
+        .backup-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 15px;
+            padding: 25px;
+            border: 2px solid #e2e8f0;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .backup-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.3);
+            border-color: #667eea;
+        }
+        .backup-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        }
+        .backup-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2d3748;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .backup-info {
+            margin: 15px 0;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+        .info-label {
+            color: #718096;
+            font-weight: 600;
+        }
+        .info-value {
+            color: #2d3748;
+            font-weight: bold;
+        }
+        .download-btn {
+            display: block;
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 16px;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+        }
+        .download-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+        .download-btn:active {
+            transform: scale(0.98);
+        }
+        .features {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .feature-item {
+            padding: 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .feature-icon {
+            font-size: 20px;
+        }
+        .warning-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 20px;
+            margin: 30px 0;
+            border-radius: 8px;
+        }
+        .success-box {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 20px;
+            margin: 30px 0;
+            border-radius: 8px;
+        }
+        .info-box {
+            background: #d1ecf1;
+            border-left: 4px solid #17a2b8;
+            padding: 20px;
+            margin: 30px 0;
+            border-radius: 8px;
+        }
+        .code-block {
+            background: #2d3748;
+            color: #f7fafc;
+            padding: 20px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        .comparison-table th,
+        .comparison-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .comparison-table th {
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+        }
+        .comparison-table tr:hover {
+            background: #f7fafc;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .badge-recommended {
+            background: #48bb78;
+            color: white;
+        }
+        .badge-complete {
+            background: #4299e1;
+            color: white;
+        }
+        .badge-ultimate {
+            background: #ed8936;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📦 Backups Disponibles</h1>
+        <p class="subtitle">Version v4.0.159 - SINGLE SOURCE OF TRUTH COMPLÈTE | Commit: f0a33bc</p>
+
+        <div class="success-box">
+            <h3>✅ Backups Créés avec Succès</h3>
+            <p><strong>3 versions disponibles</strong> selon vos besoins de restauration.</p>
+            <p>Tous les backups sont prêts et stockés dans le sandbox.</p>
+        </div>
+
+        <div class="backup-grid">
+            <!-- BACKUP 1: ESSENTIEL -->
+            <div class="backup-card">
+                <div class="backup-title">
+                    📄 Backup ESSENTIEL
+                    <span class="badge badge-recommended">RECOMMANDÉ</span>
+                </div>
+                <div class="backup-info">
+                    <div class="info-row">
+                        <span class="info-label">Taille:</span>
+                        <span class="info-value">559 KB</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Fichier:</span>
+                        <span class="info-value">backup.zip</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Temps DL:</span>
+                        <span class="info-value">~2 secondes</span>
+                    </div>
+                </div>
+                <div class="features">
+                    <div class="feature-item"><span class="feature-icon">✅</span> Code source</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> Configuration</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> Migrations DB</div>
+                    <div class="feature-item"><span class="feature-icon">❌</span> node_modules</div>
+                    <div class="feature-item"><span class="feature-icon">❌</span> .wrangler</div>
+                    <div class="feature-item"><span class="feature-icon">❌</span> .git</div>
+                </div>
+                <button class="download-btn" onclick="downloadFile('/static/backup.zip', 'webapp_v4.0.159_ESSENTIAL.zip')">
+                    📥 Télécharger (559 KB)
+                </button>
+            </div>
+
+            <!-- BACKUP 2: COMPLET -->
+            <div class="backup-card">
+                <div class="backup-title">
+                    💼 Backup COMPLET
+                    <span class="badge badge-complete">RAPIDE</span>
+                </div>
+                <div class="backup-info">
+                    <div class="info-row">
+                        <span class="info-label">Taille:</span>
+                        <span class="info-value">567 MB</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Fichier:</span>
+                        <span class="info-value">COMPLET.tar.gz</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Restauration:</span>
+                        <span class="info-value">Prêt à lancer</span>
+                    </div>
+                </div>
+                <div class="features">
+                    <div class="feature-item"><span class="feature-icon">✅</span> Code source</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> Configuration</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> Migrations DB</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> node_modules</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> .wrangler</div>
+                    <div class="feature-item"><span class="feature-icon">❌</span> .git</div>
+                </div>
+                <div class="info-box" style="margin-top: 15px; padding: 10px; font-size: 12px;">
+                    <strong>📍 Disponible dans le sandbox:</strong><br>
+                    <code style="font-size: 11px;">/home/user/webapp_v4.0.159_COMPLET_20251114_000914.tar.gz</code>
+                </div>
+            </div>
+
+            <!-- BACKUP 3: ULTRA-COMPLET -->
+            <div class="backup-card">
+                <div class="backup-title">
+                    🔥 Backup ULTRA-COMPLET
+                    <span class="badge badge-ultimate">TOTAL</span>
+                </div>
+                <div class="backup-info">
+                    <div class="info-row">
+                        <span class="info-label">Taille:</span>
+                        <span class="info-value">694 MB</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Fichier:</span>
+                        <span class="info-value">ULTRA_COMPLET.tar.gz</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Historique:</span>
+                        <span class="info-value">Git inclus</span>
+                    </div>
+                </div>
+                <div class="features">
+                    <div class="feature-item"><span class="feature-icon">✅</span> Code source</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> Configuration</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> Migrations DB</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> node_modules</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> .wrangler</div>
+                    <div class="feature-item"><span class="feature-icon">✅</span> .git (historique complet)</div>
+                </div>
+                <div class="info-box" style="margin-top: 15px; padding: 10px; font-size: 12px;">
+                    <strong>📍 Disponible dans le sandbox:</strong><br>
+                    <code style="font-size: 11px;">/home/user/webapp_v4.0.159_ULTRA_COMPLET_20251114_001003.tar.gz</code>
+                </div>
+            </div>
+        </div>
+
+        <h2 style="margin-top: 40px; color: #2d3748;">📊 Tableau Comparatif</h2>
+        <table class="comparison-table">
+            <thead>
+                <tr>
+                    <th>Caractéristique</th>
+                    <th>ESSENTIEL</th>
+                    <th>COMPLET</th>
+                    <th>ULTRA-COMPLET</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Taille</strong></td>
+                    <td>559 KB</td>
+                    <td>567 MB</td>
+                    <td>694 MB</td>
+                </tr>
+                <tr>
+                    <td><strong>Téléchargement</strong></td>
+                    <td>✅ Direct</td>
+                    <td>⚠️ Sandbox uniquement</td>
+                    <td>⚠️ Sandbox uniquement</td>
+                </tr>
+                <tr>
+                    <td><strong>Restauration</strong></td>
+                    <td>npm install requis</td>
+                    <td>Prêt à lancer</td>
+                    <td>Prêt + Git</td>
+                </tr>
+                <tr>
+                    <td><strong>node_modules</strong></td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                </tr>
+                <tr>
+                    <td><strong>.wrangler (DB)</strong></td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                </tr>
+                <tr>
+                    <td><strong>.git (historique)</strong></td>
+                    <td>❌</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h2 style="margin-top: 40px; color: #2d3748;">🔄 Instructions de Restauration</h2>
+        
+        <h3 style="margin-top: 20px; color: #4a5568;">Option 1: Backup ESSENTIEL (Recommandé)</h3>
+        <div class="code-block">unzip webapp_v4.0.159_ESSENTIAL.zip -d webapp/
+cd webapp
+npm install
+npm run build
+pm2 start ecosystem.config.cjs</div>
+
+        <h3 style="margin-top: 20px; color: #4a5568;">Option 2: Backup COMPLET (Rapide)</h3>
+        <div class="code-block">tar -xzf webapp_v4.0.159_COMPLET.tar.gz
+cd webapp
+npm run build
+pm2 start ecosystem.config.cjs</div>
+
+        <h3 style="margin-top: 20px; color: #4a5568;">Option 3: Backup ULTRA-COMPLET (Tout inclus)</h3>
+        <div class="code-block">tar -xzf webapp_v4.0.159_ULTRA_COMPLET.tar.gz
+cd webapp
+pm2 start ecosystem.config.cjs</div>
+
+        <div class="warning-box">
+            <h3>⚠️ Important</h3>
+            <ul style="margin-left: 20px; margin-top: 10px;">
+                <li>Les backups COMPLET et ULTRA-COMPLET sont disponibles <strong>uniquement dans le sandbox</strong></li>
+                <li>Le backup ESSENTIEL est téléchargeable directement via le navigateur</li>
+                <li>Pour récupérer les gros backups, utilisez <code>scp</code> ou copiez-les vers AI Drive</li>
+            </ul>
+        </div>
+
+        <div class="info-box">
+            <h3>📝 Note sur la Version</h3>
+            <p><strong>Version restaurée:</strong> v4.0.159 - SINGLE SOURCE OF TRUTH</p>
+            <p><strong>Commit Git:</strong> f0a33bc</p>
+            <p><strong>Caractéristiques:</strong></p>
+            <ul style="margin-left: 20px; margin-top: 10px;">
+                <li>✅ Tableau fonctionnel avec 16 lignes</li>
+                <li>✅ TRS = 97.7% (Disponibilité × Performance × Qualité)</li>
+                <li>✅ TRG = 99.3% (Performance × Qualité, sans Disponibilité)</li>
+                <li>✅ Corrections chirurgicales TRS/TRG</li>
+                <li>⚠️ Problème connu: Justifications disparaissent après F5</li>
+            </ul>
+        </div>
+
+        <p style="text-align: center; margin-top: 40px; color: #666; font-size: 14px;">
+            🔒 Backups créés le 2025-11-14 00:09 UTC | Version v4.0.159 | Commit f0a33bc
+        </p>
+    </div>
+
+    <script>
+        function downloadFile(url, filename) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>
