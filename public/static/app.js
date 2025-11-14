@@ -7367,11 +7367,20 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
-    // 🔧 v4.0.164: IMPORTANT - Ne PAS fallback vers 0, garder null si vide!
-    // Ancienne version: || 0 transformait null en 0 (bug!)
-    // Nouvelle version: Préserver null pour cases non saisies
-    const produced = window.safeParseValue ? window.safeParseValue(producedInput?.value) : (producedInput?.value || null);
-    const compliant = window.safeParseValue ? window.safeParseValue(compliantInput?.value) : (compliantInput?.value || null);
+    // 🔧 v4.0.167: CRITICAL - Transformer "0" fictif en null avant sauvegarde
+    // Le placeholder peut être lu comme "0" par les auto-saves
+    // Si l'utilisateur veut saisir "0", il doit saisir "00" (double zéro)
+    const rawProduced = producedInput?.value || '';
+    const rawCompliant = compliantInput?.value || '';
+    
+    const produced = (rawProduced === '' || rawProduced === '0') 
+      ? null 
+      : (window.safeParseValue ? window.safeParseValue(rawProduced) : rawProduced);
+    
+    const compliant = (rawCompliant === '' || rawCompliant === '0') 
+      ? null 
+      : (window.safeParseValue ? window.safeParseValue(rawCompliant) : rawCompliant);
+    
     const comment = commentInput?.value || '';
     
     // Validation (convertir en nombre pour comparaison)
