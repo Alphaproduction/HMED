@@ -4872,38 +4872,13 @@ class ProductionDashboard {
     }, 200);
   }
   
-  // 🔢 v4.0.163: Gérer affichage "0" fictif pour cases non saisies
+  // 🔢 v4.0.164: Gérer affichage "0" fictif SANS modifier input.value
   addZeroPlaceholderHandlers(input) {
     if (!input) return;
     
-    // Afficher "0" en gris quand vide et data-previous-value est vide (non saisi)
-    const showZeroPlaceholder = () => {
-      const previousValue = input.dataset.previousValue || '';
-      if (input.value === '' && previousValue === '') {
-        input.value = '0';
-        input.style.color = '#9CA3AF';
-        input.style.fontStyle = 'italic';
-        input.dataset.isPlaceholder = 'true';
-      }
-    };
-    
-    // Effacer le "0" fictif au focus
-    input.addEventListener('focus', () => {
-      if (input.dataset.isPlaceholder === 'true') {
-        input.value = '';
-        input.style.color = '';
-        input.style.fontStyle = '';
-        input.dataset.isPlaceholder = 'false';
-      }
-    });
-    
-    // Remettre le "0" fictif au blur si toujours vide
-    input.addEventListener('blur', () => {
-      showZeroPlaceholder();
-    });
-    
-    // Initialiser au chargement
-    showZeroPlaceholder();
+    // SOLUTION: Ne rien faire! Le placeholder="0" dans le HTML suffit
+    // La classe CSS show-zero-placeholder stylise le placeholder pour le rendre visible
+    // L'input.value reste VIDE (null en BDD) tant que l'utilisateur ne saisit rien
   }
   
   // 🚨 NOUVEAU: Arrêter le clignotement d'un élément
@@ -7379,9 +7354,11 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
-    // 🔧 v1.0.5: Préserver "00" comme STRING pour calculer le downtime correctement
-    const produced = window.safeParseValue ? window.safeParseValue(producedInput?.value) : producedInput?.value || 0;
-    const compliant = window.safeParseValue ? window.safeParseValue(compliantInput?.value) : compliantInput?.value || 0;
+    // 🔧 v4.0.164: IMPORTANT - Ne PAS fallback vers 0, garder null si vide!
+    // Ancienne version: || 0 transformait null en 0 (bug!)
+    // Nouvelle version: Préserver null pour cases non saisies
+    const produced = window.safeParseValue ? window.safeParseValue(producedInput?.value) : (producedInput?.value || null);
+    const compliant = window.safeParseValue ? window.safeParseValue(compliantInput?.value) : (compliantInput?.value || null);
     const comment = commentInput?.value || '';
     
     // Validation (convertir en nombre pour comparaison)

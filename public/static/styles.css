@@ -3,14 +3,18 @@
  * Animations et styles pour les composants smart
  */
 
-/* 🔢 v4.0.163: Afficher "0" fictif en gris pour cases non saisies */
-input.show-zero-placeholder[value=""]:not(:focus) {
-  color: #9CA3AF;
-  font-style: italic;
+/* 🔢 v4.0.164: Afficher "0" fictif visible via placeholder stylisé */
+input.show-zero-placeholder::placeholder {
+  color: #6B7280;
+  opacity: 1;
+  font-weight: 400;
+  font-style: normal;
 }
 
-input.show-zero-placeholder[value=""]:not(:focus)::placeholder {
-  color: transparent;
+/* Rendre le placeholder encore plus visible pour les inputs vides non focus */
+input.show-zero-placeholder:not(:focus)::placeholder {
+  color: #374151;
+  opacity: 0.7;
 }
 
 /* Animations de toast */
