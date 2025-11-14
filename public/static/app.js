@@ -3486,11 +3486,13 @@ class ProductionDashboard {
         return;
       }
       
-      // 🔧 v4.0.165: Nettoyer les données - Convertir string "null" en vrai null
+      // 🔧 v4.0.166: Nettoyer les données - Convertir "null"/null/0 en vrai null
+      // Production D1: NULL → 0 (nombre)
+      // Local D1: NULL → "null" (string)
       let productionData = result.data.map(row => ({
         ...row,
-        quantity_produced: (row.quantity_produced === "null" || row.quantity_produced === null) ? null : row.quantity_produced,
-        quantity_compliant: (row.quantity_compliant === "null" || row.quantity_compliant === null) ? null : row.quantity_compliant
+        quantity_produced: (row.quantity_produced === "null" || row.quantity_produced === null || row.quantity_produced === 0) ? null : row.quantity_produced,
+        quantity_compliant: (row.quantity_compliant === "null" || row.quantity_compliant === null || row.quantity_compliant === 0) ? null : row.quantity_compliant
       }));
       console.log(`✅ [ÉTAPE 1/5] ${productionData.length} lignes production chargées`);
       
@@ -6469,11 +6471,11 @@ class ProductionDashboard {
       const result = await response.json();
       
       if (result.success) {
-        // 🔧 v4.0.165: Nettoyer les données - Convertir string "null" en vrai null
+        // 🔧 v4.0.166: Nettoyer les données - Convertir "null"/null/0 en vrai null
         const cleanedData = result.data.map(row => ({
           ...row,
-          quantity_produced: (row.quantity_produced === "null" || row.quantity_produced === null) ? null : row.quantity_produced,
-          quantity_compliant: (row.quantity_compliant === "null" || row.quantity_compliant === null) ? null : row.quantity_compliant
+          quantity_produced: (row.quantity_produced === "null" || row.quantity_produced === null || row.quantity_produced === 0) ? null : row.quantity_produced,
+          quantity_compliant: (row.quantity_compliant === "null" || row.quantity_compliant === null || row.quantity_compliant === 0) ? null : row.quantity_compliant
         }));
         this.updateChart(cleanedData);
       }
