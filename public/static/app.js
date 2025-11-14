@@ -3486,7 +3486,12 @@ class ProductionDashboard {
         return;
       }
       
-      let productionData = result.data;
+      // 🔧 v4.0.165: Nettoyer les données - Convertir string "null" en vrai null
+      let productionData = result.data.map(row => ({
+        ...row,
+        quantity_produced: (row.quantity_produced === "null" || row.quantity_produced === null) ? null : row.quantity_produced,
+        quantity_compliant: (row.quantity_compliant === "null" || row.quantity_compliant === null) ? null : row.quantity_compliant
+      }));
       console.log(`✅ [ÉTAPE 1/5] ${productionData.length} lignes production chargées`);
       
       // CHARGER justifications
@@ -6464,7 +6469,13 @@ class ProductionDashboard {
       const result = await response.json();
       
       if (result.success) {
-        this.updateChart(result.data);
+        // 🔧 v4.0.165: Nettoyer les données - Convertir string "null" en vrai null
+        const cleanedData = result.data.map(row => ({
+          ...row,
+          quantity_produced: (row.quantity_produced === "null" || row.quantity_produced === null) ? null : row.quantity_produced,
+          quantity_compliant: (row.quantity_compliant === "null" || row.quantity_compliant === null) ? null : row.quantity_compliant
+        }));
+        this.updateChart(cleanedData);
       }
       
       // Restaurer l'opacité
