@@ -52,6 +52,9 @@
 // CETTE VARIABLE DOIT ÊTRE LA TOUTE PREMIÈRE DU FICHIER (avant tout import)
 let isGlobalLoading = false;
 
+// 🛑 v4.0.168: FLAG GLOBAL - Désactive auto-saves pendant justifications
+window._justificationInProgress = false;
+
 // 🎯 v4.0.159: APP CONTEXT - SOURCE DE VÉRITÉ UNIQUE
 // Toutes les données et métriques stockées ici
 // AUCUNE lecture depuis le DOM pour les calculs
@@ -257,6 +260,7 @@ class ProductionDashboard {
     // 🔥 v4.0.94: CACHE & MUTEX pour updatePriorityAlerts (anti-spam)
     this._updateAlertsLock = false;
     this._lastAlertsDataHash = null;
+    this._lastLoadProductionTime = 0; // 🛑 v4.0.168: Protection anti-boucle
     this._lastAlertsTime = 0;
     
     // ========================================
@@ -3465,6 +3469,14 @@ class ProductionDashboard {
       return;
     }
     
+    // 🛑 v4.0.168: ANTI-BOUCLE - Throttling timestamp (5 secondes minimum entre appels)
+    const now = Date.now();
+    if (this._lastLoadProductionTime && (now - this._lastLoadProductionTime < 5000)) {
+      console.warn(`🛑 [v4.0.168 ANTI-LOOP] loadProductionData() bloqué - Dernier appel il y a ${now - this._lastLoadProductionTime}ms`);
+      return;
+    }
+    this._lastLoadProductionTime = now;
+    
     try {
       isGlobalLoading = true; // 🔒 VERROUILLER
       console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
@@ -5620,8 +5632,17 @@ class ProductionDashboard {
       logger.info('✅ [v1.4.22] Justification sauvegardée en DB:', result);
       
       // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après sauvegarde justification
+      // 🛑 v4.0.168: Bloquer auto-saves pendant rechargement (3 secondes)
       logger.info('🔄 [v1.0.25] Rafraîchissement alertes après justification...');
-      await this.loadProductionData();  // Recharge tout (données + alertes)
+      window._justificationInProgress = true;
+      try {
+        await this.loadProductionData();  // Recharge tout (données + alertes)
+      } finally {
+        setTimeout(() => {
+          window._justificationInProgress = false;
+          logger.info('✅ [v4.0.168] Auto-saves réactivés après justification');
+        }, 3000); // 3 secondes de protection
+      }
       
     } catch (error) {
       logger.error('❌ Erreur sauvegarde justification DB:', error);
@@ -5644,8 +5665,17 @@ class ProductionDashboard {
       logger.info(`✅ [v2.5.5] Justification supprimée de la DB: ${hour} T${team}`);
       
       // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après suppression justification
+      // 🛑 v4.0.168: Bloquer auto-saves pendant rechargement (3 secondes)
       logger.info('🔄 [v1.0.25] Rafraîchissement alertes après suppression...');
-      await this.loadProductionData();  // Recharge tout (données + alertes)
+      window._justificationInProgress = true;
+      try {
+        await this.loadProductionData();  // Recharge tout (données + alertes)
+      } finally {
+        setTimeout(() => {
+          window._justificationInProgress = false;
+          logger.info('✅ [v4.0.168] Auto-saves réactivés après suppression');
+        }, 3000); // 3 secondes de protection
+      }
       
     } catch (error) {
       logger.error(`❌ [v2.5.5] Exception suppression justification DB:`, error);
@@ -7337,6 +7367,12 @@ class ProductionDashboard {
   // Version simplifiée et non-bloquante utilisant localStorage queue
   // 🛡️ v4.0.63: Ajout paramètre options pour flag isSilent (AUTO-FIX silencieux au démarrage)
   saveRowData(id, hour, team, isAutoSave = false, options = {}) {
+    // 🛑 v4.0.168: Bloquer auto-saves pendant justifications
+    if (window._justificationInProgress && isAutoSave) {
+      logger.warn('🛑 [v4.0.168] Auto-save bloqué - Justification en cours');
+      return;
+    }
+    
     const row = document.querySelector(`tr[data-id="${id}"]`) || 
                 document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
     

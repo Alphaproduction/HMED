@@ -32,6 +32,7 @@ class ProductionChart {
     this.updateInProgress = false;
     this.lastUpdateTime = 0;
     this.updateTimeout = null;
+    this._lastLoadTime = 0; // 🛑 v4.0.168: Protection anti-boucle
     
     console.log(`🎨 ProductionChart: Initialisation (canvas: ${canvasId})...`);
     this.init();
@@ -368,6 +369,7 @@ createCanvas() {
 
   /**
    * 🆕 v4.0.159: LECTURE DEPUIS AppContext (SOURCE DE VÉRITÉ UNIQUE)
+   * 🛑 v4.0.168: PROTECTION ANTI-BOUCLE - Ajouter réentrance guard
    * Cette méthode remplace loadDataFromTable() pour éliminer la lecture du DOM
    * 
    * CRITÈRE D'ACCEPTATION:
@@ -375,8 +377,17 @@ createCanvas() {
    * - Lecture UNIQUEMENT depuis window.AppContext.hourlyMetrics
    * - Le log '📊 X lignes extraites du tableau' NE DOIT PLUS APPARAÎTRE
    * - Le graphique affiche le MÊME nombre de points que les lignes BDD (13, pas 8)
+   * - 🛑 PROTECTION: Ne peut pas être appelé plus d'une fois par 2 secondes
    */
   loadDataFromContext() {
+    // 🛑 v4.0.168: ANTI-BOUCLE - Protection réentrance
+    const now = Date.now();
+    if (this._lastLoadTime && (now - this._lastLoadTime < 2000)) {
+      console.warn(`🛑 [v4.0.168 ANTI-LOOP] loadDataFromContext() bloqué - Dernier appel il y a ${now - this._lastLoadTime}ms`);
+      return;
+    }
+    this._lastLoadTime = now;
+    
     if (CONFIG.DEBUG) console.log('📊 [v4.0.159] Chargement données depuis AppContext (Source Unique)...');
     
     // Vérifier que AppContext existe et contient des données
