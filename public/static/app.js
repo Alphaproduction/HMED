@@ -3648,8 +3648,10 @@ class ProductionDashboard {
       // ═══════════════════════════════════════════════════════════════
       console.log('📊 [ÉTAPE 4/5] AFFICHAGE UI...');
       
-      // Afficher tableau (ancien displayProductionData garde la logique DOM)
-      this.displayProductionData(productionData);
+      // 🔧 v4.0.187: AWAIT displayProductionData() car il fait un appel API asynchrone
+      // CRITIQUE: displayProductionData() charge justifications via API (ligne 5383)
+      // et remplit justifiedDowntimes Map (ligne 5501)
+      await this.displayProductionData(productionData);
       
       // 🚦 v4.0.182: DÉBLOQUER flag APRÈS displayProductionData()
       // CRITIQUE: displayProductionData() remplit justifiedDowntimes (ligne 5486)
@@ -3728,7 +3730,7 @@ class ProductionDashboard {
     }
   }
   
-  displayProductionData(data) {
+  async displayProductionData(data) {  // 🔧 v4.0.187: ASYNC pour attendre API justifications
     // Mode unifié - Tableau unique pour les deux équipes
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
