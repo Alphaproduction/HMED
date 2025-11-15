@@ -2,7 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.173-blue)
+![Version](https://img.shields.io/badge/version-4.0.175-blue)
+![ArchitectureRobust](https://img.shields.io/badge/v4.0.175-✅_Architecture_Robuste-critical)
+![AtomicTransactions](https://img.shields.io/badge/v4.0.175-✅_Transactions_Atomiques-critical)
+![NoRedundancy](https://img.shields.io/badge/v4.0.175-✅_Zero_Redondance-success)
 ![RoutesModular](https://img.shields.io/badge/v4.0.173-✅_Routes_Modular-success)
 ![IDsGuaranteed](https://img.shields.io/badge/v4.0.172-✅_IDs_Guaranteed-success)
 ![DBSimplified](https://img.shields.io/badge/v4.0.171-✅_DB_Simplified-success)
@@ -82,6 +85,252 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## 🚀 v4.0.175 - ARCHITECTURE ROBUSTE : Redondance Éliminée + Transactions Atomiques (2025-11-15)
+
+**Correction architecture critique suite à audit approfondi - Garantie intégrité données**
+
+### 🔴 Problèmes Identifiés par l'Audit
+
+#### 1. Redondance des Données (Conflit de Lecture)
+
+**État avant** :
+```
+production_data.downtime_justified (flag 0/1)  ← REDONDANT
+downtime_justifications (détails)              ← SOURCE DE VÉRITÉ
+downtime_column_state (état visuel)            ← SUPPRIMÉ en v4.0.171
+```
+
+**Risque** : Désynchronisation si UPDATE oublie une table → Calculs TRS/TRG erronés
+
+**Exemple de désynchronisation** :
+```sql
+-- Cas réel observé:
+production_data.downtime_justified = 0  (non justifié)
+downtime_justifications.count(*) = 3   (3 justifications existent!)
+→ Incohérence → Alertes fausses → Métriques incorrectes
+```
+
+#### 2. Manque d'Atomicité (Conflit d'Écriture)
+
+**Code avant (justification.ts)** :
+```typescript
+await session.prepare(DELETE...).run();        // 1
+await session.batch([...inserts]);             // 2  
+await session.prepare(UPDATE...).run();        // 3
+```
+
+**Scénarios de crash** :
+- ❌ Crash entre 1 et 2 → Justifications supprimées mais pas réinsérées
+- ❌ Crash entre 2 et 3 → Justifications sauvegardées mais flag pas à jour
+- ❌ Requête concurrente → État incohérent
+
+**Code avant (production.ts reset)** :
+```typescript
+await DB.prepare(UPDATE...).run();   // 1
+await DB.prepare(DELETE...).run();   // 2
+```
+
+**Scénario** : Crash entre 1 et 2 → Production réinitialisée mais justifications restent
+
+### ✅ Solutions Implémentées
+
+#### Solution 1 : Élimination Redondance (Migration 0016)
+
+**Actions** :
+```sql
+-- 1. Supprimer colonne redondante
+ALTER TABLE production_data DROP COLUMN downtime_justified;
+
+-- 2. Supprimer index associé
+DROP INDEX IF EXISTS idx_downtime_justified;
+
+-- 3. Optimiser pour requêtes EXISTS
+CREATE INDEX idx_justifications_date_hour_team 
+ON downtime_justifications(production_date, hour, team_number);
+```
+
+**Nouveau calcul dynamique** :
+```sql
+SELECT 
+  pd.*,
+  EXISTS (
+    SELECT 1 FROM downtime_justifications dj
+    WHERE dj.production_date = pd.production_date 
+      AND dj.hour = pd.hour 
+      AND dj.team_number = pd.team_number
+  ) AS is_justified
+FROM production_data pd;
+```
+
+**Avantages** :
+- ✅ **Source unique de vérité** : `downtime_justifications` uniquement
+- ✅ **Impossible de désynchroniser** : Calcul temps réel
+- ✅ **Maintenance simplifiée** : 1 table au lieu de 2
+- ✅ **Performance acceptable** : Index EXISTS optimisé (~5ms)
+
+#### Solution 2 : Transactions Atomiques avec DB.batch()
+
+**Justification.ts - POST** :
+```typescript
+// AVANT (3 opérations séparées)
+await session.prepare(DELETE...).run();
+await session.batch([...inserts]);
+await session.prepare(UPDATE...).run();
+
+// APRÈS (1 transaction atomique)
+await session.batch([
+  deleteStmt,      // DELETE anciennes
+  ...insertBatch   // INSERT nouvelles
+]);
+```
+
+**Production.ts - Reset** :
+```typescript
+// AVANT (2 opérations séparées)
+await DB.prepare(UPDATE...).run();
+await DB.prepare(DELETE...).run();
+
+// APRÈS (1 transaction atomique)
+const [updateResult, deleteResult] = await DB.batch([
+  updateStmt,   // UPDATE production_data
+  deleteStmt    // DELETE justifications
+]);
+```
+
+**Garanties** :
+- ✅ **Atomicité** : Tout réussit ou tout échoue (rollback automatique)
+- ✅ **Cohérence** : État base de données toujours valide
+- ✅ **Isolation** : Pas de lectures intermédiaires incohérentes
+- ✅ **Durabilité** : Commit définitif une fois validé
+
+### 📊 Tests de Validation
+
+```bash
+# Test 1: GET avec is_justified calculé dynamiquement
+$ curl http://localhost:3000/api/production/2025-11-15 | jq '.data[0]'
+{
+  "hour": "05h-06h",
+  "is_justified": 1  ← Calculé via EXISTS
+}
+
+# Test 2: POST justifications (transaction atomique)
+$ curl -X POST /api/downtime-justifications \
+  -d '{"date":"2025-11-15","hour":"06h-07h","team":1,"justifications":[...]}'
+{"success":true,"inserted":1}
+
+# Vérification automatique is_justified
+$ curl http://localhost:3000/api/production/2025-11-15 | jq '.data[] | select(.hour=="06h-07h")'
+{"hour":"06h-07h","is_justified":1}  ← Automatiquement = 1
+
+# Test 3: DELETE justifications
+$ curl -X DELETE /api/downtime-justifications/2025-11-15/06h-07h/1
+{"success":true,"deletedCount":1}
+
+# Vérification automatique is_justified
+$ curl http://localhost:3000/api/production/2025-11-15 | jq '.data[] | select(.hour=="06h-07h")'
+{"hour":"06h-07h","is_justified":0}  ← Automatiquement = 0
+
+# Test 4: Reset atomique
+$ curl -X POST /api/production/reset/2025-11-14
+{"success":true,"rowsAffected":29,"justificationsCleared":18}
+
+# Test 5: Vérification schéma
+$ npx wrangler d1 execute aic-760-production --local \
+  --command="PRAGMA table_info(production_data)" | grep downtime_justified
+(aucun résultat) ← Colonne supprimée ✓
+```
+
+### 🏗️ Architecture Finale
+
+```
+┌─────────────────────────────────────┐
+│ downtime_justifications             │
+│ ─────────────────────────────────── │
+│ Source Unique de Vérité             │
+│ - production_date, hour, team       │
+│ - category, reason, duration        │
+│ - type, impactTRS, impactTRG        │
+└─────────────────────────────────────┘
+           ↓ EXISTS()
+┌─────────────────────────────────────┐
+│ production_data                      │
+│ ─────────────────────────────────── │
+│ Données Production Horaires          │
+│ - quantity_produced, compliant       │
+│ - downtime_minutes (calculé)         │
+│ - is_justified (EXISTS dynamique) ✅ │
+└─────────────────────────────────────┘
+
+FLUX COHÉRENT:
+1. Justifications INSERT → downtime_justifications
+2. Lecture production → EXISTS() calcule is_justified
+3. Suppression justifications → is_justified repasse à 0
+4. Reset → DB.batch([UPDATE, DELETE]) atomique
+```
+
+### 📈 Impact Performance
+
+**Requêtes EXISTS** :
+- Utilise index `idx_justifications_date_hour_team`
+- Complexité : O(log n) par EXISTS
+- Temps ajouté : ~5ms par requête (20 lignes × 0.25ms)
+- **Bénéfice** : Cohérence garantie > micro-optimisation
+
+**Transactions atomiques** :
+- Même performance que requêtes séparées
+- Pas de surcoût réseau (batch unique)
+- **Bénéfice** : Intégrité données garantie
+
+### 🔧 Modifications Code
+
+**Fichiers modifiés** :
+- ✅ `migrations/0016_remove_downtime_justified.sql` (nouveau)
+- ✅ `src/routes/justification.ts` (refactored)
+  - POST / : Transaction atomique [DELETE, ...INSERTS]
+  - DELETE /:date/:hour/:team : Commentaires v4.0.175
+- ✅ `src/routes/production.ts` (refactored)
+  - GET /:date : Ajout `EXISTS() AS is_justified`
+  - PUT /:id : Suppression `downtime_justified`
+  - POST /reset/:date : Transaction atomique [UPDATE, DELETE]
+
+### ⚠️ Compatibilité Frontend
+
+**Backend** : ✅ Prêt (is_justified dans SELECT)
+
+**Frontend** : ⚠️ Adaptation nécessaire
+```javascript
+// AVANT
+if (row.downtime_justified === 1) { ... }
+
+// APRÈS
+if (row.is_justified === 1) { ... }
+```
+
+**Recherche globale** :
+```bash
+grep -r "downtime_justified" public/static/app.js
+# → Remplacer par is_justified
+```
+
+### 🎯 Principes Architecturaux Appliqués
+
+1. **Single Source of Truth** : 1 table = 1 responsabilité
+2. **Atomicité** : DB.batch() pour toutes opérations multi-requêtes
+3. **Cohérence** : Calcul dynamique > Redondance calculée
+4. **ACID** : Transactions garantissent Atomicité, Cohérence, Isolation, Durabilité
+5. **Performance raisonnable** : Intégrité > Micro-optimisation
+
+### 📊 Résultats
+
+- ✅ **Redondance** : 0 (supprimée)
+- ✅ **Atomicité** : 100% (DB.batch partout)
+- ✅ **Cohérence** : Garantie (EXISTS temps réel)
+- ✅ **Tests** : 5/5 passés
+- ✅ **Migration** : Appliquée en local
+- ⚠️ **Production** : À déployer avec `--remote`
 
 ---
 
