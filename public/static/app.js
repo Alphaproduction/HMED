@@ -7638,9 +7638,20 @@ class ProductionDashboard {
       const downtime_minutes = this.calculateDowntime(produced, hour, compliant);
       logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (produced="${produced}")`);
       
-      // 🚀 v3.3.12: Vérifier si arrêt est justifié
+      // 🚀 v4.0.185: Vérifier si arrêt est justifié (AVEC DIAGNOSTIC COMPLET)
       const downtimeKey = `${hour}_${team}`;
+      
+      // 🔍 v4.0.185: LOG DIAGNOSTIC - Afficher clé cherchée + toutes clés disponibles
+      logger.debug(`🔍 [v4.0.185] Recherche justification pour clé: "${downtimeKey}"`);
+      logger.debug(`   → justifiedDowntimes.size = ${this.justifiedDowntimes.size}`);
+      logger.debug(`   → Clés disponibles:`, Array.from(this.justifiedDowntimes.keys()));
+      logger.debug(`   → hour type: ${typeof hour}, team type: ${typeof team}`);
+      logger.debug(`   → hour value: "${hour}", team value: "${team}"`);
+      
       const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
+      
+      logger.debug(`   → Résultat .has(downtimeKey): ${this.justifiedDowntimes.has(downtimeKey)}`);
+      logger.debug(`   → is_justified final: ${isJustified}`);
       
       // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
       // 🛡️ v4.0.63: Passer options (ex: {isSilent: true}) pour éviter event loop au démarrage
