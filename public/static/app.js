@@ -3091,7 +3091,7 @@ class ProductionDashboard {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          production_date: this.currentDate,
+          date: this.currentDate,
           hour: hour,
           team_number: team
         })
@@ -3133,8 +3133,10 @@ class ProductionDashboard {
         const hour = row.dataset.hour;
         const team = parseInt(row.dataset.team);
         
-        // Si pas d'ID ou ID vide, appeler ensure
-        if (!currentId || currentId === '' || currentId === 'null') {
+        // 🔧 v4.0.172: Si pas d'ID OU ID obsolète (commence par temp- ou est null), appeler ensure
+        const needsEnsure = !currentId || currentId === '' || currentId === 'null' || currentId.startsWith('temp-');
+        
+        if (needsEnsure) {
           try {
             const response = await fetch('/api/production/ensure', {
               method: 'POST',
@@ -3600,6 +3602,13 @@ class ProductionDashboard {
       }
       
       console.log('✅ [ÉTAPE 4/5] UI affichée');
+      
+      // ═══════════════════════════════════════════════════════════════
+      // 🔧 v4.0.172: ENSURE IDs pour toutes les lignes
+      // ═══════════════════════════════════════════════════════════════
+      console.log('🔧 [v4.0.172] ENSURE IDs valides pour toutes les lignes...');
+      await this.ensureAllRowIds();
+      console.log('✅ [v4.0.172] IDs garantis pour toutes les lignes');
       
       // ═══════════════════════════════════════════════════════════════
       // ÉTAPE 5: ALERTES avec freshData
