@@ -5633,6 +5633,19 @@ class ProductionDashboard {
       
       logger.info('✅ [v1.4.22] Justification sauvegardée en DB:', result);
       
+      // 🔧 v4.0.170: FORCER SAUVEGARDE de toutes les données en attente AVANT rechargement
+      if (window.queueManager && typeof window.queueManager.processQueue === 'function') {
+        logger.info('💾 [v4.0.170] Flush queue avant rechargement...');
+        try {
+          await window.queueManager.processQueue();
+          logger.info('✅ [v4.0.170] Queue traitée, données sauvegardées');
+          // Attendre 500ms pour garantir propagation D1
+          await new Promise(resolve => setTimeout(resolve, 500));
+        } catch (queueError) {
+          logger.error('❌ [v4.0.170] Erreur flush queue:', queueError);
+        }
+      }
+      
       // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après sauvegarde justification
       // 🛑 v4.0.168: Bloquer auto-saves pendant rechargement (3 secondes)
       logger.info('🔄 [v1.0.25] Rafraîchissement alertes après justification...');
@@ -5665,6 +5678,19 @@ class ProductionDashboard {
       await apiClient.delete(`/api/downtime-justifications/${this.currentDate}/${hour}/${team}`);
       
       logger.info(`✅ [v2.5.5] Justification supprimée de la DB: ${hour} T${team}`);
+      
+      // 🔧 v4.0.170: FORCER SAUVEGARDE de toutes les données en attente AVANT rechargement
+      if (window.queueManager && typeof window.queueManager.processQueue === 'function') {
+        logger.info('💾 [v4.0.170] Flush queue avant rechargement...');
+        try {
+          await window.queueManager.processQueue();
+          logger.info('✅ [v4.0.170] Queue traitée, données sauvegardées');
+          // Attendre 500ms pour garantir propagation D1
+          await new Promise(resolve => setTimeout(resolve, 500));
+        } catch (queueError) {
+          logger.error('❌ [v4.0.170] Erreur flush queue:', queueError);
+        }
+      }
       
       // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après suppression justification
       // 🛑 v4.0.168: Bloquer auto-saves pendant rechargement (3 secondes)
