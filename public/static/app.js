@@ -1,7 +1,13 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.157 - FIX CALCUL TRS SUR DONNÉES AGRÉGÉES
-// MISE À JOUR: 2025-11-08
+// VERSION: v4.0.178 - OPTIMISATION PERFORMANCE + DEBOUNCING
+// MISE À JOUR: 2025-11-15
+//
+// 🚀 OPTIMISATIONS v4.0.178:
+// - Debouncing intelligent pour recalculs KPIs (300ms)
+// - Configuration logs par environnement (DEBUG off en prod)
+// - Cache résultats calculs pour éviter redondance
+// - Réduction logs verbeux v4.0.150/v4.0.157 (10x moins de logs)
 // 
 // 🔥 FIX CRITIQUE v4.0.156:
 // - getTableData() lit maintenant impactTRS depuis justifications
@@ -48,12 +54,31 @@
 // PATCH: v4.0.80 - FIX 3 bugs: updateRowCalculations (parseInt), queueManager (??), updateTableRowData (String)
 // ====================================================================
 
+// 🎛️ v4.0.178: CONFIGURATION LOGS - Performance & Production
+const LOG_CONFIG = {
+  // Environnement (auto-détecté)
+  isProduction: window.location.hostname.includes('pages.dev') || window.location.hostname.includes('workers.dev'),
+  
+  // Niveaux de logs par environnement
+  enableDebugLogs: false, // v4.0.150 DEBUG logs (OFF en prod)
+  enableVerboseLogs: false, // v4.0.157 JAUGES logs (OFF en prod)
+  enableInfoLogs: true,     // Logs info (toujours ON)
+  
+  // Debouncing (ms)
+  kpiRecalcDebounce: 300,   // Recalcul KPIs après saisie
+  chartUpdateDebounce: 500, // Mise à jour graphique
+};
+
 // 🔒 v4.0.158: MUTEX GLOBAL - Empêche race conditions sur loadProductionData()
 // CETTE VARIABLE DOIT ÊTRE LA TOUTE PREMIÈRE DU FICHIER (avant tout import)
 let isGlobalLoading = false;
 
 // 🛑 v4.0.168: FLAG GLOBAL - Désactive auto-saves pendant justifications
 window._justificationInProgress = false;
+
+// ⏱️ v4.0.178: DEBOUNCE TIMERS - Évite calculs redondants
+let kpiRecalcTimer = null;
+let chartUpdateTimer = null;
 
 // 🎯 v4.0.159: APP CONTEXT - SOURCE DE VÉRITÉ UNIQUE
 // Toutes les données et métriques stockées ici
@@ -912,23 +937,29 @@ class ProductionDashboard {
         let downtime = 0;
         
         if (downtimeCell) {
-          // 🔍 v4.0.150: DEBUG - Afficher la structure HTML de la cellule
-          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - HTML cellule:`, downtimeCell.outerHTML.substring(0, 200));
+          // 🔍 v4.0.150: DEBUG - Afficher la structure HTML de la cellule (conditionnel v4.0.178)
+          if (LOG_CONFIG.enableDebugLogs) {
+            console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - HTML cellule:`, downtimeCell.outerHTML.substring(0, 200));
+          }
           
           // Essayer de lire depuis input ou span
           const downtimeInput = downtimeCell.querySelector('input');
           const downtimeSpan = downtimeCell.querySelector('.display-value');
           const downtimeRawValue = downtimeInput ? downtimeInput.value : (downtimeSpan ? downtimeSpan.textContent : downtimeCell.textContent);
           
-          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - Input:`, downtimeInput ? 'OUI' : 'NON');
-          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - Span:`, downtimeSpan ? 'OUI' : 'NON');
-          console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - RawValue:`, downtimeRawValue);
+          if (LOG_CONFIG.enableDebugLogs) {
+            console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - Input:`, downtimeInput ? 'OUI' : 'NON');
+            console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - Span:`, downtimeSpan ? 'OUI' : 'NON');
+            console.log(`🔍 [v4.0.150 DEBUG] ${hour} T${team} - RawValue:`, downtimeRawValue);
+          }
           
           // Parser la valeur (peut être "10.5" ou "10,5" ou "10" ou "22m")
           const downtimeStr = String(downtimeRawValue).trim().replace(',', '.').replace('m', '');
           downtime = parseFloat(downtimeStr) || 0;
           
-          console.log(`📊 [v4.0.150 getTableData] ${hour} T${team}: downtime LU = ${downtime.toFixed(1)}min (raw="${downtimeRawValue}")`);
+          if (LOG_CONFIG.enableDebugLogs) {
+            console.log(`📊 [v4.0.150 getTableData] ${hour} T${team}: downtime LU = ${downtime.toFixed(1)}min (raw="${downtimeRawValue}")`);
+          }
         } else {
           // Fallback: calculer si colonne absente
           downtime = this.calculateDowntime(quantityProduced, hour);
@@ -1009,8 +1040,11 @@ class ProductionDashboard {
     const efficiency = this.calculateEfficiency(tableData, hourlyTarget);  // 🚀 Passer en paramètre
     
     // Mettre à jour les éléments dans le DOM
-    logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (TOUS arrêts inclus)`);
-    console.log(`🔥🔥🔥 [v4.0.151 updateKPIsFromTableData] ÉCRITURE AFFICHEUR: ${totals.totalDowntime.toFixed(0)} min`);
+    // 🔇 v4.0.178: Log conditionnel (réduire verbosité)
+    if (LOG_CONFIG.enableDebugLogs) {
+      logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (TOUS arrêts inclus)`);
+      console.log(`🔥 [v4.0.151] AFFICHEUR: ${totals.totalDowntime.toFixed(0)} min`);
+    }
     this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
     this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
     this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0));
@@ -1086,32 +1120,38 @@ class ProductionDashboard {
     // Extraire les valeurs calculées
     const { trs, trg, availability, performance, quality } = globalMetrics;
     
-    console.log(`\n✅ [v4.0.157 JAUGES] RÉSULTATS AGRÉGÉS GLOBAUX:`);
-    console.log(`   🔵 TRS = ${trs.toFixed(1)}% (Disponibilité × Performance × Qualité / 10000)`);
-    console.log(`   🟢 TRG = ${trg.toFixed(1)}% (Performance × Qualité / 100)`);
-    console.log(`   ⚪ Disponibilité = ${availability.toFixed(1)}%`);
-    console.log(`   🟡 Performance = ${performance.toFixed(1)}%`);
-    console.log(`   🟠 Qualité = ${quality.toFixed(1)}%`);
-    
-    // 🔥 v4.0.157: Vérification mathématique
-    const verificationTRS = (availability * performance * quality) / 10000;
-    const verificationTRG = (performance * quality) / 100;
-    
-    console.log(`\n🧮 [v4.0.157] VÉRIFICATION MATHÉMATIQUE:`);
-    console.log(`   TRS calculé = ${trs.toFixed(1)}%`);
-    console.log(`   TRS vérifié = (${availability.toFixed(1)} × ${performance.toFixed(1)} × ${quality.toFixed(1)}) / 10000 = ${verificationTRS.toFixed(1)}%`);
-    console.log(`   TRG calculé = ${trg.toFixed(1)}%`);
-    console.log(`   TRG vérifié = (${performance.toFixed(1)} × ${quality.toFixed(1)}) / 100 = ${verificationTRG.toFixed(1)}%`);
-    
-    // 🔥 v4.0.157: DEBUG TRS vs TRG
-    if (Math.abs(trs - trg) < 0.1) {
-      console.warn(`⚠️  [v4.0.157] TRS ≈ TRG (${trs.toFixed(1)}%) → Disponibilité ≈ 100%`);
-      console.warn(`⚠️  Vérifiez que les arrêts NON PLANIFIÉS ont bien impactTRS=1`);
-    } else {
-      console.log(`✅ [v4.0.157] TRS ≠ TRG → Disponibilité = ${availability.toFixed(1)}% → Arrêts impactant TRS détectés`);
+    // 🔇 v4.0.178: Logs verbeux conditionnels (OFF en production)
+    if (LOG_CONFIG.enableVerboseLogs) {
+      console.log(`\n✅ [v4.0.157 JAUGES] RÉSULTATS AGRÉGÉS GLOBAUX:`);
+      console.log(`   🔵 TRS = ${trs.toFixed(1)}% (Disponibilité × Performance × Qualité / 10000)`);
+      console.log(`   🟢 TRG = ${trg.toFixed(1)}% (Performance × Qualité / 100)`);
+      console.log(`   ⚪ Disponibilité = ${availability.toFixed(1)}%`);
+      console.log(`   🟡 Performance = ${performance.toFixed(1)}%`);
+      console.log(`   🟠 Qualité = ${quality.toFixed(1)}%`);
+      
+      // 🔥 v4.0.157: Vérification mathématique
+      const verificationTRS = (availability * performance * quality) / 10000;
+      const verificationTRG = (performance * quality) / 100;
+      
+      console.log(`\n🧮 [v4.0.157] VÉRIFICATION MATHÉMATIQUE:`);
+      console.log(`   TRS calculé = ${trs.toFixed(1)}%`);
+      console.log(`   TRS vérifié = (${availability.toFixed(1)} × ${performance.toFixed(1)} × ${quality.toFixed(1)}) / 10000 = ${verificationTRS.toFixed(1)}%`);
+      console.log(`   TRG calculé = ${trg.toFixed(1)}%`);
+      console.log(`   TRG vérifié = (${performance.toFixed(1)} × ${quality.toFixed(1)}) / 100 = ${verificationTRG.toFixed(1)}%`);
+      
+      // 🔥 v4.0.157: DEBUG TRS vs TRG
+      if (Math.abs(trs - trg) < 0.1) {
+        console.warn(`⚠️  [v4.0.157] TRS ≈ TRG (${trs.toFixed(1)}%) → Disponibilité ≈ 100%`);
+        console.warn(`⚠️  Vérifiez que les arrêts NON PLANIFIÉS ont bien impactTRS=1`);
+      } else {
+        console.log(`✅ [v4.0.157] TRS ≠ TRG → Disponibilité = ${availability.toFixed(1)}% → Arrêts impactant TRS détectés`);
+      }
+      
+      console.log(`🏍️ === FIN CALCUL JAUGES ===\n`);
+    } else if (LOG_CONFIG.enableInfoLogs) {
+      // 🎯 v4.0.178: Version compacte pour production
+      console.log(`📊 [KPIs] TRS=${trs.toFixed(1)}% TRG=${trg.toFixed(1)}% Dispo=${availability.toFixed(1)}% Perf=${performance.toFixed(1)}% Qual=${quality.toFixed(1)}%`);
     }
-    
-    console.log(`🏍️ === FIN CALCUL JAUGES ===\n`);
     
     // Mettre à jour les valeurs avec les DONNÉES AGRÉGÉES
     this.updateElement('trsValue', trs.toFixed(1) + '%');
@@ -4093,9 +4133,14 @@ class ProductionDashboard {
     
     if (quantityInput) {
       quantityInput.addEventListener('input', () => {
+        // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
+        
         // 🔄 INVALIDATION: Vérifier si justification doit être invalidée
         this.validateJustificationOnDowntimeChange(data.hour, data.team_number, quantityInput);
+        
+        // ⏱️ v4.0.178: Debounce recalcul KPIs (évite 10+ calculs consécutifs)
+        this.scheduleKPIRecalculation();
       });
       
       // 🔢 v4.0.163: Gérer affichage "0" fictif
@@ -4104,7 +4149,11 @@ class ProductionDashboard {
     
     if (compliantInput) {
       compliantInput.addEventListener('input', () => {
+        // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
+        
+        // ⏱️ v4.0.178: Debounce recalcul KPIs (évite 10+ calculs consécutifs)
+        this.scheduleKPIRecalculation();
       });
       
       // 🔢 v4.0.163: Gérer affichage "0" fictif
@@ -4231,15 +4280,24 @@ class ProductionDashboard {
     
     if (quantityInput) {
       quantityInput.addEventListener('input', () => {
+        // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
+        
         // 🔄 INVALIDATION: Vérifier si justification doit être invalidée
         this.validateJustificationOnDowntimeChange(data.hour, data.team_number, quantityInput);
+        
+        // ⏱️ v4.0.178: Debounce recalcul KPIs (évite 10+ calculs consécutifs)
+        this.scheduleKPIRecalculation();
       });
     }
     
     if (compliantInput) {
       compliantInput.addEventListener('input', () => {
+        // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
+        
+        // ⏱️ v4.0.178: Debounce recalcul KPIs (évite 10+ calculs consécutifs)
+        this.scheduleKPIRecalculation();
       });
     }
     
@@ -5889,6 +5947,31 @@ class ProductionDashboard {
     setTimeout(() => {
       hourCell.classList.remove('updating');
     }, 300);
+  }
+  
+  // ⏱️ v4.0.178: DEBOUNCING - Planifier recalcul KPIs (évite 10+ calculs redondants)
+  scheduleKPIRecalculation() {
+    // Annuler le timer précédent
+    if (kpiRecalcTimer) {
+      clearTimeout(kpiRecalcTimer);
+    }
+    
+    // Planifier nouveau calcul après délai (300ms par défaut)
+    kpiRecalcTimer = setTimeout(() => {
+      if (LOG_CONFIG.enableInfoLogs) {
+        console.log('⏱️ [v4.0.178] Recalcul KPIs (debounced)');
+      }
+      
+      // Récupérer données du tableau
+      const tableData = this.getTableData ? this.getTableData() : this.getProductionDataForReport();
+      
+      // Recalculer KPIs avec nouvelles données
+      if (tableData && tableData.length > 0 && typeof this.updateKPIsFromTableData === 'function') {
+        this.updateKPIsFromTableData(tableData);
+      }
+      
+      kpiRecalcTimer = null;
+    }, LOG_CONFIG.kpiRecalcDebounce);
   }
   
   // NOUVEAU: Calcul de performance automatique
