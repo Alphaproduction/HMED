@@ -994,7 +994,7 @@ app.get('/', (c) => {
   // Cache busting dynamique - timestamp actuel
   // 🔥 v4.0.189: Fix Bug A freshData + diagnostic condition (invalide cache Cloudflare)
   // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
-  const APP_VERSION = '4.0.193';
+  const APP_VERSION = '4.0.194';
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -2709,7 +2709,8 @@ app.get('/', (c) => {
         {/* 🔧 v1.1.8: Chargé comme module ES6 (import statements) */}
         {/* 🔧 v4.0.75: multi-downtime-justification.js maintenant chargé dynamiquement depuis app.js */}
         {/* SOLUTION: app.js charge multi-downtime APRÈS que window.dashboard existe */}
-        <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
+        {/* 🔥 v4.0.194: CACHE-BUST AGRESSIF - Nouveau nom fichier pour bypasser cache Novita */}
+        <script type="module" src={`/static/app-v193-1763224368.js?${cacheBuster}`}></script>
       </body>
     </html>
   )

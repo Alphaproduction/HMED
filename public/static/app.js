@@ -16147,11 +16147,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   // 🔧 v4.0.75: CHARGEMENT DYNAMIQUE multi-downtime APRÈS dashboard prêt
   // SOLUTION FINALE: Charger le script APRÈS que window.dashboard existe
-  logger.info('🔧 [v4.0.75] Chargement multi-downtime-justification.js...');
+  logger.info('🔧 [v4.0.194] Chargement multi-downtime-v193-1763224368.js (CACHE-BUST)...');
   const multiDowntimeScript = document.createElement('script');
-  multiDowntimeScript.src = `/static/multi-downtime-justification.js?v=${Date.now()}`;
+  multiDowntimeScript.src = `/static/multi-downtime-v193-1763224368.js?v=${Date.now()}`;
   multiDowntimeScript.onload = () => {
-    logger.info('✅ [v4.0.75] multi-downtime-justification.js chargé avec succès');
+    logger.info('✅ [v4.0.194] multi-downtime-v193-1763224368.js chargé avec succès');
   };
   multiDowntimeScript.onerror = () => {
     logger.error('❌ [v4.0.75] Échec chargement multi-downtime-justification.js');
