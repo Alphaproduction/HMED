@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.172-blue)
+![Version](https://img.shields.io/badge/version-4.0.173-blue)
+![RoutesModular](https://img.shields.io/badge/v4.0.173-✅_Routes_Modular-success)
 ![IDsGuaranteed](https://img.shields.io/badge/v4.0.172-✅_IDs_Guaranteed-success)
 ![DBSimplified](https://img.shields.io/badge/v4.0.171-✅_DB_Simplified-success)
 ![LoopFix](https://img.shields.io/badge/v4.0.168-🛑_Loop_Fixed-critical)
@@ -81,6 +82,105 @@
 ![Authentication](https://img.shields.io/badge/Auth-✅_Loaded-success)
 ![OvertimeHours](https://img.shields.io/badge/Heures_Sup-✅_Ultra_Visible-success)
 ![DetachedChart](https://img.shields.io/badge/Graphique_Détaché-✅_FIXED_v2.3.7-success)
+
+---
+
+## ✅ v4.0.173 - MODULARISATION : Extraction Routes History/AIC (2025-11-15)
+
+**Extraction de 5 routes supplémentaires vers modules dédiés pour meilleure organisation**
+
+### 🎯 Fichiers Créés
+
+#### 📅 `src/routes/history.ts` (10KB)
+Routes historiques pour consultation données passées :
+- **GET /api/production/history/days** - Liste tous les jours avec KPIs calculés
+  - Statistiques par jour (production, conformité, justifications)
+  - Calcul TRS/TRG estimés
+  - Qualité des données (minimal/partial/complete)
+  
+- **GET /api/production/history/day/:date** - Détails complets d'un jour spécifique
+  - Toutes les lignes de production
+  - Justifications d'arrêts
+  - KPIs détaillés par équipe
+
+#### 💡 `src/routes/aic.ts` (4KB)
+Routes amélioration continue (AIC) :
+- **POST /api/improvements** - Créer nouvelle amélioration
+  - Auto-création table si première utilisation
+  - Validation champs obligatoires
+  
+- **GET /api/improvements** - Lister toutes améliorations
+  - Tri par date décroissante
+  
+- **GET /api/improvements/pending-count** - Compter améliorations en attente
+  - Badge notification intelligent
+
+### 🔧 Modifications `src/index.tsx`
+
+**Imports ajoutés** (lignes 8-13) :
+```typescript
+import { historyRoutes } from "./routes/history"
+import { aicRoutes } from "./routes/aic"
+import { justificationRoutes } from "./routes/justification"
+```
+
+**Montages routes** (lignes 28-31) :
+```typescript
+app.route("/api/production/history", historyRoutes)  // 📅
+app.route("/api/improvements", aicRoutes)  // 💡
+app.route("/api/downtime-justifications", justificationRoutes)  // 🔧
+```
+
+**Anciennes routes commentées** (lignes 4854-5604) :
+- ~150 lignes de code déplacées vers modules
+- Pattern de commentaires pour traçabilité : `// 🔗 v4.0.173: MIGRÉ vers src/routes/xxx.ts`
+
+### 🛠️ Fixes Critiques
+
+1. **Suppression référence `downtime_column_state`** :
+   - Table supprimée en migration 0015
+   - Référence obsolète retirée de `history.ts` ligne 5043-5048
+
+2. **Commentaires TypeScript corrects** :
+   - Évite erreurs parsing pendant build
+   - Documentation claire de la migration
+
+### ✅ Tests Validation
+
+Tous les endpoints testés et fonctionnels :
+```bash
+✅ GET /api/production/history/days → 200 OK
+✅ GET /api/production/history/day/2025-11-15 → 200 OK  
+✅ POST /api/improvements → 200 OK
+✅ GET /api/improvements → 200 OK
+✅ GET /api/improvements/pending-count → 200 OK
+✅ GET /api/downtime-justifications/2025-11-15 → 200 OK
+```
+
+### 📦 Architecture Routes Modulaires
+
+```
+src/routes/
+├── production.ts ✅      (ensure, GET /:date, PUT /:id)
+├── audit.ts ✅           (3 routes audit logs)
+├── history.ts ✅ [NEW]   (2 routes données historiques)
+├── aic.ts ✅ [NEW]       (3 routes amélioration continue)
+└── justification.ts ✅   (3 routes justifications)
+```
+
+**Pattern uniforme** :
+```typescript
+export const xxxRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
+xxxRoutes.get('/path', async (c) => { /* handler */ })
+```
+
+### 📊 Impact
+
+- **Organisation** : -150 lignes dans `index.tsx`
+- **Maintenabilité** : Routes groupées par domaine fonctionnel
+- **Cohérence** : Pattern modulaire appliqué partout
+- **Build** : ✅ Réussi (304KB)
+- **Server** : ✅ PM2 restart successful
 
 ---
 
