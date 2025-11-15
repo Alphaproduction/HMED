@@ -8,6 +8,10 @@ import { diagnosticRoutes } from './diagnostic'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
 import { productionRoutes } from "./routes/production"
 import { auditRoutes } from "./routes/audit"
+// 🎯 v4.0.173: MODULARISATION - Import routes history, AIC, justifications
+import { historyRoutes } from "./routes/history"
+import { aicRoutes } from "./routes/aic"
+import { justificationRoutes } from "./routes/justification"
 
 type Bindings = {
   DB: D1Database
@@ -25,6 +29,10 @@ const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 // 🔧 CRITICAL FIX: Monter sur /api/production (pas -NEW) pour compatibilité frontend
 app.route("/api/production", productionRoutes)
 app.route("/api/audit", auditRoutes)  // 📜 v4.0.84: Routes audit BPF/GMP
+// 🔗 v4.0.173: Monter les routes modulaires supplémentaires
+app.route("/api/production/history", historyRoutes)  // 📅 Routes historique
+app.route("/api/improvements", aicRoutes)  // 💡 Routes amélioration continue
+app.route("/api/downtime-justifications", justificationRoutes)  // 🔧 Routes justifications
 
 // 🚨 v2.3.11: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
 // Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
@@ -4844,6 +4852,8 @@ app.get('/test-gauges', (c) => {
 })
 
 // 📅 API: Récupérer l'historique COMPLET des jours avec TOUTES les données
+// 🔗 v4.0.173: MIGRÉ vers src/routes/history.ts
+/*
 app.get('/api/production/history/days', async (c) => {
   try {
     // 🔥 v4.0.36: UTILISER SESSION D1 pour cohérence read-after-write
@@ -5012,7 +5022,10 @@ app.get('/api/production/history/days', async (c) => {
     }, 500)
   }
 })
+*/
 
+// 🔗 v4.0.173: MIGRÉ vers src/routes/history.ts
+/*
 // 📊 API: Récupérer les détails COMPLETS d'un jour spécifique
 app.get('/api/production/history/day/:date', async (c) => {
   try {
@@ -5108,6 +5121,7 @@ app.get('/api/production/history/day/:date', async (c) => {
     }, 500)
   }
 })
+*/
 
 // 🔧 v4.0.64: API DIAGNOSTICS - Vérifier formats d'heures
 app.get('/api/production/diagnostics/hour-formats', async (c) => {
@@ -5468,11 +5482,14 @@ app.get('/api/data/preservation/stats', async (c) => {
 // 💡 AMÉLIORATION CONTINUE (AIC) - API Routes
 // ============================================
 
+// 🔗 v4.0.173: MIGRÉ vers src/routes/aic.ts
+/*
 /**
  * POST /api/improvements
  * Créer une nouvelle amélioration
  * AUTO-CRÉATION DE TABLE: Crée automatiquement la table si elle n'existe pas
  */
+/*
 app.post('/api/improvements', async (c) => {
   try {
     const { env } = c
@@ -5537,11 +5554,14 @@ app.post('/api/improvements', async (c) => {
     }, 500)
   }
 })
+*/
 
+/*
 /**
  * GET /api/improvements
  * Récupérer toutes les améliorations
  */
+/*
 app.get('/api/improvements', async (c) => {
   try {
     const { env } = c
@@ -5565,11 +5585,14 @@ app.get('/api/improvements', async (c) => {
     }, 500)
   }
 })
+*/
 
+/*
 /**
  * GET /api/improvements/pending-count
  * Compter les améliorations en attente
  */
+/*
 app.get('/api/improvements/pending-count', async (c) => {
   try {
     const { env } = c
@@ -5593,6 +5616,7 @@ app.get('/api/improvements/pending-count', async (c) => {
     }, 500)
   }
 })
+*/
 
 /**
  * 🔥 v1.1.0: GET /api/improvements/stats
