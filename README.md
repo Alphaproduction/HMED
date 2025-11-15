@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.176-blue)
+![Version](https://img.shields.io/badge/version-4.0.177-blue)
+![Error500Fixed](https://img.shields.io/badge/v4.0.177-✅_Error_500_Fixed-critical)
+![EndpointCleanup](https://img.shields.io/badge/v4.0.177-✅_Legacy_Code_Removed-success)
 ![FullStackReady](https://img.shields.io/badge/v4.0.176-✅_Full_Stack_Ready-success)
 ![ArchitectureRobust](https://img.shields.io/badge/v4.0.175-✅_Architecture_Robuste-critical)
 ![AtomicTransactions](https://img.shields.io/badge/v4.0.175-✅_Transactions_Atomiques-critical)
@@ -89,38 +91,54 @@
 
 ---
 
-## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.176 (2025-11-15)
+## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.177 (2025-11-15)
 
-**Application déployée sur Cloudflare Pages - Code v4.0.176 en production**
+**Application déployée sur Cloudflare Pages - Code v4.0.177 en production**
+
+### ✅ Correctif Erreur 500 (v4.0.177)
+
+**Problème Résolu** : Endpoint obsolète `/api/production/:id/justify` causait erreur 500
+
+**Changements** :
+- ❌ Supprimé endpoint PATCH `/api/production/:id/justify` (tentait UPDATE sur colonne supprimée)
+- ❌ Supprimé fonction frontend `saveDowntimeJustifiedToDB()` 
+- ❌ Supprimé fonction `protectedJustification()`
+- ❌ Nettoyé tous les appels dans `multi-downtime-justification.js`
+- 🔧 Mis à jour commentaires obsolètes
+
+**Résultat** : 404 Not Found (correct) au lieu de 500 Internal Server Error
+
+**Système Actuel** : Justifications gérées par `/api/downtime-justifications` (atomique avec DB.batch)
 
 ### 🌐 URLs Production
 
-- **Application** : https://6317a603.ch09.pages.dev
-- **API Health** : https://6317a603.ch09.pages.dev/api/health
-- **API Production** : https://6317a603.ch09.pages.dev/api/production/2025-11-15
+- **Application** : https://d66612b8.ch09.pages.dev
+- **API Health** : https://d66612b8.ch09.pages.dev/api/health
+- **API Production** : https://d66612b8.ch09.pages.dev/api/production/2025-01-15
 
-### ✅ Déploiement Réussi
+### ✅ Déploiement Réussi (v4.0.177)
 
 ```bash
 # Build
 $ npm run build
-✓ built in 2.09s (304KB)
+✓ built in 1.78s (299.51KB)
 
 # Deploy
 $ npx wrangler pages deploy dist --project-name ch09
 ✨ Uploaded 3 files (101 already uploaded)
 ✨ Deployment complete!
-🌎 https://6317a603.ch09.pages.dev
+🌎 https://d66612b8.ch09.pages.dev
 
 # Tests
-$ curl https://6317a603.ch09.pages.dev/api/health
+$ curl https://d66612b8.ch09.pages.dev/api/health
 {"status":"ok","database":"online"} ✓
 
-$ curl https://6317a603.ch09.pages.dev/api/production/2025-11-15
-{"success":true,"data":[...]} ✓
+$ curl https://d66612b8.ch09.pages.dev/api/production/2025-01-15
+{"success":true,"data":[]} ✓
 
-$ curl ... | jq '.data[0].is_justified'
-1 ✓  ← Nouveau champ présent !
+# Vérification endpoint obsolète supprimé
+$ curl -X PATCH https://d66612b8.ch09.pages.dev/api/production/43/justify
+404 Not Found ✓  ← Plus de 500 error !
 ```
 
 ### ⚠️ Migration Base de Données
@@ -199,6 +217,84 @@ curl -X POST https://6317a603.ch09.pages.dev/api/downtime-justifications \
 3. **Vérifier badges justifications** (création/suppression)
 4. **Tester transactions atomiques** (reset, justifications)
 5. **Monitorer logs** pour erreurs éventuelles
+
+---
+
+## ✅ v4.0.177 - FIX ERREUR 500 : Suppression Endpoint Obsolète (2025-11-15)
+
+**Correction erreur 500 sur endpoint `/api/production/:id/justify` - Nettoyage code legacy**
+
+### 🚨 Problème Identifié
+
+**Erreur Console** :
+```javascript
+PATCH /api/production/43/justify 500 (Internal Server Error)
+Called from: app.js:7659 → saveDowntimeJustifiedToDB()
+```
+
+**Cause Racine** :
+1. Frontend `app.js:7659` appelait endpoint obsolète `/api/production/:id/justify`
+2. Backend `src/index.tsx:3485` contenait endpoint legacy (163 lignes)
+3. Endpoint tentait `UPDATE production_data.downtime_justified = ?`
+4. Colonne `downtime_justified` supprimée en migration 0016 → **SQL Error → 500**
+
+**Pourquoi Non Détecté** :
+- Tests E2E utilisaient nouveau endpoint `/api/downtime-justifications`
+- Ancien endpoint jamais testé, caché dans code legacy
+- Frontend conservait dual code paths (nouveau + ancien système)
+
+### 🔧 Corrections Appliquées
+
+**Backend** (`src/index.tsx`) :
+```typescript
+// ❌ SUPPRIMÉ (lignes 3485-3647) : 163 lignes
+app.patch('/api/production/:id/justify', async (c) => {
+  // Tentait UPDATE downtime_justified (colonne n'existe plus)
+  // → SQL error → 500 Internal Server Error
+});
+
+// ✅ REMPLACÉ PAR :
+// Commentaire indiquant migration vers /api/downtime-justifications
+```
+
+**Frontend** (`public/static/app.js`) :
+```javascript
+// ❌ SUPPRIMÉ fonction saveDowntimeJustifiedToDB() (79 lignes)
+// ❌ SUPPRIMÉ fonction protectedJustification() (38 lignes)  
+// ❌ SUPPRIMÉ appels dans multi-downtime-justification.js
+// 🔧 Mis à jour commentaires queueManager.js
+```
+
+### ✅ Résultat
+
+**Avant** :
+```bash
+$ curl -X PATCH .../api/production/43/justify
+500 Internal Server Error  ← SQL error colonne inexistante
+```
+
+**Après** :
+```bash
+$ curl -X PATCH .../api/production/43/justify  
+404 Not Found  ← Endpoint n'existe plus (comportement correct)
+```
+
+**Console Navigateur** : ✅ Plus d'erreur 500 !
+
+### 📊 Impact
+
+- **Code supprimé** : ~280 lignes (163 backend + 117 frontend)
+- **Fichiers modifiés** : 4 (index.tsx, app.js, multi-downtime-justification.js, queueManager.js)
+- **Endpoints actifs** : POST `/api/downtime-justifications` (atomique avec DB.batch)
+- **Architecture** : Consolidée sur système v4.0.175 (transactions ACID)
+
+### 🔄 Système Actuel
+
+**Justifications gérées par** :
+- Endpoint : `POST /api/downtime-justifications`
+- Transaction : Atomique avec `DB.batch([deleteStmt, ...insertBatch])`
+- Calcul : `is_justified` via `EXISTS()` subquery (source unique)
+- Frontend : Modal justifications détaillées (UI complète)
 
 ---
 
