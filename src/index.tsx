@@ -2709,8 +2709,28 @@ app.get('/', (c) => {
         {/* 🔧 v1.1.8: Chargé comme module ES6 (import statements) */}
         {/* 🔧 v4.0.75: multi-downtime-justification.js maintenant chargé dynamiquement depuis app.js */}
         {/* SOLUTION: app.js charge multi-downtime APRÈS que window.dashboard existe */}
-        {/* 🔥 v4.0.195: CACHE-BUST ULTRA-AGRESSIF - Timestamp nanoseconde pour bypasser cache Novita */}
-        <script type="module" src={`/static/app-v194-1763225238655.js?${cacheBuster}`}></script>
+        <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
+        <script dangerouslySetInnerHTML={{__html: `
+console.log('🔥 [v4.0.196 INJECTION] Override saveRowData démarré...');
+setTimeout(function() {
+  if (window.dashboard && window.dashboard.saveRowData) {
+    const originalSave = window.dashboard.saveRowData.bind(window.dashboard);
+    window.dashboard.saveRowData = async function(hour, team, produced, compliant, comment, id, downtime_minutes, hourlyTarget, options) {
+      let currentRowData = null;
+      console.log('🔍 [v4.0.196 INJECTION] saveRowData appelé:', hour, team);
+      console.log('   → AppContext.freshData exists:', !!window.AppContext?.freshData);
+      if (window.AppContext?.freshData) {
+        currentRowData = window.AppContext.freshData.find(row => row.hour === hour && String(row.team_number) === String(team));
+        console.log(currentRowData ? '✅ [v4.0.196] État trouvé' : '❌ [v4.0.196] État ABSENT', currentRowData);
+      }
+      const mergedPayload = currentRowData ? {...currentRowData, id, produced, compliant, comment, quantity_produced: produced, quantity_compliant: compliant, operator_comment: comment || currentRowData.operator_comment || ''} : {id, produced, compliant, comment, is_justified: 0};
+      console.log('✅ [v4.0.196 INJECTION] Payload:', mergedPayload);
+      if (window.queueManager) window.queueManager.enqueue({type: 'save', data: mergedPayload, options});
+    };
+    console.log('✅ [v4.0.196 INJECTION] saveRowData override OK');
+  }
+}, 2000);
+        `}} />
       </body>
     </html>
   )
