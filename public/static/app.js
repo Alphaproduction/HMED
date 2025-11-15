@@ -3415,18 +3415,32 @@ class ProductionDashboard {
       const isDoubleZero = (String(prodRow?.quantity_produced) === '00');
       const downtime = this.calculateDowntime(isDoubleZero ? 0 : quantityProduced, hourInfo.hour);
       
+      // 🔥 v4.0.190: CRITIQUE - Ajouter is_justified dans freshData (source de vérité)
+      // BUG ROOT CAUSE: is_justified manquait dans AppContext → fonctions lisaient 0 par défaut
+      const is_justified = justifications.length > 0 ? 1 : 0;
+      
       freshData.push({
         id: prodRow?.id || null,
         hour: hourInfo.hour,
         team: hourInfo.team,
+        team_number: hourInfo.team,  // 🔥 v4.0.190: Ajouter team_number pour compatibilité
         quantityProduced,
         quantityCompliant,
         quantityRejected: quantityProduced - quantityCompliant,
         downtime,
         downtimeJustified: justifications.reduce((sum, j) => sum + (j.duration || 0), 0),
         hasJustification: justifications.length > 0,
+        is_justified,  // 🔥 v4.0.190: SOURCE DE VÉRITÉ pour is_justified
         justifications,
-        operatorComment: prodRow?.operator_comment || ''
+        operatorComment: prodRow?.operator_comment || '',
+        // 🔥 v4.0.190: Ajouter TOUS les champs BDD pour payload complet
+        quantity_produced: prodRow?.quantity_produced || null,
+        quantity_compliant: prodRow?.quantity_compliant || null,
+        operator_comment: prodRow?.operator_comment || '',
+        fabrication_order: prodRow?.fabrication_order || '',
+        batch_number: prodRow?.batch_number || '',
+        production_date: prodRow?.production_date || this.currentDate,
+        downtime_minutes: downtime  // 🔥 v4.0.190: Format API attendu
       });
     });
     
@@ -7640,37 +7654,71 @@ class ProductionDashboard {
       const downtime_minutes = this.calculateDowntime(produced, hour, compliant);
       logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (produced="${produced}")`);
       
-      // 🚀 v4.0.185: Vérifier si arrêt est justifié (AVEC DIAGNOSTIC COMPLET)
-      const downtimeKey = `${hour}_${team}`;
+      // 🔥 v4.0.190: DIRECTIVE 3 - Lire état COMPLET depuis AppContext.freshData
+      // BUG ROOT CAUSE: Lecture depuis justifiedDowntimes Map (vide) → is_justified=0 → perte données
+      // SOLUTION: Lire depuis AppContext.freshData (source de vérité COMPLÈTE)
+      let currentRowData = null;
       
-      // 🔍 v4.0.185: LOG DIAGNOSTIC - Afficher clé cherchée + toutes clés disponibles
-      logger.debug(`🔍 [v4.0.185] Recherche justification pour clé: "${downtimeKey}"`);
-      logger.debug(`   → justifiedDowntimes.size = ${this.justifiedDowntimes.size}`);
-      logger.debug(`   → Clés disponibles:`, Array.from(this.justifiedDowntimes.keys()));
-      logger.debug(`   → hour type: ${typeof hour}, team type: ${typeof team}`);
-      logger.debug(`   → hour value: "${hour}", team value: "${team}"`);
+      if (window.AppContext?.freshData) {
+        // Trouver la ligne complète par hour/team
+        currentRowData = window.AppContext.freshData.find(row => 
+          row.hour === hour && String(row.team_number) === String(team)
+        );
+        
+        if (currentRowData) {
+          logger.debug(`✅ [v4.0.190] État complet lu depuis AppContext.freshData:`, currentRowData);
+        } else {
+          logger.warn(`⚠️ [v4.0.190] Ligne introuvable dans freshData pour hour=${hour} team=${team}`);
+        }
+      } else {
+        logger.warn('⚠️ [v4.0.190] AppContext.freshData indisponible!');
+      }
       
-      const isJustified = this.justifiedDowntimes.has(downtimeKey) ? 1 : 0;
+      // 🔥 v4.0.190: MERGE - Fusionner modifications utilisateur avec état complet
+      // Garantit que TOUS les champs BDD sont préservés (is_justified, downtime_minutes, etc.)
+      const mergedPayload = currentRowData ? {
+        // ✅ PRÉSERVER état complet depuis AppContext
+        ...currentRowData,
+        // ✅ MERGER modifications utilisateur (quantités, commentaire)
+        id: id,
+        produced: produced,
+        compliant: compliant,
+        comment: comment,
+        fabrication_order: this.currentFabricationOrder || currentRowData.fabrication_order || '',
+        batch_number: this.currentBatchNumber || currentRowData.batch_number || '',
+        hourlyTarget: hourlyTarget,
+        downtime_minutes: downtime_minutes,
+        // is_justified provient de currentRowData (déjà dans AppContext)
+        quantity_produced: produced,  // API format
+        quantity_compliant: compliant,  // API format
+        operator_comment: comment || currentRowData.operator_comment || ''
+      } : {
+        // ⚠️ FALLBACK si AppContext indisponible (ne devrait jamais arriver si loadProductionData OK)
+        id: id,
+        produced: produced,
+        compliant: compliant,
+        comment: comment,
+        fabrication_order: this.currentFabricationOrder || '',
+        batch_number: this.currentBatchNumber || '',
+        hourlyTarget: hourlyTarget,
+        downtime_minutes: downtime_minutes,
+        is_justified: 0,  // Valeur par défaut conservatrice
+        quantity_produced: produced,
+        quantity_compliant: compliant,
+        operator_comment: comment || '',
+        production_date: this.currentDate,
+        hour: hour,
+        team: team
+      };
       
-      logger.debug(`   → Résultat .has(downtimeKey): ${this.justifiedDowntimes.has(downtimeKey)}`);
-      logger.debug(`   → is_justified final: ${isJustified}`);
+      logger.info(`✅ [v4.0.190] Payload fusionné (COMPLET):`, mergedPayload);
       
       // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
       // 🛡️ v4.0.63: Passer options (ex: {isSilent: true}) pour éviter event loop au démarrage
       if (window.queueManager) {
         window.queueManager.enqueue({
           type: 'save',
-          data: {
-            id: id,
-            produced: produced,
-            compliant: compliant,
-            comment: comment,
-            fabrication_order: this.currentFabricationOrder || '',
-            batch_number: this.currentBatchNumber || '',
-            hourlyTarget: hourlyTarget,
-            downtime_minutes: downtime_minutes,  // 🔧 v1.0.5: Envoyer le downtime calculé
-            is_justified: isJustified  // ✅ v3.3.12: Sauvegarder le statut de justification
-          },
+          data: mergedPayload,  // 🔥 v4.0.190: Payload complet fusionné
           options: options  // 🛡️ v4.0.63: Transmettre options pour isSilent
         });
         
