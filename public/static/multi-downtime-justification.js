@@ -1065,39 +1065,61 @@
         logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
       }
       
-      // 🔧 v4.0.180: CRITIQUE - Mettre à jour is_justified dans production_data
-      // PROBLÈME: Justifications sauvegardées MAIS is_justified reste 0 en BDD
-      // SOLUTION: Lire données existantes + Merge is_justified=1
-      logger.info('🔧 [v4.0.180] Mise à jour is_justified dans production_data...');
+      // 🔧 v4.0.184: CRITIQUE - Lire depuis AppContext (source de vérité)
+      // PROBLÈME v4.0.180: Lecture DOM peut être stale/incomplète
+      // ROOT CAUSE: DOM ne reflète pas toujours l'état complet de AppContext
+      // SOLUTION: Lire depuis window.AppContext.productionData (single source of truth)
+      logger.info('🔧 [v4.0.184] Mise à jour is_justified dans production_data...');
       try {
-        // Trouver la ligne correspondante dans le tableau
-        const row = window.dashboard?.findRowByHourTeam?.(hour, team);
+        // 📖 STRATÉGIE 1: Lire depuis AppContext (source de vérité)
+        let currentData = null;
         
-        if (row && row.dataset.id) {
-          const rowId = row.dataset.id;
+        if (window.AppContext?.productionData) {
+          // Trouver la ligne dans AppContext par hour/team
+          const matchingRow = window.AppContext.productionData.find(row => 
+            row.hour === hour && String(row.team) === String(team)
+          );
           
-          // 📖 LIRE les données actuelles depuis le DOM
-          const currentData = {
-            id: rowId,
-            quantity_produced: row.querySelector('[data-field="quantity_produced"]')?.value || null,
-            quantity_compliant: row.querySelector('[data-field="quantity_compliant"]')?.value || null,
-            downtime_minutes: parseFloat(row.querySelector('.modern-downtime')?.textContent) || 0,
-            operator_comment: row.querySelector('[data-field="operator_comment"]')?.value || '',
-            fabrication_order: window.dashboard?.currentFabricationOrder || '',
-            batch_number: window.dashboard?.currentBatchNumber || '',
-            hourlyTarget: window.dashboard?.getCurrentHourlyTarget?.() || 2400,
-            production_date: window.dashboard?.currentDate || new Date().toISOString().split('T')[0]
-          };
+          if (matchingRow) {
+            currentData = { ...matchingRow };  // Clone pour ne pas muter AppContext
+            logger.debug('✅ [v4.0.184] Données lues depuis AppContext:', currentData);
+          } else {
+            logger.warn('⚠️ [v4.0.184] Ligne introuvable dans AppContext pour hour=' + hour + ' team=' + team);
+          }
+        }
+        
+        // 📖 FALLBACK STRATÉGIE 2: Si AppContext indisponible, lire DOM (conservé pour compatibilité)
+        if (!currentData) {
+          logger.warn('⚠️ [v4.0.184] AppContext indisponible, fallback lecture DOM...');
+          const row = window.dashboard?.findRowByHourTeam?.(hour, team);
           
-          logger.debug('📖 [v4.0.180] Données actuelles lues:', currentData);
-          
-          // ✅ MERGE avec is_justified=1
+          if (row && row.dataset.id) {
+            currentData = {
+              id: row.dataset.id,
+              quantity_produced: row.querySelector('[data-field="quantity_produced"]')?.value || null,
+              quantity_compliant: row.querySelector('[data-field="quantity_compliant"]')?.value || null,
+              downtime_minutes: parseFloat(row.querySelector('.modern-downtime')?.textContent) || 0,
+              operator_comment: row.querySelector('[data-field="operator_comment"]')?.value || '',
+              fabrication_order: window.dashboard?.currentFabricationOrder || '',
+              batch_number: window.dashboard?.currentBatchNumber || '',
+              hourlyTarget: window.dashboard?.getCurrentHourlyTarget?.() || 2400,
+              production_date: window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
+              hour: hour,
+              team: team
+            };
+            logger.debug('⚠️ [v4.0.184] Données lues depuis DOM (fallback):', currentData);
+          }
+        }
+        
+        // ✅ Si données trouvées (AppContext OU DOM), MERGE et envoyer
+        if (currentData) {
+          // ✅ MERGE avec is_justified=1 (PRÉSERVER toutes données existantes)
           const mergedPayload = {
             ...currentData,
             is_justified: 1  // ← Nouvelle valeur
           };
           
-          logger.info('✅ [v4.0.180] Payload fusionné (PRESERV données):', mergedPayload);
+          logger.info('✅ [v4.0.184] Payload fusionné (COMPLET + is_justified=1):', mergedPayload);
           
           // 📤 ENVOYER via queueManager (garantit sauvegarde)
           if (window.queueManager) {
@@ -1106,15 +1128,15 @@
               data: mergedPayload,
               options: { isSilent: true }  // Pas de recalculs redondants
             });
-            logger.info('✅ [v4.0.180] is_justified=1 ajouté à la queue de sauvegarde');
+            logger.info('✅ [v4.0.184] is_justified=1 ajouté à la queue de sauvegarde');
           } else {
-            logger.error('❌ [v4.0.180] queueManager non disponible - sauvegarde is_justified échouée!');
+            logger.error('❌ [v4.0.184] queueManager non disponible - sauvegarde is_justified échouée!');
           }
         } else {
-          logger.warn('⚠️ [v4.0.180] Ligne introuvable pour hour=' + hour + ' team=' + team);
+          logger.error('❌ [v4.0.184] Impossible de trouver données (AppContext ET DOM indisponibles)');
         }
       } catch (updateError) {
-        logger.error('❌ [v4.0.180] Erreur mise à jour is_justified:', updateError);
+        logger.error('❌ [v4.0.184] Erreur mise à jour is_justified:', updateError);
       }
       
       // ❌ v4.0.177: CODE SUPPRIMÉ - saveDowntimeJustifiedToDB obsolète

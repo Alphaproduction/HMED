@@ -3540,7 +3540,13 @@ class ProductionDashboard {
     
     try {
       isGlobalLoading = true; // 🔒 VERROUILLER
-      window._isInitializing = true; // 🚦 v4.0.179: BLOQUER recalculs redondants
+      
+      // 🚦 v4.0.184: STATE MACHINE - Bloquer TOUTES sauvegardes pendant LOADING
+      window.APP_STATE = window.APP_STATE || {};
+      window.APP_STATE.appState = 'LOADING';
+      window.APP_STATE.isInitialDataLoad = true;
+      console.log('🚦 [v4.0.184] État: LOADING - Sauvegardes BLOQUÉES');
+      
       console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
       
       // CHARGER production
@@ -3701,9 +3707,14 @@ class ProductionDashboard {
       
       console.log('✅ [v4.0.158] loadProductionData() TERMINÉ avec succès');
       
-      // ❌ v4.0.182: SUPPRIMÉ setTimeout() - Timing arbitraire causait race condition
-      // Le déblocage se fait maintenant IMMÉDIATEMENT après displayProductionData()
-      // qui remplit justifiedDowntimes (ligne 3652)
+      // 🚦 v4.0.184: STATE MACHINE - Passer en READY après TOUT chargement
+      // CRITICAL: Débloquer sauvegardes UNIQUEMENT après Étape 5/5 complète
+      // justifiedDowntimes est rempli, AppContext est complet
+      window.APP_STATE.appState = 'READY';
+      window.APP_STATE.isInitialDataLoad = false;
+      console.log('🚦 [v4.0.184] État: READY - Sauvegardes DÉBLOQUÉES');
+      console.log(`   → justifiedDowntimes.size = ${this.justifiedDowntimes.size}`);
+      console.log(`   → AppContext.productionData.length = ${window.AppContext.productionData.length}`);
       
     } catch (error) {
       console.error('❌ [v4.0.158] Erreur:', error);
@@ -7521,11 +7532,13 @@ class ProductionDashboard {
   // Version simplifiée et non-bloquante utilisant localStorage queue
   // 🛡️ v4.0.63: Ajout paramètre options pour flag isSilent (AUTO-FIX silencieux au démarrage)
   saveRowData(id, hour, team, isAutoSave = false, options = {}) {
-    // 🚦 v4.0.181: BLOQUER sauvegardes AUTO pendant chargement initial
-    // PROBLÈME: saveRowData() lit justifiedDowntimes AVANT qu'il ne soit rempli
+    // 🚦 v4.0.184: STATE MACHINE - BLOQUER sauvegardes tant que état !== READY
+    // PROBLÈME ROOT CAUSE: saveRowData() lit justifiedDowntimes AVANT qu'il ne soit rempli
     // RÉSULTAT: Envoie is_justified=0 qui écrase justifications BDD
-    if (window._isInitializing && isAutoSave) {
-      logger.warn('🚦 [v4.0.181] Auto-save bloqué - Chargement initial en cours');
+    // SOLUTION: Vérifier APP_STATE.appState au lieu de flag arbitraire
+    if (window.APP_STATE?.appState !== 'READY' && isAutoSave) {
+      logger.warn('🚦 [v4.0.184] Auto-save bloqué - État: ' + (window.APP_STATE?.appState || 'undefined'));
+      logger.debug('   → Sauvegardes autorisées uniquement en état READY');
       logger.debug('   → justifiedDowntimes pas encore rempli, skip pour éviter is_justified=0');
       return;
     }

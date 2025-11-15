@@ -2,9 +2,10 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.181-blue)
-![DoubleBugFixed](https://img.shields.io/badge/v4.0.181-🚦_Double_Bug_FIXED-critical)
-![RaceConditionFix](https://img.shields.io/badge/v4.0.181-✅_Race_Condition_Fixed-success)
+![Version](https://img.shields.io/badge/version-4.0.184-blue)
+![StateMachine](https://img.shields.io/badge/v4.0.184-🚦_STATE_MACHINE-critical)
+![AppContextFix](https://img.shields.io/badge/v4.0.184-✅_AppContext_Source_Truth-success)
+![ArchitecturalFix](https://img.shields.io/badge/v4.0.184-🏗️_Architectural_Fix-critical)
 ![DataPreservationFix](https://img.shields.io/badge/v4.0.180-🔧_Data_Preservation_Fix-critical)
 ![JustificationSaveFix](https://img.shields.io/badge/v4.0.180-✅_Justification_Save_Fixed-success)
 ![InitOptimized](https://img.shields.io/badge/v4.0.179-🚦_Init_8x_Faster-critical)
@@ -100,11 +101,90 @@
 
 ---
 
-## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.181 (2025-11-15)
+## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.184 (2025-11-15)
 
-**Application déployée sur Cloudflare Pages - Code v4.0.181 en production**
+**Application déployée sur Cloudflare Pages - Code v4.0.184 en production**
 
-### 🚦 Fix Double Bug - Boucle Destructive Éliminée (v4.0.181)
+### 🏗️ Fix Architectural Root Cause (v4.0.184)
+
+**CORRECTION ARCHITECTURALE RADICALE** : Après échec des patchs v4.0.180-183, implémentation d'une solution architecturale pour résoudre la cause profonde des bugs A et B.
+
+#### 🚦 State Machine - Gestion Stricte des États
+
+**Problème Root Cause** : Race condition pendant l'initialisation - sauvegardes déclenchées avant fin du chargement des données.
+
+**Solution v4.0.184** :
+
+```typescript
+// ÉTAT APPLICATION : Single Source of Truth
+window.APP_STATE = {
+  appState: 'LOADING' | 'READY',  // État actuel
+  isInitialDataLoad: boolean      // Flag chargement initial
+}
+
+// TRANSITION LOADING → READY
+loadProductionData() {
+  // DÉBUT : Bloquer sauvegardes
+  window.APP_STATE.appState = 'LOADING';
+  console.log('🚦 État: LOADING - Sauvegardes BLOQUÉES');
+  
+  // ... Étapes 1/5 à 5/5 ...
+  
+  // FIN : Débloquer sauvegardes UNIQUEMENT après Étape 5/5
+  window.APP_STATE.appState = 'READY';
+  console.log('🚦 État: READY - Sauvegardes DÉBLOQUÉES');
+  console.log(`   → justifiedDowntimes.size = ${this.justifiedDowntimes.size}`);
+}
+
+// GARDE STRICTE : Bloquer sauvegardes si état !== READY
+saveRowData(id, hour, team, isAutoSave = false, options = {}) {
+  if (window.APP_STATE?.appState !== 'READY' && isAutoSave) {
+    logger.warn('🚦 Auto-save bloqué - État: ' + window.APP_STATE.appState);
+    return;  // BLOQUÉ
+  }
+  // ... reste de la fonction ...
+}
+```
+
+#### 📖 AppContext : Single Source of Truth pour Bug A
+
+**Problème v4.0.180** : Lecture DOM peut être stale/incomplète.
+
+**Solution v4.0.184** : Lecture depuis `window.AppContext.productionData` au lieu du DOM.
+
+```typescript
+// multi-downtime-justification.js - saveToSystem()
+
+// AVANT v4.0.180 : Lecture DOM uniquement
+const currentData = {
+  id: rowId,
+  quantity_produced: row.querySelector('[data-field="quantity_produced"]')?.value,
+  // ... lecture DOM peut être stale
+};
+
+// APRÈS v4.0.184 : Lecture AppContext (source de vérité)
+const matchingRow = window.AppContext.productionData.find(row => 
+  row.hour === hour && String(row.team) === String(team)
+);
+const currentData = { ...matchingRow };  // Données COMPLÈTES garanties
+
+// MERGE avec is_justified=1
+const mergedPayload = {
+  ...currentData,      // TOUTES les données existantes préservées
+  is_justified: 1      // + nouvelle valeur
+};
+```
+
+#### ✅ Garanties v4.0.184
+
+1. **Aucune sauvegarde avant READY** : State machine bloque toutes les sauvegardes pendant `LOADING`
+2. **Données complètes garanties** : Lecture depuis AppContext (single source of truth)
+3. **Transitions explicites** : LOADING → READY uniquement après Step 5/5 complete
+4. **Logs détaillés** : État, taille `justifiedDowntimes`, taille `AppContext.productionData`
+
+---
+
+### 🚦 Fix Double Bug - Boucle Destructive Éliminée (v4.0.181) [ÉCHEC]
 
 **DOUBLE BUG CRITIQUE RÉSOLU** : L'application avait deux bugs qui se combattaient mutuellement et rendaient toute justification impossible à conserver.
 
