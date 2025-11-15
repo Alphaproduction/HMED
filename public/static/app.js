@@ -5429,8 +5429,13 @@ class ProductionDashboard {
         logger.debug(`🗺️ [v2.4.1] Justifications groupées par clé:`, Array.from(justificationsByKey.keys()));
         
         // Reconstituer les justifications dans le format attendu
+        // 🔍 v4.0.186: DIAGNOSTIC - Tracer chaque justification
+        logger.info(`🔍 [v4.0.186] DÉBUT traitement ${justificationsByKey.size} groupes de justifications`);
+        
         justificationsByKey.forEach((justs, key) => {
           const [hour, team] = key.split('_');
+          
+          logger.debug(`🔍 [v4.0.186] Traitement clé: ${key}, ${justs.length} justifications`);
           
           // ☕ v2.9.9: NOUVELLE STRUCTURE - Conserver TOUTES les justifications (multi-downtime)
           if (justs.length > 0) {
@@ -5439,6 +5444,9 @@ class ProductionDashboard {
             // 🔥 v2.6.35: VALIDATION CRITIQUE - Vérifier que la justification correspond à un arrêt RÉEL
             // Trouver la ligne correspondante dans le tableau
             const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
+            
+            logger.debug(`🔍 [v4.0.186] ${key}: row trouvée = ${!!row}`);
+            
             if (row) {
               const producedInput = row.querySelector('[data-field="quantity_produced"]');
               const producedValue = producedInput ? producedInput.value : '';
@@ -5461,6 +5469,7 @@ class ProductionDashboard {
                 // Si pas d'arrêt réel (downtime <= 5 min ou production non saisie avec downtime faible)
                 if (currentDowntime <= 5) {
                   logger.warn(`⚠️ [v2.6.35] JUSTIFICATION OBSOLÈTE ${key}: downtime actuel ${currentDowntime.toFixed(1)}min < 5min → IGNORÉE`);
+                  logger.warn(`🔍 [v4.0.186] SKIP raison: currentDowntime (${currentDowntime.toFixed(2)}) <= 5`);
                   // NE PAS ajouter cette justification dans la Map
                   return; // Skip cette justification
                 }
@@ -5470,12 +5479,17 @@ class ProductionDashboard {
                 const downtimeDiff = Math.abs(currentDowntime - first.duration);
                 if (downtimeDiff > tolerance) {
                   logger.warn(`⚠️ [v2.6.35] JUSTIFICATION INCOHÉRENTE ${key}: diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min → IGNORÉE`);
+                  logger.warn(`🔍 [v4.0.186] SKIP raison: downtimeDiff (${downtimeDiff.toFixed(2)}) > tolerance (${tolerance})`);
+                  logger.warn(`   → currentDowntime: ${currentDowntime.toFixed(2)}min`);
+                  logger.warn(`   → first.duration: ${first.duration}min`);
                   // NE PAS ajouter cette justification dans la Map
                   return; // Skip cette justification
                 }
               } else {
                 logger.info(`✅ [v1.0.3] JUSTIFICATION PRÉSERVÉE pour "00" (aucune production): ${key}`);
               }
+              
+              logger.debug(`✅ [v4.0.186] ${key}: Validation PASSÉE, ajout à la Map`);
             }
             
             // ☕ v2.9.9: NOUVELLE STRUCTURE avec tableau justifications
@@ -5502,9 +5516,12 @@ class ProductionDashboard {
             
             logger.info(`✅ [v2.9.9] Justification VALIDÉE et restaurée pour ${key}:`, justificationData);
             logger.debug(`   - justifications:`, justificationData.justifications);
+          } else {
+            logger.warn(`⚠️ [v4.0.186] ${key}: justs.length = 0, skip`);
           }
         });
         
+        logger.info(`🔍 [v4.0.186] FIN traitement justifications`);
         logger.info(`✅ [v2.4.1] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
         logger.debug(`🗺️ [v2.4.1] Clés dans justifiedDowntimes:`, Array.from(this.justifiedDowntimes.keys()));
         
