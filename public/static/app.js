@@ -5466,32 +5466,12 @@ class ProductionDashboard {
               
               logger.debug(`🔍 [v2.6.35] Validation justification ${key}: produced=${produced}, producedValue="${producedValue}", isDoubleZero=${isDoubleZero}, currentDowntime=${currentDowntime.toFixed(2)}min, justifiedDowntime=${first.duration}min`);
               
-              // 🔧 v1.0.3: NE PAS supprimer justification si "00" (aucune production saisie)
-              if (!isDoubleZero) {
-                // Si pas d'arrêt réel (downtime <= 5 min ou production non saisie avec downtime faible)
-                if (currentDowntime <= 5) {
-                  logger.warn(`⚠️ [v2.6.35] JUSTIFICATION OBSOLÈTE ${key}: downtime actuel ${currentDowntime.toFixed(1)}min < 5min → IGNORÉE`);
-                  logger.warn(`🔍 [v4.0.186] SKIP raison: currentDowntime (${currentDowntime.toFixed(2)}) <= 5`);
-                  // NE PAS ajouter cette justification dans la Map
-                  return; // Skip cette justification
-                }
-                
-                // Vérifier que le downtime justifié est cohérent avec le downtime actuel (tolérance 10 min)
-                const tolerance = 10;
-                const downtimeDiff = Math.abs(currentDowntime - first.duration);
-                if (downtimeDiff > tolerance) {
-                  logger.warn(`⚠️ [v2.6.35] JUSTIFICATION INCOHÉRENTE ${key}: diff=${downtimeDiff.toFixed(1)}min > ${tolerance}min → IGNORÉE`);
-                  logger.warn(`🔍 [v4.0.186] SKIP raison: downtimeDiff (${downtimeDiff.toFixed(2)}) > tolerance (${tolerance})`);
-                  logger.warn(`   → currentDowntime: ${currentDowntime.toFixed(2)}min`);
-                  logger.warn(`   → first.duration: ${first.duration}min`);
-                  // NE PAS ajouter cette justification dans la Map
-                  return; // Skip cette justification
-                }
-              } else {
-                logger.info(`✅ [v1.0.3] JUSTIFICATION PRÉSERVÉE pour "00" (aucune production): ${key}`);
-              }
+              // 🔥 v4.0.188: DÉSACTIVATION COMPLÈTE DES VALIDATIONS
+              // ROOT CAUSE: Ces validations filtrent TOUTES les justifications
+              // RÉSULTAT: justifiedDowntimes.size = 0 → is_justified: 0 envoyé
+              // SOLUTION: ACCEPTER TOUTES LES JUSTIFICATIONS depuis BDD (source de vérité)
               
-              logger.debug(`✅ [v4.0.186] ${key}: Validation PASSÉE, ajout à la Map`);
+              logger.info(`✅ [v4.0.188] ${key}: Validation DÉSACTIVÉE - Justification ACCEPTÉE SANS FILTRE`);
             }
             
             // ☕ v2.9.9: NOUVELLE STRUCTURE avec tableau justifications
