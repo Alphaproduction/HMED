@@ -34,23 +34,24 @@ justificationRoutes.post('/', async (c) => {
 
     const { date, hour, team, justifications } = data;
 
-    // Supprimer les anciennes justifications avant d'insérer les nouvelles
-    console.log(`🗑️ [Justifications] Suppression anciennes pour ${hour}_${team}...`);
-    await session.prepare(
-      `DELETE FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
-    ).bind(date, hour, team).run();
-    console.log(`✅ [Justifications] Anciennes supprimées`);
+    // 🎯 v4.0.175: TRANSACTION ATOMIQUE avec DB.batch()
+    // Opérations: DELETE anciennes + INSERT nouvelles (plus de UPDATE downtime_justified)
+    console.log(`🔄 [v4.0.175] Transaction atomique pour ${hour}_${team}: DELETE + ${justifications.length} INSERT...`);
 
-    // Préparer la requête d'insertion avec colonnes type/impactTRS/impactTRG
-    const stmt = session.prepare(
+    // 1. Préparer le DELETE des anciennes justifications
+    const deleteStmt = session.prepare(
+      `DELETE FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
+    ).bind(date, hour, team);
+
+    // 2. Préparer les INSERT des nouvelles justifications
+    const insertStmt = session.prepare(
       `INSERT INTO downtime_justifications (production_date, hour, team_number, category, reason, duration_minutes, priority, status, type, impactTRS, impactTRG)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
-    // Créer un batch de requêtes
-    const batch = justifications.map(j => {
+    const insertBatch = justifications.map(j => {
       console.log(`💾 [Justifications] Préparation: ${j.cause || j.reason} (${j.duration}min, type=${j.type || 'legacy'})`);
-      return stmt.bind(
+      return insertStmt.bind(
         date,
         hour,
         team,
@@ -65,28 +66,29 @@ justificationRoutes.post('/', async (c) => {
       );
     });
 
-    // Exécuter toutes les insertions en une seule transaction
-    if (batch.length > 0) {
-      await session.batch(batch);
-      console.log(`✅ [Justifications] ${batch.length} justification(s) sauvegardée(s) pour ${hour}_${team}`);
+    // 🎯 EXÉCUTION ATOMIQUE: [DELETE, ...INSERTS]
+    // Si l'une échoue, toutes sont annulées (rollback automatique)
+    if (insertBatch.length > 0) {
+      const atomicBatch = [deleteStmt, ...insertBatch];
+      await session.batch(atomicBatch);
+      console.log(`✅ [v4.0.175] Transaction atomique réussie: 1 DELETE + ${insertBatch.length} INSERT(s)`);
       
-      // Vérifier que les données ont été sauvegardées
+      // Vérification post-transaction
       const { results: verification } = await session.prepare(
         `SELECT * FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
       ).bind(date, hour, team).all();
       console.log(`🔎 [Justifications] Vérification: ${verification ? verification.length : 0} trouvées`);
       
-      // Mettre à jour downtime_justified dans production_data
-      console.log(`🔧 [Justifications] Mise à jour downtime_justified=1 pour ${hour}_${team}...`);
-      const updateResult = await session.prepare(
-        `UPDATE production_data 
-         SET downtime_justified = 1, updated_at = CURRENT_TIMESTAMP 
-         WHERE production_date = ? AND hour = ? AND team_number = ?`
-      ).bind(date, hour, team).run();
-      console.log(`✅ [Justifications] downtime_justified mis à jour:`, updateResult.meta);
+      // 🔧 v4.0.175: PLUS DE UPDATE production_data.downtime_justified
+      // La colonne n'existe plus (migration 0016)
+      // L'état justified sera calculé via EXISTS dans les requêtes de lecture
+    } else {
+      // Si aucune justification à insérer, supprimer quand même les anciennes
+      await deleteStmt.run();
+      console.log(`✅ [v4.0.175] Anciennes justifications supprimées (aucune nouvelle)`);
     }
 
-    return c.json({ success: true, inserted: batch.length });
+    return c.json({ success: true, inserted: insertBatch.length });
 
   } catch (error) {
     const err = error as Error;
@@ -141,6 +143,7 @@ justificationRoutes.get('/:date', async (c) => {
 })
 
 // DELETE /api/downtime-justifications/:date/:hour/:team - Supprimer justification
+// 🔧 v4.0.175: Plus besoin de UPDATE production_data.downtime_justified (colonne supprimée)
 justificationRoutes.delete('/:date/:hour/:team', async (c) => {
   const session = c.get('session') || c.env.DB;
   if (!session) {
@@ -151,8 +154,9 @@ justificationRoutes.delete('/:date/:hour/:team', async (c) => {
   try {
     const { date, hour, team } = c.req.param();
     
-    console.log(`🗑️ [Justifications] Suppression: date=${date}, hour=${hour}, team=${team}`);
+    console.log(`🗑️ [v4.0.175] Suppression justifications: date=${date}, hour=${hour}, team=${team}`);
     
+    // 🎯 Simple DELETE - Pas besoin de batch (1 seule opération)
     const stmt = session.prepare(`
       DELETE FROM downtime_justifications 
       WHERE production_date = ? AND hour = ? AND team_number = ?
@@ -160,11 +164,13 @@ justificationRoutes.delete('/:date/:hour/:team', async (c) => {
     
     const result = await stmt.bind(date, hour, parseInt(team)).run();
     
-    console.log(`✅ [Justifications] Supprimée: ${result.meta.changes} ligne(s)`);
+    console.log(`✅ [v4.0.175] Supprimée: ${result.meta.changes} ligne(s)`);
+    // Note: production_data.downtime_justified n'existe plus (migration 0016)
+    // L'état justified sera recalculé automatiquement via EXISTS dans les lectures
     
     return c.json({ 
       success: true, 
-      message: 'Justification deleted successfully',
+      message: 'Justification deleted successfully (atomic operation)',
       deletedCount: result.meta.changes 
     });
     

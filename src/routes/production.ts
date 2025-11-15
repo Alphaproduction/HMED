@@ -21,7 +21,8 @@ const updateProductionSchema = z.object({
   batch_number: z.string().optional(),
   hourlyTarget: z.number().min(0).optional(),
   downtime_minutes: z.number().optional(),
-  downtime_justified: z.union([z.number(), z.null()]).optional(),
+  // 🔧 v4.0.175: downtime_justified supprimé (migration 0016)
+  // downtime_justified: z.union([z.number(), z.null()]).optional(),
   production_date: z.string().optional()
 })
 
@@ -148,7 +149,13 @@ productionRoutes.get('/:date', async (c) => {
         fabrication_order,
         batch_number,
         hourly_objective as hourlyTarget,
-        downtime_justified,
+        -- 🔧 v4.0.175: Calculer is_justified via EXISTS (migration 0016)
+        EXISTS (
+          SELECT 1 FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+        ) AS is_justified,
         created_at,
         updated_at
       FROM production_data 
@@ -243,8 +250,9 @@ productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (
       fabrication_order,
       batch_number,
       hourlyTarget,
-      downtime_minutes,
-      downtime_justified
+      downtime_minutes
+      // 🔧 v4.0.175: downtime_justified supprimé (migration 0016)
+      // downtime_justified
     } = validatedData
   
     // ✅ v4.0.122: SINGLE SOURCE OF TRUTH - Frontend calcule TOUJOURS downtime_minutes
@@ -325,10 +333,12 @@ productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (
       bindings.push(hourlyTarget)
     }
   
-    if (downtime_justified !== undefined) {
-      updates.push('downtime_justified = ?')
-      bindings.push(downtime_justified)
-    }
+    // 🔧 v4.0.175: downtime_justified supprimé (migration 0016)
+    // Plus besoin de mettre à jour manuellement, calculé via EXISTS
+    // if (downtime_justified !== undefined) {
+    //   updates.push('downtime_justified = ?')
+    //   bindings.push(downtime_justified)
+    // }
   
     updates.push('updated_at = CURRENT_TIMESTAMP')
     bindings.push(id)
@@ -422,11 +432,13 @@ productionRoutes.post('/reset/:date', async (c) => {
     }
 
     const date = c.req.param('date')
-    console.log(`🔄 [API POST /api/production/reset/${date}] Réinitialisation...`)
+    console.log(`🔄 [v4.0.175] Réinitialisation atomique pour ${date}...`)
     
-    // 1. UPDATE au lieu de DELETE pour conserver les lignes
-    // Mettre à NULL (non saisi) plutôt qu'à '0' (saisie explicite)
-    const result = await DB.prepare(`
+    // 🎯 v4.0.175: TRANSACTION ATOMIQUE avec DB.batch()
+    // Op 1: UPDATE production_data (reset toutes colonnes sauf downtime_justified qui n'existe plus)
+    // Op 2: DELETE downtime_justifications
+    
+    const updateStmt = DB.prepare(`
       UPDATE production_data 
       SET 
         quantity_produced = NULL,
@@ -436,23 +448,28 @@ productionRoutes.post('/reset/:date', async (c) => {
         fabrication_order = '',
         batch_number = '',
         rework_quantity = 0,
-        downtime_justified = 0,
         updated_at = CURRENT_TIMESTAMP
       WHERE production_date = ?
-    `).bind(date).run()
+    `).bind(date);
     
-    // 2. Supprimer les justifications associées
-    const justifResult = await DB.prepare(`
+    const deleteStmt = DB.prepare(`
       DELETE FROM downtime_justifications WHERE production_date = ?
-    `).bind(date).run()
+    `).bind(date);
     
-    console.log(`✅ [API POST /api/production/reset/${date}] ${result.meta?.changes || 0} lignes réinitialisées, ${justifResult.meta?.changes || 0} justifications supprimées`)
+    // 🎯 EXÉCUTION ATOMIQUE: [UPDATE, DELETE]
+    // Si l'une échoue, toutes sont annulées (rollback automatique)
+    const [updateResult, deleteResult] = await DB.batch([updateStmt, deleteStmt]);
+    
+    const rowsAffected = updateResult.meta?.changes || 0;
+    const justificationsCleared = deleteResult.meta?.changes || 0;
+    
+    console.log(`✅ [v4.0.175] Transaction atomique réussie: ${rowsAffected} lignes réinitialisées, ${justificationsCleared} justifications supprimées`)
     
     return c.json({ 
       success: true, 
-      rowsAffected: result.meta?.changes || 0,
-      justificationsCleared: justifResult.meta?.changes || 0,
-      message: `${result.meta?.changes || 0} enregistrements réinitialisés pour le ${date}`
+      rowsAffected,
+      justificationsCleared,
+      message: `${rowsAffected} enregistrements réinitialisés pour le ${date} (Transaction atomique)`
     })
   } catch (error) {
     console.error('❌ Reset error:', error)
