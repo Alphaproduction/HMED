@@ -3645,6 +3645,16 @@ class ProductionDashboard {
       // Afficher tableau (ancien displayProductionData garde la logique DOM)
       this.displayProductionData(productionData);
       
+      // 🚦 v4.0.182: DÉBLOQUER flag APRÈS displayProductionData()
+      // CRITIQUE: displayProductionData() remplit justifiedDowntimes (ligne 5486)
+      // Les sauvegardes AUTO doivent attendre que justifiedDowntimes soit rempli
+      console.log('🚦 [v4.0.182] justifiedDowntimes rempli - Déblocage sauvegardes AUTO');
+      window._isInitializing = false;
+      
+      if (window.APP_STATE) {
+        window.APP_STATE.isInitialDataLoad = false;
+      }
+      
       // Afficher jauges TRS/TRG - LECTURE depuis AppContext
       this.updateTRSGauges(freshData, global);
       
@@ -3691,15 +3701,9 @@ class ProductionDashboard {
       
       console.log('✅ [v4.0.158] loadProductionData() TERMINÉ avec succès');
       
-      // 🚦 v4.0.179: Débloquer recalculs APRÈS délai (laisse DOM se stabiliser)
-      setTimeout(() => {
-        window._isInitializing = false;
-        console.log('🚦 [v4.0.179] Recalculs réactivés - Chargement initial terminé');
-        
-        if (window.APP_STATE) {
-          window.APP_STATE.isInitialDataLoad = false;
-        }
-      }, 1000);
+      // ❌ v4.0.182: SUPPRIMÉ setTimeout() - Timing arbitraire causait race condition
+      // Le déblocage se fait maintenant IMMÉDIATEMENT après displayProductionData()
+      // qui remplit justifiedDowntimes (ligne 3652)
       
     } catch (error) {
       console.error('❌ [v4.0.158] Erreur:', error);
@@ -5101,6 +5105,9 @@ class ProductionDashboard {
       return null;
     }
     
+    // 🔧 v4.0.182: CRITICAL - Normaliser team en string pour comparaison
+    const teamStr = String(team);  // Convertir 1 ou 2 en '1' ou '2'
+    
     const rows = activeTableBody.querySelectorAll('tr');
     for (let row of rows) {
       const hourCell = row.querySelector('.modern-hour-cell .hour-time');
@@ -5110,11 +5117,15 @@ class ProductionDashboard {
         const rowHour = hourCell.textContent.trim();
         const rowTeam = teamCell.textContent.includes('1') ? '1' : '2';
         
-        if (rowHour === hour && rowTeam === team) {
+        // 🔧 v4.0.182: Comparer strings (rowTeam) avec teamStr
+        if (rowHour === hour && rowTeam === teamStr) {
+          logger.debug(`✅ [v4.0.182] Ligne trouvée: ${hour} T${teamStr}`);
           return row;
         }
       }
     }
+    
+    logger.warn(`⚠️ [v4.0.182] Ligne introuvable: ${hour} T${teamStr}`);
     return null;
   }
   
