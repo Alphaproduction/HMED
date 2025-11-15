@@ -76,6 +76,9 @@ let isGlobalLoading = false;
 // 🛑 v4.0.168: FLAG GLOBAL - Désactive auto-saves pendant justifications
 window._justificationInProgress = false;
 
+// 🚦 v4.0.179: FLAG GLOBAL - Bloque recalculs pendant chargement initial
+window._isInitializing = false;
+
 // ⏱️ v4.0.178: DEBOUNCE TIMERS - Évite calculs redondants
 let kpiRecalcTimer = null;
 let chartUpdateTimer = null;
@@ -1011,6 +1014,14 @@ class ProductionDashboard {
   
   // 🆕 NOUVELLE FONCTION: Mettre à jour les KPIs à partir des données du tableau
   updateKPIsFromTableData(tableData) {
+    // 🚦 v4.0.179: Skip recalcul si chargement initial en cours
+    if (window._isInitializing) {
+      if (LOG_CONFIG.enableInfoLogs) {
+        console.log('🚦 [v4.0.179] updateKPIsFromTableData SKIPPED (chargement initial)');
+      }
+      return;
+    }
+    
     logger.info(`\n🔄 [updateKPIsFromTableData] Début - ${tableData.length} lignes`);
     
     // 🚀 OPTIMISATION v2.7.12: Lire l'objectif horaire UNE SEULE FOIS
@@ -1079,6 +1090,12 @@ class ProductionDashboard {
   }
 
   updateTRSGauges(tableData, metrics = null) {
+    // 🚦 v4.0.179: Skip recalcul si chargement initial en cours
+    if (window._isInitializing) {
+      console.log('🚦 [v4.0.179] updateTRSGauges SKIPPED (chargement initial)');
+      return;
+    }
+    
     console.log('📊 [v4.0.158 updateTRSGauges] Mise à jour jauges...');
     
     // Si metrics fourni, utiliser directement (source de vérité unique)
@@ -3523,6 +3540,7 @@ class ProductionDashboard {
     
     try {
       isGlobalLoading = true; // 🔒 VERROUILLER
+      window._isInitializing = true; // 🚦 v4.0.179: BLOQUER recalculs redondants
       console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
       
       // CHARGER production
@@ -3673,8 +3691,11 @@ class ProductionDashboard {
       
       console.log('✅ [v4.0.158] loadProductionData() TERMINÉ avec succès');
       
-      // Marquer fin du chargement initial
+      // 🚦 v4.0.179: Débloquer recalculs APRÈS délai (laisse DOM se stabiliser)
       setTimeout(() => {
+        window._isInitializing = false;
+        console.log('🚦 [v4.0.179] Recalculs réactivés - Chargement initial terminé');
+        
         if (window.APP_STATE) {
           window.APP_STATE.isInitialDataLoad = false;
         }
@@ -7831,6 +7852,12 @@ class ProductionDashboard {
   }
 
   updateMainDashboardCards(tableData = null, metrics = null) {
+    // 🚦 v4.0.179: Skip recalcul si chargement initial en cours
+    if (window._isInitializing) {
+      console.log('🚦 [v4.0.179] updateMainDashboardCards SKIPPED (chargement initial)');
+      return;
+    }
+    
     console.log('📊 [v4.0.158 updateMainDashboardCards] Mise à jour cartes...');
     
     // Si metrics fourni, utiliser directement
