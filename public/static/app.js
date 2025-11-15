@@ -7510,6 +7510,15 @@ class ProductionDashboard {
   // Version simplifiée et non-bloquante utilisant localStorage queue
   // 🛡️ v4.0.63: Ajout paramètre options pour flag isSilent (AUTO-FIX silencieux au démarrage)
   saveRowData(id, hour, team, isAutoSave = false, options = {}) {
+    // 🚦 v4.0.181: BLOQUER sauvegardes AUTO pendant chargement initial
+    // PROBLÈME: saveRowData() lit justifiedDowntimes AVANT qu'il ne soit rempli
+    // RÉSULTAT: Envoie is_justified=0 qui écrase justifications BDD
+    if (window._isInitializing && isAutoSave) {
+      logger.warn('🚦 [v4.0.181] Auto-save bloqué - Chargement initial en cours');
+      logger.debug('   → justifiedDowntimes pas encore rempli, skip pour éviter is_justified=0');
+      return;
+    }
+    
     // 🛑 v4.0.168: Bloquer auto-saves pendant justifications
     if (window._justificationInProgress && isAutoSave) {
       logger.warn('🛑 [v4.0.168] Auto-save bloqué - Justification en cours');
