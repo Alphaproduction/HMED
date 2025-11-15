@@ -1065,6 +1065,58 @@
         logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
       }
       
+      // 🔧 v4.0.180: CRITIQUE - Mettre à jour is_justified dans production_data
+      // PROBLÈME: Justifications sauvegardées MAIS is_justified reste 0 en BDD
+      // SOLUTION: Lire données existantes + Merge is_justified=1
+      logger.info('🔧 [v4.0.180] Mise à jour is_justified dans production_data...');
+      try {
+        // Trouver la ligne correspondante dans le tableau
+        const row = window.dashboard?.findRowByHourTeam?.(hour, team);
+        
+        if (row && row.dataset.id) {
+          const rowId = row.dataset.id;
+          
+          // 📖 LIRE les données actuelles depuis le DOM
+          const currentData = {
+            id: rowId,
+            quantity_produced: row.querySelector('[data-field="quantity_produced"]')?.value || null,
+            quantity_compliant: row.querySelector('[data-field="quantity_compliant"]')?.value || null,
+            downtime_minutes: parseFloat(row.querySelector('.modern-downtime')?.textContent) || 0,
+            operator_comment: row.querySelector('[data-field="operator_comment"]')?.value || '',
+            fabrication_order: window.dashboard?.currentFabricationOrder || '',
+            batch_number: window.dashboard?.currentBatchNumber || '',
+            hourlyTarget: window.dashboard?.getCurrentHourlyTarget?.() || 2400,
+            production_date: window.dashboard?.currentDate || new Date().toISOString().split('T')[0]
+          };
+          
+          logger.debug('📖 [v4.0.180] Données actuelles lues:', currentData);
+          
+          // ✅ MERGE avec is_justified=1
+          const mergedPayload = {
+            ...currentData,
+            is_justified: 1  // ← Nouvelle valeur
+          };
+          
+          logger.info('✅ [v4.0.180] Payload fusionné (PRESERV données):', mergedPayload);
+          
+          // 📤 ENVOYER via queueManager (garantit sauvegarde)
+          if (window.queueManager) {
+            window.queueManager.enqueue({
+              type: 'save',
+              data: mergedPayload,
+              options: { isSilent: true }  // Pas de recalculs redondants
+            });
+            logger.info('✅ [v4.0.180] is_justified=1 ajouté à la queue de sauvegarde');
+          } else {
+            logger.error('❌ [v4.0.180] queueManager non disponible - sauvegarde is_justified échouée!');
+          }
+        } else {
+          logger.warn('⚠️ [v4.0.180] Ligne introuvable pour hour=' + hour + ' team=' + team);
+        }
+      } catch (updateError) {
+        logger.error('❌ [v4.0.180] Erreur mise à jour is_justified:', updateError);
+      }
+      
       // ❌ v4.0.177: CODE SUPPRIMÉ - saveDowntimeJustifiedToDB obsolète
       // Les justifications sont maintenant sauvegardées automatiquement via POST /api/downtime-justifications
       // (système atomique avec DB.batch - migration 0016)
