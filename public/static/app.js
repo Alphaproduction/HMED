@@ -5601,6 +5601,8 @@ class ProductionDashboard {
   }
 
   // ✅ NOUVEAU v1.4.12: Sauvegarder les justifications dans la base de données
+  // 🔧 v4.0.174: NOM CORRECT - Cette fonction est saveJustificationToDatabase (pas saveJustification)
+  // Toujours appelée via this.saveJustificationToDatabase() dans la classe
   async saveJustificationToDatabase(justification) {
     try {
       logger.info('💾 [v1.4.40] Sauvegarde justification en DB...', justification);
