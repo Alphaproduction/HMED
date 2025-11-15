@@ -30,11 +30,11 @@
 // - updateMainTableStats() - LIRE au lieu de CALCULER
 // - TOUS les afficheurs incluent TOUS les arrêts (justifiés + non justifiés)
 // 
-// 🚨 CORRECTIFS URGENCE v4.0.95:
-// - Endpoint sécurisé /api/production/:id/justify (IMMUTABLE downtime_minutes)
-// - Whitelist stricte backend (bloquer toute tentative corruption)
-// - Rollback automatique si corruption détectée
-// - Frontend utilise PATCH au lieu de PUT (payload minimal)
+// ❌ SUPPRIMÉ v4.0.177 (Migration 0016):
+// - Endpoint /api/production/:id/justify → OBSOLÈTE (colonne downtime_justified supprimée)
+// - Nouveau système: POST /api/downtime-justifications (atomique avec DB.batch)
+// - Calcul is_justified via EXISTS() (source unique de vérité)
+// - Transactions ACID garanties pour toutes opérations
 // 
 // 🔥 CORRECTIFS v4.0.94:
 // - Déduplication intelligente (DB > placeholder, recent > old, complete > partial)
@@ -7563,124 +7563,13 @@ class ProductionDashboard {
     }
   }
   
-  // 🚨 v4.0.98: PROTECTION JUSTIFICATION - Bloquer AUTO-FIX pendant justifications
-  async protectedJustification(hour, team, justified, comment = '') {
-    if (window._justificationInProgress) {
-      logger.warn('🚫 [v4.0.98] Justification déjà en cours, attente...');
-      return;
-    }
-    
-    window._justificationInProgress = true;
-    
-    try {
-      // Bloquer AUTO-FIX temporairement
-      const queueManager = window.queueManager;
-      if (queueManager) {
-        const wasBlocked = queueManager.autoFixBlocked;
-        queueManager.autoFixBlocked = true;
-        logger.info('🛡️ [v4.0.98] AUTO-FIX bloqué pendant justification');
-        
-        // Exécuter justification
-        const result = await this.saveDowntimeJustifiedToDB(hour, team, justified);
-        
-        // Attendre 2 secondes avant de réactiver AUTO-FIX
-        setTimeout(() => {
-          if (!wasBlocked) {
-            queueManager.autoFixBlocked = false;
-            logger.info('✅ [v4.0.98] AUTO-FIX réactivé après justification');
-          }
-        }, 2000);
-        
-        return result;
-      } else {
-        // Pas de queue manager, exécution directe
-        return await this.saveDowntimeJustifiedToDB(hour, team, justified);
-      }
-      
-    } finally {
-      window._justificationInProgress = false;
-    }
-  }
+  // ❌ v4.0.177: FONCTION SUPPRIMÉE - protectedJustification obsolète
+  // Raison: Utilisait saveDowntimeJustifiedToDB qui n'existe plus après migration 0016
+  // Utiliser: Modal de justifications détaillées pour gestion complète des justifications
   
-  // 💾 NOUVELLE FONCTION: Sauvegarder le statut de justification en base
-  async saveDowntimeJustifiedToDB(hour, team, justified) {
-    const row = document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);
-    
-    if (!row || !row.dataset.id) {
-      logger.warn(`⚠️ Ligne introuvable pour ${hour}_${team}, donnée non sauvegardée`);
-      return;
-    }
-    
-    const id = row.dataset.id;
-    
-    try {
-      logger.info(`💾 [v4.0.96] Sauvegarde SÉCURISÉE is_justified=${justified} pour ID=${id} (${hour}_${team})`);
-      
-      // 🔥 v4.0.95: PROTECTION CRITIQUE - Utiliser endpoint dédié /justify
-      // AVANTAGE: downtime_minutes est GARANTI IMMUTABLE (whitelist backend)
-      // ANCIEN: PUT /api/production/:id recalculait downtime_minutes → CORRUPTION
-      // NOUVEAU: PATCH /api/production/:id/justify préserve downtime_minutes
-      
-      const commentInput = row.querySelector('[data-field="operator_comment"]');
-      const comment = commentInput?.value || '';
-      
-      // 🛡️ v4.0.97: PAYLOAD MINIMAL - Seulement justification, pas de données production
-      const payload = {
-        is_justified: justified,
-        operator_comment: comment
-        // updated_by retiré: colonne non existante dans production_data (v4.0.97)
-      };
-      
-      // 🔍 v4.0.97: DIAGNOSTIC LOGGING - Log payload AVANT filtrage
-      logger.debug(`🔍 [v4.0.97 DIAGNOSTIC app.js] Payload AVANT filtrage:`, JSON.stringify(payload, null, 2));
-      
-      // 🔍 v4.0.97: FILTRAGE PRÉVENTIF - Détection champs interdits (ne devrait jamais arriver)
-      const forbiddenFields = ['downtime_minutes', 'quantity_produced', 'quantity_compliant', 'hourly_objective'];
-      const presentForbiddenFields = forbiddenFields.filter(field => field in payload);
-      
-      if (presentForbiddenFields.length > 0) {
-        logger.error(`❌ [v4.0.97 FILTRAGE] CHAMPS INTERDITS DÉTECTÉS DANS PAYLOAD:`, presentForbiddenFields);
-        logger.error(`   Source: app.js saveDowntimeJustifiedToDB()`);
-        logger.error(`   Valeurs:`, presentForbiddenFields.map(f => ({ field: f, value: payload[f] })));
-        logger.error(`   Action: Suppression automatique des champs interdits`);
-        
-        // Supprimer les champs interdits
-        presentForbiddenFields.forEach(field => {
-          logger.warn(`🗑️ [v4.0.97] Suppression automatique du champ interdit: ${field}`);
-          delete payload[field];
-        });
-        
-        logger.info(`✅ [v4.0.97] Payload nettoyé:`, payload);
-      }
-      
-      logger.debug(`🔒 [v4.0.97] Payload SÉCURISÉ (downtime_minutes ABSENT):`, payload);
-      
-      // 🔥 v4.0.97: ENDPOINT SÉCURISÉ avec vérification post-update
-      const response = await apiClient.patch(`/api/production/${id}/justify`, payload);
-      
-      // 🛡️ v4.0.97: VÉRIFICATION CRITIQUE - Backend retourne données préservées
-      if (response.preserved_data) {
-        logger.info(`✅ [v4.0.97] is_justified=${justified} sauvegardé`);
-        logger.info(`   downtime_minutes PRÉSERVÉ: ${response.preserved_data.downtime_minutes} min`);
-        logger.info(`   is_justified: ${response.preserved_data.is_justified}`);
-      } else if (response.preserved_downtime !== undefined) {
-        // Rétrocompatibilité v4.0.96
-        logger.info(`✅ [v4.0.97] is_justified=${justified} sauvegardé, downtime_minutes PRÉSERVÉ: ${response.preserved_downtime} min`);
-      } else {
-        logger.warn(`⚠️ [v4.0.97] Réponse inattendue (pas de preserved_data):`, response);
-      }
-      
-    } catch (error) {
-      logger.error('❌ [v4.0.95] Erreur sauvegarde is_justified:', error);
-      
-      // 🛡️ v3.5.0: Message utilisateur friendly
-      if (error instanceof ApiError) {
-        this.showError(error.getUserMessage());
-      } else {
-        this.showError('Erreur lors de la sauvegarde de la justification');
-      }
-    }
-  }
+  // ❌ v4.0.177: FONCTION SUPPRIMÉE - Migration vers nouveau système de justifications
+  // Raison: Endpoint /api/production/:id/justify obsolète après migration 0016
+  // Utiliser: Modal de justifications détaillées (POST /api/downtime-justifications)
 
   updateKPIsFromTable() {
     // 🎯 Lire les KPIs depuis le tableau actif (principal ou détaché)

@@ -1065,22 +1065,9 @@
         logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
       }
       
-      // 💾 v4.0.89: Sauvegarder statut avec valeurs VALIDÉES
-      logger.info('💾 [v4.0.89] Sauvegarde du statut justifié en base D1...');
-      if (typeof window.dashboard?.saveDowntimeJustifiedToDB === 'function') {
-        try {
-          await window.dashboard.saveDowntimeJustifiedToDB(
-            hour,  // Utiliser variable validée
-            team,  // Utiliser variable validée
-            1  // 1 = justifié
-          );
-          logger.info('✅ [v4.0.89] Statut justifié sauvegardé en base D1');
-        } catch (err) {
-          logger.error('❌ [v4.0.89] Erreur saveDowntimeJustifiedToDB:', err);
-        }
-      } else {
-        logger.error('❌ [v4.0.89] CRITIQUE: window.dashboard.saveDowntimeJustifiedToDB n\'existe pas!');
-      }
+      // ❌ v4.0.177: CODE SUPPRIMÉ - saveDowntimeJustifiedToDB obsolète
+      // Les justifications sont maintenant sauvegardées automatiquement via POST /api/downtime-justifications
+      // (système atomique avec DB.batch - migration 0016)
       
       // IMPORTANT: v4.0.89 - Marquer l'arrêt comme justifié avec valeurs VALIDÉES
       if (window.dashboard && window.dashboard.justifiedDowntimes) {

@@ -658,10 +658,10 @@ class QueueManager {
       console.log(`🔍 [v4.0.97 DIAGNOSTIC queueManager] Payload AVANT filtrage:`, JSON.stringify(payloadData, null, 2));
       
       if (foundDangerousFields.length > 0) {
-        console.error(`❌ [v4.0.97 QUEUEMANAGER] CHAMPS DANGEREUX DÉTECTÉS:`, foundDangerousFields);
+        console.error(`❌ [v4.0.177 QUEUEMANAGER] CHAMPS DANGEREUX DÉTECTÉS:`, foundDangerousFields);
         console.error(`   Source: queueManager.js processItem()`);
         console.error(`   Valeurs:`, foundDangerousFields.map(f => ({ field: f, value: payloadData[f] })));
-        console.error(`   💡 NOTE: is_justified doit utiliser /api/production/:id/justify`);
+        console.error(`   💡 NOTE: is_justified géré via /api/downtime-justifications (système atomique)`);
         console.error(`   💡 NOTE: downtime_minutes est calculé automatiquement côté serveur`);
         
         // Supprimer les champs dangereux AVANT envoi
