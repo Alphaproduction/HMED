@@ -5398,6 +5398,9 @@ class ProductionDashboard {
         logger.debug(`🔍 [v2.4.1] Filtrage client pour équipe ${this.currentTeam}: ${justifications.length} → ${filteredJustifications.length}`);
       }
       
+      // 🔍 v4.0.189: DIAGNOSTIC CRITIQUE - Vérifier condition
+      logger.info(`🔍 [v4.0.189] Condition check: result.success=${result?.success}, isArray=${Array.isArray(filteredJustifications)}, length=${filteredJustifications?.length}`);
+      
       if (result.success && Array.isArray(filteredJustifications)) {
         logger.info(`✅ [v2.4.1] ${filteredJustifications.length} justifications chargées depuis DB`);
         

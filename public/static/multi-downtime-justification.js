@@ -1071,20 +1071,23 @@
       // SOLUTION: Lire depuis window.AppContext.productionData (single source of truth)
       logger.info('🔧 [v4.0.184] Mise à jour is_justified dans production_data...');
       try {
-        // 📖 STRATÉGIE 1: Lire depuis AppContext (source de vérité)
+        // 📖 STRATÉGIE 1: Lire depuis AppContext.freshData (source de vérité COMPLÈTE)
+        // 🔥 v4.0.189: CRITIQUE - Utiliser freshData au lieu de productionData
+        // productionData = données brutes BDD (sans downtime_minutes calculé)
+        // freshData = données fusionnées (production + justifications + métriques + downtime_minutes)
         let currentData = null;
         
-        if (window.AppContext?.productionData) {
-          // Trouver la ligne dans AppContext par hour/team
-          const matchingRow = window.AppContext.productionData.find(row => 
-            row.hour === hour && String(row.team) === String(team)
+        if (window.AppContext?.freshData) {
+          // Trouver la ligne dans AppContext.freshData par hour/team
+          const matchingRow = window.AppContext.freshData.find(row => 
+            row.hour === hour && String(row.team_number) === String(team)
           );
           
           if (matchingRow) {
             currentData = { ...matchingRow };  // Clone pour ne pas muter AppContext
-            logger.debug('✅ [v4.0.184] Données lues depuis AppContext:', currentData);
+            logger.debug('✅ [v4.0.189] Données lues depuis AppContext.freshData:', currentData);
           } else {
-            logger.warn('⚠️ [v4.0.184] Ligne introuvable dans AppContext pour hour=' + hour + ' team=' + team);
+            logger.warn('⚠️ [v4.0.189] Ligne introuvable dans AppContext.freshData pour hour=' + hour + ' team=' + team);
           }
         }
         
