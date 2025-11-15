@@ -992,7 +992,10 @@ app.get('/', (c) => {
   c.header('Content-Type', 'text/html; charset=UTF-8')
   
   // Cache busting dynamique - timestamp actuel
-  const cacheBuster = `v=${Date.now()}`;
+  // 🔥 v4.0.183: CACHE BUSTING - Version hardcodée (invalide cache Cloudflare)
+  // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
+  const APP_VERSION = '4.0.183';
+  const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
   c.header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
