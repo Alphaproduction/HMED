@@ -7659,19 +7659,36 @@ class ProductionDashboard {
       // SOLUTION: Lire depuis AppContext.freshData (source de vérité COMPLÈTE)
       let currentRowData = null;
       
+      // 🔥 v4.0.191: DIAGNOSTIC COMPLET pour comprendre pourquoi currentRowData est null
+      logger.info(`🔍 [v4.0.191 DIAGNOSTIC] saveRowData appelé avec:`);
+      logger.info(`   → hour="${hour}" (type: ${typeof hour})`);
+      logger.info(`   → team="${team}" (type: ${typeof team})`);
+      logger.info(`   → AppContext.freshData exists: ${!!window.AppContext?.freshData}`);
+      logger.info(`   → AppContext.freshData.length: ${window.AppContext?.freshData?.length || 0}`);
+      
       if (window.AppContext?.freshData) {
+        // LOG: Afficher les 3 premières lignes de freshData pour comprendre la structure
+        logger.info(`🔍 [v4.0.191] Exemples freshData (3 premières lignes):`);
+        window.AppContext.freshData.slice(0, 3).forEach((row, i) => {
+          logger.info(`   ${i+1}. hour="${row.hour}", team=${row.team}, team_number=${row.team_number}, is_justified=${row.is_justified}`);
+        });
+        
         // Trouver la ligne complète par hour/team
         currentRowData = window.AppContext.freshData.find(row => 
           row.hour === hour && String(row.team_number) === String(team)
         );
         
         if (currentRowData) {
-          logger.debug(`✅ [v4.0.190] État complet lu depuis AppContext.freshData:`, currentRowData);
+          logger.info(`✅ [v4.0.191] État complet trouvé dans AppContext.freshData:`, currentRowData);
         } else {
-          logger.warn(`⚠️ [v4.0.190] Ligne introuvable dans freshData pour hour=${hour} team=${team}`);
+          logger.error(`❌ [v4.0.191] CRITIQUE: Ligne introuvable dans freshData!`);
+          logger.error(`   → Recherché: hour="${hour}", team="${team}"`);
+          logger.error(`   → freshData contient ${window.AppContext.freshData.length} lignes`);
+          // Afficher TOUTES les heures disponibles pour déboguer
+          logger.error(`   → Heures disponibles:`, window.AppContext.freshData.map(r => `${r.hour}_T${r.team_number}`).join(', '));
         }
       } else {
-        logger.warn('⚠️ [v4.0.190] AppContext.freshData indisponible!');
+        logger.error('❌ [v4.0.191] CRITIQUE: AppContext.freshData indisponible!');
       }
       
       // 🔥 v4.0.190: MERGE - Fusionner modifications utilisateur avec état complet
