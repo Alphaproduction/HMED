@@ -1091,26 +1091,42 @@
           }
         }
         
-        // 📖 FALLBACK STRATÉGIE 2: Si AppContext indisponible, lire DOM (conservé pour compatibilité)
+        // 🔥 v4.0.192: FALLBACK STRATÉGIE 2 - Lire depuis BDD (API) si AppContext échoue
         if (!currentData) {
-          logger.warn('⚠️ [v4.0.184] AppContext indisponible, fallback lecture DOM...');
-          const row = window.dashboard?.findRowByHourTeam?.(hour, team);
+          logger.warn('⚠️ [v4.0.192] AppContext indisponible, fallback API BDD...');
           
-          if (row && row.dataset.id) {
-            currentData = {
-              id: row.dataset.id,
-              quantity_produced: row.querySelector('[data-field="quantity_produced"]')?.value || null,
-              quantity_compliant: row.querySelector('[data-field="quantity_compliant"]')?.value || null,
-              downtime_minutes: parseFloat(row.querySelector('.modern-downtime')?.textContent) || 0,
-              operator_comment: row.querySelector('[data-field="operator_comment"]')?.value || '',
-              fabrication_order: window.dashboard?.currentFabricationOrder || '',
-              batch_number: window.dashboard?.currentBatchNumber || '',
-              hourlyTarget: window.dashboard?.getCurrentHourlyTarget?.() || 2400,
-              production_date: window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
-              hour: hour,
-              team: team
-            };
-            logger.debug('⚠️ [v4.0.184] Données lues depuis DOM (fallback):', currentData);
+          // Trouver l'ID de la ligne depuis le DOM
+          const row = window.dashboard?.findRowByHourTeam?.(hour, team);
+          const lineId = row?.dataset?.id;
+          
+          if (lineId) {
+            // 🔥 LECTURE SYNCHRONE DEPUIS BDD via fetch
+            try {
+              const response = await fetch(`/api/production/${lineId}`);
+              if (response.ok) {
+                const data = await response.json();
+                currentData = {
+                  id: data.id,
+                  quantity_produced: data.quantity_produced,
+                  quantity_compliant: data.quantity_compliant,
+                  downtime_minutes: data.downtime_minutes || 0,  // ← Depuis BDD, pas DOM
+                  operator_comment: data.operator_comment || '',
+                  fabrication_order: data.fabrication_order || window.dashboard?.currentFabricationOrder || '',
+                  batch_number: data.batch_number || window.dashboard?.currentBatchNumber || '',
+                  hourlyTarget: window.dashboard?.getCurrentHourlyTarget?.() || 2400,
+                  production_date: data.production_date || window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
+                  hour: hour,
+                  team: team
+                };
+                logger.info('✅ [v4.0.192] Données lues depuis API BDD (downtime_minutes préservé):', currentData);
+              } else {
+                logger.error(`❌ [v4.0.192] Échec API GET /api/production/${lineId}:`, response.status);
+              }
+            } catch (err) {
+              logger.error('❌ [v4.0.192] Erreur fetch API:', err);
+            }
+          } else {
+            logger.error('❌ [v4.0.192] Impossible de trouver ID ligne dans DOM');
           }
         }
         

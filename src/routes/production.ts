@@ -66,17 +66,27 @@ productionRoutes.post('/ensure', async (c) => {
       }, 400)
     }
     
-    // 🔧 v4.0.119: Utiliser INSERT OR IGNORE pour éviter race condition
+    // 🔥 v4.0.192: Calculer is_justified depuis justifications AVANT insert
+    // ROOT CAUSE: Les lignes étaient créées avec is_justified=0 même si justifications existaient
+    const justifications = await DB.prepare(`
+      SELECT COUNT(*) as count FROM downtime_justifications 
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(date, hour, team_number).first()
+    
+    const is_justified = (justifications && justifications.count > 0) ? 1 : 0
+    console.log(`🔍 [v4.0.192] ensure ${hour} T${team_number}: ${justifications?.count || 0} justifications → is_justified=${is_justified}`)
+    
+    // 🔧 v4.0.192: Utiliser INSERT OR IGNORE avec is_justified calculé
     // Tente d'insérer, ignore si existe déjà (contrainte UNIQUE)
     await DB.prepare(`
       INSERT OR IGNORE INTO production_data 
-      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
-      VALUES (?, ?, ?, NULL, NULL, '', '', '')
-    `).bind(date, hour, team_number).run()
+      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number, is_justified)
+      VALUES (?, ?, ?, NULL, NULL, '', '', '', ?)
+    `).bind(date, hour, team_number, is_justified).run()
     
     // Récupérer l'ID (existant ou nouvellement créé)
     const entry = await DB.prepare(`
-      SELECT id FROM production_data 
+      SELECT id, is_justified FROM production_data 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
     
@@ -84,7 +94,8 @@ productionRoutes.post('/ensure', async (c) => {
       throw new Error('Failed to create or retrieve entry')
     }
     
-    return c.json({ success: true, id: entry.id })
+    console.log(`✅ [v4.0.192] ensure result: ID=${entry.id}, is_justified=${entry.is_justified}`)
+    return c.json({ success: true, id: entry.id, is_justified: entry.is_justified })
   } catch (error) {
     console.error('❌ [/api/production/ensure] Database error:', error)
     return c.json({
