@@ -89,6 +89,119 @@
 
 ---
 
+## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.176 (2025-11-15)
+
+**Application déployée sur Cloudflare Pages - Code v4.0.176 en production**
+
+### 🌐 URLs Production
+
+- **Application** : https://6317a603.ch09.pages.dev
+- **API Health** : https://6317a603.ch09.pages.dev/api/health
+- **API Production** : https://6317a603.ch09.pages.dev/api/production/2025-11-15
+
+### ✅ Déploiement Réussi
+
+```bash
+# Build
+$ npm run build
+✓ built in 2.09s (304KB)
+
+# Deploy
+$ npx wrangler pages deploy dist --project-name ch09
+✨ Uploaded 3 files (101 already uploaded)
+✨ Deployment complete!
+🌎 https://6317a603.ch09.pages.dev
+
+# Tests
+$ curl https://6317a603.ch09.pages.dev/api/health
+{"status":"ok","database":"online"} ✓
+
+$ curl https://6317a603.ch09.pages.dev/api/production/2025-11-15
+{"success":true,"data":[...]} ✓
+
+$ curl ... | jq '.data[0].is_justified'
+1 ✓  ← Nouveau champ présent !
+```
+
+### ⚠️ Migration Base de Données
+
+**Statut** : Migration 0016 NON appliquée automatiquement
+
+**Raison** : Erreur permissions API token [code: 7500]
+
+**Solutions** :
+
+#### Option 1 : Dashboard Cloudflare (RECOMMANDÉ)
+```
+1. Aller sur https://dash.cloudflare.com
+2. Workers & Pages > D1 > aic-760-production
+3. Console > Exécuter SQL:
+
+-- Copier contenu de migrations/0016_remove_downtime_justified.sql
+ALTER TABLE production_data DROP COLUMN downtime_justified;
+DROP INDEX IF EXISTS idx_downtime_justified;
+CREATE INDEX IF NOT EXISTS idx_justifications_date_hour_team 
+ON downtime_justifications(production_date, hour, team_number);
+```
+
+#### Option 2 : Wrangler avec Token Full Permissions
+```bash
+# Nécessite API token avec Edit Database permissions
+npx wrangler d1 migrations apply aic-760-production --remote
+```
+
+#### Option 3 : Exécution Directe
+```bash
+npx wrangler d1 execute aic-760-production --remote \
+  --file=migrations/0016_remove_downtime_justified.sql
+```
+
+### 🔍 Vérification Post-Déploiement
+
+**Tests Obligatoires** :
+- [x] ✅ Application accessible
+- [x] ✅ API Health OK
+- [x] ✅ Champ `is_justified` présent
+- [ ] ⚠️ UI badges justifications (à tester manuellement)
+- [ ] ⚠️ Calculs TRS/TRG (à vérifier)
+- [ ] ⚠️ Console navigateur (pas d'erreurs)
+
+**Commandes Test** :
+```bash
+# Test 1: Health check
+curl https://6317a603.ch09.pages.dev/api/health
+
+# Test 2: API avec is_justified
+curl https://6317a603.ch09.pages.dev/api/production/2025-11-15 | \
+  jq '.data[0] | {hour, is_justified}'
+
+# Test 3: Créer justification (après migration DB)
+curl -X POST https://6317a603.ch09.pages.dev/api/downtime-justifications \
+  -H "Content-Type: application/json" \
+  -d '{"date":"2025-11-15","hour":"06h-07h","team":1,"justifications":[...]}'
+```
+
+### 📊 Statut Déploiement
+
+| Composant | Statut | Notes |
+|-----------|--------|-------|
+| **Code Frontend** | ✅ Déployé | 33 occurrences is_justified |
+| **Code Backend** | ✅ Déployé | Routes atomiques + EXISTS() |
+| **Worker Cloudflare** | ✅ Online | 304KB compilé |
+| **API Endpoints** | ✅ Testées | Health + Production OK |
+| **Migration DB** | ⚠️ Manuelle | À appliquer via Dashboard |
+| **Champ is_justified** | ✅ Fonctionnel | Calcul EXISTS() actif |
+
+### 🎯 Prochaines Actions
+
+1. **Appliquer migration 0016** via Dashboard Cloudflare
+2. **Tester UI complète** sur https://6317a603.ch09.pages.dev
+3. **Vérifier badges justifications** (création/suppression)
+4. **Tester transactions atomiques** (reset, justifications)
+5. **Monitorer logs** pour erreurs éventuelles
+
+---
+
 ## ✅ v4.0.176 - FULL STACK READY : Adaptation Frontend Complète (2025-11-15)
 
 **Adaptation frontend pour nouveau champ `is_justified` - Intégration backend-frontend 100% fonctionnelle**
