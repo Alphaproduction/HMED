@@ -232,7 +232,7 @@ class QueueManager {
             operator_comment: data.comment || '',
             fabrication_order: data.fabrication_order || '',          // ✅ AJOUTÉ v4.0.120
             batch_number: data.batch_number || '',                    // ✅ AJOUTÉ v4.0.120
-            downtime_justified: data.downtime_justified || 0,         // ✅ AJOUTÉ v4.0.120
+            is_justified: data.is_justified || 0,         // ✅ AJOUTÉ v4.0.120
             hourlyTarget: data.hourlyTarget || 2400                   // ✅ AJOUTÉ v4.0.120 (compatible backend)
           },
           timestamp: Date.now(),
@@ -539,7 +539,7 @@ class QueueManager {
         batch_number, 
         hourlyTarget, 
         downtime_minutes,  // ✅ v4.0.121: AJOUTÉ pour synchroniser avec frontend
-        downtime_justified 
+        is_justified 
       } = item.data;
 
       // 🚀 v3.3.13: Émettre événement save-start pour monitoring
@@ -576,7 +576,7 @@ class QueueManager {
         batch_number: batch_number ?? '',
         hourlyTarget: hourlyTarget ?? 2400,  // 🔧 v4.0.120: FIX - hourlyTarget (compatible backend)
         downtime_minutes: downtime_minutes,  // ✅ v4.0.121: AJOUTÉ - Utiliser calcul frontend
-        downtime_justified: downtime_justified ?? 0,
+        is_justified: is_justified ?? 0,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       } : {
         // AUTO-FIX DÉSACTIVÉ: Envoyer les données telles quelles
@@ -587,7 +587,7 @@ class QueueManager {
         batch_number: batch_number,
         hourlyTarget: hourlyTarget,  // 🔧 v4.0.120: FIX - hourlyTarget (compatible backend)
         downtime_minutes: downtime_minutes,  // ✅ v4.0.121: AJOUTÉ - Utiliser calcul frontend
-        downtime_justified: downtime_justified,
+        is_justified: is_justified,
         production_date: currentDate  // 🔧 v4.0.78: Nécessaire pour résoudre IDs temporaires
       };
       
@@ -597,7 +597,7 @@ class QueueManager {
       
       if (lastSaved) {
         // Comparer avec les dernières données sauvegardées
-        const fieldsToCompare = ['quantity_produced', 'quantity_compliant', 'operator_comment', 'fabrication_order', 'batch_number', 'downtime_justified'];
+        const fieldsToCompare = ['quantity_produced', 'quantity_compliant', 'operator_comment', 'fabrication_order', 'batch_number', 'is_justified'];
         hasDataChanged = fieldsToCompare.some(field => {
           const newValue = payloadData[field];
           const oldValue = lastSaved[field];
@@ -651,7 +651,7 @@ class QueueManager {
       // 🛡️ v4.0.97: FILTRAGE PRÉVENTIF RENFORCÉ - Détecter et supprimer champs dangereux
       // Ces champs ne doivent JAMAIS passer par PUT /api/production/:id
       // v4.0.97: Liste élargie pour inclure tous les champs calculés côté serveur
-      const dangerousFields = ['downtime_minutes', 'downtime_justified', 'updated_by']; 
+      const dangerousFields = ['downtime_minutes', 'is_justified', 'updated_by']; 
       const foundDangerousFields = dangerousFields.filter(field => field in payloadData);
       
       // 🔍 v4.0.97: DIAGNOSTIC LOGGING
@@ -661,7 +661,7 @@ class QueueManager {
         console.error(`❌ [v4.0.97 QUEUEMANAGER] CHAMPS DANGEREUX DÉTECTÉS:`, foundDangerousFields);
         console.error(`   Source: queueManager.js processItem()`);
         console.error(`   Valeurs:`, foundDangerousFields.map(f => ({ field: f, value: payloadData[f] })));
-        console.error(`   💡 NOTE: downtime_justified doit utiliser /api/production/:id/justify`);
+        console.error(`   💡 NOTE: is_justified doit utiliser /api/production/:id/justify`);
         console.error(`   💡 NOTE: downtime_minutes est calculé automatiquement côté serveur`);
         
         // Supprimer les champs dangereux AVANT envoi

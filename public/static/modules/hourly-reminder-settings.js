@@ -400,9 +400,9 @@ export function fixSaveQueueData() {
       itemFixed = true;
     }
     
-    // Nettoyer downtime_justified
-    if (data.downtime_justified === null || data.downtime_justified === undefined) {
-      data.downtime_justified = 0;
+    // Nettoyer is_justified
+    if (data.is_justified === null || data.is_justified === undefined) {
+      data.is_justified = 0;
       itemFixed = true;
     }
     

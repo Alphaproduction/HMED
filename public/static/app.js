@@ -1401,7 +1401,7 @@ class ProductionDashboard {
       if (hour) {
         // ✅ Passer la valeur STRING (peut être "00") à calculateDowntime
         const downtime = this.calculateDowntime(produced, hour);
-        this.updateRowDowntimeDisplay(row, downtime, data.operator_comment, hour, data.team_number, produced, data.downtime_justified);
+        this.updateRowDowntimeDisplay(row, downtime, data.operator_comment, hour, data.team_number, produced, data.is_justified);
       }
       
       logger.info(`✅ [updateTableRowData] Ligne ${data.hour} T${data.team_number} mise à jour (ciblée)`);
@@ -3781,7 +3781,7 @@ class ProductionDashboard {
       // Les justifications détaillées sont maintenant dans downtime_justifications
       // Le chargement se fait via loadJustificationsFromDatabase() appelé après updateTable()
       
-      // if (existing && existing.downtime_justified === 1) {
+      // if (existing && existing.is_justified === 1) {
       //   const downtimeKey = `${existing.hour}_${existing.team_number}`;
       //   this.justifiedDowntimes.set(downtimeKey, {
       //     hour: existing.hour,
@@ -3805,7 +3805,7 @@ class ProductionDashboard {
         operator_comment: '',
         fabrication_order: '',
         batch_number: '',
-        downtime_justified: 0
+        is_justified: 0
       });
       tbody.appendChild(row);
     });
@@ -3945,7 +3945,7 @@ class ProductionDashboard {
       qp_is_null: data.quantity_produced === null,
       qp_is_undefined: data.quantity_produced === undefined,
       qc_raw: data.quantity_compliant,
-      downtime_justified: data.downtime_justified
+      is_justified: data.is_justified
     });
     
     const isBreakTime = this.isBreakTime(data.hour);
@@ -4047,7 +4047,7 @@ class ProductionDashboard {
       </td>
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.downtime_justified || 0)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.is_justified || 0)}
       </td>
       <td class="text-center" ${overtimeTdStyle}>
         ${overtimeBadge}
@@ -4187,7 +4187,7 @@ class ProductionDashboard {
         <span class="modern-rejects">${rejects}</span>
       </td>
       <td>
-        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.downtime_justified || 0)}
+        ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.is_justified || 0)}
       </td>
       <td>
         <span class="modern-objective">${this.getAdjustedHourlyTarget(data.hour)}</span>
@@ -6190,8 +6190,8 @@ class ProductionDashboard {
         downtime: d.downtime_minutes || 0,
         hour: d.hour,
         team: d.team_number,
-        hasJustification: d.downtime_justified === 1,
-        downtimeJustified: d.downtime_justified === 1
+        hasJustification: d.is_justified === 1,
+        downtimeJustified: d.is_justified === 1
       }];
       
       // ✅ Calcul via ProductionCalc (SOURCE UNIQUE)
@@ -6213,8 +6213,8 @@ class ProductionDashboard {
         downtime: d.downtime_minutes || 0,
         hour: d.hour,
         team: d.team_number,
-        hasJustification: d.downtime_justified === 1,
-        downtimeJustified: d.downtime_justified === 1
+        hasJustification: d.is_justified === 1,
+        downtimeJustified: d.is_justified === 1
       }];
       
       // ✅ Calcul via ProductionCalc pour obtenir metrics.performance correct
@@ -7519,7 +7519,7 @@ class ProductionDashboard {
             batch_number: this.currentBatchNumber || '',
             hourlyTarget: hourlyTarget,
             downtime_minutes: downtime_minutes,  // 🔧 v1.0.5: Envoyer le downtime calculé
-            downtime_justified: isJustified  // ✅ v3.3.12: Sauvegarder le statut de justification
+            is_justified: isJustified  // ✅ v3.3.12: Sauvegarder le statut de justification
           },
           options: options  // 🛡️ v4.0.63: Transmettre options pour isSilent
         });
@@ -7614,7 +7614,7 @@ class ProductionDashboard {
     const id = row.dataset.id;
     
     try {
-      logger.info(`💾 [v4.0.96] Sauvegarde SÉCURISÉE downtime_justified=${justified} pour ID=${id} (${hour}_${team})`);
+      logger.info(`💾 [v4.0.96] Sauvegarde SÉCURISÉE is_justified=${justified} pour ID=${id} (${hour}_${team})`);
       
       // 🔥 v4.0.95: PROTECTION CRITIQUE - Utiliser endpoint dédié /justify
       // AVANTAGE: downtime_minutes est GARANTI IMMUTABLE (whitelist backend)
@@ -7626,7 +7626,7 @@ class ProductionDashboard {
       
       // 🛡️ v4.0.97: PAYLOAD MINIMAL - Seulement justification, pas de données production
       const payload = {
-        downtime_justified: justified,
+        is_justified: justified,
         operator_comment: comment
         // updated_by retiré: colonne non existante dans production_data (v4.0.97)
       };
@@ -7660,18 +7660,18 @@ class ProductionDashboard {
       
       // 🛡️ v4.0.97: VÉRIFICATION CRITIQUE - Backend retourne données préservées
       if (response.preserved_data) {
-        logger.info(`✅ [v4.0.97] downtime_justified=${justified} sauvegardé`);
+        logger.info(`✅ [v4.0.97] is_justified=${justified} sauvegardé`);
         logger.info(`   downtime_minutes PRÉSERVÉ: ${response.preserved_data.downtime_minutes} min`);
-        logger.info(`   downtime_justified: ${response.preserved_data.downtime_justified}`);
+        logger.info(`   is_justified: ${response.preserved_data.is_justified}`);
       } else if (response.preserved_downtime !== undefined) {
         // Rétrocompatibilité v4.0.96
-        logger.info(`✅ [v4.0.97] downtime_justified=${justified} sauvegardé, downtime_minutes PRÉSERVÉ: ${response.preserved_downtime} min`);
+        logger.info(`✅ [v4.0.97] is_justified=${justified} sauvegardé, downtime_minutes PRÉSERVÉ: ${response.preserved_downtime} min`);
       } else {
         logger.warn(`⚠️ [v4.0.97] Réponse inattendue (pas de preserved_data):`, response);
       }
       
     } catch (error) {
-      logger.error('❌ [v4.0.95] Erreur sauvegarde downtime_justified:', error);
+      logger.error('❌ [v4.0.95] Erreur sauvegarde is_justified:', error);
       
       // 🛡️ v3.5.0: Message utilisateur friendly
       if (error instanceof ApiError) {
