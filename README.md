@@ -8115,15 +8115,70 @@ PUT /api/production/554 429 (Too Many Requests)
 
 ---
 
+## ❓ FAQ - Erreurs JavaScript et Cache
+
+### Erreur: "saveJustification is not defined"
+
+**Cause**: Cache navigateur contenant une ancienne version du code JavaScript.
+
+**Solution**:
+1. **Vider le cache navigateur** : `Ctrl+Shift+Delete` (Chrome/Edge) ou `Ctrl+Shift+Suppr` (Firefox)
+2. **Hard reload** : `Ctrl+Shift+R` ou `Ctrl+F5`
+3. **Navigation privée** : Tester en mode navigation privée pour confirmer
+4. **Vérifier version** : Ouvrir console navigateur (F12) et taper `console.log(document.querySelector('script[src*="app.js"]').src)`
+
+**Détails Techniques** (v4.0.174):
+- La fonction correcte est `saveJustificationToDatabase()` (ligne 5604 de app.js)
+- Tous les appels utilisent `this.saveJustificationToDatabase()` correctement
+- Le code actuel ne contient AUCUN appel à `saveJustification()` sans suffixe
+- Le système de cache-busting est actif : `app.js?v=<timestamp>`
+
+### Erreur: "Unexpected number" ou référence à v4.1.4
+
+**Cause**: Version v4.1.4 n'existe pas dans le code. Artefact de cache navigateur.
+
+**Solution**: Même procédure que ci-dessus (vider cache + hard reload).
+
+**Détails Techniques**:
+- Version actuelle : v4.0.174
+- Aucune référence à v4.1.4 dans la codebase
+- Système de versioning automatique avec `Date.now()`
+
+### Système de Cache-Busting
+
+Le système charge automatiquement les versions à jour :
+
+```typescript
+const cacheBuster = `v=${Date.now()}`  // Ligne 995 index.tsx
+<script src={`/static/app.js?${cacheBuster}`}></script>  // Ligne 2709
+```
+
+Chaque build génère un nouveau timestamp, forçant le rechargement des scripts.
+
+### Comment vérifier si le cache est le problème ?
+
+```javascript
+// Dans la console navigateur (F12)
+// 1. Vérifier l'URL du script chargé
+document.querySelector('script[src*="app.js"]').src
+// Doit contenir: /static/app.js?v=<timestamp récent>
+
+// 2. Comparer avec les autres scripts
+document.querySelectorAll('script[src*="?v="]').forEach(s => console.log(s.src))
+// Tous doivent avoir le MÊME timestamp
+
+// 3. Si timestamps différents = cache partiel
+// Solution: Ctrl+Shift+Delete + redémarrer navigateur
+```
+
+---
+
 ## 📞 Support
 
 Pour toute question ou problème:
-1. Vérifier les logs PM2: `pm2 logs tableau-production --nostream`
-2. Consulter la documentation des hotfix dans le dossier racine
-3. Utiliser le script de redémarrage propre: `./scripts/clean-restart.sh`
-
----
-ix dans le dossier racine
-3. Utiliser le script de redémarrage propre: `./scripts/clean-restart.sh`
+1. Vérifier les logs PM2: `pm2 logs webapp-dev --nostream`
+2. Tester l'application: `curl http://localhost:3000/api/health`
+3. Vider cache navigateur si erreurs JavaScript (voir FAQ ci-dessus)
+4. Consulter la documentation des versions dans README.md
 
 ---
