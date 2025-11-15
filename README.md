@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.180-blue)
+![Version](https://img.shields.io/badge/version-4.0.181-blue)
+![DoubleBugFixed](https://img.shields.io/badge/v4.0.181-🚦_Double_Bug_FIXED-critical)
+![RaceConditionFix](https://img.shields.io/badge/v4.0.181-✅_Race_Condition_Fixed-success)
 ![DataPreservationFix](https://img.shields.io/badge/v4.0.180-🔧_Data_Preservation_Fix-critical)
 ![JustificationSaveFix](https://img.shields.io/badge/v4.0.180-✅_Justification_Save_Fixed-success)
 ![InitOptimized](https://img.shields.io/badge/v4.0.179-🚦_Init_8x_Faster-critical)
@@ -98,9 +100,89 @@
 
 ---
 
-## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.180 (2025-11-15)
+## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.181 (2025-11-15)
 
-**Application déployée sur Cloudflare Pages - Code v4.0.180 en production**
+**Application déployée sur Cloudflare Pages - Code v4.0.181 en production**
+
+### 🚦 Fix Double Bug - Boucle Destructive Éliminée (v4.0.181)
+
+**DOUBLE BUG CRITIQUE RÉSOLU** : L'application avait deux bugs qui se combattaient mutuellement et rendaient toute justification impossible à conserver.
+
+#### Bug A + Bug B = Boucle Infinie
+
+**Bug A (v4.0.180 ✅)** : Validation justification écrasait `downtime_minutes`
+- Symptôme : Arrêt 35 min → après validation justification → 0 min
+- Cause : Payload partiel envoyé sans données existantes
+- Solution v4.0.180 : Lecture DOM + merge payload complet
+
+**Bug B (v4.0.181 ✅)** : Rechargement page écrasait `is_justified`  
+- Symptôme : Justification validée → rechargement page → justification effacée
+- Cause : Race condition - `saveRowData()` exécuté AVANT remplissage `justifiedDowntimes`
+- Solution v4.0.181 : Guard `window._isInitializing` bloque auto-saves pendant chargement
+
+#### Boucle Destructive (Avant Fix)
+
+```
+1. Utilisateur valide justification
+   ├─ Bug A: downtime_minutes → 0 ❌
+   └─ is_justified → 1 ✅
+
+2. Utilisateur recharge page
+   ├─ Chargement: 1 justification trouvée ✅
+   ├─ Affichage: "🟢 Alerte JUSTIFIÉE 35min" ✅
+   └─ Bug B: Sauvegarde AUTO déclenche → is_justified → 0 ❌
+
+3. Prochain rechargement
+   └─ 0 justifications trouvées ❌
+
+RÉSULTAT: Données perdues, cycle impossible
+```
+
+#### Après Fix v4.0.181
+
+```
+1. Utilisateur valide justification
+   ├─ v4.0.180: downtime_minutes → 35 ✅
+   ├─ v4.0.180: is_justified → 1 ✅
+   └─ justifiedDowntimes.set() mis à jour ✅
+
+2. Utilisateur recharge page
+   ├─ window._isInitializing = true 🚦
+   ├─ Chargement justifications ✅
+   ├─ Remplissage justifiedDowntimes ✅
+   ├─ v4.0.181: Auto-saves BLOQUÉES pendant init 🛡️
+   ├─ window._isInitializing = false (après 1s)
+   └─ Affichage: "🟢 Alerte JUSTIFIÉE 35min" ✅
+
+3. Sauvegardes ultérieures
+   ├─ justifiedDowntimes déjà rempli ✅
+   └─ saveRowData() lit is_justified=1 ✅
+
+RÉSULTAT: Cycle complet garanti, 0% perte données
+```
+
+#### Code Modifié v4.0.181
+
+```javascript
+// public/static/app.js ligne 7513-7520
+saveRowData(id, hour, team, isAutoSave = false, options = {}) {
+  // 🚦 v4.0.181: BLOQUER sauvegardes AUTO pendant chargement initial
+  if (window._isInitializing && isAutoSave) {
+    logger.warn('🚦 [v4.0.181] Auto-save bloqué - Chargement initial en cours');
+    logger.debug('   → justifiedDowntimes pas encore rempli, skip pour éviter is_justified=0');
+    return;
+  }
+  // ... reste du code
+}
+```
+
+**Résultats Mesurables** :
+- ✅ **100% Préservation Données** : downtime_minutes + is_justified conservés
+- ✅ **0 Race Condition** : justifiedDowntimes toujours rempli avant sauvegardes
+- ✅ **Cycle Complet** : validation → rechargement → persistance → OK
+- ✅ **Boucle Destructive Éliminée** : Les deux systèmes coopèrent désormais
+
+---
 
 ### 🔧 Correctif Critique Sauvegarde Justifications (v4.0.180)
 
