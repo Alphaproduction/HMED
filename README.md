@@ -2,7 +2,9 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.179-blue)
+![Version](https://img.shields.io/badge/version-4.0.180-blue)
+![DataPreservationFix](https://img.shields.io/badge/v4.0.180-🔧_Data_Preservation_Fix-critical)
+![JustificationSaveFix](https://img.shields.io/badge/v4.0.180-✅_Justification_Save_Fixed-success)
 ![InitOptimized](https://img.shields.io/badge/v4.0.179-🚦_Init_8x_Faster-critical)
 ![FlagImplemented](https://img.shields.io/badge/v4.0.179-✅_isInitializing_Flag-success)
 ![PerformanceOptimized](https://img.shields.io/badge/v4.0.178-⚡_Performance_Optimized-success)
@@ -96,9 +98,49 @@
 
 ---
 
-## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.179 (2025-11-15)
+## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.180 (2025-11-15)
 
-**Application déployée sur Cloudflare Pages - Code v4.0.179 en production**
+**Application déployée sur Cloudflare Pages - Code v4.0.180 en production**
+
+### 🔧 Correctif Critique Sauvegarde Justifications (v4.0.180)
+
+**Problème Résolu** : Validation justification écrasait données existantes (downtime_minutes → 0, quantity → null)
+
+**Bug Identifié** :
+```javascript
+// ❌ AVANT: Payload incomplet écrase données
+{
+  "quantity_produced": null,        // ❌ Devrait être "1000"
+  "quantity_compliant": null,       // ❌ Devrait être "100"
+  "downtime_minutes": 0,            // ❌ Devrait être 35
+  "is_justified": 1                 // ✅ Correct
+}
+
+// ✅ APRÈS: Payload complet préserve données
+{
+  "quantity_produced": "1000",      // ✅ PRÉSERVÉ
+  "quantity_compliant": "100",      // ✅ PRÉSERVÉ
+  "downtime_minutes": 35,           // ✅ PRÉSERVÉ
+  "is_justified": 1                 // ✅ AJOUTÉ
+}
+```
+
+**Solution Implémentée** :
+- 📖 **Lecture DOM** : Extraction données actuelles via `querySelector()`
+- 🔄 **Merge Payload** : Fusion données existantes + `is_justified=1` (spread operator)
+- 📤 **Queue Manager** : Envoi via `queueManager.enqueue()` avec `isSilent=true`
+- 🛡️ **Protection Données** : Préservation totale de `downtime_minutes`, `quantity_produced`, etc.
+
+**Résultats** :
+- ✅ **Données Préservées** : Aucune perte de données lors validation justifications
+- ✅ **Flag Correct** : `is_justified=1` correctement mis à jour dans `production_data`
+- ✅ **Arrêts Persistants** : Arrêts justifiés restent visibles après rechargement page
+- ✅ **0 Bug** : Case ne clignote plus après justification
+
+**Fichiers Modifiés** :
+- `public/static/multi-downtime-justification.js` (saveToSystem ligne 1068-1116)
+
+---
 
 ### 🚦 Optimisation Chargement Initial (v4.0.179)
 
