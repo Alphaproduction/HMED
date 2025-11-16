@@ -1132,13 +1132,17 @@
         
         // ✅ Si données trouvées (AppContext OU DOM), MERGE et envoyer
         if (currentData) {
-          // ✅ MERGE avec is_justified=1 (PRÉSERVER toutes données existantes)
+          // 🔥 v4.0.209: FIX BUG A DÉFINITIF - NE PAS envoyer downtime_minutes lors de justification
+          // Le backend le recalculera automatiquement depuis quantity_produced
+          const { downtime_minutes, ...currentDataWithoutDowntime } = currentData;
+          
+          // ✅ MERGE avec is_justified=1 (PRÉSERVER toutes données SAUF downtime_minutes)
           const mergedPayload = {
-            ...currentData,
+            ...currentDataWithoutDowntime,
             is_justified: 1  // ← Nouvelle valeur
           };
           
-          logger.info('✅ [v4.0.184] Payload fusionné (COMPLET + is_justified=1):', mergedPayload);
+          logger.info('✅ [v4.0.209] Payload fusionné (is_justified=1, downtime_minutes OMIS):', mergedPayload);
           
           // 📤 ENVOYER via queueManager (garantit sauvegarde)
           if (window.queueManager) {

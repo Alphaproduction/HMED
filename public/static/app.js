@@ -7707,24 +7707,15 @@ class ProductionDashboard {
         quantity_produced: produced,
         quantity_compliant: compliant,
         operator_comment: comment || currentRowData.operator_comment || ''
-      } : {
-        // ⚠️ FALLBACK si AppContext indisponible
-        id: id,
-        produced: produced,
-        compliant: compliant,
-        comment: comment,
-        fabrication_order: this.currentFabricationOrder || '',
-        batch_number: this.currentBatchNumber || '',
-        hourlyTarget: hourlyTarget,
-        downtime_minutes: downtime_minutes || 0,
-        is_justified: 0,
-        quantity_produced: produced,
-        quantity_compliant: compliant,
-        operator_comment: comment || '',
-        production_date: this.currentDate,
-        hour: hour,
-        team: team
-      };
+      } : null;  // 🔥 v4.0.209: PLUS DE FALLBACK - Si AppContext indisponible, payload = null
+      
+      // 🔥 v4.0.209: FIX BUG B - Si AppContext indisponible, SKIP sauvegarde
+      if (!mergedPayload) {
+        logger.error('❌ [v4.0.209] SKIP sauvegarde - AppContext indisponible!', {hour, team, id});
+        logger.warn('   → Ligne introuvable dans AppContext.freshData');
+        logger.warn('   → Données partielles NON envoyées pour éviter perte de données');
+        return;  // STOP ici, ne pas envoyer de payload partiel
+      }
       
       logger.info(`✅ [v4.0.198 DIRECT] Payload fusionné:`, mergedPayload);
       
