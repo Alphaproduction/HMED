@@ -994,7 +994,7 @@ app.get('/', (c) => {
   // Cache busting dynamique - timestamp actuel
   // 🔥 v4.0.189: Fix Bug A freshData + diagnostic condition (invalide cache Cloudflare)
   // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
-  const APP_VERSION = '4.0.197';
+  const APP_VERSION = '4.0.208';
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
