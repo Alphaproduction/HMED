@@ -7553,15 +7553,15 @@ class ProductionDashboard {
   // Version simplifiée et non-bloquante utilisant localStorage queue
   // 🛡️ v4.0.63: Ajout paramètre options pour flag isSilent (AUTO-FIX silencieux au démarrage)
   saveRowData(id, hour, team, isAutoSave = false, options = {}) {
-    // 🚦 v4.0.184: STATE MACHINE - BLOQUER sauvegardes tant que état !== READY
-    // PROBLÈME ROOT CAUSE: saveRowData() lit justifiedDowntimes AVANT qu'il ne soit rempli
-    // RÉSULTAT: Envoie is_justified=0 qui écrase justifications BDD
-    // SOLUTION: Vérifier APP_STATE.appState au lieu de flag arbitraire
-    if (window.APP_STATE?.appState !== 'READY' && isAutoSave) {
-      logger.warn('🚦 [v4.0.184] Auto-save bloqué - État: ' + (window.APP_STATE?.appState || 'undefined'));
-      logger.debug('   → Sauvegardes autorisées uniquement en état READY');
-      logger.debug('   → justifiedDowntimes pas encore rempli, skip pour éviter is_justified=0');
-      return;
+    // 🚨 v4.0.211 ÉTAPE 1: DÉSACTIVATION COMPLÈTE AUTO-SAVE (URGENCE)
+    // Selon directive utilisateur: "Il vaut mieux ne pas avoir d'auto-sauvegarde 
+    // qu'une auto-sauvegarde qui corrompt les données"
+    // Cette fonction sera réécrite en ÉTAPE 2 pour lire depuis AppContext
+    if (isAutoSave) {
+      logger.warn('🚨 [v4.0.211 URGENCE] Auto-save DÉSACTIVÉ temporairement');
+      logger.warn('   → Stoppe hémorragie: is_justified=0 ne sera plus envoyé');
+      logger.warn('   → Sauvegarde manuelle uniquement (bouton Sauvegarder)');
+      return;  // STOP COMPLET des auto-saves
     }
     
     // 🛑 v4.0.168: Bloquer auto-saves pendant justifications
@@ -7674,8 +7674,9 @@ class ProductionDashboard {
       
       if (window.AppContext?.freshData) {
         // Trouver la ligne complète par hour/team
+        // 🔥 v4.0.211: FIX - team est un nombre (1 ou 2), comparaison directe
         currentRowData = window.AppContext.freshData.find(row => 
-          row.hour === hour && String(row.team_number) === String(team)
+          row.hour === hour && row.team_number === team
         );
         
         if (currentRowData) {
@@ -7689,35 +7690,33 @@ class ProductionDashboard {
         logger.error('❌ [v4.0.198] CRITIQUE: AppContext.freshData indisponible!');
       }
       
-      // 🔥 v4.0.198: MERGE COMPLET - Fusionner modifications avec état AppContext
-      // DIRECTIVE v4.0.190: TOUS les champs BDD doivent être préservés
-      const mergedPayload = currentRowData ? {
-        // ✅ PRÉSERVER état complet depuis AppContext (is_justified inclus)
-        ...currentRowData,
-        // ✅ MERGER modifications utilisateur
+      // 🔥 v4.0.211 ÉTAPE 2: RECONSTRUCTION COMPLÈTE selon directive utilisateur
+      // "Lire l'état complet depuis AppContext.freshData, MERGE modification, envoyer payload COMPLET"
+      // Cette fonction fait EXACTEMENT la même chose que la fonction de justification
+      
+      if (!currentRowData) {
+        logger.error('❌ [v4.0.211] SKIP sauvegarde - AppContext.freshData indisponible!', {hour, team, id});
+        logger.warn('   → Ligne introuvable dans AppContext.freshData');
+        logger.warn('   → Source de vérité unique non accessible');
+        logger.warn('   → Données partielles NON envoyées pour éviter corruption');
+        return;  // STOP ici, ne JAMAIS envoyer de payload partiel
+      }
+      
+      // ✅ MERGE: État complet + Modifications utilisateur
+      const mergedPayload = {
+        ...currentRowData,                    // ← État COMPLET depuis AppContext (is_justified inclus!)
+        // Modifications utilisateur (saisie manuelle)
         id: id,
-        produced: produced,
-        compliant: compliant,
-        comment: comment,
+        quantity_produced: produced,
+        quantity_compliant: compliant,
+        operator_comment: comment || currentRowData.operator_comment || '',
         fabrication_order: this.currentFabricationOrder || currentRowData.fabrication_order || '',
         batch_number: this.currentBatchNumber || currentRowData.batch_number || '',
         hourlyTarget: hourlyTarget,
-        downtime_minutes: downtime_minutes !== undefined ? downtime_minutes : currentRowData.downtime_minutes,
-        // is_justified: currentRowData.is_justified (déjà dans spread)
-        quantity_produced: produced,
-        quantity_compliant: compliant,
-        operator_comment: comment || currentRowData.operator_comment || ''
-      } : null;  // 🔥 v4.0.209: PLUS DE FALLBACK - Si AppContext indisponible, payload = null
+        downtime_minutes: downtime_minutes !== undefined ? downtime_minutes : currentRowData.downtime_minutes
+      };
       
-      // 🔥 v4.0.209: FIX BUG B - Si AppContext indisponible, SKIP sauvegarde
-      if (!mergedPayload) {
-        logger.error('❌ [v4.0.209] SKIP sauvegarde - AppContext indisponible!', {hour, team, id});
-        logger.warn('   → Ligne introuvable dans AppContext.freshData');
-        logger.warn('   → Données partielles NON envoyées pour éviter perte de données');
-        return;  // STOP ici, ne pas envoyer de payload partiel
-      }
-      
-      logger.info(`✅ [v4.0.198 DIRECT] Payload fusionné:`, mergedPayload);
+      logger.info(`✅ [v4.0.211] Payload COMPLET fusionné (is_justified préservé):`, mergedPayload);
       
       // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
       // 🛡️ v4.0.63: Passer options (ex: {isSilent: true}) pour éviter event loop au démarrage
