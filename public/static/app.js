@@ -4,7 +4,7 @@
 // MISE À JOUR: 2025-11-16 10:48 UTC
 //
 // 🔥 v4.0.199: VÉRIFICATION CHARGEMENT
-console.log('%c🔥🔥🔥 APP.JS v4.0.199 CHARGÉ!', 'background: #00f; color: #fff; font-size: 24px; padding: 10px;');
+console.log('%c🔥🔥🔥 APP.JS v4.0.211 CHARGÉ!', 'background: #00f; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: 1763290096');
 console.log('🎯 Fix: Payload merge complet depuis AppContext.freshData');
 //

@@ -5,7 +5,7 @@
  * 
  * 🔥 v4.0.200: VÉRIFICATION CHARGEMENT
  */
-console.log('%c🔥🔥🔥 QUEUEMANAGER.JS v4.0.200 CHARGÉ!', 'background: #0f0; color: #000; font-size: 20px; padding: 10px;');
+console.log('%c🔥🔥🔥 QUEUEMANAGER.JS v4.0.211 CHARGÉ!', 'background: #0f0; color: #000; font-size: 20px; padding: 10px;');
 console.log('📍 Timestamp: 1763290096');
 console.log('🎯 Fix: Diagnostic payload complet');
 
