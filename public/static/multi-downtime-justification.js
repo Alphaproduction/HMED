@@ -1079,8 +1079,9 @@
         
         if (window.AppContext?.freshData) {
           // Trouver la ligne dans AppContext.freshData par hour/team
+          // 🔥 v4.0.210: FIX - team est un nombre (1 ou 2), pas un string ("T1" ou "T2")
           const matchingRow = window.AppContext.freshData.find(row => 
-            row.hour === hour && String(row.team_number) === String(team)
+            row.hour === hour && row.team_number === team
           );
           
           if (matchingRow) {
@@ -1116,7 +1117,7 @@
                   hourlyTarget: window.dashboard?.getCurrentHourlyTarget?.() || 2400,
                   production_date: data.production_date || window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
                   hour: hour,
-                  team: team
+                  team_number: team  // 🔥 v4.0.210: FIX - Utiliser team_number (nom colonne BDD)
                 };
                 logger.info('✅ [v4.0.192] Données lues depuis API BDD (downtime_minutes préservé):', currentData);
               } else {
