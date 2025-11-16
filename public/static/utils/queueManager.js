@@ -1,7 +1,15 @@
 /**
  * QueueManager - Gestion de la file d'attente localStorage
- * Gère la persistance des changements de production en mode offline-first
+ * VERSION: v4.0.200 - FIX CACHE CDN + PAYLOAD DIAGNOSTIC
+ * MISE À JOUR: 2025-11-16 10:56 UTC
  * 
+ * 🔥 v4.0.200: VÉRIFICATION CHARGEMENT
+ */
+console.log('%c🔥🔥🔥 QUEUEMANAGER.JS v4.0.200 CHARGÉ!', 'background: #0f0; color: #000; font-size: 20px; padding: 10px;');
+console.log('📍 Timestamp: 1763290096');
+console.log('🎯 Fix: Diagnostic payload complet');
+
+/**
  * Architecture:
  * - UI Layer: onChange → enqueue() → localStorage (1-2ms, non-bloquant)
  * - Sync Layer: setInterval(10s) → processQueue() → API (async, n'affecte jamais l'UI)

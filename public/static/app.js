@@ -1,7 +1,12 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.178 - OPTIMISATION PERFORMANCE + DEBOUNCING
-// MISE À JOUR: 2025-11-15
+// VERSION: v4.0.199 - FIX CACHE CDN + PAYLOAD MERGE
+// MISE À JOUR: 2025-11-16 10:48 UTC
+//
+// 🔥 v4.0.199: VÉRIFICATION CHARGEMENT
+console.log('%c🔥🔥🔥 APP.JS v4.0.199 CHARGÉ!', 'background: #00f; color: #fff; font-size: 24px; padding: 10px;');
+console.log('📍 Timestamp: 1763290096');
+console.log('🎯 Fix: Payload merge complet depuis AppContext.freshData');
 //
 // 🚀 OPTIMISATIONS v4.0.178:
 // - Debouncing intelligent pour recalculs KPIs (300ms)
@@ -7659,44 +7664,37 @@ class ProductionDashboard {
       // SOLUTION: Lire depuis AppContext.freshData (source de vérité COMPLÈTE)
       let currentRowData = null;
       
-      // 🔥 v4.0.191: DIAGNOSTIC COMPLET pour comprendre pourquoi currentRowData est null
-      logger.info(`🔍 [v4.0.191 DIAGNOSTIC] saveRowData appelé avec:`);
+      // 🔥 v4.0.198: INJECTION DIRECTE - Fix cache CDN
+      logger.info(`🔥🔥🔥 [v4.0.198 DIRECT] saveRowData appelé avec:`);
       logger.info(`   → hour="${hour}" (type: ${typeof hour})`);
       logger.info(`   → team="${team}" (type: ${typeof team})`);
+      logger.info(`   → id="${id}" (type: ${typeof id})`);
       logger.info(`   → AppContext.freshData exists: ${!!window.AppContext?.freshData}`);
       logger.info(`   → AppContext.freshData.length: ${window.AppContext?.freshData?.length || 0}`);
       
       if (window.AppContext?.freshData) {
-        // LOG: Afficher les 3 premières lignes de freshData pour comprendre la structure
-        logger.info(`🔍 [v4.0.191] Exemples freshData (3 premières lignes):`);
-        window.AppContext.freshData.slice(0, 3).forEach((row, i) => {
-          logger.info(`   ${i+1}. hour="${row.hour}", team=${row.team}, team_number=${row.team_number}, is_justified=${row.is_justified}`);
-        });
-        
         // Trouver la ligne complète par hour/team
         currentRowData = window.AppContext.freshData.find(row => 
           row.hour === hour && String(row.team_number) === String(team)
         );
         
         if (currentRowData) {
-          logger.info(`✅ [v4.0.191] État complet trouvé dans AppContext.freshData:`, currentRowData);
+          logger.info(`✅ [v4.0.198] État AppContext trouvé:`, currentRowData);
         } else {
-          logger.error(`❌ [v4.0.191] CRITIQUE: Ligne introuvable dans freshData!`);
+          logger.error(`❌ [v4.0.198] CRITIQUE: Ligne introuvable!`);
           logger.error(`   → Recherché: hour="${hour}", team="${team}"`);
-          logger.error(`   → freshData contient ${window.AppContext.freshData.length} lignes`);
-          // Afficher TOUTES les heures disponibles pour déboguer
-          logger.error(`   → Heures disponibles:`, window.AppContext.freshData.map(r => `${r.hour}_T${r.team_number}`).join(', '));
+          logger.error(`   → Heures dispos:`, window.AppContext.freshData.map(r => `${r.hour}_T${r.team_number}`).join(', '));
         }
       } else {
-        logger.error('❌ [v4.0.191] CRITIQUE: AppContext.freshData indisponible!');
+        logger.error('❌ [v4.0.198] CRITIQUE: AppContext.freshData indisponible!');
       }
       
-      // 🔥 v4.0.190: MERGE - Fusionner modifications utilisateur avec état complet
-      // Garantit que TOUS les champs BDD sont préservés (is_justified, downtime_minutes, etc.)
+      // 🔥 v4.0.198: MERGE COMPLET - Fusionner modifications avec état AppContext
+      // DIRECTIVE v4.0.190: TOUS les champs BDD doivent être préservés
       const mergedPayload = currentRowData ? {
-        // ✅ PRÉSERVER état complet depuis AppContext
+        // ✅ PRÉSERVER état complet depuis AppContext (is_justified inclus)
         ...currentRowData,
-        // ✅ MERGER modifications utilisateur (quantités, commentaire)
+        // ✅ MERGER modifications utilisateur
         id: id,
         produced: produced,
         compliant: compliant,
@@ -7704,13 +7702,13 @@ class ProductionDashboard {
         fabrication_order: this.currentFabricationOrder || currentRowData.fabrication_order || '',
         batch_number: this.currentBatchNumber || currentRowData.batch_number || '',
         hourlyTarget: hourlyTarget,
-        downtime_minutes: downtime_minutes,
-        // is_justified provient de currentRowData (déjà dans AppContext)
-        quantity_produced: produced,  // API format
-        quantity_compliant: compliant,  // API format
+        downtime_minutes: downtime_minutes !== undefined ? downtime_minutes : currentRowData.downtime_minutes,
+        // is_justified: currentRowData.is_justified (déjà dans spread)
+        quantity_produced: produced,
+        quantity_compliant: compliant,
         operator_comment: comment || currentRowData.operator_comment || ''
       } : {
-        // ⚠️ FALLBACK si AppContext indisponible (ne devrait jamais arriver si loadProductionData OK)
+        // ⚠️ FALLBACK si AppContext indisponible
         id: id,
         produced: produced,
         compliant: compliant,
@@ -7718,8 +7716,8 @@ class ProductionDashboard {
         fabrication_order: this.currentFabricationOrder || '',
         batch_number: this.currentBatchNumber || '',
         hourlyTarget: hourlyTarget,
-        downtime_minutes: downtime_minutes,
-        is_justified: 0,  // Valeur par défaut conservatrice
+        downtime_minutes: downtime_minutes || 0,
+        is_justified: 0,
         quantity_produced: produced,
         quantity_compliant: compliant,
         operator_comment: comment || '',
@@ -7728,7 +7726,7 @@ class ProductionDashboard {
         team: team
       };
       
-      logger.info(`✅ [v4.0.190] Payload fusionné (COMPLET):`, mergedPayload);
+      logger.info(`✅ [v4.0.198 DIRECT] Payload fusionné:`, mergedPayload);
       
       // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
       // 🛡️ v4.0.63: Passer options (ex: {isSilent: true}) pour éviter event loop au démarrage

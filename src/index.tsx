@@ -994,7 +994,7 @@ app.get('/', (c) => {
   // Cache busting dynamique - timestamp actuel
   // 🔥 v4.0.189: Fix Bug A freshData + diagnostic condition (invalide cache Cloudflare)
   // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
-  const APP_VERSION = '4.0.196';
+  const APP_VERSION = '4.0.197';
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -2658,7 +2658,7 @@ app.get('/', (c) => {
         {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
         {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
-        {/* 🚀 QUEUE-BASED ARCHITECTURE v2.0.0: Charger QueueManager AVANT app.js */}
+        {/* 🔥 v4.0.206: QueueManager avec cacheBuster dynamique */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
         {/* 🛡️ v4.0.71: Wrapper fetch universel avec retry + timeout */}
         <script src={`/static/utils/fetch-with-retry.js?${cacheBuster}`}></script>
@@ -2705,32 +2705,139 @@ app.get('/', (c) => {
         {/* ✅ double-zero-and-persistence.js migré vers modules/double-zero-persistence.js (ES6) */}
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
-        {/* 🔥 v1.1.7: APPLICATION PRINCIPALE - Dashboard + Listeners */}
-        {/* 🔧 v1.1.8: Chargé comme module ES6 (import statements) */}
-        {/* 🔧 v4.0.75: multi-downtime-justification.js maintenant chargé dynamiquement depuis app.js */}
-        {/* SOLUTION: app.js charge multi-downtime APRÈS que window.dashboard existe */}
-        <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
+        {/* 🔥 v4.0.206: INJECTION INLINE AVANT APP.JS - Timing critique! */}
         <script dangerouslySetInnerHTML={{__html: `
-console.log('🔥 [v4.0.196 INJECTION] Override saveRowData démarré...');
-setTimeout(function() {
-  if (window.dashboard && window.dashboard.saveRowData) {
-    const originalSave = window.dashboard.saveRowData.bind(window.dashboard);
-    window.dashboard.saveRowData = async function(hour, team, produced, compliant, comment, id, downtime_minutes, hourlyTarget, options) {
-      let currentRowData = null;
-      console.log('🔍 [v4.0.196 INJECTION] saveRowData appelé:', hour, team);
-      console.log('   → AppContext.freshData exists:', !!window.AppContext?.freshData);
-      if (window.AppContext?.freshData) {
-        currentRowData = window.AppContext.freshData.find(row => row.hour === hour && String(row.team_number) === String(team));
-        console.log(currentRowData ? '✅ [v4.0.196] État trouvé' : '❌ [v4.0.196] État ABSENT', currentRowData);
-      }
-      const mergedPayload = currentRowData ? {...currentRowData, id, produced, compliant, comment, quantity_produced: produced, quantity_compliant: compliant, operator_comment: comment || currentRowData.operator_comment || ''} : {id, produced, compliant, comment, is_justified: 0};
-      console.log('✅ [v4.0.196 INJECTION] Payload:', mergedPayload);
-      if (window.queueManager) window.queueManager.enqueue({type: 'save', data: mergedPayload, options});
-    };
-    console.log('✅ [v4.0.196 INJECTION] saveRowData override OK');
+// 🔥 v4.0.206: INJECTION INLINE + FIX ID UNDEFINED - Fichiers originaux avec cacheBuster
+console.log('%c🔥🔥🔥 v4.0.206 INJECTION INLINE DÉMARRÉE', 'background: #ff0; color: #000; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('📍 Timestamp: 1763293000');
+console.log('🎯 Fix: Fichiers originaux app.js/queueManager.js + récupération ID');
+
+// Attendre chargement dashboard
+(function injectSaveRowDataOverride() {
+  if (!window.dashboard?.saveRowData) {
+    console.log('⏳ [v4.0.206] Dashboard pas prêt, retry 500ms...');
+    setTimeout(injectSaveRowDataOverride, 500);
+    return;
   }
-}, 2000);
+  
+  console.log('%c✅ [v4.0.206] Dashboard détecté, injection override...', 'background: #0f0; color: #000; font-size: 18px; padding: 5px;');
+  
+  // Sauvegarder fonction originale
+  const originalSaveRowData = window.dashboard.saveRowData.bind(window.dashboard);
+  
+  // Override complet avec merge depuis AppContext
+  window.dashboard.saveRowData = async function(hour, team, produced, compliant, comment, id, downtime_minutes, hourlyTarget, options) {
+    console.log('%c🔥🔥🔥 [v4.0.206 INLINE] saveRowData OVERRIDE appelé', 'background: #00f; color: #fff; font-size: 16px; padding: 5px;');
+    console.log('   → TOUS paramètres reçus:', arguments);
+    console.log('   → hour:', hour, typeof hour);
+    console.log('   → team:', team, typeof team);
+    console.log('   → produced:', produced, typeof produced);
+    console.log('   → compliant:', compliant, typeof compliant);
+    console.log('   → comment:', comment, typeof comment);
+    console.log('   → id:', id, typeof id);
+    console.log('   → downtime_minutes:', downtime_minutes, typeof downtime_minutes);
+    console.log('   → hourlyTarget:', hourlyTarget, typeof hourlyTarget);
+    console.log('   → options:', options, typeof options);
+    console.log('   → AppContext.freshData exists:', !!window.AppContext?.freshData);
+    console.log('   → AppContext.freshData.length:', window.AppContext?.freshData?.length || 0);
+    
+    // Lire état complet depuis AppContext.freshData
+    let currentRowData = null;
+    if (window.AppContext?.freshData) {
+      currentRowData = window.AppContext.freshData.find(row => 
+        row.hour === hour && String(row.team_number) === String(team)
+      );
+      
+      if (currentRowData) {
+        console.log('✅ [v4.0.206 INLINE] État AppContext trouvé:', currentRowData);
+        
+        // 🔥 v4.0.206: FIX CRITIQUE - Si id undefined, récupérer depuis AppContext
+        if (!id && currentRowData.id) {
+          id = currentRowData.id;
+          console.log('🔧 [v4.0.206] ID récupéré depuis AppContext:', id);
+        }
+      } else {
+        console.error('❌ [v4.0.206 INLINE] Ligne introuvable dans AppContext!', {hour, team});
+        
+        // 🔥 v4.0.206: FALLBACK DOM - Récupérer ID depuis attribut data-id
+        const row = document.querySelector(\`tr[data-hour="\${hour}"][data-team="\${team}"]\`);
+        if (row?.dataset?.id) {
+          id = parseInt(row.dataset.id);
+          console.log('🔧 [v4.0.206] ID récupéré depuis DOM (fallback):', id);
+        } else {
+          console.error('❌ [v4.0.206] ID introuvable même dans DOM!', {row, dataset: row?.dataset});
+        }
+      }
+    } else {
+      console.error('❌ [v4.0.206] AppContext.freshData indisponible!');
+    }
+    
+    // Merge complet préservant TOUS les champs
+    const mergedPayload = currentRowData ? {
+      ...currentRowData,  // Préserver TOUT (is_justified, downtime_minutes, etc.)
+      id: id,
+      produced: produced,
+      compliant: compliant,
+      comment: comment,
+      quantity_produced: produced,
+      quantity_compliant: compliant,
+      operator_comment: comment || currentRowData.operator_comment || '',
+      fabrication_order: this.currentFabricationOrder || currentRowData.fabrication_order || '',
+      batch_number: this.currentBatchNumber || currentRowData.batch_number || '',
+      hourlyTarget: hourlyTarget,
+      downtime_minutes: downtime_minutes !== undefined ? downtime_minutes : currentRowData.downtime_minutes
+    } : {
+      // Fallback si AppContext absent
+      id: id,
+      produced: produced,
+      compliant: compliant,
+      comment: comment,
+      quantity_produced: produced,
+      quantity_compliant: compliant,
+      operator_comment: comment || '',
+      fabrication_order: this.currentFabricationOrder || '',
+      batch_number: this.currentBatchNumber || '',
+      hourlyTarget: hourlyTarget,
+      downtime_minutes: downtime_minutes || 0,
+      is_justified: 0,
+      production_date: this.currentDate,
+      hour: hour,
+      team: team
+    };
+    
+    console.log('%c✅ [v4.0.206 INLINE] Payload fusionné:', 'background: #0f0; color: #000; font-size: 14px; padding: 3px;', mergedPayload);
+    
+    // Enqueue dans queueManager
+    if (window.queueManager) {
+      window.queueManager.enqueue({
+        type: 'save',
+        data: mergedPayload,
+        options: options || {}
+      });
+      
+      console.log('🚀 [v4.0.206 INLINE] Payload enqueued avec ID:', id);
+      
+      // Event custom
+      window.dispatchEvent(new CustomEvent('tableau-data-modified', {
+        detail: { id, hour, team, produced, compliant }
+      }));
+      
+      // UI feedback
+      const row = document.querySelector(\`tr[data-hour="\${hour}"][data-team="\${team}"]\`);
+      if (row) {
+        row.classList.add('sync-pending');
+        this.showSaveIndicator?.(row, 'saving');
+      }
+    } else {
+      console.error('❌ [v4.0.206] queueManager indisponible!');
+    }
+  };
+  
+  console.log('%c🎉 [v4.0.206 INLINE] Override saveRowData RÉUSSI!', 'background: #0f0; color: #000; font-size: 20px; padding: 10px; font-weight: bold;');
+})();
         `}} />
+        {/* 🔥 v4.0.206: app.js chargé APRÈS injection avec cacheBuster dynamique */}
+        <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
