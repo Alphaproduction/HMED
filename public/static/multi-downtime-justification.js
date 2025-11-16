@@ -1109,7 +1109,7 @@
                   id: data.id,
                   quantity_produced: data.quantity_produced,
                   quantity_compliant: data.quantity_compliant,
-                  downtime_minutes: data.downtime_minutes || 0,  // ← Depuis BDD, pas DOM
+                  downtime_minutes: data.downtime_minutes,  // 🔥 v4.0.208: FIX BUG A - NE PAS forcer à 0 si null/undefined
                   operator_comment: data.operator_comment || '',
                   fabrication_order: data.fabrication_order || window.dashboard?.currentFabricationOrder || '',
                   batch_number: data.batch_number || window.dashboard?.currentBatchNumber || '',
