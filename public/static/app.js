@@ -3668,14 +3668,24 @@ class ProductionDashboard {
       console.log('📊 [ÉTAPE 4/5] AFFICHAGE UI...');
       
       // 🔧 v4.0.187: AWAIT displayProductionData() car il fait un appel API asynchrone
-      // CRITIQUE: displayProductionData() charge justifications via API (ligne 5383)
-      // et remplit justifiedDowntimes Map (ligne 5501)
       await this.displayProductionData(productionData);
       
-      // 🚦 v4.0.182: DÉBLOQUER flag APRÈS displayProductionData()
-      // CRITIQUE: displayProductionData() remplit justifiedDowntimes (ligne 5486)
+      // ═══════════════════════════════════════════════════════════════
+      // 🔥 v4.0.228: CORRECTION CRITIQUE - Charger justifications depuis D1
+      // ═══════════════════════════════════════════════════════════════
+      // PROBLÈME: displayProductionData() ne remplit pas justifiedDowntimes
+      // Le code ancien était commenté (ligne 3876-3890)
+      // SOLUTION: Appeler loadJustificationsFromDatabase() explicitement
+      console.log('📥 [v4.0.228] Chargement justifications depuis D1...');
+      await this.loadJustificationsFromDatabase();
+      
+      // ✅ VÉRIFICATION: Logger le nombre de justifications chargées
+      console.log(`✅ [v4.0.228] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+      console.log('🗺️ [v4.0.228] Clés:', Array.from(this.justifiedDowntimes.keys()));
+      
+      // 🚦 v4.0.182: DÉBLOQUER flag APRÈS chargement complet des justifications
       // Les sauvegardes AUTO doivent attendre que justifiedDowntimes soit rempli
-      console.log('🚦 [v4.0.182] justifiedDowntimes rempli - Déblocage sauvegardes AUTO');
+      console.log('🚦 [v4.0.228] justifiedDowntimes rempli - Déblocage sauvegardes AUTO');
       window._isInitializing = false;
       
       if (window.APP_STATE) {
@@ -15988,10 +15998,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.APP_STATE.isDashboardLoaded = true;
     logger.info('✅ [v4.0.62] ÉTAPE 1/5: Dashboard UI créé');
     
-    // 🚀 v4.0.88: Initialiser le bootstrap événementiel pour charger les modules ES6
-    logger.info('📦 [v4.0.88] Initialisation du bootstrap événementiel...');
-    initBootstrap();
-    logger.info('✅ [v4.0.88] Bootstrap événementiel initialisé');
+    // 🚀 v4.0.225: Bootstrap géré par main.js (SUPPRIMÉ appel dupliqué)
+    // initBootstrap() est maintenant appelé UNE SEULE FOIS dans main.js
     
     // 📊 Ajouter bouton Performance Monitor
     setTimeout(() => {
