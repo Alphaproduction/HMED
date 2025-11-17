@@ -2,7 +2,8 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.184-blue)
+![Version](https://img.shields.io/badge/version-4.0.228-blue)
+![JustificationPersistence](https://img.shields.io/badge/v4.0.228-✅_Justification_Persistence_Fixed-critical)
 ![StateMachine](https://img.shields.io/badge/v4.0.184-🚦_STATE_MACHINE-critical)
 ![AppContextFix](https://img.shields.io/badge/v4.0.184-✅_AppContext_Source_Truth-success)
 ![ArchitecturalFix](https://img.shields.io/badge/v4.0.184-🏗️_Architectural_Fix-critical)
@@ -101,9 +102,102 @@
 
 ---
 
-## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.184 (2025-11-15)
+## 🚀 DÉPLOIEMENT PRODUCTION - v4.0.228 (2025-11-17)
 
-**Application déployée sur Cloudflare Pages - Code v4.0.184 en production**
+**Application déployée sur Cloudflare Pages - Code v4.0.228 en production**
+
+### 🔥 Fix Critique Persistance Justifications (v4.0.228)
+
+**CORRECTION MAJEURE** : Les justifications d'arrêt disparaissaient au rechargement de page (F5).
+
+#### 🚨 Problème Identifié
+
+**Symptômes** :
+- ✅ API D1 répondait correctement (`justificationsMap` remplie)
+- ❌ `justifiedDowntimes.size = 0` après rechargement
+- ❌ Justifications saisies perdues au F5
+
+**Analyse du Flux** :
+```javascript
+loadProductionData() ligne 3545
+├─ [ÉTAPE 1] Charge API production ✅
+├─ [ÉTAPE 2] Charge API justifications → justificationsMap ✅
+├─ [ÉTAPE 3] Fusion mergeData() → freshData ✅
+├─ [ÉTAPE 4] displayProductionData() ✅
+│   └─ Code loadJustificationsFromDatabase() COMMENTÉ ligne 3876 ❌
+└─ [RÉSULTAT] justifiedDowntimes vide ❌
+```
+
+**Cause Racine** :
+- `justificationsMap` (AppContext) ← Chargée depuis API ✅
+- `justifiedDowntimes` (UI State) ← JAMAIS remplie ❌
+- Code de transfert commenté depuis v2.3.18 (ligne 3876-3890)
+
+#### ✅ Solution v4.0.228
+
+**Ajout appel explicite `loadJustificationsFromDatabase()`** :
+
+```javascript
+// public/static/app.js ligne 3670-3685
+await this.displayProductionData(productionData);
+
+// 🔥 v4.0.228: CORRECTION CRITIQUE - Charger justifications depuis D1
+console.log('📥 [v4.0.228] Chargement justifications depuis D1...');
+await this.loadJustificationsFromDatabase();
+
+console.log(`✅ [v4.0.228] ${this.justifiedDowntimes.size} justifications restaurées`);
+console.log('🗺️ [v4.0.228] Clés:', Array.from(this.justifiedDowntimes.keys()));
+
+// Déblocage sauvegardes AUTO
+window._isInitializing = false;
+```
+
+#### 📊 Flux Corrigé
+
+```
+loadProductionData()
+├─ Charge production ✅
+├─ Charge justificationsMap (AppContext) ✅
+├─ Fusion freshData ✅
+├─ displayProductionData() ✅
+├─ loadJustificationsFromDatabase() ✅ [NOUVEAU]
+│   └─ Remplit justifiedDowntimes (UI State) ✅
+└─ Déblocage sauvegardes ✅
+```
+
+#### 🎯 Résultats
+
+| Métrique | Avant v4.0.228 | Après v4.0.228 | Gain |
+|----------|----------------|----------------|------|
+| **Persistance justifications** | ❌ Perdues au F5 | ✅ Conservées | +100% |
+| **justifiedDowntimes.size** | 0 (vide) | N (correcte) | ✅ OK |
+| **Déconnexion Maps** | Oui | Non | ✅ Résolu |
+
+#### 🔧 Tests Validation
+
+```bash
+# Test cycle complet:
+1. Saisir justification → Sauvegarder
+2. F5 (rechargement page)
+3. Vérifier justifiedDowntimes.size > 0 ✅
+4. Vérifier affichage justifications ✅
+```
+
+#### 📋 Fichiers Modifiés
+
+- `public/static/app.js` : Ajout appel `loadJustificationsFromDatabase()` ligne 3676-3685
+- `src/index.tsx` : Version 4.0.228
+
+#### 🏷️ Commit
+
+```bash
+Commit: cd35744
+Message: "v4.0.228: Correction CRITIQUE persistance justifications"
+```
+
+---
+
+## 🏗️ Fix Architectural Root Cause (v4.0.184)
 
 ### 🏗️ Fix Architectural Root Cause (v4.0.184)
 
