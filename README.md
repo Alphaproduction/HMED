@@ -451,9 +451,10 @@ saveRowData(id, hour, team, isAutoSave = false, options = {}) {
 
 ### 🌐 URLs Production
 
-- **Application** : https://ec825223.ch09.pages.dev
-- **API Health** : https://ec825223.ch09.pages.dev/api/health
-- **API Production** : https://ec825223.ch09.pages.dev/api/production/2025-01-15
+- **Application** : https://5ed6d5e7.ch09.pages.dev
+- **API Health** : https://5ed6d5e7.ch09.pages.dev/api/health
+- **API Production** : https://5ed6d5e7.ch09.pages.dev/api/production/2025-11-15
+- **API Justifications** : https://5ed6d5e7.ch09.pages.dev/api/downtime-justifications/2025-11-15
 
 ### ✅ Déploiement Réussi (v4.0.179)
 
