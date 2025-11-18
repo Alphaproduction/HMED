@@ -2713,6 +2713,10 @@ app.get('/', (c) => {
         {/* ✅ double-zero-and-persistence.js migré vers modules/double-zero-persistence.js (ES6) */}
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
+        
+        {/* 🔥 v4.0.232: JUSTIFICATION MULTI-ARRÊTS - Système de justification avec logs diagnostic */}
+        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
+        
         {/* 🔥 v4.0.208: Script inline v4.0.206 SUPPRIMÉ - app.js fait déjà le bon merge */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
       </body>
