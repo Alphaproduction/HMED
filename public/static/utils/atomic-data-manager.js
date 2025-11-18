@@ -174,100 +174,128 @@ class AtomicDataManager {
   }
   
   /**
-   * 🎯 FONCTION 2: updateRowAtomically
-   * Mise à jour atomique avec fusion intelligente
+   * 🔒 PILIER GSP 1: getFullRowState
+   * Garantit que l'objet a TOUTES les clés avec valeurs par défaut
    * 
    * GARANTIES:
-   * - Récupère les données existantes (AppContext)
+   * - Retourne TOUJOURS un objet complet avec toutes les clés
+   * - Aucune clé undefined ou null pour les champs numériques
+   * - Fusion avec AppContext si disponible
+   * 
+   * @param {string} rowId - ID de la ligne
+   * @returns {Object} - Objet complet avec valeurs par défaut
+   */
+  getFullRowState(rowId) {
+    console.log(`🔒 [GSP getFullRowState] rowId=${rowId}`);
+    
+    // État par défaut avec TOUTES les clés possibles
+    const defaultState = {
+      quantity_produced: 0,
+      quantity_compliant: 0,
+      is_justified: 0,
+      downtime_minutes: 0,
+      operator_comment: '',
+      fabrication_order: '',
+      batch_number: '',
+      rework_quantity: 0,
+      hourly_objective: 2400
+    };
+    
+    // Récupérer depuis AppContext si disponible
+    let contextData = {};
+    if (this.appContext?.shared?.productionData) {
+      const cached = this.appContext.shared.productionData.find(r => r.id === rowId);
+      if (cached) {
+        contextData = { ...cached };
+        console.log(`✅ [GSP] Données trouvées dans AppContext:`, contextData);
+      }
+    }
+    
+    // Fusion : valeurs par défaut + AppContext
+    const fullRow = { ...defaultState, ...contextData, id: rowId };
+    
+    console.log(`✅ [GSP getFullRowState] État complet:`, fullRow);
+    return fullRow;
+  }
+  
+  /**
+   * 🎯 PILIER GSP 2: updateRowAtomically (RENFORCÉ)
+   * Mise à jour atomique avec fusion garantie GSP
+   * 
+   * GARANTIES GSP:
+   * - Utilise getFullRowState pour état complet
    * - Fusionne avec les changements (spread operator)
-   * - Supprime explicitement les clés undefined
-   * - Envoie payload complet et propre au QueueManager
+   * - Filtre anti-null/undefined (garde-fou final)
+   * - Envoie payload complet et sécurisé au QueueManager
    * 
    * @param {string} rowId - ID de la ligne
    * @param {Object} changes - Objet avec UNIQUEMENT les clés modifiées
    * @returns {Promise<boolean>} - true si succès
    */
   async updateRowAtomically(rowId, changes) {
-    console.log(`🔧 [updateRowAtomically] rowId=${rowId}, changes=`, changes);
+    console.log(`🔧 [GSP updateRowAtomically] rowId=${rowId}, changes=`, changes);
     
     // VALIDATION
     if (!rowId || !changes || typeof changes !== 'object') {
-      console.error(`❌ [updateRowAtomically] Paramètres invalides`);
+      console.error(`❌ [GSP] Paramètres invalides`);
       return false;
     }
     
-    // Extraire hour et team depuis rowId
-    const parts = String(rowId).split('_');
-    if (parts.length < 3) {
-      console.error(`❌ [updateRowAtomically] Format rowId invalide: ${rowId}`);
-      return false;
-    }
-    
-    const hour = parts[parts.length - 2];
-    const team = parts[parts.length - 1];
+    // ==========================================
+    // ÉTAPE GSP 1: RÉCUPÉRER L'ÉTAT COMPLET
+    // ==========================================
+    const fullRow = this.getFullRowState(rowId);
+    console.log(`📦 [GSP] État complet récupéré:`, fullRow);
     
     // ==========================================
-    // ÉTAPE 1: RÉCUPÉRER LES DONNÉES EXISTANTES
+    // ÉTAPE GSP 2: FUSIONNER AVEC LES CHANGEMENTS
     // ==========================================
-    const existingData = {
+    const payload = {
       id: rowId,
-      produced: this.getSafeProductionData(rowId, 'produced'),
-      compliant: this.getSafeProductionData(rowId, 'compliant'),
-      comment: this.getSafeProductionData(rowId, 'comment'),
-      fabrication_order: this.getSafeProductionData(rowId, 'fabrication_order'),
-      batch_number: this.getSafeProductionData(rowId, 'batch_number'),
-      is_justified: this.getSafeProductionData(rowId, 'is_justified'),
-      hourlyTarget: this.getSafeProductionData(rowId, 'hourlyTarget')
+      ...fullRow,     // État complet (contient QTE produites actuelles)
+      ...changes      // Changements (justification, downtime, etc.)
     };
     
-    console.log(`📦 [updateRowAtomically] Données existantes:`, existingData);
+    console.log(`🔀 [GSP] Fusion fullRow + changes:`, payload);
     
     // ==========================================
-    // ÉTAPE 2: FUSIONNER AVEC LES CHANGEMENTS
+    // ÉTAPE GSP 3: FILTRE ANTI-NULL/UNDEFINED
     // ==========================================
-    const mergedData = {
-      ...existingData,
-      ...changes
-    };
-    
-    console.log(`🔀 [updateRowAtomically] Données fusionnées:`, mergedData);
-    
-    // ==========================================
-    // ÉTAPE 3: NETTOYER LES VALEURS UNDEFINED
-    // ==========================================
-    const cleanedData = {};
-    for (const [key, value] of Object.entries(mergedData)) {
-      if (value !== undefined) {
-        cleanedData[key] = value;
+    const finalPayload = Object.keys(payload).reduce((acc, key) => {
+      const value = payload[key];
+      // Empêche l'envoi de clés undefined ou null
+      if (value !== undefined && value !== null) {
+        acc[key] = value;
       } else {
-        console.warn(`🗑️ [updateRowAtomically] Clé supprimée: ${key} (undefined)`);
+        console.warn(`🗑️ [GSP] Clé filtrée: ${key}=${value}`);
       }
-    }
+      return acc;
+    }, {});
     
-    console.log(`✨ [updateRowAtomically] Données nettoyées:`, cleanedData);
+    console.log(`🔒 [GSP] Envoi garanti pour ID ${rowId}:`, finalPayload);
     
     // ==========================================
-    // ÉTAPE 4: ENVOYER AU QUEUEMANAGER
+    // ÉTAPE GSP 4: ENVOYER AU QUEUEMANAGER
     // ==========================================
     if (!this.queueManager) {
-      console.error(`❌ [updateRowAtomically] QueueManager non disponible`);
+      console.error(`❌ [GSP] QueueManager non disponible`);
       return false;
     }
     
     try {
       const operationId = this.queueManager.enqueue({
         type: 'save',
-        data: cleanedData,
+        data: finalPayload,  // ✅ Utiliser finalPayload filtré
         options: {
-          source: 'atomic-update',
+          source: 'atomic-update-gsp',
           timestamp: Date.now()
         }
       });
       
-      console.log(`✅ [updateRowAtomically] Opération ajoutée à la queue: ${operationId}`);
+      console.log(`✅ [GSP] Opération ajoutée à la queue: ${operationId}`);
       return true;
     } catch (error) {
-      console.error(`❌ [updateRowAtomically] Erreur enqueue:`, error);
+      console.error(`❌ [GSP] Erreur enqueue:`, error);
       return false;
     }
   }

@@ -721,10 +721,27 @@ class QueueManager {
         }
       }
       
+      // ==========================================
+      // 🔒 PILIER GSP 3: FILTRE ANTI-NULL/UNDEFINED
+      // ==========================================
+      // Dernier garde-fou avant l'envoi réseau
+      const safePayload = {};
+      for (const key in payloadData) {
+        const value = payloadData[key];
+        // Filtrer AGRESSIVEMENT null et undefined
+        if (value !== null && value !== undefined) {
+          safePayload[key] = value;
+        } else {
+          console.warn(`🔒 [GSP QueueManager] Clé filtrée avant envoi: ${key}=${value}`);
+        }
+      }
+      
+      console.log(`🔒 [GSP QueueManager] Payload sécurisé pour ID ${finalId}:`, safePayload);
+      
       const response = await d1Fetch('/api/production/' + finalId, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payloadData)
+        body: JSON.stringify(safePayload)  // ✅ Utiliser safePayload au lieu de payloadData
       });
 
       // 🚨 v3.3.2: Détecter les erreurs 429 spécifiquement
