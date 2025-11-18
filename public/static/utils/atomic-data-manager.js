@@ -268,6 +268,25 @@ class AtomicDataManager {
     console.log(`🔀 [GSP] Fusion fullRow + changes:`, payload);
     
     // ==========================================
+    // 🚨 ÉTAPE GSP 2.5: GARANTIE D'INTÉGRITÉ (v4.0.229 DÉCOUPLEUR-VALVE)
+    // ==========================================
+    // Force les champs critiques à être des NOMBRES (jamais null/undefined)
+    // Si undefined/null, convertir en 0 (valeur par défaut sûre)
+    payload.quantity_produced = parseInt(payload.quantity_produced) || 0;
+    payload.quantity_compliant = parseInt(payload.quantity_compliant) || 0;
+    payload.is_justified = parseInt(payload.is_justified) || 0;
+    payload.downtime_minutes = parseInt(payload.downtime_minutes) || 0;
+    payload.rework_quantity = parseInt(payload.rework_quantity) || 0;
+    payload.hourly_objective = parseInt(payload.hourly_objective) || 2400;
+    
+    console.log(`🔒 [VALVE] Nombres garantis:`, {
+      quantity_produced: payload.quantity_produced,
+      quantity_compliant: payload.quantity_compliant,
+      is_justified: payload.is_justified,
+      downtime_minutes: payload.downtime_minutes
+    });
+    
+    // ==========================================
     // ÉTAPE GSP 3: FILTRE ANTI-NULL/UNDEFINED
     // ==========================================
     const finalPayload = Object.keys(payload).reduce((acc, key) => {
