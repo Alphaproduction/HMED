@@ -1,5 +1,5 @@
 /**
- * 🏗️ ATOMIC DATA MANAGER v4.0.231
+ * 🏗️ ATOMIC DATA MANAGER v4.0.232
  * Architecture Anti-Data-Loss avec Atomic Patching
  * 
  * OBJECTIF:
@@ -13,11 +13,11 @@
  * 2. Atomic Patching (updateRowAtomically)
  * 3. Intelligent Queue Merging (QueueManager.add)
  * 
- * @version 4.0.231
+ * @version 4.0.232
  * @date 2025-11-18
  */
 
-console.log('%c🏗️ ATOMIC DATA MANAGER v4.0.231 CHARGÉ', 'background: #00f; color: #fff; font-size: 16px; padding: 8px;');
+console.log('%c🏗️ ATOMIC DATA MANAGER v4.0.232 CHARGÉ', 'background: #00f; color: #fff; font-size: 16px; padding: 8px;');
 
 class AtomicDataManager {
   constructor() {
