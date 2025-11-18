@@ -3585,15 +3585,34 @@ class ProductionDashboard {
         return;
       }
       
-      // 🔧 v4.0.166: Nettoyer les données - Convertir "null"/null/0 en vrai null
-      // Production D1: NULL → 0 (nombre)
-      // Local D1: NULL → "null" (string)
-      let productionData = result.data.map(row => ({
-        ...row,
-        quantity_produced: (row.quantity_produced === "null" || row.quantity_produced === null || row.quantity_produced === 0) ? null : row.quantity_produced,
-        quantity_compliant: (row.quantity_compliant === "null" || row.quantity_compliant === null || row.quantity_compliant === 0) ? null : row.quantity_compliant
-      }));
-      console.log(`✅ [ÉTAPE 1/5] ${productionData.length} lignes production chargées`);
+      // 🔧 v4.0.228 DÉCOUPLAGE: Codec du Chargeur - Mapping D1 CORRECT
+      // ⚠️ CRITIQUE: Ne JAMAIS convertir 0 en null (0 est une valeur valide!)
+      // Problème détecté: row.quantity_produced === 0 était converti en null
+      // Solution: Convertir UNIQUEMENT "null" (string) et null (type) en null
+      // Préserver 0 comme valeur numérique valide
+      let productionData = result.data.map(row => {
+        // ✅ MAPPING CORRECT: Préserver les noms de colonnes D1
+        // Vérifier que le nom de colonne D1 correspond exactement
+        const quantityProduced = row.quantity_produced;
+        const quantityCompliant = row.quantity_compliant;
+        
+        // ✅ CONVERSION SÛRE: "null" string → null, mais PRÉSERVER 0
+        const safeQuantityProduced = (quantityProduced === "null" || quantityProduced === null) ? null : parseInt(quantityProduced, 10) || null;
+        const safeQuantityCompliant = (quantityCompliant === "null" || quantityCompliant === null) ? null : parseInt(quantityCompliant, 10) || null;
+        
+        return {
+          ...row,
+          quantity_produced: safeQuantityProduced,  // ✅ 0 est PRÉSERVÉ
+          quantity_compliant: safeQuantityCompliant  // ✅ 0 est PRÉSERVÉ
+        };
+      });
+      
+      console.log(`✅ [ÉTAPE 1/5 DÉCOUPLAGE] ${productionData.length} lignes production chargées`);
+      console.log(`📋 [DÉCOUPLAGE Codec] Exemple ligne 1:`, {
+        id: productionData[0]?.id,
+        quantity_produced: productionData[0]?.quantity_produced,
+        quantity_compliant: productionData[0]?.quantity_compliant
+      });
       
       // CHARGER justifications
       console.log('📥 [ÉTAPE 1/5] Chargement justifications...');

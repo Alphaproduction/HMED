@@ -186,10 +186,11 @@ class AtomicDataManager {
    * @returns {Object} - Objet complet avec valeurs par défaut
    */
   getFullRowState(rowId) {
-    console.log(`🔒 [GSP getFullRowState] rowId=${rowId}`);
+    console.log(`🔒 [DÉCOUPLAGE getFullRowState] rowId=${rowId}`);
     
-    // État par défaut avec TOUTES les clés possibles
+    // ⚠️ État par défaut avec TOUTES les clés critiques (état maximal)
     const defaultState = {
+      id: rowId,  // ✅ L'ID est CRITIQUE
       quantity_produced: 0,
       quantity_compliant: 0,
       is_justified: 0,
@@ -198,7 +199,14 @@ class AtomicDataManager {
       fabrication_order: '',
       batch_number: '',
       rework_quantity: 0,
-      hourly_objective: 2400
+      hourly_objective: 2400,
+      // Incluez TOUS les autres champs critiques de D1
+      production_date: window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
+      hour: '',
+      team_number: 1,
+      downtime_justified: null,
+      created_at: null,
+      updated_at: null
     };
     
     // Récupérer depuis AppContext si disponible
@@ -207,14 +215,15 @@ class AtomicDataManager {
       const cached = this.appContext.shared.productionData.find(r => r.id === rowId);
       if (cached) {
         contextData = { ...cached };
-        console.log(`✅ [GSP] Données trouvées dans AppContext:`, contextData);
+        console.log(`✅ [DÉCOUPLAGE] Données trouvées dans AppContext:`, contextData);
       }
     }
     
-    // Fusion : valeurs par défaut + AppContext
-    const fullRow = { ...defaultState, ...contextData, id: rowId };
+    // L'état final est une fusion des defaults + contexte
+    // CRITIQUE: contextData écrase defaultState (ordre important)
+    const fullRow = { ...defaultState, ...contextData };
     
-    console.log(`✅ [GSP getFullRowState] État complet:`, fullRow);
+    console.log(`✅ [DÉCOUPLAGE getFullRowState] État complet maximal:`, fullRow);
     return fullRow;
   }
   
@@ -298,6 +307,83 @@ class AtomicDataManager {
       console.error(`❌ [GSP] Erreur enqueue:`, error);
       return false;
     }
+  }
+  
+  /**
+   * 🎯 PILIER 2 DÉCOUPLAGE: handleJustificationValidation
+   * Fonction appelée lors de la validation de justification
+   * Force l'envoi de TOUS les champs (isolation de l'écriture séparée)
+   * 
+   * GARANTIES:
+   * - Lit la ligne complète avec état actuel des QTE
+   * - Calcule downtime si nécessaire
+   * - Envoie payload COMPLET avec quantity_produced/compliant
+   * - Empêche écrasement par D1
+   * 
+   * @param {string} rowId - ID de la ligne
+   * @param {Object} justificationDetails - Détails justification { category, reason, etc. }
+   * @param {number} [cadenceHoraire=2400] - Cadence horaire pour calcul downtime
+   * @returns {Promise<boolean>} - true si succès
+   */
+  async handleJustificationValidation(rowId, justificationDetails = {}, cadenceHoraire = 2400) {
+    console.log(`🎯 [DÉCOUPLAGE handleJustificationValidation] rowId=${rowId}`, justificationDetails);
+    
+    // ==========================================
+    // 1. LIRE LA LIGNE COMPLÈTE AVEC ÉTAT ACTUEL DES QTE
+    // ==========================================
+    const fullRowState = this.getFullRowState(rowId);
+    console.log(`📦 [DÉCOUPLAGE] État complet lu:`, fullRowState);
+    
+    // ==========================================
+    // 2. CALCUL DU TEMPS D'ARRÊT (DOWNTIME)
+    // ==========================================
+    const quantityProduced = fullRowState.quantity_produced || 0;
+    const hourlyObjective = fullRowState.hourly_objective || cadenceHoraire;
+    
+    // Calcul downtime: (Objectif - Produit) / Cadence * 60min
+    const calculatedDowntime = ((hourlyObjective - quantityProduced) / hourlyObjective) * 60;
+    const downtimeMinutes = Math.max(0, calculatedDowntime); // Jamais négatif
+    
+    console.log(`🧮 [DÉCOUPLAGE] Calcul downtime:`, {
+      quantityProduced,
+      hourlyObjective,
+      calculatedDowntime: downtimeMinutes
+    });
+    
+    // ==========================================
+    // 3. CONSTRUCTION DU PAYLOAD DE SAUVEGARDE COMPLET
+    // ==========================================
+    // ✅ CRITIQUE: Envoie de TOUS les champs nécessaires (y compris QTE existantes)
+    const justificationPayload = {
+      id: rowId,  // ✅ ID critique
+      quantity_produced: fullRowState.quantity_produced,  // ✅ Géré par saisie, ENVOYÉ pour persistance
+      quantity_compliant: fullRowState.quantity_compliant,  // ✅ Géré par saisie, ENVOYÉ pour persistance
+      is_justified: 1,  // ✅ Marquer comme justifié
+      downtime_minutes: downtimeMinutes,  // ✅ Temps d'arrêt calculé
+      // Inclure TOUS les autres champs critiques de fullRowState
+      operator_comment: fullRowState.operator_comment || '',
+      fabrication_order: fullRowState.fabrication_order || '',
+      batch_number: fullRowState.batch_number || '',
+      rework_quantity: fullRowState.rework_quantity || 0,
+      hourly_objective: fullRowState.hourly_objective || cadenceHoraire,
+      // Détails justification
+      ...justificationDetails
+    };
+    
+    console.log(`📋 [DÉCOUPLAGE] Payload COMPLET construit:`, justificationPayload);
+    
+    // ==========================================
+    // 4. ENVOI VIA LE MANAGER ATOMIQUE
+    // ==========================================
+    const success = await this.updateRowAtomically(rowId, justificationPayload);
+    
+    if (success) {
+      console.log(`✅ [DÉCOUPLAGE] Justification validée avec succès - QTE préservées`);
+    } else {
+      console.error(`❌ [DÉCOUPLAGE] Échec validation justification`);
+    }
+    
+    return success;
   }
   
   /**
