@@ -311,6 +311,47 @@ class AtomicDataManager {
     console.log(`🔒 [GSP] Envoi garanti pour ID ${rowId}:`, finalPayload);
     
     // ==========================================
+    // 🚨 FIX 1 v4.0.231: MISE À JOUR OPTIMISTE (Résolution Race Condition)
+    // ==========================================
+    // PROBLÈME: UI se rafraîchit AVANT que D1 ne réponde → lit ancien état
+    // SOLUTION: Mettre à jour AppContext IMMÉDIATEMENT avant envoi D1
+    // Garantit que tout rafraîchissement UI utilise la donnée la plus récente
+    
+    // Mise à jour OPTIMISTE de AppContext.productionData (ancien format)
+    if (window.appContext?.shared?.productionData) {
+      const rowInOldContext = window.appContext.shared.productionData.find(r => r.id === rowId);
+      if (rowInOldContext) {
+        Object.assign(rowInOldContext, finalPayload);
+        console.log(`✅ [v4.0.231 OPTIMISTE] appContext.shared mis à jour AVANT D1`);
+      }
+    }
+    
+    // Mise à jour OPTIMISTE de AppContext.freshData (nouveau format)
+    if (window.AppContext?.freshData) {
+      const rowInFreshData = window.AppContext.freshData.find(r => r.id === rowId);
+      if (rowInFreshData) {
+        Object.assign(rowInFreshData, finalPayload);
+        // Mettre à jour aussi les alias
+        if (finalPayload.quantity_produced !== undefined) {
+          rowInFreshData.quantityProduced = finalPayload.quantity_produced;
+        }
+        if (finalPayload.quantity_compliant !== undefined) {
+          rowInFreshData.quantityCompliant = finalPayload.quantity_compliant;
+        }
+        console.log(`✅ [v4.0.231 OPTIMISTE] AppContext.freshData mis à jour AVANT D1`);
+      }
+    }
+    
+    // Mise à jour OPTIMISTE de AppContext.productionData (nouveau format)
+    if (window.AppContext?.productionData) {
+      const rowInProductionData = window.AppContext.productionData.find(r => r.id === rowId);
+      if (rowInProductionData) {
+        Object.assign(rowInProductionData, finalPayload);
+        console.log(`✅ [v4.0.231 OPTIMISTE] AppContext.productionData mis à jour AVANT D1`);
+      }
+    }
+    
+    // ==========================================
     // ÉTAPE GSP 4: ENVOYER AU QUEUEMANAGER
     // ==========================================
     if (!this.queueManager) {
@@ -329,6 +370,14 @@ class AtomicDataManager {
       });
       
       console.log(`✅ [GSP] Opération ajoutée à la queue: ${operationId}`);
+      
+      // 🚨 FIX 3 v4.0.231: FORCER RAFRAÎCHISSEMENT UI NON-SILENCIEUX
+      // Déclencher mise à jour UI SYNCHRONE avec état optimiste
+      if (typeof window.dashboard?.updateAllDashboardToolsDebounced === 'function') {
+        window.dashboard.updateAllDashboardToolsDebounced();
+        console.log(`🔄 [v4.0.231] Rafraîchissement UI déclenché avec état optimiste`);
+      }
+      
       return true;
     } catch (error) {
       console.error(`❌ [GSP] Erreur enqueue:`, error);
