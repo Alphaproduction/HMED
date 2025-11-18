@@ -1075,12 +1075,30 @@
       logger.info('🚀 [v4.0.228 ATOMIC] Utilisation handleJustificationValidation...');
       
       try {
+        // 🔍 v4.0.232: DIAGNOSTIC COMPLET - Pourquoi la ligne n'est pas trouvée?
+        console.error('🔍🔍🔍 [v4.0.232 DIAGNOSTIC] Recherche ID ligne dans DOM 🔍🔍🔍');
+        console.error('   - hour:', hour, 'type:', typeof hour);
+        console.error('   - team:', team, 'type:', typeof team);
+        console.error('   - window.dashboard existe?', !!window.dashboard);
+        console.error('   - findRowByHourTeam existe?', typeof window.dashboard?.findRowByHourTeam);
+        
         // Trouver l'ID de la ligne depuis le DOM
         const row = window.dashboard?.findRowByHourTeam?.(hour, team);
+        console.error('   - row trouvée?', !!row);
+        
+        if (row) {
+          console.error('   - row.dataset:', row.dataset);
+          console.error('   - row.dataset.id:', row.dataset?.id);
+          console.error('   - row.id:', row.id);
+          console.error('   - Tous les data-* attributes:', Array.from(row.attributes).filter(a => a.name.startsWith('data-')));
+        }
+        
         const lineId = row?.dataset?.id;
+        console.error('   - lineId final:', lineId);
         
         if (!lineId) {
-          logger.error('❌ [v4.0.228] Impossible de trouver ID ligne dans DOM');
+          logger.error('❌ [v4.0.232] Impossible de trouver ID ligne dans DOM');
+          console.error('❌❌❌ [v4.0.232 FATAL] LIGNE NON TROUVÉE - ARRÊT PRÉMATURÉ ❌❌❌');
           showToast("Erreur : impossible de localiser la ligne à sauvegarder", "error");
           return;
         }
