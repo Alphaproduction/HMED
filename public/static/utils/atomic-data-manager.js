@@ -268,10 +268,10 @@ class AtomicDataManager {
     console.log(`🔀 [GSP] Fusion fullRow + changes:`, payload);
     
     // ==========================================
-    // 🚨 ÉTAPE GSP 2.5: GARANTIE D'INTÉGRITÉ (v4.0.229 DÉCOUPLEUR-VALVE)
+    // 🚨 ÉTAPE GSP 2.5: GARANTIE D'INTÉGRITÉ (v4.0.230 NIVEAU 2: Garantie Atomique)
     // ==========================================
-    // Force les champs critiques à être des NOMBRES (jamais null/undefined)
-    // Si undefined/null, convertir en 0 (valeur par défaut sûre)
+    // Force TOUS les champs critiques à être des types valides (jamais null/undefined)
+    // NOMBRES: Si undefined/null, convertir en 0
     payload.quantity_produced = parseInt(payload.quantity_produced) || 0;
     payload.quantity_compliant = parseInt(payload.quantity_compliant) || 0;
     payload.is_justified = parseInt(payload.is_justified) || 0;
@@ -279,11 +279,19 @@ class AtomicDataManager {
     payload.rework_quantity = parseInt(payload.rework_quantity) || 0;
     payload.hourly_objective = parseInt(payload.hourly_objective) || 2400;
     
-    console.log(`🔒 [VALVE] Nombres garantis:`, {
+    // STRINGS: Si undefined/null, convertir en chaîne vide
+    payload.fabrication_order = payload.fabrication_order || '';
+    payload.batch_number = payload.batch_number || '';
+    payload.operator_comment = payload.operator_comment || '';
+    payload.production_date = payload.production_date || new Date().toISOString().split('T')[0];
+    
+    console.log(`🔒 [VALVE v4.0.230] Tous champs garantis:`, {
       quantity_produced: payload.quantity_produced,
       quantity_compliant: payload.quantity_compliant,
       is_justified: payload.is_justified,
-      downtime_minutes: payload.downtime_minutes
+      downtime_minutes: payload.downtime_minutes,
+      fabrication_order: payload.fabrication_order,
+      batch_number: payload.batch_number
     });
     
     // ==========================================

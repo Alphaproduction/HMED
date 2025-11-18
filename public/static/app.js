@@ -3424,14 +3424,37 @@ class ProductionDashboard {
       // BUG ROOT CAUSE: is_justified manquait dans AppContext → fonctions lisaient 0 par défaut
       const is_justified = justifications.length > 0 ? 1 : 0;
       
+      // 🚨 v4.0.230 NIVEAU 1: FIX FUSION (Garantie de Lecture)
+      // PROBLÈME: downtime_minutes calculé localement écrase la valeur persistée en BDD
+      // SOLUTION: Si justifications existent, utiliser downtime_minutes de prodRow (source D1)
+      // Sinon calculer dynamiquement
+      let finalDowntimeMinutes = downtime;
+      let finalQuantityProduced = quantityProduced;
+      let finalQuantityCompliant = quantityCompliant;
+      
+      if (justifications.length > 0 && prodRow) {
+        // ✅ RAPATRIER depuis D1 les valeurs persistées lors de la justification
+        if (prodRow.downtime_minutes !== null && prodRow.downtime_minutes !== undefined) {
+          finalDowntimeMinutes = prodRow.downtime_minutes;
+          console.log(`🔀 [FUSION v4.0.230] ${justifKey}: Rapatriement downtime_minutes=${finalDowntimeMinutes} depuis D1`);
+        }
+        
+        // ✅ RAPATRIER quantités si présentes dans D1 (protection contre écrasement)
+        if (prodRow.quantity_produced !== null && prodRow.quantity_produced !== undefined) {
+          finalQuantityProduced = parseInt(prodRow.quantity_produced) || 0;
+          finalQuantityCompliant = parseInt(prodRow.quantity_compliant) || 0;
+          console.log(`🔀 [FUSION v4.0.230] ${justifKey}: Rapatriement QTE prod=${finalQuantityProduced}, conf=${finalQuantityCompliant} depuis D1`);
+        }
+      }
+      
       freshData.push({
         id: prodRow?.id || null,
         hour: hourInfo.hour,
         team: hourInfo.team,
         team_number: hourInfo.team,  // 🔥 v4.0.190: Ajouter team_number pour compatibilité
-        quantityProduced,
-        quantityCompliant,
-        quantityRejected: quantityProduced - quantityCompliant,
+        quantityProduced: finalQuantityProduced,  // ✅ Utiliser valeur rapatriée
+        quantityCompliant: finalQuantityCompliant,  // ✅ Utiliser valeur rapatriée
+        quantityRejected: finalQuantityProduced - finalQuantityCompliant,
         downtime,
         downtimeJustified: justifications.reduce((sum, j) => sum + (j.duration || 0), 0),
         hasJustification: justifications.length > 0,
@@ -3439,13 +3462,13 @@ class ProductionDashboard {
         justifications,
         operatorComment: prodRow?.operator_comment || '',
         // 🔥 v4.0.190: Ajouter TOUS les champs BDD pour payload complet
-        quantity_produced: prodRow?.quantity_produced || null,
-        quantity_compliant: prodRow?.quantity_compliant || null,
+        quantity_produced: finalQuantityProduced,  // ✅ Utiliser valeur rapatriée
+        quantity_compliant: finalQuantityCompliant,  // ✅ Utiliser valeur rapatriée
         operator_comment: prodRow?.operator_comment || '',
         fabrication_order: prodRow?.fabrication_order || '',
         batch_number: prodRow?.batch_number || '',
         production_date: prodRow?.production_date || this.currentDate,
-        downtime_minutes: downtime  // 🔥 v4.0.190: Format API attendu
+        downtime_minutes: finalDowntimeMinutes  // ✅ v4.0.230: Utiliser valeur rapatriée ou calculée
       });
     });
     
@@ -7338,6 +7361,39 @@ class ProductionDashboard {
       input.addEventListener('input', (e) => {
         // Cache local instantané
         this.saveToLocalCache(row, input.dataset.field, e.target.value);
+        
+        // 🚨 v4.0.230 NIVEAU 3: SYNCHRONISATION APPCONTEXT IMMÉDIATE (Garantie Anti-Interférence)
+        // PROBLÈME: Justification peut être validée AVANT que saveRowData ne mette à jour AppContext
+        // SOLUTION: Synchroniser AppContext IMMÉDIATEMENT lors de la saisie (pas attendre debounce)
+        if (input.dataset.field === 'quantity_produced' || input.dataset.field === 'quantity_compliant') {
+          const rowId = row.dataset.id;
+          const fieldName = input.dataset.field;
+          const newValue = parseInt(e.target.value) || 0;
+          
+          // Mettre à jour AppContext.freshData IMMÉDIATEMENT
+          if (window.AppContext?.freshData && rowId) {
+            const rowInContext = window.AppContext.freshData.find(r => r.id === rowId);
+            if (rowInContext) {
+              rowInContext[fieldName] = newValue;
+              // Mettre à jour aussi les alias
+              if (fieldName === 'quantity_produced') {
+                rowInContext.quantityProduced = newValue;
+              } else if (fieldName === 'quantity_compliant') {
+                rowInContext.quantityCompliant = newValue;
+              }
+              console.log(`🔄 [v4.0.230 NIVEAU 3] AppContext synchronisé: ${fieldName}=${newValue} pour ID ${rowId}`);
+            }
+          }
+          
+          // Mettre à jour aussi appContext (ancienne structure)
+          if (window.appContext?.shared?.productionData && rowId) {
+            const rowInOldContext = window.appContext.shared.productionData.find(r => r.id === rowId);
+            if (rowInOldContext) {
+              rowInOldContext[fieldName] = newValue;
+              console.log(`🔄 [v4.0.230 NIVEAU 3] appContext.shared synchronisé: ${fieldName}=${newValue}`);
+            }
+          }
+        }
         
         // 📈 ÉVOLUTION PRODUCTION: Mise à jour prioritaire pour quantité produite
         if (input.dataset.field === 'quantity_produced') {
