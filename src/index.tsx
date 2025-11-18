@@ -2658,6 +2658,14 @@ app.get('/', (c) => {
         {/* 🚨 v2.3.11: D1 Session Manager - DOIT être chargé AVANT QueueManager */}
         {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
+        
+        {/* 🏗️ v4.0.228: ARCHITECTURE ATOMIQUE ANTI-DATA-LOSS */}
+        {/* CRITICAL: Ces 3 fichiers DOIVENT être chargés AVANT queueManager.js */}
+        {/* 1. atomic-data-manager.js - Single Source of Truth avec getSafeProductionData() */}
+        <script src={`/static/utils/atomic-data-manager.js?${cacheBuster}`}></script>
+        {/* 2. queueManager-merge-patch.js - Patch le QueueManager pour merger les payloads */}
+        <script src={`/static/utils/queueManager-merge-patch.js?${cacheBuster}`}></script>
+        
         {/* 🔥 v4.0.206: QueueManager avec cacheBuster dynamique */}
         <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
         {/* 🛡️ v4.0.71: Wrapper fetch universel avec retry + timeout */}
