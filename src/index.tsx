@@ -994,7 +994,7 @@ app.get('/', (c) => {
   // Cache busting dynamique - timestamp actuel
   // 🔥 v4.0.228: Correction CRITIQUE persistance justifications (appel loadJustificationsFromDatabase)
   // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
-  const APP_VERSION = '4.0.228-' + Date.now();
+  const APP_VERSION = '4.0.231-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
