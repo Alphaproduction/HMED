@@ -1065,100 +1065,66 @@
         logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
       }
       
-      // 🔧 v4.0.184: CRITIQUE - Lire depuis AppContext (source de vérité)
-      // PROBLÈME v4.0.180: Lecture DOM peut être stale/incomplète
-      // ROOT CAUSE: DOM ne reflète pas toujours l'état complet de AppContext
-      // SOLUTION: Lire depuis window.AppContext.productionData (single source of truth)
-      logger.info('🔧 [v4.0.184] Mise à jour is_justified dans production_data...');
+      // 🚀 v4.0.228: INTÉGRATION ATOMIC DATA MANAGER - handleJustificationValidation
+      // REMPLACEMENT COMPLET du système de MERGE manuel par l'architecture atomique
+      // AVANTAGES:
+      // 1. getFullRowState() lit l'état complet (DOM → AppContext → localStorage)
+      // 2. Garantit que quantity_produced/quantity_compliant sont TOUJOURS envoyés
+      // 3. GSP Triple-Layer Protection (Read → Merge → Send)
+      // 4. Filtre anti-null/undefined avant envoi D1
+      logger.info('🚀 [v4.0.228 ATOMIC] Utilisation handleJustificationValidation...');
+      
       try {
-        // 📖 STRATÉGIE 1: Lire depuis AppContext.freshData (source de vérité COMPLÈTE)
-        // 🔥 v4.0.189: CRITIQUE - Utiliser freshData au lieu de productionData
-        // productionData = données brutes BDD (sans downtime_minutes calculé)
-        // freshData = données fusionnées (production + justifications + métriques + downtime_minutes)
-        let currentData = null;
+        // Trouver l'ID de la ligne depuis le DOM
+        const row = window.dashboard?.findRowByHourTeam?.(hour, team);
+        const lineId = row?.dataset?.id;
         
-        if (window.AppContext?.freshData) {
-          // Trouver la ligne dans AppContext.freshData par hour/team
-          // 🔥 v4.0.210: FIX - team est un nombre (1 ou 2), pas un string ("T1" ou "T2")
-          const matchingRow = window.AppContext.freshData.find(row => 
-            row.hour === hour && row.team_number === team
-          );
-          
-          if (matchingRow) {
-            currentData = { ...matchingRow };  // Clone pour ne pas muter AppContext
-            logger.debug('✅ [v4.0.189] Données lues depuis AppContext.freshData:', currentData);
-          } else {
-            logger.warn('⚠️ [v4.0.189] Ligne introuvable dans AppContext.freshData pour hour=' + hour + ' team=' + team);
-          }
+        if (!lineId) {
+          logger.error('❌ [v4.0.228] Impossible de trouver ID ligne dans DOM');
+          showToast("Erreur : impossible de localiser la ligne à sauvegarder", "error");
+          return;
         }
         
-        // 🔥 v4.0.192: FALLBACK STRATÉGIE 2 - Lire depuis BDD (API) si AppContext échoue
-        if (!currentData) {
-          logger.warn('⚠️ [v4.0.192] AppContext indisponible, fallback API BDD...');
-          
-          // Trouver l'ID de la ligne depuis le DOM
-          const row = window.dashboard?.findRowByHourTeam?.(hour, team);
-          const lineId = row?.dataset?.id;
-          
-          if (lineId) {
-            // 🔥 LECTURE SYNCHRONE DEPUIS BDD via fetch
-            try {
-              const response = await fetch(`/api/production/${lineId}`);
-              if (response.ok) {
-                const data = await response.json();
-                currentData = {
-                  id: data.id,
-                  quantity_produced: data.quantity_produced,
-                  quantity_compliant: data.quantity_compliant,
-                  downtime_minutes: data.downtime_minutes,  // 🔥 v4.0.208: FIX BUG A - NE PAS forcer à 0 si null/undefined
-                  operator_comment: data.operator_comment || '',
-                  fabrication_order: data.fabrication_order || window.dashboard?.currentFabricationOrder || '',
-                  batch_number: data.batch_number || window.dashboard?.currentBatchNumber || '',
-                  hourlyTarget: window.dashboard?.getCurrentHourlyTarget?.() || 2400,
-                  production_date: data.production_date || window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
-                  hour: hour,
-                  team_number: team  // 🔥 v4.0.210: FIX - Utiliser team_number (nom colonne BDD)
-                };
-                logger.info('✅ [v4.0.192] Données lues depuis API BDD (downtime_minutes préservé):', currentData);
-              } else {
-                logger.error(`❌ [v4.0.192] Échec API GET /api/production/${lineId}:`, response.status);
-              }
-            } catch (err) {
-              logger.error('❌ [v4.0.192] Erreur fetch API:', err);
-            }
-          } else {
-            logger.error('❌ [v4.0.192] Impossible de trouver ID ligne dans DOM');
-          }
+        logger.info(`✅ [v4.0.228] ID ligne trouvé: ${lineId} (${hour}_${team})`);
+        
+        // Vérifier que AtomicDataManager singleton existe
+        if (!window.atomicDataManager) {
+          logger.error('❌ [v4.0.228] atomicDataManager singleton non chargé!');
+          showToast("Erreur : architecture atomique non disponible", "error");
+          return;
         }
         
-        // ✅ Si données trouvées (AppContext OU DOM), MERGE et envoyer
-        if (currentData) {
-          // 🔥 v4.0.211 ÉTAPE 2: MERGE COMPLET selon directive utilisateur
-          // "Lire l'état complet depuis AppContext.freshData, MERGE nouvelle info, envoyer payload COMPLET"
-          // Ne plus omettre downtime_minutes - envoyer TOUTES les données
-          const mergedPayload = {
-            ...currentData,      // ← État complet depuis AppContext
-            is_justified: 1      // ← Seule modification
-          };
-          
-          logger.info('✅ [v4.0.211] Payload COMPLET fusionné (is_justified=1):', mergedPayload);
-          
-          // 📤 ENVOYER via queueManager (garantit sauvegarde)
-          if (window.queueManager) {
-            window.queueManager.enqueue({
-              type: 'save',
-              data: mergedPayload,
-              options: { isSilent: true }  // Pas de recalculs redondants
-            });
-            logger.info('✅ [v4.0.184] is_justified=1 ajouté à la queue de sauvegarde');
-          } else {
-            logger.error('❌ [v4.0.184] queueManager non disponible - sauvegarde is_justified échouée!');
-          }
+        // Construire les détails de justification pour handleJustificationValidation
+        const justificationDetails = {
+          is_justified: 1,
+          downtime_minutes: downtime,  // Préserver la valeur validée
+          // Les autres champs seront lus automatiquement par getFullRowState
+        };
+        
+        // Utiliser le singleton AtomicDataManager
+        const atomicManager = window.atomicDataManager;
+        
+        // Appeler handleJustificationValidation qui:
+        // 1. Lit l'état complet via getFullRowState (quantity_produced, quantity_compliant, etc.)
+        // 2. MERGE avec justificationDetails
+        // 3. Calcule automatiquement downtime_minutes si nécessaire
+        // 4. Envoie via updateRowAtomically avec GSP protection
+        const success = await atomicManager.handleJustificationValidation(
+          lineId, 
+          justificationDetails,
+          window.dashboard?.getCurrentHourlyTarget?.() || 2400
+        );
+        
+        if (success) {
+          logger.info('✅ [v4.0.228] Justification sauvegardée avec architecture atomique');
         } else {
-          logger.error('❌ [v4.0.184] Impossible de trouver données (AppContext ET DOM indisponibles)');
+          logger.error('❌ [v4.0.228] Échec handleJustificationValidation');
+          showToast("Erreur : échec de sauvegarde atomique", "error");
         }
-      } catch (updateError) {
-        logger.error('❌ [v4.0.184] Erreur mise à jour is_justified:', updateError);
+      } catch (atomicError) {
+        logger.error('❌ [v4.0.228] Erreur AtomicDataManager:', atomicError);
+        logger.error('   Stack trace:', atomicError.stack);
+        showToast("Erreur : échec d'intégration atomique", "error");
       }
       
       // ❌ v4.0.177: CODE SUPPRIMÉ - saveDowntimeJustifiedToDB obsolète
