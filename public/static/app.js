@@ -1444,31 +1444,24 @@ class ProductionDashboard {
       }
     }
     
-    // 🔒 v4.0.88: PROTECTION CRITIQUE - JAMAIS écraser commentaire opérateur
-    // RÈGLE: Commentaire local PRIORITAIRE sur commentaire API
-    // Si opérateur a saisi localement, on garde sa saisie
-    // On met à jour UNIQUEMENT si:
-    // 1. Pas de commentaire local ET commentaire API non vide
-    // 2. Commentaire API plus récent (contient plus de texte)
-    if (currentComment.trim() === '' && newComment.trim() !== '') {
-      // Cas 1: Local vide, API a un commentaire → on prend l'API
-      const input = row.querySelector('[data-field="operator_comment"]');
-      if (input) {
+    // 🔒 v4.0.254: PROTECTION CRITIQUE SIMPLIFIÉE - COMMENTAIRE DOM TOUJOURS PRIORITAIRE
+    // RÈGLE ABSOLUE: Si commentaire local existe, JAMAIS l'écraser
+    // SEULE EXCEPTION: Local vide ET API non vide (restauration depuis BDD)
+    const input = row.querySelector('[data-field="operator_comment"]');
+    if (input) {
+      if (currentComment.trim() === '' && newComment.trim() !== '') {
+        // ✅ CAS 1: Local vide, API a un commentaire → RESTAURER depuis API
         input.value = newComment;
         hasChanges = true;
-        logger.info(`📝 [updateTableRowData] Commentaire restauré depuis API: "${newComment}"`);
+        logger.info(`📝 [v4.0.254] Commentaire restauré depuis BDD: "${newComment}"`);
+      } else if (currentComment.trim() !== '') {
+        // 🔒 CAS 2: Local NON vide → PRÉSERVATION ABSOLUE (ignorer API)
+        logger.info(`🔒 [v4.0.254] Commentaire DOM PRÉSERVÉ: "${currentComment}" (BDD ignorée)`);
+        // PAS de input.value = newComment ici !
+      } else {
+        // CAS 3: Les deux vides → rien à faire
+        logger.debug(`ℹ️ [v4.0.254] Pas de commentaire (DOM et BDD vides)`);
       }
-    } else if (currentComment.trim() !== '' && newComment.trim() !== '' && newComment.length > currentComment.length) {
-      // Cas 2: Les deux ont un commentaire, API plus long → probable mise à jour
-      const input = row.querySelector('[data-field="operator_comment"]');
-      if (input) {
-        input.value = newComment;
-        hasChanges = true;
-        logger.info(`📝 [updateTableRowData] Commentaire mis à jour (API plus complet): "${newComment}"`);
-      }
-    } else if (currentComment.trim() !== '') {
-      // Cas 3: Commentaire local existe → PRÉSERVER ABSOLUMENT
-      logger.info(`🔒 [updateTableRowData] Commentaire local PRÉSERVÉ: "${currentComment}" (API ignorée: "${newComment}")`);
     }
     
     // Recalculer rebuts si nécessaire
@@ -2225,7 +2218,8 @@ class ProductionDashboard {
       const rowId = parseInt(row.dataset.id, 10);
       const qtyProduced = row.querySelector('[data-field="quantity_produced"]')?.value;
       const qtyCompliant = row.querySelector('[data-field="quantity_compliant"]')?.value;
-      const comment = row.querySelector('[data-field="comment"]')?.value;
+      // 🔥 v4.0.254: FIX CRITIQUE - Utiliser 'operator_comment' au lieu de 'comment'
+      const comment = row.querySelector('[data-field="operator_comment"]')?.value;
       
       // 🔥 v2.6.27: Préserver null pour champs non saisis
       const produced = (qtyProduced !== '' && qtyProduced !== null && qtyProduced !== undefined) ? parseInt(qtyProduced) : null;
@@ -2240,13 +2234,14 @@ class ProductionDashboard {
       }
       
       // 🚀 v3.3.2: Utiliser enqueueSafe qui respecte le backoff global
+      // 🔥 v4.0.254: Utiliser 'operator_comment' pour cohérence avec saveRowData
       const operationId = window.queueManager.enqueueSafe({
         type: 'save',
         data: {
           id: rowId,
-          produced: produced,
-          compliant: compliant,
-          comment: comment || ''
+          quantity_produced: produced,
+          quantity_compliant: compliant,
+          operator_comment: comment || ''
         }
       });
       
@@ -3664,6 +3659,21 @@ class ProductionDashboard {
             ? currentRow.quantity_compliant
             : d1Row.quantity_compliant,
       };
+      
+      // 🔥 v4.0.254: CRITIQUE - PRÉSERVER COMMENTAIRES OPÉRATEUR ABSOLUMENT
+      // RÈGLE: Si AppContext a un commentaire, TOUJOURS le préserver (priorité DOM sur BDD)
+      // EXCEPTION: Si commentaire DOM plus récent (détection via timestamp)
+      if (currentRow.operator_comment && currentRow.operator_comment.trim() !== '') {
+        // AppContext a un commentaire → PRIORITÉ ABSOLUE sur D1
+        mergedRow.operator_comment = currentRow.operator_comment;
+        logger.warn(`🔒 [v4.0.254] COMMENTAIRE PRÉSERVÉ (AppContext prioritaire): "${currentRow.operator_comment}" pour ${d1Row.hour} T${d1Row.team_number}`);
+      } else if (!currentRow.operator_comment || currentRow.operator_comment.trim() === '') {
+        // AppContext vide → Utiliser D1 si non vide
+        if (d1Row.operator_comment && d1Row.operator_comment.trim() !== '') {
+          mergedRow.operator_comment = d1Row.operator_comment;
+          logger.info(`📝 [v4.0.254] Commentaire restauré depuis D1: "${d1Row.operator_comment}" pour ${d1Row.hour} T${d1Row.team_number}`);
+        }
+      }
       
       // Log si une préservation a eu lieu
       if (mergedRow.quantity_produced !== d1Row.quantity_produced || 
@@ -7539,6 +7549,8 @@ class ProductionDashboard {
                 rowInContext.quantityCompliant = newValue;
               } else if (fieldName === 'operator_comment') {
                 rowInContext.operatorComment = newValue;
+                // 🔥 v4.0.254: TIMESTAMP pour détecter commentaires récents (priorité sur BDD)
+                rowInContext._commentTimestamp = Date.now();
               }
               console.log(`🔄 [v4.0.251 NIVEAU 3] AppContext synchronisé: ${fieldName}="${newValue}" pour ${hour}_T${team}`);
             } else {
