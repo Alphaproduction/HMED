@@ -1,13 +1,13 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.240 - LOGS DIAGNOSTIC ULTRA-VERBEUX
-// MISE À JOUR: 2025-11-19 (Debug Auto-Save)
+// VERSION: v4.0.241 - DEBUG LECTURE INPUTS DOM
+// MISE À JOUR: 2025-11-19 (Debug valeurs inputs)
 //
-// 🔥 v4.0.240: LOGS DIAGNOSTIC POUR TRACER LE PROBLÈME
-console.log('%c🔥🔥🔥 APP.JS v4.0.240 CHARGÉ!', 'background: #ff0; color: #000; font-size: 24px; padding: 10px;');
+// 🔥 v4.0.241: LOGS DIAGNOSTIC LECTURE VALEURS INPUTS
+console.log('%c🔥🔥🔥 APP.JS v4.0.241 CHARGÉ!', 'background: #f0f; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
-console.log('🔍 Debug: Logs ultra-verbeux pour tracer scheduleRowSave → autoSaveRow → saveRowData');
-console.log('✅ Objectif: Identifier pourquoi auto-save ne fonctionne pas');
+console.log('🔍 Debug: Tracer lecture producedInput.value et transformation en produced');
+console.log('✅ Objectif: Voir si input contient "1200" ou est vide au moment de la sauvegarde');
 //
 // 🚀 OPTIMISATIONS v4.0.178:
 // - Debouncing intelligent pour recalculs KPIs (300ms)
@@ -7733,11 +7733,22 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     const commentInput = row.querySelector('[data-field="operator_comment"]');
     
+    // 🔥 v4.0.241: Logs diagnostic lecture inputs
+    console.log(`🔥🔥🔥 [v4.0.241] LECTURE INPUTS DOM:`);
+    console.log(`   → producedInput exists: ${!!producedInput}`);
+    console.log(`   → producedInput.value: "${producedInput?.value}"`);
+    console.log(`   → compliantInput exists: ${!!compliantInput}`);
+    console.log(`   → compliantInput.value: "${compliantInput?.value}"`);
+    
     // 🔧 v4.0.167: CRITICAL - Transformer "0" fictif en null avant sauvegarde
     // Le placeholder peut être lu comme "0" par les auto-saves
     // Si l'utilisateur veut saisir "0", il doit saisir "00" (double zéro)
     const rawProduced = producedInput?.value || '';
     const rawCompliant = compliantInput?.value || '';
+    
+    console.log(`🔥🔥🔥 [v4.0.241] VALEURS BRUTES:`);
+    console.log(`   → rawProduced: "${rawProduced}"`);
+    console.log(`   → rawCompliant: "${rawCompliant}"`);
     
     const produced = (rawProduced === '' || rawProduced === '0') 
       ? null 
@@ -7746,6 +7757,10 @@ class ProductionDashboard {
     const compliant = (rawCompliant === '' || rawCompliant === '0') 
       ? null 
       : (window.safeParseValue ? window.safeParseValue(rawCompliant) : rawCompliant);
+    
+    console.log(`🔥🔥🔥 [v4.0.241] VALEURS TRANSFORMÉES:`);
+    console.log(`   → produced: ${produced}`);
+    console.log(`   → compliant: ${compliant}`);
     
     const comment = commentInput?.value || '';
     
