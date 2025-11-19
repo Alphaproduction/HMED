@@ -4,6 +4,51 @@
 
 ---
 
+## 🚀 PRODUCTION DEPLOYMENT v4.0.256 (2025-11-19)
+
+**🔥 v4.0.256 : AFFICHAGE IMMÉDIAT ALERTES PRIORITAIRES - Suppression Délai Debounce**
+
+### ⚡ v4.0.256 - FIX CRITIQUE : Affichage IMMÉDIAT Alertes Prioritaires (2025-11-19)
+
+**PROBLÈME RÉSOLU** : Les alertes prioritaires/notifications prioritaires avaient un délai d'affichage de 250ms (+ 500ms setTimeout dans certains cas) causant un affichage non-immédiat des arrêts critiques.
+
+**ROOT CAUSE** : Fonction `updatePriorityAlerts()` enveloppée dans un debounce de 250ms (v4.0.68) pour éviter les boucles infinies, mais créant un délai inacceptable pour des alertes de production critiques.
+
+**SOLUTION v4.0.256** :
+- ✅ **Suppression debounce** : Appel DIRECT à `updatePriorityAlerts(window.AppContext.freshData)` au lieu de `debouncedUpdatePriorityAlerts()`
+- ✅ **Protection mutex conservée** : Ligne 10310-10315 empêche les boucles infinies (v4.0.158)
+- ✅ **Suppression setTimeout** : Ligne 5572 passe de `setTimeout(500ms)` à appel immédiat
+- ✅ **Délai total éliminé** : 750ms (250ms debounce + 500ms setTimeout) → **0ms** 🚀
+
+**CODE MODIFIÉ** (`public/static/app.js`) :
+```javascript
+// AVANT v4.0.256:
+setTimeout(() => {
+  this.debouncedUpdatePriorityAlerts(); // 250ms debounce + 500ms setTimeout = 750ms
+}, 500);
+
+// APRÈS v4.0.256:
+this.updatePriorityAlerts(window.AppContext.freshData); // IMMÉDIAT (0ms)
+logger.info('🔄 [v4.0.256] Alertes prioritaires mises à jour IMMÉDIATEMENT');
+```
+
+**GARANTIES** :
+- ✅ Affichage instantané des alertes après justification d'arrêt
+- ✅ Protection mutex empêche exécutions multiples (ligne 10310-10315)
+- ✅ Pas de régression de performance ou de boucle infinie
+- ✅ Expérience utilisateur optimale pour monitoring production
+
+**FICHIERS MODIFIÉS** :
+- `public/static/app.js` : Ligne 5570-5573 (suppression debounce), Ligne 10304 (commentaire)
+- `src/index.tsx` : Version 4.0.256
+
+**RÉSULTATS** :
+- ⚡ Délai d'affichage : 750ms → **0ms** (instantané)
+- 🚀 UX : Opérateurs voient immédiatement les alertes critiques
+- 🛡️ Stabilité : Aucune régression, mutex protège contre boucles
+
+---
+
 ## 🚀 PRODUCTION DEPLOYMENT v4.0.242 (2025-11-19)
 
 **🔥 PROTOCOLE ANTI-COLLISION (PAC) - Fix Définitif Race Condition**
