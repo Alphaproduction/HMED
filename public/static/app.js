@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.244 - DEBUG DURÉE RESTANTE + PAC
-// MISE À JOUR: 2025-11-19 (Debug logs détaillés)
+// VERSION: v4.0.245 - DEBUG COMPLET WORKFLOW JUSTIFICATION
+// MISE À JOUR: 2025-11-19 (Debug workflow open() → showDurationInput())
 //
-// 🔥 v4.0.244: DEBUG AFFICHAGE DURÉE RESTANTE DANS MODAL JUSTIFICATION
-console.log('%c🔥🔥🔥 APP.JS v4.0.244 CHARGÉ - DEBUG DURÉE RESTANTE!', 'background: #ffaa00; color: #000; font-size: 24px; padding: 10px;');
+// 🔥 v4.0.245: DEBUG COMPLET WORKFLOW DE JUSTIFICATION
+console.log('%c🔥🔥🔥 APP.JS v4.0.245 CHARGÉ - DEBUG WORKFLOW!', 'background: #ff00ff; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -1648,6 +1648,7 @@ class ProductionDashboard {
           }
           
           // Appeler la fonction de manière sécurisée (this est garanti)
+          console.log('🔍 [v4.0.245 DEBUG] Bouton .justify-btn cliqué:', { downtime, severity, hour, team });
           logger.info(`✅ [DÉLÉGATION] Ouverture justification: ${downtime}min, ${severity}, ${hour}, Équipe ${team}`);
           this.openDowntimeJustification(downtime, severity, hour, team);
           
@@ -4659,6 +4660,7 @@ class ProductionDashboard {
   // 🎯 SYSTÈME UNIFIÉ: Ouverture justification d'arrêt (MULTI-CAUSES UNIQUEMENT)
   // 🔧 v4.0.74: Polling robuste avec timeout ÉTENDU (20 secondes)
   openDowntimeJustification(downtime, severity, hour, team) {
+    console.log('🔍 [v4.0.245 DEBUG] openDowntimeJustification() APPELÉE avec:', { downtime, severity, hour, team });
     this.currentDowntimeData = { downtime, severity, hour, team };
     
     // 🛡️ v4.0.74: POLLING ÉTENDU - 20 secondes pour attendre le chargement complet
@@ -4669,6 +4671,7 @@ class ProductionDashboard {
       attempts++;
       
       if (window.multiDowntimeJustifications && typeof window.multiDowntimeJustifications.open === 'function') {
+        console.log('🔍 [v4.0.245 DEBUG] Appel window.multiDowntimeJustifications.open() avec:', { downtime, severity, hour, team });
         logger.info(`✅ [v4.0.74] Module multi-downtime prêt après ${attempts} tentatives (${attempts * 100}ms)`);
         window.multiDowntimeJustifications.open(downtime, severity, hour, team);
         return;

@@ -267,6 +267,10 @@
      * Ouvrir le modal de justifications multiples
      */
     open(downtime, severity, hour, team) {
+      console.log('🔍 [v4.0.245 DEBUG] open() APPELÉE avec:', { downtime, severity, hour, team });
+      console.log('🔍 [v4.0.245 DEBUG] this dans open():', this);
+      console.log('🔍 [v4.0.245 DEBUG] this.currentDowntimeData AVANT _executeOpen:', this.currentDowntimeData);
+      
       logger.debug(`🔧 [v4.0.74] Ouverture justifications multiples pour ${hour} Équipe ${team} (${downtime}min)`);
       
       // 🛡️ v4.0.74: ATTENTE DASHBOARD - Polling interne si nécessaire
@@ -277,6 +281,7 @@
           return;
         }
         
+        console.log('✅ [v4.0.245 DEBUG] Dashboard prêt, appel _executeOpen()...');
         logger.info(`✅ [v4.0.74] open() - Dashboard prêt, ouverture modal...`);
         this._executeOpen(downtime, severity, hour, team);
       };
@@ -288,10 +293,14 @@
      * 🔧 v4.0.89: Exécution réelle de l'ouverture avec VALIDATION STRICTE
      */
     _executeOpen(downtime, severity, hour, team) {
+      console.log('🔍 [v4.0.245 DEBUG] _executeOpen() APPELÉE avec:', { downtime, severity, hour, team });
+      console.log('🔍 [v4.0.245 DEBUG] this dans _executeOpen:', this);
       
       // 🔒 v4.0.89: VALIDATION STRICTE des paramètres AVANT sauvegarde
       const validatedDowntime = parseInt(downtime);
       const validatedTeam = parseInt(team);
+      
+      console.log('🔍 [v4.0.245 DEBUG] Validation:', { validatedDowntime, validatedTeam });
       
       if (isNaN(validatedDowntime) || isNaN(validatedTeam) || !hour || typeof hour !== 'string') {
         logger.error('❌ [v4.0.89] PARAMÈTRES INVALIDES pour justification:', {
@@ -330,6 +339,8 @@
         team: validatedTeam  // 🔒 v4.0.91: Team validé
       });
       
+      console.log('✅ [v4.0.245 DEBUG] currentDowntimeData INITIALISÉ:', this.currentDowntimeData);
+      console.log('✅ [v4.0.245 DEBUG] Object.isFrozen:', Object.isFrozen(this.currentDowntimeData));
       logger.info('✅ [v4.0.91] État justification initialisé (IMMUABLE):', this.currentDowntimeData);
       
       // Réinitialiser les justifications

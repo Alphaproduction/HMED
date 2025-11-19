@@ -1005,7 +1005,7 @@ app.get('/', (c) => {
   // Couche 1: Flag isInputActive + Merge intelligent
   // Couche 2: Suppression loadProductionData des saves
   // Couche 3: atomic-data-manager lit DOM en priorité
-  const APP_VERSION = '4.0.244-' + Date.now();
+  const APP_VERSION = '4.0.245-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
