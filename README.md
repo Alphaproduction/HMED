@@ -2,7 +2,89 @@
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
-![Version](https://img.shields.io/badge/version-4.0.228-blue)
+---
+
+## 🚀 PRODUCTION DEPLOYMENT v4.0.242 (2025-11-19)
+
+**🔥 PROTOCOLE ANTI-COLLISION (PAC) - Fix Définitif Race Condition**
+
+### 📍 URLs Production
+- **URL Active :** https://84163748.ch09.pages.dev
+- **Projet Cloudflare :** `ch09`
+- **Branche Production :** `main`
+- **Backup Complet :** [Télécharger v4.0.242](https://www.genspark.ai/api/files/s/FAeJ69v2) (157.9 MB)
+
+### 🛡️ Architecture PAC (Protocole Anti-Collision)
+
+**PROBLÈME RÉSOLU :** Écrasement des valeurs `quantity_produced` et `quantity_compliant` avec `null`/`undefined` pendant les validations de justification d'arrêt.
+
+**ROOT CAUSE :** Race condition entre `loadProductionData()` (qui écrasait `AppContext.freshData` avec des valeurs `null` de D1) et les opérations de sauvegarde/justification qui lisaient ces valeurs corrompues.
+
+**SOLUTION ARCHITECTURALE (3 Couches) :**
+
+#### 🛡️ **COUCHE 1 - Prévention** (`app.js`)
+- **Flag `window.isInputActive`** : Bloque `loadProductionData()` pendant 500ms après toute saisie utilisateur
+- **Fonction `mergeDataFromD1()`** : Fusionne intelligemment données D1 avec `AppContext.freshData` au lieu d'écraser
+- **Préservation des valeurs non-null** : Si D1 a `null` mais AppContext a une valeur, la valeur AppContext est conservée
+
+#### 🔓 **COUCHE 2 - Découplage** (`app.js`)
+- **Suppression `loadProductionData()`** de `saveJustificationToDatabase()` et `deleteJustificationFromDatabase()`
+- **Mise à jour locale uniquement** : Modification directe de `AppContext.freshData` sans reload D1
+- **UI refresh léger** : `updateAllDashboardTools()` sans requête réseau
+
+#### 🎯 **COUCHE 3 - Priorité DOM** (`atomic-data-manager.js`)
+- **PRIORITÉ 0 : Lecture DOM** : Lit les valeurs directement depuis les inputs DOM avant tout autre source
+- **PRIORITÉ 1 : AppContext.freshData** : Fusionné avec valeurs DOM (DOM écrase AppContext si conflit)
+- **Garantie de fraîcheur** : Les justifications utilisent TOUJOURS les valeurs actuelles du DOM, même si AppContext est corrompu
+
+### ✅ Validation Utilisateur
+
+**Test Confirmé (Logs Production) :**
+```
+🔥🔥🔥 [v4.0.242] VALEURS TRANSFORMÉES:
+   → produced: 1200
+   → compliant: 1200
+   
+Test ID=63 (12h-13h T1): Valeur "1200" préservée à travers:
+- Saisie input
+- Auto-save (300ms debounce)  
+- Validation justification
+- Sauvegarde D1
+- Reload interface
+
+RÉSULTAT: ✅ Plus d'écrasement des quantités pendant justification
+```
+
+### 📦 Informations Déploiement
+- **Date Déploiement :** 2025-11-19
+- **Build Size :** 304 KB (`dist/_worker.js`)
+- **Fichiers Uploadés :** 111 total (8 nouveaux, 103 réutilisés)
+- **Commit Git :** `73806e1` - "🔥 v4.0.242: Protocole Anti-Collision (PAC)"
+- **Backup Complet :** [https://www.genspark.ai/api/files/s/FAeJ69v2](https://www.genspark.ai/api/files/s/FAeJ69v2)
+
+### 🔧 Restauration depuis Backup
+
+Si nécessaire, restaurer v4.0.242 :
+```bash
+# 1. Télécharger le backup
+wget https://www.genspark.ai/api/files/s/FAeJ69v2 -O webapp-v4.0.242.tar.gz
+
+# 2. Extraire l'archive (restaure le path absolu /home/user/webapp)
+tar -xzf webapp-v4.0.242.tar.gz -C /
+
+# 3. Naviguer vers le projet
+cd /home/user/webapp
+
+# 4. Rebuild et redéployer
+npm run build
+npx wrangler pages deploy dist --project-name ch09 --branch main
+```
+
+---
+
+![Version](https://img.shields.io/badge/version-4.0.242-blue)
+![PAC](https://img.shields.io/badge/v4.0.242-🛡️_PAC_Anti--Collision-critical)
+![Production](https://img.shields.io/badge/Production-✅_ch09.pages.dev-success)
 ![JustificationPersistence](https://img.shields.io/badge/v4.0.228-✅_Justification_Persistence_Fixed-critical)
 ![StateMachine](https://img.shields.io/badge/v4.0.184-🚦_STATE_MACHINE-critical)
 ![AppContextFix](https://img.shields.io/badge/v4.0.184-✅_AppContext_Source_Truth-success)
