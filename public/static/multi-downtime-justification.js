@@ -669,9 +669,24 @@
      * Afficher l'input pour la durée
      */
     showDurationInput(equipment, cause) {
-      console.log('🔍 [v4.0.244 DEBUG] showDurationInput() APPELÉE avec:', { equipment, cause });
-      console.log('🔍 [v4.0.244 DEBUG] this dans showDurationInput:', this);
-      console.log('🔍 [v4.0.244 DEBUG] this.currentDowntimeData dans showDurationInput:', this.currentDowntimeData);
+      console.log('🔍 [v4.0.246 DEBUG] showDurationInput() APPELÉE avec:', { equipment, cause });
+      console.log('🔍 [v4.0.246 DEBUG] this dans showDurationInput:', this);
+      console.log('🔍 [v4.0.246 DEBUG] this.currentDowntimeData dans showDurationInput:', this.currentDowntimeData);
+      
+      // 🔥 v4.0.246: VÉRIFICATION CRITIQUE - currentDowntimeData DOIT être initialisé
+      if (!this.currentDowntimeData || !this.currentDowntimeData.downtime) {
+        console.error('❌ [v4.0.246] ERREUR CRITIQUE: currentDowntimeData non initialisé !');
+        console.error('❌ [v4.0.246] Impossible d\'afficher la durée restante sans downtime initial');
+        console.error('❌ [v4.0.246] Workflow incorrect: open() n\'a pas été appelé avant showDurationInput()');
+        
+        alert('ERREUR: Les données d\'arrêt ne sont pas disponibles.\\n\\nVeuillez fermer ce modal et recommencer en cliquant sur "Justifier" depuis le tableau de bord.');
+        
+        // Fermer tous les modals
+        this.hideModal('selectCauseModal');
+        this.hideModal('durationInputModal');
+        this.hideModal('multiDowntimeJustificationModal');
+        return;
+      }
       
       logger.debug('🔧 [v2.6.19] Affichage input durée pour', equipment, cause);
       

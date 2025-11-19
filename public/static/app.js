@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.245 - DEBUG COMPLET WORKFLOW JUSTIFICATION
-// MISE À JOUR: 2025-11-19 (Debug workflow open() → showDurationInput())
+// VERSION: v4.0.246 - FIX CRITIQUE currentDowntimeData null
+// MISE À JOUR: 2025-11-19 (Protection showDurationInput contre null)
 //
-// 🔥 v4.0.245: DEBUG COMPLET WORKFLOW DE JUSTIFICATION
-console.log('%c🔥🔥🔥 APP.JS v4.0.245 CHARGÉ - DEBUG WORKFLOW!', 'background: #ff00ff; color: #fff; font-size: 24px; padding: 10px;');
+// 🔥 v4.0.246: FIX CRITIQUE - Vérification currentDowntimeData dans showDurationInput
+console.log('%c🔥🔥🔥 APP.JS v4.0.246 CHARGÉ - FIX CRITIQUE!', 'background: #ff0000; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
