@@ -492,7 +492,8 @@ createCanvas() {
     console.log(`📈 Mise à jour graphique avec ${data.length} points`);
 
     // Extraire les données
-    const labels = data.map(d => d.hour);
+    // 🔥 v4.0.250: Afficher quantité produite à côté de chaque heure
+    const labels = data.map(d => `${d.hour}\n(${d.produced || 0})`);
     const producedData = data.map(d => d.produced);
     const compliantData = data.map(d => d.compliant);
     const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
