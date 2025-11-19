@@ -1,13 +1,13 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.238 - RÉACTIVATION AUTO-SAVE + GUARDRAIL
-// MISE À JOUR: 2025-11-19 (Analyse Système Complète A→Z)
+// VERSION: v4.0.240 - LOGS DIAGNOSTIC ULTRA-VERBEUX
+// MISE À JOUR: 2025-11-19 (Debug Auto-Save)
 //
-// 🔥 v4.0.238: AUTO-SAVE RÉACTIVÉE avec SÉCURITÉ RENFORCÉE
-console.log('%c🔥🔥🔥 APP.JS v4.0.238 CHARGÉ!', 'background: #0f0; color: #000; font-size: 24px; padding: 10px;');
+// 🔥 v4.0.240: LOGS DIAGNOSTIC POUR TRACER LE PROBLÈME
+console.log('%c🔥🔥🔥 APP.JS v4.0.240 CHARGÉ!', 'background: #ff0; color: #000; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
-console.log('🎯 Fix: Réactivation auto-save + Guardrail dépendances GSP');
-console.log('✅ Correction: quantity_produced/quantity_compliant maintenant sauvegardées en D1');
+console.log('🔍 Debug: Logs ultra-verbeux pour tracer scheduleRowSave → autoSaveRow → saveRowData');
+console.log('✅ Objectif: Identifier pourquoi auto-save ne fonctionne pas');
 //
 // 🚀 OPTIMISATIONS v4.0.178:
 // - Debouncing intelligent pour recalculs KPIs (300ms)
@@ -7319,6 +7319,14 @@ class ProductionDashboard {
       const delay = triggerType === 'blur' ? 0 : 300; // Immédiat pour blur, 300ms sinon
       
       rowSaveState.saveTimeout = setTimeout(() => {
+        // 🔥 v4.0.240: Logs diagnostic ultra-verbeux
+        const rowId = row.dataset.id;
+        const hour = row.dataset.hour;
+        const team = row.dataset.team;
+        console.log(`🔥🔥🔥 [v4.0.240 scheduleRowSave] DÉCLENCHEMENT SAUVEGARDE DIFFÉRÉE`);
+        console.log(`   → ID=${rowId}, hour=${hour}, team=${team}`);
+        console.log(`   → Délai écoulé: ${delay}ms`);
+        
         // Sauvegarder la ligne
         this.autoSaveRow(row);
         
@@ -7597,6 +7605,11 @@ class ProductionDashboard {
     const hour = row.dataset.hour;
     const team = row.dataset.team;
     
+    // 🔥 v4.0.240: Logs diagnostic ultra-verbeux
+    console.log(`🔥🔥🔥 [v4.0.240 autoSaveRow] APPELÉE`);
+    console.log(`   → ID=${id}, hour=${hour}, team=${team}`);
+    console.log(`   → options=`, options);
+    
     if (!id) {
       // Créer une nouvelle entrée si elle n'existe pas
       await this.createNewEntry(row, hour, team);
@@ -7645,13 +7658,22 @@ class ProductionDashboard {
   // Version simplifiée et non-bloquante utilisant localStorage queue
   // 🛡️ v4.0.63: Ajout paramètre options pour flag isSilent (AUTO-FIX silencieux au démarrage)
   saveRowData(id, hour, team, isAutoSave = false, options = {}) {
+    // 🔥 v4.0.240: Logs diagnostic ultra-verbeux AVANT tout traitement
+    console.log(`🔥🔥🔥 [v4.0.240 saveRowData] APPELÉE`);
+    console.log(`   → ID=${id}, hour=${hour}, team=${team}`);
+    console.log(`   → isAutoSave=${isAutoSave}`);
+    console.log(`   → options=`, options);
+    
     // 🚀 v4.0.238: RÉACTIVATION AUTO-SAVE avec GUARDRAIL DE DÉPENDANCES
     // Solution robuste: Vérifier les dépendances critiques avant toute sauvegarde
     // Failover: Si dépendances manquantes, désactiver temporairement et logger
     
     if (isAutoSave) {
+      console.log(`🔍 [v4.0.240] Vérification GUARDRAIL...`);
+      
       // ✅ GUARDRAIL: Vérifier que toutes les dépendances GSP sont chargées
       if (!window.queueManager) {
+        console.error('🚨 [v4.0.240 GUARDRAIL] ÉCHEC: QueueManager non disponible!');
         logger.error('🚨 [v4.0.238 GUARDRAIL] ÉCHEC AUTO-SAVE: QueueManager non disponible!');
         logger.warn('   → Auto-save désactivée jusqu\'au prochain chargement');
         logger.warn('   → Données en cache local uniquement');
@@ -7659,6 +7681,8 @@ class ProductionDashboard {
       }
       
       if (!window.AppContext?.freshData) {
+        console.error('🚨 [v4.0.240 GUARDRAIL] ÉCHEC: AppContext.freshData non disponible!');
+        console.error('   → window.AppContext=', window.AppContext);
         logger.error('🚨 [v4.0.238 GUARDRAIL] ÉCHEC AUTO-SAVE: AppContext.freshData non disponible!');
         logger.warn('   → Source de vérité manquante - Risque de corruption de données');
         logger.warn('   → Auto-save désactivée jusqu\'au prochain chargement');
@@ -7666,14 +7690,18 @@ class ProductionDashboard {
       }
       
       // ✅ Toutes les dépendances critiques sont présentes
+      console.log(`✅ [v4.0.240 GUARDRAIL] PASSÉ - QueueManager + AppContext.freshData disponibles`);
       logger.debug('✅ [v4.0.238 GUARDRAIL] Dépendances GSP vérifiées: QueueManager + AppContext.freshData');
     }
     
     // 🛑 v4.0.168: Bloquer auto-saves pendant justifications
     if (window._justificationInProgress && isAutoSave) {
+      console.warn('🛑 [v4.0.240] Auto-save bloqué - Justification en cours');
       logger.warn('🛑 [v4.0.168] Auto-save bloqué - Justification en cours');
       return;
     }
+    
+    console.log(`✅ [v4.0.240] Toutes vérifications passées, continuation saveRowData...`);
     
     const row = document.querySelector(`tr[data-id="${id}"]`) || 
                 document.querySelector(`tr[data-hour="${hour}"][data-team="${team}"]`);

@@ -992,11 +992,11 @@ app.get('/', (c) => {
   c.header('Content-Type', 'text/html; charset=UTF-8')
   
   // Cache busting dynamique - timestamp actuel
-  // 🔥 v4.0.239: FIX LECTURE AppContext.freshData dans AtomicDataManager
-  // Cause racine: getFullRowState() cherchait dans appContext.shared (minuscule) au lieu de AppContext.freshData (majuscule)
-  // Solution: Correction lecture depuis la bonne source de vérité
+  // 🔥 v4.0.240: LOGS DIAGNOSTIC ULTRA-VERBEUX pour tracer auto-save
+  // Ajout de logs console.log dans scheduleRowSave, autoSaveRow, saveRowData
+  // Objectif: Identifier pourquoi auto-save ne déclenche pas de sauvegarde
   // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
-  const APP_VERSION = '4.0.239-' + Date.now();
+  const APP_VERSION = '4.0.240-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
