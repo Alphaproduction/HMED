@@ -215,17 +215,61 @@ class AtomicDataManager {
       updated_at: null
     };
     
-    // 🔥 v4.0.239 FIX CRITIQUE: Lire depuis AppContext.freshData (majuscule), pas appContext.shared
-    // CAUSE RACINE: L'ancien code cherchait dans appContext.shared.productionData (minuscule)
-    // SOLUTION: Utiliser AppContext.freshData qui contient les saisies utilisateur
+    // 🔥 v4.0.242: PAC COUCHE 3 - PRIORITÉ 0: Lire DOM d'abord (source la plus fraîche)
+    // PRIORITÉ 1: AppContext.freshData
+    // PRIORITÉ 2: appContext.shared (fallback)
     let contextData = {};
     
+    // 🔥 PRIORITÉ 0 (v4.0.242): LIRE LES QUANTITÉS DEPUIS LE DOM
+    // Le DOM contient la saisie utilisateur NON sauvegardée (plus fiable que AppContext)
+    try {
+      // Trouver la ligne dans le DOM par rowId
+      const row = document.querySelector(`tr[data-id="${rowId}"]`);
+      if (row) {
+        const producedInput = row.querySelector('[data-field="quantity_produced"]');
+        const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+        const commentInput = row.querySelector('[data-field="operator_comment"]');
+        
+        if (producedInput || compliantInput) {
+          const domProduced = producedInput?.value;
+          const domCompliant = compliantInput?.value;
+          const domComment = commentInput?.value;
+          
+          // Convertir valeurs DOM en nombres (ou null si vide/0)
+          const parsedProduced = (domProduced && domProduced !== '0' && domProduced !== '')
+            ? (window.safeParseValue ? window.safeParseValue(domProduced) : parseInt(domProduced))
+            : null;
+          
+          const parsedCompliant = (domCompliant && domCompliant !== '0' && domCompliant !== '')
+            ? (window.safeParseValue ? window.safeParseValue(domCompliant) : parseInt(domCompliant))
+            : null;
+          
+          contextData = {
+            quantity_produced: parsedProduced,
+            quantity_compliant: parsedCompliant,
+            operator_comment: domComment || ''
+          };
+          
+          console.log(`🔥 [PAC v4.0.242] Quantités lues depuis DOM (rowId=${rowId}):`, contextData);
+          console.log(`   → producedInput.value: "${domProduced}" → parsed: ${parsedProduced}`);
+          console.log(`   → compliantInput.value: "${domCompliant}" → parsed: ${parsedCompliant}`);
+        }
+      }
+    } catch (domError) {
+      console.warn(`⚠️ [PAC v4.0.242] Erreur lecture DOM:`, domError);
+    }
+    
     // PRIORITÉ 1: AppContext.freshData (Source de vérité principale - avec majuscule)
+    // Merge avec les données DOM (DOM a priorité si non-null)
     if (window.AppContext?.freshData) {
       const cached = window.AppContext.freshData.find(r => r.id == rowId || String(r.id) === String(rowId));
       if (cached) {
-        contextData = { ...cached };
-        console.log(`✅ [v4.0.239] Données trouvées dans AppContext.freshData:`, contextData);
+        // Merger AppContext avec DOM (DOM a priorité)
+        contextData = {
+          ...cached,
+          ...contextData, // DOM écrase AppContext
+        };
+        console.log(`✅ [v4.0.242] Données AppContext.freshData mergées avec DOM:`, contextData);
       } else {
         console.warn(`⚠️ [v4.0.239] Row ID ${rowId} non trouvé dans AppContext.freshData`);
         console.warn(`   IDs disponibles:`, window.AppContext.freshData.map(r => r.id).join(', '));

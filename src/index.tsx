@@ -992,11 +992,12 @@ app.get('/', (c) => {
   c.header('Content-Type', 'text/html; charset=UTF-8')
   
   // Cache busting dynamique - timestamp actuel
-  // 🔥 v4.0.241: DEBUG LECTURE INPUTS DOM
-  // Ajout logs pour voir valeurs producedInput.value et transformation
-  // Objectif: Vérifier si input contient "1200" ou est vide lors de saveRowData
-  // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
-  const APP_VERSION = '4.0.241-' + Date.now();
+  // 🔥 v4.0.242: PROTOCOLE ANTI-COLLISION (PAC)
+  // Fix définitif race condition loadProductionData vs auto-save
+  // Couche 1: Flag isInputActive + Merge intelligent
+  // Couche 2: Suppression loadProductionData des saves
+  // Couche 3: atomic-data-manager lit DOM en priorité
+  const APP_VERSION = '4.0.242-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

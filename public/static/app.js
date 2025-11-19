@@ -1,13 +1,14 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.241 - DEBUG LECTURE INPUTS DOM
-// MISE À JOUR: 2025-11-19 (Debug valeurs inputs)
+// VERSION: v4.0.242 - PROTOCOLE ANTI-COLLISION (PAC)
+// MISE À JOUR: 2025-11-19 (Correction race condition critique)
 //
-// 🔥 v4.0.241: LOGS DIAGNOSTIC LECTURE VALEURS INPUTS
-console.log('%c🔥🔥🔥 APP.JS v4.0.241 CHARGÉ!', 'background: #f0f; color: #fff; font-size: 24px; padding: 10px;');
+// 🔥 v4.0.242: PROTOCOLE ANTI-COLLISION (PAC) - FIX DÉFINITIF RACE CONDITION
+console.log('%c🔥🔥🔥 APP.JS v4.0.242 CHARGÉ - PAC ACTIF!', 'background: #00ff00; color: #000; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
-console.log('🔍 Debug: Tracer lecture producedInput.value et transformation en produced');
-console.log('✅ Objectif: Voir si input contient "1200" ou est vide au moment de la sauvegarde');
+console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
+console.log('🛡️ PAC COUCHE 2: Suppression loadProductionData des saves/justifications');
+console.log('🛡️ PAC COUCHE 3: atomic-data-manager lit DOM avant AppContext');
 //
 // 🚀 OPTIMISATIONS v4.0.178:
 // - Debouncing intelligent pour recalculs KPIs (300ms)
@@ -84,6 +85,11 @@ window._justificationInProgress = false;
 
 // 🚦 v4.0.179: FLAG GLOBAL - Bloque recalculs pendant chargement initial
 window._isInitializing = false;
+
+// 🔥 v4.0.242: PAC COUCHE 1 - FLAG SAISIE ACTIVE
+// Empêche loadProductionData() d'écraser les données pendant la saisie utilisateur
+window.isInputActive = false;
+let inputActiveTimer = null;
 
 // ⏱️ v4.0.178: DEBOUNCE TIMERS - Évite calculs redondants
 let kpiRecalcTimer = null;
@@ -1737,6 +1743,14 @@ class ProductionDashboard {
   handleProduiteChange(row, producedInput, compliantInput) {
     if (!row || !producedInput) return;
     
+    // 🔥 v4.0.242: PAC COUCHE 1 - Activer flag saisie
+    window.isInputActive = true;
+    clearTimeout(inputActiveTimer);
+    inputActiveTimer = setTimeout(() => {
+      window.isInputActive = false;
+      logger.debug('🔓 [PAC v4.0.242] isInputActive désactivé après 500ms');
+    }, 500);
+    
     const hour = row.dataset.hour;
     const team = row.dataset.team;
     
@@ -1798,6 +1812,14 @@ class ProductionDashboard {
   // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Conforme"
   handleConformeChange(row, producedInput, compliantInput) {
     if (!row || !compliantInput) return;
+    
+    // 🔥 v4.0.242: PAC COUCHE 1 - Activer flag saisie
+    window.isInputActive = true;
+    clearTimeout(inputActiveTimer);
+    inputActiveTimer = setTimeout(() => {
+      window.isInputActive = false;
+      logger.debug('🔓 [PAC v4.0.242] isInputActive désactivé après 500ms');
+    }, 500);
     
     const produced = producedInput ? parseInt(producedInput.value) || 0 : 0;
     const compliant = parseInt(compliantInput.value) || 0;
@@ -3566,7 +3588,62 @@ class ProductionDashboard {
   }
 
 
+  // 🔥 v4.0.242: PAC COUCHE 1 - MERGE INTELLIGENT
+  // Fusionne les données D1 avec l'état actuel d'AppContext
+  // Préserve les quantités non sauvegardées issues de la saisie utilisateur
+  mergeDataFromD1(d1Data, currentAppContextData) {
+    if (!currentAppContextData || currentAppContextData.length === 0) {
+      // Pas de données précédentes, utiliser directement D1
+      logger.info('🔀 [PAC v4.0.242] Pas de données AppContext existantes, utilisation D1 directe');
+      return d1Data;
+    }
+    
+    logger.info('🔀 [PAC v4.0.242] MERGE intelligent D1 + AppContext...');
+    
+    const merged = d1Data.map(d1Row => {
+      // Chercher la ligne correspondante dans AppContext actuel
+      const currentRow = currentAppContextData.find(
+        r => r.id === d1Row.id || (r.hour === d1Row.hour && r.team_number === d1Row.team_number)
+      );
+      
+      if (!currentRow) {
+        // Nouvelle ligne, utiliser D1
+        return d1Row;
+      }
+      
+      // 🔥 PRIORITÉ: Préserver les quantités non-null d'AppContext si D1 a des null
+      const mergedRow = {
+        ...d1Row,
+        quantity_produced: 
+          (d1Row.quantity_produced === null && currentRow.quantity_produced !== null)
+            ? currentRow.quantity_produced
+            : d1Row.quantity_produced,
+        quantity_compliant: 
+          (d1Row.quantity_compliant === null && currentRow.quantity_compliant !== null)
+            ? currentRow.quantity_compliant
+            : d1Row.quantity_compliant,
+      };
+      
+      // Log si une préservation a eu lieu
+      if (mergedRow.quantity_produced !== d1Row.quantity_produced || 
+          mergedRow.quantity_compliant !== d1Row.quantity_compliant) {
+        logger.warn(`🔀 [PAC v4.0.242] Quantités préservées pour ${d1Row.hour} T${d1Row.team_number}: D1(${d1Row.quantity_produced}/${d1Row.quantity_compliant}) → AppContext(${currentRow.quantity_produced}/${currentRow.quantity_compliant})`);
+      }
+      
+      return mergedRow;
+    });
+    
+    logger.info(`✅ [PAC v4.0.242] ${merged.length} lignes mergées`);
+    return merged;
+  }
+
   async loadProductionData() {
+    // 🔥 v4.0.242: PAC COUCHE 1 - Bloquer si saisie active
+    if (window.isInputActive) {
+      logger.warn('🛑 [PAC v4.0.242] loadProductionData BLOQUÉ: Saisie utilisateur active.');
+      return;
+    }
+    
     // 🔒 v4.0.158: MUTEX - Empêche appels concurrents
     if (isGlobalLoading) {
       console.warn('⚠️ [MUTEX v4.0.158] loadProductionData() déjà en cours, SKIP');
@@ -3701,7 +3778,12 @@ class ProductionDashboard {
       // ═══════════════════════════════════════════════════════════════
       window.AppContext.productionData = productionData;
       window.AppContext.justificationsMap = justificationsMap;
-      window.AppContext.freshData = freshData;
+      
+      // 🔥 v4.0.242: PAC COUCHE 1 - MERGE intelligent au lieu d'écraser
+      // Préserver les quantités actuellement en cours de saisie dans le DOM
+      const mergedFreshData = this.mergeDataFromD1(freshData, window.AppContext.freshData);
+      window.AppContext.freshData = mergedFreshData;
+      
       window.AppContext.globalMetrics = global;
       window.AppContext.hourlyMetrics = hourly;
       window.AppContext.lastUpdate = new Date();
@@ -5838,18 +5920,25 @@ class ProductionDashboard {
         }
       }
       
-      // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après sauvegarde justification
-      // 🛑 v4.0.168: Bloquer auto-saves pendant rechargement (3 secondes)
-      logger.info('🔄 [v1.0.25] Rafraîchissement alertes après justification...');
-      window._justificationInProgress = true;
-      try {
-        await this.loadProductionData();  // Recharge tout (données + alertes)
-      } finally {
-        setTimeout(() => {
-          window._justificationInProgress = false;
-          logger.info('✅ [v4.0.168] Auto-saves réactivés après justification');
-        }, 3000); // 3 secondes de protection
+      // 🔥 v4.0.242: PAC COUCHE 2 - Mettre à jour AppContext LOCALEMENT au lieu de recharger D1
+      // Évite d'écraser les quantités en cours de saisie
+      logger.info('🔄 [PAC v4.0.242] Mise à jour AppContext locale après justification...');
+      
+      // Trouver la ligne dans AppContext et mettre à jour is_justified
+      const rowToUpdate = window.AppContext.freshData.find(
+        r => r.hour === justification.hour && r.team_number === justification.team
+      );
+      if (rowToUpdate) {
+        rowToUpdate.is_justified = 1;
+        logger.info(`✅ [PAC v4.0.242] Ligne ${justification.hour} T${justification.team} marquée justifiée dans AppContext`);
       }
+      
+      // Rafraîchir uniquement les UI tools (SANS recharger D1)
+      this.updateAllDashboardTools();
+      this.updatePriorityAlerts(window.AppContext.freshData);
+      
+      window._justificationInProgress = false;
+      logger.info('✅ [PAC v4.0.242] UI mise à jour sans reload D1');
       
     } catch (error) {
       logger.error('❌ Erreur sauvegarde justification DB:', error);
@@ -5884,18 +5973,24 @@ class ProductionDashboard {
         }
       }
       
-      // 🔧 v1.0.25: RAFRAÎCHIR LES ALERTES après suppression justification
-      // 🛑 v4.0.168: Bloquer auto-saves pendant rechargement (3 secondes)
-      logger.info('🔄 [v1.0.25] Rafraîchissement alertes après suppression...');
-      window._justificationInProgress = true;
-      try {
-        await this.loadProductionData();  // Recharge tout (données + alertes)
-      } finally {
-        setTimeout(() => {
-          window._justificationInProgress = false;
-          logger.info('✅ [v4.0.168] Auto-saves réactivés après suppression');
-        }, 3000); // 3 secondes de protection
+      // 🔥 v4.0.242: PAC COUCHE 2 - Mettre à jour AppContext LOCALEMENT au lieu de recharger D1
+      logger.info('🔄 [PAC v4.0.242] Mise à jour AppContext locale après suppression justification...');
+      
+      // Trouver la ligne dans AppContext et mettre à jour is_justified
+      const rowToUpdate = window.AppContext.freshData.find(
+        r => r.hour === hour && r.team_number === team
+      );
+      if (rowToUpdate) {
+        rowToUpdate.is_justified = 0;
+        logger.info(`✅ [PAC v4.0.242] Ligne ${hour} T${team} marquée NON justifiée dans AppContext`);
       }
+      
+      // Rafraîchir uniquement les UI tools (SANS recharger D1)
+      this.updateAllDashboardTools();
+      this.updatePriorityAlerts(window.AppContext.freshData);
+      
+      window._justificationInProgress = false;
+      logger.info('✅ [PAC v4.0.242] UI mise à jour sans reload D1');
       
     } catch (error) {
       logger.error(`❌ [v2.5.5] Exception suppression justification DB:`, error);
