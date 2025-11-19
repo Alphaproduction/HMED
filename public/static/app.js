@@ -3492,6 +3492,13 @@ class ProductionDashboard {
         }
       }
       
+      // 🔥 v4.0.249: Calculer impactTRS global pour cette heure
+      // Si TOUTES les justifications sont planifiées (impactTRS=0), alors impactTRS=0
+      // Si AU MOINS UNE justification est non planifiée (impactTRS=1), alors impactTRS=1
+      const impactTRS = justifications.length > 0
+        ? Math.max(...justifications.map(j => j.impactTRS || 1))
+        : 1;  // Par défaut, arrêt non justifié impacte TRS
+      
       freshData.push({
         id: prodRow?.id || null,
         hour: hourInfo.hour,
@@ -3513,7 +3520,8 @@ class ProductionDashboard {
         fabrication_order: prodRow?.fabrication_order || '',
         batch_number: prodRow?.batch_number || '',
         production_date: prodRow?.production_date || this.currentDate,
-        downtime_minutes: finalDowntimeMinutes  // ✅ v4.0.230: Utiliser valeur rapatriée ou calculée
+        downtime_minutes: finalDowntimeMinutes,  // ✅ v4.0.230: Utiliser valeur rapatriée ou calculée
+        impactTRS  // 🔥 v4.0.249: CRITIQUE - Ajouter impactTRS pour graphiques TRS/TRG
       });
     });
     
@@ -3561,14 +3569,26 @@ class ProductionDashboard {
     // ═══════════════════════════════════════════════════════════════
     // CALCUL MÉTRIQUES HORAIRES (pour graphique)
     // ═══════════════════════════════════════════════════════════════
+    // 🔥 v4.0.249: UTILISER ProductionCalc.calculateTRSMetrics pour prendre en compte impactTRS
     const hourlyMetrics = filteredData.map(row => {
-      // TRS horaire = (conforme / quantité théorique heure) × 100
-      const isPauseHour = (row.hour === '10h-11h' || row.hour === '17h-18h');
-      const minutesEffectives = isPauseHour ? 30 : 60;
-      const quantiteTheoriqueHeure = cadenceTheorique * minutesEffectives;
-      const trsHoraire = quantiteTheoriqueHeure > 0 
-        ? (row.quantityCompliant / quantiteTheoriqueHeure) * 100 
-        : 0;
+      // Préparer tableData pour ProductionCalc (MÊME FORMAT que jauges TRS/TRG)
+      const tableData = [{
+        quantityProduced: row.quantityProduced || 0,
+        quantityCompliant: row.quantityCompliant || 0,
+        downtime: row.downtime || 0,
+        hour: row.hour,
+        team: row.team,
+        hasJustification: row.hasJustification || false,
+        downtimeJustified: row.hasJustification || false,
+        // 🔥 v4.0.249: CRITIQUE - Ajouter impactTRS pour différencier arrêts planifiés/non planifiés
+        impactTRS: row.impactTRS !== undefined ? row.impactTRS : 1
+      }];
+      
+      // ✅ Calcul via ProductionCalc (SOURCE UNIQUE - même calcul que jauges)
+      const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
+      
+      // 🔥 v4.0.249: TRG = Performance × Qualité / 100 (SANS Disponibilité)
+      const trg = (metrics.performance * metrics.quality) / 100;
       
       return {
         hour: row.hour,
@@ -3579,10 +3599,9 @@ class ProductionDashboard {
         downtime: row.downtime,
         downtimeJustified: row.downtimeJustified,
         hasJustification: row.hasJustification,
-        trs: Math.min(trsHoraire, 100),
-        efficiency: quantiteTheoriqueHeure > 0 
-          ? (row.quantityProduced / quantiteTheoriqueHeure) * 100 
-          : 0
+        impactTRS: row.impactTRS, // 🔥 v4.0.249: Préserver pour traçabilité
+        trs: metrics.trs,
+        efficiency: trg  // efficiency = TRG pour compatibilité graphique
       };
     });
     
