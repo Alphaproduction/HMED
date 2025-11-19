@@ -1009,7 +1009,8 @@ app.get('/', (c) => {
   // 🔥 v4.0.253: Mise à jour AUTOMATIQUE graphique après sauvegarde réussie en base
   // 🔥 v4.0.254: ROBUSTESSE TOTALE commentaires (4 couches protection)
   // 🔥 v4.0.255: Mise à jour AUTOMATIQUE Alertes Prioritaires après justification arrêts
-  const APP_VERSION = '4.0.255-' + Date.now();
+  // 🔥 v4.0.256: CRITIQUE - Affichage IMMÉDIAT alertes prioritaires (suppression debounce 250ms)
+  const APP_VERSION = '4.0.256-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

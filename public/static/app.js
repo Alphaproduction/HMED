@@ -10303,6 +10303,7 @@ class ProductionDashboard {
   // 🚨 MISE À JOUR DES ALERTES PRIORITAIRES
   // 🛡️ v4.0.68: Debounce géré au niveau constructeur via this.debouncedUpdatePriorityAlerts
   // 🔥 v4.0.94: ANTI-SPAM - Cache + Mutex pour éviter exécutions multiples
+  // 🔥 v4.0.256: CRITIQUE - Appels DIRECTS recommandés pour affichage IMMÉDIAT (mutex empêche boucles)
   async updatePriorityAlerts(freshData = null) {
     const alertsContainer = document.querySelector('#priorityAlertsContainer');
     if (!alertsContainer) return;
