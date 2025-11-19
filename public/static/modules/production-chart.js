@@ -492,11 +492,15 @@ createCanvas() {
     console.log(`📈 Mise à jour graphique avec ${data.length} points`);
 
     // Extraire les données
-    // 🔥 v4.0.250: Afficher quantité produite à côté de chaque heure
-    const labels = data.map(d => `${d.hour}\n(${d.produced || 0})`);
+    // 🔥 v4.0.252: Afficher quantité produite COLORÉE (🟢 si ≥ objectif, 🔴 si < objectif) en GRAS
+    const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
+    const labels = data.map(d => {
+      const produced = d.produced || 0;
+      const colorIndicator = produced >= currentTarget ? '🟢' : '🔴';
+      return `${d.hour}\n${colorIndicator} ${produced}`;
+    });
     const producedData = data.map(d => d.produced);
     const compliantData = data.map(d => d.compliant);
-    const currentTarget = window.dashboard?.getCurrentHourlyTarget() || 2400;
     const objectiveData = data.map(() => currentTarget);
     const downtimeData = data.map(d => d.downtime);
     const trsData = data.map(d => d.trs);

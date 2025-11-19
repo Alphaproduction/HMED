@@ -170,7 +170,10 @@ export function getProductionScales(options = {}) {
         color: '#374151'
       },
       ticks: {
-        font: { size: 12 },
+        font: { 
+          size: 12,
+          weight: 'bold' // 🔥 v4.0.252: Afficher les quantités en gras
+        },
         color: '#6B7280'
       }
     }
