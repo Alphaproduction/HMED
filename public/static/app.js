@@ -5990,6 +5990,12 @@ class ProductionDashboard {
       this.updateAllDashboardTools();
       this.updatePriorityAlerts(window.AppContext.freshData);
       
+      // 🔥 v4.0.255: CRITIQUE - Mise à jour AUTOMATIQUE Alertes Prioritaires après justification
+      // BESOIN: Afficheur "Notifications prioritaires" doit refléter immédiatement la justification
+      // SOLUTION: Appeler updateCriticalAlerts() qui lit depuis DOM et met à jour les alertes
+      logger.info('📢 [v4.0.255] Mise à jour Alertes Critiques après justification...');
+      this.updateCriticalAlerts();
+      
       window._justificationInProgress = false;
       logger.info('✅ [PAC v4.0.242] UI mise à jour sans reload D1');
       
@@ -6041,6 +6047,12 @@ class ProductionDashboard {
       // Rafraîchir uniquement les UI tools (SANS recharger D1)
       this.updateAllDashboardTools();
       this.updatePriorityAlerts(window.AppContext.freshData);
+      
+      // 🔥 v4.0.255: CRITIQUE - Mise à jour AUTOMATIQUE Alertes Prioritaires après justification
+      // BESOIN: Afficheur "Notifications prioritaires" doit refléter immédiatement la justification
+      // SOLUTION: Appeler updateCriticalAlerts() qui lit depuis DOM et met à jour les alertes
+      logger.info('📢 [v4.0.255] Mise à jour Alertes Critiques après justification...');
+      this.updateCriticalAlerts();
       
       window._justificationInProgress = false;
       logger.info('✅ [PAC v4.0.242] UI mise à jour sans reload D1');
