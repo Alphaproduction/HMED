@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.246 - FIX CRITIQUE currentDowntimeData null
-// MISE À JOUR: 2025-11-19 (Protection showDurationInput contre null)
+// VERSION: v4.0.247 - RÉCUPÉRATION AUTOMATIQUE DEPUIS DOM
+// MISE À JOUR: 2025-11-19 (Récupération downtime depuis titre modal)
 //
-// 🔥 v4.0.246: FIX CRITIQUE - Vérification currentDowntimeData dans showDurationInput
-console.log('%c🔥🔥🔥 APP.JS v4.0.246 CHARGÉ - FIX CRITIQUE!', 'background: #ff0000; color: #fff; font-size: 24px; padding: 10px;');
+// 🔥 v4.0.247: RÉCUPÉRATION DE SECOURS - Extraction données depuis DOM
+console.log('%c🔥🔥🔥 APP.JS v4.0.247 CHARGÉ - RÉCUP DOM!', 'background: #00ff00; color: #000; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');

@@ -669,23 +669,64 @@
      * Afficher l'input pour la durée
      */
     showDurationInput(equipment, cause) {
-      console.log('🔍 [v4.0.246 DEBUG] showDurationInput() APPELÉE avec:', { equipment, cause });
-      console.log('🔍 [v4.0.246 DEBUG] this dans showDurationInput:', this);
-      console.log('🔍 [v4.0.246 DEBUG] this.currentDowntimeData dans showDurationInput:', this.currentDowntimeData);
+      console.log('🔍 [v4.0.247 DEBUG] showDurationInput() APPELÉE avec:', { equipment, cause });
+      console.log('🔍 [v4.0.247 DEBUG] this dans showDurationInput:', this);
+      console.log('🔍 [v4.0.247 DEBUG] this.currentDowntimeData dans showDurationInput:', this.currentDowntimeData);
       
-      // 🔥 v4.0.246: VÉRIFICATION CRITIQUE - currentDowntimeData DOIT être initialisé
+      // 🔥 v4.0.247: RÉCUPÉRATION DE SECOURS depuis le DOM si currentDowntimeData est null
       if (!this.currentDowntimeData || !this.currentDowntimeData.downtime) {
-        console.error('❌ [v4.0.246] ERREUR CRITIQUE: currentDowntimeData non initialisé !');
-        console.error('❌ [v4.0.246] Impossible d\'afficher la durée restante sans downtime initial');
-        console.error('❌ [v4.0.246] Workflow incorrect: open() n\'a pas été appelé avant showDurationInput()');
+        console.warn('⚠️ [v4.0.247] currentDowntimeData null - Tentative récupération depuis DOM...');
         
-        alert('ERREUR: Les données d\'arrêt ne sont pas disponibles.\\n\\nVeuillez fermer ce modal et recommencer en cliquant sur "Justifier" depuis le tableau de bord.');
+        // Extraire les données depuis le titre du modal principal
+        const titleEl = document.getElementById('multiDowntimeModalTitle');
+        const totalEl = document.getElementById('multiDowntimeTotalDuration');
         
-        // Fermer tous les modals
-        this.hideModal('selectCauseModal');
-        this.hideModal('durationInputModal');
-        this.hideModal('multiDowntimeJustificationModal');
-        return;
+        if (titleEl && totalEl) {
+          const titleText = titleEl.textContent || titleEl.innerText;
+          console.log('🔍 [v4.0.247] Titre modal:', titleText);
+          
+          // Extraire: "Justifier arrêt de 35 minutes - 05h-06h Équipe 1"
+          const downtimeMatch = titleText.match(/(\d+)\s*minutes?/);
+          const hourMatch = titleText.match(/(\d{2}h-\d{2}h(?:\d{2})?)/);
+          const teamMatch = titleText.match(/Équipe\s+(\d+)/);
+          
+          if (downtimeMatch && hourMatch && teamMatch) {
+            const downtime = parseInt(downtimeMatch[1]);
+            const hour = hourMatch[1];
+            const team = parseInt(teamMatch[1]);
+            
+            console.log('✅ [v4.0.247] Données extraites du DOM:', { downtime, hour, team });
+            
+            // Initialiser currentDowntimeData
+            this.currentDowntimeData = Object.freeze({
+              downtime: downtime,
+              severity: 'normal', // Valeur par défaut
+              hour: hour,
+              team: team
+            });
+            
+            console.log('✅ [v4.0.247] currentDowntimeData initialisé depuis DOM:', this.currentDowntimeData);
+          } else {
+            console.error('❌ [v4.0.247] Impossible d\'extraire les données du titre');
+            console.error('❌ [v4.0.247] Matches:', { downtimeMatch, hourMatch, teamMatch });
+            
+            alert('ERREUR: Les données d\'arrêt ne sont pas disponibles.\\n\\nVeuillez fermer ce modal et recommencer en cliquant sur "Justifier" depuis le tableau de bord.');
+            
+            this.hideModal('selectCauseModal');
+            this.hideModal('durationInputModal');
+            this.hideModal('multiDowntimeJustificationModal');
+            return;
+          }
+        } else {
+          console.error('❌ [v4.0.247] Éléments DOM introuvables');
+          
+          alert('ERREUR: Les données d\'arrêt ne sont pas disponibles.\\n\\nVeuillez fermer ce modal et recommencer en cliquant sur "Justifier" depuis le tableau de bord.');
+          
+          this.hideModal('selectCauseModal');
+          this.hideModal('durationInputModal');
+          this.hideModal('multiDowntimeJustificationModal');
+          return;
+        }
       }
       
       logger.debug('🔧 [v2.6.19] Affichage input durée pour', equipment, cause);
