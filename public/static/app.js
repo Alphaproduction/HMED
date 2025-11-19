@@ -4,7 +4,7 @@
 // MISE À JOUR: 2025-11-19 (Récupération downtime depuis titre modal)
 //
 // 🔥 v4.0.247: RÉCUPÉRATION DE SECOURS - Extraction données depuis DOM
-console.log('%c🔥🔥🔥 APP.JS v4.0.247 CHARGÉ - RÉCUP DOM!', 'background: #00ff00; color: #000; font-size: 24px; padding: 10px;');
+console.log('%c🔥🔥🔥 APP.JS v4.0.248 CHARGÉ - FIX INDICATEURS TRS!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -1109,12 +1109,32 @@ class ProductionDashboard {
       return;
     }
     
-    console.log('📊 [v4.0.158 updateTRSGauges] Mise à jour jauges...');
+    console.log('📊 [v4.0.248 updateTRSGauges] Mise à jour jauges...');
+    console.log('🔍 [v4.0.248] Paramètres reçus:', { 
+      tableDataLength: tableData?.length, 
+      metricsProvided: !!metrics,
+      metricsValue: metrics 
+    });
     
     // Si metrics fourni, utiliser directement (source de vérité unique)
     if (metrics) {
-      console.log(`✅ [v4.0.158] Utilisation metrics: TRS=${metrics.trs.toFixed(1)}%, TRG=${metrics.trg.toFixed(1)}%`);
-      this.displayGaugeValues(metrics.trs, metrics.trg, metrics.disponibilite);
+      console.log(`✅ [v4.0.248] Utilisation metrics fournis:`);
+      console.log(`   TRS=${metrics.trs?.toFixed(1)}%`);
+      console.log(`   TRG=${metrics.trg?.toFixed(1)}%`);
+      console.log(`   Disponibilité=${metrics.disponibilite?.toFixed(1)}%`);
+      console.log(`   Qualité=${metrics.tauxQualite?.toFixed(1)}%`);
+      console.log(`   Performance=${metrics.tauxPerformance?.toFixed(1)}%`);
+      
+      // 🔥 v4.0.248: Utiliser les bonnes clés (disponibilite, tauxQualite, tauxPerformance)
+      this.updateElement('trsValue', (metrics.trs || 0).toFixed(1) + '%');
+      this.updateElement('trgValue', (metrics.trg || 0).toFixed(1) + '%');
+      this.updateElement('availabilityValue', (metrics.disponibilite || 0).toFixed(1) + '%');
+      this.updateElement('performanceValue', (metrics.tauxPerformance || 0).toFixed(1) + '%');
+      this.updateElement('qualityValue', (metrics.tauxQualite || 0).toFixed(1) + '%');
+      
+      // Animer les compteurs circulaires
+      this.animateGauge('trs', metrics.trs || 0);
+      this.animateGauge('trg', metrics.trg || 0);
       return;
     }
     
