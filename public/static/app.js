@@ -5568,10 +5568,9 @@ class ProductionDashboard {
       });
       
       // 6️⃣ Mettre à jour les alertes prioritaires pour refléter la justification
-      setTimeout(() => {
-        this.debouncedUpdatePriorityAlerts(); // 🛡️ v4.0.68: Version debouncée (250ms)
-        logger.info('🔄 Alertes prioritaires mises à jour après justification');
-      }, 500);
+      // 🔥 v4.0.256: CRITIQUE - Appel IMMÉDIAT sans debounce (protection mutex ligne 10310)
+      this.updatePriorityAlerts(window.AppContext.freshData);
+      logger.info('🔄 [v4.0.256] Alertes prioritaires mises à jour IMMÉDIATEMENT après justification');
       
     } catch (error) {
       logger.error('❌ Erreur sauvegarde justification dans tableau:', error);
