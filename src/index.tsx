@@ -992,9 +992,10 @@ app.get('/', (c) => {
   c.header('Content-Type', 'text/html; charset=UTF-8')
   
   // Cache busting dynamique - timestamp actuel
-  // 🔥 v4.0.228: Correction CRITIQUE persistance justifications (appel loadJustificationsFromDatabase)
+  // 🔥 v4.0.238: RÉACTIVATION AUTO-SAVE + GUARDRAIL (Analyse Système Complète A→Z)
+  // Fix: quantity_produced/quantity_compliant maintenant sauvegardées en D1
   // INCRÉMENTER à chaque déploiement pour forcer rechargement navigateurs
-  const APP_VERSION = '4.0.232-' + Date.now();
+  const APP_VERSION = '4.0.238-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -3417,8 +3418,9 @@ const productionUpdateSchema = z.object({
   production_date: z.string().optional()  // 🔧 v4.0.78: Nécessaire pour résoudre les IDs temporaires
 })
 
-// 🔥 v4.0.49g: Obtenir une ligne de production par ID (pour détection changements)
-app.get('/api/production/:id', async (c) => {
+// 🔥 v4.0.49g + v4.0.236: Obtenir une ligne de production par ID (pour détection changements)
+// IMPORTANT: Cette route doit être AVANT /:date pour éviter les conflits
+app.get('/api/production/row/:id', async (c) => {
   try {
     const session = c.get('session')
     if (!session) {
@@ -3448,7 +3450,6 @@ app.get('/api/production/:id', async (c) => {
         END AS quantity_compliant,
         -- quantity_rejected n'existe pas, calculé dynamiquement côté frontend
         downtime_minutes,
-        downtime_justified,
         operator_comment,
         fabrication_order,
         batch_number,

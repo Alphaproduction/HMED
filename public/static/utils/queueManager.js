@@ -722,21 +722,59 @@ class QueueManager {
       }
       
       // ==========================================
-      // 🔒 PILIER GSP 3: FILTRE ANTI-NULL/UNDEFINED
+      // 🔒 PILIER GSP 3: READ-MERGE-SEND v4.0.234
       // ==========================================
-      // Dernier garde-fou avant l'envoi réseau
-      const safePayload = {};
+      // 1. LIRE la ligne complète depuis D1
+      // 2. MERGER avec le payload partiel
+      // 3. ENVOYER le payload complet
+      
+      console.log(`🔍 [GSP v4.0.236] LECTURE D1 pour ID ${finalId} avant merge...`);
+      let existingRow = {};
+      
+      try {
+        const readResponse = await d1Fetch('/api/production/row/' + finalId);
+        if (readResponse.ok) {
+          const responseData = await readResponse.json();
+          console.log(`📦 [GSP v4.0.236] Réponse brute API:`, responseData);
+          
+          // L'API /api/production/row/:id retourne {success: true, data: row}
+          if (responseData.data && typeof responseData.data === 'object') {
+            existingRow = responseData.data;
+            console.log(`✅ [GSP v4.0.236] Ligne lue depuis D1:`, existingRow);
+          } else {
+            console.warn(`⚠️ [GSP v4.0.236] Format API inattendu ou data vide pour ID ${finalId}`);
+          }
+        } else {
+          console.warn(`⚠️ [GSP v4.0.236] Impossible de lire ID ${finalId} (${readResponse.status})`);
+        }
+      } catch (readError) {
+        console.error(`❌ [GSP v4.0.236] Erreur lecture D1:`, readError);
+      }
+      
+      // 2. MERGE: Fusionner existingRow avec payloadData
+      //    - Conserver les valeurs existantes si payloadData a undefined
+      //    - Écraser avec payloadData si défini
+      const mergedPayload = { ...existingRow };
       for (const key in payloadData) {
         const value = payloadData[key];
-        // Filtrer AGRESSIVEMENT null et undefined
+        if (value !== null && value !== undefined) {
+          mergedPayload[key] = value;
+        }
+        // Si undefined, on garde la valeur existante de D1
+      }
+      
+      console.log(`🔀 [GSP v4.0.236] Payload mergé (D1 + modifications):`, mergedPayload);
+      
+      // 3. Filtrer les null/undefined du payload final
+      const safePayload = {};
+      for (const key in mergedPayload) {
+        const value = mergedPayload[key];
         if (value !== null && value !== undefined) {
           safePayload[key] = value;
-        } else {
-          console.warn(`🔒 [GSP QueueManager] Clé filtrée avant envoi: ${key}=${value}`);
         }
       }
       
-      console.log(`🔒 [GSP QueueManager] Payload sécurisé pour ID ${finalId}:`, safePayload);
+      console.log(`🔒 [GSP v4.0.236] Payload final sécurisé pour ID ${finalId}:`, safePayload);
       
       const response = await d1Fetch('/api/production/' + finalId, {
         method: 'PUT',

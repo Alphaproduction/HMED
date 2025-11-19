@@ -18,6 +18,9 @@
 (function() {
   'use strict';
   
+  // 🔥 LOG FORCÉ POUR DIAGNOSTIC
+  console.log('🔥🔥🔥 [MULTI-DOWNTIME v4.1.1-FINAL] SCRIPT CHARGÉ ET EXÉCUTÉ !');
+  
   // 🔇 v2.9.17: Logs de debug désactivés (ancienne version v2.9.7)
 
   // 🔧 v2.9.3: ATTENTE ACTIVE du logger (fix race condition définitif)

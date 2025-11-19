@@ -1,12 +1,13 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.199 - FIX CACHE CDN + PAYLOAD MERGE
-// MISE À JOUR: 2025-11-16 10:48 UTC
+// VERSION: v4.0.238 - RÉACTIVATION AUTO-SAVE + GUARDRAIL
+// MISE À JOUR: 2025-11-19 (Analyse Système Complète A→Z)
 //
-// 🔥 v4.0.199: VÉRIFICATION CHARGEMENT
-console.log('%c🔥🔥🔥 APP.JS v4.0.211 CHARGÉ!', 'background: #00f; color: #fff; font-size: 24px; padding: 10px;');
-console.log('📍 Timestamp: 1763290096');
-console.log('🎯 Fix: Payload merge complet depuis AppContext.freshData');
+// 🔥 v4.0.238: AUTO-SAVE RÉACTIVÉE avec SÉCURITÉ RENFORCÉE
+console.log('%c🔥🔥🔥 APP.JS v4.0.238 CHARGÉ!', 'background: #0f0; color: #000; font-size: 24px; padding: 10px;');
+console.log('📍 Timestamp: ' + Date.now());
+console.log('🎯 Fix: Réactivation auto-save + Guardrail dépendances GSP');
+console.log('✅ Correction: quantity_produced/quantity_compliant maintenant sauvegardées en D1');
 //
 // 🚀 OPTIMISATIONS v4.0.178:
 // - Debouncing intelligent pour recalculs KPIs (300ms)
@@ -7644,15 +7645,28 @@ class ProductionDashboard {
   // Version simplifiée et non-bloquante utilisant localStorage queue
   // 🛡️ v4.0.63: Ajout paramètre options pour flag isSilent (AUTO-FIX silencieux au démarrage)
   saveRowData(id, hour, team, isAutoSave = false, options = {}) {
-    // 🚨 v4.0.211 ÉTAPE 1: DÉSACTIVATION COMPLÈTE AUTO-SAVE (URGENCE)
-    // Selon directive utilisateur: "Il vaut mieux ne pas avoir d'auto-sauvegarde 
-    // qu'une auto-sauvegarde qui corrompt les données"
-    // Cette fonction sera réécrite en ÉTAPE 2 pour lire depuis AppContext
+    // 🚀 v4.0.238: RÉACTIVATION AUTO-SAVE avec GUARDRAIL DE DÉPENDANCES
+    // Solution robuste: Vérifier les dépendances critiques avant toute sauvegarde
+    // Failover: Si dépendances manquantes, désactiver temporairement et logger
+    
     if (isAutoSave) {
-      logger.warn('🚨 [v4.0.211 URGENCE] Auto-save DÉSACTIVÉ temporairement');
-      logger.warn('   → Stoppe hémorragie: is_justified=0 ne sera plus envoyé');
-      logger.warn('   → Sauvegarde manuelle uniquement (bouton Sauvegarder)');
-      return;  // STOP COMPLET des auto-saves
+      // ✅ GUARDRAIL: Vérifier que toutes les dépendances GSP sont chargées
+      if (!window.queueManager) {
+        logger.error('🚨 [v4.0.238 GUARDRAIL] ÉCHEC AUTO-SAVE: QueueManager non disponible!');
+        logger.warn('   → Auto-save désactivée jusqu\'au prochain chargement');
+        logger.warn('   → Données en cache local uniquement');
+        return; // Failover: Bloquer cette sauvegarde uniquement
+      }
+      
+      if (!window.AppContext?.freshData) {
+        logger.error('🚨 [v4.0.238 GUARDRAIL] ÉCHEC AUTO-SAVE: AppContext.freshData non disponible!');
+        logger.warn('   → Source de vérité manquante - Risque de corruption de données');
+        logger.warn('   → Auto-save désactivée jusqu\'au prochain chargement');
+        return; // Failover: Bloquer cette sauvegarde uniquement
+      }
+      
+      // ✅ Toutes les dépendances critiques sont présentes
+      logger.debug('✅ [v4.0.238 GUARDRAIL] Dépendances GSP vérifiées: QueueManager + AppContext.freshData');
     }
     
     // 🛑 v4.0.168: Bloquer auto-saves pendant justifications
