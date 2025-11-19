@@ -1,5 +1,5 @@
 /**
- * 🏗️ ATOMIC DATA MANAGER v4.0.232
+ * 🏗️ ATOMIC DATA MANAGER v4.0.239
  * Architecture Anti-Data-Loss avec Atomic Patching
  * 
  * OBJECTIF:
@@ -13,11 +13,17 @@
  * 2. Atomic Patching (updateRowAtomically)
  * 3. Intelligent Queue Merging (QueueManager.add)
  * 
- * @version 4.0.232
- * @date 2025-11-18
+ * 🔥 v4.0.239 FIX CRITIQUE:
+ * - getFullRowState() lit maintenant AppContext.freshData (majuscule)
+ * - Correction lecture depuis mauvaise source (appContext.shared)
+ * - Les saisies utilisateur sont maintenant correctement lues
+ * 
+ * @version 4.0.239
+ * @date 2025-11-19
  */
 
-console.log('%c🏗️ ATOMIC DATA MANAGER v4.0.232 CHARGÉ', 'background: #00f; color: #fff; font-size: 16px; padding: 8px;');
+console.log('%c🏗️ ATOMIC DATA MANAGER v4.0.239 CHARGÉ', 'background: #0f0; color: #000; font-size: 16px; padding: 8px;');
+console.log('✅ [v4.0.239] Fix: getFullRowState() lit AppContext.freshData correctement');
 
 class AtomicDataManager {
   constructor() {
@@ -186,7 +192,7 @@ class AtomicDataManager {
    * @returns {Object} - Objet complet avec valeurs par défaut
    */
   getFullRowState(rowId) {
-    console.log(`🔒 [DÉCOUPLAGE getFullRowState] rowId=${rowId}`);
+    console.log(`🔒 [v4.0.239 getFullRowState] rowId=${rowId}`);
     
     // ⚠️ État par défaut avec TOUTES les clés critiques (état maximal)
     const defaultState = {
@@ -209,13 +215,29 @@ class AtomicDataManager {
       updated_at: null
     };
     
-    // Récupérer depuis AppContext si disponible
+    // 🔥 v4.0.239 FIX CRITIQUE: Lire depuis AppContext.freshData (majuscule), pas appContext.shared
+    // CAUSE RACINE: L'ancien code cherchait dans appContext.shared.productionData (minuscule)
+    // SOLUTION: Utiliser AppContext.freshData qui contient les saisies utilisateur
     let contextData = {};
-    if (this.appContext?.shared?.productionData) {
-      const cached = this.appContext.shared.productionData.find(r => r.id === rowId);
+    
+    // PRIORITÉ 1: AppContext.freshData (Source de vérité principale - avec majuscule)
+    if (window.AppContext?.freshData) {
+      const cached = window.AppContext.freshData.find(r => r.id == rowId || String(r.id) === String(rowId));
       if (cached) {
         contextData = { ...cached };
-        console.log(`✅ [DÉCOUPLAGE] Données trouvées dans AppContext:`, contextData);
+        console.log(`✅ [v4.0.239] Données trouvées dans AppContext.freshData:`, contextData);
+      } else {
+        console.warn(`⚠️ [v4.0.239] Row ID ${rowId} non trouvé dans AppContext.freshData`);
+        console.warn(`   IDs disponibles:`, window.AppContext.freshData.map(r => r.id).join(', '));
+      }
+    }
+    
+    // PRIORITÉ 2 (Fallback): appContext.shared.productionData (ancienne structure - avec minuscule)
+    if (Object.keys(contextData).length === 0 && this.appContext?.shared?.productionData) {
+      const cached = this.appContext.shared.productionData.find(r => r.id == rowId || String(r.id) === String(rowId));
+      if (cached) {
+        contextData = { ...cached };
+        console.log(`✅ [v4.0.239] Données trouvées dans appContext.shared (fallback):`, contextData);
       }
     }
     
@@ -223,7 +245,7 @@ class AtomicDataManager {
     // CRITIQUE: contextData écrase defaultState (ordre important)
     const fullRow = { ...defaultState, ...contextData };
     
-    console.log(`✅ [DÉCOUPLAGE getFullRowState] État complet maximal:`, fullRow);
+    console.log(`✅ [v4.0.239 getFullRowState] État complet maximal:`, fullRow);
     return fullRow;
   }
   
