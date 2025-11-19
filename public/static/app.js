@@ -7512,14 +7512,24 @@ class ProductionDashboard {
         // 🚨 v4.0.230 NIVEAU 3: SYNCHRONISATION APPCONTEXT IMMÉDIATE (Garantie Anti-Interférence)
         // PROBLÈME: Justification peut être validée AVANT que saveRowData ne mette à jour AppContext
         // SOLUTION: Synchroniser AppContext IMMÉDIATEMENT lors de la saisie (pas attendre debounce)
-        if (input.dataset.field === 'quantity_produced' || input.dataset.field === 'quantity_compliant') {
+        // 🔥 v4.0.251: Extension pour operator_comment (fix perte commentaires)
+        if (input.dataset.field === 'quantity_produced' || 
+            input.dataset.field === 'quantity_compliant' || 
+            input.dataset.field === 'operator_comment') {
           const rowId = row.dataset.id;
+          const hour = row.dataset.hour;
+          const team = row.dataset.team;
           const fieldName = input.dataset.field;
-          const newValue = parseInt(e.target.value) || 0;
+          const newValue = (fieldName === 'operator_comment') 
+            ? e.target.value 
+            : (parseInt(e.target.value) || 0);
           
           // Mettre à jour AppContext.freshData IMMÉDIATEMENT
-          if (window.AppContext?.freshData && rowId) {
-            const rowInContext = window.AppContext.freshData.find(r => r.id === rowId);
+          if (window.AppContext?.freshData) {
+            // Trouver par ID OU par hour/team (plus robuste)
+            const rowInContext = window.AppContext.freshData.find(r => 
+              (rowId && r.id === rowId) || (r.hour === hour && r.team_number == team)
+            );
             if (rowInContext) {
               rowInContext[fieldName] = newValue;
               // Mettre à jour aussi les alias
@@ -7527,17 +7537,23 @@ class ProductionDashboard {
                 rowInContext.quantityProduced = newValue;
               } else if (fieldName === 'quantity_compliant') {
                 rowInContext.quantityCompliant = newValue;
+              } else if (fieldName === 'operator_comment') {
+                rowInContext.operatorComment = newValue;
               }
-              console.log(`🔄 [v4.0.230 NIVEAU 3] AppContext synchronisé: ${fieldName}=${newValue} pour ID ${rowId}`);
+              console.log(`🔄 [v4.0.251 NIVEAU 3] AppContext synchronisé: ${fieldName}="${newValue}" pour ${hour}_T${team}`);
+            } else {
+              console.warn(`⚠️ [v4.0.251] Ligne non trouvée dans AppContext: ${hour}_T${team} (ID=${rowId})`);
             }
           }
           
           // Mettre à jour aussi appContext (ancienne structure)
-          if (window.appContext?.shared?.productionData && rowId) {
-            const rowInOldContext = window.appContext.shared.productionData.find(r => r.id === rowId);
+          if (window.appContext?.shared?.productionData) {
+            const rowInOldContext = window.appContext.shared.productionData.find(r => 
+              (rowId && r.id === rowId) || (r.hour === hour && r.team_number == team)
+            );
             if (rowInOldContext) {
               rowInOldContext[fieldName] = newValue;
-              console.log(`🔄 [v4.0.230 NIVEAU 3] appContext.shared synchronisé: ${fieldName}=${newValue}`);
+              console.log(`🔄 [v4.0.251 NIVEAU 3] appContext.shared synchronisé: ${fieldName}="${newValue}"`);
             }
           }
         }
@@ -7902,6 +7918,12 @@ class ProductionDashboard {
     
     const comment = commentInput?.value || '';
     
+    // 🔥 v4.0.251: Log critique pour tracer les commentaires
+    console.log(`🔥🔥🔥 [v4.0.251] COMMENTAIRE:`);
+    console.log(`   → commentInput exists: ${!!commentInput}`);
+    console.log(`   → commentInput.value: "${commentInput?.value}"`);
+    console.log(`   → comment (final): "${comment}"`);
+    
     // Validation (convertir en nombre pour comparaison)
     const toNum = window.toNumber || ((v) => Number(v) || 0);
     if (toNum(compliant) > toNum(produced)) {
@@ -7995,7 +8017,11 @@ class ProductionDashboard {
         id: id,
         quantity_produced: produced,
         quantity_compliant: compliant,
-        operator_comment: comment || currentRowData.operator_comment || '',
+        // 🔥 v4.0.251: CRITIQUE - Toujours utiliser la valeur DOM actuelle du commentaire
+        // Ne PAS utiliser || car ça empêche l'effacement d'un commentaire existant
+        // Si commentInput existe, utiliser sa valeur (même si vide)
+        // Si commentInput n'existe pas, garder l'ancien commentaire
+        operator_comment: commentInput ? comment : (currentRowData.operator_comment || ''),
         fabrication_order: this.currentFabricationOrder || currentRowData.fabrication_order || '',
         batch_number: this.currentBatchNumber || currentRowData.batch_number || '',
         hourlyTarget: hourlyTarget,
