@@ -683,15 +683,66 @@
         input.focus();
       }
       
-      // Afficher le temps restant à justifier
-      if (remainingEl && this.currentDowntimeData) {
-        const totalJustified = this.justifications.reduce((sum, j) => sum + j.duration, 0);
-        const remaining = this.currentDowntimeData.downtime - totalJustified;
-        remainingEl.textContent = `${remaining} min`;
-      }
+      // 🔥 v4.0.243: Calculer et afficher le temps restant à justifier
+      this.updateRemainingTime();
       
       // Afficher le modal
       this.showModal('durationInputModal');
+    },
+    
+    /**
+     * 🔥 v4.0.243: Mettre à jour l'affichage de la durée restante
+     */
+    updateRemainingTime() {
+      const remainingEl = document.getElementById('remainingToJustify');
+      
+      if (!remainingEl) {
+        logger.warn('⚠️ [v4.0.243] Element remainingToJustify non trouvé');
+        return;
+      }
+      
+      // Vérifier que currentDowntimeData est disponible et valide
+      if (!this.currentDowntimeData) {
+        logger.warn('⚠️ [v4.0.243] currentDowntimeData non disponible');
+        remainingEl.textContent = '0 min';
+        remainingEl.classList.add('text-red-600');
+        remainingEl.classList.remove('text-orange-600');
+        return;
+      }
+      
+      const totalDowntime = this.currentDowntimeData.downtime;
+      
+      if (typeof totalDowntime !== 'number' || isNaN(totalDowntime)) {
+        logger.error('❌ [v4.0.243] downtime invalide:', totalDowntime);
+        remainingEl.textContent = '0 min';
+        remainingEl.classList.add('text-red-600');
+        remainingEl.classList.remove('text-orange-600');
+        return;
+      }
+      
+      // Calculer le total déjà justifié
+      const totalJustified = this.justifications.reduce((sum, j) => sum + (parseInt(j.duration) || 0), 0);
+      const remaining = totalDowntime - totalJustified;
+      
+      logger.info(`🕒 [v4.0.243] Durée restante: ${remaining} min (Total: ${totalDowntime}, Justifié: ${totalJustified})`);
+      logger.debug(`🕒 [v4.0.243] Justifications actuelles:`, this.justifications);
+      
+      // Mettre à jour l'affichage
+      remainingEl.textContent = `${remaining} min`;
+      
+      // Changer la couleur selon l'état
+      if (remaining <= 0) {
+        remainingEl.classList.add('text-green-600');
+        remainingEl.classList.remove('text-orange-600', 'text-red-600');
+      } else if (remaining === totalDowntime) {
+        // Aucune justification encore
+        remainingEl.classList.add('text-orange-600');
+        remainingEl.classList.remove('text-green-600', 'text-red-600');
+      } else {
+        // En cours de justification
+        remainingEl.classList.add('text-blue-600');
+        remainingEl.classList.remove('text-orange-600', 'text-green-600', 'text-red-600');
+      }
     },
     
     /**
@@ -720,6 +771,9 @@
       logger.debug('➕ [v1.4.42] Appel updateJustificationsList depuis addJustification');
       this.updateJustificationsList();
       logger.debug('➕ [v1.4.42] Retour de updateJustificationsList');
+      
+      // 🔥 v4.0.243: Mettre à jour la durée restante
+      this.updateRemainingTime();
     },
     
     /**
@@ -729,6 +783,9 @@
       this.justifications = this.justifications.filter(j => j.id !== id);
       logger.debug('➖ Justification supprimée:', id);
       this.updateJustificationsList();
+      
+      // 🔥 v4.0.243: Mettre à jour la durée restante
+      this.updateRemainingTime();
     },
     
     /**

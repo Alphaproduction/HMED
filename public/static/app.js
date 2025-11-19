@@ -1,11 +1,12 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.242 - PROTOCOLE ANTI-COLLISION (PAC)
-// MISE À JOUR: 2025-11-19 (Correction race condition critique)
+// VERSION: v4.0.243 - FIX AFFICHAGE DURÉE RESTANTE + PAC
+// MISE À JOUR: 2025-11-19 (Fix modal durée restante)
 //
-// 🔥 v4.0.242: PROTOCOLE ANTI-COLLISION (PAC) - FIX DÉFINITIF RACE CONDITION
-console.log('%c🔥🔥🔥 APP.JS v4.0.242 CHARGÉ - PAC ACTIF!', 'background: #00ff00; color: #000; font-size: 24px; padding: 10px;');
+// 🔥 v4.0.243: FIX AFFICHAGE DURÉE RESTANTE DANS MODAL JUSTIFICATION
+console.log('%c🔥🔥🔥 APP.JS v4.0.243 CHARGÉ - FIX DURÉE RESTANTE + PAC!', 'background: #00ff00; color: #000; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
+console.log('✅ v4.0.243: Modal durée affiche temps restant correct (updateRemainingTime)');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
 console.log('🛡️ PAC COUCHE 2: Suppression loadProductionData des saves/justifications');
 console.log('🛡️ PAC COUCHE 3: atomic-data-manager lit DOM avant AppContext');
