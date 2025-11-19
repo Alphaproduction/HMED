@@ -692,6 +692,7 @@
     
     /**
      * 🔥 v4.0.243: Mettre à jour l'affichage de la durée restante
+     * FORCE CACHE BUST: 2025-11-19 18:20:30 UTC - Redeploy v2
      */
     updateRemainingTime() {
       const remainingEl = document.getElementById('remainingToJustify');
