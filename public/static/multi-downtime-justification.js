@@ -658,6 +658,10 @@
      * Afficher l'input pour la durée
      */
     showDurationInput(equipment, cause) {
+      console.log('🔍 [v4.0.244 DEBUG] showDurationInput() APPELÉE avec:', { equipment, cause });
+      console.log('🔍 [v4.0.244 DEBUG] this dans showDurationInput:', this);
+      console.log('🔍 [v4.0.244 DEBUG] this.currentDowntimeData dans showDurationInput:', this.currentDowntimeData);
+      
       logger.debug('🔧 [v2.6.19] Affichage input durée pour', equipment, cause);
       
       // 🔥 v2.6.19: Utiliser hideModal() au lieu de classList directement
@@ -683,38 +687,63 @@
         input.focus();
       }
       
-      // 🔥 v4.0.243: Calculer et afficher le temps restant à justifier
+      // 🔥 v4.0.244: Calculer et afficher le temps restant à justifier
+      console.log('🔍 [v4.0.244 DEBUG] AVANT appel updateRemainingTime()');
       this.updateRemainingTime();
+      console.log('🔍 [v4.0.244 DEBUG] APRÈS appel updateRemainingTime()');
       
       // Afficher le modal
       this.showModal('durationInputModal');
     },
     
     /**
-     * 🔥 v4.0.243: Mettre à jour l'affichage de la durée restante
-     * FORCE CACHE BUST: 2025-11-19 18:20:30 UTC - Redeploy v2
+     * 🔥 v4.0.244: Mettre à jour l'affichage de la durée restante
+     * FORCE CACHE BUST: 2025-11-19 19:45:00 UTC - Debug v3
+     * Debug détaillé pour identifier pourquoi currentDowntimeData est null
      */
     updateRemainingTime() {
+      console.log('🔍 [v4.0.244 DEBUG] updateRemainingTime() APPELÉE');
+      console.log('🔍 [v4.0.244 DEBUG] this:', this);
+      console.log('🔍 [v4.0.244 DEBUG] this.currentDowntimeData:', this.currentDowntimeData);
+      console.log('🔍 [v4.0.244 DEBUG] typeof this.currentDowntimeData:', typeof this.currentDowntimeData);
+      console.log('🔍 [v4.0.244 DEBUG] JSON.stringify(this.currentDowntimeData):', JSON.stringify(this.currentDowntimeData));
+      
       const remainingEl = document.getElementById('remainingToJustify');
       
       if (!remainingEl) {
-        logger.warn('⚠️ [v4.0.243] Element remainingToJustify non trouvé');
+        logger.warn('⚠️ [v4.0.244] Element remainingToJustify non trouvé');
         return;
       }
       
       // Vérifier que currentDowntimeData est disponible et valide
       if (!this.currentDowntimeData) {
-        logger.warn('⚠️ [v4.0.243] currentDowntimeData non disponible');
+        console.error('❌ [v4.0.244] currentDowntimeData EST NULL OU UNDEFINED !');
+        console.error('❌ [v4.0.244] Vérification this:', {
+          hasThis: !!this,
+          thisKeys: Object.keys(this),
+          currentDowntimeData: this.currentDowntimeData,
+          justifications: this.justifications
+        });
+        logger.warn('⚠️ [v4.0.244] currentDowntimeData non disponible');
         remainingEl.textContent = '0 min';
         remainingEl.classList.add('text-red-600');
         remainingEl.classList.remove('text-orange-600');
         return;
       }
       
+      console.log('✅ [v4.0.244] currentDowntimeData existe:', this.currentDowntimeData);
       const totalDowntime = this.currentDowntimeData.downtime;
+      console.log('🔍 [v4.0.244] totalDowntime extrait:', totalDowntime);
+      console.log('🔍 [v4.0.244] typeof totalDowntime:', typeof totalDowntime);
       
       if (typeof totalDowntime !== 'number' || isNaN(totalDowntime)) {
-        logger.error('❌ [v4.0.243] downtime invalide:', totalDowntime);
+        console.error('❌ [v4.0.244] downtime invalide:', {
+          totalDowntime,
+          type: typeof totalDowntime,
+          isNaN: isNaN(totalDowntime),
+          fullData: this.currentDowntimeData
+        });
+        logger.error('❌ [v4.0.244] downtime invalide:', totalDowntime);
         remainingEl.textContent = '0 min';
         remainingEl.classList.add('text-red-600');
         remainingEl.classList.remove('text-orange-600');
@@ -725,8 +754,14 @@
       const totalJustified = this.justifications.reduce((sum, j) => sum + (parseInt(j.duration) || 0), 0);
       const remaining = totalDowntime - totalJustified;
       
-      logger.info(`🕒 [v4.0.243] Durée restante: ${remaining} min (Total: ${totalDowntime}, Justifié: ${totalJustified})`);
-      logger.debug(`🕒 [v4.0.243] Justifications actuelles:`, this.justifications);
+      console.log('✅ [v4.0.244] CALCUL RÉUSSI:', {
+        totalDowntime,
+        totalJustified,
+        remaining,
+        justifications: this.justifications
+      });
+      logger.info(`🕒 [v4.0.244] Durée restante: ${remaining} min (Total: ${totalDowntime}, Justifié: ${totalJustified})`);
+      logger.debug(`🕒 [v4.0.244] Justifications actuelles:`, this.justifications);
       
       // Mettre à jour l'affichage
       remainingEl.textContent = `${remaining} min`;

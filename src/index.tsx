@@ -992,17 +992,20 @@ app.get('/', (c) => {
   c.header('Content-Type', 'text/html; charset=UTF-8')
   
   // Cache busting dynamique - timestamp actuel
-  // 🔥 v4.0.243: FIX AFFICHAGE DURÉE RESTANTE DANS MODAL JUSTIFICATION
-  // Fix: Modal de durée d'arrêt affiche maintenant la durée restante correcte
-  // Nouvelle fonction updateRemainingTime() appelée à chaque ouverture modal
-  // Mise à jour temps restant après add/remove justification
+  // 🔥 v4.0.244: DEBUG DURÉE RESTANTE DANS MODAL JUSTIFICATION
+  // Debug: Logs console.log détaillés pour identifier pourquoi currentDowntimeData est null
+  // Nouvelle fonction updateRemainingTime() avec debug complet
+  // Investigation du contexte this et de l'initialisation de currentDowntimeData
   // 
+  // v4.0.243: FIX AFFICHAGE DURÉE RESTANTE (INCOMPLETE)
+  // Tentative de fix mais problème persiste - currentDowntimeData null
+  //
   // v4.0.242: PROTOCOLE ANTI-COLLISION (PAC)
   // Fix définitif race condition loadProductionData vs auto-save
   // Couche 1: Flag isInputActive + Merge intelligent
   // Couche 2: Suppression loadProductionData des saves
   // Couche 3: atomic-data-manager lit DOM en priorité
-  const APP_VERSION = '4.0.243-' + Date.now();
+  const APP_VERSION = '4.0.244-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
