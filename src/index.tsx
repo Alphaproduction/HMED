@@ -1006,7 +1006,8 @@ app.get('/', (c) => {
   // Couche 2: Suppression loadProductionData des saves
   // Couche 3: atomic-data-manager lit DOM en priorité
   // 🔥 v4.0.252: Affichage quantités produites COLORÉES (🟢/🔴) et GRAS dans graphiques
-  const APP_VERSION = '4.0.252-' + Date.now();
+  // 🔥 v4.0.253: Mise à jour AUTOMATIQUE graphique après sauvegarde réussie en base
+  const APP_VERSION = '4.0.253-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

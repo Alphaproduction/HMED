@@ -16549,6 +16549,14 @@ if (window.queueManager) {
     // Ceci ne recalcule RIEN, juste affiche les totaux visibles
     dashboard.updateKPIsFromTable(); // Garde cette ligne pour totaux produits/conformes
     
+    // 🔥 v4.0.253: MISE À JOUR AUTOMATIQUE DU GRAPHIQUE après sauvegarde réussie
+    // BESOIN: Synchroniser l'afficheur de courbes avec les données complètes en base
+    // SOLUTION: Appeler loadDataFromTable() qui met à jour les couleurs 🟢/🔴
+    if (window.productionChart && typeof window.productionChart.loadDataFromTable === 'function') {
+      logger.info('📈 [v4.0.253] Mise à jour graphique après save-success');
+      window.productionChart.loadDataFromTable();
+    }
+    
     logger.info(`✅ [v4.0.158] Save success traité - Pas de recalcul global (mutex protège)`);
   });
   
