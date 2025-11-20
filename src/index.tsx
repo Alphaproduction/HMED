@@ -3795,14 +3795,30 @@ app.post('/api/downtime-justifications', async (c) => {
       ).bind(date, hour, team).all();
       console.log(`🔎 [API v4.0.92] Vérification: ${verification ? verification.length : 0} justifications trouvées après sauvegarde`);
       
-      // 🔥 v4.0.128: CAUSE RACINE - Mettre à jour downtime_justified dans production_data
-      console.log(`🔧 [v4.0.128] Mise à jour downtime_justified=1 dans production_data pour ${hour}_${team}...`);
+      // 🔥 v4.1.4: ROOT CAUSE FIX - Mettre à jour impactTRS/impactTRG dans production_data
+      // PROBLÈME: Les justifications étaient sauvegardées dans downtime_justifications
+      // mais production_data gardait impactTRS=1, donc le TRS était calculé avec arrêts justifiés
+      
+      // Calculer les valeurs agrégées de impactTRS/impactTRG depuis les justifications
+      // Si TOUTES les justifications ont impactTRS=0, alors production_data.impactTRS=0
+      const allImpactsZero = justifications.every(j => !j.impactTRS);
+      const finalImpactTRS = allImpactsZero ? 0 : 1;
+      const finalImpactTRG = justifications.some(j => j.impactTRG) ? 1 : 0;
+      
+      console.log(`🔧 [v4.1.4] Mise à jour production_data pour ${hour}_${team}:`);
+      console.log(`   - downtime_justified=1`);
+      console.log(`   - impactTRS=${finalImpactTRS} (agrégé depuis justifications)`);
+      console.log(`   - impactTRG=${finalImpactTRG} (agrégé depuis justifications)`);
+      
       const updateResult = await session.prepare(
         `UPDATE production_data 
-         SET downtime_justified = 1, updated_at = CURRENT_TIMESTAMP 
+         SET downtime_justified = 1, 
+             impactTRS = ?, 
+             impactTRG = ?, 
+             updated_at = CURRENT_TIMESTAMP 
          WHERE production_date = ? AND hour = ? AND team_number = ?`
-      ).bind(date, hour, team).run();
-      console.log(`✅ [v4.0.128] downtime_justified mis à jour:`, updateResult.meta);
+      ).bind(finalImpactTRS, finalImpactTRG, date, hour, team).run();
+      console.log(`✅ [v4.1.4] production_data mis à jour (downtime_justified=1, impactTRS=${finalImpactTRS}, impactTRG=${finalImpactTRG}):`, updateResult.meta);
     }
 
     return c.json({ success: true, inserted: batch.length });
