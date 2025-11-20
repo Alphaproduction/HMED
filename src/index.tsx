@@ -2023,7 +2023,7 @@ app.get('/', (c) => {
                   <i class="fas fa-plus"></i>
                   Ajouter une cause
                 </button>
-                <button id="validateMultiDowntimeBtn" type="button" onclick="console.error('🔥🔥🔥 ONCLICK INLINE EXÉCUTÉ'); event.preventDefault(); event.stopPropagation(); return false;" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-medium flex items-center justify-center gap-2 transition-all">
+                <button id="validateMultiDowntimeBtn" type="button" onclick="event.preventDefault(); event.stopPropagation(); console.error('🔥 CLIC INLINE'); if(window.multiDowntimeJustifications && window.multiDowntimeJustifications.validateAndSave) { window.multiDowntimeJustifications.validateAndSave().catch(e => console.error('❌ Erreur:', e)); } else { console.error('❌ multiDowntimeJustifications non disponible'); } return false;" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-medium flex items-center justify-center gap-2 transition-all">
                   <i class="fas fa-check"></i>
                   Valider les justifications
                 </button>
