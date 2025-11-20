@@ -7990,6 +7990,12 @@ class ProductionDashboard {
       const downtime_minutes = this.calculateDowntime(produced, hour, compliant);
       logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (produced="${produced}")`);
       
+      // 🔥 v4.0.259: LOG CRITIQUE - Tracer downtime calculé pour diagnostiquer perte F5
+      console.log(`🔥🔥🔥 [v4.0.259] DOWNTIME CALCULÉ POUR PERSISTENCE:`);
+      console.log(`   → hour: ${hour}, team: ${team}`);
+      console.log(`   → downtime_minutes: ${downtime_minutes} min`);
+      console.log(`   → Ce sera envoyé au backend et sauvegardé en D1`);
+      
       // 🔥 v4.0.190: DIRECTIVE 3 - Lire état COMPLET depuis AppContext.freshData
       // BUG ROOT CAUSE: Lecture depuis justifiedDowntimes Map (vide) → is_justified=0 → perte données
       // SOLUTION: Lire depuis AppContext.freshData (source de vérité COMPLÈTE)
@@ -8048,10 +8054,19 @@ class ProductionDashboard {
         fabrication_order: this.currentFabricationOrder || currentRowData.fabrication_order || '',
         batch_number: this.currentBatchNumber || currentRowData.batch_number || '',
         hourlyTarget: hourlyTarget,
-        downtime_minutes: downtime_minutes !== undefined ? downtime_minutes : currentRowData.downtime_minutes
+        // 🔥 v4.0.259: CRITICAL FIX - TOUJOURS utiliser downtime calculé (ligne 7990)
+        // BUG ROOT CAUSE: Fallback vers currentRowData.downtime_minutes=0 depuis D1
+        // SOLUTION: Toujours utiliser le calcul frais (calculateDowntime) pour garantir persistence
+        downtime_minutes: downtime_minutes
       };
       
       logger.info(`✅ [v4.0.211] Payload COMPLET fusionné (is_justified préservé):`, mergedPayload);
+      
+      // 🔥 v4.0.259: LOG CRITIQUE - Confirmer downtime_minutes dans payload
+      console.log(`🔥🔥🔥 [v4.0.259] PAYLOAD FINAL AVANT QUEUE:`);
+      console.log(`   → downtime_minutes: ${mergedPayload.downtime_minutes}`);
+      console.log(`   → quantity_produced: ${mergedPayload.quantity_produced}`);
+      console.log(`   → Payload complet:`, mergedPayload);
       
       // Ajouter l'opération à la file d'attente (non-bloquant, 1-2ms)
       // 🛡️ v4.0.63: Passer options (ex: {isSilent: true}) pour éviter event loop au démarrage
