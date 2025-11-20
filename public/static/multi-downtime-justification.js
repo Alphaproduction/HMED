@@ -1417,7 +1417,6 @@
             }
           }
         }, 100); // Délai 100ms pour laisser updateDowntimeCell se terminer
-      }
         
         // 🗑️ v4.0.271: SUPPRIMÉ - updateRowCalculations() appelé UNE SEULE FOIS dans autoSaveRow()
         // Ces appels créaient des auto-saves parasites pour TOUTES les lignes
