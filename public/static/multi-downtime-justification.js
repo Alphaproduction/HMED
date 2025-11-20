@@ -1474,6 +1474,52 @@
         window.kvSync.triggerAutoSave();
       }
       
+      // 🔥 v4.0.260: SAUVEGARDE AUTOMATIQUE DE LA LIGNE après justification
+      // CRITICAL: Déclencher saveRowData pour recalculer et persister downtime_minutes
+      // Pourquoi: La justification met à jour impactTRS/impactTRG mais pas downtime_minutes en D1
+      // Solution: Simuler clic sur bouton sauvegarde (💾) pour forcer calcul + persistence
+      logger.info('🔥🔥🔥 [v4.0.260] DÉCLENCHEMENT SAUVEGARDE AUTOMATIQUE après justification');
+      logger.info(`   → hour: ${hour}, team: ${team}`);
+      
+      if (window.dashboard && typeof window.dashboard.findRowByHourTeam === 'function') {
+        try {
+          const row = window.dashboard.findRowByHourTeam(hour, team);
+          if (row) {
+            const rowId = row.dataset.id;
+            
+            // Vérifier que l'ID existe (ligne doit avoir été ensure avant)
+            if (rowId && rowId !== 'null' && rowId !== 'undefined') {
+              logger.info(`✅ [v4.0.260] ID trouvé: ${rowId}, déclenchement saveRowData...`);
+              
+              // Déclencher saveRowData comme si l'utilisateur avait cliqué sur 💾
+              if (typeof window.dashboard.saveRowData === 'function') {
+                // Utiliser autoSaveRow pour inclure options et guardrails
+                if (typeof window.dashboard.autoSaveRow === 'function') {
+                  window.dashboard.autoSaveRow(row, { triggerSource: 'justification' });
+                  logger.info('✅ [v4.0.260] autoSaveRow appelé (avec options)');
+                } else {
+                  window.dashboard.saveRowData(rowId, hour, team, false);
+                  logger.info('✅ [v4.0.260] saveRowData appelé (fallback)');
+                }
+                
+                logger.info('🎯 [v4.0.260] Sauvegarde déclenchée → downtime_minutes sera recalculé et persisté');
+              } else {
+                logger.error('❌ [v4.0.260] window.dashboard.saveRowData n\'existe pas');
+              }
+            } else {
+              logger.warn(`⚠️ [v4.0.260] ID manquant pour ${hour}_${team}, sauvegarde non déclenchée`);
+              logger.warn('   → La ligne doit être "ensure" avant justification');
+            }
+          } else {
+            logger.warn(`⚠️ [v4.0.260] Ligne ${hour}_${team} non trouvée dans DOM`);
+          }
+        } catch (err) {
+          logger.error('❌ [v4.0.260] Erreur sauvegarde automatique:', err);
+        }
+      } else {
+        logger.error('❌ [v4.0.260] window.dashboard.findRowByHourTeam n\'existe pas');
+      }
+      
       // 🔧 v4.0.89: Émettre événement avec valeurs VALIDÉES
       try {
         const event = new CustomEvent('downtimeJustificationSaved', {

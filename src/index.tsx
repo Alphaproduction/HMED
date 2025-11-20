@@ -1011,7 +1011,8 @@ app.get('/', (c) => {
   // 🔥 v4.0.255: Mise à jour AUTOMATIQUE Alertes Prioritaires après justification arrêts
   // 🔥 v4.0.256: CRITIQUE - Affichage IMMÉDIAT alertes prioritaires (suppression debounce 250ms)
   // 🔥 v4.0.259: FIX PERSISTENCE - downtime_minutes TOUJOURS envoyé au backend (ligne 8051)
-  const APP_VERSION = '4.0.259-' + Date.now();
+  // 🔥 v4.0.260: SAUVEGARDE AUTO après justification - Simule clic 💾 pour recalculer downtime_minutes
+  const APP_VERSION = '4.0.260-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
