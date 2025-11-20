@@ -307,15 +307,31 @@ createCanvas() {
     }
     
     // ✅ TRANSFORMATION: hourlyMetrics → format graphique
-    const data = hourlyMetrics.map(metric => ({
-      hour: metric.hour,
-      team: metric.team,
-      produced: metric.quantityProduced || 0,
-      compliant: metric.quantityCompliant || 0,
-      downtime: metric.downtime || 0,
-      trs: Math.max(0, Math.min(100, metric.trs || 0)),
-      trg: Math.max(0, Math.min(100, metric.efficiency || 0))  // efficiency = TRG pour graphique
-    }));
+    // 🎯 v4.0.266: CRITIQUE - Appliquer impactTRS pour affichage graphique correct
+    const data = hourlyMetrics.map(metric => {
+      const downtime = metric.downtime || 0;
+      const impactTRS = metric.impactTRS !== undefined ? metric.impactTRS : 1;
+      
+      // 🔥 Si impactTRS = 0 (arrêt PLANIFIÉ), le downtime affiché doit être 0 pour TRS
+      // Mais le downtime total (brut) reste pour traçabilité
+      const downtimeTRS = impactTRS === 0 ? 0 : downtime;
+      
+      if (CONFIG.DEBUG && impactTRS === 0) {
+        console.log(`📊 [v4.0.266] ${metric.hour} T${metric.team}: Arrêt PLANIFIÉ (impactTRS=0) - Downtime graphique: ${downtime}min → ${downtimeTRS}min`);
+      }
+      
+      return {
+        hour: metric.hour,
+        team: metric.team,
+        produced: metric.quantityProduced || 0,
+        compliant: metric.quantityCompliant || 0,
+        downtime: downtimeTRS,  // 🔥 v4.0.266: Downtime ajusté selon impactTRS
+        downtimeBrut: downtime, // Conserver downtime brut pour traçabilité
+        impactTRS: impactTRS,   // Conserver flag pour debugging
+        trs: Math.max(0, Math.min(100, metric.trs || 0)),
+        trg: Math.max(0, Math.min(100, metric.efficiency || 0))  // efficiency = TRG pour graphique
+      };
+    });
     
     if (CONFIG.DEBUG) {
       console.log(`✅ [v4.0.159] ${data.length} métriques horaires depuis AppContext (PAS depuis DOM)`);
