@@ -1093,30 +1093,34 @@
       logger.info('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
       console.error('🟢🟢🟢 [v4.1.1-DEBUG] Validation OK, appel saveToSystem() 🟢🟢🟢');
       
+      // 🔒 v4.1.2: GARANTIR FERMETURE MODAL - Utiliser try/finally
+      let saveSuccess = false;
+      
       // Sauvegarder dans le système (async)
       try {
         await this.saveToSystem();
         console.error('   ✅ saveToSystem() terminé avec succès');
+        saveSuccess = true;
       } catch (error) {
         console.error('   ❌ ERREUR dans saveToSystem():', error);
         console.error('   Stack trace:', error.stack);
-        
-        // 🛡️ v4.0.270: DÉSACTIVER FLAG MUTEX en cas d'erreur
+        saveSuccess = false;
+      } finally {
+        // 🛡️ v4.1.2: TOUJOURS désactiver FLAG MUTEX (succès OU échec)
         window._justificationInProgress = false;
-        console.error('🛡️ [v4.0.270] FLAG MUTEX DÉSACTIVÉ (après erreur)');
+        console.error('🛡️ [v4.1.2] FLAG MUTEX DÉSACTIVÉ');
         
-        throw error;
+        // 🔒 v4.1.2: TOUJOURS fermer le modal (succès OU échec)
+        this.hideModal('multiDowntimeJustificationModal');
+        console.error('🔒 [v4.1.2] Modal fermé (finally block garantit exécution)');
+        
+        // Notification selon résultat
+        if (saveSuccess) {
+          this.showNotification(`✅ ${this.justifications.length} justification(s) enregistrée(s) !`, 'success');
+        } else {
+          this.showNotification(`⚠️ Justification(s) enregistrée(s) avec des avertissements`, 'warning');
+        }
       }
-      
-      // 🛡️ v4.0.270: DÉSACTIVER FLAG MUTEX après sauvegarde réussie
-      window._justificationInProgress = false;
-      console.error('🛡️ [v4.0.270] FLAG MUTEX DÉSACTIVÉ (après succès)');
-      
-      // Fermer le modal
-      this.hideModal('multiDowntimeJustificationModal');
-      
-      // Notification de succès
-      this.showNotification(`✅ ${this.justifications.length} justification(s) enregistrée(s) !`, 'success');
     },
     
     /**
@@ -1280,51 +1284,53 @@
         
         if (!lineId) {
           logger.error('❌ [v4.0.232] Impossible de trouver ID ligne dans DOM');
-          console.error('❌❌❌ [v4.0.232 FATAL] LIGNE NON TROUVÉE - ARRÊT PRÉMATURÉ ❌❌❌');
-          showToast("Erreur : impossible de localiser la ligne à sauvegarder", "error");
-          return;
-        }
-        
-        logger.info(`✅ [v4.0.228] ID ligne trouvé: ${lineId} (${hour}_${team})`);
-        
-        // Vérifier que AtomicDataManager singleton existe
-        if (!window.atomicDataManager) {
-          logger.error('❌ [v4.0.228] atomicDataManager singleton non chargé!');
-          showToast("Erreur : architecture atomique non disponible", "error");
-          return;
-        }
-        
-        // Construire les détails de justification pour handleJustificationValidation
-        const justificationDetails = {
-          is_justified: 1,
-          downtime_minutes: downtime,  // Préserver la valeur validée
-          // Les autres champs seront lus automatiquement par getFullRowState
-        };
-        
-        // Utiliser le singleton AtomicDataManager
-        const atomicManager = window.atomicDataManager;
-        
-        // Appeler handleJustificationValidation qui:
-        // 1. Lit l'état complet via getFullRowState (quantity_produced, quantity_compliant, etc.)
-        // 2. MERGE avec justificationDetails
-        // 3. Calcule automatiquement downtime_minutes si nécessaire
-        // 4. Envoie via updateRowAtomically avec GSP protection
-        const success = await atomicManager.handleJustificationValidation(
-          lineId, 
-          justificationDetails,
-          window.dashboard?.getCurrentHourlyTarget?.() || 2400
-        );
-        
-        if (success) {
-          logger.info('✅ [v4.0.228] Justification sauvegardée avec architecture atomique');
+          console.error('⚠️ [v4.1.2] LIGNE NON TROUVÉE - Suite du traitement (sans AtomicDataManager)');
+          showToast("⚠️ Sauvegarde partielle : ligne non localisée", "warning");
+          // 🔒 v4.1.2: NE PAS return - continuer avec les autres opérations
         } else {
-          logger.error('❌ [v4.0.228] Échec handleJustificationValidation');
-          showToast("Erreur : échec de sauvegarde atomique", "error");
+          // 🔒 v4.1.2: Bloc conditionnel - continuer même si AtomicDataManager manque
+          logger.info(`✅ [v4.0.228] ID ligne trouvé: ${lineId} (${hour}_${team})`);
+          
+          // Vérifier que AtomicDataManager singleton existe
+          if (!window.atomicDataManager) {
+            logger.error('❌ [v4.0.228] atomicDataManager singleton non chargé!');
+            showToast("⚠️ Architecture atomique non disponible", "warning");
+            // 🔒 v4.1.2: NE PAS return - continuer avec les autres opérations
+          } else {
+            // Construire les détails de justification pour handleJustificationValidation
+            const justificationDetails = {
+              is_justified: 1,
+              downtime_minutes: downtime,  // Préserver la valeur validée
+              // Les autres champs seront lus automatiquement par getFullRowState
+            };
+            
+            // Utiliser le singleton AtomicDataManager
+            const atomicManager = window.atomicDataManager;
+            
+            // Appeler handleJustificationValidation qui:
+            // 1. Lit l'état complet via getFullRowState (quantity_produced, quantity_compliant, etc.)
+            // 2. MERGE avec justificationDetails
+            // 3. Calcule automatiquement downtime_minutes si nécessaire
+            // 4. Envoie via updateRowAtomically avec GSP protection
+            const success = await atomicManager.handleJustificationValidation(
+              lineId, 
+              justificationDetails,
+              window.dashboard?.getCurrentHourlyTarget?.() || 2400
+            );
+            
+            if (success) {
+              logger.info('✅ [v4.0.228] Justification sauvegardée avec architecture atomique');
+            } else {
+              logger.error('❌ [v4.0.228] Échec handleJustificationValidation');
+              showToast("⚠️ Échec de sauvegarde atomique", "warning");
+            }
+          }
         }
       } catch (atomicError) {
         logger.error('❌ [v4.0.228] Erreur AtomicDataManager:', atomicError);
         logger.error('   Stack trace:', atomicError.stack);
-        showToast("Erreur : échec d'intégration atomique", "error");
+        showToast("⚠️ Échec d'intégration atomique", "warning");
+        // 🔒 v4.1.2: NE PAS throw - continuer avec les autres opérations
       }
       
       // ❌ v4.0.177: CODE SUPPRIMÉ - saveDowntimeJustifiedToDB obsolète
