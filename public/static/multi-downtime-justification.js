@@ -1040,9 +1040,14 @@
       console.error('   - Nombre de justifications:', this.justifications.length);
       console.error('   - currentDowntimeData:', this.currentDowntimeData);
       
+      // 🛡️ v4.0.270: ACTIVER FLAG MUTEX pour bloquer auto-saves parasites
+      window._justificationInProgress = true;
+      console.error('🛡️ [v4.0.270] FLAG MUTEX ACTIVÉ - Blocage auto-saves parasites');
+      
       // Vérifier qu'il y a au moins une justification
       if (this.justifications.length === 0) {
         alert('⚠️ Veuillez ajouter au moins une justification');
+        window._justificationInProgress = false; // Désactiver le flag avant return
         return;
       }
       
@@ -1077,6 +1082,11 @@
           `  - Ajouter une nouvelle cause\n` +
           `  - Modifier les durées`
         );
+        
+        // 🛡️ v4.0.270: DÉSACTIVER FLAG MUTEX avant return
+        window._justificationInProgress = false;
+        console.error('🛡️ [v4.0.270] FLAG MUTEX DÉSACTIVÉ (validation totaux échouée)');
+        
         return;
       }
       
@@ -1090,8 +1100,17 @@
       } catch (error) {
         console.error('   ❌ ERREUR dans saveToSystem():', error);
         console.error('   Stack trace:', error.stack);
+        
+        // 🛡️ v4.0.270: DÉSACTIVER FLAG MUTEX en cas d'erreur
+        window._justificationInProgress = false;
+        console.error('🛡️ [v4.0.270] FLAG MUTEX DÉSACTIVÉ (après erreur)');
+        
         throw error;
       }
+      
+      // 🛡️ v4.0.270: DÉSACTIVER FLAG MUTEX après sauvegarde réussie
+      window._justificationInProgress = false;
+      console.error('🛡️ [v4.0.270] FLAG MUTEX DÉSACTIVÉ (après succès)');
       
       // Fermer le modal
       this.hideModal('multiDowntimeJustificationModal');
