@@ -1394,46 +1394,18 @@
           }
         }
         
-        // 🔧 v4.0.89: RECALCUL COMPLET DE LA LIGNE avec valeurs VALIDÉES
-        console.error('🎯🎯🎯 [v4.0.89] DEBUT RECALCUL PAUSE - SI VOUS VOYEZ CA = CODE OK 🎯🎯🎯');
-        logger.info('🎯 [v4.0.89] Début recalcul après justification PAUSE');
-        if (typeof window.dashboard.findRowByHourTeam === 'function' && 
-            typeof window.dashboard.updateRowCalculations === 'function') {
-          try {
-            const row = window.dashboard.findRowByHourTeam(hour, teamNumber);  // Utiliser variables validées
-            if (row) {
-              window.dashboard.updateRowCalculations(row);
-              logger.info('✅ [v4.0.89] Ligne recalculée avec nouveaux objectifs');
-            }
-          } catch (err) {
-            logger.error('❌ [v4.0.89] Erreur updateRowCalculations:', err);
-          }
-        }
+        // 🗑️ v4.0.271: SUPPRIMÉ - updateRowCalculations() appelé UNE SEULE FOIS dans autoSaveRow()
+        // Ces appels créaient des auto-saves parasites pour TOUTES les lignes
+        // PRINCIPE: Chaque ligne est INDÉPENDANTE et se sauvegarde elle-même
         
-        // 🔧 v4.0.86: MISE À JOUR DE LA COLONNE OBJECTIF (pour affichage TRS/TRG)
-        if (typeof window.dashboard.updateTableObjectivesColumn === 'function') {
-          try {
-            window.dashboard.updateTableObjectivesColumn();
-            logger.info('✅ [v4.0.86] Colonne Objectif mise à jour');
-          } catch (err) {
-            logger.error('❌ Erreur updateTableObjectivesColumn:', err);
-          }
-        }
+        // 🗑️ v4.0.271: SUPPRIMÉ - updateTableObjectivesColumn() parcourait TOUTES les lignes
+        // Créait une AVALANCHE d'auto-saves parasites
         
-        // Scanner pour mettre à jour tous les autres clignotements
-        logger.debug('🔧 Tentative scanAndBlinkDowntimes...');
-        logger.debug('   - scanAndBlinkDowntimes existe?', typeof window.dashboard.scanAndBlinkDowntimes);
+        // 🗑️ v4.0.271: SUPPRIMÉ - scanAndBlinkDowntimes() parcourait TOUTES les lignes
+        // Créait une AVALANCHE d'auto-saves parasites
         
-        if (typeof window.dashboard.scanAndBlinkDowntimes === 'function') {
-          try {
-            window.dashboard.scanAndBlinkDowntimes();
-            logger.info('✅ Tableau re-scanné et clignotements mis à jour');
-          } catch (err) {
-            logger.error('❌ Erreur scanAndBlinkDowntimes:', err);
-          }
-        } else {
-          logger.warn('⚠️ scanAndBlinkDowntimes n\'est pas une fonction');
-        }
+        // ✅ v4.0.271: La ligne justifiée sera recalculée par autoSaveRow() ligne 1517
+        logger.info('✅ [v4.0.271] Recalculs parasites supprimés - ligne sera mise à jour par autoSaveRow()')
       } else {
         logger.warn('⚠️ [v2.3.20] window.dashboard ou justifiedDowntimes n\'existe pas - skip mise à jour visuelle');
       }
