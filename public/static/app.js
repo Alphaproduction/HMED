@@ -10345,7 +10345,22 @@ class ProductionDashboard {
           return;
         }
         
-        const downtime = row.downtime || 0;
+        // 🔥 v4.0.258: CRITIQUE - Calculer downtime ici car API ne l'envoie pas
+        // PROBLÈME: row.downtime était undefined → alertes jamais affichées
+        // SOLUTION: Lire downtime_minutes de l'API OU calculer depuis quantité
+        let downtime = row.downtime_minutes || row.downtime || 0;
+        
+        // Si toujours 0, calculer depuis quantité produite
+        if (downtime === 0) {
+          const target = this.getCurrentHourlyTarget() || 2400;
+          const produced = row.quantity_produced || row.quantityProduced || 0;
+          if (produced < target * 0.8) {
+            // Estimer downtime basé sur manque de production
+            downtime = ((target - produced) / target) * 60;
+          }
+        }
+        
+        console.log(`🔍 [v4.0.258 Downtime] ${hour} T${team}: ${downtime.toFixed(1)}min (from API: ${row.downtime_minutes}, produced: ${row.quantity_produced})`);
         
         // Ignorer downtimes < 5 min
         if (downtime < 5) {
