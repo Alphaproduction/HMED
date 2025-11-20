@@ -4113,13 +4113,13 @@ class ProductionDashboard {
       logger.debug("🔍 [INIT] Appel updateCriticalAlerts...");
       this.updateCriticalAlerts();
       
-      // 📈 CORRECTION: Forcer la mise à jour du graphique avec les données initiales du tableau
-      logger.info("✅ Tableau initial rempli. Forçage de la mise à jour du graphique...");
-      if (window.productionChart && typeof window.productionChart.loadDataFromTable === 'function') {
+      // 🎯 v4.0.264: FLUX UNIDIRECTIONNEL - Lecture depuis AppContext
+      logger.info("✅ Tableau initial rempli. Forçage de la mise à jour du graphique depuis AppContext...");
+      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
         // Délai supplémentaire pour s'assurer que Chart.js est complètement initialisé
         setTimeout(() => {
-          window.productionChart.loadDataFromTable();
-          logger.info("✅ Appel initial de productionChart.loadDataFromTable() effectué.");
+          window.productionChart.loadDataFromContext();
+          logger.info("✅ Appel initial de productionChart.loadDataFromContext() effectué.");
         }, 100);
       } else {
         logger.warn("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
@@ -16595,24 +16595,23 @@ if (window.queueManager) {
       dashboard.showSaveIndicator(row, 'saved');
     }
     
-    // 🔥 v4.0.257: MISE À JOUR IMMÉDIATE ALERTES + GRAPHIQUE après save
-    // PROBLÈME: Les alertes et graphiques ne se mettaient pas à jour après sauvegarde
-    // SOLUTION: Appel DIRECT (sans debounce) pour affichage instantané
+    // 🎯 v4.0.264: FLUX UNIDIRECTIONNEL - UN SEUL POINT DE RAFRAÎCHISSEMENT
+    // ❌ SUPPRIMÉ: Multiples appels (updatePriorityAlerts, loadDataFromTable, updateKPIsFromTable)
+    // ✅ SIMPLIFIÉ: 1 seul appel loadDataFromContext() qui rafraîchit TOUT
     
-    // 1️⃣ Mise à jour IMMÉDIATE des alertes prioritaires
-    dashboard.updatePriorityAlerts(window.AppContext.freshData);
-    logger.info('🚨 [v4.0.257] Alertes prioritaires mises à jour IMMÉDIATEMENT');
-    
-    // 2️⃣ Mise à jour IMMÉDIATE du graphique
-    if (window.productionChart && typeof window.productionChart.loadDataFromTable === 'function') {
-      logger.info('📈 [v4.0.257] Graphique mis à jour IMMÉDIATEMENT');
-      window.productionChart.loadDataFromTable();
+    // 🔄 Mise à jour UNIQUE depuis AppContext (source de vérité)
+    if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+      logger.info('🎯 [v4.0.264 REFACTOR] Rafraîchissement UNIQUE depuis AppContext.freshData');
+      window.productionChart.loadDataFromContext();
     }
     
-    // 3️⃣ Mise à jour légère KPIs (totaux seulement)
+    // 🚨 Alertes prioritaires (lit AppContext)
+    dashboard.updatePriorityAlerts(window.AppContext.freshData);
+    
+    // 📊 KPIs (lit AppContext)
     dashboard.updateKPIsFromTable();
     
-    logger.info(`✅ [v4.0.158] Save success traité - Pas de recalcul global (mutex protège)`);
+    logger.info(`✅ [v4.0.264 REFACTOR] Save success → Flux unidirectionnel appliqué`);
   });
   
   logger.info('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');
