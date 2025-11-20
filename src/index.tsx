@@ -3398,6 +3398,10 @@ app.post('/api/production/sync/push', async (c) => {
       
       // Last-Write-Wins: appliquer seulement si plus récent
       if (!existing || new Date(timestamp) > new Date(existing.updated_at as string)) {
+        // 🔥 v4.1.5: ROOT CAUSE FIX - NE PAS écraser impactTRS/impactTRG si non fournis
+        // PROBLÈME: Frontend ne connaît pas ces colonnes, les laisser inchangées
+        // SOLUTION: UPDATE partiel - omettre impactTRS/impactTRG du SET
+        // Ils sont gérés UNIQUEMENT par /api/downtime-justifications
         await db.prepare(`
           UPDATE production_data
           SET quantity_produced = ?,
@@ -3418,6 +3422,8 @@ app.post('/api/production/sync/push', async (c) => {
           new Date(timestamp).toISOString(),
           productionId
         ).run()
+        
+        console.log(`✅ [v4.1.5] sync/push: production_data UPDATE (impactTRS/impactTRG PRÉSERVÉS)`)
         
         syncedCount++
       }
