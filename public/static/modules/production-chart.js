@@ -263,6 +263,14 @@ createCanvas() {
 
 
   loadDataFromTable() {
+    // 🛑 v4.0.263: ANTI-OSCILLATION - Protection réentrance (comme loadDataFromContext)
+    const now = Date.now();
+    if (this._lastLoadFromTableTime && (now - this._lastLoadFromTableTime < 500)) {
+      if (CONFIG.DEBUG) console.warn(`🛑 [v4.0.263 ANTI-OSCILLATION] loadDataFromTable() bloqué - Dernier appel il y a ${now - this._lastLoadFromTableTime}ms`);
+      return;
+    }
+    this._lastLoadFromTableTime = now;
+    
     if (CONFIG.DEBUG) console.log('📊 Chargement données depuis le tableau...');
     
     // Trouver le tbody du tableau
