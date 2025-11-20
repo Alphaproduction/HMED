@@ -1013,7 +1013,8 @@ app.get('/', (c) => {
   // 🔥 v4.0.259: FIX PERSISTENCE - downtime_minutes TOUJOURS envoyé au backend (ligne 8051)
   // 🔥 v4.0.260: SAUVEGARDE AUTO après justification - Simule clic 💾 pour recalculer downtime_minutes
   // 🔥 v4.0.261: FIX calculateDowntime() - Utiliser rawProduced au lieu de produced (éviter "0"→null)
-  const APP_VERSION = '4.0.261-' + Date.now();
+  // 🔥 v4.0.262: FIX production-calculations.js - Ne plus ignorer qty=0 && compliant=0 (arrêt volontaire)
+  const APP_VERSION = '4.0.262-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

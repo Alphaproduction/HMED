@@ -7991,8 +7991,8 @@ class ProductionDashboard {
       const downtime_minutes = this.calculateDowntime(rawProduced, hour, rawCompliant);
       logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (rawProduced="${rawProduced}")`);
       
-      // 🔥 v4.0.261: LOG CRITIQUE - Tracer downtime calculé avec rawProduced (FIX "0"→null)
-      console.log(`🔥🔥🔥 [v4.0.261] DOWNTIME CALCULÉ POUR PERSISTENCE:`);
+      // 🔥 v4.0.262: LOG CRITIQUE - Tracer downtime calculé (FIX qty=0 && compliant=0 ignoré)
+      console.log(`🔥🔥🔥 [v4.0.262] DOWNTIME CALCULÉ POUR PERSISTENCE:`);
       console.log(`   → hour: ${hour}, team: ${team}`);
       console.log(`   → rawProduced: "${rawProduced}" (avant transformation)`);
       console.log(`   → downtime_minutes: ${downtime_minutes} min`);

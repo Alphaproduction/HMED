@@ -34,16 +34,15 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
   const compliant = Number(quantityCompliant) || 0;
   
   // 🔧 v1.0.4: NE PAS ignorer si "00" (saisie volontaire)
+  // 🔥 v4.0.262: FIX - Distinguer ligne vide (null) vs production "0" explicite
   if (!isDoubleZero) {
-    // 🚫 IGNORER lignes vides (0 produit ET 0 conforme) SAUF si "00"
-    if (qty === 0 && compliant === 0) {
-      return 0; // Pas de downtime pour lignes non travaillées
-    }
-    
-    // Si quantityProduced est null/undefined mais PAS quantityCompliant → continuer calcul
+    // 🚫 IGNORER lignes vides (pas de saisie) SAUF si "00"
     if (quantityProduced === null || quantityProduced === undefined) {
       return 0; // Ligne non saisie
     }
+    
+    // ✅ v4.0.262: Si "0" explicite (string), c'est un arrêt total → continuer le calcul
+    // Ne plus ignorer qty=0 && compliant=0 car c'est une saisie volontaire
   } else {
     // ✅ "00" détecté : forcer qty=0 pour calculer downtime complet
     console.log(`✅ [v1.0.4] "00" détecté → Calcul downtime complet pour heure ${hour}`);
