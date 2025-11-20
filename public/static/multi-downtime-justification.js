@@ -1044,78 +1044,86 @@
       window._justificationInProgress = true;
       console.error('🛡️ [v4.0.270] FLAG MUTEX ACTIVÉ - Blocage auto-saves parasites');
       
+      // 🔒 v4.1.3: Déclarer validationError pour gérer les erreurs de validation
+      let validationError = null;
+      
       // Vérifier qu'il y a au moins une justification
       if (this.justifications.length === 0) {
-        alert('⚠️ Veuillez ajouter au moins une justification');
-        window._justificationInProgress = false; // Désactiver le flag avant return
-        return;
+        validationError = '⚠️ Veuillez ajouter au moins une justification';
+        alert(validationError);
+        // 🔒 v4.1.3: NE PAS return ici - continuer vers finally block
+      } else {
+        // Calculer les totaux avec conversion explicite en nombres
+        const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
+        const totalRequired = parseInt(this.currentDowntimeData.downtime);
+        
+        // Logs de debug
+        logger.debug('🔍 Validation:', {
+          totalJustified,
+          totalRequired,
+          typeJustified: typeof totalJustified,
+          typeRequired: typeof totalRequired,
+          equal: totalJustified === totalRequired,
+          justifications: this.justifications.map(j => ({ equipment: j.equipment, duration: j.duration, type: typeof j.duration }))
+        });
+        
+        // Vérifier que le total correspond
+        if (totalJustified !== totalRequired) {
+          const diff = totalRequired - totalJustified;
+          const action = diff > 0 ? 'ajouter' : 'retirer';
+          const absDiff = Math.abs(diff);
+          
+          validationError = `Erreur de total : ${absDiff} min à ${action}`;
+          alert(
+            `⚠️ Erreur de total !\n\n` +
+            `• Total arrêt : ${totalRequired} min\n` +
+            `• Total justifié : ${totalJustified} min\n` +
+            `• Différence : ${absDiff} min\n\n` +
+            `Il faut ${action} ${absDiff} minute(s).\n\n` +
+            `💡 Actions possibles :\n` +
+            `  - Supprimer une justification (🗑️)\n` +
+            `  - Ajouter une nouvelle cause\n` +
+            `  - Modifier les durées`
+          );
+          // 🔒 v4.1.3: NE PAS return ici - continuer vers finally block
+        } else {
+          logger.info('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
+          console.error('🟢🟢🟢 [v4.1.1-DEBUG] Validation OK, appel saveToSystem() 🟢🟢🟢');
+        }
       }
       
-      // Calculer les totaux avec conversion explicite en nombres
-      const totalJustified = this.justifications.reduce((sum, j) => sum + parseInt(j.duration), 0);
-      const totalRequired = parseInt(this.currentDowntimeData.downtime);
-      
-      // Logs de debug
-      logger.debug('🔍 Validation:', {
-        totalJustified,
-        totalRequired,
-        typeJustified: typeof totalJustified,
-        typeRequired: typeof totalRequired,
-        equal: totalJustified === totalRequired,
-        justifications: this.justifications.map(j => ({ equipment: j.equipment, duration: j.duration, type: typeof j.duration }))
-      });
-      
-      // Vérifier que le total correspond
-      if (totalJustified !== totalRequired) {
-        const diff = totalRequired - totalJustified;
-        const action = diff > 0 ? 'ajouter' : 'retirer';
-        const absDiff = Math.abs(diff);
-        
-        alert(
-          `⚠️ Erreur de total !\n\n` +
-          `• Total arrêt : ${totalRequired} min\n` +
-          `• Total justifié : ${totalJustified} min\n` +
-          `• Différence : ${absDiff} min\n\n` +
-          `Il faut ${action} ${absDiff} minute(s).\n\n` +
-          `💡 Actions possibles :\n` +
-          `  - Supprimer une justification (🗑️)\n` +
-          `  - Ajouter une nouvelle cause\n` +
-          `  - Modifier les durées`
-        );
-        
-        // 🛡️ v4.0.270: DÉSACTIVER FLAG MUTEX avant return
-        window._justificationInProgress = false;
-        console.error('🛡️ [v4.0.270] FLAG MUTEX DÉSACTIVÉ (validation totaux échouée)');
-        
-        return;
-      }
-      
-      logger.info('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
-      console.error('🟢🟢🟢 [v4.1.1-DEBUG] Validation OK, appel saveToSystem() 🟢🟢🟢');
-      
-      // 🔒 v4.1.2: GARANTIR FERMETURE MODAL - Utiliser try/finally
+      // 🔒 v4.1.3: GARANTIR FERMETURE MODAL - Utiliser try/finally
+      // CRITICAL: finally block s'exécute TOUJOURS (validation OK ou KO)
       let saveSuccess = false;
       
-      // Sauvegarder dans le système (async)
+      // Sauvegarder dans le système (async) - UNIQUEMENT si validation OK
       try {
-        await this.saveToSystem();
-        console.error('   ✅ saveToSystem() terminé avec succès');
-        saveSuccess = true;
+        if (!validationError) {
+          await this.saveToSystem();
+          console.error('   ✅ saveToSystem() terminé avec succès');
+          saveSuccess = true;
+        } else {
+          console.error('   ⚠️ Validation échouée, sauvegarde ignorée:', validationError);
+          saveSuccess = false;
+        }
       } catch (error) {
         console.error('   ❌ ERREUR dans saveToSystem():', error);
         console.error('   Stack trace:', error.stack);
         saveSuccess = false;
       } finally {
-        // 🛡️ v4.1.2: TOUJOURS désactiver FLAG MUTEX (succès OU échec)
+        // 🛡️ v4.1.3: TOUJOURS désactiver FLAG MUTEX (succès OU échec OU validation error)
         window._justificationInProgress = false;
-        console.error('🛡️ [v4.1.2] FLAG MUTEX DÉSACTIVÉ');
+        console.error('🛡️ [v4.1.3] FLAG MUTEX DÉSACTIVÉ');
         
-        // 🔒 v4.1.2: TOUJOURS fermer le modal (succès OU échec)
+        // 🔒 v4.1.3: TOUJOURS fermer le modal (succès OU échec OU validation error)
         this.hideModal('multiDowntimeJustificationModal');
-        console.error('🔒 [v4.1.2] Modal fermé (finally block garantit exécution)');
+        console.error('🔒 [v4.1.3] Modal fermé (finally block GARANTIT exécution)');
         
         // Notification selon résultat
-        if (saveSuccess) {
+        if (validationError) {
+          // Validation échouée - pas de notification (alert déjà affiché)
+          console.error('   ℹ️ Validation échouée - modal fermé sans sauvegarde');
+        } else if (saveSuccess) {
           this.showNotification(`✅ ${this.justifications.length} justification(s) enregistrée(s) !`, 'success');
         } else {
           this.showNotification(`⚠️ Justification(s) enregistrée(s) avec des avertissements`, 'warning');
