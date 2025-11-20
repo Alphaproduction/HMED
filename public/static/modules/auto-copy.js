@@ -219,7 +219,7 @@ function convertRejectsToInputs(rows) {
                                        class="rejected-input w-20 text-center border border-gray-300 rounded px-2 py-1"
                                        data-field="quantity_rejected"
                                        data-id="${rowId}"
-                                       placeholder="0">`;
+                                       placeholder="">`;
       convertedCount++;
     }
   });

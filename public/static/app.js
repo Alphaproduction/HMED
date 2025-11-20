@@ -4296,7 +4296,7 @@ class ProductionDashboard {
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                data-previous-value="${data.quantity_produced !== null && data.quantity_produced !== undefined ? data.quantity_produced : ''}"
-               placeholder="0"
+               placeholder=""
                ${overtimeInputStyle}>
         ${performanceBadge}
       </td>
@@ -4311,7 +4311,7 @@ class ProductionDashboard {
                class="compliant-input ${data.quantity_compliant === null || data.quantity_compliant === undefined ? 'show-zero-placeholder' : ''}"
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
-               placeholder="0"
+               placeholder=""
                ${overtimeInputStyle}>
       </td>
       <td ${overtimeTdStyle}>
@@ -4446,7 +4446,7 @@ class ProductionDashboard {
                data-field="quantity_produced"
                data-id="${data.id || ''}"
                data-previous-value="${quantityProduced !== null ? quantityProduced : ''}"
-               placeholder="0"
+               placeholder=""
                ${overtimeInputStyle}>
         ${performanceBadge}
       </td>
@@ -4461,7 +4461,7 @@ class ProductionDashboard {
                data-field="quantity_compliant"
                data-id="${data.id || ''}"
                data-previous-value="${quantityCompliant !== null ? quantityCompliant : ''}"
-               placeholder="0"
+               placeholder=""
                ${overtimeInputStyle}>
       </td>
       <td ${overtimeTdStyle}>

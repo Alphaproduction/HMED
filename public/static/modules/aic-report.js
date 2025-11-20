@@ -267,7 +267,7 @@ export const state = {
                    class="rework-detail-input" 
                    data-field-id="${fieldId}"
                    data-field="quantity"
-                   placeholder="0"
+                   placeholder=""
                    min="0"
                    style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #d97706;" />
           </div>
@@ -278,7 +278,7 @@ export const state = {
                    class="rework-detail-input" 
                    data-field-id="${fieldId}"
                    data-field="reconditioned"
-                   placeholder="0"
+                   placeholder=""
                    min="0"
                    style="width: 100%; padding: 8px; border: 2px solid #10b981; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #059669;" />
           </div>
@@ -289,7 +289,7 @@ export const state = {
                    class="rework-detail-input" 
                    data-field-id="${fieldId}"
                    data-field="nonCompliant"
-                   placeholder="0"
+                   placeholder=""
                    min="0"
                    style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #b91c1c;" />
           </div>
@@ -1933,8 +1933,8 @@ Ce rapport a été généré automatiquement.
                          class="rework-detail-input" 
                          data-field-id="${fieldId}"
                          data-field="quantity"
-                         value="${reworkData.quantity || 0}"
-                         placeholder="0"
+                         value="${reworkData.quantity || ''}"
+                         placeholder=""
                          min="0"
                          style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #d97706;" />
                 </div>
@@ -1945,8 +1945,8 @@ Ce rapport a été généré automatiquement.
                          class="rework-detail-input" 
                          data-field-id="${fieldId}"
                          data-field="reconditioned"
-                         value="${reworkData.reconditioned || 0}"
-                         placeholder="0"
+                         value="${reworkData.reconditioned || ''}"
+                         placeholder=""
                          min="0"
                          style="width: 100%; padding: 8px; border: 2px solid #10b981; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #059669;" />
                 </div>
@@ -1957,8 +1957,8 @@ Ce rapport a été généré automatiquement.
                          class="rework-detail-input" 
                          data-field-id="${fieldId}"
                          data-field="nonCompliant"
-                         value="${reworkData.nonCompliant || 0}"
-                         placeholder="0"
+                         value="${reworkData.nonCompliant || ''}"
+                         placeholder=""
                          min="0"
                          style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #b91c1c;" />
                 </div>

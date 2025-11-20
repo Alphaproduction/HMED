@@ -107,7 +107,7 @@ export class EmptyFieldsFixer {
                  data-field="quantity_produced"
                  data-id="${data.id || ''}"
                  data-has-real-data="${hasRealData}"
-                 placeholder="0"
+                 placeholder=""
                  ${overtimeInputStyle}>
           ${performanceBadge}
         </td>
@@ -119,7 +119,7 @@ export class EmptyFieldsFixer {
                  data-field="quantity_compliant"
                  data-id="${data.id || ''}"
                  data-has-real-data="${hasRealData}"
-                 placeholder="0"
+                 placeholder=""
                  ${overtimeInputStyle}>
         </td>
         <td ${overtimeTdStyle}>
