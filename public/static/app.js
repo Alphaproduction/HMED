@@ -16563,23 +16563,22 @@ if (window.queueManager) {
       dashboard.showSaveIndicator(row, 'saved');
     }
     
-    // 🔥 v4.0.158: SUPPRIMÉ - Tous ces appels déclenchaient le bug flip-flop
-    // ❌ dashboard.debouncedUpdatePriorityAlerts(null); // ANCIEN CODE ZOMBIE
-    // ❌ dashboard.updateKPIsFromTable(); // Recalcule depuis DOM (périmé)
-    // ❌ dashboard.updateAllDashboardToolsDebounced(); // Redondant
-    // ❌ dashboard.scheduleChartUpdate('save_success', 'normal'); // Pas nécessaire
+    // 🔥 v4.0.257: MISE À JOUR IMMÉDIATE ALERTES + GRAPHIQUE après save
+    // PROBLÈME: Les alertes et graphiques ne se mettaient pas à jour après sauvegarde
+    // SOLUTION: Appel DIRECT (sans debounce) pour affichage instantané
     
-    // ✅ NOUVEAU: Mise à jour LÉGÈRE des KPIs (lecture directe des cellules)
-    // Ceci ne recalcule RIEN, juste affiche les totaux visibles
-    dashboard.updateKPIsFromTable(); // Garde cette ligne pour totaux produits/conformes
+    // 1️⃣ Mise à jour IMMÉDIATE des alertes prioritaires
+    dashboard.updatePriorityAlerts(window.AppContext.freshData);
+    logger.info('🚨 [v4.0.257] Alertes prioritaires mises à jour IMMÉDIATEMENT');
     
-    // 🔥 v4.0.253: MISE À JOUR AUTOMATIQUE DU GRAPHIQUE après sauvegarde réussie
-    // BESOIN: Synchroniser l'afficheur de courbes avec les données complètes en base
-    // SOLUTION: Appeler loadDataFromTable() qui met à jour les couleurs 🟢/🔴
+    // 2️⃣ Mise à jour IMMÉDIATE du graphique
     if (window.productionChart && typeof window.productionChart.loadDataFromTable === 'function') {
-      logger.info('📈 [v4.0.253] Mise à jour graphique après save-success');
+      logger.info('📈 [v4.0.257] Graphique mis à jour IMMÉDIATEMENT');
       window.productionChart.loadDataFromTable();
     }
+    
+    // 3️⃣ Mise à jour légère KPIs (totaux seulement)
+    dashboard.updateKPIsFromTable();
     
     logger.info(`✅ [v4.0.158] Save success traité - Pas de recalcul global (mutex protège)`);
   });
