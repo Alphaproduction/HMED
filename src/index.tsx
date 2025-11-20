@@ -1979,9 +1979,8 @@ app.get('/', (c) => {
         {/* MODALES JUSTIFICATION ARRÊTS MULTIPLES - SYSTÈME UNIQUE */}
         
         {/* Modal Principale - Liste des Justifications Multiples */}
-        <div id="multiDowntimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4 pointer-events-none">
-          <div class="pointer-events-none">
-            <div class="bg-white rounded-lg w-full max-w-3xl max-h-[90vh] flex flex-col pointer-events-auto">
+        <div id="multiDowntimeJustificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-lg w-full max-w-3xl max-h-[90vh] flex flex-col">
               <div class="p-6 border-b bg-gradient-to-r from-orange-500 to-red-500 text-white">
                 <h3 id="multiDowntimeModalTitle" class="text-xl font-semibold">
                   <i class="fas fa-tools mr-2"></i>
@@ -2032,7 +2031,6 @@ app.get('/', (c) => {
                 </button>
               </div>
             </div>
-          </div>
         </div>
 
         {/* Modal Ajout Cause - Sélection Catégorie Équipement */}
@@ -2738,40 +2736,6 @@ app.get('/', (c) => {
         {/* ✅ double-zero-and-persistence.js migré vers modules/double-zero-persistence.js (ES6) */}
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
-        
-        {/* 🔥 v4.0.273: DIAGNOSTIC BOUTON VALIDER - Tester si le bouton est accessible */}
-        <script>{`
-          window.addEventListener('load', () => {
-            setTimeout(() => {
-              const btn = document.getElementById('validateMultiDowntimeBtn');
-              if (btn) {
-                console.error('🔍 [v4.0.273 DIAGNOSTIC] Bouton Valider trouvé:', {
-                  id: btn.id,
-                  disabled: btn.disabled,
-                  pointerEvents: getComputedStyle(btn).pointerEvents,
-                  visibility: getComputedStyle(btn).visibility,
-                  display: getComputedStyle(btn).display,
-                  zIndex: getComputedStyle(btn).zIndex,
-                  hasEventListener: !!btn.onclick,
-                  parentPointerEvents: getComputedStyle(btn.parentElement).pointerEvents
-                });
-                
-                // Tester si l'event listener est attaché
-                const listeners = getEventListeners ? getEventListeners(btn) : null;
-                if (listeners) {
-                  console.error('🔍 [v4.0.273] Event listeners attachés:', listeners);
-                }
-                
-                // Tester manuellement le clic
-                btn.addEventListener('click', () => {
-                  console.error('🔥 [v4.0.273] TEST MANUEL - CLIC CAPTURÉ!');
-                }, true); // Capture phase
-              } else {
-                console.error('❌ [v4.0.273] Bouton validateMultiDowntimeBtn NON TROUVÉ');
-              }
-            }, 2000);
-          });
-        `}</script>
         
         {/* 🔥 v4.0.208: Script inline v4.0.206 SUPPRIMÉ - app.js fait déjà le bon merge */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
