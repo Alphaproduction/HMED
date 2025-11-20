@@ -2023,7 +2023,7 @@ app.get('/', (c) => {
                   <i class="fas fa-plus"></i>
                   Ajouter une cause
                 </button>
-                <button id="validateMultiDowntimeBtn" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-medium flex items-center justify-center gap-2 transition-all">
+                <button id="validateMultiDowntimeBtn" type="button" onclick="console.error('🔥🔥🔥 ONCLICK INLINE EXÉCUTÉ'); event.preventDefault(); event.stopPropagation(); return false;" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-lg font-medium flex items-center justify-center gap-2 transition-all">
                   <i class="fas fa-check"></i>
                   Valider les justifications
                 </button>
@@ -2739,8 +2739,8 @@ app.get('/', (c) => {
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
         
-        {/* 🔥 v4.0.232: JUSTIFICATION MULTI-ARRÊTS - Système de justification avec logs diagnostic */}
-        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
+        {/* 🔥 v4.0.273: JUSTIFICATION MULTI-ARRÊTS - NOUVEAU NOM DE FICHIER pour forcer rechargement */}
+        <script src={`/static/multi-downtime-justification-v273.js?${cacheBuster}`}></script>
         
         {/* 🔥 v4.0.273: DIAGNOSTIC BOUTON VALIDER - Tester si le bouton est accessible */}
         <script>{`
