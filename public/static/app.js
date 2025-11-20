@@ -16483,18 +16483,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     logger.error('❌ [v4.0.62] Stack:', error.stack);
   }
   
-  // 🔧 v4.0.75: CHARGEMENT DYNAMIQUE multi-downtime APRÈS dashboard prêt
-  // SOLUTION FINALE: Charger le script APRÈS que window.dashboard existe
-  logger.info('🔧 [v4.0.195] Chargement multi-downtime-v194-1763225238655.js (CACHE-BUST ULTRA)...');
-  const multiDowntimeScript = document.createElement('script');
-  multiDowntimeScript.src = `/static/multi-downtime-v194-1763225238655.js?v=${Date.now()}`;
-  multiDowntimeScript.onload = () => {
-    logger.info('✅ [v4.0.195] multi-downtime-v194-1763225238655.js chargé avec succès');
-  };
-  multiDowntimeScript.onerror = () => {
-    logger.error('❌ [v4.0.75] Échec chargement multi-downtime-justification.js');
-  };
-  document.body.appendChild(multiDowntimeScript);
+  // 🔧 v4.0.267: CHARGEMENT DYNAMIQUE multi-downtime SUPPRIMÉ
+  // Le script multi-downtime-justification.js est déjà chargé dans src/index.tsx
+  // Pas besoin de chargement dynamique redondant
+  logger.info('✅ [v4.0.267] multi-downtime-justification.js déjà chargé via index.tsx');
 });
 
 // 🔧 v4.0.76: SUPPRESSION window.dashboard = dashboard (dashboard undefined hors DOMContentLoaded)
