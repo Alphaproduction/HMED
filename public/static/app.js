@@ -637,11 +637,10 @@ class ProductionDashboard {
     // 🆕 SYSTÈME DE MISE À JOUR AUTOMATIQUE TEMPS RÉEL
     this.setupAutoRefreshSystem();
     
-    // 🚨 v3.3.13: Initialiser l'indicateur de sauvegarde après que le DOM soit complètement chargé
-    // Utiliser setTimeout pour s'assurer que tous les éléments du header sont rendus
-    setTimeout(() => {
-      this.initSaveStatusIndicator();
-    }, 500);
+    // 🚨 v4.0.267: SaveStatusIndicator SUPPRIMÉ (dépendait de SaveMonitor supprimé)
+    // setTimeout(() => {
+    //   this.initSaveStatusIndicator();
+    // }, 500);
     
     // 🔗 Rendre les fonctions accessibles globalement pour les événements onclick
     window.selectQuickAnswer = this.selectQuickAnswer.bind(this);
@@ -649,26 +648,11 @@ class ProductionDashboard {
   }
   
   /**
-   * 🚨 v3.3.13: Initialise le SaveStatusIndicator après que le DOM soit prêt
+   * 🚨 v4.0.267: SaveStatusIndicator SUPPRIMÉ (dépendait de SaveMonitor supprimé)
    */
-  initSaveStatusIndicator() {
-    // 🔥 v4.0.49f: Éviter les instanciations multiples
-    if (window.saveStatusIndicator) {
-      logger.info('✅ [ProductionDashboard] SaveStatusIndicator déjà initialisé, réutilisation');
-      return;
-    }
-    
-    if (window.SaveStatusIndicator) {
-      try {
-        window.saveStatusIndicator = new window.SaveStatusIndicator();
-        logger.info('✅ [ProductionDashboard] Save status indicator UI activé');
-      } catch (error) {
-        logger.error('❌ [ProductionDashboard] Erreur initialisation SaveStatusIndicator:', error);
-      }
-    } else {
-      logger.warn('⚠️ [ProductionDashboard] SaveStatusIndicator not found');
-    }
-  }
+  // initSaveStatusIndicator() {
+  //   // Fonction supprimée - SaveStatusIndicator dépendait de SaveMonitor
+  // }
   
   // 🔥 NOUVELLE FONCTION: Overlay de pré-interaction pour plein écran
 // DÉSACTIVÉ:   showFullscreenPermissionOverlay() {
