@@ -20,10 +20,9 @@ cp -r public/static dist/
 echo "🧹 Nettoyage des fichiers obsolètes..."
 rm -f dist/static/utils/atomic-data-manager.js \
       dist/static/utils/queueManager*.js \
-      dist/static/utils/SaveMonitor.js \
       dist/static/utils/data-preservation.js \
-      dist/static/components/SaveStatusIndicator.js \
       2>/dev/null || true
+# ⚠️ SaveMonitor.js et SaveStatusIndicator.js sont ACTIFS - NE PAS SUPPRIMER
 
 # Compter les fichiers synchronisés
 FILES_COUNT=$(find dist/static -type f | wc -l)
