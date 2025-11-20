@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧪 Test Architecture v4.0.267</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .log-line { padding: 2px 0; }
+    .log-error { color: #ef4444; }
+    .log-success { color: #10b981; }
+    .log-warning { color: #f59e0b; }
+    .log-info { color: #3b82f6; }
+  </style>
+</head>
+<body class="bg-gray-100">
+  <div class="container mx-auto p-8 max-w-6xl">
+    <!-- Header -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+      <h1 class="text-3xl font-bold text-gray-800 mb-2">
+        🧪 Test Architecture v4.0.267
+      </h1>
+      <p class="text-gray-600">
+        Validation du nouveau système unifié (ProductionState + ProductionSync)
+      </p>
+    </div>
+    
+    <!-- Status Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <!-- Bootstrap Status -->
+      <div class="bg-white rounded-lg shadow p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-gray-700">Bootstrap</h3>
+          <span id="bootstrap-status" class="text-2xl">⏳</span>
+        </div>
+        <div id="bootstrap-details" class="text-sm text-gray-600">
+          Chargement...
+        </div>
+      </div>
+      
+      <!-- ProductionState Status -->
+      <div class="bg-white rounded-lg shadow p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-gray-700">ProductionState</h3>
+          <span id="state-status" class="text-2xl">⏳</span>
+        </div>
+        <div id="state-details" class="text-sm text-gray-600">
+          En attente...
+        </div>
+      </div>
+      
+      <!-- ProductionSync Status -->
+      <div class="bg-white rounded-lg shadow p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-gray-700">ProductionSync</h3>
+          <span id="sync-status" class="text-2xl">⏳</span>
+        </div>
+        <div id="sync-details" class="text-sm text-gray-600">
+          En attente...
+        </div>
+      </div>
+    </div>
+    
+    <!-- Test Actions -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-4">🎮 Actions de Test</h2>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <button onclick="testAddRow()" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">
+          ➕ Ajouter Ligne
+        </button>
+        <button onclick="testUpdateQuantities()" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">
+          📝 Modifier Qté
+        </button>
+        <button onclick="testEnqueueSave()" class="bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600">
+          💾 Enqueue Save
+        </button>
+        <button onclick="testGetStats()" class="bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600">
+          📊 Stats
+        </button>
+      </div>
+    </div>
+    
+    <!-- Console Output -->
+    <div class="bg-white rounded-lg shadow p-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-4">📋 Console Logs</h2>
+      <div id="console" class="bg-gray-900 text-green-400 p-4 rounded font-mono text-xs h-96 overflow-y-auto"></div>
+    </div>
+  </div>
+  
+  <!-- 🔥 CHARGER LE BOOTSTRAP v4.0.267 -->
+  <script type="module" src="/static/core/bootstrap-v267.js"></script>
+  
+  <!-- Script de test -->
+  <script type="module">
+    // ============================================================
+    // CAPTURE CONSOLE.LOG
+    // ============================================================
+    const consoleDiv = document.getElementById('console');
+    const originalLog = console.log;
+    const originalError = console.error;
+    const originalWarn = console.warn;
+    
+    function addLog(type, args) {
+      const line = document.createElement('div');
+      line.className = `log-line log-${type}`;
+      const timestamp = new Date().toLocaleTimeString();
+      line.textContent = `[${timestamp}] ${args.join(' ')}`;
+      consoleDiv.appendChild(line);
+      consoleDiv.scrollTop = consoleDiv.scrollHeight;
+    }
+    
+    console.log = function(...args) {
+      originalLog.apply(console, args);
+      addLog('info', args);
+    };
+    
+    console.error = function(...args) {
+      originalError.apply(console, args);
+      addLog('error', args);
+    };
+    
+    console.warn = function(...args) {
+      originalWarn.apply(console, args);
+      addLog('warning', args);
+    };
+    
+    console.log('🧪 [TEST] Page de test v4.0.267 chargée');
+    
+    // ============================================================
+    // VÉRIFICATION MODULES CHARGÉS
+    // ============================================================
+    
+    function checkModules() {
+      console.log('🔍 [TEST] Vérification modules...');
+      
+      // Bootstrap
+      if (window.BOOTSTRAP_V267_READY) {
+        document.getElementById('bootstrap-status').textContent = '✅';
+        document.getElementById('bootstrap-details').innerHTML = '<span class="text-green-600">Prêt</span>';
+        console.log('✅ [TEST] Bootstrap v4.0.267 chargé');
+      } else {
+        document.getElementById('bootstrap-status').textContent = '❌';
+        document.getElementById('bootstrap-details').innerHTML = '<span class="text-red-600">Non chargé</span>';
+        console.error('❌ [TEST] Bootstrap v4.0.267 NON chargé');
+      }
+      
+      // ProductionState
+      if (window.ProductionState) {
+        const rows = window.ProductionState.getAllRows();
+        document.getElementById('state-status').textContent = '✅';
+        document.getElementById('state-details').innerHTML = `
+          <span class="text-green-600">Actif</span><br>
+          <span class="text-xs">${rows.length} ligne(s)</span>
+        `;
+        console.log(`✅ [TEST] ProductionState actif (${rows.length} lignes)`);
+      } else {
+        document.getElementById('state-status').textContent = '❌';
+        document.getElementById('state-details').innerHTML = '<span class="text-red-600">Non disponible</span>';
+        console.error('❌ [TEST] ProductionState NON disponible');
+      }
+      
+      // ProductionSync
+      if (window.ProductionSync) {
+        const stats = window.ProductionSync.getStats();
+        document.getElementById('sync-status').textContent = '✅';
+        document.getElementById('sync-details').innerHTML = `
+          <span class="text-green-600">Actif</span><br>
+          <span class="text-xs">Queue: ${stats.queueSize}</span>
+        `;
+        console.log(`✅ [TEST] ProductionSync actif (queue: ${stats.queueSize})`);
+      } else {
+        document.getElementById('sync-status').textContent = '❌';
+        document.getElementById('sync-details').innerHTML = '<span class="text-red-600">Non disponible</span>';
+        console.error('❌ [TEST] ProductionSync NON disponible');
+      }
+    }
+    
+    // Vérifier immédiatement
+    setTimeout(checkModules, 1000);
+    
+    // Écouter événement bootstrap-ready
+    window.addEventListener('bootstrap-v267-ready', (event) => {
+      console.log('🎉 [TEST] Événement bootstrap-v267-ready reçu!', event.detail);
+      checkModules();
+    });
+    
+    // ============================================================
+    // FONCTIONS DE TEST
+    // ============================================================
+    
+    window.testAddRow = function() {
+      console.log('🧪 [TEST] testAddRow()');
+      
+      if (!window.ProductionState) {
+        console.error('❌ ProductionState non disponible');
+        return;
+      }
+      
+      // Créer une ligne de test
+      const testData = {
+        id: `test_${Date.now()}`,
+        hour: '08:00',
+        team: 1,
+        production_date: new Date().toISOString().split('T')[0],
+        quantity_produced: 1000,
+        quantity_compliant: 980,
+        operator_comment: 'Ligne de test v4.0.267'
+      };
+      
+      console.log('📝 Données test:', testData);
+      
+      // Ajouter au state (simulate)
+      window.ProductionState.initializeFromAPI([testData]);
+      
+      console.log('✅ Ligne ajoutée au ProductionState');
+      checkModules();
+    };
+    
+    window.testUpdateQuantities = function() {
+      console.log('🧪 [TEST] testUpdateQuantities()');
+      
+      if (!window.ProductionState) {
+        console.error('❌ ProductionState non disponible');
+        return;
+      }
+      
+      const rows = window.ProductionState.getAllRows();
+      if (rows.length === 0) {
+        console.error('❌ Aucune ligne disponible. Utilisez "Ajouter Ligne" d\'abord.');
+        return;
+      }
+      
+      const firstRow = rows[0];
+      console.log('📝 Modification ligne:', firstRow.id);
+      
+      const success = window.ProductionState.updateQuantities(
+        firstRow.id,
+        1500,  // nouvelle qté produite
+        1450   // nouvelle qté conforme
+      );
+      
+      if (success) {
+        console.log('✅ Quantités mises à jour');
+        const updated = window.ProductionState.getRow(firstRow.id);
+        console.log('📊 Nouvel état:', {
+          produced: updated.quantityProduced,
+          compliant: updated.quantityCompliant,
+          isDirty: updated.ui.isDirty
+        });
+      } else {
+        console.error('❌ Échec mise à jour');
+      }
+      
+      checkModules();
+    };
+    
+    window.testEnqueueSave = function() {
+      console.log('🧪 [TEST] testEnqueueSave()');
+      
+      if (!window.ProductionSync) {
+        console.error('❌ ProductionSync non disponible');
+        return;
+      }
+      
+      const rows = window.ProductionState?.getAllRows() || [];
+      if (rows.length === 0) {
+        console.error('❌ Aucune ligne disponible');
+        return;
+      }
+      
+      const firstRow = rows[0];
+      console.log('💾 Ajout à la queue:', firstRow.id);
+      
+      window.ProductionSync.enqueueRow(firstRow.id);
+      
+      const stats = window.ProductionSync.getStats();
+      console.log('📊 Queue stats:', stats);
+      
+      checkModules();
+    };
+    
+    window.testGetStats = function() {
+      console.log('🧪 [TEST] testGetStats()');
+      
+      if (window.ProductionState) {
+        const stats = window.ProductionState.getStats();
+        console.log('📊 ProductionState Stats:', stats);
+      }
+      
+      if (window.ProductionSync) {
+        const syncStats = window.ProductionSync.getStats();
+        console.log('📊 ProductionSync Stats:', syncStats);
+      }
+      
+      if (!window.ProductionState && !window.ProductionSync) {
+        console.error('❌ Aucun module disponible');
+      }
+    };
+    
+    // Auto-refresh stats toutes les 5 secondes
+    setInterval(checkModules, 5000);
+  </script>
+</body>
+</html>

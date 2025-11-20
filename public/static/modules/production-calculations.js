@@ -15,35 +15,46 @@
  */
 
 /**
- * Calcule le temps d'arrêt (downtime) en minutes
- * @param {number} quantityProduced - Quantité produite pendant l'heure
+ * 🔥 v4.0.267: FONCTION UNIFIÉE calculateDowntime
+ * SEULE ET UNIQUE fonction de calcul downtime (élimine duplication)
+ * 
+ * LOGIQUE UNIFORME:
+ * 1. Ligne vide (null/undefined/"") → 0 min downtime
+ * 2. "00" (convention arrêt total) → 60 min downtime
+ * 3. "0" (zéro saisi) → calcul normal
+ * 4. Nombre > 0 → calcul proportionnel
+ * 
+ * @param {number|string|null} quantityProduced - Quantité produite pendant l'heure
  * @param {string|null} hour - Heure au format "HH:00" ou "HHh-HHh" (optionnel)
  * @param {number} theoreticalHourlyTarget - Objectif horaire théorique (ex: 2400)
  * @param {boolean} isBreakHour - Si true, divise le temps de production par 2 (30 min)
+ * @param {number|string|null} quantityCompliant - Quantité conforme (optionnel)
  * @returns {number} - Temps d'arrêt en minutes
  */
 export function calculateDowntime(quantityProduced, hour = null, theoreticalHourlyTarget = 2400, isBreakHour = false, quantityCompliant = null) {
-  // 🔧 v4.0.68: SYNCHRONISATION AVEC BACKEND
-  // 🔧 v1.0.4: CORRECTIF pour "00" (aucune production)
-  // "00" doit générer un downtime complet (60 min)
+  // 🎯 v4.0.267: LOGIQUE UNIFIÉE - Une seule vérité
   
-  // 🎯 v4.0.265: FIX CHARGEMENT INITIAL - Distinguer ligne vide vs "0" saisi
-  // PROBLÈME: Au chargement, champs vides ("") transformés en Number() → 0 → 60min downtime
-  // SOLUTION: Vérifier null/undefined/vide AVANT conversion Number()
-  
-  // 1️⃣ Détecter ligne VIDE (pas de saisie)
+  // 1️⃣ LIGNE VIDE (pas de saisie utilisateur)
+  // Si null/undefined/empty string → Aucune production saisie → 0 downtime
   if (quantityProduced === null || quantityProduced === undefined || quantityProduced === '') {
-    return 0; // ✅ Pas de downtime pour lignes non saisies
+    return 0;  // ✅ Ligne non saisie, pas de downtime
   }
   
-  // 2️⃣ Détecter "00" (arrêt total explicite)
-  const isDoubleZero = quantityProduced === '00' || quantityProduced === "00";
+  // 2️⃣ CONVENTION "00" (arrêt total explicite)
+  // "00" = Convention pour dire "production arrêtée complètement"
+  const isDoubleZero = String(quantityProduced) === '00';
   
   if (isDoubleZero) {
-    console.log(`✅ [v1.0.4] "00" détecté → Calcul downtime complet pour heure ${hour}`);
+    console.log(`✅ [v4.0.267] "00" détecté → Arrêt total pour ${hour}`);
+    // Retourner 60 min (ou temps ajusté si pause)
   }
   
-  // 3️⃣ Convertir en nombres APRÈS vérifications
+  // 3️⃣ CONVERSION EN NOMBRE (après validation)
+  // À ce stade, quantityProduced peut être:
+  // - "0" (string) → Number("0") = 0
+  // - 0 (number) → reste 0
+  // - "123" (string) → Number("123") = 123
+  // - 123 (number) → reste 123
   const qty = Number(quantityProduced) || 0;
   const compliant = Number(quantityCompliant) || 0;
   

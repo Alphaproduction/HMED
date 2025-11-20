@@ -1004,7 +1004,7 @@ app.get('/', (c) => {
   // Fix définitif race condition loadProductionData vs auto-save
   // Couche 1: Flag isInputActive + Merge intelligent
   // Couche 2: Suppression loadProductionData des saves
-  // Couche 3: atomic-data-manager lit DOM en priorité
+  // 🗑️ v4.0.267: Ancien système remplacé par ProductionState (state immutable)
   // 🔥 v4.0.252: Affichage quantités produites COLORÉES (🟢/🔴) et GRAS dans graphiques
   // 🔥 v4.0.253: Mise à jour AUTOMATIQUE graphique après sauvegarde réussie en base
   // 🔥 v4.0.254: ROBUSTESSE TOTALE commentaires (4 couches protection)
@@ -1018,7 +1018,13 @@ app.get('/', (c) => {
   // 🎯 v4.0.264: REFACTORING ARCHITECTURAL - Flux unidirectionnel AppContext → UI
   // 🎯 v4.0.265: FIX CHARGEMENT INITIAL - Lignes vides ne génèrent pas 60min downtime
   // 🎯 v4.0.266: FIX GRAPHIQUE TRS/TRG - Appliquer impactTRS (arrêts planifiés exclus downtime affiché)
-  const APP_VERSION = '4.0.266-' + Date.now();
+  // 🔥 v4.0.267: REFONTE ARCHITECTURALE COMPLÈTE
+  // - Single Source of Truth (ProductionState)
+  // - Flux unidirectionnel strict
+  // - Élimination 3 gestionnaires queue (QueueManager + patches)
+  // - Calcul downtime unifié
+  // - Justifications intégrées (pas séparées)
+  const APP_VERSION = '4.0.267-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -2683,28 +2689,22 @@ app.get('/', (c) => {
         {/* 🚨 v2.3.13: FIX SyntaxError - Ajout type="module" pour export ES6 */}
         <script type="module" src={`/static/utils/d1-session.js?${cacheBuster}`}></script>
         
-        {/* 🏗️ v4.0.228: ARCHITECTURE ATOMIQUE ANTI-DATA-LOSS */}
-        {/* CRITICAL: Ces 3 fichiers DOIVENT être chargés AVANT queueManager.js */}
-        {/* 1. atomic-data-manager.js - Single Source of Truth avec getSafeProductionData() */}
-        <script src={`/static/utils/atomic-data-manager.js?${cacheBuster}`}></script>
-        {/* 2. queueManager-merge-patch.js - Patch le QueueManager pour merger les payloads */}
-        <script src={`/static/utils/queueManager-merge-patch.js?${cacheBuster}`}></script>
+        {/* 🏗️ v4.0.267: ARCHITECTURE REFACTORISÉE */}
+        {/* SUPPRIMÉ: atomic-data-manager.js - remplacé par production-state.js */}
+        {/* SUPPRIMÉ: queueManager-merge-patch.js - remplacé par production-sync.js */}
         
-        {/* 🔥 v4.0.206: QueueManager avec cacheBuster dynamique */}
-        <script src={`/static/utils/queueManager.js?${cacheBuster}`}></script>
+        {/* 🔥 v4.0.267: QueueManager SUPPRIMÉ - remplacé par production-sync.js */}
         {/* 🛡️ v4.0.71: Wrapper fetch universel avec retry + timeout */}
         <script src={`/static/utils/fetch-with-retry.js?${cacheBuster}`}></script>
         {/* 🗄️ v4.0.0: Gestionnaire de bases de données avec diagnostic et réactivation */}
         <script src={`/static/utils/DatabaseManager.js?${cacheBuster}`}></script>
-        {/* 🚨 v3.3.13: Système de monitoring intelligent des sauvegardes */}
-        <script src={`/static/utils/SaveMonitor.js?${cacheBuster}`}></script>
+        {/* 🚨 v4.0.267: SaveMonitor SUPPRIMÉ - monitoring intégré dans production-sync.js */}
         {/* 🚨 v3.3.13: Composant UI indicateur de sauvegarde */}
         <script src={`/static/components/SaveStatusIndicator.js?${cacheBuster}`}></script>
         {/* 📅 v2.6.38: Gestionnaire de navigation dans l'historique des dates */}
         <script src={`/static/utils/date-navigation.js?${cacheBuster}`}></script>
         {/* 🚀 v4.0.77: Système intelligent de synchronisation temps réel - SUPPRIMÉ v4.0.122 (obsolète) */}
-        {/* 🛡️ v2.6.40: Système ultra-robuste de préservation des données (1 an) */}
-        <script src={`/static/utils/data-preservation.js?${cacheBuster}`}></script>
+        {/* 🛡️ v4.0.267: data-preservation.js SUPPRIMÉ - logique intégrée dans production-state.js */}
         {/* 🌐 v2.9.18: Système de synchronisation cross-device - SUPPRIMÉ v4.0.122 (obsolète) */}
         {/* 🎨 v2.3.0: Système intelligent de performance (remplace H.SUP agressif) */}
         <script type="module" src={`/static/modules/performance-indicator.js?${cacheBuster}`}></script>
