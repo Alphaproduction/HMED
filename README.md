@@ -4,9 +4,69 @@
 
 ---
 
-## 🚀 PRODUCTION DEPLOYMENT v4.0.257 (2025-11-20)
+## 🚀 PRODUCTION DEPLOYMENT v4.0.261 (2025-11-20)
 
-**🔥 v4.0.257 : AFFICHAGE IMMÉDIAT ALERTES + GRAPHIQUES - Fix ROOT CAUSE**
+**🔥 v4.0.261 : FIX CALCUL DOWNTIME - Production "0" → 60 min (ROOT CAUSE)**
+
+### ⚡ v4.0.261 - FIX ROOT CAUSE : calculateDowntime() avec production "0" (2025-11-20)
+
+**PROBLÈME CRITIQUE IDENTIFIÉ** : Après justification d'arrêt, `downtime_minutes` sauvegardé = **0 min** au lieu de **60 min** pour les lignes avec `quantity_produced = 0`.
+
+**ROOT CAUSE** :
+1. **Ligne 7930-7936** : Transformation `"0"` → `null` pour gérer les valeurs vides
+2. **Ligne 7990** : `calculateDowntime(produced=null, hour, compliant)` appelé avec valeur TRANSFORMÉE
+3. **production-calculations.js ligne 44-45** : `if (quantityProduced === null) return 0;`
+4. **RÉSULTAT** : `downtime_minutes = 0 min` (FAUX!) au lieu de `60 min` (1 heure d'arrêt complet)
+
+**ANALYSE DES LOGS UTILISATEUR** :
+```javascript
+🔥🔥🔥 [v4.0.241] VALEURS BRUTES:
+   → rawProduced: "0"           // ← Valeur correcte saisie
+   
+🔥🔥🔥 [v4.0.241] VALEURS TRANSFORMÉES:
+   → produced: null             // ← Transformation casse le calcul
+   
+🔥🔥🔥 [v4.0.259] DOWNTIME CALCULÉ:
+   → downtime_minutes: 0 min    // ← FAUX! Devrait être 60 min
+```
+
+**SOLUTION v4.0.261** :
+```javascript
+// AVANT (v4.0.260) - BROKEN
+const downtime_minutes = this.calculateDowntime(produced, hour, compliant);
+// produced=null → calculateDowntime(null) → return 0
+
+// APRÈS (v4.0.261) - FIXED
+const downtime_minutes = this.calculateDowntime(rawProduced, hour, rawCompliant);
+// rawProduced="0" (STRING) → calculateDowntime("0") → calcul correct → return 60
+```
+
+**IMPACT** :
+- ✅ Production "0" génère maintenant `downtime_minutes: 60 min` (correct)
+- ✅ Après justification + F5, la durée persiste correctement en D1
+- ✅ Alertes prioritaires affichent la bonne durée (60 min)
+- ✅ Graphiques et tableau cohérents après rafraîchissement
+
+---
+
+### ⚡ v4.0.260 - SAUVEGARDE AUTO après justification (2025-11-20)
+
+**PROBLÈME** : Après justification d'arrêt, `downtime_minutes` n'était pas recalculé/sauvegardé automatiquement.
+
+**SOLUTION** : Simuler un clic sur le bouton de sauvegarde automatique (💾) après validation de justification.
+
+**Implémentation** (multi-downtime-justification.js ligne 1472+) :
+```javascript
+// Après justification validée, déclencher autoSaveRow
+if (window.dashboard && typeof window.dashboard.autoSaveRow === 'function') {
+  const row = window.dashboard.findRowByHourTeam(hour, team);
+  if (row) {
+    window.dashboard.autoSaveRow(row, { triggerSource: 'justification' });
+  }
+}
+```
+
+---
 
 ### ⚡ v4.0.257 - FIX ROOT CAUSE : Alertes + Graphiques Mis à Jour IMMÉDIATEMENT (2025-11-20)
 
