@@ -1016,7 +1016,8 @@ app.get('/', (c) => {
   // 🔥 v4.0.262: FIX production-calculations.js - Ne plus ignorer qty=0 && compliant=0 (arrêt volontaire)
   // 🔥 v4.0.263: FIX graphique oscillant - Anti-réentrance loadDataFromTable() (500ms throttle)
   // 🎯 v4.0.264: REFACTORING ARCHITECTURAL - Flux unidirectionnel AppContext → UI
-  const APP_VERSION = '4.0.264-' + Date.now();
+  // 🎯 v4.0.265: FIX CHARGEMENT INITIAL - Lignes vides ne génèrent pas 60min downtime
+  const APP_VERSION = '4.0.265-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

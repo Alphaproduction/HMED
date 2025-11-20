@@ -27,26 +27,25 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
   // 🔧 v1.0.4: CORRECTIF pour "00" (aucune production)
   // "00" doit générer un downtime complet (60 min)
   
-  // Détecter si c'est une saisie "00" (STRING)
+  // 🎯 v4.0.265: FIX CHARGEMENT INITIAL - Distinguer ligne vide vs "0" saisi
+  // PROBLÈME: Au chargement, champs vides ("") transformés en Number() → 0 → 60min downtime
+  // SOLUTION: Vérifier null/undefined/vide AVANT conversion Number()
+  
+  // 1️⃣ Détecter ligne VIDE (pas de saisie)
+  if (quantityProduced === null || quantityProduced === undefined || quantityProduced === '') {
+    return 0; // ✅ Pas de downtime pour lignes non saisies
+  }
+  
+  // 2️⃣ Détecter "00" (arrêt total explicite)
   const isDoubleZero = quantityProduced === '00' || quantityProduced === "00";
   
-  const qty = Number(quantityProduced) || 0;
-  const compliant = Number(quantityCompliant) || 0;
-  
-  // 🔧 v1.0.4: NE PAS ignorer si "00" (saisie volontaire)
-  // 🔥 v4.0.262: FIX - Distinguer ligne vide (null) vs production "0" explicite
-  if (!isDoubleZero) {
-    // 🚫 IGNORER lignes vides (pas de saisie) SAUF si "00"
-    if (quantityProduced === null || quantityProduced === undefined) {
-      return 0; // Ligne non saisie
-    }
-    
-    // ✅ v4.0.262: Si "0" explicite (string), c'est un arrêt total → continuer le calcul
-    // Ne plus ignorer qty=0 && compliant=0 car c'est une saisie volontaire
-  } else {
-    // ✅ "00" détecté : forcer qty=0 pour calculer downtime complet
+  if (isDoubleZero) {
     console.log(`✅ [v1.0.4] "00" détecté → Calcul downtime complet pour heure ${hour}`);
   }
+  
+  // 3️⃣ Convertir en nombres APRÈS vérifications
+  const qty = Number(quantityProduced) || 0;
+  const compliant = Number(quantityCompliant) || 0;
   
   // Si qty > 0 ou qty=0 avec compliant > 0, continuer vers calcul normal
   
