@@ -2739,9 +2739,6 @@ app.get('/', (c) => {
         {/* 💡 v1.0.0: AMÉLIORATION CONTINUE (AIC) - Système de suivi des améliorations */}
         <script src={`/static/amelioration-continue.js?${cacheBuster}`}></script>
         
-        {/* 🔥 v4.0.273: JUSTIFICATION MULTI-ARRÊTS - NOUVEAU NOM DE FICHIER pour forcer rechargement */}
-        <script src={`/static/multi-downtime-justification-v273.js?${cacheBuster}`}></script>
-        
         {/* 🔥 v4.0.273: DIAGNOSTIC BOUTON VALIDER - Tester si le bouton est accessible */}
         <script>{`
           window.addEventListener('load', () => {
@@ -2778,6 +2775,9 @@ app.get('/', (c) => {
         
         {/* 🔥 v4.0.208: Script inline v4.0.206 SUPPRIMÉ - app.js fait déjà le bon merge */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
+        
+        {/* 🔥 v4.0.276 ROOT CAUSE: CHARGÉ APRÈS app.js pour avoir accès à window.logger et window.dashboard */}
+        <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
       </body>
     </html>
   )
