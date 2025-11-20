@@ -2698,9 +2698,10 @@ app.get('/', (c) => {
         <script src={`/static/utils/fetch-with-retry.js?${cacheBuster}`}></script>
         {/* 🗄️ v4.0.0: Gestionnaire de bases de données avec diagnostic et réactivation */}
         <script src={`/static/utils/DatabaseManager.js?${cacheBuster}`}></script>
-        {/* 🚨 v4.0.267: SaveMonitor SUPPRIMÉ - monitoring intégré dans production-sync.js */}
-        {/* 🚨 v4.0.267: SaveStatusIndicator DÉSACTIVÉ - dépend de SaveMonitor supprimé */}
-        {/* <script src={`/static/components/SaveStatusIndicator.js?${cacheBuster}`}></script> */}
+        {/* ✅ v4.0.267: SaveMonitor RESTAURÉ - fonctionnalité utilisateur importante */}
+        <script src={`/static/utils/SaveMonitor.js?${cacheBuster}`}></script>
+        {/* ✅ v4.0.267: SaveStatusIndicator RESTAURÉ - indicateur sauvegarde en temps réel */}
+        <script src={`/static/components/SaveStatusIndicator.js?${cacheBuster}`}></script>
         {/* 📅 v2.6.38: Gestionnaire de navigation dans l'historique des dates */}
         <script src={`/static/utils/date-navigation.js?${cacheBuster}`}></script>
         {/* 🚀 v4.0.77: Système intelligent de synchronisation temps réel - SUPPRIMÉ v4.0.122 (obsolète) */}
