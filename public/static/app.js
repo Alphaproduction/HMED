@@ -3747,15 +3747,20 @@ class ProductionDashboard {
         const quantityProduced = row.quantity_produced;
         const quantityCompliant = row.quantity_compliant;
         
-        // 🚨 FIX MAJEUR v4.0.229: CODEC DÉCOUPLEUR-VALVE
-        // Si la valeur est null/undefined/"null", forcer à 0 (pas null!)
-        // Sinon parser en nombre, avec fallback 0 (jamais null)
-        const safeQuantityProduced = (quantityProduced === "null" || quantityProduced === null || quantityProduced === undefined) 
-                                     ? 0 
-                                     : parseInt(quantityProduced, 10) || 0;
-        const safeQuantityCompliant = (quantityCompliant === "null" || quantityCompliant === null || quantityCompliant === undefined) 
-                                      ? 0 
-                                      : parseInt(quantityCompliant, 10) || 0;
+        // 🔧 FIX ROOT CAUSE: NE PAS convertir null → 0 pour l'affichage
+        // null = case vide (non saisie) - doit rester null
+        // 0 = zéro saisi par l'opérateur - doit rester 0
+        // "null" (string) = valeur corrompue - convertir en null
+        const safeQuantityProduced = (quantityProduced === "null") 
+                                     ? null 
+                                     : (quantityProduced === null || quantityProduced === undefined) 
+                                       ? null 
+                                       : parseInt(quantityProduced, 10);
+        const safeQuantityCompliant = (quantityCompliant === "null") 
+                                      ? null 
+                                      : (quantityCompliant === null || quantityCompliant === undefined) 
+                                        ? null 
+                                        : parseInt(quantityCompliant, 10);
         
         return {
           ...row,
