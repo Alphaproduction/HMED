@@ -7986,13 +7986,15 @@ class ProductionDashboard {
       }
       
       // 🔧 v1.0.5: CALCULER le downtime côté frontend (gère pauses déclarées + "00")
-      // ✅ produced est préservé comme STRING ("00" reste "00")
-      const downtime_minutes = this.calculateDowntime(produced, hour, compliant);
-      logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (produced="${produced}")`);
+      // 🔥 v4.0.261: UTILISER rawProduced au lieu de produced (éviter transformation "0"→null)
+      // ✅ rawProduced préserve "0" comme STRING, calculateDowntime() le gère correctement
+      const downtime_minutes = this.calculateDowntime(rawProduced, hour, rawCompliant);
+      logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (rawProduced="${rawProduced}")`);
       
-      // 🔥 v4.0.259: LOG CRITIQUE - Tracer downtime calculé pour diagnostiquer perte F5
-      console.log(`🔥🔥🔥 [v4.0.259] DOWNTIME CALCULÉ POUR PERSISTENCE:`);
+      // 🔥 v4.0.261: LOG CRITIQUE - Tracer downtime calculé avec rawProduced (FIX "0"→null)
+      console.log(`🔥🔥🔥 [v4.0.261] DOWNTIME CALCULÉ POUR PERSISTENCE:`);
       console.log(`   → hour: ${hour}, team: ${team}`);
+      console.log(`   → rawProduced: "${rawProduced}" (avant transformation)`);
       console.log(`   → downtime_minutes: ${downtime_minutes} min`);
       console.log(`   → Ce sera envoyé au backend et sauvegardé en D1`);
       
