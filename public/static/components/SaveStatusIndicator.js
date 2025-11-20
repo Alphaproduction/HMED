@@ -640,7 +640,12 @@ class SaveStatusIndicator {
     const container = document.getElementById('global-health-status');
     if (!container) return;
     
-    const { status, score, successRate } = health;
+    // v4.0.267: Protection contre undefined (SaveMonitor supprimé)
+    if (!health) {
+      health = { status: 'healthy', score: 100, successRate: 100 };
+    }
+    
+    const { status = 'healthy', score = 100, successRate = 100 } = health;
     
     let statusColor, statusIcon, statusText;
     if (status === 'healthy') {
