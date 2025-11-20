@@ -2742,6 +2742,40 @@ app.get('/', (c) => {
         {/* 🔥 v4.0.232: JUSTIFICATION MULTI-ARRÊTS - Système de justification avec logs diagnostic */}
         <script src={`/static/multi-downtime-justification.js?${cacheBuster}`}></script>
         
+        {/* 🔥 v4.0.273: DIAGNOSTIC BOUTON VALIDER - Tester si le bouton est accessible */}
+        <script>{`
+          window.addEventListener('load', () => {
+            setTimeout(() => {
+              const btn = document.getElementById('validateMultiDowntimeBtn');
+              if (btn) {
+                console.error('🔍 [v4.0.273 DIAGNOSTIC] Bouton Valider trouvé:', {
+                  id: btn.id,
+                  disabled: btn.disabled,
+                  pointerEvents: getComputedStyle(btn).pointerEvents,
+                  visibility: getComputedStyle(btn).visibility,
+                  display: getComputedStyle(btn).display,
+                  zIndex: getComputedStyle(btn).zIndex,
+                  hasEventListener: !!btn.onclick,
+                  parentPointerEvents: getComputedStyle(btn.parentElement).pointerEvents
+                });
+                
+                // Tester si l'event listener est attaché
+                const listeners = getEventListeners ? getEventListeners(btn) : null;
+                if (listeners) {
+                  console.error('🔍 [v4.0.273] Event listeners attachés:', listeners);
+                }
+                
+                // Tester manuellement le clic
+                btn.addEventListener('click', () => {
+                  console.error('🔥 [v4.0.273] TEST MANUEL - CLIC CAPTURÉ!');
+                }, true); // Capture phase
+              } else {
+                console.error('❌ [v4.0.273] Bouton validateMultiDowntimeBtn NON TROUVÉ');
+              }
+            }, 2000);
+          });
+        `}</script>
+        
         {/* 🔥 v4.0.208: Script inline v4.0.206 SUPPRIMÉ - app.js fait déjà le bon merge */}
         <script type="module" src={`/static/app.js?${cacheBuster}`}></script>
       </body>
