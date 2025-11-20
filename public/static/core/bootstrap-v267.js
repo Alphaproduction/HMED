@@ -137,11 +137,17 @@ function setupRedirections() {
   // REDIRECTION 1: AppContext.freshData
   // ========================================
   
+  // 🔧 FIX v4.0.267: NE PAS créer de redirection read-only
+  // Problème: loadProductionData() a besoin d'écrire dans AppContext.freshData
+  // Solution: Laisser AppContext.freshData writable, ProductionState est maintenant la source
+  
   // Intercepter les lectures de AppContext.freshData
   if (!window.AppContext) {
     window.AppContext = {};
   }
   
+  // ⚠️ DÉSACTIVÉ: Cette redirection empêche loadProductionData() d'écrire
+  /*
   Object.defineProperty(window.AppContext, 'freshData', {
     get: function() {
       // Retourner données depuis ProductionState
@@ -161,8 +167,9 @@ function setupRedirections() {
     },
     configurable: true
   });
+  */
   
-  console.log('✅ [Bootstrap] AppContext.freshData → ProductionState.getAllRows()');
+  console.log('✅ [Bootstrap] AppContext.freshData reste writable (ProductionState est la source)');
   
   // ========================================
   // REDIRECTION 2: QueueManager.enqueue()

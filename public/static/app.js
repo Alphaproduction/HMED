@@ -3824,15 +3824,29 @@ class ProductionDashboard {
       const { global, hourly } = this.calculateAllMetrics(freshData, currentFilters);
       
       // ═══════════════════════════════════════════════════════════════
-      // STOCKER dans AppContext (SOURCE DE VÉRITÉ UNIQUE v4.0.159)
+      // STOCKER dans ProductionState (SOURCE DE VÉRITÉ UNIQUE v4.0.267)
       // ═══════════════════════════════════════════════════════════════
+      // 🔧 FIX v4.0.267: Écrire directement dans ProductionState au lieu de AppContext
+      // Le bootstrap a redéfini AppContext.freshData comme getter read-only
+      if (window.ProductionState) {
+        window.ProductionState.initializeFromAPI(productionData, {
+          date: this.currentDate,
+          team: this.currentTeam
+        });
+        console.log(`✅ [v4.0.267 FIX] ProductionState initialisé avec ${productionData.length} lignes`);
+      } else {
+        console.error('❌ [v4.0.267] ProductionState non disponible!');
+      }
+      
+      // 🔄 BACKWARD COMPATIBILITY: Maintenir aussi AppContext pour ancien code
       window.AppContext.productionData = productionData;
       window.AppContext.justificationsMap = justificationsMap;
       
       // 🔥 v4.0.242: PAC COUCHE 1 - MERGE intelligent au lieu d'écraser
       // Préserver les quantités actuellement en cours de saisie dans le DOM
-      const mergedFreshData = this.mergeDataFromD1(freshData, window.AppContext.freshData);
-      window.AppContext.freshData = mergedFreshData;
+      const mergedFreshData = this.mergeDataFromD1(freshData, window.AppContext.freshData || []);
+      // ⚠️ Ne pas écrire dans AppContext.freshData (read-only depuis bootstrap)
+      // Les données sont maintenant dans ProductionState
       
       window.AppContext.globalMetrics = global;
       window.AppContext.hourlyMetrics = hourly;
