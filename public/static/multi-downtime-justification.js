@@ -1363,50 +1363,61 @@
         logger.debug('  - Map.size:', window.dashboard.justifiedDowntimes.size);
         logger.debug('  - Toutes les clés:', Array.from(window.dashboard.justifiedDowntimes.keys()));
         
-        // 🎯 MISE À JOUR VISUELLE IMMÉDIATE DE LA CELLULE D'ARRÊT
-        logger.debug('🔧 Mise à jour visuelle de la cellule d\'arrêt...');
+        // 🎯 v4.1.9: MISE À JOUR VISUELLE - Utiliser setTimeout pour garantir que la Map est visible
+        // CAUSE RACINE: updateDowntimeCell() doit lire justifiedDowntimes APRÈS le .set()
+        // setTimeout(..., 0) force l'exécution dans la prochaine boucle d'événements
+        logger.debug('🔧 [v4.1.9] Planification mise à jour visuelle de la cellule d\'arrêt...');
         logger.debug('   - updateDowntimeCell existe?', typeof window.dashboard.updateDowntimeCell);
         
         if (typeof window.dashboard.updateDowntimeCell === 'function') {
-          try {
-            window.dashboard.updateDowntimeCell(
-              hour,  // Utiliser variable validée
-              team   // Utiliser variable validée
-            );
-            logger.info('✅ [v4.0.89] Cellule d\'arrêt mise à jour visuellement');
-          } catch (err) {
-            logger.error('❌ [v4.0.89] Erreur updateDowntimeCell:', err);
-          }
-        } else {
-          logger.warn('⚠️ [v4.0.89] updateDowntimeCell n\'existe pas');
-        }
-        
-        // 🔧 v4.0.89: Arrêter le clignotement avec valeurs validées
-        const elementId = `downtime_${hour}_${teamNumber}`;
-        logger.debug('🔧 [v4.0.89] Tentative stopBlinking pour:', elementId);
-        logger.debug('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
-        logger.debug('   - Element existe?', !!document.getElementById(elementId));
-        
-        if (typeof window.dashboard.stopBlinking === 'function') {
-          try {
-            window.dashboard.stopBlinking(elementId);
-            logger.info('✅ [v2.8.8] Clignotement arrêté pour:', elementId);
-          } catch (err) {
-            logger.error('❌ Erreur stopBlinking:', err);
-          }
-        } else {
-          logger.warn('⚠️ [v2.8.8] stopBlinking n\'existe pas - essai de forcer l\'arrêt manuellement');
-          const element = document.getElementById(elementId);
-          if (element) {
-            element.style.opacity = '1';
-            element.style.animation = 'none';
-            const row = element.closest('tr');
-            if (row) {
-              row.classList.remove('row-blinking-unjustified');
+          setTimeout(() => {
+            try {
+              logger.debug('🔥 [v4.1.9] Exécution updateDowntimeCell dans setTimeout...');
+              window.dashboard.updateDowntimeCell(
+                hour,  // Utiliser variable validée
+                team   // Utiliser variable validée
+              );
+              logger.info('✅ [v4.1.9] Cellule d\'arrêt mise à jour visuellement');
+            } catch (err) {
+              logger.error('❌ [v4.1.9] Erreur updateDowntimeCell:', err);
             }
-            logger.info('✅ [v2.8.8] Clignotement arrêté manuellement');
-          }
+          }, 0); // Prochaine boucle d'événements
+        } else {
+          logger.warn('⚠️ [v4.1.9] updateDowntimeCell n\'existe pas');
         }
+        
+        // 🔧 v4.1.9: Arrêter le clignotement APRÈS updateDowntimeCell
+        // IMPORTANT: updateDowntimeCell re-génère le HTML, donc stopBlinking APRÈS
+        const elementId = `downtime_${hour}_${teamNumber}`;
+        logger.debug('🔧 [v4.1.9] Planification stopBlinking pour:', elementId);
+        logger.debug('   - stopBlinking existe?', typeof window.dashboard.stopBlinking);
+        
+        setTimeout(() => {
+          logger.debug('🔥 [v4.1.9] Exécution stopBlinking dans setTimeout...');
+          logger.debug('   - Element existe?', !!document.getElementById(elementId));
+          
+          if (typeof window.dashboard.stopBlinking === 'function') {
+            try {
+              window.dashboard.stopBlinking(elementId);
+              logger.info('✅ [v4.1.9] Clignotement arrêté pour:', elementId);
+            } catch (err) {
+              logger.error('❌ Erreur stopBlinking:', err);
+            }
+          } else {
+            logger.warn('⚠️ [v4.1.9] stopBlinking n\'existe pas - essai de forcer l\'arrêt manuellement');
+            const element = document.getElementById(elementId);
+            if (element) {
+              element.style.opacity = '1';
+              element.style.animation = 'none';
+              const row = element.closest('tr');
+              if (row) {
+                row.classList.remove('row-blinking-unjustified');
+              }
+              logger.info('✅ [v4.1.9] Clignotement arrêté manuellement');
+            }
+          }
+        }, 100); // Délai 100ms pour laisser updateDowntimeCell se terminer
+      }
         
         // 🗑️ v4.0.271: SUPPRIMÉ - updateRowCalculations() appelé UNE SEULE FOIS dans autoSaveRow()
         // Ces appels créaient des auto-saves parasites pour TOUTES les lignes
