@@ -1212,6 +1212,11 @@
       
       logger.info('💾 Données prêtes pour sauvegarde:', downtimeData);
       
+      // 🔥 v9.2.10: LOG ENTRY POINT
+      logger.info('🔥🔥🔥 [v9.2.10] POINT D\'ENTRÉE SAUVEGARDE JUSTIFICATIONS');
+      logger.info(`   → this.justifications:`, this.justifications);
+      logger.info(`   → hour: ${hour}, team: ${team}`);
+      
       // 🛡️ v4.0.89: Sauvegarde détails avec valeurs VALIDÉES
       // 🔥 v9.2.9: LOGS DÉTAILLÉS pour diagnostic sauvegarde justifications
       logger.info('💾 [v9.2.9] Sauvegarde INCONDITIONNELLE des détails justification...');
