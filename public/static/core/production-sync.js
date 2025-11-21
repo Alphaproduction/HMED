@@ -120,8 +120,15 @@ class ProductionSync {
   /**
    * 🔥 v9.0.0: Ajoute une ligne avec DEBOUNCE 5 secondes
    * Le timer est RESET à chaque saisie
+   * 🔒 v9.2.8: Bloqué pendant reset (window.IS_RESETTING)
    */
   enqueueRow(rowId) {
+    // 🔒 v9.2.8: BLOQUER si reset en cours
+    if (window.IS_RESETTING) {
+      console.log(`🔒 [v9.2.8] enqueueRow(${rowId}) BLOQUÉ - Reset en cours`);
+      return;
+    }
+    
     // Annuler le timer précédent (reset)
     if (this.debounceTimers.has(rowId)) {
       clearTimeout(this.debounceTimers.get(rowId));
@@ -130,6 +137,12 @@ class ProductionSync {
     
     // Créer nouveau timer 5 secondes
     const timerId = setTimeout(() => {
+      // 🔒 v9.2.8: DOUBLE CHECK avant sauvegarde
+      if (window.IS_RESETTING) {
+        console.log(`🔒 [v9.2.8] saveRow(${rowId}) BLOQUÉ - Reset en cours`);
+        return;
+      }
+      
       console.log(`⏰ [v9.0.0] ✅ 5 SECONDES ÉCOULÉES pour ${rowId} - DÉCLENCHEMENT SAUVEGARDE MULTICOUCHES`);
       
       // Ajouter à la queue pour sauvegarde

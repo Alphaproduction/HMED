@@ -8457,7 +8457,7 @@ export class ProductionDashboard {
   
   // 🔄 NOUVELLE FONCTION: Réinitialisation complète des saisies
   async resetAllData() {
-    // 🛡️ v9.2.7: Confirmation renforcée incluant 4 couches de stockage
+    // 🛡️ v9.2.8: Confirmation renforcée incluant 4 couches de stockage
     const confirmed = confirm(
       '⚠️ ATTENTION - RÉINITIALISATION COMPLÈTE MULTICOUCHES ⚠️\n\n' +
       'Cette action va effacer TOUTES les données du tableau actuel:\n' +
@@ -8479,36 +8479,44 @@ export class ProductionDashboard {
     if (!confirmed) return;
     
     try {
-      logger.info('🔄 [v9.2.7] Début de la réinitialisation MULTICOUCHES...');
+      // 🔒 v9.2.8: BLOQUER TOUTES LES SAUVEGARDES pendant le reset
+      window.IS_RESETTING = true;
+      logger.info('🔒 [v9.2.8] IS_RESETTING = true → Sauvegardes bloquées');
+      
+      logger.info('🔄 [v9.2.8] Début de la réinitialisation MULTICOUCHES...');
       
       // 1️⃣ Réinitialiser visuellement le tableau
-      logger.info('🧹 [v9.2.7] Nettoyage visuel du tableau...');
+      logger.info('🧹 [v9.2.8] Nettoyage visuel du tableau...');
       this.clearTableVisually();
       
       // 2️⃣ Réinitialiser en base de données D1 + justifications
-      logger.info('💾 [v9.2.7] Reset D1 Database (production + justifications)...');
+      logger.info('💾 [v9.2.8] Reset D1 Database (production + justifications)...');
       await this.clearDatabaseData();
       
       // 3️⃣ 🔥 v9.2.7: NOUVEAU - Nettoyer les 4 couches locales
-      logger.info('🗄️ [v9.2.7] Nettoyage des 4 couches de stockage...');
+      logger.info('🗄️ [v9.2.8] Nettoyage des 4 couches de stockage...');
       await this.clearLocalStorageLayers();
       
       // 4️⃣ Recharger les données
-      logger.info('🔄 [v9.2.7] Rechargement des données depuis D1...');
+      logger.info('🔄 [v9.2.8] Rechargement des données depuis D1...');
       await this.loadProductionData();
       
       // 5️⃣ Mettre à jour tous les outils
-      logger.info('📊 [v9.2.7] Mise à jour dashboard...');
+      logger.info('📊 [v9.2.8] Mise à jour dashboard...');
       this.updateAllDashboardTools();
       
       // 6️⃣ Notification de succès
       this.showSuccessMessage('✅ Réinitialisation multicouches réussie (D1 + LocalStorage + SessionStorage + IndexedDB)');
       
-      logger.info('✅ [v9.2.7] Réinitialisation multicouches terminée avec succès');
+      logger.info('✅ [v9.2.8] Réinitialisation multicouches terminée avec succès');
       
     } catch (error) {
-      logger.error('❌ [v9.2.7] Erreur lors de la réinitialisation:', error);
+      logger.error('❌ [v9.2.8] Erreur lors de la réinitialisation:', error);
       this.showError('❌ Erreur lors de la réinitialisation des données');
+    } finally {
+      // 🔓 v9.2.8: DÉBLOQUER les sauvegardes après reset (succès ou erreur)
+      window.IS_RESETTING = false;
+      logger.info('🔓 [v9.2.8] IS_RESETTING = false → Sauvegardes réactivées');
     }
   }
   
