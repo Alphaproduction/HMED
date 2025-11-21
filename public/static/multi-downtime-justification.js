@@ -1213,7 +1213,11 @@
       logger.info('💾 Données prêtes pour sauvegarde:', downtimeData);
       
       // 🛡️ v4.0.89: Sauvegarde détails avec valeurs VALIDÉES
-      logger.info('💾 [v4.0.89] Sauvegarde INCONDITIONNELLE des détails justification...');
+      // 🔥 v9.2.9: LOGS DÉTAILLÉS pour diagnostic sauvegarde justifications
+      logger.info('💾 [v9.2.9] Sauvegarde INCONDITIONNELLE des détails justification...');
+      logger.info(`   → ${this.justifications.length} justification(s) à sauvegarder`);
+      logger.info(`   → hour: ${hour}, team: ${team}, type: ${categoryType}`);
+      
       if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
         try {
           // 🔧 v4.0.89: Pour chaque justification, utiliser valeurs validées
@@ -1236,14 +1240,16 @@
               priority: severity || 'medium'
             };
             
+            logger.info(`🔥 [v9.2.9] Appel saveJustificationToDatabase pour: ${justif.equipment} - ${justif.cause}`);
             await window.dashboard.saveJustificationToDatabase(justificationData);
-            logger.info(`✅ [v4.0.117] Détails justification sauvegardés: ${justif.equipment} - ${justif.cause} (type=${categoryType})`);
+            logger.info(`✅ [v9.2.9] Justification sauvegardée en D1: ${justif.equipment} - ${justif.cause} (type=${categoryType})`);
           }
         } catch (err) {
-          logger.error('❌ [v4.0.89] Erreur saveJustificationToDatabase:', err);
+          logger.error('❌ [v9.2.9] Erreur saveJustificationToDatabase:', err);
+          logger.error('   → Stack:', err.stack);
         }
       } else {
-        logger.error('❌ [v4.0.89] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
+        logger.error('❌ [v9.2.9] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
         logger.debug('   - window.dashboard existe?', !!window.dashboard);
         logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
       }
