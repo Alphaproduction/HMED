@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.1.0 - FIX DATE + ROUTE D1
-// MISE À JOUR: 2025-11-21 (Date depuis dateSelector + POST /api/production)
+// VERSION: v9.1.1 - FIX FILTRAGE ZÉROS
+// MISE À JOUR: 2025-11-21 (Exclusion lignes avec quantité=0)
 //
-// 🔥 v9.1.0: Date récupérée correctement + Route D1 créée
-console.log('%c🔥🔥🔥 APP.JS v9.1.0 CHARGÉ - SAUVEGARDE 5s MULTICOUCHES + FIX DATE!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🔥 v9.1.1: Filtrage lignes vides ET zéros (sauf "00" arrêt explicite)
+console.log('%c🔥🔥🔥 APP.JS v9.1.1 CHARGÉ - FIX GRAPHIQUE 60MIN!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -3529,13 +3529,18 @@ class ProductionDashboard {
   calculateAllMetrics(freshData, currentFilters) {
     console.log('🧮 [v9.0.2] Calcul métriques GLOBALES + HORAIRES...');
     
-    // 🔥 v9.0.2: FILTRER LES LIGNES VIDES (quantity_produced null/undefined/'')
+    // 🔥 v9.1.1: FILTRER LES LIGNES VIDES **ET LES ZÉROS** (sauf "00" qui est arrêt total explicite)
     // AVANT de calculer les métriques horaires pour le graphique
     const dataWithProduction = freshData.filter(row => {
       const qty = row.quantityProduced;
-      const isValid = qty !== null && qty !== undefined && qty !== '';
+      const qtyStr = String(qty);
+      
+      // ❌ EXCLURE: null, undefined, '', 0, '0'
+      // ✅ INCLURE: Tout nombre > 0, "00" (arrêt explicite)
+      const isValid = qty !== null && qty !== undefined && qty !== '' && !(qty === 0 || qtyStr === '0');
+      
       if (!isValid) {
-        console.log(`⏭️ [v9.0.2] ${row.hour} T${row.team}: EXCLU du graphique (production vide: ${JSON.stringify(qty)})`);
+        console.log(`⏭️ [v9.1.1] ${row.hour} T${row.team}: EXCLU du graphique (production=${JSON.stringify(qty)})`);
       }
       return isValid;
     });
