@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.0.8 - CONNEXION production-sync.js
-// MISE À JOUR: 2025-11-21 (Désactivation scheduleRowSave)
+// VERSION: v9.0.9 - LECTURE DOM DIRECTE
+// MISE À JOUR: 2025-11-21 (Production-sync lit DOM)
 //
-// 🔥 v9.0.8: scheduleRowSave() DÉSACTIVÉ → production-sync.js actif
-console.log('%c🔥🔥🔥 APP.JS v9.0.8 CHARGÉ - SAUVEGARDE 5s MULTICOUCHES!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🔥 v9.0.9: production-sync.js lit DIRECTEMENT depuis DOM
+console.log('%c🔥🔥🔥 APP.JS v9.0.9 CHARGÉ - SAUVEGARDE 5s MULTICOUCHES + DOM!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');

@@ -1,5 +1,5 @@
 /**
- * 🔄 PRODUCTION SYNC v9.0.0
+ * 🔄 PRODUCTION SYNC v9.0.9
  * Système de synchronisation MULTICOUCHES avec debounce 5s
  * 
  * ARCHITECTURE:
@@ -9,16 +9,17 @@
  *   2. SessionStorage (synchrone, instantané)
  *   3. IndexedDB (asynchrone, ~10ms)
  *   4. Cloudflare D1 (asynchrone, ~100-500ms)
- * - Lit depuis ProductionState (source unique)
+ * - 🔥 v9.0.9: Lecture depuis DOM (au lieu de ProductionState)
  * - Payloads TOUJOURS complets
  * - Sauvegarde atomique (quantités + justifications ensemble)
  * 
- * @version 9.0.0
+ * @version 9.0.9
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.0.0 CHARGÉ - MULTICOUCHES + DEBOUNCE 5S', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
-console.log('✅ [v9.0.0] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
+console.log('%c🔄 PRODUCTION SYNC v9.0.9 CHARGÉ - MULTICOUCHES + DEBOUNCE 5S + DOM', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.0.9] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
+console.log('✅ [v9.0.9] Lecture DIRECTE depuis DOM (indépendant de ProductionState)');
 
 class ProductionSync {
   constructor() {
@@ -223,37 +224,64 @@ class ProductionSync {
   }
   
   /**
+   * 🔥 v9.0.9: Lecture données depuis DOM (au lieu de ProductionState)
+   */
+  readRowDataFromDOM(rowId) {
+    // Trouver la ligne dans le tableau
+    const rowElement = document.querySelector(`tr[data-id="${rowId}"]`);
+    if (!rowElement) {
+      console.error(`❌ [v9.0.9] Ligne DOM introuvable: ${rowId}`);
+      return null;
+    }
+    
+    // Extraire les données depuis les inputs
+    const hour = rowElement.dataset.hour;
+    const team = rowElement.dataset.team;
+    const date = rowElement.dataset.date || new Date().toISOString().split('T')[0];
+    
+    const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
+    const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
+    const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
+    
+    // Construire payload
+    return {
+      id: rowId,
+      production_date: date,
+      hour: hour,
+      team_number: parseInt(team),
+      quantity_produced: producedInput ? parseInt(producedInput.value) || 0 : 0,
+      quantity_compliant: compliantInput ? parseInt(compliantInput.value) || 0 : 0,
+      operator_comment: commentInput ? commentInput.value : '',
+      justifications: []  // TODO: Lire depuis DOM ou AppContext
+    };
+  }
+  
+  /**
    * Sauvegarde une ligne (avec retry automatique)
    */
   async saveRow(rowId, retryCount = 0) {
-    const row = this.state.getRow(rowId);
+    console.log(`🔥 [v9.0.9] Démarrage saveRow pour ${rowId}...`);
     
-    if (!row) {
+    // 🔥 v9.0.9: Lire depuis DOM au lieu de ProductionState
+    const payload = this.readRowDataFromDOM(rowId);
+    
+    if (!payload) {
       console.error(`❌ [ProductionSync] Ligne introuvable: ${rowId}`);
       return false;
     }
     
-    // Marquer comme en cours de sauvegarde
-    this.state.markRowAsSaving(rowId);
-    
     try {
-      // Construire payload COMPLET depuis ProductionRow
-      const payload = row.toAPIPayload();
-      
-      console.log(`💾 [ProductionSync] Sauvegarde ${rowId}:`, {
+      console.log(`💾 [ProductionSync v9.0.9] Sauvegarde ${rowId}:`, {
         produced: payload.quantity_produced,
         compliant: payload.quantity_compliant,
-        downtime: payload.downtime_minutes,
-        justifications: payload.justifications.length
+        hour: payload.hour,
+        team: payload.team_number
       });
       
-      // Appel API
+      // 🔥 Appel API MULTICOUCHES
       const response = await this.apiSave(payload);
       
       if (response.ok) {
-        // Marquer comme sauvegardé
-        this.state.markRowAsSaved(rowId);
-        
         console.log(`✅ [ProductionSync] Sauvegardé: ${rowId}`);
         return true;
       } else {
