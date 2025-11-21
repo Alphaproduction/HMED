@@ -1272,32 +1272,29 @@
         window.dashboard.justifiedDowntimes.set(normalizedKey, downtimeData);
         logger.info('✅ [v2.8.8] Arrêt marqué comme justifié:', normalizedKey, downtimeData);
         
-        // 🔥 v9.2.5: DÉCLENCHER PRODUCTION-SYNC via ProductionState
-        // CAUSE RACINE: Justifications sauvegardées dans Map locale mais ProductionSync jamais notifié
-        // SOLUTION: Appeler ProductionState.updateJustifications() qui émettra UPDATE_JUSTIFICATIONS
-        // → ProductionSync écoutera l'événement et déclenchera enqueueRow() → saveRow() → apiSave() → 4 couches
-        if (window.ProductionState && typeof window.ProductionState.updateJustifications === 'function') {
+        // 🔥 v9.2.6: DÉCLENCHER PRODUCTION-SYNC directement
+        // CAUSE RACINE v9.2.5: ProductionState pas initialisé, donc updateJustifications() échoue
+        // SOLUTION v9.2.6: Appeler directement ProductionSync.enqueueRow() pour déclencher sauvegarde multicouches
+        // → enqueueRow() → debounce 5s → saveRow() → apiSave() → 4 couches (LocalStorage + SessionStorage + IndexedDB + D1)
+        if (window.ProductionSync && typeof window.ProductionSync.enqueueRow === 'function') {
           // Récupérer rowId depuis le DOM
           const row = window.dashboard.findRowByHourTeam(hour, teamNumber);
           if (row) {
             const rowId = row.dataset.id;
             if (rowId && rowId !== 'null' && rowId !== 'undefined') {
-              // Appeler ProductionState avec array de justifications
-              const success = window.ProductionState.updateJustifications(rowId, this.justifications);
-              if (success) {
-                logger.info(`🔥 [v9.2.5] ProductionState.updateJustifications() appelé → ProductionSync va se déclencher!`);
-                logger.info(`   → rowId: ${rowId}, ${this.justifications.length} justification(s)`);
-              } else {
-                logger.error(`❌ [v9.2.5] ProductionState.updateJustifications() ÉCHEC - rowId introuvable: ${rowId}`);
-              }
+              // Appeler directement ProductionSync.enqueueRow()
+              window.ProductionSync.enqueueRow(rowId);
+              logger.info(`🔥 [v9.2.6] ProductionSync.enqueueRow() appelé directement!`);
+              logger.info(`   → rowId: ${rowId}, ${this.justifications.length} justification(s)`);
+              logger.info(`   → Debounce 5s → saveRow() → apiSave() → 4 couches`);
             } else {
-              logger.warn(`⚠️ [v9.2.5] rowId manquant pour ${hour}_${teamNumber}, ProductionState non mis à jour`);
+              logger.warn(`⚠️ [v9.2.6] rowId manquant pour ${hour}_${teamNumber}, ProductionSync non déclenché`);
             }
           } else {
-            logger.error(`❌ [v9.2.5] Ligne introuvable pour ${hour}_${teamNumber}, ProductionState non mis à jour`);
+            logger.error(`❌ [v9.2.6] Ligne introuvable pour ${hour}_${teamNumber}, ProductionSync non déclenché`);
           }
         } else {
-          logger.error('❌ [v9.2.5] ProductionState.updateJustifications() INDISPONIBLE!');
+          logger.error('❌ [v9.2.6] ProductionSync.enqueueRow() INDISPONIBLE!');
         }
         
         // 🎯 v6.0.1 ROOT CAUSE #2: Mettre à jour AppContext.freshData avec les justifications!
