@@ -1,5 +1,5 @@
 /**
- * 🔄 PRODUCTION SYNC v9.2.0
+ * 🔄 PRODUCTION SYNC v9.2.1
  * Système de synchronisation MULTICOUCHES avec debounce 5s
  * 
  * ARCHITECTURE:
@@ -9,13 +9,14 @@
  *   2. SessionStorage (synchrone, instantané)
  *   3. IndexedDB (asynchrone, ~10ms)
  *   4. Cloudflare D1 (asynchrone, ~100-500ms via POST /api/production)
+ * - 🔥 v9.2.1: MISE À JOUR AUTOMATIQUE GRAPHIQUE après sauvegarde/justification
  * - 🔥 v9.2.0: CORRECTION CAUSE RACINE - NULL au lieu de 0 pour champs vides
  * - 🔥 v9.1.0: Récupération date depuis dateSelector, URL ou AppContext
  * - 🔥 v9.0.9: Lecture depuis DOM (au lieu de ProductionState)
  * - Payloads TOUJOURS complets
  * - Sauvegarde atomique (quantités + justifications ensemble)
  * 
- * @version 9.2.0
+ * @version 9.2.1
  * @date 2025-11-21
  */
 
@@ -326,6 +327,10 @@ class ProductionSync {
       
       if (response.ok) {
         console.log(`✅ [ProductionSync] Sauvegardé: ${rowId}`);
+        
+        // 🔥 v9.2.1: MISE À JOUR AUTOMATIQUE GRAPHIQUE après sauvegarde
+        this.updateGraphAfterSave(payload);
+        
         return true;
       } else {
         throw new Error(`API error: ${response.status}`);
@@ -555,6 +560,57 @@ class ProductionSync {
     this.queue = [];
     console.log(`🧹 [ProductionSync] Queue vidée: ${size} entrées supprimées`);
     this.emit('queue-clear', { size });
+  }
+  
+  /**
+   * 🔥 v9.2.1: Mettre à jour le graphique après sauvegarde
+   * @param {Object} payload - Données sauvegardées
+   */
+  updateGraphAfterSave(payload) {
+    console.log(`📈 [v9.2.1] Démarrage mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
+    
+    // 1️⃣ Mettre à jour AppContext.freshData avec les nouvelles valeurs
+    if (window.AppContext && window.AppContext.freshData) {
+      const rowIndex = window.AppContext.freshData.findIndex(row => 
+        row.hour === payload.hour && row.team_number === payload.team_number
+      );
+      
+      if (rowIndex !== -1) {
+        // Fusionner les nouvelles données avec l'existant
+        window.AppContext.freshData[rowIndex] = {
+          ...window.AppContext.freshData[rowIndex],
+          quantityProduced: payload.quantity_produced,
+          quantityCompliant: payload.quantity_compliant,
+          operator_comment: payload.operator_comment || '',
+          updated_at: new Date().toISOString()
+        };
+        console.log(`✅ [v9.2.1] AppContext.freshData[${rowIndex}] mis à jour`);
+      } else {
+        console.warn(`⚠️ [v9.2.1] Ligne ${payload.hour}_${payload.team_number} non trouvée dans AppContext.freshData`);
+      }
+    }
+    
+    // 2️⃣ Recalculer les métriques horaires
+    if (window.dashboard && typeof window.dashboard.calculateAllMetrics === 'function' && window.AppContext.freshData) {
+      const currentFilters = { team: window.AppContext.currentTeam || 'all' };
+      const { global, hourly } = window.dashboard.calculateAllMetrics(window.AppContext.freshData, currentFilters);
+      
+      // Mettre à jour AppContext avec les nouvelles métriques
+      window.AppContext.hourlyMetrics = hourly;
+      window.AppContext.globalMetrics = global;
+      console.log(`✅ [v9.2.1] AppContext.hourlyMetrics recalculé (${hourly.length} entrées)`);
+    }
+    
+    // 3️⃣ Mettre à jour le graphique
+    setTimeout(() => {
+      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+        console.log(`📊 [v9.2.1] Appel productionChart.loadDataFromContext()`);
+        window.productionChart.loadDataFromContext();
+        console.log(`✅ [v9.2.1] Graphique mis à jour automatiquement`);
+      } else {
+        console.warn(`⚠️ [v9.2.1] window.productionChart.loadDataFromContext() non disponible`);
+      }
+    }, 100); // 100ms pour laisser les calculs se terminer
   }
 }
 

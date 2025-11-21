@@ -1294,15 +1294,17 @@
             console.log(`   → hour: ${hour}, team: ${teamNumber}`);
             console.log(`   → impactTRS: ${impactTRS}, impactTRG: ${impactTRG}`);
             
-            // 🎯 v6.0.1 ROOT CAUSE #2: Déclencher mise à jour du graphique après sync AppContext
-            // PROBLÈME: Graphique lit depuis AppContext mais n'est pas rafraîchi après justification
-            // SOLUTION: Appeler updateChartFromTableDirect() pour forcer relecture depuis AppContext.freshData
-            if (window.dashboard && typeof window.dashboard.updateChartFromTableDirect === 'function') {
+            // 🎯 v9.2.1: CORRECTION - Utiliser loadDataFromContext() au lieu de updateChartFromTableDirect()
+            // PROBLÈME: updateChartFromTableDirect() lit depuis DOM, pas depuis AppContext
+            // SOLUTION: Appeler productionChart.loadDataFromContext() qui lit depuis AppContext.hourlyMetrics
+            if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
               setTimeout(() => {
-                console.log(`📈 [v6.0.1 ROOT CAUSE #2] Mise à jour graphique après justification...`);
-                window.dashboard.updateChartFromTableDirect();
-                console.log(`✅ [v6.0.1 ROOT CAUSE #2] Graphique mis à jour`);
-              }, 50); // Petit délai pour laisser l'AppContext se stabiliser
+                console.log(`📈 [v9.2.1] Mise à jour graphique après justification (depuis AppContext)...`);
+                window.productionChart.loadDataFromContext();
+                console.log(`✅ [v9.2.1] Graphique mis à jour depuis AppContext.hourlyMetrics`);
+              }, 100); // 100ms pour laisser AppContext.hourlyMetrics se recalculer
+            } else {
+              console.warn(`⚠️ [v9.2.1] window.productionChart.loadDataFromContext() non disponible`);
             }
           } else {
             console.error(`❌ [v6.0.1 ROOT CAUSE #2] Ligne ${hour}_${teamNumber} INTROUVABLE dans AppContext.freshData!`);
