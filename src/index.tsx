@@ -2701,6 +2701,8 @@ app.get('/', (c) => {
         <script src={`/static/utils/fetch-with-retry.js?${cacheBuster}`}></script>
         {/* 🗄️ v4.0.0: Gestionnaire de bases de données avec diagnostic et réactivation */}
         <script src={`/static/utils/DatabaseManager.js?${cacheBuster}`}></script>
+        {/* 🔥 v9.0.7: Système de sauvegarde multi-couches avec debounce 5s */}
+        <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
         {/* ✅ v4.0.267: SaveMonitor RESTAURÉ - fonctionnalité utilisateur importante */}
         <script defer src={`/static/utils/SaveMonitor.js?${cacheBuster}`}></script>
         {/* ✅ v4.0.267: SaveStatusIndicator RESTAURÉ - indicateur sauvegarde en temps réel */}

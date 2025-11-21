@@ -7848,23 +7848,22 @@ class ProductionDashboard {
   }
   
   // 🛡️ v4.0.63: Ajout paramètre options pour transmission à saveRowData
+  // 🔥 v9.0.7: DÉSACTIVÉ - Remplacé par production-sync.js (v9.0.0)
+  // Cet ancien système causait une boucle infinie avec des centaines d'appels
   async autoSaveRow(row, options = {}) {
-    const id = row.dataset.id;
-    const hour = row.dataset.hour;
-    const team = row.dataset.team;
+    // ❌ DÉSACTIVÉ: Ne rien faire, production-sync.js gère maintenant
+    console.log('[v9.0.7] autoSaveRow() désactivé - production-sync.js actif');
+    return;
     
-    // 🔥 v4.0.240: Logs diagnostic ultra-verbeux
-    console.log(`🔥🔥🔥 [v4.0.240 autoSaveRow] APPELÉE`);
-    console.log(`   → ID=${id}, hour=${hour}, team=${team}`);
-    console.log(`   → options=`, options);
-    
-    if (!id) {
-      // Créer une nouvelle entrée si elle n'existe pas
-      await this.createNewEntry(row, hour, team);
-      return;
-    }
-    
-    await this.saveRowData(id, hour, team, true, options); // true = auto-save, options = {isSilent: true} si besoin
+    // ANCIEN CODE (garde pour référence):
+    // const id = row.dataset.id;
+    // const hour = row.dataset.hour;
+    // const team = row.dataset.team;
+    // if (!id) {
+    //   await this.createNewEntry(row, hour, team);
+    //   return;
+    // }
+    // await this.saveRowData(id, hour, team, true, options);
   }
   
   // 🚀 QUEUE-BASED ARCHITECTURE v2.0.0
