@@ -4,6 +4,50 @@
 
 ---
 
+## 🚀 PRODUCTION DEPLOYMENT v9.2.1 (2025-11-21)
+
+**🔥 v9.2.1 : MISE À JOUR AUTOMATIQUE GRAPHIQUE après saisie/justification**
+
+### ✅ Fonctionnalité Ajoutée
+
+Le graphique "Évolution Production + TRS/TRG" se met maintenant à jour **AUTOMATIQUEMENT** :
+- ⚡ **5 secondes après saisie** - Après le debounce de sauvegarde
+- ⚡ **Immédiatement après justification** - Quand l'utilisateur valide une justification d'arrêt
+
+**Plus besoin de recharger la page (F5) pour voir les changements sur le graphique !**
+
+### 🔧 Corrections Techniques
+
+1. **multi-downtime-justification.js** :
+   - Remplacé `updateChartFromTableDirect()` → `loadDataFromContext()`
+   - Lecture depuis `AppContext.hourlyMetrics` au lieu du DOM
+
+2. **production-sync.js** :
+   - Nouvelle fonction `updateGraphAfterSave()` avec 3 étapes :
+     1. Mise à jour `AppContext.freshData`
+     2. Recalcul `AppContext.hourlyMetrics`
+     3. Rafraîchissement graphique
+   - Appel automatique après chaque sauvegarde réussie
+
+### 📊 Flux de Mise à Jour
+
+```
+Saisie quantité → Debounce 5s → Sauvegarde 4 bases → 
+  → Update AppContext → Recalcul métriques → Graphique mis à jour ✅
+
+Validation justification → Sauvegarde → Sync AppContext → 
+  → Graphique mis à jour immédiatement ✅
+```
+
+### 🏷️ Commit
+
+```bash
+Commit: 7a1e68e
+Message: "🔥 v9.2.1: MISE À JOUR AUTOMATIQUE GRAPHIQUE après saisie/justification"
+```
+
+---
+
 ## 🚀 PRODUCTION DEPLOYMENT v9.2.0 (2025-11-21)
 
 **🔥 v9.2.0 : CORRECTION CAUSE RACINE - NULL au lieu de 0 pour champs vides**
