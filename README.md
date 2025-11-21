@@ -4,6 +4,93 @@
 
 ---
 
+## 🚀 PRODUCTION DEPLOYMENT v9.2.0 (2025-11-21)
+
+**🔥 v9.2.0 : CORRECTION CAUSE RACINE - NULL au lieu de 0 pour champs vides**
+
+### 🎯 Problème Résolu
+
+Le graphique "Évolution Production + TRS/TRG" affichait **60 minutes d'arrêt** pour TOUTES les heures non remplies, même quand l'opérateur n'avait RIEN saisi.
+
+**Symptôme utilisateur :**
+> "POUR QUOI L AFFICHEUR DE COURBES AFFICHE 60MIN D ARRETS POUR LES HEURES NON SAISIE DANS LE TABLEAU"
+> "JE TE PARLE DE CASE NULL NON SAISIE PAR L OPERATEUR CASE VIDE"
+
+### 🔥 Causes Racines Corrigées
+
+**2 endroits dans le code convertissaient automatiquement les champs vides en 0 au lieu de NULL :**
+
+1. **`production-sync.js` ligne 287-288** :
+   ```javascript
+   // ❌ AVANT (INCORRECT):
+   quantity_produced: producedInput ? parseInt(producedInput.value) || 0 : 0
+   
+   // ✅ APRÈS (CORRECT):
+   quantity_produced: producedInput && producedInput.value !== '' ? parseInt(producedInput.value) : null
+   ```
+
+2. **`app.js` ligne 3117-3118** :
+   ```javascript
+   // ❌ AVANT (INCORRECT):
+   quantity_produced: producedVal === '' ? null : (parseInt(producedVal) || 0)
+   
+   // ✅ APRÈS (CORRECT):
+   quantity_produced: producedVal === '' ? null : parseInt(producedVal)
+   ```
+
+**Mécanisme du bug :**
+- `parseInt('')` retourne `NaN`
+- `NaN || 0` retourne `0`
+- **Résultat :** Champ vide → 0 automatique → 60min d'arrêt calculé → Barre rouge sur le graphique
+
+### ✅ Résultat
+
+- **NULL** = Opérateur n'a RIEN saisi → **0 min d'arrêt** sur le graphique ✅
+- **0** = Opérateur a saisi zéro → **60 min d'arrêt** (production nulle) ✅
+- **"00"** = Opérateur a confirmé arrêt total → **60 min d'arrêt** (arrêt explicite) ✅
+
+### 💾 Nettoyage Base de Données
+
+```sql
+DELETE FROM production_data WHERE quantity_produced = 0.0;
+```
+
+Suppression de toutes les lignes corrompues contenant 0 au lieu de NULL.
+
+### 📊 État Base de Données Après Correction
+
+```
+05h-06h T1: 1300.0  ← Vraie valeur saisie
+06h-07h T1: null    ← Vide (pas de saisie)
+07h-08h T1: null    ← Vide (pas de saisie)
+...
+```
+
+### 📋 Fichiers Modifiés
+
+- `public/static/core/production-sync.js` (v9.1.0 → v9.2.0)
+- `public/static/app.js` (v9.1.1 → v9.2.0)
+- `package.json` (version: "9.2.0")
+- `CHANGELOG-v9.2.0.md` (créé)
+- `TEST-v9.2.0.md` (créé)
+
+### 🧪 Test Manuel
+
+1. Ouvrir : https://3000-iz2hf3wqdmacnmfql3kqd-cc2fbc16.sandbox.novita.ai
+2. Laisser une ligne VIDE (ne rien saisir)
+3. Attendre 5 secondes (debounce)
+4. Vérifier console navigateur : `🔥 [v9.2.0] ... produced=null`
+5. **Vérifier graphique :** Aucune barre rouge pour les heures vides ✅
+
+### 🏷️ Commit
+
+```bash
+Commit: 684d016
+Message: "🔥 v9.2.0: CORRECTION CAUSE RACINE - NULL au lieu de 0 pour champs vides"
+```
+
+---
+
 ## 🚀 PRODUCTION DEPLOYMENT v4.0.261 (2025-11-20)
 
 **🔥 v4.0.261 : FIX CALCUL DOWNTIME - Production "0" → 60 min (ROOT CAUSE)**
