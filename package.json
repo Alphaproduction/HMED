@@ -1,6 +1,6 @@
 {
   "name": "webapp",
-  "version": "4.0.157",
+  "version": "9.0.5",
   "type": "module",
   "scripts": {
     "dev": "vite",

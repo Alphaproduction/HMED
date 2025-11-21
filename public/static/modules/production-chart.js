@@ -1698,3 +1698,75 @@ export const productionChartAPI = {
   openDetached: openDetached,
   config: CONFIG
 };
+
+  /**
+   * 🔥 v9.0.4: MISE À JOUR IMMÉDIATE depuis saisie utilisateur
+   * Lecture directe DOM pour mise à jour temps réel du graphique
+   * SANS passer par AppContext (évite anti-loop et latence)
+   */
+  updateFromInputChange() {
+    console.log('⚡ [v9.0.4] Mise à jour graphique depuis saisie utilisateur...');
+    
+    const tbody = document.getElementById('productionTableBody');
+    if (!tbody) {
+      console.warn('⚠️ Tableau non trouvé');
+      return;
+    }
+
+    const rows = tbody.querySelectorAll('tr[data-hour]');
+    const data = [];
+    
+    rows.forEach(row => {
+      const hour = row.dataset.hour;
+      const team = parseInt(row.dataset.team);
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      
+      if (hour && producedInput && compliantInput) {
+        const producedRaw = producedInput.value || '';
+        const compliantRaw = compliantInput.value || '';
+        
+        // 🔥 v9.0.4: IGNORER lignes vides (comme extractDataFromTable v9.0.1)
+        if (producedRaw === '' || producedRaw === '0') {
+          return; // Skip
+        }
+        
+        const produced = parseInt(producedRaw);
+        const compliant = compliantRaw !== '' ? parseInt(compliantRaw) : 0;
+        
+        // Calculer downtime
+        const downtime = window.ProductionCalc 
+          ? window.ProductionCalc.calculateDowntime(produced, hour, 2400, false, compliant)
+          : 0;
+        
+        // Calculer TRS/TRG
+        const tableData = [{
+          quantityProduced: produced,
+          quantityCompliant: compliant,
+          downtime: downtime,
+          hour: hour,
+          team: team
+        }];
+        
+        const metrics = window.ProductionCalc 
+          ? window.ProductionCalc.calculateTRSMetrics(tableData, 2400)
+          : { trs: 0, trg: 0 };
+        
+        data.push({
+          hour: hour,
+          team: team,
+          produced: produced,
+          compliant: compliant,
+          downtime: downtime,
+          trs: metrics.trs || 0,
+          trg: (metrics.performance * metrics.quality) / 100 || 0
+        });
+      }
+    });
+    
+    console.log(`✅ [v9.0.4] ${data.length} lignes extraites du DOM pour graphique`);
+    
+    if (data.length > 0) {
+      this.updateChartData(data);
+    }
+  }

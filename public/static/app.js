@@ -3527,15 +3527,28 @@ class ProductionDashboard {
    * SOURCE DE VÉRITÉ UNIQUE - Calcule TOUT ici
    */
   calculateAllMetrics(freshData, currentFilters) {
-    console.log('🧮 [v4.0.159] Calcul métriques GLOBALES + HORAIRES...');
+    console.log('🧮 [v9.0.2] Calcul métriques GLOBALES + HORAIRES...');
+    
+    // 🔥 v9.0.2: FILTRER LES LIGNES VIDES (quantity_produced null/undefined/'')
+    // AVANT de calculer les métriques horaires pour le graphique
+    const dataWithProduction = freshData.filter(row => {
+      const qty = row.quantityProduced;
+      const isValid = qty !== null && qty !== undefined && qty !== '';
+      if (!isValid) {
+        console.log(`⏭️ [v9.0.2] ${row.hour} T${row.team}: EXCLU du graphique (production vide: ${JSON.stringify(qty)})`);
+      }
+      return isValid;
+    });
+    
+    console.log(`📊 [v9.0.2] ${freshData.length} lignes totales, ${dataWithProduction.length} lignes AVEC production`);
     
     // Filtrer par équipe si nécessaire
-    let filteredData = freshData;
+    let filteredData = dataWithProduction;
     if (currentFilters.team && currentFilters.team !== 'all') {
-      filteredData = freshData.filter(row => row.team === parseInt(currentFilters.team));
+      filteredData = dataWithProduction.filter(row => row.team === parseInt(currentFilters.team));
     }
     
-    console.log(`📊 [v4.0.159] ${freshData.length} lignes totales, ${filteredData.length} lignes après filtre`);
+    console.log(`📊 [v9.0.2] ${filteredData.length} lignes après filtre équipe`);
     
     // ═══════════════════════════════════════════════════════════════
     // CALCUL MÉTRIQUES GLOBALES
@@ -3938,19 +3951,33 @@ class ProductionDashboard {
       
       console.log('✅ [v4.0.158] loadProductionData() TERMINÉ avec succès');
       
-      // 🚦 v4.0.184: STATE MACHINE - Passer en READY après TOUT chargement
-      // CRITICAL: Débloquer sauvegardes UNIQUEMENT après Étape 5/5 complète
-      // justifiedDowntimes est rempli, AppContext est complet
-      window.APP_STATE.appState = 'READY';
-      window.APP_STATE.isInitialDataLoad = false;
-      console.log('🚦 [v4.0.184] État: READY - Sauvegardes DÉBLOQUÉES');
+      // 🚦 v8.0.0 ROOT CAUSE: Passage READY doit attendre displayProductionData()
+      // displayProductionData() est ASYNC et peut déclencher des event listeners
+      // qui appellent saveRowData() => bloquer avec setTimeout
+      console.log('✅ [v4.0.158] loadProductionData() TERMINÉ avec succès');
+      console.log(`   → APP_STATE actuel: ${window.APP_STATE?.appState}`);
       console.log(`   → justifiedDowntimes.size = ${this.justifiedDowntimes.size}`);
       console.log(`   → AppContext.productionData.length = ${window.AppContext.productionData.length}`);
+      
+      setTimeout(() => {
+        window.APP_STATE.appState = 'READY';
+        window.APP_STATE.isInitialDataLoad = false;
+        console.log('🚦 [v8.0.0] État: READY - Sauvegardes DÉBLOQUÉES (après setTimeout)');
+        console.log(`   → justifiedDowntimes.size = ${this.justifiedDowntimes.size}`);
+        console.log(`   → AppContext.productionData.length = ${window.AppContext.productionData.length}`);
+      }, 1000); // 1 seconde pour que displayProductionData() termine
       
     } catch (error) {
       console.error('❌ [v4.0.158] Erreur:', error);
       this.showError('Erreur lors du chargement des données');
       this.displayProductionData([]);
+      
+      // 🔥 v8.0.0 ROOT CAUSE: Passer en READY même en cas d'erreur
+      setTimeout(() => {
+        window.APP_STATE.appState = 'READY';
+        window.APP_STATE.isInitialDataLoad = false;
+        console.log('🚦 [v8.0.0] État: READY - Sauvegardes DÉBLOQUÉES (après erreur)');
+      }, 1000);
       
     } finally {
       // 🔓 CRITIQUE: TOUJOURS déverrouiller
@@ -6259,7 +6286,7 @@ class ProductionDashboard {
     // Planifier nouveau calcul après délai (300ms par défaut)
     kpiRecalcTimer = setTimeout(() => {
       if (LOG_CONFIG.enableInfoLogs) {
-        console.log('⏱️ [v4.0.178] Recalcul KPIs (debounced)');
+        console.log('⏱️ [v9.0.4] Recalcul KPIs + Graphique (debounced)');
       }
       
       // Récupérer données du tableau
@@ -6268,6 +6295,13 @@ class ProductionDashboard {
       // Recalculer KPIs avec nouvelles données
       if (tableData && tableData.length > 0 && typeof this.updateKPIsFromTableData === 'function') {
         this.updateKPIsFromTableData(tableData);
+      }
+      
+      // 🔥 v9.0.4: Mettre à jour graphique DIRECTEMENT depuis DOM
+      // Lecture temps réel SANS passer par AppContext (évite anti-loop)
+      if (window.productionChart && typeof window.productionChart.updateFromInputChange === 'function') {
+        window.productionChart.updateFromInputChange();
+        console.log('📊 [v9.0.4] Graphique mis à jour depuis saisie utilisateur');
       }
       
       kpiRecalcTimer = null;
@@ -7060,7 +7094,7 @@ class ProductionDashboard {
     }
   }
   
-  // 🆕 NOUVELLE FONCTION: Extraction données depuis tableau
+  // 🔥 v9.0.1: Extraction données depuis tableau (IGNORE VALEURS VIDES/0)
   extractDataFromTable(tableBody) {
     if (!tableBody) return [];
     
@@ -7074,14 +7108,24 @@ class ProductionDashboard {
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       
       if (hour && producedInput && compliantInput) {
-        const produced = parseInt(producedInput.value) || 0;
-        const compliant = parseInt(compliantInput.value) || 0;
+        // 🔥 v9.0.1: Lire les valeurs RAW (comme v8.0.0)
+        const producedRaw = producedInput.value || '';
+        const compliantRaw = compliantInput.value || '';
+        
+        // 🔥 v9.0.1: IGNORER les lignes vides ou zéros (pas encore saisies)
+        if (producedRaw === '' || producedRaw === '0') {
+          logger.debug(`⏭️ [v9.0.1] ${hour} T${team}: IGNORÉ (production vide: "${producedRaw}")`);
+          return; // Skip cette ligne
+        }
+        
+        const produced = parseInt(producedRaw);
+        const compliant = compliantRaw !== '' ? parseInt(compliantRaw) : 0;
         
         // 🔧 CORRECTION: Calculer le temps d'arrêt au lieu de le chercher
         // Le downtime n'est PAS un champ input, il doit être calculé
         const downtime = this.calculateDowntime(produced, hour);
         
-        logger.debug(`📊 [${hour}] Produit=${produced}, Conforme=${compliant}, Arrêt=${downtime.toFixed(1)}min`);
+        logger.debug(`✅ [v9.0.1] ${hour} T${team}: Produit=${produced}, Conforme=${compliant}, Arrêt=${downtime.toFixed(1)}min`);
         
         data.push({
           hour,
@@ -7270,7 +7314,7 @@ class ProductionDashboard {
   
   // 📊 MÉTHODE: Lecture directe des données du tableau pour graphique
   updateChartFromTableDirect() {
-    // 🎯 Lire les données depuis le tableau actif (principal ou détaché)
+    // 🔥 v8.0.0 ROOT CAUSE GRAPHIQUE: Ignorer les lignes sans production saisie
     const activeTableBody = this.getActiveTableBody();
     if (!activeTableBody) {
       logger.warn('⚠️ updateChartFromTable: Aucun tableau actif trouvé');
@@ -7287,11 +7331,20 @@ class ProductionDashboard {
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       
       if (hour && (this.currentTeam === 'all' || this.currentTeam == team)) {
-        const produced = parseInt(producedInput?.value || 0);
-        const compliant = parseInt(compliantInput?.value || 0);
+        const producedRaw = producedInput?.value || '';
+        const compliantRaw = compliantInput?.value || '';
         
-        // 🔧 CORRECTION: Calculer le downtime pour chaque ligne
+        // 🔥 v8.0.0: Ignorer les lignes vides (pas encore saisies)
+        if (producedRaw === '' || producedRaw === '0') {
+          console.log(`   ⏭️ [v8.0.0] ${hour} T${team}: IGNORÉ (production vide)`);
+          return; // Skip cette ligne
+        }
+        
+        const produced = parseInt(producedRaw);
+        const compliant = compliantRaw !== '' ? parseInt(compliantRaw) : 0;
         const downtime = this.calculateDowntime(produced, hour);
+        
+        console.log(`   → [v8.0.0] ${hour} T${team}: produced=${produced}, compliant=${compliant}, downtime=${downtime}`);
         
         data.push({
           hour: hour,
@@ -17272,6 +17325,10 @@ document.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => {
         videoContainer.remove(); // Supprime complètement l'élément après la transition
         logger.info('✅ Vidéo d\'introduction terminée et masquée');
+        
+        // 🔥 v9.0.5: Redirection vers la page de connexion
+        logger.info('🔄 Redirection vers la page de connexion...');
+        window.location.href = '/static/login.html';
       }, 500); // Attend la fin de la transition d'opacité
     };
 
@@ -17346,6 +17403,27 @@ document.addEventListener('DOMContentLoaded', () => {
         hideIntro();
       }
     });
+
+    // 🔥 v9.0.5: Écouteur pour le bouton "Passer l'intro"
+    const skipButton = document.getElementById('skip-intro-button');
+    if (skipButton) {
+      skipButton.addEventListener('click', () => {
+        logger.info('⏭️ Utilisateur a cliqué sur "Passer l\'intro"');
+        hideIntro();
+      });
+      
+      // Effet hover
+      skipButton.addEventListener('mouseenter', () => {
+        skipButton.style.background = 'rgba(255,255,255,0.25)';
+        skipButton.style.borderColor = 'rgba(255,255,255,0.5)';
+        skipButton.style.transform = 'scale(1.05)';
+      });
+      skipButton.addEventListener('mouseleave', () => {
+        skipButton.style.background = 'rgba(255,255,255,0.15)';
+        skipButton.style.borderColor = 'rgba(255,255,255,0.3)';
+        skipButton.style.transform = 'scale(1)';
+      });
+    }
 
   } else {
     logger.warn('⚠️ Éléments vidéo d\'introduction non trouvés, fonctionnalité optionnelle désactivée');

@@ -402,11 +402,32 @@ productionRoutes.post('/emergency-save', zValidator('json', emergencySaveSchema)
     
     const { id, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number, hourlyTarget } = c.req.valid('json')
     
+    // 🔥 v5.1.0 FIX CAUSE RACINE: Valider et nettoyer les valeurs avant sauvegarde
+    // PROBLÈME: Le frontend peut envoyer "null" (string) au lieu de null (value)
+    // SOLUTION: Convertir "null" string → NULL, conserver 0 comme 0
+    const sanitizeValue = (val: any): number | null => {
+      // Si "null" string ou null ou undefined → NULL
+      if (val === "null" || val === null || val === undefined || val === "") {
+        return null;
+      }
+      // Si nombre → convertir et valider
+      const num = Number(val);
+      if (isNaN(num)) {
+        return null; // Valeur invalide → NULL
+      }
+      return Math.floor(num); // Retourner nombre entier (0 est valide!)
+    };
+    
+    const safeQuantityProduced = sanitizeValue(quantity_produced);
+    const safeQuantityCompliant = sanitizeValue(quantity_compliant);
+    
     const safeHourlyTarget = hourlyTarget && hourlyTarget > 0 ? hourlyTarget : 2400
     const theoreticalRate = safeHourlyTarget / 60
     const expectedProduction = safeHourlyTarget
-    const actualProduction = (quantity_produced !== null && quantity_produced !== undefined) ? quantity_produced : 0
-    const downtime = (quantity_produced === null || quantity_produced === undefined) ? null : Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+    const actualProduction = safeQuantityProduced !== null ? safeQuantityProduced : 0
+    const downtime = safeQuantityProduced === null ? null : Math.max(0, (expectedProduction - actualProduction) / theoreticalRate)
+    
+    console.log(`🧹 [v5.1.0] Données nettoyées: produced=${quantity_produced}→${safeQuantityProduced}, compliant=${quantity_compliant}→${safeQuantityCompliant}`);
     
     await session.prepare(`
       UPDATE production_data 
@@ -419,7 +440,7 @@ productionRoutes.post('/emergency-save', zValidator('json', emergencySaveSchema)
           hourly_objective = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(quantity_produced, quantity_compliant, downtime, operator_comment || '', fabrication_order || '', batch_number || '', safeHourlyTarget, id).run()
+    `).bind(safeQuantityProduced, safeQuantityCompliant, downtime, operator_comment || '', fabrication_order || '', batch_number || '', safeHourlyTarget, id).run()
     
     return c.json({ success: true })
   } catch (error) {

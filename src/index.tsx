@@ -1099,6 +1099,11 @@ app.get('/', (c) => {
           <button id="play-intro-button" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.9); color: #333; border: none; padding: 20px 40px; font-size: 18px; font-weight: bold; border-radius: 50px; cursor: pointer; box-shadow: 0 4px 20px rgba(0,0,0,0.3); transition: transform 0.2s;">
             Lancer la Video
           </button>
+          {/* 🔥 v9.0.5: Bouton "Passer l'intro" */}
+          <button id="skip-intro-button" style="position: absolute; bottom: 40px; right: 40px; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); color: white; border: 2px solid rgba(255,255,255,0.3); padding: 12px 30px; font-size: 16px; font-weight: 600; border-radius: 30px; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s; display: flex; align-items: center; gap: 8px;">
+            <span>Passer l'intro</span>
+            <i class="fas fa-forward" style="font-size: 14px;"></i>
+          </button>
         </div>
 
         {/* HEADER MODERNE */}

@@ -1,25 +1,24 @@
 /**
- * 🔄 PRODUCTION SYNC v4.0.267
- * Système de synchronisation simplifié (remplace QueueManager + patches)
+ * 🔄 PRODUCTION SYNC v9.0.0
+ * Système de synchronisation MULTICOUCHES avec debounce 5s
  * 
  * ARCHITECTURE:
+ * - Debounce 5 secondes (reset à chaque saisie)
+ * - Sauvegarde PARALLÈLE dans 4 bases de données:
+ *   1. LocalStorage (synchrone, instantané)
+ *   2. SessionStorage (synchrone, instantané)
+ *   3. IndexedDB (asynchrone, ~10ms)
+ *   4. Cloudflare D1 (asynchrone, ~100-500ms)
  * - Lit depuis ProductionState (source unique)
  * - Payloads TOUJOURS complets
  * - Sauvegarde atomique (quantités + justifications ensemble)
- * - Pas de merge logic compliquée
  * 
- * ÉLIMINE:
- * - queueManager.js (base)
- * - atomic-data-manager.js (wrapper)
- * - queueManager-merge-patch.js (monkey patch)
- * - Toute logique de merge/fusion
- * 
- * @version 4.0.267
- * @date 2025-11-20
+ * @version 9.0.0
+ * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v4.0.267 CHARGÉ', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
-console.log('✅ [v4.0.267] Système simplifié - Élimine 3 gestionnaires');
+console.log('%c🔄 PRODUCTION SYNC v9.0.0 CHARGÉ - MULTICOUCHES + DEBOUNCE 5S', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.0.0] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
 
 class ProductionSync {
   constructor() {
@@ -29,9 +28,13 @@ class ProductionSync {
     // File d'attente simple (array d'IDs)
     this.queue = [];
     
+    // 🔥 v9.0.0: DEBOUNCE 5 SECONDES
+    this.debounceTimers = new Map();  // rowId → timerId
+    this.debounceDelay = 5000;  // 5 secondes
+    
     // Statut sync
     this.isSyncing = false;
-    this.syncInterval = 10000;  // 10 secondes
+    this.syncInterval = 10000;  // 10 secondes (fallback)
     this.syncIntervalId = null;
     
     // Retry configuration
@@ -46,10 +49,17 @@ class ProductionSync {
       totalSaves: 0,
       successfulSaves: 0,
       failedSaves: 0,
-      lastSyncTime: null
+      lastSyncTime: null,
+      localStorageSaves: 0,
+      sessionStorageSaves: 0,
+      indexedDBSaves: 0,
+      d1Saves: 0
     };
     
-    console.log('✅ [ProductionSync] Sync manager initialisé');
+    // 🔥 v9.0.0: Initialiser IndexedDB
+    this.initIndexedDB();
+    
+    console.log('✅ [ProductionSync v9.0.0] Sync manager multicouches initialisé');
   }
   
   /**
@@ -103,15 +113,45 @@ class ProductionSync {
   }
   
   /**
-   * Ajoute une ligne à la queue de sauvegarde
+   * 🔥 v9.0.0: Ajoute une ligne avec DEBOUNCE 5 secondes
+   * Le timer est RESET à chaque saisie
    */
   enqueueRow(rowId) {
-    if (!this.queue.includes(rowId)) {
-      this.queue.push(rowId);
-      console.log(`📝 [ProductionSync] Ligne ajoutée à la queue: ${rowId} (${this.queue.length} en attente)`);
-      
-      this.emit('queue-add', { rowId, queueSize: this.queue.length });
+    // Annuler le timer précédent (reset)
+    if (this.debounceTimers.has(rowId)) {
+      clearTimeout(this.debounceTimers.get(rowId));
+      console.log(`⏰ [v9.0.0] Timer RESET pour ${rowId} - Compte à rebours recommence`);
     }
+    
+    // Créer nouveau timer 5 secondes
+    const timerId = setTimeout(() => {
+      console.log(`⏰ [v9.0.0] ✅ 5 SECONDES ÉCOULÉES pour ${rowId} - DÉCLENCHEMENT SAUVEGARDE MULTICOUCHES`);
+      
+      // Ajouter à la queue pour sauvegarde
+      if (!this.queue.includes(rowId)) {
+        this.queue.push(rowId);
+        console.log(`📝 [ProductionSync v9.0.0] Ligne ajoutée à la queue: ${rowId} (${this.queue.length} en attente)`);
+        this.emit('queue-add', { rowId, queueSize: this.queue.length });
+      }
+      
+      // Sauvegarder immédiatement
+      this.saveRow(rowId).then(success => {
+        if (success) {
+          // Retirer de la queue
+          const index = this.queue.indexOf(rowId);
+          if (index > -1) {
+            this.queue.splice(index, 1);
+          }
+        }
+      });
+      
+      // Nettoyer le timer
+      this.debounceTimers.delete(rowId);
+    }, this.debounceDelay);
+    
+    // Mémoriser le timer
+    this.debounceTimers.set(rowId, timerId);
+    console.log(`⏰ [v9.0.0] Timer 5s démarré pour ${rowId} - En attente de saisies...`);
   }
   
   /**
@@ -235,19 +275,158 @@ class ProductionSync {
   }
   
   /**
-   * Appel API de sauvegarde
+   * 🔥 v9.0.0: Initialise IndexedDB pour stockage offline
+   */
+  async initIndexedDB() {
+    try {
+      const request = indexedDB.open('ProductionDB', 1);
+      
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains('production')) {
+          db.createObjectStore('production', { keyPath: 'id' });
+          console.log('✅ [v9.0.0] IndexedDB store "production" créé');
+        }
+      };
+      
+      request.onsuccess = (event) => {
+        this.indexedDB = event.target.result;
+        console.log('✅ [v9.0.0] IndexedDB initialisé');
+      };
+      
+      request.onerror = (event) => {
+        console.error('❌ [v9.0.0] Erreur IndexedDB:', event.target.error);
+      };
+    } catch (error) {
+      console.error('❌ [v9.0.0] Erreur init IndexedDB:', error);
+    }
+  }
+  
+  /**
+   * 🔥 v9.0.0: Sauvegarde dans LocalStorage (synchrone, instantané)
+   */
+  saveToLocalStorage(payload) {
+    try {
+      const key = `production_${payload.date}_${payload.hour}_${payload.team_number}`;
+      localStorage.setItem(key, JSON.stringify(payload));
+      this.stats.localStorageSaves++;
+      console.log(`✅ [v9.0.0] LocalStorage: ${key} sauvegardé`);
+      return true;
+    } catch (error) {
+      console.error('❌ [v9.0.0] Erreur LocalStorage:', error);
+      return false;
+    }
+  }
+  
+  /**
+   * 🔥 v9.0.0: Sauvegarde dans SessionStorage (synchrone, instantané)
+   */
+  saveToSessionStorage(payload) {
+    try {
+      const key = `production_${payload.date}_${payload.hour}_${payload.team_number}`;
+      sessionStorage.setItem(key, JSON.stringify(payload));
+      this.stats.sessionStorageSaves++;
+      console.log(`✅ [v9.0.0] SessionStorage: ${key} sauvegardé`);
+      return true;
+    } catch (error) {
+      console.error('❌ [v9.0.0] Erreur SessionStorage:', error);
+      return false;
+    }
+  }
+  
+  /**
+   * 🔥 v9.0.0: Sauvegarde dans IndexedDB (asynchrone, rapide ~10ms)
+   */
+  async saveToIndexedDB(payload) {
+    if (!this.indexedDB) {
+      console.warn('⚠️ [v9.0.0] IndexedDB non initialisé, skip');
+      return false;
+    }
+    
+    try {
+      const transaction = this.indexedDB.transaction(['production'], 'readwrite');
+      const store = transaction.objectStore('production');
+      const key = `${payload.date}_${payload.hour}_${payload.team_number}`;
+      
+      await new Promise((resolve, reject) => {
+        const request = store.put({ id: key, ...payload });
+        request.onsuccess = () => {
+          this.stats.indexedDBSaves++;
+          console.log(`✅ [v9.0.0] IndexedDB: ${key} sauvegardé`);
+          resolve();
+        };
+        request.onerror = () => reject(request.error);
+      });
+      
+      return true;
+    } catch (error) {
+      console.error('❌ [v9.0.0] Erreur IndexedDB:', error);
+      return false;
+    }
+  }
+  
+  /**
+   * 🔥 v9.0.0: Appel API de sauvegarde MULTICOUCHES
+   * Sauvegarde en PARALLÈLE dans les 4 bases de données
    */
   async apiSave(payload) {
-    // Utiliser D1 Session si disponible (bookmarks automatiques)
-    const fetchFn = window.d1Session?.fetch || fetch;
+    console.log(`🔥 [v9.0.0] DÉMARRAGE SAUVEGARDE MULTICOUCHES:`, {
+      date: payload.date,
+      hour: payload.hour,
+      team: payload.team_number,
+      produced: payload.quantity_produced,
+      compliant: payload.quantity_compliant
+    });
     
-    return fetchFn('/api/production', {
+    // 🔥 1️⃣ LocalStorage - IMMÉDIAT (synchrone)
+    const localStorageOk = this.saveToLocalStorage(payload);
+    
+    // 🔥 2️⃣ SessionStorage - IMMÉDIAT (synchrone)
+    const sessionStorageOk = this.saveToSessionStorage(payload);
+    
+    // 🔥 3️⃣ IndexedDB - RAPIDE (asynchrone)
+    const indexedDBPromise = this.saveToIndexedDB(payload);
+    
+    // 🔥 4️⃣ Cloudflare D1 - SERVEUR (asynchrone)
+    const fetchFn = window.d1Session?.fetch || fetch;
+    const d1Promise = fetchFn('/api/production', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
     });
+    
+    // Attendre les résultats asynchrones
+    const [indexedDBOk, d1Response] = await Promise.all([
+      indexedDBPromise.catch(err => {
+        console.error('❌ [v9.0.0] IndexedDB échec:', err);
+        return false;
+      }),
+      d1Promise.catch(err => {
+        console.error('❌ [v9.0.0] D1 échec:', err);
+        return { ok: false, error: err };
+      })
+    ]);
+    
+    // Incrémenter stats D1
+    if (d1Response && d1Response.ok) {
+      this.stats.d1Saves++;
+      console.log(`✅ [v9.0.0] Cloudflare D1: sauvegardé`);
+    }
+    
+    // Résumé
+    console.log(`📊 [v9.0.0] RÉSULTAT SAUVEGARDE MULTICOUCHES:`, {
+      localStorage: localStorageOk ? '✅' : '❌',
+      sessionStorage: sessionStorageOk ? '✅' : '❌',
+      indexedDB: indexedDBOk ? '✅' : '❌',
+      cloudflareD1: (d1Response && d1Response.ok) ? '✅' : '❌'
+    });
+    
+    // Succès si au moins une base locale OK + D1 OK
+    const success = (localStorageOk || sessionStorageOk || indexedDBOk) && d1Response && d1Response.ok;
+    
+    return d1Response;
   }
   
   /**

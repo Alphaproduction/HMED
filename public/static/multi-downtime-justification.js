@@ -18,26 +18,20 @@
 (function() {
   'use strict';
   
-  // 🔥 LOG FORCÉ POUR DIAGNOSTIC
-  console.log('🔥🔥🔥 [MULTI-DOWNTIME v4.1.1-FINAL] SCRIPT CHARGÉ ET EXÉCUTÉ !');
-  
-  // 🔇 v2.9.17: Logs de debug désactivés (ancienne version v2.9.7)
+  // ✅ v4.1.17: Logs de diagnostic supprimés pour console propre
 
-  // 🔧 v2.9.3: ATTENTE ACTIVE du logger (fix race condition définitif)
-  const initMultiDowntime = () => {
-    const logger = window.logger;
-    
-    if (!logger) {
-      setTimeout(initMultiDowntime, 10);
-      return;
-    }
+  // 🔥 v4.1.13 FIX CRITIQUE: Logger fallback pour éviter erreurs si window.logger pas encore chargé
+  const logger = window.logger || {
+    info: console.log.bind(console),
+    debug: console.log.bind(console),
+    warn: console.warn.bind(console),
+    error: console.error.bind(console)
+  };
 
-    // 🔇 v2.9.17: Logs réduits au minimum
-    if (window.CONFIG?.DEBUG) {
-      logger.debug('🔧 [MULTI-DOWNTIME] Module en cours de chargement...');
-    }
+  // ✅ v4.1.12: Créer window.multiDowntimeJustifications IMMÉDIATEMENT
+  // AVANT d'attendre window.logger pour que app.js puisse détecter le module
 
-  // État global pour les justifications multiples
+  // État global pour les justifications multiples (CRÉÉ IMMÉDIATEMENT)
   window.multiDowntimeJustifications = {
     currentDowntimeData: null, // {downtime, severity, hour, team}
     justifications: [],        // [{equipment, cause, duration, id}]
@@ -308,7 +302,7 @@
           team, validatedTeam,
           hour, hourType: typeof hour
         });
-        showToast("Erreur : paramètres de justification invalides", "error");
+        logger.error("❌ Erreur : paramètres de justification invalides");
         return;
       }
       
@@ -326,7 +320,7 @@
           cleaned: cleanHour,
           expected: 'Format "XXh-XXh", "XXh-XXhXX", "XXhXX-XXh" ou "XXhXX-XXhXX"'
         });
-        showToast("Erreur : format d'heure invalide", "error");
+        logger.error("❌ Erreur : format d'heure invalide");
         return;
       }
       
@@ -1036,13 +1030,11 @@
      * Valider et sauvegarder toutes les justifications
      */
     async validateAndSave() {
-      console.error('🔵🔵🔵 [v4.1.1-DEBUG] ENTRÉE dans validateAndSave() 🔵🔵🔵');
-      console.error('   - Nombre de justifications:', this.justifications.length);
-      console.error('   - currentDowntimeData:', this.currentDowntimeData);
-      
-      // 🛡️ v4.0.270: ACTIVER FLAG MUTEX pour bloquer auto-saves parasites
-      window._justificationInProgress = true;
-      console.error('🛡️ [v4.0.270] FLAG MUTEX ACTIVÉ - Blocage auto-saves parasites');
+      // 🎯 v4.2.0: FLAG _justificationInProgress SUPPRIMÉ (PANSEMENT)
+      // CAUSE RACINE fixée: _programmaticUpdate dans updateTableRowData() bloque events 'input'
+      console.log('🔵🔵🔵 [v4.2.0] ENTRÉE dans validateAndSave() 🔵🔵🔵');
+      console.log('   - Nombre de justifications:', this.justifications.length);
+      console.log('   - currentDowntimeData:', this.currentDowntimeData);
       
       // 🔒 v4.1.3: Déclarer validationError pour gérer les erreurs de validation
       let validationError = null;
@@ -1088,7 +1080,7 @@
           // 🔒 v4.1.3: NE PAS return ici - continuer vers finally block
         } else {
           logger.info('✅ Validation réussie ! Sauvegarde des justifications multiples:', this.justifications);
-          console.error('🟢🟢🟢 [v4.1.1-DEBUG] Validation OK, appel saveToSystem() 🟢🟢🟢');
+          console.log('🟢🟢🟢 [v4.1.20] Validation OK, appel saveToSystem() 🟢🟢🟢');
         }
       }
       
@@ -1100,7 +1092,7 @@
       try {
         if (!validationError) {
           await this.saveToSystem();
-          console.error('   ✅ saveToSystem() terminé avec succès');
+          console.log('   ✅ [v4.1.20] saveToSystem() terminé avec succès');
           saveSuccess = true;
         } else {
           console.error('   ⚠️ Validation échouée, sauvegarde ignorée:', validationError);
@@ -1111,13 +1103,10 @@
         console.error('   Stack trace:', error.stack);
         saveSuccess = false;
       } finally {
-        // 🛡️ v4.1.3: TOUJOURS désactiver FLAG MUTEX (succès OU échec OU validation error)
-        window._justificationInProgress = false;
-        console.error('🛡️ [v4.1.3] FLAG MUTEX DÉSACTIVÉ');
-        
-        // 🔒 v4.1.3: TOUJOURS fermer le modal (succès OU échec OU validation error)
+        // 🎯 v4.2.0: Fermeture modal simplifiée (FLAG MUTEX supprimé)
+        // CAUSE RACINE fixée: _programmaticUpdate empêche déclenchement auto-saves
         this.hideModal('multiDowntimeJustificationModal');
-        console.error('🔒 [v4.1.3] Modal fermé (finally block GARANTIT exécution)');
+        console.log('🔒 [v4.2.0] Modal fermé (pas de délai nécessaire)');
         
         // Notification selon résultat
         if (validationError) {
@@ -1135,13 +1124,13 @@
      * Sauvegarder dans le système principal
      */
     async saveToSystem() {
-      console.error('🔥🔥🔥 [v4.0.89] SAUVEGARDE JUSTIFICATION DEMARREE 🔥🔥🔥');
+      logger.info('💾 Sauvegarde justification démarrée');
       logger.info('🚀 [v4.0.89] ENTRÉE dans saveToSystem() - Début de la sauvegarde');
       
       // 🛡️ v4.0.89: VALIDATION CRITIQUE DE L'ÉTAT AVANT TOUTE OPÉRATION
       if (!this.currentDowntimeData) {
         logger.error('❌ [v4.0.89] ÉTAT CORROMPU: currentDowntimeData est null', 'critical');
-        showToast("Erreur critique : état de justification perdu. Rechargez la page.", "error");
+        logger.error("❌ Erreur critique : état de justification perdu. Rechargez la page.");
         return;
       }
       
@@ -1150,26 +1139,26 @@
       // 🛡️ v4.0.91: Validation stricte des valeurs
       if (!hour || typeof hour !== 'string') {
         logger.error('❌ [v4.0.91] HEURE INVALIDE:', { hour, type: typeof hour }, 'critical');
-        showToast("Erreur : heure invalide dans la justification", "error");
+        logger.error("❌ Erreur : heure invalide dans la justification");
         return;
       }
       
       // 🛡️ v4.0.91: VALIDATION CRITIQUE - Vérifier que hour ne contient pas de texte parasite
       if (hour.includes('%') || hour.includes('NaN') || hour.split(/\s/).length > 1) {
         logger.error('❌ [v4.0.91] HEURE CORROMPUE (contient texte parasite):', { hour }, 'critical');
-        showToast("Erreur critique : heure corrompue. Rechargez la page.", "error");
+        logger.error("❌ Erreur critique : heure corrompue. Rechargez la page.");
         return;
       }
       
       if (isNaN(team)) {
         logger.error('❌ [v4.0.91] ÉQUIPE INVALIDE:', { team, type: typeof team }, 'critical');
-        showToast("Erreur : numéro d'équipe invalide", "error");
+        logger.error("❌ Erreur : numéro d'équipe invalide");
         return;
       }
       
       if (isNaN(downtime)) {
         logger.error('❌ [v4.0.91] DOWNTIME INVALIDE:', { downtime, type: typeof downtime }, 'critical');
-        showToast("Erreur : durée d'arrêt invalide", "error");
+        logger.error("❌ Erreur : durée d'arrêt invalide");
         return;
       }
       
@@ -1268,82 +1257,10 @@
       // 4. Filtre anti-null/undefined avant envoi D1
       logger.info('🚀 [v4.0.228 ATOMIC] Utilisation handleJustificationValidation...');
       
-      try {
-        // 🔍 v4.0.232: DIAGNOSTIC COMPLET - Pourquoi la ligne n'est pas trouvée?
-        console.error('🔍🔍🔍 [v4.0.232 DIAGNOSTIC] Recherche ID ligne dans DOM 🔍🔍🔍');
-        console.error('   - hour:', hour, 'type:', typeof hour);
-        console.error('   - team:', team, 'type:', typeof team);
-        console.error('   - window.dashboard existe?', !!window.dashboard);
-        console.error('   - findRowByHourTeam existe?', typeof window.dashboard?.findRowByHourTeam);
-        
-        // Trouver l'ID de la ligne depuis le DOM
-        const row = window.dashboard?.findRowByHourTeam?.(hour, team);
-        console.error('   - row trouvée?', !!row);
-        
-        if (row) {
-          console.error('   - row.dataset:', row.dataset);
-          console.error('   - row.dataset.id:', row.dataset?.id);
-          console.error('   - row.id:', row.id);
-          console.error('   - Tous les data-* attributes:', Array.from(row.attributes).filter(a => a.name.startsWith('data-')));
-        }
-        
-        const lineId = row?.dataset?.id;
-        console.error('   - lineId final:', lineId);
-        
-        if (!lineId) {
-          logger.error('❌ [v4.0.232] Impossible de trouver ID ligne dans DOM');
-          console.error('⚠️ [v4.1.2] LIGNE NON TROUVÉE - Suite du traitement (sans AtomicDataManager)');
-          showToast("⚠️ Sauvegarde partielle : ligne non localisée", "warning");
-          // 🔒 v4.1.2: NE PAS return - continuer avec les autres opérations
-        } else {
-          // 🔒 v4.1.2: Bloc conditionnel - continuer même si AtomicDataManager manque
-          logger.info(`✅ [v4.0.228] ID ligne trouvé: ${lineId} (${hour}_${team})`);
-          
-          // Vérifier que AtomicDataManager singleton existe
-          if (!window.atomicDataManager) {
-            logger.error('❌ [v4.0.228] atomicDataManager singleton non chargé!');
-            showToast("⚠️ Architecture atomique non disponible", "warning");
-            // 🔒 v4.1.2: NE PAS return - continuer avec les autres opérations
-          } else {
-            // Construire les détails de justification pour handleJustificationValidation
-            const justificationDetails = {
-              is_justified: 1,
-              downtime_minutes: downtime,  // Préserver la valeur validée
-              // Les autres champs seront lus automatiquement par getFullRowState
-            };
-            
-            // Utiliser le singleton AtomicDataManager
-            const atomicManager = window.atomicDataManager;
-            
-            // Appeler handleJustificationValidation qui:
-            // 1. Lit l'état complet via getFullRowState (quantity_produced, quantity_compliant, etc.)
-            // 2. MERGE avec justificationDetails
-            // 3. Calcule automatiquement downtime_minutes si nécessaire
-            // 4. Envoie via updateRowAtomically avec GSP protection
-            const success = await atomicManager.handleJustificationValidation(
-              lineId, 
-              justificationDetails,
-              window.dashboard?.getCurrentHourlyTarget?.() || 2400
-            );
-            
-            if (success) {
-              logger.info('✅ [v4.0.228] Justification sauvegardée avec architecture atomique');
-            } else {
-              logger.error('❌ [v4.0.228] Échec handleJustificationValidation');
-              showToast("⚠️ Échec de sauvegarde atomique", "warning");
-            }
-          }
-        }
-      } catch (atomicError) {
-        logger.error('❌ [v4.0.228] Erreur AtomicDataManager:', atomicError);
-        logger.error('   Stack trace:', atomicError.stack);
-        showToast("⚠️ Échec d'intégration atomique", "warning");
-        // 🔒 v4.1.2: NE PAS throw - continuer avec les autres opérations
-      }
-      
-      // ❌ v4.0.177: CODE SUPPRIMÉ - saveDowntimeJustifiedToDB obsolète
-      // Les justifications sont maintenant sauvegardées automatiquement via POST /api/downtime-justifications
-      // (système atomique avec DB.batch - migration 0016)
+      // ❌ v4.1.16: CODE OBSOLÈTE SUPPRIMÉ - AtomicDataManager n'existe plus
+      // Les justifications sont sauvegardées via:
+      // 1. window.dashboard.justifiedDowntimes (Map locale, lignes ci-dessous)
+      // 2. POST /api/downtime-justifications (API backend avec DB.batch)
       
       // IMPORTANT: v4.0.89 - Marquer l'arrêt comme justifié avec valeurs VALIDÉES
       if (window.dashboard && window.dashboard.justifiedDowntimes) {
@@ -1354,6 +1271,45 @@
         // justifiedDowntimes est un Map(), utiliser .set() pas .add()
         window.dashboard.justifiedDowntimes.set(normalizedKey, downtimeData);
         logger.info('✅ [v2.8.8] Arrêt marqué comme justifié:', normalizedKey, downtimeData);
+        
+        // 🎯 v6.0.1 ROOT CAUSE #2: Mettre à jour AppContext.freshData avec les justifications!
+        // PROBLÈME: saveRowData() lit depuis AppContext.freshData qui ne contient PAS les impactTRS/impactTRG
+        // CAUSE: Justifications sauvegardées dans justifiedDowntimes Map mais pas dans AppContext.freshData
+        // SOLUTION: Synchroniser AppContext.freshData avec les nouvelles valeurs de justification
+        if (window.AppContext?.freshData) {
+          const rowIndex = window.AppContext.freshData.findIndex(row => 
+            row.hour === hour && row.team_number === teamNumber
+          );
+          
+          if (rowIndex !== -1) {
+            // Mettre à jour la ligne existante avec les flags de justification
+            window.AppContext.freshData[rowIndex] = {
+              ...window.AppContext.freshData[rowIndex],
+              downtime_justified: 1,
+              impactTRS: impactTRS ? 1 : 0,
+              impactTRG: impactTRG ? 1 : 0,
+              justification_timestamp: new Date().toISOString()
+            };
+            console.log(`✅ [v6.0.1 ROOT CAUSE #2] AppContext.freshData[${rowIndex}] synchronisé avec justification`);
+            console.log(`   → hour: ${hour}, team: ${teamNumber}`);
+            console.log(`   → impactTRS: ${impactTRS}, impactTRG: ${impactTRG}`);
+            
+            // 🎯 v6.0.1 ROOT CAUSE #2: Déclencher mise à jour du graphique après sync AppContext
+            // PROBLÈME: Graphique lit depuis AppContext mais n'est pas rafraîchi après justification
+            // SOLUTION: Appeler updateChartFromTableDirect() pour forcer relecture depuis AppContext.freshData
+            if (window.dashboard && typeof window.dashboard.updateChartFromTableDirect === 'function') {
+              setTimeout(() => {
+                console.log(`📈 [v6.0.1 ROOT CAUSE #2] Mise à jour graphique après justification...`);
+                window.dashboard.updateChartFromTableDirect();
+                console.log(`✅ [v6.0.1 ROOT CAUSE #2] Graphique mis à jour`);
+              }, 50); // Petit délai pour laisser l'AppContext se stabiliser
+            }
+          } else {
+            console.error(`❌ [v6.0.1 ROOT CAUSE #2] Ligne ${hour}_${teamNumber} INTROUVABLE dans AppContext.freshData!`);
+          }
+        } else {
+          console.error(`❌ [v6.0.1 ROOT CAUSE #2] AppContext.freshData INDISPONIBLE!`);
+        }
         logger.debug('🔍 [v2.8.8] Clé normalisée:', { hour: this.currentDowntimeData.hour, team: teamNumber, key: normalizedKey });
         
         // DIAGNOSTIC: Vérifier immédiatement après l'ajout
@@ -1370,7 +1326,12 @@
         logger.debug('   - updateDowntimeCell existe?', typeof window.dashboard.updateDowntimeCell);
         
         if (typeof window.dashboard.updateDowntimeCell === 'function') {
+          logger.debug('Planification mise à jour cellule');
+          console.error('   → hour:', hour, 'team:', team);
+          console.error('   → justifiedDowntimes.has(downtimeKey):', window.dashboard.justifiedDowntimes.has(downtimeKey));
           setTimeout(() => {
+            logger.debug('Mise à jour cellule exécutée');
+            console.error('   → justifiedDowntimes.has(downtimeKey) NOW:', window.dashboard.justifiedDowntimes.has(downtimeKey));
             try {
               logger.debug('🔥 [v4.1.9] Exécution updateDowntimeCell dans setTimeout...');
               window.dashboard.updateDowntimeCell(
@@ -1378,12 +1339,15 @@
                 team   // Utiliser variable validée
               );
               logger.info('✅ [v4.1.9] Cellule d\'arrêt mise à jour visuellement');
+              console.error('✅✅✅ [v4.1.11] updateDowntimeCell TERMINÉ');
             } catch (err) {
               logger.error('❌ [v4.1.9] Erreur updateDowntimeCell:', err);
+              console.error('❌❌❌ [v4.1.11] ERREUR updateDowntimeCell:', err);
             }
           }, 0); // Prochaine boucle d'événements
         } else {
           logger.warn('⚠️ [v4.1.9] updateDowntimeCell n\'existe pas');
+          console.error('❌❌❌ [v4.1.11] updateDowntimeCell N\'EXISTE PAS');
         }
         
         // 🔧 v4.1.9: Arrêter le clignotement APRÈS updateDowntimeCell
@@ -1614,17 +1578,17 @@
     }
   };
   
-  // Initialiser
-  window.multiDowntimeJustifications.init();
-  // ✅ v2.9.17: Module initialisé (logs désactivés pour console propre)
+  // ✅ v4.1.17: Module window.multiDowntimeJustifications créé avec succès
   
-  }; // Fin de initMultiDowntime
-  
-  // 🚀 v2.9.17: Initialisation propre sans logs verbeux
+  // 🚀 v4.1.12: Initialiser immédiatement (init() attend window.dashboard en interne)
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initMultiDowntime);
+    document.addEventListener('DOMContentLoaded', () => {
+      logger.debug('DOMContentLoaded - Initialisation module justifications');
+      window.multiDowntimeJustifications.init();
+    });
   } else {
-    initMultiDowntime();
+    logger.debug('DOM prêt - Initialisation module justifications');
+    window.multiDowntimeJustifications.init();
   }
 
 })();
