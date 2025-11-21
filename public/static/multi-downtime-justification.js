@@ -1272,6 +1272,34 @@
         window.dashboard.justifiedDowntimes.set(normalizedKey, downtimeData);
         logger.info('✅ [v2.8.8] Arrêt marqué comme justifié:', normalizedKey, downtimeData);
         
+        // 🔥 v9.2.5: DÉCLENCHER PRODUCTION-SYNC via ProductionState
+        // CAUSE RACINE: Justifications sauvegardées dans Map locale mais ProductionSync jamais notifié
+        // SOLUTION: Appeler ProductionState.updateJustifications() qui émettra UPDATE_JUSTIFICATIONS
+        // → ProductionSync écoutera l'événement et déclenchera enqueueRow() → saveRow() → apiSave() → 4 couches
+        if (window.ProductionState && typeof window.ProductionState.updateJustifications === 'function') {
+          // Récupérer rowId depuis le DOM
+          const row = window.dashboard.findRowByHourTeam(hour, teamNumber);
+          if (row) {
+            const rowId = row.dataset.id;
+            if (rowId && rowId !== 'null' && rowId !== 'undefined') {
+              // Appeler ProductionState avec array de justifications
+              const success = window.ProductionState.updateJustifications(rowId, this.justifications);
+              if (success) {
+                logger.info(`🔥 [v9.2.5] ProductionState.updateJustifications() appelé → ProductionSync va se déclencher!`);
+                logger.info(`   → rowId: ${rowId}, ${this.justifications.length} justification(s)`);
+              } else {
+                logger.error(`❌ [v9.2.5] ProductionState.updateJustifications() ÉCHEC - rowId introuvable: ${rowId}`);
+              }
+            } else {
+              logger.warn(`⚠️ [v9.2.5] rowId manquant pour ${hour}_${teamNumber}, ProductionState non mis à jour`);
+            }
+          } else {
+            logger.error(`❌ [v9.2.5] Ligne introuvable pour ${hour}_${teamNumber}, ProductionState non mis à jour`);
+          }
+        } else {
+          logger.error('❌ [v9.2.5] ProductionState.updateJustifications() INDISPONIBLE!');
+        }
+        
         // 🎯 v6.0.1 ROOT CAUSE #2: Mettre à jour AppContext.freshData avec les justifications!
         // PROBLÈME: saveRowData() lit depuis AppContext.freshData qui ne contient PAS les impactTRS/impactTRG
         // CAUSE: Justifications sauvegardées dans justifiedDowntimes Map mais pas dans AppContext.freshData
