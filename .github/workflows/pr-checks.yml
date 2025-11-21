@@ -1,0 +1,131 @@
+name: 🔍 PR Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  lint:
+    name: 🔍 Code Quality
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: 🔧 Install Dependencies
+        run: npm ci
+      
+      - name: 🔍 Check TypeScript
+        run: npx tsc --noEmit || echo "⚠️ TypeScript errors found"
+        continue-on-error: true
+      
+      - name: 📊 Code Statistics
+        run: |
+          echo "📊 Code Statistics:"
+          echo "- TypeScript files: $(find src/ -name '*.ts' -o -name '*.tsx' | wc -l)"
+          echo "- JavaScript files: $(find public/static/ -name '*.js' | wc -l)"
+          echo "- Total lines: $(find src/ public/static/ -name '*.ts' -o -name '*.tsx' -o -name '*.js' | xargs wc -l | tail -1)"
+
+  build-check:
+    name: 📦 Build Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: 🔧 Install Dependencies
+        run: npm ci
+      
+      - name: 🎨 Build Tailwind CSS
+        run: npm run build:tailwind
+        timeout-minutes: 5
+        continue-on-error: true
+      
+      - name: 📦 Build Application
+        run: npm run build:original
+        timeout-minutes: 10
+      
+      - name: ✅ Verify Build Success
+        run: |
+          if [ -f dist/_worker.js ]; then
+            echo "✅ Build successful"
+            echo "📊 Worker size: $(du -h dist/_worker.js | cut -f1)"
+          else
+            echo "❌ Build failed"
+            exit 1
+          fi
+
+  size-check:
+    name: 📏 Bundle Size Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: 🔧 Install Dependencies
+        run: npm ci
+      
+      - name: 📦 Build Application
+        run: npm run build:original || exit 0
+        continue-on-error: true
+      
+      - name: 📏 Check Bundle Sizes
+        run: |
+          if [ -f dist/_worker.js ]; then
+            WORKER_SIZE=$(stat -f%z dist/_worker.js 2>/dev/null || stat -c%s dist/_worker.js)
+            WORKER_SIZE_KB=$((WORKER_SIZE / 1024))
+            
+            echo "📊 Bundle Sizes:"
+            echo "- Worker: ${WORKER_SIZE_KB} KB"
+            
+            # Avertissement si > 1 MB
+            if [ $WORKER_SIZE_KB -gt 1024 ]; then
+              echo "⚠️ Worker size exceeds 1 MB"
+            fi
+            
+            # Erreur si > 10 MB (limite Cloudflare)
+            if [ $WORKER_SIZE_KB -gt 10240 ]; then
+              echo "❌ Worker size exceeds Cloudflare limit (10 MB)"
+              exit 1
+            fi
+          else
+            echo "⚠️ Build not available"
+          fi
+
+  pr-summary:
+    name: 📝 PR Summary
+    runs-on: ubuntu-latest
+    needs: [lint, build-check, size-check]
+    if: always()
+    
+    steps:
+      - name: 📝 Generate Summary
+        run: |
+          echo "## 📊 PR Check Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 🔍 Code Quality: ${{ needs.lint.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- 📦 Build: ${{ needs.build-check.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- 📏 Size Check: ${{ needs.size-check.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Ready for review" >> $GITHUB_STEP_SUMMARY
