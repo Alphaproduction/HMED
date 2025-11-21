@@ -1,5 +1,5 @@
 /**
- * 🔄 PRODUCTION SYNC v9.0.9
+ * 🔄 PRODUCTION SYNC v9.1.0
  * Système de synchronisation MULTICOUCHES avec debounce 5s
  * 
  * ARCHITECTURE:
@@ -8,18 +8,20 @@
  *   1. LocalStorage (synchrone, instantané)
  *   2. SessionStorage (synchrone, instantané)
  *   3. IndexedDB (asynchrone, ~10ms)
- *   4. Cloudflare D1 (asynchrone, ~100-500ms)
+ *   4. Cloudflare D1 (asynchrone, ~100-500ms via POST /api/production)
+ * - 🔥 v9.1.0: Récupération date depuis dateSelector, URL ou AppContext
  * - 🔥 v9.0.9: Lecture depuis DOM (au lieu de ProductionState)
  * - Payloads TOUJOURS complets
  * - Sauvegarde atomique (quantités + justifications ensemble)
  * 
- * @version 9.0.9
+ * @version 9.1.0
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.0.9 CHARGÉ - MULTICOUCHES + DEBOUNCE 5S + DOM', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
-console.log('✅ [v9.0.9] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
-console.log('✅ [v9.0.9] Lecture DIRECTE depuis DOM (indépendant de ProductionState)');
+console.log('%c🔄 PRODUCTION SYNC v9.1.0 CHARGÉ - MULTICOUCHES + DEBOUNCE 5S + FIX DATE', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.1.0] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
+console.log('✅ [v9.1.0] Date récupérée depuis dateSelector/URL/AppContext');
+console.log('✅ [v9.1.0] Route D1: POST /api/production (INSERT OR IGNORE + UPDATE)');
 
 class ProductionSync {
   constructor() {
@@ -224,29 +226,62 @@ class ProductionSync {
   }
   
   /**
-   * 🔥 v9.0.9: Lecture données depuis DOM (au lieu de ProductionState)
+   * 🔥 v9.1.0: Récupère la date de production depuis plusieurs sources
+   */
+  getCurrentProductionDate() {
+    // 1️⃣ Depuis le sélecteur de date
+    const dateInput = document.getElementById('dateSelector');
+    if (dateInput && dateInput.value) {
+      return dateInput.value;
+    }
+    
+    // 2️⃣ Depuis l'URL (ex: ?date=2025-11-21)
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlDate = urlParams.get('date');
+    if (urlDate) {
+      return urlDate;
+    }
+    
+    // 3️⃣ Depuis AppContext
+    if (window.AppContext?.currentDate) {
+      return window.AppContext.currentDate;
+    }
+    
+    // 4️⃣ Date du jour par défaut
+    const today = new Date().toISOString().split('T')[0];
+    console.warn(`⚠️ [v9.1.0] Date non trouvée, utilisation date du jour: ${today}`);
+    return today;
+  }
+  
+  /**
+   * 🔥 v9.1.0: Lecture données depuis DOM (au lieu de ProductionState)
    */
   readRowDataFromDOM(rowId) {
     // Trouver la ligne dans le tableau
     const rowElement = document.querySelector(`tr[data-id="${rowId}"]`);
     if (!rowElement) {
-      console.error(`❌ [v9.0.9] Ligne DOM introuvable: ${rowId}`);
+      console.error(`❌ [v9.1.0] Ligne DOM introuvable: ${rowId}`);
       return null;
     }
     
     // Extraire les données depuis les inputs
     const hour = rowElement.dataset.hour;
     const team = rowElement.dataset.team;
-    const date = rowElement.dataset.date || new Date().toISOString().split('T')[0];
+    
+    // 🔥 v9.1.0: Récupérer date depuis sources multiples
+    const date = rowElement.dataset.date || this.getCurrentProductionDate();
     
     const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
     const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
     const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
     
+    console.log(`📅 [v9.1.0] Date récupérée: ${date} pour ${hour} T${team}`);
+    
     // Construire payload
     return {
       id: rowId,
       production_date: date,
+      date: date,  // Alias pour compatibilité
       hour: hour,
       team_number: parseInt(team),
       quantity_produced: producedInput ? parseInt(producedInput.value) || 0 : 0,

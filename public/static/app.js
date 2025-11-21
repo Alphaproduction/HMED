@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.0.9 - LECTURE DOM DIRECTE
-// MISE À JOUR: 2025-11-21 (Production-sync lit DOM)
+// VERSION: v9.1.0 - FIX DATE + ROUTE D1
+// MISE À JOUR: 2025-11-21 (Date depuis dateSelector + POST /api/production)
 //
-// 🔥 v9.0.9: production-sync.js lit DIRECTEMENT depuis DOM
-console.log('%c🔥🔥🔥 APP.JS v9.0.9 CHARGÉ - SAUVEGARDE 5s MULTICOUCHES + DOM!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🔥 v9.1.0: Date récupérée correctement + Route D1 créée
+console.log('%c🔥🔥🔥 APP.JS v9.1.0 CHARGÉ - SAUVEGARDE 5s MULTICOUCHES + FIX DATE!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');

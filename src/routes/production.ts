@@ -26,6 +26,20 @@ const updateProductionSchema = z.object({
   production_date: z.string().optional()
 })
 
+// 🔧 v9.1.0: Schéma pour sauvegarde multicouches (production-sync.js)
+const multiLayerSaveSchema = z.object({
+  production_date: z.string(),
+  date: z.string().optional(),  // Alias
+  hour: z.string(),
+  team_number: z.number(),
+  quantity_produced: z.number().min(0).nullable().optional(),
+  quantity_compliant: z.number().min(0).nullable().optional(),
+  operator_comment: z.string().optional(),
+  fabrication_order: z.string().optional(),
+  batch_number: z.string().optional(),
+  justifications: z.array(z.any()).optional()
+})
+
 // 🔧 Schéma de validation pour emergency-save
 const emergencySaveSchema = z.object({
   id: z.number(),
@@ -39,6 +53,60 @@ const emergencySaveSchema = z.object({
   value: z.any().optional(),
   timestamp: z.number().optional(),
   emergency: z.boolean().optional()
+})
+
+// 🔥 v9.1.0: Route POST /api/production (sauvegarde multicouches)
+// Utilisée par production-sync.js pour sauvegarder vers D1
+productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      console.error('❌ [v9.1.0] D1 Database non disponible')
+      return c.json({ success: false, error: 'Database unavailable' }, 503)
+    }
+    
+    const payload = c.req.valid('json')
+    const date = payload.production_date || payload.date
+    const { hour, team_number, quantity_produced, quantity_compliant, operator_comment } = payload
+    
+    console.log(`💾 [v9.1.0] POST /api/production: ${date} ${hour} T${team_number}`)
+    
+    // 1️⃣ Créer la ligne si elle n'existe pas (INSERT OR IGNORE)
+    await DB.prepare(`
+      INSERT OR IGNORE INTO production_data 
+      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment)
+      VALUES (?, ?, ?, NULL, NULL, '')
+    `).bind(date, hour, team_number).run()
+    
+    // 2️⃣ Mettre à jour avec les valeurs fournies (UPDATE)
+    const result = await DB.prepare(`
+      UPDATE production_data 
+      SET quantity_produced = ?, 
+          quantity_compliant = ?, 
+          operator_comment = ?,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(
+      quantity_produced ?? null, 
+      quantity_compliant ?? null, 
+      operator_comment || '', 
+      date, 
+      hour, 
+      team_number
+    ).run()
+    
+    console.log(`✅ [v9.1.0] Sauvegardé: ${date} ${hour} T${team_number} → produced=${quantity_produced}`)
+    
+    return c.json({ 
+      success: true, 
+      message: 'Sauvegarde réussie',
+      affected: result.meta.changes 
+    }, 200)
+    
+  } catch (error) {
+    console.error('❌ [v9.1.0] Erreur POST /api/production:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
 })
 
 // Route: POST /api/production/ensure
