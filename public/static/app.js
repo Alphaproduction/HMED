@@ -2650,19 +2650,29 @@ class ProductionDashboard {
           logger.debug('🔍 [5a/6] window.updateChartObjectiveDataset non disponible (graphique optionnel)');
         }
         
-        // 📌 ÉTAPE 6: Mettre à jour tous les outils du dashboard (alertes, etc.)
-        // 🔧 v4.0.87: SUPPRIMÉ - Appel synchrone updateAllDisplays() causait race condition
-        // PROBLÈME: updateAllDisplays() appelé AVANT que le DOM soit rendu → Total: 0
-        // SOLUTION: Utiliser setTimeout pour garantir rendu DOM complet
+        // 📌 ÉTAPE 6: Recalculer métriques et mettre à jour UI
+        // 🔥 v9.2.3: OPTIMISÉ - Recalculer depuis AppContext au lieu de lire DOM
         setTimeout(() => {
-          if (typeof this.updateAllDisplays === 'function') {
-            logger.info('🔄 [6/6] Appel updateAllDisplays() avec objectif (après rendu):', this.theoreticalHourlyTarget);
-            this.updateAllDisplays();
-          } else {
-            logger.info('🔄 [6/6] Appel updateAllDashboardTools() (fallback)');
-            this.updateAllDashboardTools();
+          logger.info('🔄 [6/6] Recalcul métriques avec nouvel objectif...');
+          
+          // Recalculer métriques avec nouvel objectif
+          if (window.AppContext?.freshData) {
+            const currentFilters = { date: this.currentDate, team: this.currentTeam };
+            const { global, hourly } = this.calculateAllMetrics(window.AppContext.freshData, currentFilters);
+            window.AppContext.globalMetrics = global;
+            window.AppContext.hourlyMetrics = hourly;
+            
+            // Mettre à jour graphique
+            if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+              window.productionChart.loadDataFromContext();
+            }
+            
+            // Mettre à jour jauges TRS/TRG
+            this.updateTRSGauges(window.AppContext.freshData, global);
+            
+            logger.info('✅ [6/6] UI mise à jour avec nouvel objectif');
           }
-        }, 200); // Délai de 200ms pour garantir rendu DOM
+        }, 200); // Délai pour garantir propagation
         
         logger.info(`✅✅✅ Objectif horaire complètement mis à jour: ${newTarget} unités/heure\n`);
       });
@@ -2729,13 +2739,11 @@ class ProductionDashboard {
           setTimeout(() => icon.classList.remove('scale-110'), 200);
         }
         
-        // S'assurer que les données sont à jour avant génération du rapport
-        this.refreshAllData();
+        // 🔥 v9.2.3: OPTIMISÉ - Générer rapport depuis AppContext (source de vérité)
+        // AppContext.freshData contient déjà toutes les données à jour
+        // Pas besoin de updateAllDashboardTools() qui lit depuis DOM
         
-        // Mettre à jour tous les outils pour avoir les dernières données
-        this.updateAllDashboardTools();
-        
-        // Générer le rapport avec les données les plus récentes
+        // Générer le rapport avec données AppContext
         setTimeout(async () => {
           await this.generateAICReport();
         }, 100);
@@ -6028,14 +6036,27 @@ class ProductionDashboard {
         logger.info(`✅ [PAC v4.0.242] Ligne ${justification.hour} T${justification.team} marquée justifiée dans AppContext`);
       }
       
-      // Rafraîchir uniquement les UI tools (SANS recharger D1)
-      this.updateAllDashboardTools();
-      this.updatePriorityAlerts(window.AppContext.freshData);
+      // 🔥 v9.2.3: OPTIMISÉ - Mise à jour UI depuis AppContext (PAS depuis DOM)
+      // AppContext.freshData déjà mis à jour ci-dessus (is_justified = 1)
+      // On rafraîchit UNIQUEMENT les composants UI (SANS recharger D1)
       
-      // 🔥 v4.0.255: CRITIQUE - Mise à jour AUTOMATIQUE Alertes Prioritaires après justification
-      // BESOIN: Afficheur "Notifications prioritaires" doit refléter immédiatement la justification
-      // SOLUTION: Appeler updateCriticalAlerts() qui lit depuis DOM et met à jour les alertes
-      logger.info('📢 [v4.0.255] Mise à jour Alertes Critiques après justification...');
+      // 1. Recalculer métriques avec nouvelle justification
+      const currentFilters = { date: this.currentDate, team: this.currentTeam };
+      const { global, hourly } = this.calculateAllMetrics(window.AppContext.freshData, currentFilters);
+      window.AppContext.globalMetrics = global;
+      window.AppContext.hourlyMetrics = hourly;
+      
+      // 2. Graphique - LECTURE depuis AppContext mis à jour
+      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+        window.productionChart.loadDataFromContext();
+        logger.info('✅ [v9.2.3] Graphique mis à jour depuis AppContext après justification');
+      }
+      
+      // 3. Jauges TRS/TRG
+      this.updateTRSGauges(window.AppContext.freshData, global);
+      
+      // 4. Alertes prioritaires
+      this.updatePriorityAlerts(window.AppContext.freshData);
       this.updateCriticalAlerts();
       
       window._justificationInProgress = false;
@@ -6086,14 +6107,27 @@ class ProductionDashboard {
         logger.info(`✅ [PAC v4.0.242] Ligne ${hour} T${team} marquée NON justifiée dans AppContext`);
       }
       
-      // Rafraîchir uniquement les UI tools (SANS recharger D1)
-      this.updateAllDashboardTools();
-      this.updatePriorityAlerts(window.AppContext.freshData);
+      // 🔥 v9.2.3: OPTIMISÉ - Mise à jour UI depuis AppContext (PAS depuis DOM)
+      // AppContext.freshData déjà mis à jour ci-dessus (is_justified = 0)
+      // On rafraîchit UNIQUEMENT les composants UI (SANS recharger D1)
       
-      // 🔥 v4.0.255: CRITIQUE - Mise à jour AUTOMATIQUE Alertes Prioritaires après justification
-      // BESOIN: Afficheur "Notifications prioritaires" doit refléter immédiatement la justification
-      // SOLUTION: Appeler updateCriticalAlerts() qui lit depuis DOM et met à jour les alertes
-      logger.info('📢 [v4.0.255] Mise à jour Alertes Critiques après justification...');
+      // 1. Recalculer métriques après suppression justification
+      const currentFilters = { date: this.currentDate, team: this.currentTeam };
+      const { global, hourly } = this.calculateAllMetrics(window.AppContext.freshData, currentFilters);
+      window.AppContext.globalMetrics = global;
+      window.AppContext.hourlyMetrics = hourly;
+      
+      // 2. Graphique - LECTURE depuis AppContext mis à jour
+      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+        window.productionChart.loadDataFromContext();
+        logger.info('✅ [v9.2.3] Graphique mis à jour depuis AppContext après suppression justification');
+      }
+      
+      // 3. Jauges TRS/TRG
+      this.updateTRSGauges(window.AppContext.freshData, global);
+      
+      // 4. Alertes prioritaires
+      this.updatePriorityAlerts(window.AppContext.freshData);
       this.updateCriticalAlerts();
       
       window._justificationInProgress = false;
@@ -16632,23 +16666,25 @@ if (window.queueManager) {
       dashboard.showSaveIndicator(row, 'saved');
     }
     
-    // 🎯 v4.0.264: FLUX UNIDIRECTIONNEL - UN SEUL POINT DE RAFRAÎCHISSEMENT
-    // ❌ SUPPRIMÉ: Multiples appels (updatePriorityAlerts, loadDataFromTable, updateKPIsFromTable)
-    // ✅ SIMPLIFIÉ: 1 seul appel loadDataFromContext() qui rafraîchit TOUT
+    // 🎯 v9.2.3: SUPPRESSION DOUBLON - production-sync.js fait déjà loadProductionData()
+    // ❌ SUPPRIMÉ: window.productionChart.loadDataFromContext() (REDONDANT)
+    // ✅ OPTIMISÉ: production-sync.js → loadProductionData() → recharge TOUT (graphique inclus)
     
-    // 🔄 Mise à jour UNIQUE depuis AppContext (source de vérité)
-    if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-      logger.info('🎯 [v4.0.264 REFACTOR] Rafraîchissement UNIQUE depuis AppContext.freshData');
-      window.productionChart.loadDataFromContext();
-    }
+    // 🔄 v9.2.3: ProductionSync.updateGraphAfterSave() fait déjà:
+    // 1. loadProductionData() → recharge D1
+    // 2. calculateAllMetrics() → calcule TRS/TRG
+    // 3. AppContext.hourlyMetrics → mis à jour
+    // 4. productionChart.loadDataFromContext() → appelé automatiquement par loadProductionData()
     
-    // 🚨 Alertes prioritaires (lit AppContext)
+    // Donc ici, on ne fait QUE les mises à jour UI supplémentaires:
+    
+    // 🚨 Alertes prioritaires (lit AppContext déjà mis à jour)
     dashboard.updatePriorityAlerts(window.AppContext.freshData);
     
-    // 📊 KPIs (lit AppContext)
+    // 📊 KPIs (lit AppContext déjà mis à jour)
     dashboard.updateKPIsFromTable();
     
-    logger.info(`✅ [v4.0.264 REFACTOR] Save success → Flux unidirectionnel appliqué`);
+    logger.info(`✅ [v9.2.3 OPTIMISÉ] Save success → UI mise à jour (graphique déjà rafraîchi par production-sync)`);
   });
   
   logger.info('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');
