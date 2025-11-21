@@ -1,5 +1,5 @@
 /**
- * 🔄 PRODUCTION SYNC v9.1.0
+ * 🔄 PRODUCTION SYNC v9.2.0
  * Système de synchronisation MULTICOUCHES avec debounce 5s
  * 
  * ARCHITECTURE:
@@ -9,12 +9,13 @@
  *   2. SessionStorage (synchrone, instantané)
  *   3. IndexedDB (asynchrone, ~10ms)
  *   4. Cloudflare D1 (asynchrone, ~100-500ms via POST /api/production)
+ * - 🔥 v9.2.0: CORRECTION CAUSE RACINE - NULL au lieu de 0 pour champs vides
  * - 🔥 v9.1.0: Récupération date depuis dateSelector, URL ou AppContext
  * - 🔥 v9.0.9: Lecture depuis DOM (au lieu de ProductionState)
  * - Payloads TOUJOURS complets
  * - Sauvegarde atomique (quantités + justifications ensemble)
  * 
- * @version 9.1.0
+ * @version 9.2.0
  * @date 2025-11-21
  */
 
@@ -277,6 +278,12 @@ class ProductionSync {
     
     console.log(`📅 [v9.1.0] Date récupérée: ${date} pour ${hour} T${team}`);
     
+    // 🔥 v9.2.0: Construire payload avec NULL pour champs vides
+    const qtyProduced = producedInput && producedInput.value !== '' ? parseInt(producedInput.value) : null;
+    const qtyCompliant = compliantInput && compliantInput.value !== '' ? parseInt(compliantInput.value) : null;
+    
+    console.log(`🔥 [v9.2.0] readRowDataFromDOM ${hour} T${team}: produced=${JSON.stringify(qtyProduced)} (input="${producedInput?.value}"), compliant=${JSON.stringify(qtyCompliant)} (input="${compliantInput?.value}")`);
+    
     // Construire payload
     return {
       id: rowId,
@@ -284,8 +291,9 @@ class ProductionSync {
       date: date,  // Alias pour compatibilité
       hour: hour,
       team_number: parseInt(team),
-      quantity_produced: producedInput ? parseInt(producedInput.value) || 0 : 0,
-      quantity_compliant: compliantInput ? parseInt(compliantInput.value) || 0 : 0,
+      // 🔥 v9.2.0: CORRECTION CAUSE RACINE - NULL au lieu de 0 pour champs vides
+      quantity_produced: qtyProduced,
+      quantity_compliant: qtyCompliant,
       operator_comment: commentInput ? commentInput.value : '',
       justifications: []  // TODO: Lire depuis DOM ou AppContext
     };

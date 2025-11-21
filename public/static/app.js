@@ -3110,17 +3110,23 @@ class ProductionDashboard {
         const producedVal = producedInput ? producedInput.value.trim() : '';
         const compliantVal = compliantInput ? compliantInput.value.trim() : '';
         
+        // 🔥 v9.2.0: Calculer valeurs avec NULL pour champs vides
+        const qtyProduced = producedVal === '' ? null : (window.safeParseInt ? window.safeParseInt(producedVal) : parseInt(producedVal));
+        const qtyCompliant = compliantVal === '' ? null : (window.safeParseInt ? window.safeParseInt(compliantVal) : parseInt(compliantVal));
+        
         currentInputValues.set(key, {
           id: id,
           hour: hour,
           team_number: parseInt(team),
-          quantity_produced: producedVal === '' ? null : (window.safeParseInt ? window.safeParseInt(producedVal) : (parseInt(producedVal) || 0)),
-          quantity_compliant: compliantVal === '' ? null : (window.safeParseInt ? window.safeParseInt(compliantVal) : (parseInt(compliantVal) || 0)),
+          // 🔥 v9.2.0: CORRECTION CAUSE RACINE - Supprimer || 0 qui convertit NaN en 0
+          quantity_produced: qtyProduced,
+          quantity_compliant: qtyCompliant,
           operator_comment: commentInput ? commentInput.value : '',
           _isUserInput: true, // Flag spécial pour indiquer priorité absolue
           _captureTime: now
         });
         logger.debug(`📝 [User Input Capture] ${key}: Valeurs utilisateur capturées (focus=${isFocused}, modified=${hasModifiedClass})`);
+        console.log(`🔥 [v9.2.0] User Input Capture ${key}: produced=${JSON.stringify(qtyProduced)} (input="${producedVal}"), compliant=${JSON.stringify(qtyCompliant)} (input="${compliantVal}")`);
       }
     });
     
