@@ -1024,7 +1024,8 @@ app.get('/', (c) => {
   // - Élimination 3 gestionnaires queue (QueueManager + patches)
   // - Calcul downtime unifié
   // - Justifications intégrées (pas séparées)
-  const APP_VERSION = '4.0.267-' + Date.now();
+  // 🔥 v9.2.1: Mise à jour automatique graphique après justification
+  const APP_VERSION = '9.2.1-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -1055,10 +1056,10 @@ app.get('/', (c) => {
           }
         `}</style>
         
-        {/* 🔥 v1.0.29: Script d'invalidation de cache INLINE (AVANT tout autre script) */}
+        {/* 🔥 v9.2.1: Script d'invalidation de cache INLINE (AVANT tout autre script) */}
         <script dangerouslySetInnerHTML={{__html: `
-          (async function forceV1029() {
-            console.log('🔥 [v1.0.29] INVALIDATION CACHE INLINE');
+          (async function forceV921() {
+            console.log('🔥 [v9.2.1] INVALIDATION CACHE INLINE - Mise à jour graphique automatique');
             
             // Supprimer Service Workers
             if ('serviceWorker' in navigator) {
@@ -1079,12 +1080,12 @@ app.get('/', (c) => {
             }
             
             // Si flag pas présent, recharger UNE FOIS
-            if (!sessionStorage.getItem('v1029-reloaded')) {
-              sessionStorage.setItem('v1029-reloaded', 'true');
-              console.log('🔄 Rechargement forcé v1.0.29...');
+            if (!sessionStorage.getItem('v921-reloaded')) {
+              sessionStorage.setItem('v921-reloaded', 'true');
+              console.log('🔄 Rechargement forcé v9.2.1...');
               setTimeout(() => window.location.reload(true), 500);
             } else {
-              console.log('✅ [v1.0.29] Cache nettoyé, chargement normal');
+              console.log('✅ [v9.2.1] Cache nettoyé, chargement normal');
             }
           })();
         `}} />
