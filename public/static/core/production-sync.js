@@ -564,53 +564,24 @@ class ProductionSync {
   
   /**
    * 🔥 v9.2.1: Mettre à jour le graphique après sauvegarde
+   * 🔥 v9.2.2: FIX CRITIQUE - Recharger TOUTES les données depuis D1 après sauvegarde
    * @param {Object} payload - Données sauvegardées
    */
   updateGraphAfterSave(payload) {
-    console.log(`📈 [v9.2.1] Démarrage mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
+    console.log(`📈 [v9.2.2] Démarrage mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
     
-    // 1️⃣ Mettre à jour AppContext.freshData avec les nouvelles valeurs
-    if (window.AppContext && window.AppContext.freshData) {
-      const rowIndex = window.AppContext.freshData.findIndex(row => 
-        row.hour === payload.hour && row.team_number === payload.team_number
-      );
+    // 🔥 SOLUTION DÉFINITIVE: Recharger TOUTES les données depuis D1
+    // Au lieu d'essayer de fusionner partiellement, on recharge tout pour garantir la cohérence
+    if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
+      console.log(`🔄 [v9.2.2] Rechargement complet des données depuis D1...`);
       
-      if (rowIndex !== -1) {
-        // Fusionner les nouvelles données avec l'existant
-        window.AppContext.freshData[rowIndex] = {
-          ...window.AppContext.freshData[rowIndex],
-          quantityProduced: payload.quantity_produced,
-          quantityCompliant: payload.quantity_compliant,
-          operator_comment: payload.operator_comment || '',
-          updated_at: new Date().toISOString()
-        };
-        console.log(`✅ [v9.2.1] AppContext.freshData[${rowIndex}] mis à jour`);
-      } else {
-        console.warn(`⚠️ [v9.2.1] Ligne ${payload.hour}_${payload.team_number} non trouvée dans AppContext.freshData`);
-      }
+      setTimeout(() => {
+        window.dashboard.loadProductionData();
+        console.log(`✅ [v9.2.2] Données rechargées - Graphique et alertes mis à jour automatiquement`);
+      }, 200); // 200ms pour laisser la sauvegarde D1 se propager
+    } else {
+      console.error(`❌ [v9.2.2] window.dashboard.loadProductionData() non disponible`);
     }
-    
-    // 2️⃣ Recalculer les métriques horaires
-    if (window.dashboard && typeof window.dashboard.calculateAllMetrics === 'function' && window.AppContext.freshData) {
-      const currentFilters = { team: window.AppContext.currentTeam || 'all' };
-      const { global, hourly } = window.dashboard.calculateAllMetrics(window.AppContext.freshData, currentFilters);
-      
-      // Mettre à jour AppContext avec les nouvelles métriques
-      window.AppContext.hourlyMetrics = hourly;
-      window.AppContext.globalMetrics = global;
-      console.log(`✅ [v9.2.1] AppContext.hourlyMetrics recalculé (${hourly.length} entrées)`);
-    }
-    
-    // 3️⃣ Mettre à jour le graphique
-    setTimeout(() => {
-      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-        console.log(`📊 [v9.2.1] Appel productionChart.loadDataFromContext()`);
-        window.productionChart.loadDataFromContext();
-        console.log(`✅ [v9.2.1] Graphique mis à jour automatiquement`);
-      } else {
-        console.warn(`⚠️ [v9.2.1] window.productionChart.loadDataFromContext() non disponible`);
-      }
-    }, 100); // 100ms pour laisser les calculs se terminer
   }
 }
 

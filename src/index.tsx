@@ -1025,7 +1025,8 @@ app.get('/', (c) => {
   // - Calcul downtime unifié
   // - Justifications intégrées (pas séparées)
   // 🔥 v9.2.1: Mise à jour automatique graphique après justification
-  const APP_VERSION = '9.2.1-' + Date.now();
+  // 🔥 v9.2.2: FIX CRITIQUE - Ne plus filtrer lignes vides (graphique + alertes)
+  const APP_VERSION = '9.2.2-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

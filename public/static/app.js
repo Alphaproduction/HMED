@@ -3535,31 +3535,18 @@ class ProductionDashboard {
   calculateAllMetrics(freshData, currentFilters) {
     console.log('🧮 [v9.0.2] Calcul métriques GLOBALES + HORAIRES...');
     
-    // 🔥 v9.1.1: FILTRER LES LIGNES VIDES **ET LES ZÉROS** (sauf "00" qui est arrêt total explicite)
-    // AVANT de calculer les métriques horaires pour le graphique
-    const dataWithProduction = freshData.filter(row => {
-      const qty = row.quantityProduced;
-      const qtyStr = String(qty);
-      
-      // ❌ EXCLURE: null, undefined, '', 0, '0'
-      // ✅ INCLURE: Tout nombre > 0, "00" (arrêt explicite)
-      const isValid = qty !== null && qty !== undefined && qty !== '' && !(qty === 0 || qtyStr === '0');
-      
-      if (!isValid) {
-        console.log(`⏭️ [v9.1.1] ${row.hour} T${row.team}: EXCLU du graphique (production=${JSON.stringify(qty)})`);
-      }
-      return isValid;
-    });
-    
-    console.log(`📊 [v9.0.2] ${freshData.length} lignes totales, ${dataWithProduction.length} lignes AVEC production`);
+    // 🔥 v9.2.2: NE PLUS FILTRER les lignes vides - Conserver TOUTES les lignes pour graphique cohérent
+    // Sinon, quand on ajoute une nouvelle ligne, les autres disparaissent du graphique
+    // Les lignes sans production auront juste des valeurs à 0
+    console.log(`📊 [v9.2.2] ${freshData.length} lignes totales (TOUTES conservées pour calculs complets)`);
     
     // Filtrer par équipe si nécessaire
-    let filteredData = dataWithProduction;
+    let filteredData = freshData;
     if (currentFilters.team && currentFilters.team !== 'all') {
-      filteredData = dataWithProduction.filter(row => row.team === parseInt(currentFilters.team));
+      filteredData = freshData.filter(row => row.team === parseInt(currentFilters.team));
     }
     
-    console.log(`📊 [v9.0.2] ${filteredData.length} lignes après filtre équipe`);
+    console.log(`📊 [v9.2.2] ${filteredData.length} lignes après filtre équipe (TOUTES conservées)`);
     
     // ═══════════════════════════════════════════════════════════════
     // CALCUL MÉTRIQUES GLOBALES
