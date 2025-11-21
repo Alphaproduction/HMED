@@ -1026,7 +1026,8 @@ app.get('/', (c) => {
   // - Justifications intégrées (pas séparées)
   // 🔥 v9.2.1: Mise à jour automatique graphique après justification
   // 🔥 v9.2.2: FIX CRITIQUE - Ne plus filtrer lignes vides (graphique + alertes)
-  const APP_VERSION = '9.2.2-' + Date.now();
+  // 🔥 v9.2.3: FIX PERTE DONNÉES - Ne jamais envoyer NULL au backend (spread conditionnel)
+  const APP_VERSION = '9.2.3-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

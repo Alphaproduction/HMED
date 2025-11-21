@@ -8016,16 +8016,28 @@ class ProductionDashboard {
       
       // 🔧 v1.0.5: CALCULER le downtime côté frontend (gère pauses déclarées + "00")
       // 🔥 v4.0.261: UTILISER rawProduced au lieu de produced (éviter transformation "0"→null)
-      // ✅ rawProduced préserve "0" comme STRING, calculateDowntime() le gère correctement
-      const downtime_minutes = this.calculateDowntime(rawProduced, hour, rawCompliant);
-      logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (rawProduced="${rawProduced}")`);
+      // 🔥 v9.2.2: FIX CAUSE RACINE - NE PAS calculer downtime pour lignes vides (NULL)
+      // Si rawProduced est vide, produced est null → downtime_minutes doit rester undefined
+      let downtime_minutes = undefined;
       
-      // 🔥 v4.0.262: LOG CRITIQUE - Tracer downtime calculé (FIX qty=0 && compliant=0 ignoré)
-      console.log(`🔥🔥🔥 [v4.0.262] DOWNTIME CALCULÉ POUR PERSISTENCE:`);
-      console.log(`   → hour: ${hour}, team: ${team}`);
-      console.log(`   → rawProduced: "${rawProduced}" (avant transformation)`);
-      console.log(`   → downtime_minutes: ${downtime_minutes} min`);
-      console.log(`   → Ce sera envoyé au backend et sauvegardé en D1`);
+      if (rawProduced !== '' && rawProduced !== '0') {
+        // ✅ rawProduced préserve "0" comme STRING, calculateDowntime() le gère correctement
+        downtime_minutes = this.calculateDowntime(rawProduced, hour, rawCompliant);
+        logger.debug(`🔧 [v1.0.5] Downtime calculé pour ${hour}: ${downtime_minutes.toFixed(2)} min (rawProduced="${rawProduced}")`);
+        
+        // 🔥 v4.0.262: LOG CRITIQUE - Tracer downtime calculé
+        console.log(`🔥🔥🔥 [v4.0.262] DOWNTIME CALCULÉ POUR PERSISTENCE:`);
+        console.log(`   → hour: ${hour}, team: ${team}`);
+        console.log(`   → rawProduced: "${rawProduced}" (avant transformation)`);
+        console.log(`   → downtime_minutes: ${downtime_minutes} min`);
+        console.log(`   → Ce sera envoyé au backend et sauvegardé en D1`);
+      } else {
+        // 🔥 v9.2.2: LIGNE VIDE - Ne pas calculer ni envoyer downtime_minutes
+        console.log(`🔥🔥🔥 [v9.2.2] LIGNE VIDE - Downtime NON calculé:`);
+        console.log(`   → hour: ${hour}, team: ${team}`);
+        console.log(`   → rawProduced: "${rawProduced}" (vide ou '0' fictif)`);
+        console.log(`   → downtime_minutes: undefined (ne sera PAS envoyé au backend)`);
+      }
       
       // 🔥 v4.0.190: DIRECTIVE 3 - Lire état COMPLET depuis AppContext.freshData
       // BUG ROOT CAUSE: Lecture depuis justifiedDowntimes Map (vide) → is_justified=0 → perte données
@@ -8075,8 +8087,11 @@ class ProductionDashboard {
         ...currentRowData,                    // ← État COMPLET depuis AppContext (is_justified inclus!)
         // Modifications utilisateur (saisie manuelle)
         id: id,
-        quantity_produced: produced,
-        quantity_compliant: compliant,
+        // 🔥 v9.2.2 FIX PERTE DONNÉES: Ne JAMAIS envoyer NULL au backend
+        // Si produced/compliant sont NULL, on NE les inclut PAS dans le payload
+        // Le backend ne mettra pas à jour ces colonnes → données D1 préservées
+        ...(produced !== null && { quantity_produced: produced }),
+        ...(compliant !== null && { quantity_compliant: compliant }),
         // 🔥 v4.0.251: CRITIQUE - Toujours utiliser la valeur DOM actuelle du commentaire
         // Ne PAS utiliser || car ça empêche l'effacement d'un commentaire existant
         // Si commentInput existe, utiliser sa valeur (même si vide)
@@ -8088,7 +8103,8 @@ class ProductionDashboard {
         // 🔥 v4.0.259: CRITICAL FIX - TOUJOURS utiliser downtime calculé (ligne 7990)
         // BUG ROOT CAUSE: Fallback vers currentRowData.downtime_minutes=0 depuis D1
         // SOLUTION: Toujours utiliser le calcul frais (calculateDowntime) pour garantir persistence
-        downtime_minutes: downtime_minutes
+        // 🔥 v9.2.2 FIX: Si undefined, ne pas inclure dans payload → D1 préserve NULL
+        ...(downtime_minutes !== undefined && { downtime_minutes: downtime_minutes })
       };
       
       logger.info(`✅ [v4.0.211] Payload COMPLET fusionné (is_justified préservé):`, mergedPayload);
