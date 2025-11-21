@@ -17292,6 +17292,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const playButton = document.getElementById('play-intro-button');
 
   if (videoContainer && video) {
+    // 🔥 v9.0.6: VÉRIFIER AUTHENTIFICATION AVANT DE JOUER LA VIDÉO
+    const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
+    
+    if (isAuthenticated) {
+      // Utilisateur déjà connecté → Skip intro, afficher dashboard directement
+      logger.info('✅ Utilisateur déjà authentifié → Skip vidéo intro');
+      videoContainer.remove();
+      return; // Sortir de la fonction, ne pas jouer la vidéo
+    }
+    
     logger.debug('🎬 Initialisation de la vidéo d\'introduction');
 
     // Fonction pour tenter le plein écran
@@ -17427,5 +17437,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   } else {
     logger.warn('⚠️ Éléments vidéo d\'introduction non trouvés, fonctionnalité optionnelle désactivée');
+    
+    // 🔥 v9.0.6: Si pas de vidéo intro, vérifier quand même l'authentification
+    const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
+    if (!isAuthenticated) {
+      logger.warn('❌ Utilisateur non authentifié → Redirection vers login');
+      window.location.href = '/static/login.html';
+    }
   }
 });

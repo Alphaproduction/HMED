@@ -272,6 +272,14 @@
 
         // Pré-remplir si "Se souvenir de moi" était coché
         window.addEventListener('load', () => {
+            // 🔥 v9.0.6: Rediriger si déjà authentifié
+            const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
+            if (isAuthenticated) {
+                console.log('✅ Utilisateur déjà authentifié → Redirection vers dashboard');
+                window.location.href = '/';
+                return;
+            }
+            
             const rememberedUser = localStorage.getItem('rememberedUser');
             if (rememberedUser) {
                 document.getElementById('username').value = rememberedUser;
