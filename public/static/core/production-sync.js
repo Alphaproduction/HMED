@@ -583,6 +583,33 @@ class ProductionSync {
       console.error(`❌ [v9.2.2] window.dashboard.loadProductionData() non disponible`);
     }
   }
+  
+  /**
+   * 🔥 v9.2.7: Nettoyer toutes les données IndexedDB
+   * Utilisé par le bouton RESET pour vider la couche IndexedDB
+   */
+  async clearIndexedDB() {
+    try {
+      if (!this.db) {
+        console.warn('⚠️ [v9.2.7] IndexedDB non initialisé, skip clear');
+        return;
+      }
+      
+      console.log('🗄️ [v9.2.7] Suppression de toutes les entrées IndexedDB...');
+      
+      const tx = this.db.transaction(['production'], 'readwrite');
+      const store = tx.objectStore('production');
+      
+      // Supprimer toutes les entrées
+      await store.clear();
+      
+      console.log('✅ [v9.2.7] IndexedDB vidé avec succès');
+      
+    } catch (error) {
+      console.error('❌ [v9.2.7] Erreur lors du nettoyage IndexedDB:', error);
+      throw error;
+    }
+  }
 }
 
 // ================================================================

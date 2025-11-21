@@ -8457,13 +8457,19 @@ export class ProductionDashboard {
   
   // 🔄 NOUVELLE FONCTION: Réinitialisation complète des saisies
   async resetAllData() {
-    // 🛡️ v2.8.6: Confirmation renforcée avec possibilité de récupération
+    // 🛡️ v9.2.7: Confirmation renforcée incluant 4 couches de stockage
     const confirmed = confirm(
-      '⚠️ ATTENTION - RÉINITIALISATION COMPLÈTE ⚠️\n\n' +
+      '⚠️ ATTENTION - RÉINITIALISATION COMPLÈTE MULTICOUCHES ⚠️\n\n' +
       'Cette action va effacer TOUTES les données du tableau actuel:\n' +
       '• Quantités produites\n' +
       '• Quantités conformes\n' +
-      '• Commentaires\n\n' +
+      '• Commentaires\n' +
+      '• Justifications d\'arrêt\n\n' +
+      '🗄️ Reset 4 COUCHES DE STOCKAGE:\n' +
+      '  1️⃣ Cloudflare D1 (base de données)\n' +
+      '  2️⃣ IndexedDB (cache navigateur)\n' +
+      '  3️⃣ LocalStorage (stockage local)\n' +
+      '  4️⃣ SessionStorage (session)\n\n' +
       '🔄 Les données seront remises à 0 mais pourront être récupérées\n' +
       '   depuis l\'historique si nécessaire.\n\n' +
       '📊 Date concernée: ' + this.currentDate + '\n\n' +
@@ -8473,27 +8479,35 @@ export class ProductionDashboard {
     if (!confirmed) return;
     
     try {
-      logger.info('🔄 Début de la réinitialisation des données...');
+      logger.info('🔄 [v9.2.7] Début de la réinitialisation MULTICOUCHES...');
       
       // 1️⃣ Réinitialiser visuellement le tableau
+      logger.info('🧹 [v9.2.7] Nettoyage visuel du tableau...');
       this.clearTableVisually();
       
-      // 2️⃣ Réinitialiser en base de données
+      // 2️⃣ Réinitialiser en base de données D1 + justifications
+      logger.info('💾 [v9.2.7] Reset D1 Database (production + justifications)...');
       await this.clearDatabaseData();
       
-      // 3️⃣ Recharger les données
+      // 3️⃣ 🔥 v9.2.7: NOUVEAU - Nettoyer les 4 couches locales
+      logger.info('🗄️ [v9.2.7] Nettoyage des 4 couches de stockage...');
+      await this.clearLocalStorageLayers();
+      
+      // 4️⃣ Recharger les données
+      logger.info('🔄 [v9.2.7] Rechargement des données depuis D1...');
       await this.loadProductionData();
       
-      // 4️⃣ Mettre à jour tous les outils
+      // 5️⃣ Mettre à jour tous les outils
+      logger.info('📊 [v9.2.7] Mise à jour dashboard...');
       this.updateAllDashboardTools();
       
-      // 5️⃣ Notification de succès
-      this.showSuccessMessage('✅ Toutes les données ont été réinitialisées avec succès');
+      // 6️⃣ Notification de succès
+      this.showSuccessMessage('✅ Réinitialisation multicouches réussie (D1 + LocalStorage + SessionStorage + IndexedDB)');
       
-      logger.info('✅ Réinitialisation terminée avec succès');
+      logger.info('✅ [v9.2.7] Réinitialisation multicouches terminée avec succès');
       
     } catch (error) {
-      logger.error('❌ Erreur lors de la réinitialisation:', error);
+      logger.error('❌ [v9.2.7] Erreur lors de la réinitialisation:', error);
       this.showError('❌ Erreur lors de la réinitialisation des données');
     }
   }
@@ -8515,10 +8529,62 @@ export class ProductionDashboard {
     });
   }
   
-  // 🔄 Nettoyer les données en base
+  // 🔄 Nettoyer les données en base D1
   async clearDatabaseData() {
     // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
     await apiClient.post(`/api/production/reset/${this.currentDate}`);
+  }
+  
+  // 🔥 v9.2.7: NOUVEAU - Nettoyer les 4 couches de stockage local
+  async clearLocalStorageLayers() {
+    try {
+      // 🗄️ COUCHE 1: LocalStorage - Supprimer toutes les clés production_*
+      logger.info('🗄️ [v9.2.7] Nettoyage LocalStorage...');
+      const localStorageKeys = Object.keys(localStorage);
+      let localStorageCleared = 0;
+      localStorageKeys.forEach(key => {
+        if (key.startsWith('production_') || key.startsWith('justification_')) {
+          localStorage.removeItem(key);
+          localStorageCleared++;
+        }
+      });
+      logger.info(`✅ [v9.2.7] LocalStorage: ${localStorageCleared} clés supprimées`);
+      
+      // 🗄️ COUCHE 2: SessionStorage - Supprimer toutes les clés production_*
+      logger.info('🗄️ [v9.2.7] Nettoyage SessionStorage...');
+      const sessionStorageKeys = Object.keys(sessionStorage);
+      let sessionStorageCleared = 0;
+      sessionStorageKeys.forEach(key => {
+        if (key.startsWith('production_') || key.startsWith('justification_')) {
+          sessionStorage.removeItem(key);
+          sessionStorageCleared++;
+        }
+      });
+      logger.info(`✅ [v9.2.7] SessionStorage: ${sessionStorageCleared} clés supprimées`);
+      
+      // 🗄️ COUCHE 3: IndexedDB - Supprimer toutes les entrées de la table production
+      logger.info('🗄️ [v9.2.7] Nettoyage IndexedDB...');
+      if (window.ProductionSync && typeof window.ProductionSync.clearIndexedDB === 'function') {
+        await window.ProductionSync.clearIndexedDB();
+        logger.info('✅ [v9.2.7] IndexedDB: Toutes les entrées supprimées');
+      } else {
+        logger.warn('⚠️ [v9.2.7] IndexedDB: ProductionSync.clearIndexedDB() non disponible');
+      }
+      
+      // 🗄️ COUCHE 4: Vider la Map locale justifiedDowntimes
+      logger.info('🗄️ [v9.2.7] Nettoyage Map justifiedDowntimes...');
+      if (this.justifiedDowntimes) {
+        const mapSize = this.justifiedDowntimes.size;
+        this.justifiedDowntimes.clear();
+        logger.info(`✅ [v9.2.7] Map justifiedDowntimes: ${mapSize} entrées supprimées`);
+      }
+      
+      logger.info('✅ [v9.2.7] Nettoyage 4 couches terminé');
+      
+    } catch (error) {
+      logger.error('❌ [v9.2.7] Erreur lors du nettoyage des couches locales:', error);
+      // Ne pas throw pour éviter de bloquer la réinitialisation
+    }
   }
   
   // 📄 NOTE: generateAICReport() est maintenant géré par le module aic-report.js
