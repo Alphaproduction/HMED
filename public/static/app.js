@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v4.0.247 - RÉCUPÉRATION AUTOMATIQUE DEPUIS DOM
-// MISE À JOUR: 2025-11-19 (Récupération downtime depuis titre modal)
+// VERSION: v9.0.8 - CONNEXION production-sync.js
+// MISE À JOUR: 2025-11-21 (Désactivation scheduleRowSave)
 //
-// 🔥 v4.0.247: RÉCUPÉRATION DE SECOURS - Extraction données depuis DOM
-console.log('%c🔥🔥🔥 APP.JS v4.0.248 CHARGÉ - FIX INDICATEURS TRS!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🔥 v9.0.8: scheduleRowSave() DÉSACTIVÉ → production-sync.js actif
+console.log('%c🔥🔥🔥 APP.JS v9.0.8 CHARGÉ - SAUVEGARDE 5s MULTICOUCHES!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -7521,57 +7521,18 @@ class ProductionDashboard {
       }
     });
     
-    // 🔥 v4.0.22: FONCTION UNIFIÉE DE SAUVEGARDE
+    // 🔥 v9.0.8: FONCTION DÉSACTIVÉE - production-sync.js gère maintenant
     const scheduleRowSave = (triggerType = 'input') => {
-      // Vérifier si au moins une valeur a changé
-      let hasChanges = false;
-      inputs.forEach(input => {
-        const fieldName = input.dataset.field;
-        if (fieldName) {
-          const lastValue = rowSaveState.lastSavedValues.get(fieldName);
-          if (input.value !== lastValue) {
-            hasChanges = true;
-          }
-        }
-      });
+      // ❌ DÉSACTIVÉ: production-sync.js (v9.0.0) gère la sauvegarde multicouches
+      console.log('[v9.0.8] scheduleRowSave() désactivé - production-sync.js actif');
       
-      // Si aucun changement réel, skip
-      if (!hasChanges) {
-        return;
+      // 🔥 CONNECTER LE NOUVEAU SYSTÈME DE SAUVEGARDE (majuscule!)
+      const rowId = row.dataset.id;
+      if (window.ProductionSync && typeof window.ProductionSync.enqueueRow === 'function') {
+        window.ProductionSync.enqueueRow(rowId);
+      } else {
+        console.error('❌ [v9.0.8] window.ProductionSync non disponible!');
       }
-      
-      // Clear le timeout existant
-      if (rowSaveState.saveTimeout) {
-        clearTimeout(rowSaveState.saveTimeout);
-      }
-      
-      // Délai selon le trigger
-      const delay = triggerType === 'blur' ? 0 : 300; // Immédiat pour blur, 300ms sinon
-      
-      rowSaveState.saveTimeout = setTimeout(() => {
-        // 🔥 v4.0.240: Logs diagnostic ultra-verbeux
-        const rowId = row.dataset.id;
-        const hour = row.dataset.hour;
-        const team = row.dataset.team;
-        console.log(`🔥🔥🔥 [v4.0.240 scheduleRowSave] DÉCLENCHEMENT SAUVEGARDE DIFFÉRÉE`);
-        console.log(`   → ID=${rowId}, hour=${hour}, team=${team}`);
-        console.log(`   → Délai écoulé: ${delay}ms`);
-        
-        // Sauvegarder la ligne
-        this.autoSaveRow(row);
-        
-        // Mettre à jour les valeurs sauvegardées
-        inputs.forEach(input => {
-          const fieldName = input.dataset.field;
-          if (fieldName) {
-            rowSaveState.lastSavedValues.set(fieldName, input.value);
-          }
-        });
-        
-        rowSaveState.pendingSave = false;
-      }, delay);
-      
-      rowSaveState.pendingSave = true;
     };
     
     inputs.forEach(input => {
