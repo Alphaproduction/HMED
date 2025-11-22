@@ -4145,21 +4145,45 @@ class ProductionDashboard {
       //   console.log(`✅ Justification restaurée depuis DB pour ${downtimeKey}`);
       // }
       
-      // ✅ OBJET PAR DÉFAUT COMPLET - Contient TOUS les champs attendus par createTableRow
-      // 🔥 FIX: quantity_produced doit être null (non saisie) et non 0 (zéro saisi)
-      const row = this.createTableRow(existing || {
+      // 🔒 v9.3.12: PROTECTION CELLULES RÉCEMMENT MODIFIÉES
+      // Si cellule protégée, préserver les valeurs actuelles du DOM au lieu d'utiliser D1
+      const cellKey = `${hourInfo.hour}_${hourInfo.team}`;
+      const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
+      
+      let dataToUse = existing || {
         id: null,
         hour: hourInfo.hour,
         team_number: hourInfo.team,
-        quantity_produced: null,  // 🔥 FIX: null au lieu de 0
-        quantity_compliant: null,  // 🔥 FIX: null au lieu de 0
+        quantity_produced: null,
+        quantity_compliant: null,
         quantity_rejected: 0,
         downtime_minutes: 0,
         operator_comment: '',
         fabrication_order: '',
         batch_number: '',
         is_justified: 0
-      });
+      };
+      
+      // 🔒 Si PROTÉGÉ: Lire valeurs actuelles du DOM
+      if (isRecentlyModified && existingRow) {
+        const producedInput = existingRow.querySelector('[data-field="quantity_produced"]');
+        const compliantInput = existingRow.querySelector('[data-field="quantity_compliant"]');
+        
+        if (producedInput) {
+          const currentValue = producedInput.value;
+          dataToUse = {
+            ...dataToUse,
+            quantity_produced: currentValue === '' ? null : currentValue,
+            quantity_compliant: compliantInput ? (compliantInput.value === '' ? null : compliantInput.value) : null
+          };
+          
+          const modifiedAt = window.recentlyModifiedCells.get(cellKey);
+          const elapsed = Date.now() - modifiedAt;
+          logger.info(`🔒 [createTableRow v9.3.12] ${cellKey}: PROTÉGÉ (${elapsed}ms) - Utiliser valeurs DOM au lieu de D1`);
+        }
+      }
+      
+      const row = this.createTableRow(dataToUse);
       tbody.appendChild(row);
     });
     } // Fin du else (création initiale)
