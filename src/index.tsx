@@ -1034,7 +1034,8 @@ app.get('/', (c) => {
   // 🐛 v9.3.10: FIX CRITIQUE - Supprimer rechargement D1 après sauvegarde (modifiait saisies)
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
-  const APP_VERSION = '9.3.12-' + Date.now();
+  // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
+  const APP_VERSION = '9.3.13-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

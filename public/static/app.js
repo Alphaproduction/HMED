@@ -1394,6 +1394,17 @@ class ProductionDashboard {
   updateTableRowData(row, data) {
     if (!row || !data) return false;
     
+    // 🔒 v9.3.13: PROTECTION CELLULES RÉCEMMENT MODIFIÉES
+    const cellKey = `${data.hour}_${data.team_number}`;
+    const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
+    
+    if (isRecentlyModified) {
+      const modifiedAt = window.recentlyModifiedCells.get(cellKey);
+      const elapsed = Date.now() - modifiedAt;
+      logger.info(`🔒 [updateTableRowData v9.3.13] ${cellKey}: PROTÉGÉ (${elapsed}ms) - SKIP mise à jour`);
+      return false; // Ne pas modifier la ligne
+    }
+    
     // Vérifier si les données ont changé
     const currentProduced = row.querySelector('[data-field="quantity_produced"]')?.value || '';
     const currentCompliant = row.querySelector('[data-field="quantity_compliant"]')?.value || '';
