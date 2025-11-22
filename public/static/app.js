@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.8 - FIX GRAPHIQUE COURBE TRS IDENTIQUE
-// MISE À JOUR: 2025-11-22 (Utiliser metrics.trg au lieu de recalculer)
+// VERSION: v9.3.9 - DEBUG COURBE TRS (Logs activés)
+// MISE À JOUR: 2025-11-22 (Activer logs debug pour diagnostiquer)
 //
-// 🐛 v9.3.8: FIX GRAPHIQUE - Courbe TRS violette change maintenant avec arrêts planifiés
-console.log('%c🔥🔥🔥 APP.JS v9.3.8 CHARGÉ - FIX COURBE TRS!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🐛 v9.3.9: DEBUG - Logs activés pour voir si impactTRS est pris en compte
+console.log('%c🔥🔥🔥 APP.JS v9.3.9 CHARGÉ - DEBUG TRS!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -3589,7 +3589,7 @@ class ProductionDashboard {
       const tableData = [{
         quantityProduced: row.quantityProduced || 0,
         quantityCompliant: row.quantityCompliant || 0,
-        downtime: row.downtime || 0,
+        downtime: row.downtime || 0,  // Downtime ORIGINAL (calculateTRSMetrics() va le filtrer selon impactTRS)
         hour: row.hour,
         team: row.team,
         hasJustification: row.hasJustification || false,
