@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.7 - FIX GRAPHIQUE TRS/TRG DIFFÉRENTS
-// MISE À JOUR: 2025-11-22 (Ajout impactTRG manquant dans hourlyMetrics)
+// VERSION: v9.3.8 - FIX GRAPHIQUE COURBE TRS IDENTIQUE
+// MISE À JOUR: 2025-11-22 (Utiliser metrics.trg au lieu de recalculer)
 //
-// 🐛 v9.3.7: FIX GRAPHIQUE - Graphique affiche maintenant TRS ≠ TRG avec arrêts planifiés
-console.log('%c🔥🔥🔥 APP.JS v9.3.7 CHARGÉ - FIX GRAPHIQUE TRS/TRG!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🐛 v9.3.8: FIX GRAPHIQUE - Courbe TRS violette change maintenant avec arrêts planifiés
+console.log('%c🔥🔥🔥 APP.JS v9.3.8 CHARGÉ - FIX COURBE TRS!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -3603,8 +3603,9 @@ class ProductionDashboard {
       // ✅ Calcul via ProductionCalc (SOURCE UNIQUE - même calcul que jauges)
       const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
       
-      // 🔥 v4.0.249: TRG = Performance × Qualité / 100 (SANS Disponibilité)
-      const trg = (metrics.performance * metrics.quality) / 100;
+      // 🐛 v9.3.8: FIX CRITIQUE - Utiliser metrics.trg (calculé avec disponibilité TRG)
+      // Au lieu de recalculer avec Performance × Qualité seulement
+      // metrics.trg inclut CORRECTEMENT la disponibilité TRG (tous les arrêts)
       
       return {
         hour: row.hour,
@@ -3618,7 +3619,7 @@ class ProductionDashboard {
         impactTRS: row.impactTRS, // 🔥 v4.0.249: Préserver pour traçabilité
         impactTRG: row.impactTRG, // 🐛 v9.3.7: Préserver impactTRG pour traçabilité graphique
         trs: metrics.trs,
-        efficiency: trg  // efficiency = TRG pour compatibilité graphique
+        efficiency: metrics.trg  // 🐛 v9.3.8: Utiliser metrics.trg au lieu de recalculer
       };
     });
     
