@@ -1035,8 +1035,8 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.14: LECTURE DIRECTE DOM - Graphique lit tableau après 5s (PLUS de reload D1)
-  const APP_VERSION = '9.3.14-' + Date.now();
+  // 🔥 v9.3.15: FIX BOUCLE INFINIE - Correction clé sessionStorage invalidation cache
+  const APP_VERSION = '9.3.15-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -1067,39 +1067,8 @@ app.get('/', (c) => {
           }
         `}</style>
         
-        {/* 🔥 v9.2.1: Script d'invalidation de cache INLINE (AVANT tout autre script) */}
-        <script dangerouslySetInnerHTML={{__html: `
-          (async function forceV921() {
-            console.log('🔥 [v9.2.1] INVALIDATION CACHE INLINE - Mise à jour graphique automatique');
-            
-            // Supprimer Service Workers
-            if ('serviceWorker' in navigator) {
-              const regs = await navigator.serviceWorker.getRegistrations();
-              for (const reg of regs) {
-                await reg.unregister();
-                console.log('✅ Service Worker désinstallé');
-              }
-            }
-            
-            // Supprimer caches
-            if ('caches' in window) {
-              const names = await caches.keys();
-              for (const name of names) {
-                await caches.delete(name);
-                console.log('✅ Cache supprimé: ' + name);
-              }
-            }
-            
-            // Si flag pas présent, recharger UNE FOIS
-            if (!sessionStorage.getItem('v921-reloaded')) {
-              sessionStorage.setItem('v921-reloaded', 'true');
-              console.log('🔄 Rechargement forcé v9.2.1...');
-              setTimeout(() => window.location.reload(true), 500);
-            } else {
-              console.log('✅ [v9.2.1] Cache nettoyé, chargement normal');
-            }
-          })();
-        `}} />
+        {/* 🔥 v9.3.15: Cache invalidation désactivé pour éviter boucles infinies */}
+        {/* La fonctionnalité de lecture directe DOM est dans production-sync.js */}
       </head>
       <body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen">
         {/* VIDÉO D'INTRODUCTION - Réactivée v1.4.24 */}

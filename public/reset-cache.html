@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reset Cache v9.3.15</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+        .status {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            font-family: monospace;
+            font-size: 14px;
+            text-align: left;
+        }
+        .status div {
+            margin: 5px 0;
+        }
+        .success { color: #10b981; }
+        .info { color: #3b82f6; }
+        .warning { color: #f59e0b; }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Reset Cache v9.3.15</h1>
+        <p>Correction du problème de boucle infinie</p>
+        
+        <div class="status" id="status">
+            <div class="info">⏳ Initialisation...</div>
+        </div>
+        
+        <button onclick="resetAndGo()">✅ Réinitialiser et accéder à l'application</button>
+        <button onclick="clearStorage()">🗑️ Nettoyer le stockage complet</button>
+    </div>
+
+    <script>
+        const log = (msg, type = 'info') => {
+            const status = document.getElementById('status');
+            const className = type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info';
+            status.innerHTML += `<div class="${className}">${msg}</div>`;
+        };
+
+        // Nettoyage au chargement
+        (async function init() {
+            log('🔍 Diagnostic du cache...');
+            
+            // 1. Vérifier sessionStorage
+            const oldKeys = Object.keys(sessionStorage).filter(k => k.includes('reload'));
+            if (oldKeys.length > 0) {
+                log(`⚠️ Trouvé ${oldKeys.length} clés de reload obsolètes: ${oldKeys.join(', ')}`, 'warning');
+            } else {
+                log('✅ Aucune clé de reload trouvée', 'success');
+            }
+            
+            // 2. Service Workers
+            if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                if (regs.length > 0) {
+                    log(`⚠️ Trouvé ${regs.length} service worker(s)`, 'warning');
+                } else {
+                    log('✅ Aucun service worker', 'success');
+                }
+            }
+            
+            // 3. Caches
+            if ('caches' in window) {
+                const names = await caches.keys();
+                if (names.length > 0) {
+                    log(`⚠️ Trouvé ${names.length} cache(s): ${names.join(', ')}`, 'warning');
+                } else {
+                    log('✅ Aucun cache', 'success');
+                }
+            }
+            
+            log('✅ Diagnostic terminé', 'success');
+        })();
+
+        async function resetAndGo() {
+            log('🧹 Nettoyage en cours...', 'info');
+            
+            // 1. Supprimer TOUTES les clés de reload dans sessionStorage
+            const keysToRemove = Object.keys(sessionStorage).filter(k => k.includes('reload'));
+            keysToRemove.forEach(k => {
+                sessionStorage.removeItem(k);
+                log(`🗑️ Supprimé: ${k}`, 'success');
+            });
+            
+            // 2. Supprimer Service Workers
+            if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for (const reg of regs) {
+                    await reg.unregister();
+                    log('🗑️ Service Worker désinstallé', 'success');
+                }
+            }
+            
+            // 3. Supprimer caches
+            if ('caches' in window) {
+                const names = await caches.keys();
+                for (const name of names) {
+                    await caches.delete(name);
+                    log(`🗑️ Cache supprimé: ${name}`, 'success');
+                }
+            }
+            
+            log('✅ Nettoyage terminé !', 'success');
+            log('🔄 Redirection vers l\'application...', 'info');
+            
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 1000);
+        }
+
+        async function clearStorage() {
+            log('🗑️ Nettoyage complet du stockage...', 'info');
+            
+            // Tout nettoyer
+            sessionStorage.clear();
+            localStorage.clear();
+            log('✅ SessionStorage et localStorage vidés', 'success');
+            
+            // Service Workers
+            if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for (const reg of regs) {
+                    await reg.unregister();
+                }
+                log('✅ Service Workers supprimés', 'success');
+            }
+            
+            // Caches
+            if ('caches' in window) {
+                const names = await caches.keys();
+                for (const name of names) {
+                    await caches.delete(name);
+                }
+                log('✅ Caches supprimés', 'success');
+            }
+            
+            log('✅ Stockage complet nettoyé !', 'success');
+            log('⚠️ Note: Vous perdrez vos données non sauvegardées', 'warning');
+        }
+    </script>
+</body>
+</html>
