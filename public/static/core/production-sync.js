@@ -609,19 +609,34 @@ class ProductionSync {
    * @param {Object} payload - Données sauvegardées
    */
   updateGraphAfterSave(payload) {
-    console.log(`📈 [v9.3.10] Mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
+    console.log(`📈 [v9.3.11] Mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
     
-    // 🐛 v9.3.10: FIX CRITIQUE - NE PLUS recharger depuis D1 après chaque sauvegarde
-    // Le rechargement automatique ÉCRASAIT les données fraîchement saisies par l'opérateur
-    // car D1 n'était pas encore à jour (latence 200ms insuffisante)
+    // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protéger les cellules fraîchement modifiées
+    // Marquer la cellule comme "récemment modifiée" pour éviter l'écrasement
+    const cellKey = `${payload.hour}_${payload.team_number}`;
     
-    // ✅ NOUVELLE APPROCHE: Le graphique se met à jour via AppContext.hourlyMetrics
-    // qui est déjà recalculé dans calculateAndStoreMetrics() appelé par saveRowData()
-    console.log(`✅ [v9.3.10] Graphique mis à jour via AppContext (PAS de rechargement D1)`);
+    // Stocker timestamp de dernière modification (global)
+    if (!window.recentlyModifiedCells) {
+      window.recentlyModifiedCells = new Map();
+    }
+    window.recentlyModifiedCells.set(cellKey, Date.now());
     
-    // 🔥 Si besoin de forcer la mise à jour du graphique uniquement:
-    if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-      window.productionChart.loadDataFromContext();
+    console.log(`🔒 [v9.3.11] Cellule ${cellKey} PROTÉGÉE pendant 5 secondes`);
+    
+    // Nettoyer après 5 secondes (temps suffisant pour propagation D1)
+    setTimeout(() => {
+      window.recentlyModifiedCells.delete(cellKey);
+      console.log(`🔓 [v9.3.11] Cellule ${cellKey} déprotégée`);
+    }, 5000);
+    
+    // ✅ RECHARGER depuis D1 pour mettre à jour tous les outils (KPIs, alertes, graphiques)
+    if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
+      console.log(`🔄 [v9.3.11] Rechargement INTELLIGENT depuis D1 (protection cellules actives)...`);
+      
+      setTimeout(() => {
+        window.dashboard.loadProductionData();
+        console.log(`✅ [v9.3.11] Données rechargées - KPIs, alertes et graphiques à jour`);
+      }, 500); // 500ms pour propagation D1 (augmenté de 200ms)
     }
   }
   

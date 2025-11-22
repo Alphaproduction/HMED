@@ -1032,7 +1032,8 @@ app.get('/', (c) => {
   // 🐛 v9.3.8: FIX COURBE TRS - Utiliser metrics.trg au lieu de recalculer (Perf×Qual)
   // 🐛 v9.3.9: DEBUG - Activer logs pour diagnostiquer pourquoi courbe TRS ne change pas
   // 🐛 v9.3.10: FIX CRITIQUE - Supprimer rechargement D1 après sauvegarde (modifiait saisies)
-  const APP_VERSION = '9.3.10-' + Date.now();
+  // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
+  const APP_VERSION = '9.3.11-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

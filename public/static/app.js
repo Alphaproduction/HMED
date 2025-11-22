@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.9 - DEBUG COURBE TRS (Logs activés)
-// MISE À JOUR: 2025-11-22 (Activer logs debug pour diagnostiquer)
+// VERSION: v9.3.11 - RECHARGEMENT INTELLIGENT (Protection cellules)
+// MISE À JOUR: 2025-11-22 (Protection cellules récemment modifiées)
 //
-// 🐛 v9.3.9: DEBUG - Logs activés pour voir si impactTRS est pris en compte
-console.log('%c🔥🔥🔥 APP.JS v9.3.9 CHARGÉ - DEBUG TRS!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🐛 v9.3.11: Rechargement D1 réactivé avec protection 5s des cellules modifiées
+console.log('%c🔥🔥🔥 APP.JS v9.3.11 CHARGÉ - RECHARGEMENT INTELLIGENT!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -3486,18 +3486,26 @@ class ProductionDashboard {
       let finalQuantityProduced = quantityProduced;
       let finalQuantityCompliant = quantityCompliant;
       
-      if (justifications.length > 0 && prodRow) {
+      // 🔒 v9.3.11: PROTECTION CELLULES RÉCEMMENT MODIFIÉES
+      const cellKey = `${hourInfo.hour}_${hourInfo.team}`;
+      const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
+      
+      if (isRecentlyModified) {
+        const modifiedAt = window.recentlyModifiedCells.get(cellKey);
+        const elapsed = Date.now() - modifiedAt;
+        console.log(`🔒 [FUSION v9.3.11] ${cellKey}: PROTÉGÉ (modifié il y a ${elapsed}ms) - SKIP rapatriement D1`);
+      } else if (justifications.length > 0 && prodRow) {
         // ✅ RAPATRIER depuis D1 les valeurs persistées lors de la justification
         if (prodRow.downtime_minutes !== null && prodRow.downtime_minutes !== undefined) {
           finalDowntimeMinutes = prodRow.downtime_minutes;
-          console.log(`🔀 [FUSION v4.0.230] ${justifKey}: Rapatriement downtime_minutes=${finalDowntimeMinutes} depuis D1`);
+          console.log(`🔀 [FUSION v9.3.11] ${justifKey}: Rapatriement downtime_minutes=${finalDowntimeMinutes} depuis D1`);
         }
         
         // ✅ RAPATRIER quantités si présentes dans D1 (protection contre écrasement)
         if (prodRow.quantity_produced !== null && prodRow.quantity_produced !== undefined) {
           finalQuantityProduced = parseInt(prodRow.quantity_produced) || 0;
           finalQuantityCompliant = parseInt(prodRow.quantity_compliant) || 0;
-          console.log(`🔀 [FUSION v4.0.230] ${justifKey}: Rapatriement QTE prod=${finalQuantityProduced}, conf=${finalQuantityCompliant} depuis D1`);
+          console.log(`🔀 [FUSION v9.3.11] ${justifKey}: Rapatriement QTE prod=${finalQuantityProduced}, conf=${finalQuantityCompliant} depuis D1`);
         }
       }
       
@@ -15980,12 +15988,22 @@ class ProductionDashboard {
         const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
         const commentInput = row.querySelector('[data-field="operator_comment"]');
         
-        // 🔧 v1.0.1: Utiliser displayValue pour reconvertir les codes spéciaux "00"
-        if (producedInput) {
-          producedInput.value = window.displayValue ? window.displayValue(rowData.quantity_produced) : rowData.quantity_produced;
-        }
-        if (compliantInput) {
-          compliantInput.value = window.displayValue ? window.displayValue(rowData.quantity_compliant) : rowData.quantity_compliant;
+        // 🔒 v9.3.11: PROTECTION CELLULES RÉCEMMENT MODIFIÉES
+        const cellKey = `${rowData.hour}_${rowData.team}`;
+        const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
+        
+        if (isRecentlyModified) {
+          const modifiedAt = window.recentlyModifiedCells.get(cellKey);
+          const elapsed = Date.now() - modifiedAt;
+          logger.info(`🔒 [restoreSnapshot v9.3.11] ${cellKey}: PROTÉGÉ (modifié il y a ${elapsed}ms) - SKIP restauration`);
+        } else {
+          // 🔧 v1.0.1: Utiliser displayValue pour reconvertir les codes spéciaux "00"
+          if (producedInput) {
+            producedInput.value = window.displayValue ? window.displayValue(rowData.quantity_produced) : rowData.quantity_produced;
+          }
+          if (compliantInput) {
+            compliantInput.value = window.displayValue ? window.displayValue(rowData.quantity_compliant) : rowData.quantity_compliant;
+          }
         }
         // 🔒 v4.0.88: PROTECTION - Ne restaurer commentaire QUE si local est vide
         if (commentInput) {
