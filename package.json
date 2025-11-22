@@ -8,6 +8,7 @@
     "dev:sandbox": "wrangler pages dev dist --d1=aic-760-production --local --ip 0.0.0.0 --port 3000",
     "dev:simple": "bash scripts/start-dev-simple.sh",
     "build": "bash scripts/build-optimized.sh",
+    "build:safe": "bash scripts/safe-build.sh",
     "build:original": "npm run build:tailwind && vite build",
     "build:tailwind": "npx tailwindcss -i ./public/static/tailwind-input.css -o ./public/static/tailwind-output.css --minify",
     "build:fast": "bash scripts/build-fast.sh",
