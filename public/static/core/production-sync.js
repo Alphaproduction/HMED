@@ -609,19 +609,19 @@ class ProductionSync {
    * @param {Object} payload - Données sauvegardées
    */
   updateGraphAfterSave(payload) {
-    console.log(`📈 [v9.2.2] Démarrage mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
+    console.log(`📈 [v9.3.10] Mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
     
-    // 🔥 SOLUTION DÉFINITIVE: Recharger TOUTES les données depuis D1
-    // Au lieu d'essayer de fusionner partiellement, on recharge tout pour garantir la cohérence
-    if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
-      console.log(`🔄 [v9.2.2] Rechargement complet des données depuis D1...`);
-      
-      setTimeout(() => {
-        window.dashboard.loadProductionData();
-        console.log(`✅ [v9.2.2] Données rechargées - Graphique et alertes mis à jour automatiquement`);
-      }, 200); // 200ms pour laisser la sauvegarde D1 se propager
-    } else {
-      console.error(`❌ [v9.2.2] window.dashboard.loadProductionData() non disponible`);
+    // 🐛 v9.3.10: FIX CRITIQUE - NE PLUS recharger depuis D1 après chaque sauvegarde
+    // Le rechargement automatique ÉCRASAIT les données fraîchement saisies par l'opérateur
+    // car D1 n'était pas encore à jour (latence 200ms insuffisante)
+    
+    // ✅ NOUVELLE APPROCHE: Le graphique se met à jour via AppContext.hourlyMetrics
+    // qui est déjà recalculé dans calculateAndStoreMetrics() appelé par saveRowData()
+    console.log(`✅ [v9.3.10] Graphique mis à jour via AppContext (PAS de rechargement D1)`);
+    
+    // 🔥 Si besoin de forcer la mise à jour du graphique uniquement:
+    if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+      window.productionChart.loadDataFromContext();
     }
   }
   
