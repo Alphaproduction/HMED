@@ -1028,7 +1028,8 @@ app.get('/', (c) => {
   // 🔥 v9.2.2: FIX CRITIQUE - Ne plus filtrer lignes vides (graphique + alertes)
   // 🔥 v9.2.3: FIX PERTE DONNÉES - Ne jamais envoyer NULL au backend (spread conditionnel)
   // 🔥 v9.2.4: SUPPRESSION DOUBLONS - Appels redondants loadDataFromContext supprimés
-  const APP_VERSION = '9.2.4-' + Date.now();
+  // 🐛 v9.3.7: FIX GRAPHIQUE TRS/TRG - Ajouter impactTRG dans hourlyMetrics et aggregatedData
+  const APP_VERSION = '9.3.7-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

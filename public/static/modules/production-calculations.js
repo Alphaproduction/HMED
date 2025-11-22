@@ -45,7 +45,7 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
   const isDoubleZero = String(quantityProduced) === '00';
   
   if (isDoubleZero) {
-    console.log(`✅ [v4.0.267] "00" détecté → Arrêt total pour ${hour}`);
+    // console.log(`✅ [v4.0.267] "00" détecté → Arrêt total pour ${hour}`);
     // Retourner 60 min (ou temps ajusté si pause)
   }
   
@@ -68,7 +68,7 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
   if (isDoubleZero && isBreakHour && hour) {
     const pauseMinutes = getPauseMinutesForHour(hour);
     if (pauseMinutes >= 60) {
-      console.log(`🔥 [v1.0.29.4] "00" + pause complète (60min) détecté pour ${hour} → downtime=60`);
+      // console.log(`🔥 [v1.0.29.4] "00" + pause complète (60min) détecté pour ${hour} → downtime=60`);
       return 60; // Arrêt total explicite
     }
   }
@@ -241,29 +241,39 @@ export function calculateEfficiency(totalProduced, theoreticalTotal) {
  * Calcule les métriques TRS (Taux de Rendement Synthétique)
  * 🔥 v4.0.94: CORRECTION - Calcul du temps RÉEL (périodes partielles vendredi)
  * 🔥 v4.0.111: EXCLUSION ARRÊTS JUSTIFIÉS - Ne compte que les arrêts non planifiés
- * @param {Array} tableData - Données du tableau [{quantityProduced, quantityCompliant, downtime, hour?, team?, hasJustification?, ...}]
+ * 🔥 v9.3.0: FIX CRITIQUE - Calcul séparé TRS (sans planifiés) vs TRG (avec tous arrêts)
+ * @param {Array} tableData - Données du tableau [{quantityProduced, quantityCompliant, downtime, hour?, team?, hasJustification?, impactTRS?, impactTRG?, ...}]
  * @param {number} hourlyTarget - Objectif horaire
- * @returns {Object} - {trs, trg, availability, performance, quality}
+ * @returns {Object} - {trs, trg, availability, availabilityTRG, performance, quality}
  */
 export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
   const workingHours = tableData.length;
   
-  // 🔥 v4.0.156: Compter UNIQUEMENT les arrêts qui impactent TRS
-  // impactTRS = 0 → Arrêt PLANIFIÉ (pause, changement de série) → N'impacte PAS TRS
-  // impactTRS = 1 → Arrêt NON PLANIFIÉ (panne, attente) → Impacte TRS
-  const totalDowntime = tableData.reduce((sum, row) => {
+  // 🔥 v9.3.0: Calculer DEUX totaux séparés:
+  // 1. totalDowntimeTRS = UNIQUEMENT arrêts NON PLANIFIÉS (impactTRS=1)
+  // 2. totalDowntimeTRG = TOUS les arrêts (planifiés + non planifiés)
+  
+  let totalDowntimeTRS = 0;   // Pour TRS (seulement impactTRS=1)
+  let totalDowntimeTRG = 0;   // Pour TRG (tous les arrêts)
+  
+  tableData.forEach(row => {
     const impactTRS = row.impactTRS !== undefined ? row.impactTRS : 1;
+    const impactTRG = row.impactTRG !== undefined ? row.impactTRG : 1;
+    const downtime = row.downtime || 0;
     
-    // Si impactTRS = 0, c'est un arrêt PLANIFIÉ qui ne doit PAS impacter la disponibilité
-    if (impactTRS === 0) {
-      console.log(`⏭️  [v4.0.156] Arrêt PLANIFIÉ EXCLU du TRS: ${row.hour} Équipe ${row.team} - ${row.downtime}min (impactTRS=0)`);
-      return sum; // Ne pas ajouter au downtime
+    // 🔥 v9.3.0: TRS - Compter uniquement arrêts NON PLANIFIÉS
+    if (impactTRS === 1) {
+      totalDowntimeTRS += downtime;
+      // console.log(`🔴 [v9.3.0] Arrêt NON PLANIFIÉ (impact TRS): ${row.hour} Équipe ${row.team} - ${downtime}min`);
+    } else {
+      // console.log(`⏭️  [v9.3.0] Arrêt PLANIFIÉ (pas impact TRS): ${row.hour} Équipe ${row.team} - ${downtime}min`);
     }
     
-    // Si impactTRS = 1, c'est un arrêt qui impacte le TRS
-    console.log(`🔴 [v4.0.156] Arrêt impactant TRS: ${row.hour} Équipe ${row.team} - ${row.downtime}min (impactTRS=${impactTRS})`);
-    return sum + (row.downtime || 0);
-  }, 0);
+    // 🔥 v9.3.0: TRG - Compter TOUS les arrêts (impactTRG devrait toujours être 1)
+    if (impactTRG === 1) {
+      totalDowntimeTRG += downtime;
+    }
+  });
   
   // 🔧 v1.0.8: Utiliser toNumber() pour gérer "00" correctement
   const toNum = window.toNumber || Number;
@@ -293,13 +303,22 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
     }
   });
   
-  // 🐛 v1.0.8: Logs de débogage
-  console.log(`📊 [v4.0.94 calculateTRSMetrics] Créneaux: ${workingHours}, Temps RÉEL: ${totalProductionMinutes}min, Downtime: ${totalDowntime}min`);
-  console.log(`📊 [calculateTRSMetrics] Total produit: ${totalProduced}, Total conforme: ${totalCompliant}`);
+  // 🐛 v9.3.0: Logs séparés TRS vs TRG (DÉSACTIVÉS pour éviter re-render)
+  // console.log(`📊 [v9.3.0 calculateTRSMetrics] Créneaux: ${workingHours}, Temps RÉEL: ${totalProductionMinutes}min`);
+  // console.log(`   🔵 Downtime TRS (non planifiés): ${totalDowntimeTRS}min`);
+  // console.log(`   🟢 Downtime TRG (tous arrêts): ${totalDowntimeTRG}min`);
+  // console.log(`   📦 Total produit: ${totalProduced}, Total conforme: ${totalCompliant}`);
   
-  // Calcul disponibilité (temps sans arrêt / temps total RÉEL)
-  const availability = totalProductionMinutes > 0 
-    ? ((totalProductionMinutes - totalDowntime) / totalProductionMinutes * 100) 
+  // 🔥 v9.3.0: Calcul DEUX disponibilités différentes
+  // 1. availabilityTRS = Pour TRS (exclut arrêts planifiés)
+  // 2. availabilityTRG = Pour TRG (inclut tous arrêts)
+  
+  const availabilityTRS = totalProductionMinutes > 0 
+    ? ((totalProductionMinutes - totalDowntimeTRS) / totalProductionMinutes * 100) 
+    : 0;
+  
+  const availabilityTRG = totalProductionMinutes > 0 
+    ? ((totalProductionMinutes - totalDowntimeTRG) / totalProductionMinutes * 100) 
     : 0;
   
   // Calcul performance (production réelle / production théorique AJUSTÉE)
@@ -314,21 +333,23 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
     ? (totalCompliant / totalProduced * 100) 
     : 0;
   
-  console.log(`📊 [calculateTRSMetrics] Disponibilité: ${availability.toFixed(1)}%, Performance: ${performance.toFixed(1)}%, Qualité: ${quality.toFixed(1)}%`);
+  // console.log(`📊 [v9.3.0] Disponibilité TRS: ${availabilityTRS.toFixed(1)}%, Disponibilité TRG: ${availabilityTRG.toFixed(1)}%`);
+  // console.log(`📊 [v9.3.0] Performance: ${performance.toFixed(1)}%, Qualité: ${quality.toFixed(1)}%`);
   
-  // 🔥 v4.0.155: TRS = Disponibilité × Performance × Qualité / 10000
-  const trs = (availability * performance * quality) / 10000;
+  // 🔥 v9.3.0: TRS = Disponibilité TRS × Performance × Qualité / 10000
+  const trs = (availabilityTRS * performance * quality) / 10000;
   
-  // 🔥 v4.0.155: TRG = Performance × Qualité / 100 (SANS Disponibilité)
-  // DIFFÉRENCE CRITIQUE: TRS inclut Disponibilité, TRG non
-  const trg = (performance * quality) / 100;
+  // 🔥 v9.3.0: TRG = Disponibilité TRG × Performance × Qualité / 10000
+  // NOUVELLE FORMULE: TRG inclut AUSSI la disponibilité, mais avec TOUS les arrêts
+  const trg = (availabilityTRG * performance * quality) / 10000;
   
-  console.log(`✅ [v4.0.155] TRS=${trs.toFixed(1)}% (avec Disp), TRG=${trg.toFixed(1)}% (sans Disp)`);
+  // console.log(`✅ [v9.3.0] TRS=${trs.toFixed(1)}% (sans arrêts planifiés), TRG=${trg.toFixed(1)}% (avec tous arrêts)`);
   
   return {
     trs: Math.max(0, Math.min(100, trs)),
     trg: Math.max(0, Math.min(100, trg)),
-    availability: Math.max(0, Math.min(100, availability)),
+    availability: Math.max(0, Math.min(100, availabilityTRS)),  // Pour TRS
+    availabilityTRG: Math.max(0, Math.min(100, availabilityTRG)),  // 🆕 Pour TRG
     performance: Math.max(0, Math.min(100, performance)),
     quality: Math.max(0, Math.min(100, quality))
   };

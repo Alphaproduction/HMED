@@ -1,10 +1,10 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.1.1 - FIX FILTRAGE ZÉROS
-// MISE À JOUR: 2025-11-21 (Exclusion lignes avec quantité=0)
+// VERSION: v9.3.7 - FIX GRAPHIQUE TRS/TRG DIFFÉRENTS
+// MISE À JOUR: 2025-11-22 (Ajout impactTRG manquant dans hourlyMetrics)
 //
-// 🔥 v9.1.1: Filtrage lignes vides ET zéros (sauf "00" arrêt explicite)
-console.log('%c🔥🔥🔥 APP.JS v9.1.1 CHARGÉ - FIX GRAPHIQUE 60MIN!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🐛 v9.3.7: FIX GRAPHIQUE - Graphique affiche maintenant TRS ≠ TRG avec arrêts planifiés
+console.log('%c🔥🔥🔥 APP.JS v9.3.7 CHARGÉ - FIX GRAPHIQUE TRS/TRG!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -1159,6 +1159,7 @@ class ProductionDashboard {
       hasJustification: row.hasJustification,
       downtimeJustified: row.downtimeJustified,
       impactTRS: row.impactTRS,  // 🔥 v4.0.157: Inclure impactTRS
+      impactTRG: row.impactTRG,  // 🐛 v9.3.7: Inclure impactTRG pour calcul TRG correct
       isPlannedDowntime: row.isPlannedDowntime,
       justificationType: row.justificationType
     }));
@@ -3594,7 +3595,9 @@ class ProductionDashboard {
         hasJustification: row.hasJustification || false,
         downtimeJustified: row.hasJustification || false,
         // 🔥 v4.0.249: CRITIQUE - Ajouter impactTRS pour différencier arrêts planifiés/non planifiés
-        impactTRS: row.impactTRS !== undefined ? row.impactTRS : 1
+        impactTRS: row.impactTRS !== undefined ? row.impactTRS : 1,
+        // 🐛 v9.3.7: CRITIQUE - Ajouter impactTRG pour calcul TRG correct dans graphique
+        impactTRG: row.impactTRG !== undefined ? row.impactTRG : 1
       }];
       
       // ✅ Calcul via ProductionCalc (SOURCE UNIQUE - même calcul que jauges)
@@ -3613,6 +3616,7 @@ class ProductionDashboard {
         downtimeJustified: row.downtimeJustified,
         hasJustification: row.hasJustification,
         impactTRS: row.impactTRS, // 🔥 v4.0.249: Préserver pour traçabilité
+        impactTRG: row.impactTRG, // 🐛 v9.3.7: Préserver impactTRG pour traçabilité graphique
         trs: metrics.trs,
         efficiency: trg  // efficiency = TRG pour compatibilité graphique
       };
@@ -6640,7 +6644,10 @@ class ProductionDashboard {
         hour: d.hour,
         team: d.team_number,
         hasJustification: d.is_justified === 1,
-        downtimeJustified: d.is_justified === 1
+        downtimeJustified: d.is_justified === 1,
+        // 🐛 v9.3.6: Passer impactTRS/impactTRG pour graphique correct
+        impactTRS: d.impact_trs !== undefined ? d.impact_trs : 1,
+        impactTRG: d.impact_trg !== undefined ? d.impact_trg : 1
       }];
       
       // ✅ Calcul via ProductionCalc (SOURCE UNIQUE)
@@ -6663,7 +6670,10 @@ class ProductionDashboard {
         hour: d.hour,
         team: d.team_number,
         hasJustification: d.is_justified === 1,
-        downtimeJustified: d.is_justified === 1
+        downtimeJustified: d.is_justified === 1,
+        // 🐛 v9.3.6: Passer impactTRS/impactTRG pour graphique correct
+        impactTRS: d.impact_trs !== undefined ? d.impact_trs : 1,
+        impactTRG: d.impact_trg !== undefined ? d.impact_trg : 1
       }];
       
       // ✅ Calcul via ProductionCalc pour obtenir metrics.performance correct
@@ -8412,8 +8422,9 @@ class ProductionDashboard {
         // 🔥 v4.0.147: INCLURE TOUS les arrêts (justifiés + non justifiés)
         const toNum = window.toNumber || Number;
         tableData.forEach(row => {
-          totalProduced += toNum(row.quantityProduced);
-          totalCompliant += toNum(row.quantityCompliant);
+          // 🐛 v9.3.4: Forcer conversion nombre (pas string concat)
+          totalProduced += Number(toNum(row.quantityProduced)) || 0;
+          totalCompliant += Number(toNum(row.quantityCompliant)) || 0;
           
           // 🔥 v4.0.147: TOTAL = TOUS les arrêts (justifiés + non justifiés)
           totalDowntime += row.downtime;
@@ -8440,8 +8451,9 @@ class ProductionDashboard {
           
           // 🔥 v4.0.153: INCLURE TOUS les arrêts (justifiés + non justifiés)
           const toNum = window.toNumber || ((v) => Number(v) || 0);
-          totalProduced += toNum(produced);
-          totalCompliant += toNum(compliant);
+          // 🐛 v9.3.4: Double conversion pour éviter concat string
+          totalProduced += Number(toNum(produced)) || 0;
+          totalCompliant += Number(toNum(compliant)) || 0;
           totalDowntime += downtime;
           totalRows++;
           
@@ -8454,8 +8466,11 @@ class ProductionDashboard {
       
       // Mettre à jour les cartes avec animation
       console.log(`🔥🔥🔥 [v4.0.153 updateMainDashboardCards] ÉCRITURE AFFICHEUR totalDowntime: ${Math.round(totalDowntime)} min`);
-      this.updateCardWithAnimation('totalProduction', totalProduced.toLocaleString());
-      this.updateCardWithAnimation('conformityRate', totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) + '%' : '0.0%');
+      // 🐛 v9.3.4: Sécurité conversion avant toLocaleString()
+      const safeTotal = Number(totalProduced) || 0;
+      this.updateCardWithAnimation('totalProduction', safeTotal.toLocaleString());
+      const safeCompliant = Number(totalCompliant) || 0;
+      this.updateCardWithAnimation('conformityRate', safeTotal > 0 ? ((safeCompliant / safeTotal) * 100).toFixed(1) + '%' : '0.0%');
       this.updateCardWithAnimation('totalDowntime', Math.round(totalDowntime));
       this.updateCardWithAnimation('efficiency', totalProduced > 0 ? ((totalProduced / (totalRows * hourlyTarget)) * 100).toFixed(1) + '%' : '0.0%');
       

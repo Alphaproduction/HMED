@@ -95,7 +95,19 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
       team_number
     ).run()
     
-    console.log(`✅ [v9.1.0] Sauvegardé: ${date} ${hour} T${team_number} → produced=${quantity_produced}`)
+    console.log(`✅ [v9.3.2] Sauvegardé: ${date} ${hour} T${team_number}`)
+    console.log(`   → quantity_produced: ${quantity_produced} (type: ${typeof quantity_produced})`)
+    console.log(`   → quantity_compliant: ${quantity_compliant} (type: ${typeof quantity_compliant})`)
+    console.log(`   → Rows affected: ${result.meta.changes}`)
+    
+    // 🔥 v9.3.2: Vérification immédiate après sauvegarde
+    const verification = await DB.prepare(`
+      SELECT quantity_produced, quantity_compliant 
+      FROM production_data 
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(date, hour, team_number).first()
+    
+    console.log(`🔍 [v9.3.2] Vérification DB après UPDATE:`, verification)
     
     return c.json({ 
       success: true, 
@@ -236,6 +248,21 @@ productionRoutes.get('/:date', async (c) => {
             AND dj.hour = production_data.hour 
             AND dj.team_number = production_data.team_number
         ) AS is_justified,
+        -- 🐛 v9.3.6: Récupérer impactTRS et impactTRG pour graphique TRS/TRG correct
+        COALESCE((
+          SELECT impactTRS FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trs,
+        COALESCE((
+          SELECT impactTRG FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trg,
         created_at,
         updated_at
       FROM production_data 

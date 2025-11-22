@@ -311,6 +311,7 @@ createCanvas() {
     const data = hourlyMetrics.map(metric => {
       const downtime = metric.downtime || 0;
       const impactTRS = metric.impactTRS !== undefined ? metric.impactTRS : 1;
+      const impactTRG = metric.impactTRG !== undefined ? metric.impactTRG : 1; // 🐛 v9.3.7: Lire impactTRG
       
       // 🔥 Si impactTRS = 0 (arrêt PLANIFIÉ), le downtime affiché doit être 0 pour TRS
       // Mais le downtime total (brut) reste pour traçabilité
@@ -328,6 +329,7 @@ createCanvas() {
         downtime: downtimeTRS,  // 🔥 v4.0.266: Downtime ajusté selon impactTRS
         downtimeBrut: downtime, // Conserver downtime brut pour traçabilité
         impactTRS: impactTRS,   // Conserver flag pour debugging
+        impactTRG: impactTRG,   // 🐛 v9.3.7: Conserver flag pour debugging TRG
         trs: Math.max(0, Math.min(100, metric.trs || 0)),
         trg: Math.max(0, Math.min(100, metric.efficiency || 0))  // efficiency = TRG pour graphique
       };

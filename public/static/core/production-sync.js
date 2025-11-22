@@ -20,10 +20,10 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.1.0 CHARGÉ - MULTICOUCHES + DEBOUNCE 5S + FIX DATE', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
-console.log('✅ [v9.1.0] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
-console.log('✅ [v9.1.0] Date récupérée depuis dateSelector/URL/AppContext');
-console.log('✅ [v9.1.0] Route D1: POST /api/production (INSERT OR IGNORE + UPDATE)');
+console.log('%c🔄 PRODUCTION SYNC v9.3.4 CHARGÉ - LOGS DEBUG OFF', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.3.4] LOGS DE DEBUG DÉSACTIVÉS (causaient re-render)');
+console.log('✅ [v9.3.4] Lecture robuste: input.value OU textContent');
+console.log('✅ [v9.3.4] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
 
 class ProductionSync {
   constructor() {
@@ -292,11 +292,39 @@ class ProductionSync {
     
     console.log(`📅 [v9.1.0] Date récupérée: ${date} pour ${hour} T${team}`);
     
-    // 🔥 v9.2.0: Construire payload avec NULL pour champs vides
-    const qtyProduced = producedInput && producedInput.value !== '' ? parseInt(producedInput.value) : null;
-    const qtyCompliant = compliantInput && compliantInput.value !== '' ? parseInt(compliantInput.value) : null;
+    // 🔥 v9.3.1: Lire depuis input.value OU depuis cellule textContent si input n'existe plus
+    let qtyProduced = null;
+    let qtyCompliant = null;
     
-    console.log(`🔥 [v9.2.0] readRowDataFromDOM ${hour} T${team}: produced=${JSON.stringify(qtyProduced)} (input="${producedInput?.value}"), compliant=${JSON.stringify(qtyCompliant)} (input="${compliantInput?.value}")`);
+    if (producedInput && producedInput.value !== '') {
+      // Cas 1: Input existe et a une valeur
+      qtyProduced = parseInt(producedInput.value);
+    } else {
+      // Cas 2: Input n'existe pas/plus, lire depuis la cellule parente
+      const producedCell = rowElement.children[2];  // 3ème colonne = quantityProduced
+      if (producedCell) {
+        const cellText = producedCell.textContent.trim();
+        if (cellText && cellText !== '' && cellText !== '-') {
+          qtyProduced = parseInt(cellText.replace(/[^\d]/g, ''));  // Enlever espaces/formatage
+        }
+      }
+    }
+    
+    if (compliantInput && compliantInput.value !== '') {
+      // Cas 1: Input existe et a une valeur
+      qtyCompliant = parseInt(compliantInput.value);
+    } else {
+      // Cas 2: Input n'existe pas/plus, lire depuis la cellule parente
+      const compliantCell = rowElement.children[3];  // 4ème colonne = quantityCompliant
+      if (compliantCell) {
+        const cellText = compliantCell.textContent.trim();
+        if (cellText && cellText !== '' && cellText !== '-') {
+          qtyCompliant = parseInt(cellText.replace(/[^\d]/g, ''));
+        }
+      }
+    }
+    
+    console.log(`🔥 [v9.3.1] readRowDataFromDOM ${hour} T${team}: produced=${JSON.stringify(qtyProduced)}, compliant=${JSON.stringify(qtyCompliant)}`);
     
     // Construire payload
     return {
