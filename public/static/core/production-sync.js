@@ -609,35 +609,43 @@ class ProductionSync {
    * @param {Object} payload - Données sauvegardées
    */
   updateGraphAfterSave(payload) {
-    console.log(`📈 [v9.3.11] Mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
+    console.log(`📈 [v9.3.14] Mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
     
-    // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protéger les cellules fraîchement modifiées
-    // Marquer la cellule comme "récemment modifiée" pour éviter l'écrasement
-    const cellKey = `${payload.hour}_${payload.team_number}`;
+    // 🔥 v9.3.14: NOUVEAU SYSTÈME - Lecture DIRECTE depuis tableau DOM
+    // Plus de rechargement D1 → Plus de problème d'écrasement !
     
-    // Stocker timestamp de dernière modification (global)
-    if (!window.recentlyModifiedCells) {
-      window.recentlyModifiedCells = new Map();
+    // ⏱️ Attendre 5 secondes après la FIN de saisie
+    // Annuler le timer précédent si nouvelle saisie
+    if (this.updateGraphTimer) {
+      clearTimeout(this.updateGraphTimer);
+      console.log(`⏱️ [v9.3.14] Timer précédent annulé (nouvelle saisie détectée)`);
     }
-    window.recentlyModifiedCells.set(cellKey, Date.now());
     
-    console.log(`🔒 [v9.3.11] Cellule ${cellKey} PROTÉGÉE pendant 5 secondes`);
-    
-    // Nettoyer après 5 secondes (temps suffisant pour propagation D1)
-    setTimeout(() => {
-      window.recentlyModifiedCells.delete(cellKey);
-      console.log(`🔓 [v9.3.11] Cellule ${cellKey} déprotégée`);
-    }, 5000);
-    
-    // ✅ RECHARGER depuis D1 pour mettre à jour tous les outils (KPIs, alertes, graphiques)
-    if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
-      console.log(`🔄 [v9.3.11] Rechargement INTELLIGENT depuis D1 (protection cellules actives)...`);
+    this.updateGraphTimer = setTimeout(() => {
+      console.log(`📊 [v9.3.14] 5 secondes écoulées → Lecture tableau DOM et mise à jour graphique`);
       
-      setTimeout(() => {
-        window.dashboard.loadProductionData();
-        console.log(`✅ [v9.3.11] Données rechargées - KPIs, alertes et graphiques à jour`);
-      }, 500); // 500ms pour propagation D1 (augmenté de 200ms)
-    }
+      // ✅ Lire DIRECTEMENT depuis le tableau DOM
+      if (window.dashboard && typeof window.dashboard.getTableData === 'function') {
+        const tableData = window.dashboard.getTableData();
+        console.log(`📋 [v9.3.14] ${tableData.length} lignes lues depuis tableau DOM`);
+        
+        // ✅ Calculer métriques depuis données DOM
+        if (typeof window.dashboard.calculateAndStoreMetrics === 'function') {
+          window.dashboard.calculateAndStoreMetrics(tableData);
+          console.log(`🧮 [v9.3.14] Métriques recalculées depuis DOM`);
+        }
+        
+        // ✅ Mettre à jour UNIQUEMENT le graphique (pas de reload D1)
+        if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
+          window.productionChart.loadDataFromContext();
+          console.log(`📈 [v9.3.14] Graphique mis à jour depuis AppContext`);
+        }
+        
+        console.log(`✅ [v9.3.14] Graphique mis à jour SANS rechargement D1`);
+      } else {
+        console.warn(`⚠️ [v9.3.14] window.dashboard.readDataFromTable() non disponible`);
+      }
+    }, 5000); // 5 secondes après la dernière saisie
   }
   
   /**

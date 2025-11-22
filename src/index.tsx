@@ -1035,7 +1035,8 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  const APP_VERSION = '9.3.13-' + Date.now();
+  // 🔥 v9.3.14: LECTURE DIRECTE DOM - Graphique lit tableau après 5s (PLUS de reload D1)
+  const APP_VERSION = '9.3.14-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
