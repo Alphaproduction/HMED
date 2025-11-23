@@ -892,11 +892,11 @@ class ProductionDashboard {
       // 2. Mettre à jour tous les KPIs
       this.updateKPIsFromTableData(tableData);
       
-      // 3. Mettre à jour les cartes principales avec MÊME source que KPIs
-      // 🔥 v4.0.144: Passer tableData pour cohérence source unique
-      this.updateMainDashboardCards(tableData);
+      // 🔥 v9.3.23: SUPPRIMÉ - updateMainDashboardCards() redondant avec updateKPIsFromTableData()
+      // Les deux fonctions écrivaient dans les MÊMES éléments DOM causant "nullnullnull"
+      // updateKPIsFromTableData() suffit car elle met à jour totalProduction, conformityRate, totalDowntime, efficiency
       
-      // 4. Mettre à jour les compteurs TRS/TRG
+      // 3. Mettre à jour les compteurs TRS/TRG
       this.updateTRSGauges(tableData);
       
       // 5. Mettre à jour le graphique
@@ -1068,10 +1068,16 @@ class ProductionDashboard {
       logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (TOUS arrêts inclus)`);
       console.log(`🔥 [v4.0.151] AFFICHEUR: ${totals.totalDowntime.toFixed(0)} min`);
     }
-    this.updateElement('totalProduction', totals.totalProduced.toLocaleString());
-    this.updateElement('conformityRate', conformityRate.toFixed(1) + '%');
-    this.updateElement('totalDowntime', totals.totalDowntime.toFixed(0));
-    this.updateElement('efficiency', efficiency.toFixed(1) + '%');
+    // 🔥 v9.3.23: FIX CRITIQUE - Forcer Number() avant toLocaleString() pour éviter "null"
+    const safeProd = Number(totals.totalProduced) || 0;
+    const safeConf = Number(conformityRate) || 0;
+    const safeDown = Number(totals.totalDowntime) || 0;
+    const safeEff = Number(efficiency) || 0;
+    
+    this.updateElement('totalProduction', safeProd.toLocaleString());
+    this.updateElement('conformityRate', safeConf.toFixed(1) + '%');
+    this.updateElement('totalDowntime', safeDown.toFixed(0));
+    this.updateElement('efficiency', safeEff.toFixed(1) + '%');
     
     logger.info('✅ KPIs mis à jour:', { totals, conformityRate, efficiency });
   }
@@ -1946,10 +1952,11 @@ class ProductionDashboard {
     const statRebuts = document.getElementById('tableStatRebuts');
     const statDowntime = document.getElementById('tableStatDowntime');
     
-    if (statProducts) statProducts.textContent = totalProduced;
-    if (statConformes) statConformes.textContent = totalCompliant;
-    if (statRebuts) statRebuts.textContent = totalRejects;
-    if (statDowntime) statDowntime.textContent = Math.round(totalDowntime);
+    // 🔥 v9.3.23: FIX - Sécuriser toutes les valeurs avant affichage
+    if (statProducts) statProducts.textContent = Number(totalProduced) || 0;
+    if (statConformes) statConformes.textContent = Number(totalCompliant) || 0;
+    if (statRebuts) statRebuts.textContent = Number(totalRejects) || 0;
+    if (statDowntime) statDowntime.textContent = Math.round(Number(totalDowntime) || 0);
     
     logger.info(`✅ [updateGlobalTableStatistics] Affichage mis à jour`);
   }
@@ -8178,7 +8185,7 @@ class ProductionDashboard {
       
       // 📈 PRIORITÉ 1: KPIs TEMPS RÉEL (cartes page d'accueil) - ULTRA RÉACTIF
       this.updateKPIsFromTable();
-      this.updateMainDashboardCards(tableData); // 🔥 v4.0.144: Passer tableData
+      // 🔥 v9.3.23: SUPPRIMÉ - updateMainDashboardCards() redondant (cause "nullnullnull")
       this.updateTableBottomStats(); // 🆕 STATISTIQUES EN BAS DU TABLEAU
       
       // 🏍️ PRIORITÉ 1.5: ✅ AJOUT CRITIQUE - Compteurs TRS/TRG - TEMPS RÉEL
