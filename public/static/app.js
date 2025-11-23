@@ -16678,21 +16678,22 @@ if (window.queueManager) {
     // ❌ SUPPRIMÉ: window.productionChart.loadDataFromContext() (REDONDANT)
     // ✅ OPTIMISÉ: production-sync.js → loadProductionData() → recharge TOUT (graphique inclus)
     
-    // 🔄 v9.2.3: ProductionSync.updateGraphAfterSave() fait déjà:
-    // 1. loadProductionData() → recharge D1
-    // 2. calculateAllMetrics() → calcule TRS/TRG
-    // 3. AppContext.hourlyMetrics → mis à jour
-    // 4. productionChart.loadDataFromContext() → appelé automatiquement par loadProductionData()
+    // 🔥 v9.3.36: RECHARGER D1 IMMÉDIATEMENT après sauvegarde
+    // PROBLÈME v9.3.35: updatePriorityAlerts() utilisait ANCIENNES données AppContext
+    // CAUSE: save-success appelé AVANT que loadProductionData() recharge D1
+    // SOLUTION: Appeler loadProductionData() QUI recharge D1 ET met à jour alertes
     
-    // Donc ici, on ne fait QUE les mises à jour UI supplémentaires:
+    logger.info(`🔄 [v9.3.36] Save success → Rechargement IMMÉDIAT depuis D1`);
     
-    // 🚨 Alertes prioritaires (lit AppContext déjà mis à jour)
-    dashboard.updatePriorityAlerts(window.AppContext.freshData);
+    // ✅ loadProductionData() fait TOUT:
+    // 1. Recharge données depuis D1 (fraîches)
+    // 2. Met à jour AppContext.freshData
+    // 3. Appelle updatePriorityAlerts() avec données fraîches
+    // 4. Met à jour graphique
+    // 5. Met à jour KPIs
+    dashboard.loadProductionData();
     
-    // 📊 KPIs (lit AppContext déjà mis à jour)
-    dashboard.updateKPIsFromTable();
-    
-    logger.info(`✅ [v9.2.3 OPTIMISÉ] Save success → UI mise à jour (graphique déjà rafraîchi par production-sync)`);
+    logger.info(`✅ [v9.3.36] Données D1 rechargées + Alertes mises à jour`);
   });
   
   logger.info('✅ [v2.6.36.6] Listener QueueManager "save-success" attaché');
