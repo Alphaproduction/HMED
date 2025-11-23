@@ -10410,8 +10410,9 @@ class ProductionDashboard {
         // Vérifier justification
         const isJustified = row.hasJustification;
         
+        // 🎯 v9.3.27: AFFICHER TOUTES LES ALERTES (justifiées + non-justifiées)
         if (!isJustified) {
-          // 🔴 Arrêt NON justifié - AFFICHER
+          // 🔴 Arrêt NON justifié - ROUGE
           alerts.push({
             type: 'critical',
             icon: 'fas fa-exclamation-triangle',
@@ -10423,23 +10424,27 @@ class ProductionDashboard {
             downtime: Math.round(downtime),
             justifications: []
           });
-          console.log(`🔴 [Alerte NON JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
+          console.log(`🔴 [v9.3.27 Alerte NON JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
           
         } else {
-          // 🟢 Arrêt justifié - NE PAS AFFICHER dans alertes (pollution visuelle)
-          // 🔥 v9.3.26: SKIP alertes justifiées pour réduire bruit
-          console.log(`⏭️ [v9.3.26 Alerte JUSTIFIÉE SKIP] ${hour} T${team}: ${Math.round(downtime)}min (justifié, pas affiché)`);
+          // 🟢 Arrêt justifié - VERT (AFFICHER AUSSI)
+          alerts.push({
+            type: 'success',
+            icon: 'fas fa-check-circle',
+            message: `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
+            needsJustification: false,
+            isJustified: true,
+            hour,
+            team,
+            downtime: Math.round(downtime),
+            justifications: row.justifications || []
+          });
+          console.log(`🟢 [v9.3.27 Alerte JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min - AFFICHÉE`);
         }
       });
       
-      // Alertes globales
-      if (activeDowntimes === 0) {
-        alerts.push({
-          type: 'success',
-          icon: 'fas fa-check-circle',
-          message: 'Aucune alerte critique'
-        });
-      }
+      // 🔥 v9.3.27: Supprimer "Aucune alerte critique" car on affiche toutes les alertes
+      // Message inutile si on montre déjà les 15 alertes (justifiées + non-justifiées)
       
       if (totalDowntime > 60) {
         alerts.push({
@@ -10479,7 +10484,7 @@ class ProductionDashboard {
       html += '</div>';
       alertsContainer.innerHTML = html;
       
-      console.log(`✅ [v4.0.158 updatePriorityAlerts] ${alerts.length} alertes générées`);
+      console.log(`✅ [v9.3.27 updatePriorityAlerts] ${alerts.length} alertes affichées (TOUTES: justifiées + non-justifiées)`);
       
     } finally {
       this._updateAlertsLock = false;
@@ -16462,13 +16467,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       dashboard.loadProductionData();
       logger.info('✅ loadProductionData() appelé au démarrage');
       
-      // 🔥 v9.3.25: FIX - Forcer mise à jour alertes après chargement initial
+      // 🔥 v9.3.27: FIX - Forcer mise à jour alertes après chargement initial (TOUTES)
       setTimeout(() => {
         if (window.AppContext?.freshData?.length > 0) {
-          logger.info('🚨 [v9.3.25] Mise à jour forcée alertes après chargement initial');
+          logger.info('🚨 [v9.3.27] Mise à jour forcée alertes après chargement initial (TOUTES: justifiées + non-justifiées)');
           dashboard.updatePriorityAlerts(window.AppContext.freshData);
         } else {
-          logger.warn('⚠️ [v9.3.25] AppContext.freshData vide, alertes non mises à jour');
+          logger.warn('⚠️ [v9.3.27] AppContext.freshData vide, alertes non mises à jour');
         }
       }, 2000); // 2 secondes après loadProductionData
     } else {
