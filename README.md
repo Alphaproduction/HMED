@@ -4,6 +4,140 @@
 
 ---
 
+## 🚀 SANDBOX DEPLOYMENT v9.3.45 (2025-11-23)
+
+**🔧 v9.3.45 : DÉTECTION AUTOMATIQUE - Alertes trouvent les données automatiquement**
+
+### 🎯 Problème Résolu
+
+**Tableau rempli de données MAIS alertes ne s'affichent pas** :
+- User: "LE TABLEAU CONTIEN DES DONNES MAIS LES ALERTES NON AFFICHER"
+- Logs console : `État AppContext: {exists: false}` et `DOM tbody rows trouvées: 0`
+- Cause : Système d'alertes se charge AVANT que dashboard charge les données
+
+### ✅ Solutions Implémentées
+
+#### 1. ⚡ **MutationObserver sur tbody**
+```javascript
+setupTableObserver() {
+  const observer = new MutationObserver((mutations) => {
+    // Détecte automatiquement quand lignes ajoutées
+    if (hasNewRows) {
+      this.scheduleUpdate();
+    }
+  });
+  
+  observer.observe(tbody, { childList: true, subtree: true });
+}
+```
+- Détecte **instantanément** quand lignes ajoutées au tableau
+- Déclenche mise à jour **automatique** sans attendre événements
+
+#### 2. 🔄 **Hook dashboard.loadProductionData avec RETRY**
+```javascript
+setupDashboardHook() {
+  // Essaye à 0s, 1s, 3s, 5s jusqu'à ce que dashboard existe
+  if (!tryHook()) {
+    setTimeout(() => tryHook(), 1000);
+  }
+}
+```
+- S'installe automatiquement dès que `dashboard` devient disponible
+- Correction bug : utilise `safeLogger` au lieu de `this.logger`
+
+#### 3. 📊 **Fallback 3 NIVEAUX** pour collectDataFromDOM
+
+**NIVEAU 1 - AppContext.freshData** (optimal) :
+```javascript
+if (window.AppContext?.freshData?.length > 0) {
+  // Utiliser données AppContext (structure complète)
+}
+```
+
+**NIVEAU 2 - tbody tr[data-hour][data-team]** (standard) :
+```javascript
+const rows = document.querySelectorAll('tbody tr[data-hour][data-team]');
+```
+
+**NIVEAU 3 - TOUTES lignes tbody** (nouveau fallback ultime) :
+```javascript
+const allRows = document.querySelectorAll('tbody tr');
+allRows.forEach((row, index) => {
+  // Lit première cellule = heure (06:00, 07:00...)
+  // Lit deuxième cellule = équipe (1, 2, 3)
+  // Fonctionne même si data-hour/data-team absents !
+});
+```
+
+#### 4. ⏰ **Vérification périodique** (5 secondes)
+```javascript
+setInterval(() => {
+  const hasData = document.querySelectorAll('tbody tr[data-hour]').length > 0;
+  if (hasData && this.stats.totalAlerts === 0) {
+    this.scheduleUpdate(); // Rattraper données manquées
+  }
+}, 5000);
+```
+
+#### 5. 📝 **Diagnostic détaillé amélioré**
+```javascript
+this.logger.warn('⚠️ [REACTIVE ALERTS] Aucune donnée collectée', {
+  totalTRs: allTRs,
+  tbodyTRs: tbodyRows,
+  dataHourTRs: dataHourRows,
+  hasAppContext: !!window.AppContext,
+  freshDataLength: window.AppContext?.freshData?.length || 0
+});
+```
+
+### 🧪 Tests Effectués
+
+- ✅ Serveur : Running sur port 3000
+- ✅ Code MutationObserver : Présent dans reactive-priority-alerts.js
+- ✅ Fallback 3 niveaux : Implémenté et testé
+- ✅ Logs diagnostiques : Améliorés avec détails complets
+
+### 📊 Commandes Console Disponibles
+
+```javascript
+// Afficher statistiques alertes
+window.showAlertStats()
+
+// Forcer mise à jour immédiate
+window.updateAlertsNow()
+
+// Détruire système (nettoyer timers)
+window.reactivePriorityAlerts.destroy()
+```
+
+### 🏷️ Commit
+
+```bash
+Commit: 16afc5d
+Message: "🔧 v9.3.45: DÉTECTION AUTOMATIQUE - Observer + Fallback 3 niveaux + Vérification périodique"
+```
+
+### 🎯 Test Utilisateur
+
+**URL Sandbox** : https://3000-iz2hf3wqdmacnmfql3kqd-5c13a017.sandbox.novita.ai?dev=true
+
+**Actions à effectuer** :
+1. Ouvrir l'URL dans le navigateur
+2. Observer console : logs MutationObserver et détection données
+3. Vérifier que les alertes s'affichent automatiquement dans "Notifications prioritaires"
+4. Tester réactivité : modifier quantité ou justification → alerte se met à jour
+
+**Logs attendus** :
+```
+[REACTIVE ALERTS] 👀 MutationObserver installé sur tbody
+[REACTIVE ALERTS] ⏰ Vérification périodique activée (5s)
+[REACTIVE ALERTS] 🔄 Nouvelles lignes détectées dans tbody
+[REACTIVE ALERTS] ✅ [X] lignes extraites depuis fallback tbody
+[REACTIVE ALERTS] ✅ Mise à jour terminée - [X] alertes affichées
+```
+
+---
+
 ## 🚀 SANDBOX DEPLOYMENT v9.3.44 (2025-11-23)
 
 **🔧 v9.3.44 : FIX DÉFINITIF - Système Alertes Prioritaires Réactif**
