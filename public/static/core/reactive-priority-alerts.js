@@ -242,11 +242,67 @@ export class ReactivePriorityAlerts {
   }
   
   /**
-   * Collecte les données depuis le DOM (tableau)
+   * Collecte les données depuis AppContext OU DOM (fallback)
    */
   collectDataFromDOM() {
-    const data = [];
+    let data = [];
+    
+    // 🔍 DIAGNOSTIC: Vérifier AppContext
+    logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] État AppContext:', {
+      exists: !!window.AppContext,
+      hasFreshData: !!window.AppContext?.freshData,
+      isArray: Array.isArray(window.AppContext?.freshData),
+      length: window.AppContext?.freshData?.length || 0,
+      firstRow: window.AppContext?.freshData?.[0]
+    });
+    
+    // 🔥 PRIORITÉ 1: Utiliser AppContext.freshData si disponible
+    if (window.AppContext?.freshData && Array.isArray(window.AppContext.freshData) && window.AppContext.freshData.length > 0) {
+      logger.info(`📊 [REACTIVE ALERTS] Utilisation AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
+      
+      data = window.AppContext.freshData.map(row => {
+        const mapped = {
+          hour: row.hour,
+          team: row.team || row.team_number,
+          quantity_produced: row.quantity_produced || row.quantityProduced || 0,
+          downtime_minutes: row.downtime_minutes || row.downtime || 0,
+          isJustified: (row.justifications && Array.isArray(row.justifications) && row.justifications.length > 0) || row.hasJustification || row.downtime_justified === 1,
+          justifications: row.justifications || [],
+          justificationText: row.justifications?.map(j => `${j.category}: ${j.reason}`).join(', ') || ''
+        };
+        
+        // Log première ligne pour debug
+        if (row.hour === window.AppContext.freshData[0].hour) {
+          logger.info('🔍 [REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
+        }
+        
+        return mapped;
+      });
+      
+      logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis AppContext`);
+      return data;
+    }
+    
+    // 🔄 FALLBACK 2: Lire depuis le DOM si AppContext vide
+    logger.warn('⚠️ [REACTIVE ALERTS] AppContext vide ou invalide, lecture depuis DOM...');
     const rows = document.querySelectorAll('tbody tr[data-hour][data-team]');
+    
+    logger.info(`🔍 [REACTIVE ALERTS DIAGNOSTIC] DOM tbody rows trouvées: ${rows.length}`);
+    
+    if (rows.length === 0) {
+      logger.error('❌ [REACTIVE ALERTS] Aucune ligne dans le DOM, tableau vide');
+      
+      // Diagnostic additionnel
+      const allRows = document.querySelectorAll('tbody tr');
+      const tbody = document.querySelector('tbody');
+      logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] Analyse DOM:', {
+        totalRows: allRows.length,
+        tbodyExists: !!tbody,
+        tbodyHTML: tbody?.innerHTML.substring(0, 200)
+      });
+      
+      return [];
+    }
     
     rows.forEach(row => {
       const hour = row.getAttribute('data-hour');
@@ -270,7 +326,7 @@ export class ReactivePriorityAlerts {
       // Récupérer justifications depuis AppContext si disponible
       let justifications = [];
       if (window.AppContext?.freshData) {
-        const contextRow = window.AppContext.freshData.find(r => r.hour === hour && r.team === team);
+        const contextRow = window.AppContext.freshData.find(r => r.hour === hour && (r.team === team || r.team_number === team));
         if (contextRow?.justifications) {
           justifications = contextRow.justifications;
         }
