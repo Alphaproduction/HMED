@@ -1035,10 +1035,10 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.25: FIX Alertes Prioritaires - Forcer affichage sans F5
-  // CAUSE: updatePriorityAlerts() dans loadProductionData() mais pas au chargement initial
-  // SOLUTION: Appel explicite setTimeout 2s après loadProductionData() + logs debug
-  const APP_VERSION = '9.3.25-' + Date.now();
+  // 🔥 v9.3.26: FIX Alertes Prioritaires - Afficher SEULEMENT arrêts NON justifiés
+  // CAUSE: 15 alertes générées (13 vertes justifiées + 2 rouges) mais vertes = pollution
+  // SOLUTION: SKIP alertes justifiées (vertes), afficher uniquement CRITIQUES (rouges)
+  const APP_VERSION = '9.3.26-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

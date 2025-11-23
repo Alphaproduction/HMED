@@ -10411,7 +10411,7 @@ class ProductionDashboard {
         const isJustified = row.hasJustification;
         
         if (!isJustified) {
-          // 🔴 Arrêt NON justifié
+          // 🔴 Arrêt NON justifié - AFFICHER
           alerts.push({
             type: 'critical',
             icon: 'fas fa-exclamation-triangle',
@@ -10426,19 +10426,9 @@ class ProductionDashboard {
           console.log(`🔴 [Alerte NON JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
           
         } else {
-          // 🟢 Arrêt justifié
-          alerts.push({
-            type: 'success',
-            icon: 'fas fa-check-circle',
-            message: `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
-            needsJustification: true,
-            isJustified: true,
-            hour,
-            team,
-            downtime: Math.round(downtime),
-            justifications: row.justifications || []
-          });
-          console.log(`🟢 [Alerte JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
+          // 🟢 Arrêt justifié - NE PAS AFFICHER dans alertes (pollution visuelle)
+          // 🔥 v9.3.26: SKIP alertes justifiées pour réduire bruit
+          console.log(`⏭️ [v9.3.26 Alerte JUSTIFIÉE SKIP] ${hour} T${team}: ${Math.round(downtime)}min (justifié, pas affiché)`);
         }
       });
       
