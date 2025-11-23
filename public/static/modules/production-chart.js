@@ -371,7 +371,10 @@ createCanvas() {
         throw new Error(`API error: ${response.status} ${response.statusText}`);
       }
       
-      const apiData = await response.json();
+      const apiResponse = await response.json();
+      
+      // 🔥 v9.3.18: FIX - Extraire le tableau data depuis la réponse API
+      const apiData = apiResponse.success ? apiResponse.data : [];
       console.log(`✅ [v9.3.16] ${apiData.length} lignes reçues depuis D1`);
       
       if (apiData.length === 0) {
