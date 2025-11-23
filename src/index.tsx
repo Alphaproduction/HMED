@@ -1053,7 +1053,10 @@ app.get('/', (c) => {
   // - État complet AppContext (exists, hasFreshData, length)
   // - Analyse DOM détaillée (totalRows, tbodyExists)
   // - Logs à chaque étape de collectDataFromDOM()
-  const APP_VERSION = '9.3.40-' + Date.now();
+  // 🔧 v9.3.41: FIX - Logger référence dans reactive-priority-alerts.js
+  // - getLogger() function avec fallback vers console
+  // - this.logger dans class au lieu de variable globale
+  const APP_VERSION = '9.3.41-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
