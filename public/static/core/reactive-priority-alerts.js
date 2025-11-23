@@ -40,12 +40,14 @@ function getLogger() {
 
 export class ReactivePriorityAlerts {
   constructor() {
+    // 🔥 Logger DOIT être initialisé EN PREMIER !
+    this.logger = getLogger();
+    
     this.container = null;
     this.lastUpdateTime = 0;
     this.debounceTimer = null;
     this.debounceMs = 100; // 100ms de debounce
     this.isUpdating = false;
-    this.logger = getLogger(); // Logger instance
     
     // Stats
     this.stats = {
