@@ -1035,10 +1035,10 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.23: FIX "nullnullnull" - Supprimer appels redondants updateMainDashboardCards()
-  // CAUSE: updateKPIsFromTableData() et updateMainDashboardCards() écrivaient dans MÊMES éléments
-  // SOLUTION: Garder uniquement updateKPIsFromTableData(), sécuriser Number() avant toLocaleString()
-  const APP_VERSION = '9.3.23-' + Date.now();
+  // 🔥 v9.3.24: FIX "0" dans cartes - Ne pas convertir conformityRate/efficiency calculés
+  // CAUSE: Number(conformityRate) transformait le nombre calculé en 0
+  // SOLUTION: Seulement sécuriser totaux bruts (totalProduced, totalCompliant, totalDowntime)
+  const APP_VERSION = '9.3.24-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

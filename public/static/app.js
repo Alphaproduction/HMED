@@ -1068,16 +1068,26 @@ class ProductionDashboard {
       logger.debug(`📝 [updateKPIsFromTableData] Mise à jour totalDowntime: ${totals.totalDowntime.toFixed(0)} min (TOUS arrêts inclus)`);
       console.log(`🔥 [v4.0.151] AFFICHEUR: ${totals.totalDowntime.toFixed(0)} min`);
     }
-    // 🔥 v9.3.23: FIX CRITIQUE - Forcer Number() avant toLocaleString() pour éviter "null"
+    // 🔥 v9.3.24: FIX CRITIQUE - Sécuriser uniquement les totaux bruts, pas les calculs
     const safeProd = Number(totals.totalProduced) || 0;
-    const safeConf = Number(conformityRate) || 0;
+    const safeCompliant = Number(totals.totalCompliant) || 0;
     const safeDown = Number(totals.totalDowntime) || 0;
-    const safeEff = Number(efficiency) || 0;
     
+    // 🔍 v9.3.24: DEBUG - Logger les valeurs avant affichage
+    console.log(`🔍 [v9.3.24 DEBUG] Valeurs calculées:`, {
+      totalProduced: totals.totalProduced,
+      totalCompliant: totals.totalCompliant,
+      safeProd,
+      safeCompliant,
+      conformityRate,
+      efficiency
+    });
+    
+    // conformityRate et efficiency sont déjà des nombres calculés, pas besoin de Number()
     this.updateElement('totalProduction', safeProd.toLocaleString());
-    this.updateElement('conformityRate', safeConf.toFixed(1) + '%');
+    this.updateElement('conformityRate', (conformityRate || 0).toFixed(1) + '%');
     this.updateElement('totalDowntime', safeDown.toFixed(0));
-    this.updateElement('efficiency', safeEff.toFixed(1) + '%');
+    this.updateElement('efficiency', (efficiency || 0).toFixed(1) + '%');
     
     logger.info('✅ KPIs mis à jour:', { totals, conformityRate, efficiency });
   }
