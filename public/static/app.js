@@ -2664,7 +2664,7 @@ class ProductionDashboard {
         
         // 📌 ÉTAPE 6: Recalculer métriques et mettre à jour UI
         // 🔥 v9.2.3: OPTIMISÉ - Recalculer depuis AppContext au lieu de lire DOM
-        setTimeout(() => {
+        setTimeout(async () => {
           logger.info('🔄 [6/6] Recalcul métriques avec nouvel objectif...');
           
           // Recalculer métriques avec nouvel objectif
@@ -4218,7 +4218,7 @@ class ProductionDashboard {
       logger.info("✅ Tableau initial rempli. Forçage de la mise à jour du graphique depuis AppContext...");
       if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
         // Délai supplémentaire pour s'assurer que Chart.js est complètement initialisé
-        setTimeout(() => {
+        setTimeout(async () => {
           // 🔥 v9.3.17: Charger depuis D1
           await window.productionChart.loadDataFromD1();
           logger.info("✅ Appel initial de productionChart.loadDataFromD1() effectué depuis D1.");

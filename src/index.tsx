@@ -1036,7 +1036,7 @@ app.get('/', (c) => {
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
   // 🔥 v9.3.17: SOURCE UNIQUE D1 - Tous les appels graphique utilisent loadDataFromD1()
-  const APP_VERSION = '9.3.17-' + Date.now();
+  const APP_VERSION = '9.3.18-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
