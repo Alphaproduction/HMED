@@ -1035,11 +1035,11 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.32: FIX Alertes - Placeholder HTML par défaut écrase innerHTML
-  // BUG v9.3.31: innerHTML écrit correctement MAIS placeholder "Aucune alerte" revient
-  // CAUSE: HTML ligne 1845-1848 contient placeholder statique qui persiste
-  // SOLUTION: Changer placeholder "Aucune alerte" → "Chargement..." + log persistance
-  const APP_VERSION = '9.3.32-' + Date.now();
+  // 🔥 v9.3.33: FIX Alertes - Scroll automatique vers section alertes
+  // BUG v9.3.32: innerHTML écrit (4215 chars, persiste) MAIS user ne voit pas alertes
+  // CAUSE: Section alertes en BAS de page, user ne scroll pas assez bas
+  // SOLUTION: scrollIntoView() automatique après mise à jour alertes
+  const APP_VERSION = '9.3.33-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
