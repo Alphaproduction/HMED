@@ -33,7 +33,10 @@
  * - Mise à jour incrémentale (pas de reconstruction DOM complète)
  */
 
-const logger = window.logger || console;
+// Logger avec fallback
+function getLogger() {
+  return window.logger || console;
+}
 
 export class ReactivePriorityAlerts {
   constructor() {
@@ -42,6 +45,7 @@ export class ReactivePriorityAlerts {
     this.debounceTimer = null;
     this.debounceMs = 100; // 100ms de debounce
     this.isUpdating = false;
+    this.logger = getLogger(); // Logger instance
     
     // Stats
     this.stats = {
@@ -59,7 +63,7 @@ export class ReactivePriorityAlerts {
    * Initialise le système
    */
   init() {
-    logger.info('🚨 [REACTIVE ALERTS] Initialisation...');
+    this.this.logger.info('🚨 [REACTIVE ALERTS] Initialisation...');
     
     // Attendre que le DOM soit prêt
     if (document.readyState === 'loading') {
@@ -77,11 +81,11 @@ export class ReactivePriorityAlerts {
     this.container = document.querySelector('#priorityAlertsContainer');
     
     if (!this.container) {
-      logger.error('❌ [REACTIVE ALERTS] Container #priorityAlertsContainer introuvable');
+      this.logger.error('❌ [REACTIVE ALERTS] Container #priorityAlertsContainer introuvable');
       return;
     }
     
-    logger.info('✅ [REACTIVE ALERTS] Container trouvé');
+    this.logger.info('✅ [REACTIVE ALERTS] Container trouvé');
     
     // Configurer les event listeners
     this.setupEventListeners();
@@ -89,7 +93,7 @@ export class ReactivePriorityAlerts {
     // Première mise à jour immédiate
     this.scheduleUpdate();
     
-    logger.info('🚨 [REACTIVE ALERTS] Système activé');
+    this.logger.info('🚨 [REACTIVE ALERTS] Système activé');
     this.logArchitecture();
   }
   
@@ -126,7 +130,7 @@ export class ReactivePriorityAlerts {
         cell.classList.contains('qty-cell') ||
         cell.classList.contains('downtime-cell')
       )) {
-        logger.debug('📝 [REACTIVE ALERTS] Cellule modifiée, scheduling update...');
+        this.logger.debug('📝 [REACTIVE ALERTS] Cellule modifiée, scheduling update...');
         this.scheduleUpdate();
       }
     });
@@ -134,7 +138,7 @@ export class ReactivePriorityAlerts {
     // 2. Écouter les changements de contenteditable
     document.addEventListener('blur', (e) => {
       if (e.target.hasAttribute('contenteditable')) {
-        logger.debug('📝 [REACTIVE ALERTS] ContentEditable modifié, scheduling update...');
+        this.logger.debug('📝 [REACTIVE ALERTS] ContentEditable modifié, scheduling update...');
         this.scheduleUpdate();
       }
     }, true);
@@ -142,19 +146,19 @@ export class ReactivePriorityAlerts {
     // 3. Écouter les événements save-success
     if (window.queueManager) {
       window.queueManager.on('save-success', () => {
-        logger.info('💾 [REACTIVE ALERTS] Save success détecté, scheduling update...');
+        this.logger.info('💾 [REACTIVE ALERTS] Save success détecté, scheduling update...');
         this.scheduleUpdate();
       });
     }
     
     // 4. Écouter les événements de justification
     document.addEventListener('justification-added', () => {
-      logger.info('✅ [REACTIVE ALERTS] Justification ajoutée, scheduling update...');
+      this.logger.info('✅ [REACTIVE ALERTS] Justification ajoutée, scheduling update...');
       this.scheduleUpdate();
     });
     
     document.addEventListener('justification-removed', () => {
-      logger.info('🗑️ [REACTIVE ALERTS] Justification supprimée, scheduling update...');
+      this.logger.info('🗑️ [REACTIVE ALERTS] Justification supprimée, scheduling update...');
       this.scheduleUpdate();
     });
     
@@ -164,13 +168,13 @@ export class ReactivePriorityAlerts {
       
       window.dashboard.loadProductionData = async function(...args) {
         const result = await originalLoadProductionData(...args);
-        logger.info('📊 [REACTIVE ALERTS] loadProductionData terminé, scheduling update...');
+        this.logger.info('📊 [REACTIVE ALERTS] loadProductionData terminé, scheduling update...');
         window.reactivePriorityAlerts?.scheduleUpdate();
         return result;
       };
     }
     
-    logger.info('🎧 [REACTIVE ALERTS] Event listeners configurés');
+    this.logger.info('🎧 [REACTIVE ALERTS] Event listeners configurés');
   }
   
   /**
@@ -193,7 +197,7 @@ export class ReactivePriorityAlerts {
    */
   async updateAlerts() {
     if (this.isUpdating) {
-      logger.debug('⏭️ [REACTIVE ALERTS] Mise à jour déjà en cours, skip');
+      this.logger.debug('⏭️ [REACTIVE ALERTS] Mise à jour déjà en cours, skip');
       return;
     }
     
@@ -201,13 +205,13 @@ export class ReactivePriorityAlerts {
     const startTime = performance.now();
     
     try {
-      logger.info('🔄 [REACTIVE ALERTS] Mise à jour des alertes...');
+      this.logger.info('🔄 [REACTIVE ALERTS] Mise à jour des alertes...');
       
       // Récupérer les données fraîches
       const data = this.collectDataFromDOM();
       
       if (!data || data.length === 0) {
-        logger.warn('⚠️ [REACTIVE ALERTS] Aucune donnée disponible');
+        this.logger.warn('⚠️ [REACTIVE ALERTS] Aucune donnée disponible');
         this.showNoData();
         return;
       }
@@ -227,13 +231,13 @@ export class ReactivePriorityAlerts {
       
       const duration = Math.round(performance.now() - startTime);
       
-      logger.info(
+      this.logger.info(
         `✅ [REACTIVE ALERTS] Mise à jour terminée (${duration}ms) - ` +
         `${alerts.length} alertes (🔴 ${this.stats.criticalAlerts} critiques, 🟢 ${this.stats.justifiedAlerts} justifiées)`
       );
       
     } catch (error) {
-      logger.error('❌ [REACTIVE ALERTS] Erreur:', error);
+      this.logger.error('❌ [REACTIVE ALERTS] Erreur:', error);
       this.showError(error.message);
       
     } finally {
@@ -248,7 +252,7 @@ export class ReactivePriorityAlerts {
     let data = [];
     
     // 🔍 DIAGNOSTIC: Vérifier AppContext
-    logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] État AppContext:', {
+    this.logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] État AppContext:', {
       exists: !!window.AppContext,
       hasFreshData: !!window.AppContext?.freshData,
       isArray: Array.isArray(window.AppContext?.freshData),
@@ -258,7 +262,7 @@ export class ReactivePriorityAlerts {
     
     // 🔥 PRIORITÉ 1: Utiliser AppContext.freshData si disponible
     if (window.AppContext?.freshData && Array.isArray(window.AppContext.freshData) && window.AppContext.freshData.length > 0) {
-      logger.info(`📊 [REACTIVE ALERTS] Utilisation AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
+      this.logger.info(`📊 [REACTIVE ALERTS] Utilisation AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
       
       data = window.AppContext.freshData.map(row => {
         const mapped = {
@@ -273,29 +277,29 @@ export class ReactivePriorityAlerts {
         
         // Log première ligne pour debug
         if (row.hour === window.AppContext.freshData[0].hour) {
-          logger.info('🔍 [REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
+          this.logger.info('🔍 [REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
         }
         
         return mapped;
       });
       
-      logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis AppContext`);
+      this.logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis AppContext`);
       return data;
     }
     
     // 🔄 FALLBACK 2: Lire depuis le DOM si AppContext vide
-    logger.warn('⚠️ [REACTIVE ALERTS] AppContext vide ou invalide, lecture depuis DOM...');
+    this.logger.warn('⚠️ [REACTIVE ALERTS] AppContext vide ou invalide, lecture depuis DOM...');
     const rows = document.querySelectorAll('tbody tr[data-hour][data-team]');
     
-    logger.info(`🔍 [REACTIVE ALERTS DIAGNOSTIC] DOM tbody rows trouvées: ${rows.length}`);
+    this.logger.info(`🔍 [REACTIVE ALERTS DIAGNOSTIC] DOM tbody rows trouvées: ${rows.length}`);
     
     if (rows.length === 0) {
-      logger.error('❌ [REACTIVE ALERTS] Aucune ligne dans le DOM, tableau vide');
+      this.logger.error('❌ [REACTIVE ALERTS] Aucune ligne dans le DOM, tableau vide');
       
       // Diagnostic additionnel
       const allRows = document.querySelectorAll('tbody tr');
       const tbody = document.querySelector('tbody');
-      logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] Analyse DOM:', {
+      this.logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] Analyse DOM:', {
         totalRows: allRows.length,
         tbodyExists: !!tbody,
         tbodyHTML: tbody?.innerHTML.substring(0, 200)
@@ -343,7 +347,7 @@ export class ReactivePriorityAlerts {
       });
     });
     
-    logger.debug(`📊 [REACTIVE ALERTS] Collecté ${data.length} lignes depuis DOM`);
+    this.logger.debug(`📊 [REACTIVE ALERTS] Collecté ${data.length} lignes depuis DOM`);
     
     return data;
   }
@@ -509,7 +513,7 @@ export class ReactivePriorityAlerts {
     this.container.style.border = '';
     this.container.style.padding = '';
     
-    logger.debug(`🎨 [REACTIVE ALERTS] ${alerts.length} alertes affichées`);
+    this.logger.debug(`🎨 [REACTIVE ALERTS] ${alerts.length} alertes affichées`);
   }
   
   /**
@@ -584,7 +588,7 @@ export class ReactivePriorityAlerts {
    * Force une mise à jour immédiate
    */
   forceUpdate() {
-    logger.info('🔄 [REACTIVE ALERTS] Mise à jour forcée...');
+    this.logger.info('🔄 [REACTIVE ALERTS] Mise à jour forcée...');
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
     }
@@ -608,4 +612,4 @@ if (document.readyState === 'loading') {
 window.showAlertStats = () => window.reactivePriorityAlerts?.showStats();
 window.updateAlertsNow = () => window.reactivePriorityAlerts?.forceUpdate();
 
-logger.info('📦 [REACTIVE ALERTS] Module chargé');
+getLogger().info('📦 [REACTIVE ALERTS] Module chargé');
