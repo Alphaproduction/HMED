@@ -1056,7 +1056,9 @@ app.get('/', (c) => {
   // 🔧 v9.3.41: FIX - Logger référence dans reactive-priority-alerts.js
   // - getLogger() function avec fallback vers console
   // - this.logger dans class au lieu de variable globale
-  const APP_VERSION = '9.3.41-' + Date.now();
+  // 🔧 v9.3.42: FIX CRITIQUE - Logger en PREMIER dans constructor
+  // - this.logger = getLogger() déplacé EN PREMIER (avant init())
+  const APP_VERSION = '9.3.42-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
