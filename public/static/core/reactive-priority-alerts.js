@@ -168,19 +168,117 @@ export class ReactivePriorityAlerts {
       this.scheduleUpdate();
     });
     
-    // 5. Intercepter loadProductionData
-    if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
-      const originalLoadProductionData = window.dashboard.loadProductionData.bind(window.dashboard);
-      
-      window.dashboard.loadProductionData = async function(...args) {
-        const result = await originalLoadProductionData(...args);
-        this.logger.info('📊 [REACTIVE ALERTS] loadProductionData terminé, scheduling update...');
-        window.reactivePriorityAlerts?.scheduleUpdate();
-        return result;
-      };
-    }
+    // 5. Intercepter loadProductionData (SI dashboard existe déjà)
+    this.setupDashboardHook();
+    
+    // 6. Observer les changements du tableau (MutationObserver)
+    this.setupTableObserver();
+    
+    // 7. Vérifier périodiquement si données disponibles (fallback)
+    this.startPeriodicCheck();
     
     this.logger.info('🎧 [REACTIVE ALERTS] Event listeners configurés');
+  }
+  
+  /**
+   * Configure le hook sur loadProductionData
+   */
+  setupDashboardHook() {
+    const tryHook = () => {
+      if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
+        const originalLoadProductionData = window.dashboard.loadProductionData.bind(window.dashboard);
+        
+        window.dashboard.loadProductionData = async function(...args) {
+          const result = await originalLoadProductionData(...args);
+          safeLogger.info('📊 [REACTIVE ALERTS] loadProductionData terminé, scheduling update...');
+          window.reactivePriorityAlerts?.scheduleUpdate();
+          return result;
+        };
+        
+        safeLogger.info('✅ [REACTIVE ALERTS] Hook dashboard.loadProductionData installé');
+        return true;
+      }
+      return false;
+    };
+    
+    // Essayer immédiatement
+    if (!tryHook()) {
+      // Si dashboard pas encore prêt, réessayer après 1s, 3s, 5s
+      setTimeout(() => {
+        if (!tryHook()) {
+          setTimeout(() => tryHook(), 2000);
+        }
+      }, 1000);
+    }
+  }
+  
+  /**
+   * Observer les changements du tableau avec MutationObserver
+   */
+  setupTableObserver() {
+    const tbody = document.querySelector('tbody');
+    if (!tbody) {
+      safeLogger.warn('⚠️ [REACTIVE ALERTS] tbody introuvable, observer non installé');
+      return;
+    }
+    
+    // Créer observer pour détecter ajout de lignes
+    const observer = new MutationObserver((mutations) => {
+      // Vérifier si des lignes avec data-hour ont été ajoutées
+      let hasNewRows = false;
+      
+      mutations.forEach(mutation => {
+        mutation.addedNodes.forEach(node => {
+          if (node.nodeType === 1 && node.tagName === 'TR' && node.hasAttribute('data-hour')) {
+            hasNewRows = true;
+          }
+        });
+      });
+      
+      if (hasNewRows) {
+        safeLogger.info('🔄 [REACTIVE ALERTS] Nouvelles lignes détectées dans tbody, scheduling update...');
+        this.scheduleUpdate();
+      }
+    });
+    
+    // Observer les modifications du tbody
+    observer.observe(tbody, {
+      childList: true,
+      subtree: true
+    });
+    
+    this.logger.info('👀 [REACTIVE ALERTS] MutationObserver installé sur tbody');
+  }
+  
+  /**
+   * Vérification périodique (fallback si événements ratés)
+   */
+  startPeriodicCheck() {
+    // Vérifier toutes les 5 secondes si données disponibles
+    this.periodicCheckInterval = setInterval(() => {
+      // Vérifier si le tableau a des données
+      const hasData = document.querySelectorAll('tbody tr[data-hour]').length > 0 ||
+                      (window.AppContext?.freshData && window.AppContext.freshData.length > 0);
+      
+      if (hasData && this.stats.totalAlerts === 0) {
+        safeLogger.info('🔄 [REACTIVE ALERTS] Vérification périodique : données détectées, scheduling update...');
+        this.scheduleUpdate();
+      }
+    }, 5000);
+    
+    this.logger.info('⏰ [REACTIVE ALERTS] Vérification périodique activée (5s)');
+  }
+  
+  /**
+   * Nettoyer les timers
+   */
+  destroy() {
+    if (this.periodicCheckInterval) {
+      clearInterval(this.periodicCheckInterval);
+    }
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+    }
   }
   
   /**
@@ -217,7 +315,20 @@ export class ReactivePriorityAlerts {
       const data = this.collectDataFromDOM();
       
       if (!data || data.length === 0) {
-        this.logger.warn('⚠️ [REACTIVE ALERTS] Aucune donnée disponible');
+        // Diagnostic détaillé
+        const tbodyRows = document.querySelectorAll('tbody tr').length;
+        const dataHourRows = document.querySelectorAll('tbody tr[data-hour]').length;
+        const allTRs = document.querySelectorAll('tr').length;
+        
+        this.logger.warn('⚠️ [REACTIVE ALERTS] Aucune donnée collectée', {
+          totalTRs: allTRs,
+          tbodyTRs: tbodyRows,
+          dataHourTRs: dataHourRows,
+          hasAppContext: !!window.AppContext,
+          hasFreshData: !!window.AppContext?.freshData,
+          freshDataLength: window.AppContext?.freshData?.length || 0
+        });
+        
         this.showNoData();
         return;
       }
@@ -300,18 +411,62 @@ export class ReactivePriorityAlerts {
     this.logger.info(`🔍 [REACTIVE ALERTS DIAGNOSTIC] DOM tbody rows trouvées: ${rows.length}`);
     
     if (rows.length === 0) {
-      this.logger.error('❌ [REACTIVE ALERTS] Aucune ligne dans le DOM, tableau vide');
+      this.logger.warn('⚠️ [REACTIVE ALERTS] Aucune ligne avec [data-hour][data-team]');
       
-      // Diagnostic additionnel
+      // 🔄 FALLBACK 3: Essayer avec TOUTES les lignes tbody (sans data-hour)
       const allRows = document.querySelectorAll('tbody tr');
-      const tbody = document.querySelector('tbody');
-      this.logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] Analyse DOM:', {
-        totalRows: allRows.length,
-        tbodyExists: !!tbody,
-        tbodyHTML: tbody?.innerHTML.substring(0, 200)
+      this.logger.info(`🔍 [REACTIVE ALERTS DIAGNOSTIC] Tentative fallback avec toutes les lignes tbody: ${allRows.length}`);
+      
+      if (allRows.length === 0) {
+        const tbody = document.querySelector('tbody');
+        this.logger.error('❌ [REACTIVE ALERTS] Aucune ligne tbody trouvée', {
+          tbodyExists: !!tbody,
+          tbodyHTML: tbody?.innerHTML.substring(0, 200)
+        });
+        return [];
+      }
+      
+      // Utiliser toutes les lignes (fallback)
+      this.logger.info('🔄 [REACTIVE ALERTS] Utilisation fallback : lecture TOUTES lignes tbody');
+      
+      allRows.forEach((row, index) => {
+        // Extraire heure et équipe depuis les cellules ou index
+        const cells = row.querySelectorAll('td');
+        if (cells.length === 0) return;
+        
+        // Première cellule = heure (format "06:00")
+        const hourText = cells[0]?.textContent.trim();
+        // Deuxième cellule = équipe (1, 2, 3)
+        const teamText = cells[1]?.textContent.trim();
+        
+        if (!hourText || !teamText) return;
+        
+        // Récupérer quantité et downtime
+        const qtyCell = row.querySelector('.qty-cell [contenteditable]');
+        const downtimeCell = row.querySelector('.downtime-cell [contenteditable]');
+        const justificationCell = row.querySelector('.justification-cell');
+        
+        const quantityProduced = qtyCell ? parseInt(qtyCell.textContent.trim()) || 0 : 0;
+        const downtimeMinutes = downtimeCell ? parseFloat(downtimeCell.textContent.trim()) || 0 : 0;
+        
+        // Vérifier si justifié
+        const hasJustificationIcon = justificationCell?.querySelector('.fa-check-circle');
+        const justificationText = justificationCell?.textContent.trim() || '';
+        const isJustified = hasJustificationIcon || (justificationText && justificationText !== '-' && justificationText !== '');
+        
+        data.push({
+          hour: hourText,
+          team: parseInt(teamText) || 1,
+          quantity_produced: quantityProduced,
+          downtime_minutes: downtimeMinutes,
+          isJustified,
+          justifications: [],
+          justificationText
+        });
       });
       
-      return [];
+      this.logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis fallback tbody`);
+      return data;
     }
     
     rows.forEach(row => {
