@@ -10490,21 +10490,40 @@ class ProductionDashboard {
       
       html += '</div>';
       
-      console.log(`🔍 [v9.3.33 DEBUG] Avant innerHTML: alertsContainer existe=${!!alertsContainer}, alerts.length=${alerts.length}, html.length=${html.length}`);
+      console.log(`🔍 [v9.3.34 DEBUG] Avant innerHTML: alertsContainer existe=${!!alertsContainer}, alerts.length=${alerts.length}, html.length=${html.length}`);
       alertsContainer.innerHTML = html;
-      console.log(`🔍 [v9.3.33 DEBUG] Après innerHTML: innerHTML.length=${alertsContainer.innerHTML.length}`);
+      console.log(`🔍 [v9.3.34 DEBUG] Après innerHTML: innerHTML.length=${alertsContainer.innerHTML.length}`);
       
-      // 🔥 v9.3.33: SCROLL automatique vers les alertes pour les rendre visibles
+      // 🔥 v9.3.34: FORCE affichage avec styles inline
+      alertsContainer.style.display = 'block';
+      alertsContainer.style.visibility = 'visible';
+      alertsContainer.style.opacity = '1';
+      alertsContainer.style.minHeight = '100px';
+      console.log(`🎨 [v9.3.34] Styles forcés: display=${alertsContainer.style.display}`);
+      
+      // 🔥 v9.3.34: DIAGNOSTIC + SCROLL automatique
       setTimeout(() => {
         const container = document.querySelector('#priorityAlertsContainer');
         if (container) {
-          console.log(`🔍 [v9.3.33 PERSISTANCE] innerHTML après 1s: length=${container.innerHTML.length}, contient "Chargement"=${container.innerHTML.includes('Chargement')}`);
+          console.log(`🔍 [v9.3.34 PERSISTANCE] innerHTML après 1s: length=${container.innerHTML.length}, contient "Chargement"=${container.innerHTML.includes('Chargement')}`);
           
-          // 🎯 v9.3.33: Scroll vers les alertes pour les rendre visibles
+          // 🔍 v9.3.34: DIAGNOSTIC CSS
+          const computedStyle = window.getComputedStyle(container);
+          const parentStyle = window.getComputedStyle(container.parentElement);
+          console.log(`🎨 [v9.3.34 DIAGNOSTIC] Container:`, {
+            display: computedStyle.display,
+            visibility: computedStyle.visibility,
+            opacity: computedStyle.opacity,
+            height: container.offsetHeight,
+            parentHeight: container.parentElement.offsetHeight,
+            parentDisplay: parentStyle.display
+          });
+          
+          // 🎯 v9.3.34: Scroll vers les alertes
           const alertsCard = container.closest('.bg-white\\/80');
           if (alertsCard) {
             alertsCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            console.log(`📜 [v9.3.33] Scroll automatique vers les alertes`);
+            console.log(`📜 [v9.3.34] Scroll automatique vers les alertes`);
           }
         }
       }, 1500);
