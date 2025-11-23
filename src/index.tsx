@@ -1039,7 +1039,12 @@ app.get('/', (c) => {
   // BUG v9.3.35: Alertes affichées MAIS avec ANCIENNES données (pas mises à jour)
   // CAUSE: save-success appelait updatePriorityAlerts(AppContext.freshData) AVANT recharge D1
   // SOLUTION: Appeler loadProductionData() qui recharge D1 ET met à jour alertes
-  const APP_VERSION = '9.3.36-' + Date.now();
+  // 💾 v9.3.38: SYSTÈME DE SAUVEGARDE EN 4 COUCHES avec logs détaillés
+  // LAYER 1: LocalStorage (cache immédiat <1ms)
+  // LAYER 2: Memory Queue (batch processing + debouncing 500ms)
+  // LAYER 3: D1 Database (persistance ACID ~200-300ms)
+  // LAYER 4: Backup Snapshot (IndexedDB recovery point every 5min)
+  const APP_VERSION = '9.3.38-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -2686,6 +2691,8 @@ app.get('/', (c) => {
         <script src={`/static/utils/DatabaseManager.js?${cacheBuster}`}></script>
         {/* 🔥 v9.0.7: Système de sauvegarde multi-couches avec debounce 5s */}
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
+        {/* 💾 v9.3.38: Système de sauvegarde en 4 COUCHES avec logs détaillés */}
+        <script type="module" src={`/static/core/4-layer-save-system.js?${cacheBuster}`}></script>
         {/* ✅ v4.0.267: SaveMonitor RESTAURÉ - fonctionnalité utilisateur importante */}
         <script defer src={`/static/utils/SaveMonitor.js?${cacheBuster}`}></script>
         {/* ✅ v4.0.267: SaveStatusIndicator RESTAURÉ - indicateur sauvegarde en temps réel */}
