@@ -10489,9 +10489,12 @@ class ProductionDashboard {
       });
       
       html += '</div>';
-      alertsContainer.innerHTML = html;
       
-      console.log(`✅ [v9.3.28 updatePriorityAlerts] ${alerts.length} alertes générées (justifiées + non-justifiées)`);
+      console.log(`🔍 [v9.3.31 DEBUG] Avant innerHTML: alertsContainer existe=${!!alertsContainer}, alerts.length=${alerts.length}, html.length=${html.length}`);
+      alertsContainer.innerHTML = html;
+      console.log(`🔍 [v9.3.31 DEBUG] Après innerHTML: innerHTML.length=${alertsContainer.innerHTML.length}`);
+      
+      console.log(`✅ [v9.3.31 updatePriorityAlerts] ${alerts.length} alertes affichées (justifiées + non-justifiées)`);
       
     } finally {
       this._updateAlertsLock = false;
@@ -16474,15 +16477,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       dashboard.loadProductionData();
       logger.info('✅ loadProductionData() appelé au démarrage');
       
-      // 🔥 v9.3.28: FIX - Forcer mise à jour alertes après chargement initial
-      setTimeout(() => {
-        if (window.AppContext?.freshData?.length > 0) {
-          logger.info('🚨 [v9.3.28] Mise à jour forcée alertes après chargement initial');
-          dashboard.updatePriorityAlerts(window.AppContext.freshData);
-        } else {
-          logger.warn('⚠️ [v9.3.28] AppContext.freshData vide, alertes non mises à jour');
-        }
-      }, 2000); // 2 secondes après loadProductionData
+      // 🔥 v9.3.31: SUPPRIMÉ setTimeout redondant
+      // RAISON: updatePriorityAlerts() maintenant appelé DANS loadProductionData() (ligne 3845)
+      // Ce setTimeout était nécessaire en v9.3.28 mais crée conflit en v9.3.30
+      // Les alertes sont automatiquement mises à jour par loadProductionData()
     } else {
       logger.debug('🔍 dashboard.loadProductionData non disponible (initialisation en cours)');
     }

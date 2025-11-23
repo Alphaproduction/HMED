@@ -1035,11 +1035,11 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.30: FIX Alertes + Graphique - Mise à jour APRÈS données D1 disponibles
-  // BUG v9.3.29: updatePriorityAlerts() ligne 3834 + loadDataFromD1() ligne 3818 TROP TÔT
-  // CAUSE: Appelés avant displayProductionData() + loadJustificationsFromDatabase()
-  // SOLUTION: Déplacer APRÈS ligne 3850 (fin complète de loadProductionData)
-  const APP_VERSION = '9.3.30-' + Date.now();
+  // 🔥 v9.3.31: FIX Alertes - Suppression setTimeout redondant + logs debug
+  // BUG v9.3.30: setTimeout ligne 16478 crée conflit avec updatePriorityAlerts ligne 3842
+  // CAUSE: updatePriorityAlerts maintenant DANS loadProductionData, setTimeout redondant
+  // SOLUTION: Supprimer setTimeout + ajout logs debug innerHTML
+  const APP_VERSION = '9.3.31-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
