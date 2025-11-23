@@ -10407,8 +10407,13 @@ class ProductionDashboard {
         totalDowntime += downtime;
         activeDowntimes++;
         
-        // Vérifier justification
-        const isJustified = row.hasJustification;
+        // 🔥 v9.3.28: FIX - Vérifier justification CORRECTEMENT
+        // BUG: row.hasJustification est toujours false même si justifications existent
+        // SOLUTION: Vérifier si row.justifications existe ET a au moins 1 élément
+        const hasJustifications = row.justifications && Array.isArray(row.justifications) && row.justifications.length > 0;
+        const isJustified = hasJustifications || row.hasJustification;
+        
+        console.log(`🔍 [v9.3.28 Justification Check] ${hour} T${team}: hasJustifications=${hasJustifications}, row.hasJustification=${row.hasJustification}, justifications.length=${row.justifications?.length || 0}`);
         
         // 🎯 v9.3.27: AFFICHER TOUTES LES ALERTES (justifiées + non-justifiées)
         if (!isJustified) {
@@ -10424,7 +10429,7 @@ class ProductionDashboard {
             downtime: Math.round(downtime),
             justifications: []
           });
-          console.log(`🔴 [v9.3.27 Alerte NON JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
+          console.log(`🔴 [v9.3.28 Alerte NON JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min`);
           
         } else {
           // 🟢 Arrêt justifié - VERT (AFFICHER AUSSI)
@@ -10439,7 +10444,7 @@ class ProductionDashboard {
             downtime: Math.round(downtime),
             justifications: row.justifications || []
           });
-          console.log(`🟢 [v9.3.27 Alerte JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min - AFFICHÉE`);
+          console.log(`🟢 [v9.3.28 Alerte JUSTIFIÉE] ${hour} T${team}: ${Math.round(downtime)}min - ${row.justifications?.length || 0} justification(s)`);
         }
       });
       
@@ -10484,7 +10489,7 @@ class ProductionDashboard {
       html += '</div>';
       alertsContainer.innerHTML = html;
       
-      console.log(`✅ [v9.3.27 updatePriorityAlerts] ${alerts.length} alertes affichées (TOUTES: justifiées + non-justifiées)`);
+      console.log(`✅ [v9.3.28 updatePriorityAlerts] ${alerts.length} alertes générées (justifiées + non-justifiées)`);
       
     } finally {
       this._updateAlertsLock = false;
@@ -16467,13 +16472,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       dashboard.loadProductionData();
       logger.info('✅ loadProductionData() appelé au démarrage');
       
-      // 🔥 v9.3.27: FIX - Forcer mise à jour alertes après chargement initial (TOUTES)
+      // 🔥 v9.3.28: FIX - Forcer mise à jour alertes après chargement initial
       setTimeout(() => {
         if (window.AppContext?.freshData?.length > 0) {
-          logger.info('🚨 [v9.3.27] Mise à jour forcée alertes après chargement initial (TOUTES: justifiées + non-justifiées)');
+          logger.info('🚨 [v9.3.28] Mise à jour forcée alertes après chargement initial');
           dashboard.updatePriorityAlerts(window.AppContext.freshData);
         } else {
-          logger.warn('⚠️ [v9.3.27] AppContext.freshData vide, alertes non mises à jour');
+          logger.warn('⚠️ [v9.3.28] AppContext.freshData vide, alertes non mises à jour');
         }
       }, 2000); // 2 secondes après loadProductionData
     } else {
