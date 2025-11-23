@@ -2675,8 +2675,9 @@ class ProductionDashboard {
             window.AppContext.hourlyMetrics = hourly;
             
             // Mettre à jour graphique
-            if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-              window.productionChart.loadDataFromContext();
+            // 🔥 v9.3.17: Charger depuis D1 au lieu de AppContext
+            if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+              await window.productionChart.loadDataFromD1();
             }
             
             // Mettre à jour jauges TRS/TRG
@@ -3942,8 +3943,9 @@ class ProductionDashboard {
       this.updateMainDashboardCards(freshData, global);
       
       // Graphique - LECTURE depuis AppContext (v4.0.159)
-      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-        window.productionChart.loadDataFromContext();
+      // 🔥 v9.3.17: Charger depuis D1 au lieu de AppContext
+      if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+        await window.productionChart.loadDataFromD1();
         console.log('✅ [v4.0.159] Graphique chargé depuis AppContext (PAS depuis DOM)');
       } else {
         console.warn('⚠️ [v4.0.159] window.productionChart non disponible');
@@ -4217,8 +4219,9 @@ class ProductionDashboard {
       if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
         // Délai supplémentaire pour s'assurer que Chart.js est complètement initialisé
         setTimeout(() => {
-          window.productionChart.loadDataFromContext();
-          logger.info("✅ Appel initial de productionChart.loadDataFromContext() effectué.");
+          // 🔥 v9.3.17: Charger depuis D1
+          await window.productionChart.loadDataFromD1();
+          logger.info("✅ Appel initial de productionChart.loadDataFromD1() effectué depuis D1.");
         }, 100);
       } else {
         logger.warn("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
@@ -6095,8 +6098,9 @@ class ProductionDashboard {
       window.AppContext.hourlyMetrics = hourly;
       
       // 2. Graphique - LECTURE depuis AppContext mis à jour
-      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-        window.productionChart.loadDataFromContext();
+      // 🔥 v9.3.17: Charger depuis D1 au lieu de AppContext
+      if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+        await window.productionChart.loadDataFromD1();
         logger.info('✅ [v9.2.3] Graphique mis à jour depuis AppContext après justification');
       }
       
@@ -6166,8 +6170,9 @@ class ProductionDashboard {
       window.AppContext.hourlyMetrics = hourly;
       
       // 2. Graphique - LECTURE depuis AppContext mis à jour
-      if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-        window.productionChart.loadDataFromContext();
+      // 🔥 v9.3.17: Charger depuis D1 au lieu de AppContext
+      if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+        await window.productionChart.loadDataFromD1();
         logger.info('✅ [v9.2.3] Graphique mis à jour depuis AppContext après suppression justification');
       }
       

@@ -1330,17 +1330,17 @@
             console.log(`   → hour: ${hour}, team: ${teamNumber}`);
             console.log(`   → impactTRS: ${impactTRS}, impactTRG: ${impactTRG}`);
             
-            // 🎯 v9.2.1: CORRECTION - Utiliser loadDataFromContext() au lieu de updateChartFromTableDirect()
-            // PROBLÈME: updateChartFromTableDirect() lit depuis DOM, pas depuis AppContext
-            // SOLUTION: Appeler productionChart.loadDataFromContext() qui lit depuis AppContext.hourlyMetrics
-            if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-              setTimeout(() => {
-                console.log(`📈 [v9.2.1] Mise à jour graphique après justification (depuis AppContext)...`);
-                window.productionChart.loadDataFromContext();
-                console.log(`✅ [v9.2.1] Graphique mis à jour depuis AppContext.hourlyMetrics`);
-              }, 100); // 100ms pour laisser AppContext.hourlyMetrics se recalculer
+            // 🔥 v9.3.17: CORRECTION - Charger depuis D1 (source unique de vérité)
+            // ❌ PROBLÈME ANCIEN: loadDataFromContext() lit depuis AppContext (peut être obsolète)
+            // ✅ SOLUTION: loadDataFromD1() recharge DIRECTEMENT depuis Cloudflare D1
+            if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+              setTimeout(async () => {
+                console.log(`📈 [v9.3.17] Mise à jour graphique après justification (depuis D1)...`);
+                await window.productionChart.loadDataFromD1();
+                console.log(`✅ [v9.3.17] Graphique mis à jour depuis Cloudflare D1`);
+              }, 100); // 100ms pour laisser la sauvegarde D1 se finaliser
             } else {
-              console.warn(`⚠️ [v9.2.1] window.productionChart.loadDataFromContext() non disponible`);
+              console.warn(`⚠️ [v9.3.17] window.productionChart.loadDataFromD1() non disponible`);
             }
           } else {
             console.error(`❌ [v6.0.1 ROOT CAUSE #2] Ligne ${hour}_${teamNumber} INTROUVABLE dans AppContext.freshData!`);

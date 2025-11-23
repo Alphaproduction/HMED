@@ -262,12 +262,12 @@ function setupEventListeners() {
   });
   
   // Écouter événements ProductionSync
-  window.ProductionSync.on('save-success', ({ rowId }) => {
+  window.ProductionSync.on('save-success', async ({ rowId }) => {
     console.log(`✅ [ProductionSync] Sauvegardé: ${rowId}`);
     
-    // Mettre à jour graphique
-    if (window.productionChart) {
-      window.productionChart.loadDataFromContext?.();
+    // 🔥 v9.3.17: Mettre à jour graphique depuis D1 (pas AppContext)
+    if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+      await window.productionChart.loadDataFromD1();
     }
   });
   

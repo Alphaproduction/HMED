@@ -87,7 +87,8 @@ class ProductionChart {
     
 // Charger les données initiales (sauf en mode fullscreen/détaché)
     if (this.canvasId === 'productionChart') {
-      setTimeout(() => this.loadDataFromContext(), CONFIG.INITIAL_LOAD_DELAY);
+      // 🔥 v9.3.17: Chargement initial depuis D1 (pas AppContext)
+      setTimeout(() => this.loadDataFromD1(), CONFIG.INITIAL_LOAD_DELAY);
     } else {
       console.log('📊 Mode fullscreen/détaché : pas de chargement initial depuis tableau');
     }
@@ -262,12 +263,12 @@ createCanvas() {
   }
 
 
-  loadDataFromTable() {
-    // 🎯 v4.0.264: REFACTORING FLUX UNIDIRECTIONNEL
-    // ❌ SUPPRIMÉ: Lecture DOM directe (violait principe source unique)
-    // ✅ REDIRECTION: Appel loadDataFromContext() (lit depuis AppContext.freshData)
-    console.log('🔄 [v4.0.264 REFACTOR] loadDataFromTable() → REDIRIGÉ vers loadDataFromContext()');
-    this.loadDataFromContext();
+  async loadDataFromTable() {
+    // 🔥 v9.3.17: NOUVELLE REDIRECTION - Charger depuis D1 (source unique)
+    // ❌ SUPPRIMÉ: loadDataFromContext() (utilisait AppContext qui peut être obsolète)
+    // ✅ NOUVEAU: loadDataFromD1() (lecture directe Cloudflare D1)
+    console.log('🔄 [v9.3.17] loadDataFromTable() → REDIRIGÉ vers loadDataFromD1()');
+    await this.loadDataFromD1();
   }
 
   /**
@@ -283,6 +284,9 @@ createCanvas() {
    * - 🛑 PROTECTION: Ne peut pas être appelé plus d'une fois par 2 secondes
    */
   loadDataFromContext() {
+    // ⚠️ v9.3.17: MÉTHODE OBSOLÈTE - Préférer loadDataFromD1()
+    console.warn('⚠️ [v9.3.17] loadDataFromContext() est OBSOLÈTE - Utilisez loadDataFromD1() pour données temps réel depuis D1');
+    
     // 🛑 v4.0.168: ANTI-BOUCLE - Protection réentrance
     const now = Date.now();
     if (this._lastLoadTime && (now - this._lastLoadTime < 2000)) {
@@ -291,7 +295,7 @@ createCanvas() {
     }
     this._lastLoadTime = now;
     
-    if (CONFIG.DEBUG) console.log('📊 [v4.0.159] Chargement données depuis AppContext (Source Unique)...');
+    if (CONFIG.DEBUG) console.log('📊 [v4.0.159] Chargement données depuis AppContext (OBSOLÈTE - Source non temps réel)...');
     
     // Vérifier que AppContext existe et contient des données
     if (!window.AppContext || !window.AppContext.hourlyMetrics) {
@@ -601,20 +605,19 @@ setupTableListeners() {
       if (target.matches('[data-field="quantity_produced"], [data-field="quantity_compliant"]')) {
         if (CONFIG.DEBUG) console.log('📝 Modification détectée dans le tableau');
         
-        // Attendre un court délai avant mise à jour (debounce)
-        clearTimeout(this.updateTimeout);
-        this.updateTimeout = setTimeout(() => {
-          this.loadDataFromContext();
-        }, CONFIG.UPDATE_DEBOUNCE);
+        // 🔥 v9.3.17: Debounce géré par production-sync.js
+        // Ne rien faire ici - le graphique sera mis à jour automatiquement depuis D1
+        // après sauvegarde (via updateGraphAfterSave dans production-sync.js)
       }
     });
 
     // Écouter le bouton "Actualiser Données"
     const updateBtn = document.getElementById('updateDataBtn');
     if (updateBtn) {
-      updateBtn.addEventListener('click', () => {
+      updateBtn.addEventListener('click', async () => {
         console.log('🔄 Actualisation manuelle demandée');
-        this.loadDataFromContext();
+        // 🔥 v9.3.17: Charger depuis D1 au lieu de AppContext
+        await this.loadDataFromD1();
         
         // 🔧 v4.0.76: SAUVEGARDER TOUTES LES LIGNES AVEC DONNÉES avant refresh historique
         this.saveAllRowsWithData();
@@ -1814,10 +1817,9 @@ export async function initProductionChart() {
   
   // 1. Écouter événement custom tableau-data-modified (immédiat)
   window.addEventListener('tableau-data-modified', (e) => {
-    console.log('📊 [v4.0.80] Tableau modifié → Mise à jour graphique', e.detail);
-    if (window.productionChart) {
-      window.productionChart.loadDataFromContext();
-    }
+    console.log('📊 [v9.3.17] Tableau modifié → Ignoré (géré par production-sync.js)', e.detail);
+    // 🔥 v9.3.17: Ne rien faire - updateGraphAfterSave() dans production-sync.js
+    // gère déjà la mise à jour depuis D1 avec debounce 2s
   });
   
   // 2. Écouter save-success du QueueManager (après sauvegarde DB)
@@ -1829,11 +1831,12 @@ export async function initProductionChart() {
       clearTimeout(chartUpdateTimer);
     }
     
-    chartUpdateTimer = setTimeout(() => {
+    chartUpdateTimer = setTimeout(async () => {
       if (window.productionChart) {
         window.productionChart.saveDataToStorage();
-        window.productionChart.loadDataFromContext();
-        console.log('💾 [v2.9.11] Graphique mis à jour (après 60s de debounce)');
+        // 🔥 v9.3.17: Charger depuis D1 au lieu de AppContext
+        await window.productionChart.loadDataFromD1();
+        console.log('💾 [v9.3.17] Graphique mis à jour depuis D1 (après 60s de debounce)');
       }
     }, 60000); // 60 secondes
   };
