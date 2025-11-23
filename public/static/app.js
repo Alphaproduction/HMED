@@ -10494,12 +10494,26 @@ class ProductionDashboard {
       alertsContainer.innerHTML = html;
       console.log(`🔍 [v9.3.34 DEBUG] Après innerHTML: innerHTML.length=${alertsContainer.innerHTML.length}`);
       
-      // 🔥 v9.3.34: FORCE affichage avec styles inline
+      // 🔥 v9.3.35: FORCE affichage avec styles inline + background flashy
       alertsContainer.style.display = 'block';
       alertsContainer.style.visibility = 'visible';
       alertsContainer.style.opacity = '1';
       alertsContainer.style.minHeight = '100px';
-      console.log(`🎨 [v9.3.34] Styles forcés: display=${alertsContainer.style.display}`);
+      alertsContainer.style.backgroundColor = '#ff0000'; // ROUGE FLASHY pour test
+      alertsContainer.style.padding = '20px';
+      alertsContainer.style.border = '5px solid yellow';
+      alertsContainer.style.zIndex = '9999';
+      
+      // Force parent card aussi
+      const parentCard = alertsContainer.closest('.bg-white\\/80');
+      if (parentCard) {
+        parentCard.style.display = 'block';
+        parentCard.style.visibility = 'visible';
+        parentCard.style.position = 'relative';
+        parentCard.style.zIndex = '9998';
+      }
+      
+      console.log(`🎨 [v9.3.35] Styles FLASHY forcés: bg=rouge, border=yellow, z-index=9999`);
       
       // 🔥 v9.3.34: DIAGNOSTIC + SCROLL automatique
       setTimeout(() => {

@@ -1035,11 +1035,11 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.34: FIX Alertes - Force styles inline + diagnostic CSS
-  // BUG v9.3.33: innerHTML OK (4575 chars), scroll OK, MAIS alertes invisibles
-  // CAUSE: Problème CSS (display/visibility/opacity) cache les alertes
-  // SOLUTION: Force styles inline + diagnostic complet CSS
-  const APP_VERSION = '9.3.34-' + Date.now();
+  // 🔥 v9.3.35: FIX Alertes - Background ROUGE flashy pour forcer visibilité
+  // BUG v9.3.34: Diagnostic OK (height=726px, visible) MAIS user ne voit rien
+  // CAUSE: Overlay transparent OU z-index cache section
+  // SOLUTION: Background rouge + border jaune + z-index 9999 pour test visuel
+  const APP_VERSION = '9.3.35-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
