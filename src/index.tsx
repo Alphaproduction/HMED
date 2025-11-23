@@ -1035,11 +1035,11 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.28: FIX Alertes - Vérification justifications CORRECTE
-  // BUG v9.3.27: row.hasJustification toujours false même si justifications existent
-  // CAUSE: API n'envoie pas hasJustification correctement
-  // SOLUTION: Vérifier row.justifications.length > 0 au lieu de row.hasJustification
-  const APP_VERSION = '9.3.28-' + Date.now();
+  // 🔥 v9.3.29: FIX Graphique - Chargement APRÈS données D1 disponibles
+  // BUG v9.3.28: loadDataFromD1() appelé trop tôt (ligne 3818) avant displayProductionData()
+  // CAUSE: Graphique se chargeait avant que les données soient sauvegardées dans D1
+  // SOLUTION: Déplacer loadDataFromD1() APRÈS ligne 3850 (fin de loadProductionData)
+  const APP_VERSION = '9.3.29-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

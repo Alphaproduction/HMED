@@ -3812,15 +3812,6 @@ class ProductionDashboard {
       // Afficher cartes dashboard - LECTURE depuis AppContext
       this.updateMainDashboardCards(freshData, global);
       
-      // Graphique - LECTURE depuis AppContext (v4.0.159)
-      // 🔥 v9.3.17: Charger depuis D1 au lieu de AppContext
-      if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
-        await window.productionChart.loadDataFromD1();
-        console.log('✅ [v4.0.159] Graphique chargé depuis AppContext (PAS depuis DOM)');
-      } else {
-        console.warn('⚠️ [v4.0.159] window.productionChart non disponible');
-      }
-      
       console.log('✅ [ÉTAPE 4/5] UI affichée');
       
       // ═══════════════════════════════════════════════════════════════
@@ -3850,6 +3841,17 @@ class ProductionDashboard {
       this.restoreAllAIBrainIcons();
       this.scanAndBlinkDowntimes();
       this.updateTableObjectivesColumn();
+      
+      // 🔥 v9.3.29: GRAPHIQUE - Charger depuis D1 APRÈS que toutes les données soient disponibles
+      // PROBLÈME v9.3.28: Graphique chargé trop tôt (ligne 3818) avant displayProductionData()
+      // SOLUTION: Déplacer APRÈS la fin complète de loadProductionData()
+      console.log('📊 [v9.3.29] Chargement graphique depuis D1 (APRÈS données disponibles)...');
+      if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+        await window.productionChart.loadDataFromD1();
+        console.log('✅ [v9.3.29] Graphique chargé depuis D1 (données disponibles)');
+      } else {
+        console.warn('⚠️ [v9.3.29] window.productionChart.loadDataFromD1() non disponible');
+      }
       
       console.log('✅ [v4.0.158] loadProductionData() TERMINÉ avec succès');
       
