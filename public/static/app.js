@@ -3822,9 +3822,17 @@ class ProductionDashboard {
       console.log('✅ [v4.0.172] IDs garantis pour toutes les lignes');
       
       // ═══════════════════════════════════════════════════════════════
-      // ÉTAPE 5: ALERTES avec freshData
+      // FINALISATION
       // ═══════════════════════════════════════════════════════════════
-      console.log('🚨 [ÉTAPE 5/5] MISE À JOUR alertes...');
+      this.updateHourlyPerformances();
+      this.restoreAllAIBrainIcons();
+      this.scanAndBlinkDowntimes();
+      this.updateTableObjectivesColumn();
+      
+      // 🔥 v9.3.30: ALERTES - Mise à jour APRÈS que toutes les données soient disponibles
+      // PROBLÈME v9.3.29: updatePriorityAlerts() appelé ligne 3834 TROP TÔT
+      // SOLUTION: Déplacer APRÈS la fin complète de loadProductionData()
+      console.log('🚨 [v9.3.30] Mise à jour alertes APRÈS données disponibles...');
       
       // Réinitialiser mutex et cache alertes
       this._updateAlertsLock = false;
@@ -3832,15 +3840,7 @@ class ProductionDashboard {
       this._lastAlertsTime = 0;
       
       await this.updatePriorityAlerts(freshData);
-      console.log('✅ [ÉTAPE 5/5] Alertes mises à jour');
-      
-      // ═══════════════════════════════════════════════════════════════
-      // FINALISATION
-      // ═══════════════════════════════════════════════════════════════
-      this.updateHourlyPerformances();
-      this.restoreAllAIBrainIcons();
-      this.scanAndBlinkDowntimes();
-      this.updateTableObjectivesColumn();
+      console.log('✅ [v9.3.30] Alertes mises à jour (APRÈS données disponibles)');
       
       // 🔥 v9.3.29: GRAPHIQUE - Charger depuis D1 APRÈS que toutes les données soient disponibles
       // PROBLÈME v9.3.28: Graphique chargé trop tôt (ligne 3818) avant displayProductionData()
