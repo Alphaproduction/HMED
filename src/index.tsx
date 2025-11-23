@@ -1044,7 +1044,12 @@ app.get('/', (c) => {
   // LAYER 2: Memory Queue (batch processing + debouncing 500ms)
   // LAYER 3: D1 Database (persistance ACID ~200-300ms)
   // LAYER 4: Backup Snapshot (IndexedDB recovery point every 5min)
-  const APP_VERSION = '9.3.38-' + Date.now();
+  // 🚨 v9.3.39: ALERTES PRIORITAIRES RÉACTIVES - Mise à jour INSTANTANÉE sans F5
+  // - Affiche TOUTES les alertes (justifiées + non-justifiées)
+  // - Mise à jour automatique après chaque modification de cellule
+  // - Debouncing 100ms pour optimisation
+  // - Tri par criticité (non justifiés en premier)
+  const APP_VERSION = '9.3.39-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -2693,6 +2698,8 @@ app.get('/', (c) => {
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
         {/* 💾 v9.3.38: Système de sauvegarde en 4 COUCHES avec logs détaillés */}
         <script type="module" src={`/static/core/4-layer-save-system.js?${cacheBuster}`}></script>
+        {/* 🚨 v9.3.39: Système d'ALERTES PRIORITAIRES RÉACTIF - Mise à jour instantanée sans F5 */}
+        <script type="module" src={`/static/core/reactive-priority-alerts.js?${cacheBuster}`}></script>
         {/* ✅ v4.0.267: SaveMonitor RESTAURÉ - fonctionnalité utilisateur importante */}
         <script defer src={`/static/utils/SaveMonitor.js?${cacheBuster}`}></script>
         {/* ✅ v4.0.267: SaveStatusIndicator RESTAURÉ - indicateur sauvegarde en temps réel */}

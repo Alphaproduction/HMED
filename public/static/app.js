@@ -3839,8 +3839,9 @@ class ProductionDashboard {
       this._lastAlertsDataHash = null;
       this._lastAlertsTime = 0;
       
-      await this.updatePriorityAlerts(freshData);
-      console.log('✅ [v9.3.30] Alertes mises à jour (APRÈS données disponibles)');
+      // 🔥 v9.3.39: DÉSACTIVÉ - Remplacé par reactive-priority-alerts.js (système réactif)
+      // await this.updatePriorityAlerts(freshData);
+      console.log('✅ [v9.3.39] Alertes gérées par reactive-priority-alerts.js (système réactif)');
       
       // 🔥 v9.3.29: GRAPHIQUE - Charger depuis D1 APRÈS que toutes les données soient disponibles
       // PROBLÈME v9.3.28: Graphique chargé trop tôt (ligne 3818) avant displayProductionData()
