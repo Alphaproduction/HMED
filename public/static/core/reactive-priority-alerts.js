@@ -33,20 +33,19 @@
  * - Mise à jour incrémentale (pas de reconstruction DOM complète)
  */
 
-// Logger avec fallback - TOUJOURS retourner un objet valide
-function getLogger() {
-  // Si window.logger existe et a une méthode info, l'utiliser
-  if (window.logger && typeof window.logger.info === 'function') {
-    return window.logger;
-  }
-  // Sinon, utiliser console
-  return console;
-}
+// 🔥 Logger stub inline qui fonctionne TOUJOURS (ne dépend de RIEN)
+const safeLogger = {
+  info: (...args) => console.info('[REACTIVE ALERTS]', ...args),
+  warn: (...args) => console.warn('[REACTIVE ALERTS]', ...args),
+  error: (...args) => console.error('[REACTIVE ALERTS]', ...args),
+  debug: (...args) => console.debug('[REACTIVE ALERTS]', ...args)
+};
 
 export class ReactivePriorityAlerts {
   constructor() {
     // 🔥 Logger DOIT être initialisé EN PREMIER !
-    this.logger = getLogger();
+    // Utiliser safeLogger directement au lieu de getLogger()
+    this.logger = safeLogger;
     
     this.container = null;
     this.lastUpdateTime = 0;
@@ -70,7 +69,7 @@ export class ReactivePriorityAlerts {
    * Initialise le système
    */
   init() {
-    this.this.logger.info('🚨 [REACTIVE ALERTS] Initialisation...');
+    this.logger.info('🚨 [REACTIVE ALERTS] Initialisation...');
     
     // Attendre que le DOM soit prêt
     if (document.readyState === 'loading') {
@@ -619,4 +618,4 @@ if (document.readyState === 'loading') {
 window.showAlertStats = () => window.reactivePriorityAlerts?.showStats();
 window.updateAlertsNow = () => window.reactivePriorityAlerts?.forceUpdate();
 
-getLogger().info('📦 [REACTIVE ALERTS] Module chargé');
+safeLogger.info('📦 [REACTIVE ALERTS] Module chargé');
