@@ -1058,7 +1058,9 @@ app.get('/', (c) => {
   // - this.logger dans class au lieu de variable globale
   // 🔧 v9.3.42: FIX CRITIQUE - Logger en PREMIER dans constructor
   // - this.logger = getLogger() déplacé EN PREMIER (avant init())
-  const APP_VERSION = '9.3.42-' + Date.now();
+  // 🔧 v9.3.43: FIX - getLogger() validation stricte (typeof check)
+  // - Vérifie que window.logger.info est une fonction avant utilisation
+  const APP_VERSION = '9.3.43-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

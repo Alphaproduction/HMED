@@ -33,9 +33,14 @@
  * - Mise à jour incrémentale (pas de reconstruction DOM complète)
  */
 
-// Logger avec fallback
+// Logger avec fallback - TOUJOURS retourner un objet valide
 function getLogger() {
-  return window.logger || console;
+  // Si window.logger existe et a une méthode info, l'utiliser
+  if (window.logger && typeof window.logger.info === 'function') {
+    return window.logger;
+  }
+  // Sinon, utiliser console
+  return console;
 }
 
 export class ReactivePriorityAlerts {
