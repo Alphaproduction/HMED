@@ -1049,7 +1049,11 @@ app.get('/', (c) => {
   // - Mise à jour automatique après chaque modification de cellule
   // - Debouncing 100ms pour optimisation
   // - Tri par criticité (non justifiés en premier)
-  const APP_VERSION = '9.3.39-' + Date.now();
+  // 🔍 v9.3.40: DIAGNOSTIC - Logs détaillés pour debug alertes
+  // - État complet AppContext (exists, hasFreshData, length)
+  // - Analyse DOM détaillée (totalRows, tbodyExists)
+  // - Logs à chaque étape de collectDataFromDOM()
+  const APP_VERSION = '9.3.40-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
