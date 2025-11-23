@@ -8275,22 +8275,20 @@ class ProductionDashboard {
   // 🆕 NOUVELLE FONCTION: Mise à jour cartes principales du dashboard
   // 🔥 v4.0.144: UTILISER DONNÉES PASSÉES (comme updateKPIsFromTableData et updateTRSGauges)
   displayCardValues(metrics) {
-    // Mettre à jour les cartes avec les métriques
-    const cards = {
-      produced: document.querySelector('[data-card="produced"]'),
-      compliant: document.querySelector('[data-card="compliant"]'),
-      rejected: document.querySelector('[data-card="rejected"]'),
-      downtime: document.querySelector('[data-card="downtime"]'),
-      quality: document.querySelector('[data-card="quality"]')
-    };
+    // 🔥 v9.3.22: FIX - Utiliser les bons IDs et updateCardWithAnimation()
+    console.log(`✅ [v9.3.22] Affichage cartes depuis metrics:`, metrics);
     
-    if (cards.produced) cards.produced.textContent = metrics.totalProduced || 0;
-    if (cards.compliant) cards.compliant.textContent = metrics.totalCompliant || 0;
-    if (cards.rejected) cards.rejected.textContent = (metrics.totalProduced - metrics.totalCompliant) || 0;
-    if (cards.downtime) cards.downtime.textContent = `${(metrics.totalDowntime || 0).toFixed(1)}min`;
-    if (cards.quality) cards.quality.textContent = `${(metrics.tauxQualite || 0).toFixed(1)}%`;
+    // Utiliser updateCardWithAnimation() pour cohérence avec fallback
+    const safeProduced = Number(metrics.totalProduced) || 0;
+    const safeCompliant = Number(metrics.totalCompliant) || 0;
+    const safeDowntime = Number(metrics.totalDowntime) || 0;
     
-    console.log(`✅ [v4.0.158] Cartes affichées: Produit=${metrics.totalProduced}, Conforme=${metrics.totalCompliant}`);
+    this.updateCardWithAnimation('totalProduction', safeProduced.toLocaleString());
+    this.updateCardWithAnimation('conformityRate', safeProduced > 0 ? ((safeCompliant / safeProduced) * 100).toFixed(1) + '%' : '0.0%');
+    this.updateCardWithAnimation('totalDowntime', Math.round(safeDowntime));
+    this.updateCardWithAnimation('efficiency', metrics.tauxPerformance ? metrics.tauxPerformance.toFixed(1) + '%' : '0.0%');
+    
+    console.log(`✅ [v9.3.22] Cartes affichées: prod=${safeProduced}, conf=${safeCompliant}, downtime=${safeDowntime}min`);
   }
 
   updateMainDashboardCards(tableData = null, metrics = null) {
