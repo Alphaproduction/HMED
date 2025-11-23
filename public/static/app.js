@@ -10348,6 +10348,14 @@ class ProductionDashboard {
       // ═══════════════════════════════════════════════════════════════
       // VALIDATION: freshData doit être fourni
       // ═══════════════════════════════════════════════════════════════
+      // 🔍 v9.3.25: DEBUG - Logger freshData au chargement initial
+      console.log(`🔍 [v9.3.25 DEBUG updatePriorityAlerts] freshData reçu:`, {
+        isArray: Array.isArray(freshData),
+        length: freshData?.length || 0,
+        firstRow: freshData?.[0],
+        hasDowntime: freshData?.some(r => r.downtime_minutes > 0 || r.downtime > 0)
+      });
+      
       if (!freshData || !Array.isArray(freshData) || freshData.length === 0) {
         console.warn('⚠️ [updatePriorityAlerts] freshData vide, SKIP alertes');
         alertsContainer.innerHTML = '<div class="p-3 text-yellow-300">Aucune donnée disponible pour les alertes</div>';
@@ -16463,6 +16471,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (dashboard && typeof dashboard.loadProductionData === 'function') {
       dashboard.loadProductionData();
       logger.info('✅ loadProductionData() appelé au démarrage');
+      
+      // 🔥 v9.3.25: FIX - Forcer mise à jour alertes après chargement initial
+      setTimeout(() => {
+        if (window.AppContext?.freshData?.length > 0) {
+          logger.info('🚨 [v9.3.25] Mise à jour forcée alertes après chargement initial');
+          dashboard.updatePriorityAlerts(window.AppContext.freshData);
+        } else {
+          logger.warn('⚠️ [v9.3.25] AppContext.freshData vide, alertes non mises à jour');
+        }
+      }, 2000); // 2 secondes après loadProductionData
     } else {
       logger.debug('🔍 dashboard.loadProductionData non disponible (initialisation en cours)');
     }
