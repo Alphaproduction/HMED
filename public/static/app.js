@@ -10490,11 +10490,19 @@ class ProductionDashboard {
       
       html += '</div>';
       
-      console.log(`🔍 [v9.3.31 DEBUG] Avant innerHTML: alertsContainer existe=${!!alertsContainer}, alerts.length=${alerts.length}, html.length=${html.length}`);
+      console.log(`🔍 [v9.3.32 DEBUG] Avant innerHTML: alertsContainer existe=${!!alertsContainer}, alerts.length=${alerts.length}, html.length=${html.length}`);
       alertsContainer.innerHTML = html;
-      console.log(`🔍 [v9.3.31 DEBUG] Après innerHTML: innerHTML.length=${alertsContainer.innerHTML.length}`);
+      console.log(`🔍 [v9.3.32 DEBUG] Après innerHTML: innerHTML.length=${alertsContainer.innerHTML.length}`);
       
-      console.log(`✅ [v9.3.31 updatePriorityAlerts] ${alerts.length} alertes affichées (justifiées + non-justifiées)`);
+      // 🔥 v9.3.32: Vérifier si innerHTML PERSISTE après 1 seconde
+      setTimeout(() => {
+        const container = document.querySelector('#priorityAlertsContainer');
+        if (container) {
+          console.log(`🔍 [v9.3.32 PERSISTANCE] innerHTML après 1s: length=${container.innerHTML.length}, contient "Chargement"=${container.innerHTML.includes('Chargement')}`);
+        }
+      }, 1000);
+      
+      console.log(`✅ [v9.3.32 updatePriorityAlerts] ${alerts.length} alertes affichées (justifiées + non-justifiées)`);
       
     } finally {
       this._updateAlertsLock = false;

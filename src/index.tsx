@@ -1035,11 +1035,11 @@ app.get('/', (c) => {
   // 🔥 v9.3.11: RECHARGEMENT INTELLIGENT - Protection 5s cellules + rechargement D1 réactivé
   // 🐛 v9.3.12: FIX createTableRow - Lire valeurs DOM au lieu de D1 pour cellules protégées
   // 🐛 v9.3.13: FIX updateTableRowData - Protection AVANT mise à jour (useTargetedUpdate)
-  // 🔥 v9.3.31: FIX Alertes - Suppression setTimeout redondant + logs debug
-  // BUG v9.3.30: setTimeout ligne 16478 crée conflit avec updatePriorityAlerts ligne 3842
-  // CAUSE: updatePriorityAlerts maintenant DANS loadProductionData, setTimeout redondant
-  // SOLUTION: Supprimer setTimeout + ajout logs debug innerHTML
-  const APP_VERSION = '9.3.31-' + Date.now();
+  // 🔥 v9.3.32: FIX Alertes - Placeholder HTML par défaut écrase innerHTML
+  // BUG v9.3.31: innerHTML écrit correctement MAIS placeholder "Aucune alerte" revient
+  // CAUSE: HTML ligne 1845-1848 contient placeholder statique qui persiste
+  // SOLUTION: Changer placeholder "Aucune alerte" → "Chargement..." + log persistance
+  const APP_VERSION = '9.3.32-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -1841,13 +1841,12 @@ app.get('/', (c) => {
                 </div>
               </div>
               <div class="p-6">
+                {/* 🔥 v9.3.32: Conteneur VIDE - rempli par updatePriorityAlerts() */}
                 <div id="priorityAlertsContainer" class="space-y-4">
-                  <div class="flex items-center space-x-3 p-3 bg-green-50 rounded-lg border-l-4 border-green-400">
-                    <i class="fas fa-check-circle text-green-500"></i>
-                    <span class="text-green-800 font-medium">Aucune alerte critique</span>
+                  <div class="flex items-center space-x-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
+                    <i class="fas fa-spinner fa-spin text-blue-500"></i>
+                    <span class="text-blue-800 font-medium">Chargement des alertes...</span>
                   </div>
-                  
-
                 </div>
               </div>
             </div>
