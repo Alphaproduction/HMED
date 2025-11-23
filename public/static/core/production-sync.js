@@ -20,10 +20,10 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.4 CHARGÉ - LOGS DEBUG OFF', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
-console.log('✅ [v9.3.4] LOGS DE DEBUG DÉSACTIVÉS (causaient re-render)');
-console.log('✅ [v9.3.4] Lecture robuste: input.value OU textContent');
-console.log('✅ [v9.3.4] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
+console.log('%c🔄 PRODUCTION SYNC v9.3.16 CHARGÉ - LECTURE D1 TEMPS RÉEL', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.3.16] GRAPHIQUE LIT DIRECTEMENT DEPUIS D1 (temps réel)');
+console.log('✅ [v9.3.16] Mise à jour automatique 2s après dernière saisie');
+console.log('✅ [v9.3.16] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
 
 class ProductionSync {
   constructor() {
@@ -604,48 +604,35 @@ class ProductionSync {
   }
   
   /**
-   * 🔥 v9.2.1: Mettre à jour le graphique après sauvegarde
-   * 🔥 v9.2.2: FIX CRITIQUE - Recharger TOUTES les données depuis D1 après sauvegarde
+   * 🔥 v9.3.16: Mettre à jour le graphique EN TEMPS RÉEL depuis D1
+   * Recharge DIRECTEMENT depuis Cloudflare D1 après chaque sauvegarde
    * @param {Object} payload - Données sauvegardées
    */
   updateGraphAfterSave(payload) {
-    console.log(`📈 [v9.3.14] Mise à jour graphique après sauvegarde ${payload.hour} T${payload.team_number}`);
+    console.log(`📈 [v9.3.16] Mise à jour graphique TEMPS RÉEL depuis D1 ${payload.hour} T${payload.team_number}`);
     
-    // 🔥 v9.3.14: NOUVEAU SYSTÈME - Lecture DIRECTE depuis tableau DOM
-    // Plus de rechargement D1 → Plus de problème d'écrasement !
-    
-    // ⏱️ Attendre 5 secondes après la FIN de saisie
+    // ⏱️ Attendre 2 secondes après la FIN de saisie (réduit de 5s à 2s pour réactivité)
     // Annuler le timer précédent si nouvelle saisie
     if (this.updateGraphTimer) {
       clearTimeout(this.updateGraphTimer);
-      console.log(`⏱️ [v9.3.14] Timer précédent annulé (nouvelle saisie détectée)`);
+      console.log(`⏱️ [v9.3.16] Timer précédent annulé (nouvelle saisie détectée)`);
     }
     
-    this.updateGraphTimer = setTimeout(() => {
-      console.log(`📊 [v9.3.14] 5 secondes écoulées → Lecture tableau DOM et mise à jour graphique`);
+    this.updateGraphTimer = setTimeout(async () => {
+      console.log(`📊 [v9.3.16] 2 secondes écoulées → Rechargement DIRECT depuis D1`);
       
-      // ✅ Lire DIRECTEMENT depuis le tableau DOM
-      if (window.dashboard && typeof window.dashboard.getTableData === 'function') {
-        const tableData = window.dashboard.getTableData();
-        console.log(`📋 [v9.3.14] ${tableData.length} lignes lues depuis tableau DOM`);
-        
-        // ✅ Calculer métriques depuis données DOM
-        if (typeof window.dashboard.calculateAndStoreMetrics === 'function') {
-          window.dashboard.calculateAndStoreMetrics(tableData);
-          console.log(`🧮 [v9.3.14] Métriques recalculées depuis DOM`);
+      try {
+        // 🔥 NOUVEAU: Charger directement depuis D1
+        if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+          await window.productionChart.loadDataFromD1();
+          console.log(`✅ [v9.3.16] Graphique mis à jour DIRECTEMENT depuis D1`);
+        } else {
+          console.warn(`⚠️ [v9.3.16] window.productionChart.loadDataFromD1() non disponible`);
         }
-        
-        // ✅ Mettre à jour UNIQUEMENT le graphique (pas de reload D1)
-        if (window.productionChart && typeof window.productionChart.loadDataFromContext === 'function') {
-          window.productionChart.loadDataFromContext();
-          console.log(`📈 [v9.3.14] Graphique mis à jour depuis AppContext`);
-        }
-        
-        console.log(`✅ [v9.3.14] Graphique mis à jour SANS rechargement D1`);
-      } else {
-        console.warn(`⚠️ [v9.3.14] window.dashboard.readDataFromTable() non disponible`);
+      } catch (error) {
+        console.error(`❌ [v9.3.16] Erreur rechargement D1:`, error);
       }
-    }, 5000); // 5 secondes après la dernière saisie
+    }, 2000); // 2 secondes après la dernière saisie (plus réactif)
   }
   
   /**

@@ -346,6 +346,96 @@ createCanvas() {
   }
 
   /**
+   * 🔥 v9.3.16: NOUVEAU - Charger données DIRECTEMENT depuis Cloudflare D1
+   * Appel API temps réel pour obtenir les données fraîches depuis la base
+   * @returns {Promise<void>}
+   */
+  async loadDataFromD1() {
+    console.log('📡 [v9.3.16] Chargement DIRECT depuis Cloudflare D1...');
+    
+    try {
+      // 🔍 Obtenir la date courante (depuis date selector ou aujourd'hui)
+      const dateInput = document.getElementById('productionDate');
+      const currentDate = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
+      
+      console.log(`📅 [v9.3.16] Date: ${currentDate}`);
+      
+      // 🔥 APPEL API DIRECT vers Cloudflare D1
+      const response = await fetch(`/api/production/${currentDate}`);
+      
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status} ${response.statusText}`);
+      }
+      
+      const apiData = await response.json();
+      console.log(`✅ [v9.3.16] ${apiData.length} lignes reçues depuis D1`);
+      
+      if (apiData.length === 0) {
+        console.warn('⚠️ [v9.3.16] Aucune donnée D1 pour cette date');
+        return;
+      }
+      
+      // 🔧 TRANSFORMATION: Format API → Format graphique
+      const chartData = apiData.map(row => {
+        // Calculer TRS et TRG selon formules
+        const produced = parseInt(row.quantity_produced) || 0;
+        const compliant = parseInt(row.quantity_compliant) || 0;
+        const downtime = parseFloat(row.downtime_minutes) || 0;
+        const objective = parseInt(row.hourlyTarget) || 2400;
+        
+        // Calcul disponibilité (temps utile / temps ouverture)
+        const availability = Math.max(0, Math.min(100, ((60 - downtime) / 60) * 100));
+        
+        // Calcul performance (production réelle / production théorique)
+        const performance = objective > 0 ? Math.min(100, (produced / objective) * 100) : 0;
+        
+        // Calcul qualité (conformes / produits)
+        const quality = produced > 0 ? Math.min(100, (compliant / produced) * 100) : 100;
+        
+        // TRS = Disponibilité × Performance × Qualité
+        const trs = (availability * performance * quality) / 10000;
+        
+        // TRG = Performance × Qualité (sans disponibilité)
+        const trg = (performance * quality) / 100;
+        
+        // 🎯 Appliquer impactTRS pour downtime affiché
+        const impactTRS = row.impact_trs !== undefined ? row.impact_trs : 1;
+        const impactTRG = row.impact_trg !== undefined ? row.impact_trg : 1;
+        const downtimeDisplay = impactTRS === 0 ? 0 : downtime;
+        
+        if (CONFIG.DEBUG) {
+          console.log(`📊 [v9.3.16] ${row.hour} T${row.team_number}: TRS=${trs.toFixed(1)}% TRG=${trg.toFixed(1)}% Prod=${produced} Down=${downtimeDisplay}min`);
+        }
+        
+        return {
+          hour: row.hour,
+          team: row.team_number,
+          produced: produced,
+          compliant: compliant,
+          downtime: downtimeDisplay,
+          downtimeBrut: downtime,
+          impactTRS: impactTRS,
+          impactTRG: impactTRG,
+          trs: Math.max(0, Math.min(100, trs)),
+          trg: Math.max(0, Math.min(100, trg))
+        };
+      });
+      
+      console.log(`✅ [v9.3.16] ${chartData.length} points transformés pour graphique`);
+      
+      // 📊 Mettre à jour le graphique
+      if (chartData.length > 0) {
+        this.updateChartData(chartData);
+        console.log('🎨 [v9.3.16] Graphique mis à jour depuis D1');
+      }
+      
+    } catch (error) {
+      console.error('❌ [v9.3.16] Erreur chargement D1:', error);
+      throw error;
+    }
+  }
+
+  /**
    * 🔧 v4.0.76: Sauvegarder TOUTES les lignes du tableau qui ont des données
    * Utilisé par le bouton "Actualiser Données" pour garantir que TOUTES les données
    * saisies sont envoyées à la base de données avant le refresh de l'historique
