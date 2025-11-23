@@ -3743,8 +3743,12 @@ class ProductionDashboard {
       // 🔥 v4.0.242: PAC COUCHE 1 - MERGE intelligent au lieu d'écraser
       // Préserver les quantités actuellement en cours de saisie dans le DOM
       const mergedFreshData = this.mergeDataFromD1(freshData, window.AppContext.freshData || []);
-      // ⚠️ Ne pas écrire dans AppContext.freshData (read-only depuis bootstrap)
-      // Les données sont maintenant dans ProductionState
+      
+      // 🔥 v9.3.21: CRITIQUE - ÉCRIRE freshData dans AppContext pour updatePriorityAlerts()
+      // PROBLÈME: AppContext.freshData était vide → alertes perdaient les données
+      // SOLUTION: Écrire explicitement freshData (le getter bootstrap est commenté)
+      window.AppContext.freshData = freshData;
+      console.log(`✅ [v9.3.21 FIX] AppContext.freshData écrit avec ${freshData.length} lignes`);
       
       window.AppContext.globalMetrics = global;
       window.AppContext.hourlyMetrics = hourly;
