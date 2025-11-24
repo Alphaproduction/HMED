@@ -3582,6 +3582,17 @@ class ProductionDashboard {
             : d1Row.quantity_compliant,
       };
       
+      // 🔥 v9.3.56: CRITIQUE - PRÉSERVER JUSTIFICATIONS de AppContext
+      // PROBLÈME: Les justifications locales sont écrasées lors du reload D1
+      // SOLUTION: Si AppContext a des justifications, les préserver ABSOLUMENT
+      if (currentRow.justifications && Array.isArray(currentRow.justifications) && currentRow.justifications.length > 0) {
+        mergedRow.justifications = currentRow.justifications;
+        mergedRow.is_justified = 1;
+        mergedRow.hasJustification = true;
+        mergedRow.downtime_justified = 1;
+        logger.warn(`🔒 [v9.3.56] JUSTIFICATIONS PRÉSERVÉES (AppContext prioritaire): ${currentRow.justifications.length} justifs pour ${d1Row.hour} T${d1Row.team_number}`);
+      }
+      
       // 🔥 v4.0.254: CRITIQUE - PRÉSERVER COMMENTAIRES OPÉRATEUR ABSOLUMENT
       // RÈGLE: Si AppContext a un commentaire, TOUJOURS le préserver (priorité DOM sur BDD)
       // EXCEPTION: Si commentaire DOM plus récent (détection via timestamp)
@@ -3777,8 +3788,9 @@ class ProductionDashboard {
       // 🔥 v9.3.21: CRITIQUE - ÉCRIRE freshData dans AppContext pour updatePriorityAlerts()
       // PROBLÈME: AppContext.freshData était vide → alertes perdaient les données
       // SOLUTION: Écrire explicitement freshData (le getter bootstrap est commenté)
-      window.AppContext.freshData = freshData;
-      console.log(`✅ [v9.3.21 FIX] AppContext.freshData écrit avec ${freshData.length} lignes`);
+      // 🔥 v9.3.56: UTILISER mergedFreshData au lieu de freshData brut
+      window.AppContext.freshData = mergedFreshData;
+      console.log(`✅ [v9.3.56 FIX] AppContext.freshData écrit avec ${mergedFreshData.length} lignes MERGÉES`);
       
       window.AppContext.globalMetrics = global;
       window.AppContext.hourlyMetrics = hourly;
@@ -3787,10 +3799,11 @@ class ProductionDashboard {
       window.AppContext.currentTeam = this.currentTeam;
       
       // 🔥 v9.3.48: Déclencher événement custom pour alertes réactives
+      // 🔥 v9.3.56: Utiliser mergedFreshData pour inclure justifications préservées
       document.dispatchEvent(new CustomEvent('appcontext-updated', {
-        detail: { freshData, count: freshData.length }
+        detail: { freshData: mergedFreshData, count: mergedFreshData.length, trigger: 'd1-reload' }
       }));
-      console.log(`🔔 [v9.3.48] Événement appcontext-updated déclenché (${freshData.length} lignes)`);
+      console.log(`🔔 [v9.3.56] Événement appcontext-updated déclenché (${mergedFreshData.length} lignes MERGÉES)`);
       
       console.log(`✅ [ÉTAPE 3/5] TRS: ${global.trs.toFixed(1)}%, TRG: ${global.trg.toFixed(1)}%`);
       console.log(`✅ [AppContext] ${freshData.length} lignes, ${hourly.length} métriques horaires stockées`);
@@ -5978,10 +5991,28 @@ class ProductionDashboard {
         // 🎯 v9.3.54: CRITIQUE - Mettre à jour justifications array aussi !
         // PROBLÈME v9.3.50: Seulement is_justified mis à jour, pas justifications
         // → Alertes affichent rouge puis disparaissent
+        
+        // 🔍 v9.3.55: DEBUG - Logger état AVANT mise à jour
+        console.log(`🔍 [v9.3.55 BEFORE] ${justification.hour} T${justification.team}:`, {
+          is_justified: rowToUpdate.is_justified,
+          hasJustification: rowToUpdate.hasJustification,
+          justifications_length: rowToUpdate.justifications?.length || 0,
+          justifications: rowToUpdate.justifications
+        });
+        
         rowToUpdate.is_justified = 1;
         rowToUpdate.hasJustification = true;
         rowToUpdate.downtime_justified = 1;  // Pour compatibilité
         rowToUpdate.justifications = justifications;  // 🔥 CRITIQUE: Array justifications
+        
+        // 🔍 v9.3.55: DEBUG - Logger état APRÈS mise à jour
+        console.log(`🔍 [v9.3.55 AFTER] ${justification.hour} T${justification.team}:`, {
+          is_justified: rowToUpdate.is_justified,
+          hasJustification: rowToUpdate.hasJustification,
+          justifications_length: rowToUpdate.justifications?.length || 0,
+          justifications: rowToUpdate.justifications
+        });
+        
         logger.info(`✅ [v9.3.54] Ligne ${justification.hour} T${justification.team} marquée justifiée dans AppContext (${justifications.length} justifs)`);
         
         // 🔥 v9.3.50: Déclencher événement pour alertes réactives

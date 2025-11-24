@@ -1,8 +1,77 @@
 ---
 
-## 🚀 SANDBOX DEPLOYMENT v9.3.54 (2025-11-24)
+## 🚀 SANDBOX DEPLOYMENT v9.3.56 (2025-11-24)
 
-**🎯 v9.3.54 : FIX ALERTES CLIGNOTANTES - Mise à jour justifications array**
+**🎯 v9.3.56 : FIX DÉFINITIF ALERTES CLIGNOTANTES - Préservation justifications dans merge**
+
+### 🐛 Problème Résolu
+
+**User report** : "LA CORRECTION N EST PAS EFFICACE" (v9.3.54 n'a pas fonctionné)
+
+**Symptômes persistants** :
+- Ajout justification → Alerte verte apparaît
+- Après 2 secondes → Alerte redevient rouge
+- F5 (refresh) → Alerte redevient verte
+
+**Cause racine RÉELLE** :
+- v9.3.54 mettait à jour `rowToUpdate.justifications` localement ✅
+- MAIS après 2s, `production-sync.js` appelle `loadProductionData()`
+- `loadProductionData()` → `mergeDataFromD1()` merge D1 + AppContext
+- **PROBLÈME** : `mergeDataFromD1()` préservait `quantity_produced`, `quantity_compliant`, `operator_comment`
+- **MAIS PAS les `justifications`** ❌
+- Ensuite `AppContext.freshData = freshData` (données brutes D1) au lieu de `mergedFreshData`
+- Résultat : Les justifications locales étaient ÉCRASÉES par les données D1
+
+**Solution v9.3.56** :
+
+**1. Préserver justifications dans merge (app.js L3572-3593)**:
+```javascript
+// 🔥 v9.3.56: CRITIQUE - PRÉSERVER JUSTIFICATIONS de AppContext
+if (currentRow.justifications && Array.isArray(currentRow.justifications) && currentRow.justifications.length > 0) {
+  mergedRow.justifications = currentRow.justifications;
+  mergedRow.is_justified = 1;
+  mergedRow.hasJustification = true;
+  mergedRow.downtime_justified = 1;
+  logger.warn(`🔒 [v9.3.56] JUSTIFICATIONS PRÉSERVÉES`);
+}
+```
+
+**2. Utiliser mergedFreshData (app.js L3791)**:
+```javascript
+// ❌ AVANT: 
+window.AppContext.freshData = freshData;  // Données brutes D1
+
+// ✅ APRÈS v9.3.56:
+window.AppContext.freshData = mergedFreshData;  // Données mergées avec justifs préservées
+```
+
+**3. Événement avec données mergées (app.js L3800)**:
+```javascript
+// ✅ v9.3.56: Envoyer mergedFreshData au lieu de freshData
+document.dispatchEvent(new CustomEvent('appcontext-updated', {
+  detail: { 
+    freshData: mergedFreshData,  // Justifications incluses
+    count: mergedFreshData.length,
+    trigger: 'd1-reload'
+  }
+}));
+```
+
+**Résultat v9.3.56** :
+- ✅ Justifications locales PRÉSERVÉES lors du reload D1
+- ✅ Alertes vertes **restent vertes** même après 2 secondes
+- ✅ Pas de clignotement / flash
+- ✅ Single Source of Truth maintenu (AppContext.freshData)
+
+**Voir détails** : `/home/user/webapp/FIX-v9.3.56-JUSTIFICATIONS-FLASH.md`
+
+---
+
+## 🚀 SANDBOX DEPLOYMENT v9.3.54 (2025-11-24) ❌ INEFFICACE
+
+**🎯 v9.3.54 : TENTATIVE FIX ALERTES CLIGNOTANTES - Mise à jour justifications array**
+
+**NOTE** : Cette correction était **insuffisante**. Le vrai problème était dans `mergeDataFromD1()`. Voir v9.3.56 ci-dessus.
 
 ### 🐛 Problème Résolu
 
