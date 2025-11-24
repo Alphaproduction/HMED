@@ -1065,7 +1065,13 @@ app.get('/', (c) => {
   // - loadProductionData() → AppContext.freshData + événement 'appcontext-updated'
   // - Déclenche aussi événement après ajout/suppression justification
   // - RÉSULTAT: Alertes se mettent à jour AUTOMATIQUEMENT après TOUTE modification
-  const APP_VERSION = '9.3.50-' + Date.now();
+  // 
+  // 🛠️ v9.3.51 (2025-11-24): FIX CRITIQUE - Colonnes DB manquantes
+  // - Ajout colonnes type, impactTRS, impactTRG à downtime_justifications
+  // - Correction erreur 500 lors sauvegarde justifications
+  // - Backend essayait d'insérer dans colonnes inexistantes
+  // - SOLUTION: ALTER TABLE pour ajouter les 3 colonnes manquantes
+  const APP_VERSION = '9.3.51-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

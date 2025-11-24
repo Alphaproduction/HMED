@@ -1,8 +1,38 @@
 ---
 
-## 🚀 SANDBOX DEPLOYMENT v9.3.50 (2025-11-24)
+## 🚀 SANDBOX DEPLOYMENT v9.3.51 (2025-11-24)
 
-**🔄 v9.3.50 : RECHARGEMENT D1 AUTOMATIQUE - Alertes se mettent à jour après CHAQUE modification**
+**🛠️ v9.3.51 : FIX CRITIQUE - Colonnes DB manquantes (type, impactTRS, impactTRG)**
+
+### 🐛 Erreur Corrigée
+
+**Symptôme** : Erreur 500 lors de la sauvegarde de justifications d'arrêt
+```
+❌ D1_ERROR: table downtime_justifications has no column named type: SQLITE_ERROR
+```
+
+**Cause racine** :
+- Backend (ligne 3775 `src/index.tsx`) essayait d'insérer dans colonnes `type`, `impactTRS`, `impactTRG`
+- Ces colonnes n'existaient PAS dans la table `downtime_justifications`
+- Migration 0013 existait mais n'avait jamais été appliquée
+
+**Solution** :
+```sql
+-- Ajout manuel des colonnes manquantes
+ALTER TABLE downtime_justifications ADD COLUMN type TEXT DEFAULT 'legacy';
+ALTER TABLE downtime_justifications ADD COLUMN impactTRS INTEGER DEFAULT 1;
+ALTER TABLE downtime_justifications ADD COLUMN impactTRG INTEGER DEFAULT 1;
+CREATE INDEX idx_justifications_type ON downtime_justifications(type);
+```
+
+**Résultat** :
+- ✅ Les justifications peuvent maintenant être sauvegardées correctement
+- ✅ Le système d'alertes peut fonctionner normalement
+- ✅ Plus d'erreur 500 lors des sauvegardes
+
+---
+
+## 🔄 v9.3.50 : RECHARGEMENT D1 AUTOMATIQUE - Alertes se mettent à jour après CHAQUE modification
 
 ### 🎯 Problème Résolu
 
