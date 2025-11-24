@@ -1077,7 +1077,15 @@ app.get('/', (c) => {
   // - CAUSE: Code convertissait NULL en 0, puis calculait downtime fictif
   // - SOLUTION: Ignorer COMPLÈTEMENT si quantity_produced ET downtime_minutes sont NULL
   // - RÉSULTAT: Alertes n'affichent QUE les heures avec saisie opérateur
-  const APP_VERSION = '9.3.52-' + Date.now();
+  //
+  // 🔥 v9.3.53 (2025-11-24): FIX ROOT CAUSE - mergeData() convertissait NULL en 0
+  // - PROBLÈME v9.3.52: Correction inefficace car mergeData() utilisait || 0
+  // - CAUSE: parseInt(prodRow?.quantity_produced) || 0 convertit NULL/NaN en 0
+  // - AppContext.freshData recevait 0 au lieu de null → alertes pensaient "saisi à 0"
+  // - SOLUTION: Remplacer || 0 par vérification explicite != null
+  // - quantity_produced != null ? parseInt(...) : null → Préserve NULL
+  // - RÉSULTAT: AppContext.freshData contient vraiment NULL pour heures vides
+  const APP_VERSION = '9.3.53-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

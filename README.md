@@ -1,8 +1,77 @@
 ---
 
-## 🚀 SANDBOX DEPLOYMENT v9.3.52 (2025-11-24)
+## 🚀 SANDBOX DEPLOYMENT v9.3.53 (2025-11-24)
 
-**🎯 v9.3.52 : FIX ALERTES PRIORITAIRES - Ignorer heures NON saisies par opérateur**
+**🔥 v9.3.53 : FIX ROOT CAUSE ALERTES - mergeData() convertissait NULL en 0**
+
+### 🐛 Problème Découvert
+
+**User report** : "LA CORRECTION N EST PAS EFFICACE" (v9.3.52)
+
+**Pourquoi v9.3.52 n'a pas marché** :
+- ✅ Correction dans `reactive-priority-alerts.js` était correcte
+- ❌ **MAIS** `mergeData()` convertissait déjà `NULL → 0` AVANT que les alertes ne lisent les données
+- Résultat : `AppContext.freshData` contenait `quantity_produced = 0` au lieu de `null`
+- Les alertes recevaient `0` et pensaient "l'opérateur a saisi 0" → créaient une alerte
+
+**Root cause identifiée dans `app.js` ligne 3345-3346** :
+
+```javascript
+// ❌ CODE DÉFAILLANT:
+let quantityProduced = parseInt(prodRow?.quantity_produced) || 0;
+let quantityCompliant = parseInt(prodRow?.quantity_compliant) || 0;
+
+// PROBLÈME: || 0 convertit NULL/undefined/NaN/"" en 0 !
+// - DB retourne quantity_produced = NULL
+// - parseInt(null) = NaN
+// - NaN || 0 = 0
+// - AppContext.freshData reçoit 0 (pas null)
+// - Alertes voient 0 et créent alerte "60min"
+```
+
+### ✅ Solution v9.3.53
+
+**Correction dans `mergeData()` (app.js ligne 3348-3349)** :
+
+```javascript
+// ✅ CORRECTION v9.3.53:
+let quantityProduced = prodRow?.quantity_produced != null ? parseInt(prodRow.quantity_produced) : null;
+let quantityCompliant = prodRow?.quantity_compliant != null ? parseInt(prodRow.quantity_compliant) : null;
+
+// LOGIQUE:
+// - Vérifier explicitement != null (pas == null, ça accepte undefined aussi)
+// - Si valeur existe → parseInt()
+// - Si valeur est NULL/undefined → garder null
+// - Résultat : AppContext.freshData contient vraiment NULL
+```
+
+**Autres corrections** :
+- Ligne 3351 : Comparer seulement si les deux valeurs existent
+- Ligne 3387-3392 : Remplacer `|| 0` par vérification `isNaN()`
+- Ligne 3412 : Calculer `quantityRejected` seulement si valeurs non-null
+
+### 📊 Flux de Données Corrigé
+
+**AVANT v9.3.53** :
+```
+DB (NULL) → mergeData() → || 0 → AppContext.freshData (0) → Alertes (0 = saisi) → ❌ Alerte créée
+```
+
+**APRÈS v9.3.53** :
+```
+DB (NULL) → mergeData() → != null → AppContext.freshData (null) → Alertes (null = pas saisi) → ✅ Ignoré
+```
+
+### 🎯 Résultats
+
+✅ **AppContext.freshData préserve maintenant les valeurs NULL**
+✅ **Alertes reçoivent vraiment NULL (pas 0)**
+✅ **Distinction claire : NULL (pas saisi) ≠ 0 (saisi à zéro)**
+✅ **Plus de downtime artificiel de 60min**
+
+---
+
+## 🎯 v9.3.52 : FIX ALERTES PRIORITAIRES - Ignorer heures NON saisies par opérateur (INEFFICACE)
 
 ### 🐛 Problème Résolu
 

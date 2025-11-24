@@ -3342,14 +3342,19 @@ class ProductionDashboard {
       const justifKey = `${hourInfo.hour}_${hourInfo.team}`;
       const justifications = justificationsMap.get(justifKey) || [];
       
-      let quantityProduced = parseInt(prodRow?.quantity_produced) || 0;
-      let quantityCompliant = parseInt(prodRow?.quantity_compliant) || 0;
+      // 🎯 v9.3.53: FIX CRITIQUE - Préserver NULL au lieu de convertir en 0
+      // PROBLÈME: || 0 convertit NULL/NaN/"" en 0 → alertes pensent que 0 a été saisi
+      // SOLUTION: Vérifier NULL explicitement, garder null si pas de saisie
+      let quantityProduced = prodRow?.quantity_produced != null ? parseInt(prodRow.quantity_produced) : null;
+      let quantityCompliant = prodRow?.quantity_compliant != null ? parseInt(prodRow.quantity_compliant) : null;
       
-      if (quantityCompliant > quantityProduced) {
+      // 🎯 v9.3.53: Ne comparer que si les deux valeurs existent
+      if (quantityCompliant != null && quantityProduced != null && quantityCompliant > quantityProduced) {
         quantityCompliant = quantityProduced;
       }
       
       const isDoubleZero = (String(prodRow?.quantity_produced) === '00');
+      // 🎯 v9.3.53: Si quantityProduced est null, passer null à calculateDowntime (pas 0)
       const downtime = this.calculateDowntime(isDoubleZero ? 0 : quantityProduced, hourInfo.hour);
       
       // 🔥 v4.0.190: CRITIQUE - Ajouter is_justified dans freshData (source de vérité)
@@ -3380,9 +3385,12 @@ class ProductionDashboard {
         }
         
         // ✅ RAPATRIER quantités si présentes dans D1 (protection contre écrasement)
+        // 🎯 v9.3.53: Même si dans ce bloc, remplacer || 0 par conversion explicite
         if (prodRow.quantity_produced !== null && prodRow.quantity_produced !== undefined) {
-          finalQuantityProduced = parseInt(prodRow.quantity_produced) || 0;
-          finalQuantityCompliant = parseInt(prodRow.quantity_compliant) || 0;
+          finalQuantityProduced = parseInt(prodRow.quantity_produced);
+          if (isNaN(finalQuantityProduced)) finalQuantityProduced = 0;
+          finalQuantityCompliant = parseInt(prodRow.quantity_compliant);
+          if (isNaN(finalQuantityCompliant)) finalQuantityCompliant = 0;
           console.log(`🔀 [FUSION v9.3.11] ${justifKey}: Rapatriement QTE prod=${finalQuantityProduced}, conf=${finalQuantityCompliant} depuis D1`);
         }
       }
@@ -3394,14 +3402,19 @@ class ProductionDashboard {
         ? Math.max(...justifications.map(j => j.impactTRS || 1))
         : 1;  // Par défaut, arrêt non justifié impacte TRS
       
+      // 🎯 v9.3.53: Gérer quantityRejected correctement avec NULL
+      const quantityRejected = (finalQuantityProduced != null && finalQuantityCompliant != null)
+        ? finalQuantityProduced - finalQuantityCompliant
+        : null;
+      
       freshData.push({
         id: prodRow?.id || null,
         hour: hourInfo.hour,
         team: hourInfo.team,
         team_number: hourInfo.team,  // 🔥 v4.0.190: Ajouter team_number pour compatibilité
-        quantityProduced: finalQuantityProduced,  // ✅ Utiliser valeur rapatriée
-        quantityCompliant: finalQuantityCompliant,  // ✅ Utiliser valeur rapatriée
-        quantityRejected: finalQuantityProduced - finalQuantityCompliant,
+        quantityProduced: finalQuantityProduced,  // ✅ Utiliser valeur rapatriée (peut être null)
+        quantityCompliant: finalQuantityCompliant,  // ✅ Utiliser valeur rapatriée (peut être null)
+        quantityRejected,  // 🎯 v9.3.53: null si pas de saisie
         downtime,
         downtimeJustified: justifications.reduce((sum, j) => sum + (j.duration || 0), 0),
         hasJustification: justifications.length > 0,
@@ -3409,8 +3422,8 @@ class ProductionDashboard {
         justifications,
         operatorComment: prodRow?.operator_comment || '',
         // 🔥 v4.0.190: Ajouter TOUS les champs BDD pour payload complet
-        quantity_produced: finalQuantityProduced,  // ✅ Utiliser valeur rapatriée
-        quantity_compliant: finalQuantityCompliant,  // ✅ Utiliser valeur rapatriée
+        quantity_produced: finalQuantityProduced,  // ✅ Utiliser valeur rapatriée (peut être null)
+        quantity_compliant: finalQuantityCompliant,  // ✅ Utiliser valeur rapatriée (peut être null)
         operator_comment: prodRow?.operator_comment || '',
         fabrication_order: prodRow?.fabrication_order || '',
         batch_number: prodRow?.batch_number || '',
