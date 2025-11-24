@@ -10,6 +10,57 @@ type Variables = {
   session: D1DatabaseSession
 }
 
+/**
+ * 🔥 v9.3.61: Agrégation des données par heure
+ * Additionne les quantités des 2 équipes pour avoir UNE ligne par heure
+ */
+function aggregateByHour(data: any[]): any[] {
+  const hourMap = new Map<string, any>()
+  
+  for (const row of data) {
+    const hour = row.hour
+    
+    if (!hourMap.has(hour)) {
+      // Première équipe pour cette heure
+      hourMap.set(hour, {
+        ...row,
+        // Garder les valeurs de la première équipe comme base
+        teams: [row.team_number]
+      })
+    } else {
+      // Deuxième équipe : additionner les quantités
+      const existing = hourMap.get(hour)!
+      
+      // Additionner quantity_produced et quantity_compliant
+      const qtyProduced1 = parseInt(existing.quantity_produced) || 0
+      const qtyProduced2 = parseInt(row.quantity_produced) || 0
+      const qtyCompliant1 = parseInt(existing.quantity_compliant) || 0
+      const qtyCompliant2 = parseInt(row.quantity_compliant) || 0
+      
+      existing.quantity_produced = String(qtyProduced1 + qtyProduced2)
+      existing.quantity_compliant = String(qtyCompliant1 + qtyCompliant2)
+      
+      // Additionner downtime_minutes
+      const downtime1 = parseFloat(existing.downtime_minutes) || 0
+      const downtime2 = parseFloat(row.downtime_minutes) || 0
+      existing.downtime_minutes = downtime1 + downtime2
+      
+      // Combiner les équipes
+      existing.teams.push(row.team_number)
+      
+      // Mettre à jour is_justified (justifié si AU MOINS une équipe est justifiée)
+      existing.is_justified = existing.is_justified || row.is_justified
+      
+      // Pour impact_trs/trg, prendre le minimum (plus restrictif)
+      existing.impact_trs = Math.min(existing.impact_trs, row.impact_trs)
+      existing.impact_trg = Math.min(existing.impact_trg, row.impact_trg)
+    }
+  }
+  
+  // Convertir Map en Array
+  return Array.from(hourMap.values())
+}
+
 export const productionRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
 // 🔧 Schéma de validation pour PUT /api/production/:id
@@ -276,12 +327,19 @@ productionRoutes.get('/:date', async (c) => {
       bindings.push(parseInt(team))
     }
     
-    query += ' ORDER BY team_number, hour'
+    query += ' ORDER BY hour, team_number'
     
     const result = await session.prepare(query).bind(...bindings).all()
     
     console.log(`✅ [API GET /api/production/${date}] ${result.results?.length || 0} entrées trouvées`)
-    return c.json({ success: true, data: result.results || [] })
+    
+    // 🔥 v9.3.61: FIX DUPLICATION HEURES GRAPHIQUE
+    // Problème: Graphique affiche toutes les lignes (Team 1 + Team 2) = heures en double
+    // Solution: Grouper par heure (additionner les quantités des 2 équipes)
+    const aggregatedData = result.results ? aggregateByHour(result.results) : []
+    console.log(`📊 [v9.3.61] Agrégation: ${result.results?.length || 0} lignes → ${aggregatedData.length} heures uniques`)
+    
+    return c.json({ success: true, data: aggregatedData })
   } catch (error) {
     console.error('D1 Error:', error);
     return c.json({
