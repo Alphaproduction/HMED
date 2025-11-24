@@ -280,21 +280,41 @@ export class ReactivePriorityAlerts {
   
   /**
    * Vérification périodique (fallback si événements ratés)
+   * 🔥 v9.3.60: POLLING ACTIF D1 - Recharge automatiquement depuis D1 toutes les 3 secondes
    */
   startPeriodicCheck() {
-    // Vérifier toutes les 5 secondes si données disponibles
-    this.periodicCheckInterval = setInterval(() => {
-      // Vérifier si le tableau a des données
-      const hasData = document.querySelectorAll('tbody tr[data-hour]').length > 0 ||
-                      (window.AppContext?.freshData && window.AppContext.freshData.length > 0);
-      
-      if (hasData && this.stats.totalAlerts === 0) {
-        safeLogger.info('🔄 [REACTIVE ALERTS] Vérification périodique : données détectées, scheduling update...');
-        this.scheduleUpdate();
+    // 🔥 v9.3.60: POLLING ACTIF - Recharger depuis D1 toutes les 3 secondes
+    this.periodicCheckInterval = setInterval(async () => {
+      try {
+        // Skip si saisie utilisateur active (PAC COUCHE 1)
+        if (window._isInputActive) {
+          safeLogger.debug('⏸️ [REACTIVE ALERTS v9.3.60] Polling D1 skipped (saisie active)');
+          return;
+        }
+        
+        // Skip si loadProductionData déjà en cours (MUTEX)
+        if (window._isLoadProductionDataRunning) {
+          safeLogger.debug('⏳ [REACTIVE ALERTS v9.3.60] Polling D1 skipped (load en cours)');
+          return;
+        }
+        
+        // 🔥 RECHARGEMENT ACTIF DEPUIS D1
+        safeLogger.info('🔄 [v9.3.60 POLLING] Rechargement automatique D1 → Alertes...');
+        
+        if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
+          await window.dashboard.loadProductionData();
+          safeLogger.info('✅ [v9.3.60 POLLING] D1 rechargé → Alertes mises à jour');
+        } else {
+          safeLogger.warn('⚠️ [v9.3.60 POLLING] dashboard.loadProductionData() non disponible');
+        }
+        
+      } catch (error) {
+        safeLogger.error('❌ [v9.3.60 POLLING] Erreur rechargement D1:', error);
       }
-    }, 5000);
+    }, 3000); // 3 secondes (plus réactif)
     
-    this.logger.info('⏰ [REACTIVE ALERTS] Vérification périodique activée (5s)');
+    this.logger.info('⏰ [v9.3.60 POLLING ACTIF] Rechargement D1 automatique activé (3s)');
+    this.logger.info('✅ [v9.3.60] Alertes se mettent à jour IMMÉDIATEMENT depuis D1');
   }
   
   /**

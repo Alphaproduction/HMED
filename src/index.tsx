@@ -2742,7 +2742,7 @@ app.get('/', (c) => {
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
         {/* 💾 v9.3.38: Système de sauvegarde en 4 COUCHES avec logs détaillés */}
         <script type="module" src={`/static/core/4-layer-save-system.js?${cacheBuster}`}></script>
-        {/* 🚨 v9.3.39: Système d'ALERTES PRIORITAIRES RÉACTIF - Mise à jour instantanée sans F5 */}
+        {/* 🚨 v9.3.60: ALERTES PRIORITAIRES + POLLING ACTIF D1 (3s) - Rechargement automatique */}
         <script type="module" src={`/static/core/reactive-priority-alerts.js?${cacheBuster}`}></script>
         {/* ✅ v4.0.267: SaveMonitor RESTAURÉ - fonctionnalité utilisateur importante */}
         <script defer src={`/static/utils/SaveMonitor.js?${cacheBuster}`}></script>
