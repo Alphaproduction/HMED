@@ -4,6 +4,152 @@
 
 ---
 
+## 🚀 SANDBOX DEPLOYMENT v9.3.46 (2025-11-23)
+
+**🎯 v9.3.46 : SINGLE SOURCE OF TRUTH - Architecture corrigée**
+
+### 🚨 Problème Architectural Critique Résolu
+
+**User** : "VERRIFIE QUE Alertes Prioritaires N UTILISE PAS PLUSIEURS SOURCE DE VERITEE"
+
+**Diagnostic v9.3.45** :
+- ❌ **3 sources de données différentes** (violation principe architectural)
+- ❌ Source 1 : `AppContext.freshData` (depuis D1)
+- ❌ Source 2 : `DOM tr[data-hour][data-team]` (fallback)
+- ❌ Source 3 : `DOM toutes lignes tbody` (fallback ultime)
+- ❌ Résultat : **INCOHÉRENCES** entre tableau, graphiques et alertes
+
+### ✅ Solution Implémentée
+
+#### 🎯 **SOURCE DE VÉRITÉ UNIQUE : AppContext.freshData**
+
+```javascript
+/**
+ * 🎯 SINGLE SOURCE OF TRUTH : AppContext.freshData UNIQUEMENT
+ * 
+ * - Synchronisé avec D1 (base de données)
+ * - Mis à jour par loadProductionData()
+ * - Mis à jour par production-sync.js après saves
+ * - Contient TOUTES les justifications
+ * - Utilisé par tableau, graphiques ET alertes
+ * 
+ * = 100% COHÉRENCE GARANTIE
+ */
+collectDataFromAppContext() {
+  // ZÉRO lecture DOM directe
+  // Uniquement AppContext.freshData
+}
+```
+
+#### 📊 **Pourquoi AppContext.freshData ?**
+
+| Critère | AppContext.freshData | DOM |
+|---------|---------------------|-----|
+| **Source** | Base D1 (persistante) | HTML temporaire |
+| **Justifications** | ✅ Complètes | ❌ Incomplètes |
+| **Synchronisation** | ✅ Garantie | ❌ Manuelle |
+| **Cohérence** | ✅ Tableau + Graphiques + Alertes | ❌ Divergences possibles |
+| **Maintenance** | ✅ Simple | ❌ Complexe |
+
+#### 🧹 **Code Nettoyé**
+
+```diff
+- collectDataFromDOM() {
+-   // FALLBACK 1: AppContext.freshData
+-   // FALLBACK 2: tbody tr[data-hour][data-team]
+-   // FALLBACK 3: tbody tr (toutes lignes)
+-   // = 180 lignes de code complexe
+- }
+
++ collectDataFromAppContext() {
++   // SOURCE UNIQUE: AppContext.freshData
++   // = 40 lignes de code simple
++ }
+
+Supprimé: 140 lignes de code
+```
+
+#### ⚡ **Détection Automatique (Conservée)**
+
+Le système utilise **3 mécanismes** pour détecter quand `AppContext.freshData` est peuplé :
+
+1. **MutationObserver** : Détecte ajout lignes dans tbody
+2. **Hook loadProductionData()** : Déclenche après lecture D1
+3. **Vérification périodique** : Rattrapage toutes les 5 secondes
+
+**Tous déclenchent `collectDataFromAppContext()`** qui lit UNIQUEMENT `AppContext.freshData`.
+
+#### 📝 **Comportement Si AppContext Vide**
+
+```javascript
+if (!window.AppContext?.freshData?.length) {
+  logger.warn('En attente de chargement données...');
+  logger.info('MutationObserver et vérification périodique actifs');
+  return []; // Attente patiente, pas d'erreur
+}
+```
+
+### 🧪 Tests Effectués
+
+- ✅ **Serveur** : Running port 3000
+- ✅ **Version** : v=9.3.46
+- ✅ **Code nettoyé** : -140 lignes
+- ✅ **Source unique** : AppContext.freshData only
+- ✅ **Fallbacks DOM** : Supprimés totalement
+
+### 📊 **Architecture Finale**
+
+```
+┌─────────────────────────────────────────┐
+│         BASE D1 (Source Master)        │
+└────────────────┬────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────┐
+│    loadProductionData() + Saves        │
+│    production-sync.js                  │
+└────────────────┬────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────┐
+│   🎯 AppContext.freshData              │
+│   (SINGLE SOURCE OF TRUTH)             │
+└──┬──────────┬──────────┬────────────────┘
+   │          │          │
+   ▼          ▼          ▼
+Tableau   Graphiques  Alertes
+(HTML)      (Chart)   (React)
+   │          │          │
+   └──────────┴──────────┘
+         100% COHÉRENT
+```
+
+### 🎯 Test Utilisateur
+
+**URL Sandbox** : https://3000-iz2hf3wqdmacnmfql3kqd-5c13a017.sandbox.novita.ai?dev=true
+
+**Logs console attendus** :
+```
+[REACTIVE ALERTS] 📊 SOURCE DE VÉRITÉ: AppContext.freshData (16 lignes)
+[REACTIVE ALERTS] ✅ [16] lignes extraites depuis AppContext.freshData
+[REACTIVE ALERTS] ✅ Mise à jour terminée - [X] alertes affichées
+```
+
+**Vérification cohérence** :
+1. Modifier quantité dans tableau → Graphique + Alertes mis à jour
+2. Ajouter justification → Alerte rouge → verte (partout)
+3. Supprimer justification → Alerte verte → rouge (partout)
+
+### 🏷️ Commit
+
+```bash
+Commit: d4da9d8
+Message: "🎯 v9.3.46: SINGLE SOURCE OF TRUTH - AppContext.freshData UNIQUEMENT"
+Stats: -140 lignes de code mort supprimées
+```
+
+---
+
 ## 🚀 SANDBOX DEPLOYMENT v9.3.45 (2025-11-23)
 
 **🔧 v9.3.45 : DÉTECTION AUTOMATIQUE - Alertes trouvent les données automatiquement**
