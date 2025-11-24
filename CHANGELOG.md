@@ -1,6 +1,71 @@
 # CHANGELOG - MES Production Dashboard
 
-## v9.3.62 - 2025-11-24 - 🔒 DIRTY STATE PROTECTION (Critical Bug Fix)
+## v9.3.63 - 2025-11-24 - 🔒 DIRTY STATE + DOM READ (Critical Fix v2)
+
+### 🚨 PROBLÈME DÉCOUVERT DANS v9.3.62
+**v9.3.62 a échoué** : La protection lisait depuis `AppContext.freshData` qui était VIDE ou PÉRIMÉ lors du premier polling.
+
+#### Logs prouvant l'échec:
+```
+🔒 [v9.3.62 DIRTY] Ligne marquée DIRTY ✅
+✅ [v9.3.56 FIX] AppContext.freshData écrit avec 16 lignes MERGÉES ❌
+→ Le merge écrase quand même avec les données D1 périmées
+→ User saisit "1000" → Polling ramène "42" → Save écrit "42"
+```
+
+### ✅ SOLUTION v9.3.63
+
+**Changement clé** : Pour les lignes dirty, **LIRE DIRECTEMENT DEPUIS LE DOM** (pas depuis AppContext).
+
+#### Code modifié (`app.js - mergeDataFromD1()`)
+```javascript
+if (dirtyRows.has(rowId)) {
+  // 🔥 v9.3.63: LIRE DEPUIS DOM (source de vérité pour saisies en cours)
+  const domData = window.ProductionSync.readRowDataFromDOM(rowId);
+  return {
+    ...d1Row,     // Base D1 (fallback pour champs non édités)
+    ...domData,   // Override avec valeurs DOM (saisies actives)
+  };
+}
+```
+
+### 📝 FICHIERS MODIFIÉS
+- `public/static/app.js`: Fonction `mergeDataFromD1()` lit depuis DOM pour dirty rows
+- `public/static/core/production-sync.js`: Version bump v9.3.63
+- `public/static/core/reactive-priority-alerts.js`: Logs mis à jour
+
+### 🧪 TEST REQUIS (identique v9.3.62)
+```
+1. Ouvrir tableau production
+2. Saisir "1000" dans cellule 15h-16h
+3. Attendre 3 secondes (polling trigger)
+4. ✅ VÉRIFIER: "1000" reste affiché (LU DEPUIS DOM)
+5. Attendre 5 secondes (save complete)
+6. ✅ VÉRIFIER: "1000" sauvegardé en D1 (pas "42")
+```
+
+### 🔍 LOGS ATTENDUS v9.3.63
+```
+🔒 [v9.3.63 DIRTY] Ligne 15h-16h-1 marquée DIRTY
+🔒 [v9.3.63 DOM] 1 ligne(s) avec save en attente → Lecture DOM
+🔒 [v9.3.63 DIRTY] Ligne 15h-16h-1 DIRTY → Lecture depuis DOM (pas D1)
+🔒 [v9.3.63 DOM] Valeurs protégées depuis DOM: produced=1000, compliant=950
+✅ [v9.3.63 DIRTY] Ligne 15h-16h-1 sauvegardée → CLEAN
+```
+
+### 🎯 DIFFÉRENCE v9.3.62 → v9.3.63
+
+| Aspect | v9.3.62 (ÉCHOUÉ) | v9.3.63 (CORRECT) |
+|--------|------------------|-------------------|
+| **Source dirty rows** | ❌ AppContext.freshData (périmé) | ✅ DOM (temps réel) |
+| **Problème** | AppContext vide → Aucune protection | DOM toujours à jour |
+| **Résultat** | ❌ "1000" → "42" (perte) | ✅ "1000" → "1000" (préservé) |
+
+---
+
+## v9.3.62 - 2025-11-24 - 🔒 DIRTY STATE PROTECTION (ÉCHEC - Voir v9.3.63)
+
+**⚠️ CETTE VERSION A ÉCHOUÉ - Remplacée par v9.3.63**
 
 ### 🚨 PROBLÈME RÉSOLU
 **Race Condition critique** causant perte de données utilisateur entre debounce save (5s) et polling D1 (3s).

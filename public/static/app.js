@@ -3556,12 +3556,12 @@ class ProductionDashboard {
       return d1Data;
     }
     
-    // 🔥 v9.3.62: DIRTY STATE PROTECTION
+    // 🔥 v9.3.63: DIRTY STATE PROTECTION - LECTURE DOM
     // Récupérer l'ensemble des lignes avec saves en attente
     const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
     if (dirtyRows.size > 0) {
-      logger.warn(`🔒 [v9.3.62 DIRTY] ${dirtyRows.size} ligne(s) avec save en attente seront PRÉSERVÉES`);
-      logger.info(`🔒 [v9.3.62 DIRTY] RowIds dirty: ${Array.from(dirtyRows).join(', ')}`);
+      logger.warn(`🔒 [v9.3.63 DIRTY] ${dirtyRows.size} ligne(s) avec save en attente → Lecture depuis DOM`);
+      logger.info(`🔒 [v9.3.63 DIRTY] RowIds dirty: ${Array.from(dirtyRows).join(', ')}`);
     }
     
     logger.info('🔀 [PAC v4.0.242] MERGE intelligent D1 + AppContext...');
@@ -3577,12 +3577,33 @@ class ProductionDashboard {
         return d1Row;
       }
       
-      // 🔥 v9.3.62: DIRTY STATE PROTECTION
-      // Si cette ligne a un save en attente, PRÉSERVER INTÉGRALEMENT AppContext
+      // 🔥 v9.3.63: DIRTY STATE PROTECTION - LIRE DEPUIS DOM
+      // Si cette ligne a un save en attente, LIRE VALEURS DEPUIS DOM (pas AppContext)
       const rowId = `${d1Row.hour}-${d1Row.team_number}`;
       if (dirtyRows.has(rowId)) {
-        logger.warn(`🔒 [v9.3.62 DIRTY] Ligne ${rowId} DIRTY → SKIP merge, utiliser AppContext tel quel`);
-        return currentRow;  // Préserver 100% des données locales
+        logger.warn(`🔒 [v9.3.63 DIRTY] Ligne ${rowId} DIRTY → Lecture depuis DOM (pas D1)`);
+        
+        // 🔥 CRITIQUE: Lire depuis DOM, pas depuis AppContext qui peut être périmé
+        if (window.ProductionSync && typeof window.ProductionSync.readRowDataFromDOM === 'function') {
+          try {
+            const domData = window.ProductionSync.readRowDataFromDOM(rowId);
+            if (domData && domData.hour) {
+              // Merger données DOM (priorité) avec données D1 (fallback pour champs non édités)
+              const protectedRow = {
+                ...d1Row,  // Base D1
+                ...domData,  // Override avec DOM (valeurs en cours de saisie)
+              };
+              logger.warn(`🔒 [v9.3.63 DOM] Valeurs protégées depuis DOM: produced=${domData.quantity_produced}, compliant=${domData.quantity_compliant}`);
+              return protectedRow;
+            }
+          } catch (err) {
+            logger.error(`❌ [v9.3.63] Erreur lecture DOM pour ${rowId}:`, err);
+          }
+        }
+        
+        // Fallback: utiliser AppContext si lecture DOM échoue
+        logger.warn(`⚠️ [v9.3.63] Fallback AppContext pour ${rowId}`);
+        return currentRow;
       }
       
       // 🔥 PRIORITÉ: Préserver les quantités non-null d'AppContext si D1 a des null
@@ -3633,17 +3654,17 @@ class ProductionDashboard {
       return mergedRow;
     });
     
-    // 🔥 v9.3.62: RÉSUMÉ PROTECTION DIRTY STATE
+    // 🔥 v9.3.63: RÉSUMÉ PROTECTION DIRTY STATE (LECTURE DOM)
     const protectedCount = Array.from(dirtyRows).filter(rowId => {
       const [hour, team] = rowId.split('-');
       return d1Data.some(d => d.hour === hour && String(d.team_number) === team);
     }).length;
     
     if (protectedCount > 0) {
-      logger.warn(`🔒 [v9.3.62 DIRTY] ${protectedCount} ligne(s) PROTÉGÉE(S) contre écrasement polling`);
+      logger.warn(`🔒 [v9.3.63 DOM] ${protectedCount} ligne(s) PROTÉGÉE(S) - Valeurs lues depuis DOM (pas D1)`);
     }
     
-    logger.info(`✅ [PAC v4.0.242] ${merged.length} lignes mergées (${protectedCount} dirty protégées)`);
+    logger.info(`✅ [PAC v4.0.242] ${merged.length} lignes mergées (${protectedCount} dirty protégées depuis DOM)`);
     return merged;
   }
 

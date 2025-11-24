@@ -20,8 +20,8 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.62 CHARGÉ - DIRTY STATE PROTECTION', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
-console.log('✅ [v9.3.62] DIRTY STATE PROTECTION: Empêche écrasement pendant debounce');
+console.log('%c🔄 PRODUCTION SYNC v9.3.63 CHARGÉ - DIRTY STATE + DOM READ', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.3.63] DIRTY STATE PROTECTION: Lecture depuis DOM (pas AppContext)');
 console.log('✅ [v9.3.62] Track rows avec saves en attente (5s debounce)');
 console.log('✅ [v9.3.16] GRAPHIQUE LIT DIRECTEMENT DEPUIS D1 (temps réel)');
 console.log('✅ [v9.3.16] Mise à jour automatique 2s après dernière saisie');

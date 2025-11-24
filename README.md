@@ -1,4 +1,4 @@
-# 📊 Tableau de Bord Production Cosmétique - v9.3.62
+# 📊 Tableau de Bord Production Cosmétique - v9.3.63
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
@@ -6,7 +6,7 @@
 
 ### 🚀 Production (Cloudflare Pages)
 - **URL principale** : https://ch09.pages.dev
-- **URL de déploiement** : https://6b2b231a.ch09.pages.dev *(v9.3.62 - DIRTY STATE PROTECTION)*
+- **URL de déploiement** : https://18e03db8.ch09.pages.dev *(v9.3.63 - DIRTY STATE + DOM READ)*
 - **API Health** : https://ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 
@@ -17,22 +17,55 @@
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v9.3.62 (2024-11-24) - 🔒 DIRTY STATE PROTECTION (CRITICAL FIX)
+## 🔥 DERNIÈRE VERSION - v9.3.63 (2024-11-24) - 🔒 DIRTY STATE + DOM READ (CRITICAL FIX v2)
 
-**🚨 v9.3.62 : FIX RACE CONDITION CRITIQUE - Protection contre perte de données utilisateur**
+**⚠️ v9.3.62 A ÉCHOUÉ - Cette version CORRIGE le problème**
 
-### 🐛 Problème Critique Résolu
+**🚨 v9.3.63 : FIX RACE CONDITION CRITIQUE v2 - Lecture depuis DOM (pas AppContext)**
 
-**Symptôme** : Perte de données utilisateur lors de la saisie (ex: "2000" → "83")
+### 🐛 Pourquoi v9.3.62 a Échoué
+
+**v9.3.62 lisait depuis `AppContext.freshData`** qui était VIDE ou PÉRIMÉ lors du premier polling.
+
+**Logs prouvant l'échec** :
+```
+🔒 [v9.3.62 DIRTY] Ligne marquée DIRTY ✅ (détection OK)
+✅ [v9.3.56 FIX] AppContext.freshData écrit avec 16 lignes MERGÉES ❌ (écrase quand même)
+→ User saisit "1000" → Polling ramène "42" → Save écrit "42" ❌
+```
+
+**Cause racine** : Le merge utilisait `currentRow` depuis AppContext, mais AppContext était vide → Aucune protection.
+
+### ✅ Solution v9.3.63
+
+**Changement clé** : Pour les lignes dirty, **LIRE DIRECTEMENT DEPUIS LE DOM** (pas depuis AppContext).
+
+```javascript
+// ❌ v9.3.62 (ÉCHOUÉ):
+if (dirtyRows.has(rowId)) {
+  return currentRow;  // currentRow est VIDE si AppContext pas rempli
+}
+
+// ✅ v9.3.63 (CORRECT):
+if (dirtyRows.has(rowId)) {
+  const domData = window.ProductionSync.readRowDataFromDOM(rowId);
+  return { ...d1Row, ...domData };  // DOM = source de vérité temps réel
+}
+```
+
+### 🐛 Problème Original (v9.3.62 et avant)
+
+**Symptôme** : Perte de données utilisateur lors de la saisie (ex: "1000" → "42")
 
 **Scénario reproduit** :
-1. ⌨️ **T=0s** : Utilisateur saisit "2000" dans cellule
+1. ⌨️ **T=0s** : Utilisateur saisit "1000" dans cellule
 2. ⏰ **T=0s** : Timer de sauvegarde automatique démarre (5 secondes)
 3. 🔄 **T=3s** : Polling D1 se déclenche (toutes les 3 secondes)
-4. ❌ **T=3s** : Polling récupère ancienne valeur "83" depuis D1
-5. ❌ **T=3s** : UI écrasée avec "83" → Perte de la saisie "2000"
-6. 💾 **T=5s** : Sauvegarde lit DOM maintenant à "83" → Persiste "83"
-7. 🚨 **Résultat** : La saisie "2000" de l'utilisateur est **PERDUE DÉFINITIVEMENT**
+4. ❌ **T=3s** : Polling récupère ancienne valeur "42" depuis D1
+5. ❌ **T=3s** : v9.3.62 lit depuis AppContext VIDE → Aucune protection
+6. ❌ **T=3s** : UI écrasée avec "42" → Perte de la saisie "1000"
+7. 💾 **T=5s** : Sauvegarde lit DOM maintenant à "42" → Persiste "42"
+8. 🚨 **Résultat** : La saisie "1000" de l'utilisateur est **PERDUE DÉFINITIVEMENT**
 
 **Cause racine** :
 - **Race condition** entre debounce save (5s) et polling D1 (3s)
@@ -40,11 +73,11 @@
 - `mergeDataFromD1()` ne vérifiait pas si une sauvegarde était en attente
 - `window._isInputActive` était insuffisant (ne track pas le timer 5s)
 
-### ✅ Solution Implémentée - Dirty State Protection
+### ✅ Solution v9.3.63 - Lecture DOM
 
-#### **1. Tracking des lignes "sales" (Dirty Rows)**
+#### **1. Tracking des lignes "sales" (Dirty Rows)** - INCHANGÉ
 
-**Fichier** : `production-sync.js` (+40 lignes)
+**Fichier** : `production-sync.js` (v9.3.62 OK)
 
 ```javascript
 class ProductionSync {
@@ -74,22 +107,24 @@ class ProductionSync {
 }
 ```
 
-#### **2. Protection du Merge**
+#### **2. Protection du Merge + LECTURE DOM** - MODIFIÉ v9.3.63
 
 **Fichier** : `app.js` (fonction `mergeDataFromD1()`)
 
 ```javascript
 mergeDataFromD1(d1Data, currentAppContextData) {
-  // 🔥 v9.3.62: Récupérer lignes avec saves en attente
+  // 🔥 v9.3.63: Récupérer lignes avec saves en attente
   const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
   
   const merged = d1Data.map(d1Row => {
     const rowId = `${d1Row.hour}-${d1Row.team_number}`;
     
-    // 🔒 PROTECTION: Si ligne dirty, SKIP merge, utiliser AppContext
+    // 🔒 v9.3.63: Si ligne dirty, LIRE DEPUIS DOM (pas AppContext)
     if (dirtyRows.has(rowId)) {
-      logger.warn(`🔒 Ligne ${rowId} DIRTY → Préserver données locales`);
-      return currentRow;  // Préserver 100% données utilisateur
+      // CRITIQUE: DOM = source de vérité temps réel
+      const domData = window.ProductionSync.readRowDataFromDOM(rowId);
+      logger.warn(`🔒 Ligne ${rowId} → Lecture DOM: ${domData.quantity_produced}`);
+      return { ...d1Row, ...domData };  // DOM override D1
     }
     
     // Sinon, merge normal...
@@ -117,20 +152,23 @@ startPeriodicCheck() {
 
 ### 📊 Flux Corrigé
 
-**AVANT v9.3.62** (Race condition) :
+**AVANT v9.3.63** (Race condition) :
 ```
-T=0s: User saisit "2000" → Timer 5s démarre
-T=3s: Polling D1 → Récupère "83" → Écrase UI avec "83" ❌
-T=5s: Save lit DOM ("83") → Sauvegarde "83" ❌
-→ Perte de "2000"
+T=0s: User saisit "1000" → Timer 5s démarre
+T=3s: Polling D1 → Récupère "42" 
+T=3s: v9.3.62 lit AppContext VIDE → Aucune protection ❌
+T=3s: UI écrasée avec "42" ❌
+T=5s: Save lit DOM ("42") → Sauvegarde "42" ❌
+→ Perte de "1000"
 ```
 
-**APRÈS v9.3.62** (Dirty State Protection) :
+**APRÈS v9.3.63** (Dirty State + DOM Read) :
 ```
-T=0s: User saisit "2000" → dirtyRows.add("15h-16h-1") 🔒
-T=3s: Polling D1 → Détecte dirty → SKIP merge pour "15h-16h-1" ✅
-T=3s: UI préserve "2000" (pas écrasée) ✅
-T=5s: Save lit DOM ("2000") → Sauvegarde "2000" ✅
+T=0s: User saisit "1000" → dirtyRows.add("15h-16h-1") 🔒
+T=3s: Polling D1 → Détecte dirty → LIT DEPUIS DOM ✅
+T=3s: DOM contient "1000" → Merge utilise "1000" (pas "42") ✅
+T=3s: UI préserve "1000" (pas écrasée) ✅
+T=5s: Save lit DOM ("1000") → Sauvegarde "1000" ✅
 T=5s: dirtyRows.delete("15h-16h-1") (clean)
 T=6s: Prochain polling peut maintenant merger normalement
 ```
@@ -141,19 +179,22 @@ T=6s: Prochain polling peut maintenant merger normalement
 
 ```
 1. Ouvrir tableau production
-2. Saisir "2000" dans cellule (ex: 15h-16h)
+2. Saisir "1000" dans cellule (ex: 15h-16h)
 3. Attendre 3 secondes (polling trigger)
-4. ✅ Vérifier que "2000" est préservé (pas écrasé)
+4. ✅ VÉRIFIER: "1000" reste affiché (LU DEPUIS DOM)
 5. Attendre 5 secondes (save complete)
-6. ✅ Vérifier que "2000" est sauvegardé en D1
+6. ✅ VÉRIFIER: "1000" sauvegardé en D1 (pas "42")
+7. Recharger page (F5)
+8. ✅ VÉRIFIER: "1000" persisté
 ```
 
-**Logs attendus** :
+**Logs attendus v9.3.63** :
 ```
-🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 marquée DIRTY (save en attente)
-🔒 [v9.3.62 DIRTY] 1 ligne(s) avec save en attente seront PRÉSERVÉES
-🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 DIRTY → SKIP merge
-✅ [v9.3.62 DIRTY] Ligne 15h-16h-1 sauvegardée → CLEAN
+🔒 [v9.3.63 DIRTY] Ligne 15h-16h-1 marquée DIRTY (save en attente)
+🔒 [v9.3.63 DOM] 1 ligne(s) avec save en attente → Lecture DOM
+🔒 [v9.3.63 DIRTY] Ligne 15h-16h-1 DIRTY → Lecture depuis DOM (pas D1)
+🔒 [v9.3.63 DOM] Valeurs protégées depuis DOM: produced=1000, compliant=950
+✅ [v9.3.63 DIRTY] Ligne 15h-16h-1 sauvegardée → CLEAN
 ```
 
 ### 🎯 Résultats

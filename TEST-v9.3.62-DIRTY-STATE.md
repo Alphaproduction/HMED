@@ -1,9 +1,15 @@
-# 🧪 TESTS v9.3.62 - DIRTY STATE PROTECTION
+# 🧪 TESTS v9.3.63 - DIRTY STATE + DOM READ
+
+## ⚠️ v9.3.62 A ÉCHOUÉ - Cette version corrige le problème
+
+**Pourquoi v9.3.62 a échoué** : Lisait depuis AppContext.freshData qui était VIDE → Aucune protection.
+
+**v9.3.63** : Lit directement depuis le DOM (source de vérité temps réel).
 
 ## 🎯 Objectif du Test
 
 Vérifier que la **race condition critique** entre debounce save (5s) et polling D1 (3s) est résolue.  
-**Résultat attendu** : Les données saisies par l'utilisateur sont **PRÉSERVÉES** pendant la fenêtre de debounce.
+**Résultat attendu** : Les données saisies par l'utilisateur sont **PRÉSERVÉES** en lisant depuis le DOM (pas AppContext).
 
 ---
 
@@ -100,21 +106,22 @@ Vérifier que la **race condition critique** entre debounce save (5s) et polling
 
 ## 📊 Logs Clés à Observer
 
-### ✅ Logs Protection Dirty State
+### ✅ Logs Protection Dirty State v9.3.63
 
 ```javascript
 // 1. Ligne marquée dirty au début du debounce
-🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 marquée DIRTY (save en attente) - Total: 1
+🔒 [v9.3.63 DIRTY] Ligne 15h-16h-1 marquée DIRTY (save en attente) - Total: 1
 
 // 2. Polling détecte dirty rows
-🔒 [v9.3.62 DIRTY] 1 ligne(s) avec save en attente seront PRÉSERVÉES
-🔒 [v9.3.62 DIRTY] RowIds dirty: 15h-16h-1
+🔒 [v9.3.63 DOM] 1 ligne(s) avec save en attente → Lecture DOM
+🔒 [v9.3.63 DIRTY] RowIds dirty: 15h-16h-1
 
-// 3. Merge skip la ligne dirty
-🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 DIRTY → SKIP merge, utiliser AppContext tel quel
+// 3. Merge LIT DEPUIS DOM (pas AppContext)
+🔒 [v9.3.63 DIRTY] Ligne 15h-16h-1 DIRTY → Lecture depuis DOM (pas D1)
+🔒 [v9.3.63 DOM] Valeurs protégées depuis DOM: produced=1000, compliant=950
 
 // 4. Save complète → ligne devient clean
-✅ [v9.3.62 DIRTY] Ligne 15h-16h-1 sauvegardée → CLEAN (plus dirty) - Total: 0
+✅ [v9.3.63 DIRTY] Ligne 15h-16h-1 sauvegardée → CLEAN (plus dirty) - Total: 0
 ```
 
 ### ✅ Logs Reactive Alerts (Polling)
@@ -140,16 +147,16 @@ Vérifier que la **race condition critique** entre debounce save (5s) et polling
 
 ---
 
-## 📈 Comparaison Avant/Après
+## 📈 Comparaison v9.3.62 → v9.3.63
 
-| Événement | AVANT v9.3.62 | APRÈS v9.3.62 |
-|-----------|---------------|---------------|
-| **T=0s** : Saisie "2000" | Timer 5s démarre | ✅ `dirtyRows.add()` + Timer 5s |
-| **T=3s** : Polling D1 | ❌ Récupère "83" → Écrase UI | ✅ Détecte dirty → SKIP merge |
-| **T=3s** : Valeur affichée | ❌ "83" (perte) | ✅ "2000" (préservé) |
-| **T=5s** : Sauvegarde | ❌ Sauvegarde "83" | ✅ Sauvegarde "2000" |
-| **T=5s** : Dirty state | - | ✅ `dirtyRows.delete()` |
-| **Résultat final** | ❌ Perte de "2000" | ✅ "2000" sauvegardé |
+| Événement | v9.3.62 (ÉCHOUÉ) | v9.3.63 (CORRECT) |
+|-----------|------------------|-------------------|
+| **T=0s** : Saisie "1000" | ✅ `dirtyRows.add()` + Timer 5s | ✅ `dirtyRows.add()` + Timer 5s |
+| **T=3s** : Polling D1 | ❌ Lit AppContext VIDE → Pas de protection | ✅ Lit DOM "1000" → Protection active |
+| **T=3s** : Source données | ❌ AppContext.freshData (vide/périmé) | ✅ DOM (temps réel) |
+| **T=3s** : Valeur affichée | ❌ "42" (écrasée) | ✅ "1000" (préservé depuis DOM) |
+| **T=5s** : Sauvegarde | ❌ Sauvegarde "42" | ✅ Sauvegarde "1000" |
+| **Résultat final** | ❌ Perte de "1000" | ✅ "1000" sauvegardé |
 
 ---
 

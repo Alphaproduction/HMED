@@ -298,10 +298,10 @@ export class ReactivePriorityAlerts {
           return;
         }
         
-        // 🔥 v9.3.62: DIRTY STATE AWARENESS
+        // 🔥 v9.3.63: DIRTY STATE AWARENESS (DOM READ)
         const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
         if (dirtyRows.size > 0) {
-          safeLogger.warn(`🔒 [v9.3.62 DIRTY] ${dirtyRows.size} ligne(s) avec save en attente seront protégées`);
+          safeLogger.warn(`🔒 [v9.3.63 DOM] ${dirtyRows.size} ligne(s) avec save en attente → Lecture DOM`);
         }
         
         // 🔥 RECHARGEMENT ACTIF DEPUIS D1
@@ -309,7 +309,7 @@ export class ReactivePriorityAlerts {
         
         if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
           await window.dashboard.loadProductionData();
-          safeLogger.info('✅ [v9.3.60 POLLING] D1 rechargé → Alertes mises à jour (dirty rows protégées)');
+          safeLogger.info('✅ [v9.3.63 POLLING] D1 rechargé → Alertes mises à jour (dirty rows lues depuis DOM)');
         } else {
           safeLogger.warn('⚠️ [v9.3.60 POLLING] dashboard.loadProductionData() non disponible');
         }
