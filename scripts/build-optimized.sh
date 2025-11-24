@@ -44,6 +44,13 @@ MAX_RETRY=3
 while [ $RETRY -lt $MAX_RETRY ]; do
   if timeout 120s npx vite build; then
     echo "✅ [BUILD] Succès!"
+    
+    # 🔥 v9.3.63: COPIER FICHIERS STATIC (critical pour app.js, production-sync.js, etc.)
+    echo "📁 [COPY] Copie public/static → dist/static..."
+    rm -rf dist/static
+    cp -r public/static dist/
+    echo "✅ [COPY] Fichiers static copiés!"
+    
     exit 0
   else
     RETRY=$((RETRY+1))
