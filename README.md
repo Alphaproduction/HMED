@@ -1,8 +1,63 @@
 ---
 
-## 🚀 SANDBOX DEPLOYMENT v9.3.53 (2025-11-24)
+## 🚀 SANDBOX DEPLOYMENT v9.3.54 (2025-11-24)
 
-**🔥 v9.3.53 : FIX ROOT CAUSE ALERTES - mergeData() convertissait NULL en 0**
+**🎯 v9.3.54 : FIX ALERTES CLIGNOTANTES - Mise à jour justifications array**
+
+### 🐛 Problème Résolu
+
+**User report** : "LES NOUVEAUX ARRETS JUSTIFIER S AFFICHE PUIS DISPARAISSE DANS Alertes Prioritaires"
+
+**Symptômes** :
+- Ajout justification → Alerte verte apparaît brièvement
+- Après ~2 secondes → Alerte verte disparaît
+- Effet de clignotement / flash
+
+**Cause racine** :
+- Code mettait à jour `rowToUpdate.is_justified = 1` (ligne 5978)
+- **MAIS** ne mettait PAS à jour `rowToUpdate.justifications = []`
+- Alertes lisaient : `row.justifications.length > 0` → **FALSE** (array vide)
+- Résultat : `isJustified = false` → Alerte **ROUGE** affichée
+- Après 2s : `loadProductionData()` recharge D1 → `justifications` peuplé
+- Maintenant `justifications.length > 0` → `isJustified = true` → Alerte disparaît
+
+**Chronologie bug** :
+```
+T=0s   : User ajoute justification
+T=0.1s : rowToUpdate.is_justified = 1 (MAIS justifications = [] encore)
+T=0.2s : Événement 'appcontext-updated' dispatché
+T=0.3s : Alertes lisent AppContext.freshData
+         → justifications.length = 0
+         → isJustified = false
+         → 🔴 ALERTE ROUGE affichée (BUG)
+T=2s   : loadProductionData() recharge depuis D1
+         → justifications = [{...}]
+         → isJustified = true
+         → Alerte disparaît
+```
+
+**Solution v9.3.54** :
+
+```javascript
+// ❌ AVANT (v9.3.50):
+rowToUpdate.is_justified = 1;  // Seulement ça
+
+// ✅ APRÈS (v9.3.54):
+rowToUpdate.is_justified = 1;
+rowToUpdate.hasJustification = true;
+rowToUpdate.downtime_justified = 1;
+rowToUpdate.justifications = justifications;  // 🔥 CRITIQUE: Array complet
+```
+
+**Résultat** :
+- ✅ Alertes vertes **restent vertes** immédiatement
+- ✅ Pas de clignotement / flash
+- ✅ Synchronisation parfaite entre ajout justification et affichage alertes
+- ✅ Même correction pour suppression justifications (vide l'array)
+
+---
+
+## 🔥 v9.3.53 : FIX ROOT CAUSE ALERTES - mergeData() convertissait NULL en 0
 
 ### 🐛 Problème Découvert
 

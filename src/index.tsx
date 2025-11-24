@@ -1085,7 +1085,15 @@ app.get('/', (c) => {
   // - SOLUTION: Remplacer || 0 par vérification explicite != null
   // - quantity_produced != null ? parseInt(...) : null → Préserve NULL
   // - RÉSULTAT: AppContext.freshData contient vraiment NULL pour heures vides
-  const APP_VERSION = '9.3.53-' + Date.now();
+  //
+  // 🎯 v9.3.54 (2025-11-24): FIX ALERTES CLIGNOTANTES - Mise à jour justifications
+  // - PROBLÈME: Alertes justifiées s'affichaient puis disparaissaient
+  // - CAUSE: rowToUpdate.is_justified mis à jour MAIS PAS rowToUpdate.justifications[]
+  // - Alertes lisaient justifications.length → 0 → isJustified=false → alerte rouge
+  // - Après 2s: loadProductionData() → justifications chargées → isJustified=true → disparaît
+  // - SOLUTION: Mettre à jour rowToUpdate.justifications = justifications array
+  // - RÉSULTAT: Alertes vertes restent vertes, pas de clignotement
+  const APP_VERSION = '9.3.54-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

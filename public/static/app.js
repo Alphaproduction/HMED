@@ -5970,13 +5970,19 @@ class ProductionDashboard {
       // Évite d'écraser les quantités en cours de saisie
       logger.info('🔄 [PAC v4.0.242] Mise à jour AppContext locale après justification...');
       
-      // Trouver la ligne dans AppContext et mettre à jour is_justified
+      // Trouver la ligne dans AppContext et mettre à jour is_justified + justifications
       const rowToUpdate = window.AppContext.freshData.find(
         r => r.hour === justification.hour && r.team_number === justification.team
       );
       if (rowToUpdate) {
+        // 🎯 v9.3.54: CRITIQUE - Mettre à jour justifications array aussi !
+        // PROBLÈME v9.3.50: Seulement is_justified mis à jour, pas justifications
+        // → Alertes affichent rouge puis disparaissent
         rowToUpdate.is_justified = 1;
-        logger.info(`✅ [PAC v4.0.242] Ligne ${justification.hour} T${justification.team} marquée justifiée dans AppContext`);
+        rowToUpdate.hasJustification = true;
+        rowToUpdate.downtime_justified = 1;  // Pour compatibilité
+        rowToUpdate.justifications = justifications;  // 🔥 CRITIQUE: Array justifications
+        logger.info(`✅ [v9.3.54] Ligne ${justification.hour} T${justification.team} marquée justifiée dans AppContext (${justifications.length} justifs)`);
         
         // 🔥 v9.3.50: Déclencher événement pour alertes réactives
         document.dispatchEvent(new CustomEvent('appcontext-updated', {
@@ -6048,13 +6054,17 @@ class ProductionDashboard {
       // 🔥 v4.0.242: PAC COUCHE 2 - Mettre à jour AppContext LOCALEMENT au lieu de recharger D1
       logger.info('🔄 [PAC v4.0.242] Mise à jour AppContext locale après suppression justification...');
       
-      // Trouver la ligne dans AppContext et mettre à jour is_justified
+      // Trouver la ligne dans AppContext et mettre à jour is_justified + justifications
       const rowToUpdate = window.AppContext.freshData.find(
         r => r.hour === hour && r.team_number === team
       );
       if (rowToUpdate) {
+        // 🎯 v9.3.54: CRITIQUE - Vider justifications array aussi !
         rowToUpdate.is_justified = 0;
-        logger.info(`✅ [PAC v4.0.242] Ligne ${hour} T${team} marquée NON justifiée dans AppContext`);
+        rowToUpdate.hasJustification = false;
+        rowToUpdate.downtime_justified = 0;  // Pour compatibilité
+        rowToUpdate.justifications = [];  // 🔥 CRITIQUE: Vider array justifications
+        logger.info(`✅ [v9.3.54] Ligne ${hour} T${team} marquée NON justifiée dans AppContext (justifs vidées)`);
         
         // 🔥 v9.3.50: Déclencher événement pour alertes réactives
         document.dispatchEvent(new CustomEvent('appcontext-updated', {
