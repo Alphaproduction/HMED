@@ -1058,13 +1058,12 @@ app.get('/', (c) => {
   // - this.logger dans class au lieu de variable globale
   // 🔧 v9.3.42: FIX CRITIQUE - Logger en PREMIER dans constructor
   // - this.logger = getLogger() déplacé EN PREMIER (avant init())
-  // 🔧 v9.3.48: ÉVÉNEMENT CUSTOM - Déclencher mise à jour alertes
-  // - PROBLÈME: Alertes ne se mettent pas à jour après chargement données
-  // - CAUSE: Hook dashboard.loadProductionData ne s'installe jamais (timing)
-  // - SOLUTION: Événement custom 'appcontext-updated' après update AppContext
-  // - DÉCLENCHEUR: document.dispatchEvent() dans loadProductionData
-  // - LISTENER: setupEventListeners() dans reactive-priority-alerts.js
-  const APP_VERSION = '9.3.48-' + Date.now();
+  // 🔧 v9.3.49: COMMANDE TEST - window.testAlertesEvent()
+  // - Ajout commande console pour tester événement manuellement
+  // - Vérifie que AppContext.freshData existe avant de déclencher
+  // - Permet de déboguer si événement ne se déclenche pas automatiquement
+  // - Usage: Taper window.testAlertesEvent() dans console après sélection date
+  const APP_VERSION = '9.3.49-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

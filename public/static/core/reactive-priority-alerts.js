@@ -716,4 +716,17 @@ if (document.readyState === 'loading') {
 window.showAlertStats = () => window.reactivePriorityAlerts?.showStats();
 window.updateAlertsNow = () => window.reactivePriorityAlerts?.forceUpdate();
 
+// 🔧 v9.3.49: Commande de test pour vérifier événement custom
+window.testAlertesEvent = () => {
+  console.log('🧪 [TEST] Déclenchement manuel événement appcontext-updated...');
+  if (!window.AppContext?.freshData) {
+    console.error('❌ [TEST] AppContext.freshData vide ! Sélectionnez une date d\'abord.');
+    return;
+  }
+  document.dispatchEvent(new CustomEvent('appcontext-updated', {
+    detail: { freshData: window.AppContext.freshData, count: window.AppContext.freshData.length }
+  }));
+  console.log(`✅ [TEST] Événement déclenché avec ${window.AppContext.freshData.length} lignes`);
+};
+
 safeLogger.info('📦 [REACTIVE ALERTS] Module chargé');
