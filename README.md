@@ -1,8 +1,47 @@
 ---
 
-## 🚀 SANDBOX DEPLOYMENT v9.3.51 (2025-11-24)
+## 🚀 SANDBOX DEPLOYMENT v9.3.52 (2025-11-24)
 
-**🛠️ v9.3.51 : FIX CRITIQUE - Colonnes DB manquantes (type, impactTRS, impactTRG)**
+**🎯 v9.3.52 : FIX ALERTES PRIORITAIRES - Ignorer heures NON saisies par opérateur**
+
+### 🐛 Problème Résolu
+
+**User** : "Notifications prioritaires NE DOIT PAS PRENDRE EN COMPTE LES HEURES NON SAISIE PAR L OPERATEUR"
+
+**Symptômes** :
+- Alertes affichaient heures complètement vides (non travaillées)
+- Downtime artificiel de 60min créé pour heures non saisies
+- Exemple: 05h-06h vide → Alerte rouge avec "60min d'arrêt"
+
+**Cause racine** :
+- Code convertissait `NULL` en `0` : `quantity_produced ?? 0`
+- Puis calculait downtime: `0 < objectif * 0.8` → 60min d'arrêt fictif
+- Logique défaillante malgré premier filtre
+
+**Solution** :
+```javascript
+// ❌ AVANT:
+if (quantity_produced === null && downtime_minutes === null && !justificationText) {
+  return; // Premier filtre
+}
+const qtyProd = quantity_produced ?? 0;  // Convertit NULL en 0 !
+
+// ✅ APRÈS:
+if (quantity_produced === null && downtime_minutes === null) {
+  return; // STOP - Aucune saisie opérateur
+}
+// Pas de conversion NULL → 0 pour les calculs
+```
+
+**Résultat** :
+- ✅ Heures vides **COMPLÈTEMENT IGNORÉES** par système d'alertes
+- ✅ Alertes affichent **UNIQUEMENT heures avec saisie opérateur**
+- ✅ Plus de downtime artificiel de 60min
+- ✅ Calcul downtime seulement si `quantity_produced !== null`
+
+---
+
+## 🛠️ v9.3.51 : FIX CRITIQUE - Colonnes DB manquantes (type, impactTRS, impactTRG)
 
 ### 🐛 Erreur Corrigée
 

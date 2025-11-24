@@ -1071,7 +1071,13 @@ app.get('/', (c) => {
   // - Correction erreur 500 lors sauvegarde justifications
   // - Backend essayait d'insérer dans colonnes inexistantes
   // - SOLUTION: ALTER TABLE pour ajouter les 3 colonnes manquantes
-  const APP_VERSION = '9.3.51-' + Date.now();
+  //
+  // 🎯 v9.3.52 (2025-11-24): FIX ALERTES - Ignorer heures NON saisies
+  // - PROBLÈME: Alertes affichaient heures vides avec 60min downtime artificiel
+  // - CAUSE: Code convertissait NULL en 0, puis calculait downtime fictif
+  // - SOLUTION: Ignorer COMPLÈTEMENT si quantity_produced ET downtime_minutes sont NULL
+  // - RÉSULTAT: Alertes n'affichent QUE les heures avec saisie opérateur
+  const APP_VERSION = '9.3.52-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

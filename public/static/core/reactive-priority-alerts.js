@@ -460,21 +460,36 @@ export class ReactivePriorityAlerts {
     data.forEach(row => {
       const { hour, team, quantity_produced, downtime_minutes, isJustified, justifications, justificationText } = row;
       
-      // 🎯 CRITIQUE: Ignorer les lignes NON SAISIES (NULL ou vides)
-      // - NULL = Opérateur n'a RIEN saisi → IGNORER COMPLÈTEMENT
-      // - 0 = Opérateur a saisi zéro → Traiter comme arrêt
-      if (quantity_produced === null && downtime_minutes === null && !justificationText) {
-        return; // Ligne vide, pas de saisie opérateur
+      // 🎯 v9.3.52 - CORRECTION CRITIQUE: Ignorer TOUTES les lignes non saisies
+      // RÈGLE: Si quantity_produced ET downtime_minutes sont NULL → PAS DE SAISIE → IGNORER
+      // 
+      // CAS À IGNORER:
+      // - quantity_produced = NULL, downtime_minutes = NULL → Heure non travaillée
+      // - quantity_produced = NULL, downtime_minutes = NULL, justificationText = '' → Heure vide
+      // 
+      // CAS À TRAITER:
+      // - quantity_produced = 0, downtime_minutes = NULL → Production saisie à 0
+      // - quantity_produced = NULL, downtime_minutes = 10 → Arrêt saisi
+      // - quantity_produced = 2000, downtime_minutes = NULL → Production saisie
+      if (quantity_produced === null && downtime_minutes === null) {
+        // 🚫 LIGNE COMPLÈTEMENT VIDE - PAS DE SAISIE OPÉRATEUR
+        return;
       }
       
-      // Si quantity_produced existe mais est null, considérer comme 0 pour le calcul
+      // ✅ À partir d'ici, au moins UNE valeur a été saisie par l'opérateur
+      
+      // Utiliser les valeurs réelles (0 si saisi, null si pas saisi)
       const qtyProd = quantity_produced ?? 0;
       const downtimeMins = downtime_minutes ?? 0;
       
-      // Calculer le downtime si non fourni
+      // Calculer le downtime si l'opérateur a saisi une production mais pas de downtime
       let downtime = downtimeMins;
       
-      if (downtime === 0 && qtyProd < hourlyTarget * 0.8) {
+      // Seulement calculer downtime si:
+      // - quantity_produced a été SAISI (pas NULL)
+      // - downtime_minutes n'a PAS été saisi (NULL ou 0)
+      // - Production < 80% de l'objectif
+      if (quantity_produced !== null && downtime === 0 && qtyProd < hourlyTarget * 0.8) {
         // Estimer downtime basé sur manque de production
         const missingProduction = hourlyTarget - qtyProd;
         downtime = (missingProduction / hourlyTarget) * 60;
