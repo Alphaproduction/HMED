@@ -1844,11 +1844,14 @@ class ProductionDashboard {
     this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
     
-    // 🚀 v3.3.11: AUTO-SAVE après modification quantité produite
-    // 🕐 v2.9.11: Délai 1 minute avant sauvegarde automatique
-    setTimeout(() => {
-      this.autoSaveRow(row);
-    }, 60000); // Debounce 60000ms (1 minute)
+    // 🔥 v9.3.63 FIX: DÉCLENCHER production-sync.js (debounce 5s)
+    const rowId = row.dataset.id;
+    if (window.ProductionSync && typeof window.ProductionSync.enqueueRow === 'function') {
+      window.ProductionSync.enqueueRow(rowId);
+      logger.info(`✅ [v9.3.63 FIX] enqueueRow(${rowId}) déclenché depuis handleProduiteChange`);
+    } else {
+      logger.error(`❌ [v9.3.63] window.ProductionSync non disponible!`);
+    }
   }
   
   // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Conforme"
@@ -1894,11 +1897,14 @@ class ProductionDashboard {
     this.updateAllDashboardToolsDebounced();
     this.scheduleChartUpdate('input_event', 'high');
     
-    // 🚀 v3.3.11: AUTO-SAVE après modification quantité conforme
-    // 🕐 v2.9.11: Délai 1 minute avant sauvegarde automatique
-    setTimeout(() => {
-      this.autoSaveRow(row);
-    }, 60000); // Debounce 60000ms (1 minute)
+    // 🔥 v9.3.63 FIX: DÉCLENCHER production-sync.js (debounce 5s)
+    const rowId = row.dataset.id;
+    if (window.ProductionSync && typeof window.ProductionSync.enqueueRow === 'function') {
+      window.ProductionSync.enqueueRow(rowId);
+      logger.info(`✅ [v9.3.63 FIX] enqueueRow(${rowId}) déclenché depuis handleConformeChange`);
+    } else {
+      logger.error(`❌ [v9.3.63] window.ProductionSync non disponible!`);
+    }
   }
   
   // 🆕 NOUVELLE FONCTION: Mise à jour des totaux globaux
