@@ -416,11 +416,17 @@ export class ReactivePriorityAlerts {
     this.logger.info(`📊 [REACTIVE ALERTS] SOURCE DE VÉRITÉ: AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
     
     const data = window.AppContext.freshData.map(row => {
+      // 🎯 CRITIQUE: Respecter NULL vs 0 (comme dans v9.2.0)
+      // - NULL = Opérateur n'a RIEN saisi → IGNORER
+      // - 0 = Opérateur a saisi zéro → Considérer comme arrêt
+      const qtyProduced = row.quantity_produced ?? row.quantityProduced ?? null;
+      const downtimeMins = row.downtime_minutes ?? row.downtime ?? null;
+      
       const mapped = {
         hour: row.hour,
         team: row.team || row.team_number,
-        quantity_produced: row.quantity_produced || row.quantityProduced || 0,
-        downtime_minutes: row.downtime_minutes || row.downtime || 0,
+        quantity_produced: qtyProduced,
+        downtime_minutes: downtimeMins,
         isJustified: (row.justifications && Array.isArray(row.justifications) && row.justifications.length > 0) || row.hasJustification || row.downtime_justified === 1,
         justifications: row.justifications || [],
         justificationText: row.justifications?.map(j => `${j.category}: ${j.reason}`).join(', ') || ''
@@ -448,17 +454,23 @@ export class ReactivePriorityAlerts {
     data.forEach(row => {
       const { hour, team, quantity_produced, downtime_minutes, isJustified, justifications, justificationText } = row;
       
-      // Ignorer les lignes non saisies
-      if (quantity_produced === 0 && downtime_minutes === 0 && !justificationText) {
-        return;
+      // 🎯 CRITIQUE: Ignorer les lignes NON SAISIES (NULL ou vides)
+      // - NULL = Opérateur n'a RIEN saisi → IGNORER COMPLÈTEMENT
+      // - 0 = Opérateur a saisi zéro → Traiter comme arrêt
+      if (quantity_produced === null && downtime_minutes === null && !justificationText) {
+        return; // Ligne vide, pas de saisie opérateur
       }
       
-      // Calculer le downtime si non fourni
-      let downtime = downtime_minutes;
+      // Si quantity_produced existe mais est null, considérer comme 0 pour le calcul
+      const qtyProd = quantity_produced ?? 0;
+      const downtimeMins = downtime_minutes ?? 0;
       
-      if (downtime === 0 && quantity_produced < hourlyTarget * 0.8) {
+      // Calculer le downtime si non fourni
+      let downtime = downtimeMins;
+      
+      if (downtime === 0 && qtyProd < hourlyTarget * 0.8) {
         // Estimer downtime basé sur manque de production
-        const missingProduction = hourlyTarget - quantity_produced;
+        const missingProduction = hourlyTarget - qtyProd;
         downtime = (missingProduction / hourlyTarget) * 60;
       }
       
