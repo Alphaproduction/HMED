@@ -3556,6 +3556,14 @@ class ProductionDashboard {
       return d1Data;
     }
     
+    // 🔥 v9.3.62: DIRTY STATE PROTECTION
+    // Récupérer l'ensemble des lignes avec saves en attente
+    const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+    if (dirtyRows.size > 0) {
+      logger.warn(`🔒 [v9.3.62 DIRTY] ${dirtyRows.size} ligne(s) avec save en attente seront PRÉSERVÉES`);
+      logger.info(`🔒 [v9.3.62 DIRTY] RowIds dirty: ${Array.from(dirtyRows).join(', ')}`);
+    }
+    
     logger.info('🔀 [PAC v4.0.242] MERGE intelligent D1 + AppContext...');
     
     const merged = d1Data.map(d1Row => {
@@ -3567,6 +3575,14 @@ class ProductionDashboard {
       if (!currentRow) {
         // Nouvelle ligne, utiliser D1
         return d1Row;
+      }
+      
+      // 🔥 v9.3.62: DIRTY STATE PROTECTION
+      // Si cette ligne a un save en attente, PRÉSERVER INTÉGRALEMENT AppContext
+      const rowId = `${d1Row.hour}-${d1Row.team_number}`;
+      if (dirtyRows.has(rowId)) {
+        logger.warn(`🔒 [v9.3.62 DIRTY] Ligne ${rowId} DIRTY → SKIP merge, utiliser AppContext tel quel`);
+        return currentRow;  // Préserver 100% des données locales
       }
       
       // 🔥 PRIORITÉ: Préserver les quantités non-null d'AppContext si D1 a des null
@@ -3617,7 +3633,17 @@ class ProductionDashboard {
       return mergedRow;
     });
     
-    logger.info(`✅ [PAC v4.0.242] ${merged.length} lignes mergées`);
+    // 🔥 v9.3.62: RÉSUMÉ PROTECTION DIRTY STATE
+    const protectedCount = Array.from(dirtyRows).filter(rowId => {
+      const [hour, team] = rowId.split('-');
+      return d1Data.some(d => d.hour === hour && String(d.team_number) === team);
+    }).length;
+    
+    if (protectedCount > 0) {
+      logger.warn(`🔒 [v9.3.62 DIRTY] ${protectedCount} ligne(s) PROTÉGÉE(S) contre écrasement polling`);
+    }
+    
+    logger.info(`✅ [PAC v4.0.242] ${merged.length} lignes mergées (${protectedCount} dirty protégées)`);
     return merged;
   }
 

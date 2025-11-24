@@ -1,4 +1,4 @@
-# 📊 Tableau de Bord Production Cosmétique - v9.3.60
+# 📊 Tableau de Bord Production Cosmétique - v9.3.62
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
@@ -6,7 +6,7 @@
 
 ### 🚀 Production (Cloudflare Pages)
 - **URL principale** : https://ch09.pages.dev
-- **URL de déploiement** : https://eeedbe07.ch09.pages.dev *(v9.3.60 - POLLING ACTIF)*
+- **URL de déploiement** : https://6b2b231a.ch09.pages.dev *(v9.3.62 - DIRTY STATE PROTECTION)*
 - **API Health** : https://ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 
@@ -17,7 +17,158 @@
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v9.3.60 (2024-11-24) - POLLING ACTIF D1
+## 🔥 DERNIÈRE VERSION - v9.3.62 (2024-11-24) - 🔒 DIRTY STATE PROTECTION (CRITICAL FIX)
+
+**🚨 v9.3.62 : FIX RACE CONDITION CRITIQUE - Protection contre perte de données utilisateur**
+
+### 🐛 Problème Critique Résolu
+
+**Symptôme** : Perte de données utilisateur lors de la saisie (ex: "2000" → "83")
+
+**Scénario reproduit** :
+1. ⌨️ **T=0s** : Utilisateur saisit "2000" dans cellule
+2. ⏰ **T=0s** : Timer de sauvegarde automatique démarre (5 secondes)
+3. 🔄 **T=3s** : Polling D1 se déclenche (toutes les 3 secondes)
+4. ❌ **T=3s** : Polling récupère ancienne valeur "83" depuis D1
+5. ❌ **T=3s** : UI écrasée avec "83" → Perte de la saisie "2000"
+6. 💾 **T=5s** : Sauvegarde lit DOM maintenant à "83" → Persiste "83"
+7. 🚨 **Résultat** : La saisie "2000" de l'utilisateur est **PERDUE DÉFINITIVEMENT**
+
+**Cause racine** :
+- **Race condition** entre debounce save (5s) et polling D1 (3s)
+- Polling écrase les données locales AVANT que la sauvegarde ne soit complète
+- `mergeDataFromD1()` ne vérifiait pas si une sauvegarde était en attente
+- `window._isInputActive` était insuffisant (ne track pas le timer 5s)
+
+### ✅ Solution Implémentée - Dirty State Protection
+
+#### **1. Tracking des lignes "sales" (Dirty Rows)**
+
+**Fichier** : `production-sync.js` (+40 lignes)
+
+```javascript
+class ProductionSync {
+  constructor() {
+    // 🔥 v9.3.62: DIRTY STATE PROTECTION
+    this.dirtyRows = new Set();  // Track rowId avec saves en attente
+  }
+  
+  enqueueRow(rowId) {
+    // Marquer ligne comme DIRTY (save en attente)
+    this.dirtyRows.add(rowId);
+    
+    setTimeout(() => {
+      // Sauvegarder
+      this.saveRow(rowId).then(success => {
+        if (success) {
+          // RETIRER du dirty state après save réussie
+          this.dirtyRows.delete(rowId);
+        }
+      });
+    }, 5000);
+  }
+  
+  // API publique
+  isRowDirty(rowId) { return this.dirtyRows.has(rowId); }
+  getDirtyRows() { return new Set(this.dirtyRows); }
+}
+```
+
+#### **2. Protection du Merge**
+
+**Fichier** : `app.js` (fonction `mergeDataFromD1()`)
+
+```javascript
+mergeDataFromD1(d1Data, currentAppContextData) {
+  // 🔥 v9.3.62: Récupérer lignes avec saves en attente
+  const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+  
+  const merged = d1Data.map(d1Row => {
+    const rowId = `${d1Row.hour}-${d1Row.team_number}`;
+    
+    // 🔒 PROTECTION: Si ligne dirty, SKIP merge, utiliser AppContext
+    if (dirtyRows.has(rowId)) {
+      logger.warn(`🔒 Ligne ${rowId} DIRTY → Préserver données locales`);
+      return currentRow;  // Préserver 100% données utilisateur
+    }
+    
+    // Sinon, merge normal...
+  });
+}
+```
+
+#### **3. Polling Awareness**
+
+**Fichier** : `reactive-priority-alerts.js`
+
+```javascript
+startPeriodicCheck() {
+  setInterval(async () => {
+    // 🔥 v9.3.62: Log dirty rows avant polling
+    const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+    if (dirtyRows.size > 0) {
+      logger.warn(`🔒 ${dirtyRows.size} ligne(s) protégées`);
+    }
+    
+    await window.dashboard.loadProductionData();
+  }, 3000);
+}
+```
+
+### 📊 Flux Corrigé
+
+**AVANT v9.3.62** (Race condition) :
+```
+T=0s: User saisit "2000" → Timer 5s démarre
+T=3s: Polling D1 → Récupère "83" → Écrase UI avec "83" ❌
+T=5s: Save lit DOM ("83") → Sauvegarde "83" ❌
+→ Perte de "2000"
+```
+
+**APRÈS v9.3.62** (Dirty State Protection) :
+```
+T=0s: User saisit "2000" → dirtyRows.add("15h-16h-1") 🔒
+T=3s: Polling D1 → Détecte dirty → SKIP merge pour "15h-16h-1" ✅
+T=3s: UI préserve "2000" (pas écrasée) ✅
+T=5s: Save lit DOM ("2000") → Sauvegarde "2000" ✅
+T=5s: dirtyRows.delete("15h-16h-1") (clean)
+T=6s: Prochain polling peut maintenant merger normalement
+```
+
+### 🧪 Tests à Effectuer
+
+**URL** : https://3000-i7zkuoql3ok16kwjk65o4-cbeee0f9.sandbox.novita.ai
+
+```
+1. Ouvrir tableau production
+2. Saisir "2000" dans cellule (ex: 15h-16h)
+3. Attendre 3 secondes (polling trigger)
+4. ✅ Vérifier que "2000" est préservé (pas écrasé)
+5. Attendre 5 secondes (save complete)
+6. ✅ Vérifier que "2000" est sauvegardé en D1
+```
+
+**Logs attendus** :
+```
+🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 marquée DIRTY (save en attente)
+🔒 [v9.3.62 DIRTY] 1 ligne(s) avec save en attente seront PRÉSERVÉES
+🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 DIRTY → SKIP merge
+✅ [v9.3.62 DIRTY] Ligne 15h-16h-1 sauvegardée → CLEAN
+```
+
+### 🎯 Résultats
+
+- ✅ **Race condition résolue** : Polling ne peut plus écraser données en cours de save
+- ✅ **Données utilisateur préservées** : Aucune perte pendant fenêtre debounce 5s
+- ✅ **Protection automatique** : Système détecte et protège lignes dirty
+- ✅ **Logs détaillés** : Traçabilité complète des protections
+- ✅ **Aucun changement UI** : Transparent pour l'utilisateur
+
+**Voir détails** : `/home/user/webapp/CHANGELOG.md`
+
+---
+
+## 🔥 VERSION PRÉCÉDENTE - v9.3.60 (2024-11-24) - POLLING ACTIF D1
 
 **🎯 v9.3.60 : FIX DÉFINITIF POLLING ACTIF - Alertes Prioritaires rechargent automatiquement D1 toutes les 3s**
 

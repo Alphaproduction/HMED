@@ -5,8 +5,8 @@
  * sans besoin de F5, avec mise à jour INSTANTANÉE à chaque modification.
  * 
  * @module ReactivePriorityAlerts
- * @version 2.0.0 (v9.3.46 - SINGLE SOURCE OF TRUTH)
- * @date 2025-11-23
+ * @version 2.1.0 (v9.3.62 - DIRTY STATE AWARENESS)
+ * @date 2025-11-24
  * 
  * 🎯 PRINCIPE ARCHITECTURAL CRITIQUE:
  * ===================================
@@ -298,12 +298,18 @@ export class ReactivePriorityAlerts {
           return;
         }
         
+        // 🔥 v9.3.62: DIRTY STATE AWARENESS
+        const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+        if (dirtyRows.size > 0) {
+          safeLogger.warn(`🔒 [v9.3.62 DIRTY] ${dirtyRows.size} ligne(s) avec save en attente seront protégées`);
+        }
+        
         // 🔥 RECHARGEMENT ACTIF DEPUIS D1
         safeLogger.info('🔄 [v9.3.60 POLLING] Rechargement automatique D1 → Alertes...');
         
         if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
           await window.dashboard.loadProductionData();
-          safeLogger.info('✅ [v9.3.60 POLLING] D1 rechargé → Alertes mises à jour');
+          safeLogger.info('✅ [v9.3.60 POLLING] D1 rechargé → Alertes mises à jour (dirty rows protégées)');
         } else {
           safeLogger.warn('⚠️ [v9.3.60 POLLING] dashboard.loadProductionData() non disponible');
         }

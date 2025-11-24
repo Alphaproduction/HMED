@@ -20,7 +20,9 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.16 CHARGÉ - LECTURE D1 TEMPS RÉEL', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('%c🔄 PRODUCTION SYNC v9.3.62 CHARGÉ - DIRTY STATE PROTECTION', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.3.62] DIRTY STATE PROTECTION: Empêche écrasement pendant debounce');
+console.log('✅ [v9.3.62] Track rows avec saves en attente (5s debounce)');
 console.log('✅ [v9.3.16] GRAPHIQUE LIT DIRECTEMENT DEPUIS D1 (temps réel)');
 console.log('✅ [v9.3.16] Mise à jour automatique 2s après dernière saisie');
 console.log('✅ [v9.3.16] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
@@ -36,6 +38,10 @@ class ProductionSync {
     // 🔥 v9.0.0: DEBOUNCE 5 SECONDES
     this.debounceTimers = new Map();  // rowId → timerId
     this.debounceDelay = 5000;  // 5 secondes
+    
+    // 🔥 v9.3.62: DIRTY STATE PROTECTION
+    // Track des lignes avec saves en attente (protection race condition)
+    this.dirtyRows = new Set();  // Set<rowId>
     
     // Statut sync
     this.isSyncing = false;
@@ -135,11 +141,17 @@ class ProductionSync {
       console.log(`⏰ [v9.0.0] Timer RESET pour ${rowId} - Compte à rebours recommence`);
     }
     
+    // 🔥 v9.3.62: MARQUER LIGNE COMME DIRTY
+    this.dirtyRows.add(rowId);
+    console.log(`🔒 [v9.3.62 DIRTY] Ligne ${rowId} marquée DIRTY (save en attente) - Total: ${this.dirtyRows.size}`);
+    
     // Créer nouveau timer 5 secondes
     const timerId = setTimeout(() => {
       // 🔒 v9.2.8: DOUBLE CHECK avant sauvegarde
       if (window.IS_RESETTING) {
         console.log(`🔒 [v9.2.8] saveRow(${rowId}) BLOQUÉ - Reset en cours`);
+        // 🔥 v9.3.62: RETIRER du dirty state si reset en cours
+        this.dirtyRows.delete(rowId);
         return;
       }
       
@@ -160,6 +172,13 @@ class ProductionSync {
           if (index > -1) {
             this.queue.splice(index, 1);
           }
+          
+          // 🔥 v9.3.62: RETIRER du dirty state après save réussie
+          this.dirtyRows.delete(rowId);
+          console.log(`✅ [v9.3.62 DIRTY] Ligne ${rowId} sauvegardée → CLEAN (plus dirty) - Total: ${this.dirtyRows.size}`);
+        } else {
+          // Save failed, keep dirty state
+          console.log(`⚠️ [v9.3.62 DIRTY] Ligne ${rowId} reste DIRTY (échec save) - Total: ${this.dirtyRows.size}`);
         }
       });
       
@@ -170,6 +189,22 @@ class ProductionSync {
     // Mémoriser le timer
     this.debounceTimers.set(rowId, timerId);
     console.log(`⏰ [v9.0.0] Timer 5s démarré pour ${rowId} - En attente de saisies...`);
+  }
+  
+  /**
+   * 🔥 v9.3.62: DIRTY STATE CHECKER
+   * Vérifie si une ligne a une sauvegarde en attente
+   */
+  isRowDirty(rowId) {
+    return this.dirtyRows.has(rowId);
+  }
+  
+  /**
+   * 🔥 v9.3.62: GET ALL DIRTY ROWS
+   * Retourne l'ensemble des rowId avec saves en attente
+   */
+  getDirtyRows() {
+    return new Set(this.dirtyRows);
   }
   
   /**
