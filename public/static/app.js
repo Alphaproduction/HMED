@@ -3773,6 +3773,12 @@ class ProductionDashboard {
       window.AppContext.currentDate = this.currentDate;
       window.AppContext.currentTeam = this.currentTeam;
       
+      // 🔥 v9.3.48: Déclencher événement custom pour alertes réactives
+      document.dispatchEvent(new CustomEvent('appcontext-updated', {
+        detail: { freshData, count: freshData.length }
+      }));
+      console.log(`🔔 [v9.3.48] Événement appcontext-updated déclenché (${freshData.length} lignes)`);
+      
       console.log(`✅ [ÉTAPE 3/5] TRS: ${global.trs.toFixed(1)}%, TRG: ${global.trg.toFixed(1)}%`);
       console.log(`✅ [AppContext] ${freshData.length} lignes, ${hourly.length} métriques horaires stockées`);
       

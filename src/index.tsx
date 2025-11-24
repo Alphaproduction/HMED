@@ -1058,13 +1058,13 @@ app.get('/', (c) => {
   // - this.logger dans class au lieu de variable globale
   // 🔧 v9.3.42: FIX CRITIQUE - Logger en PREMIER dans constructor
   // - this.logger = getLogger() déplacé EN PREMIER (avant init())
-  // 🔧 v9.3.47: FIX CRITIQUE - NULL vs 0 (comme v9.2.0 graphiques)
-  // - PROBLÈME: Cellules vides (NULL) affichaient 60min d'arrêt
-  // - CAUSE: || 0 transformait NULL en 0 (même bug que v9.2.0)
-  // - SOLUTION: Utiliser ?? null au lieu de || 0
-  // - LOGIQUE: NULL = non saisi (IGNORER), 0 = saisi zéro (TRAITER)
-  // - Cohérence avec correction v9.2.0 du graphique
-  const APP_VERSION = '9.3.47-' + Date.now();
+  // 🔧 v9.3.48: ÉVÉNEMENT CUSTOM - Déclencher mise à jour alertes
+  // - PROBLÈME: Alertes ne se mettent pas à jour après chargement données
+  // - CAUSE: Hook dashboard.loadProductionData ne s'installe jamais (timing)
+  // - SOLUTION: Événement custom 'appcontext-updated' après update AppContext
+  // - DÉCLENCHEUR: document.dispatchEvent() dans loadProductionData
+  // - LISTENER: setupEventListeners() dans reactive-priority-alerts.js
+  const APP_VERSION = '9.3.48-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

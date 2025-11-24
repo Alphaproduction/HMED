@@ -190,6 +190,12 @@ export class ReactivePriorityAlerts {
       this.scheduleUpdate();
     });
     
+    // 4b. Écouter événement custom appcontext-updated
+    document.addEventListener('appcontext-updated', () => {
+      this.logger.info('📊 [REACTIVE ALERTS] AppContext.freshData mis à jour, scheduling update...');
+      this.scheduleUpdate();
+    });
+    
     // 5. Intercepter loadProductionData (SI dashboard existe déjà)
     this.setupDashboardHook();
     
