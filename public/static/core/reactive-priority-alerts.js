@@ -5,8 +5,27 @@
  * sans besoin de F5, avec mise à jour INSTANTANÉE à chaque modification.
  * 
  * @module ReactivePriorityAlerts
- * @version 1.0.0
+ * @version 2.0.0 (v9.3.46 - SINGLE SOURCE OF TRUTH)
  * @date 2025-11-23
+ * 
+ * 🎯 PRINCIPE ARCHITECTURAL CRITIQUE:
+ * ===================================
+ * ⚠️ SOURCE DE VÉRITÉ UNIQUE: AppContext.freshData
+ * 
+ * Ce système utilise EXCLUSIVEMENT AppContext.freshData comme source de données.
+ * AUCUNE lecture DOM directe n'est effectuée pour garantir la cohérence.
+ * 
+ * POURQUOI ?
+ * - AppContext.freshData est synchronisé avec D1 (base de données)
+ * - Mis à jour par loadProductionData() après chaque chargement
+ * - Mis à jour par production-sync.js après chaque sauvegarde
+ * - Contient les justifications (contrairement au DOM)
+ * - Garantit cohérence entre tableau, graphiques, et alertes
+ * 
+ * DÉTECTION AUTOMATIQUE:
+ * - MutationObserver: Détecte ajout lignes dans tbody
+ * - Hook loadProductionData: Déclenche après chargement D1
+ * - Vérification périodique: Rattrape événements manqués (5s)
  * 
  * FONCTIONNALITÉS:
  * ===============
@@ -24,13 +43,16 @@
  * 2. Ajout de justification
  * 3. Suppression de justification
  * 4. Sauvegarde réussie (save-success event)
- * 5. Chargement de données depuis D1
+ * 5. Chargement de données depuis D1 (loadProductionData)
+ * 6. MutationObserver (détection lignes ajoutées)
+ * 7. Vérification périodique (toutes les 5 secondes)
  * 
  * PERFORMANCE:
  * ===========
  * - Debouncing 100ms pour éviter spam
  * - Calcul léger (pas de requête réseau)
  * - Mise à jour incrémentale (pas de reconstruction DOM complète)
+ * - Source unique = pas de conflits ni incohérences
  */
 
 // 🔥 Logger stub inline qui fonctionne TOUJOURS (ne dépend de RIEN)
@@ -311,8 +333,8 @@ export class ReactivePriorityAlerts {
     try {
       this.logger.info('🔄 [REACTIVE ALERTS] Mise à jour des alertes...');
       
-      // Récupérer les données fraîches
-      const data = this.collectDataFromDOM();
+      // 🎯 Récupérer les données depuis SOURCE DE VÉRITÉ UNIQUE (AppContext.freshData)
+      const data = this.collectDataFromAppContext();
       
       if (!data || data.length === 0) {
         // Diagnostic détaillé
@@ -363,11 +385,17 @@ export class ReactivePriorityAlerts {
   }
   
   /**
-   * Collecte les données depuis AppContext OU DOM (fallback)
+   * 🎯 SINGLE SOURCE OF TRUTH : Collecte les données UNIQUEMENT depuis AppContext.freshData
+   * 
+   * PRINCIPE ARCHITECTURAL:
+   * - AppContext.freshData est la SOURCE DE VÉRITÉ UNIQUE
+   * - Alimenté par loadProductionData() qui lit D1
+   * - Synchronisé après chaque save/justification
+   * - PAS de lecture DOM directe (évite incohérences)
+   * 
+   * Si AppContext vide : attendre qu'il soit peuplé via MutationObserver/périodique
    */
-  collectDataFromDOM() {
-    let data = [];
-    
+  collectDataFromAppContext() {
     // 🔍 DIAGNOSTIC: Vérifier AppContext
     this.logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] État AppContext:', {
       exists: !!window.AppContext,
@@ -377,139 +405,36 @@ export class ReactivePriorityAlerts {
       firstRow: window.AppContext?.freshData?.[0]
     });
     
-    // 🔥 PRIORITÉ 1: Utiliser AppContext.freshData si disponible
-    if (window.AppContext?.freshData && Array.isArray(window.AppContext.freshData) && window.AppContext.freshData.length > 0) {
-      this.logger.info(`📊 [REACTIVE ALERTS] Utilisation AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
-      
-      data = window.AppContext.freshData.map(row => {
-        const mapped = {
-          hour: row.hour,
-          team: row.team || row.team_number,
-          quantity_produced: row.quantity_produced || row.quantityProduced || 0,
-          downtime_minutes: row.downtime_minutes || row.downtime || 0,
-          isJustified: (row.justifications && Array.isArray(row.justifications) && row.justifications.length > 0) || row.hasJustification || row.downtime_justified === 1,
-          justifications: row.justifications || [],
-          justificationText: row.justifications?.map(j => `${j.category}: ${j.reason}`).join(', ') || ''
-        };
-        
-        // Log première ligne pour debug
-        if (row.hour === window.AppContext.freshData[0].hour) {
-          this.logger.info('🔍 [REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
-        }
-        
-        return mapped;
-      });
-      
-      this.logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis AppContext`);
-      return data;
+    // 🎯 SOURCE DE VÉRITÉ UNIQUE: AppContext.freshData
+    if (!window.AppContext?.freshData || !Array.isArray(window.AppContext.freshData) || window.AppContext.freshData.length === 0) {
+      this.logger.warn('⚠️ [REACTIVE ALERTS] AppContext.freshData vide - En attente de chargement données...');
+      this.logger.info('💡 [REACTIVE ALERTS] MutationObserver et vérification périodique vont détecter les données automatiquement');
+      return [];
     }
     
-    // 🔄 FALLBACK 2: Lire depuis le DOM si AppContext vide
-    this.logger.warn('⚠️ [REACTIVE ALERTS] AppContext vide ou invalide, lecture depuis DOM...');
-    const rows = document.querySelectorAll('tbody tr[data-hour][data-team]');
+    // ✅ Extraire données depuis AppContext.freshData
+    this.logger.info(`📊 [REACTIVE ALERTS] SOURCE DE VÉRITÉ: AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
     
-    this.logger.info(`🔍 [REACTIVE ALERTS DIAGNOSTIC] DOM tbody rows trouvées: ${rows.length}`);
-    
-    if (rows.length === 0) {
-      this.logger.warn('⚠️ [REACTIVE ALERTS] Aucune ligne avec [data-hour][data-team]');
+    const data = window.AppContext.freshData.map(row => {
+      const mapped = {
+        hour: row.hour,
+        team: row.team || row.team_number,
+        quantity_produced: row.quantity_produced || row.quantityProduced || 0,
+        downtime_minutes: row.downtime_minutes || row.downtime || 0,
+        isJustified: (row.justifications && Array.isArray(row.justifications) && row.justifications.length > 0) || row.hasJustification || row.downtime_justified === 1,
+        justifications: row.justifications || [],
+        justificationText: row.justifications?.map(j => `${j.category}: ${j.reason}`).join(', ') || ''
+      };
       
-      // 🔄 FALLBACK 3: Essayer avec TOUTES les lignes tbody (sans data-hour)
-      const allRows = document.querySelectorAll('tbody tr');
-      this.logger.info(`🔍 [REACTIVE ALERTS DIAGNOSTIC] Tentative fallback avec toutes les lignes tbody: ${allRows.length}`);
-      
-      if (allRows.length === 0) {
-        const tbody = document.querySelector('tbody');
-        this.logger.error('❌ [REACTIVE ALERTS] Aucune ligne tbody trouvée', {
-          tbodyExists: !!tbody,
-          tbodyHTML: tbody?.innerHTML.substring(0, 200)
-        });
-        return [];
+      // Log première ligne pour debug
+      if (row.hour === window.AppContext.freshData[0].hour) {
+        this.logger.info('🔍 [REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
       }
       
-      // Utiliser toutes les lignes (fallback)
-      this.logger.info('🔄 [REACTIVE ALERTS] Utilisation fallback : lecture TOUTES lignes tbody');
-      
-      allRows.forEach((row, index) => {
-        // Extraire heure et équipe depuis les cellules ou index
-        const cells = row.querySelectorAll('td');
-        if (cells.length === 0) return;
-        
-        // Première cellule = heure (format "06:00")
-        const hourText = cells[0]?.textContent.trim();
-        // Deuxième cellule = équipe (1, 2, 3)
-        const teamText = cells[1]?.textContent.trim();
-        
-        if (!hourText || !teamText) return;
-        
-        // Récupérer quantité et downtime
-        const qtyCell = row.querySelector('.qty-cell [contenteditable]');
-        const downtimeCell = row.querySelector('.downtime-cell [contenteditable]');
-        const justificationCell = row.querySelector('.justification-cell');
-        
-        const quantityProduced = qtyCell ? parseInt(qtyCell.textContent.trim()) || 0 : 0;
-        const downtimeMinutes = downtimeCell ? parseFloat(downtimeCell.textContent.trim()) || 0 : 0;
-        
-        // Vérifier si justifié
-        const hasJustificationIcon = justificationCell?.querySelector('.fa-check-circle');
-        const justificationText = justificationCell?.textContent.trim() || '';
-        const isJustified = hasJustificationIcon || (justificationText && justificationText !== '-' && justificationText !== '');
-        
-        data.push({
-          hour: hourText,
-          team: parseInt(teamText) || 1,
-          quantity_produced: quantityProduced,
-          downtime_minutes: downtimeMinutes,
-          isJustified,
-          justifications: [],
-          justificationText
-        });
-      });
-      
-      this.logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis fallback tbody`);
-      return data;
-    }
-    
-    rows.forEach(row => {
-      const hour = row.getAttribute('data-hour');
-      const team = parseInt(row.getAttribute('data-team'));
-      
-      if (!hour || !team) return;
-      
-      // Récupérer les valeurs des cellules
-      const qtyCell = row.querySelector('.qty-cell [contenteditable]');
-      const downtimeCell = row.querySelector('.downtime-cell [contenteditable]');
-      const justificationCell = row.querySelector('.justification-cell');
-      
-      const quantityProduced = qtyCell ? parseInt(qtyCell.textContent.trim()) || 0 : 0;
-      const downtimeMinutes = downtimeCell ? parseFloat(downtimeCell.textContent.trim()) || 0 : 0;
-      
-      // Vérifier si justifié
-      const hasJustificationIcon = justificationCell?.querySelector('.fa-check-circle');
-      const justificationText = justificationCell?.textContent.trim() || '';
-      const isJustified = hasJustificationIcon || (justificationText && justificationText !== '-' && justificationText !== '');
-      
-      // Récupérer justifications depuis AppContext si disponible
-      let justifications = [];
-      if (window.AppContext?.freshData) {
-        const contextRow = window.AppContext.freshData.find(r => r.hour === hour && (r.team === team || r.team_number === team));
-        if (contextRow?.justifications) {
-          justifications = contextRow.justifications;
-        }
-      }
-      
-      data.push({
-        hour,
-        team,
-        quantity_produced: quantityProduced,
-        downtime_minutes: downtimeMinutes,
-        isJustified,
-        justifications,
-        justificationText
-      });
+      return mapped;
     });
     
-    this.logger.debug(`📊 [REACTIVE ALERTS] Collecté ${data.length} lignes depuis DOM`);
-    
+    this.logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis AppContext.freshData`);
     return data;
   }
   
