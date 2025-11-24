@@ -1,4 +1,4 @@
-# 📊 Tableau de Bord Production Cosmétique - v9.3.56
+# 📊 Tableau de Bord Production Cosmétique - v9.3.60
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
@@ -6,7 +6,7 @@
 
 ### 🚀 Production (Cloudflare Pages)
 - **URL principale** : https://ch09.pages.dev
-- **URL de déploiement** : https://01e0655d.ch09.pages.dev
+- **URL de déploiement** : https://eeedbe07.ch09.pages.dev *(v9.3.60 - POLLING ACTIF)*
 - **API Health** : https://ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 
@@ -17,7 +17,51 @@
 
 ---
 
-## 🚀 DERNIÈRE VERSION - v9.3.56 (2025-11-24)
+## 🔥 DERNIÈRE VERSION - v9.3.60 (2024-11-24) - POLLING ACTIF D1
+
+**🎯 v9.3.60 : FIX DÉFINITIF POLLING ACTIF - Alertes Prioritaires rechargent automatiquement D1 toutes les 3s**
+
+### 🐛 Problème Résolu
+
+**User report** : "Alertes Prioritaires DOIT CHARGER LES DONNEES IMMEDIATEMENT DES QU IL SONT DANS D1 AUTOMATIQUEMENT"  
+**"LE SYSTEME EXISTE DEJA MAIS IL EST PAS EFFICASSE"**
+
+**Symptômes** :
+- ❌ Alertes Prioritaires ne se mettaient à jour QUE lors de modifications manuelles
+- ❌ Si un autre utilisateur sauvegardait dans D1 → Aucune mise à jour automatique
+- ❌ Besoin de recharger la page (F5) pour voir les nouvelles données
+
+**Cause racine** :
+- Le système existant **écoutait des événements** mais ne **POLLAIT PAS D1 activement**
+- Vérifiait seulement si des données existaient localement
+- Aucun rechargement automatique depuis la base de données
+
+**Solution v9.3.60** :
+```javascript
+// 🔥 POLLING ACTIF D1 toutes les 3 secondes
+startPeriodicCheck() {
+  this.periodicCheckInterval = setInterval(async () => {
+    // Skip si saisie active ou load en cours
+    if (window._isInputActive || window._isLoadProductionDataRunning) return;
+    
+    // 🔥 RECHARGEMENT ACTIF DEPUIS D1
+    await window.dashboard.loadProductionData();
+  }, 3000); // 3 secondes
+}
+```
+
+**Résultats v9.3.60** :
+- ✅ **Polling actif** D1 toutes les 3 secondes
+- ✅ **Multi-utilisateur** : Détecte modifications de tous les utilisateurs
+- ✅ **Temps réel** : Alertes mises à jour max 3 secondes après sauvegarde
+- ✅ **Pause automatique** pendant saisie utilisateur (PAC COUCHE 1)
+- ✅ **Respect mutex** loadProductionData (évite race conditions)
+
+**Voir détails** : `/home/user/webapp/FIX-v9.3.60-POLLING-ACTIF.md`
+
+---
+
+## 🚀 VERSION PRÉCÉDENTE - v9.3.56 (2025-11-24)
 
 **🎯 v9.3.56 : FIX DÉFINITIF ALERTES CLIGNOTANTES - Préservation justifications dans merge**
 
