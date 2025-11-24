@@ -619,18 +619,26 @@ class ProductionSync {
     }
     
     this.updateGraphTimer = setTimeout(async () => {
-      console.log(`📊 [v9.3.16] 2 secondes écoulées → Rechargement DIRECT depuis D1`);
+      console.log(`📊 [v9.3.50] 2 secondes écoulées → Rechargement COMPLET depuis D1`);
       
       try {
-        // 🔥 NOUVEAU: Charger directement depuis D1
-        if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
-          await window.productionChart.loadDataFromD1();
-          console.log(`✅ [v9.3.16] Graphique mis à jour DIRECTEMENT depuis D1`);
+        // 🔥 v9.3.50: RECHARGER TOUT depuis D1 (AppContext.freshData + graphique + alertes)
+        if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
+          console.log(`🔄 [v9.3.50] Rechargement AppContext.freshData + graphique depuis D1...`);
+          await window.dashboard.loadProductionData();
+          console.log(`✅ [v9.3.50] AppContext.freshData + graphique + alertes mis à jour depuis D1`);
+          // Note: loadProductionData() déclenche automatiquement l'événement 'appcontext-updated'
         } else {
-          console.warn(`⚠️ [v9.3.16] window.productionChart.loadDataFromD1() non disponible`);
+          console.warn(`⚠️ [v9.3.50] window.dashboard.loadProductionData() non disponible`);
+          
+          // Fallback: mettre à jour seulement le graphique
+          if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
+            await window.productionChart.loadDataFromD1();
+            console.log(`✅ [v9.3.50 FALLBACK] Graphique mis à jour depuis D1`);
+          }
         }
       } catch (error) {
-        console.error(`❌ [v9.3.16] Erreur rechargement D1:`, error);
+        console.error(`❌ [v9.3.50] Erreur rechargement D1:`, error);
       }
     }, 2000); // 2 secondes après la dernière saisie (plus réactif)
   }

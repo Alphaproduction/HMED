@@ -1058,12 +1058,14 @@ app.get('/', (c) => {
   // - this.logger dans class au lieu de variable globale
   // 🔧 v9.3.42: FIX CRITIQUE - Logger en PREMIER dans constructor
   // - this.logger = getLogger() déplacé EN PREMIER (avant init())
-  // 🔧 v9.3.49: COMMANDE TEST - window.testAlertesEvent()
-  // - Ajout commande console pour tester événement manuellement
-  // - Vérifie que AppContext.freshData existe avant de déclencher
-  // - Permet de déboguer si événement ne se déclenche pas automatiquement
-  // - Usage: Taper window.testAlertesEvent() dans console après sélection date
-  const APP_VERSION = '9.3.49-' + Date.now();
+  // 🔧 v9.3.50: RECHARGEMENT D1 COMPLET - Après CHAQUE modification
+  // - USER: "ALERTE DOIT CHARGER AUTOMATIQUEMENT LES NOUVEAUX DONNEES"
+  // - SOLUTION: Recharger depuis D1 après save (garantit cohérence totale)
+  // - updateGraphAfterSave() appelle loadProductionData() au lieu de loadDataFromD1()
+  // - loadProductionData() → AppContext.freshData + événement 'appcontext-updated'
+  // - Déclenche aussi événement après ajout/suppression justification
+  // - RÉSULTAT: Alertes se mettent à jour AUTOMATIQUEMENT après TOUTE modification
+  const APP_VERSION = '9.3.50-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

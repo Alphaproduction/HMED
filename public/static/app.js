@@ -5964,6 +5964,12 @@ class ProductionDashboard {
       if (rowToUpdate) {
         rowToUpdate.is_justified = 1;
         logger.info(`✅ [PAC v4.0.242] Ligne ${justification.hour} T${justification.team} marquée justifiée dans AppContext`);
+        
+        // 🔥 v9.3.50: Déclencher événement pour alertes réactives
+        document.dispatchEvent(new CustomEvent('appcontext-updated', {
+          detail: { freshData: window.AppContext.freshData, count: window.AppContext.freshData.length, trigger: 'justification-added' }
+        }));
+        console.log(`🔔 [v9.3.50] Événement appcontext-updated déclenché (justification ajoutée)`);
       }
       
       // 🔥 v9.2.3: OPTIMISÉ - Mise à jour UI depuis AppContext (PAS depuis DOM)
@@ -6036,6 +6042,12 @@ class ProductionDashboard {
       if (rowToUpdate) {
         rowToUpdate.is_justified = 0;
         logger.info(`✅ [PAC v4.0.242] Ligne ${hour} T${team} marquée NON justifiée dans AppContext`);
+        
+        // 🔥 v9.3.50: Déclencher événement pour alertes réactives
+        document.dispatchEvent(new CustomEvent('appcontext-updated', {
+          detail: { freshData: window.AppContext.freshData, count: window.AppContext.freshData.length, trigger: 'justification-removed' }
+        }));
+        console.log(`🔔 [v9.3.50] Événement appcontext-updated déclenché (justification supprimée)`);
       }
       
       // 🔥 v9.2.3: OPTIMISÉ - Mise à jour UI depuis AppContext (PAS depuis DOM)
