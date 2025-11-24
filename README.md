@@ -1,6 +1,23 @@
+# 📊 Tableau de Bord Production Cosmétique - v9.3.56
+
+**Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
+
+## 🌐 URLs de Déploiement
+
+### 🚀 Production (Cloudflare Pages)
+- **URL principale** : https://ch09.pages.dev
+- **URL de déploiement** : https://01e0655d.ch09.pages.dev
+- **API Health** : https://ch09.pages.dev/api/health
+- **Status** : ✅ En ligne et fonctionnel
+
+### 🧪 Développement (Sandbox)
+- **URL sandbox** : https://3000-i7zkuoql3ok16kwjk65o4-cbeee0f9.sandbox.novita.ai
+- **API Health** : https://3000-i7zkuoql3ok16kwjk65o4-cbeee0f9.sandbox.novita.ai/api/health
+- **Status** : ✅ En ligne et fonctionnel
+
 ---
 
-## 🚀 SANDBOX DEPLOYMENT v9.3.56 (2025-11-24)
+## 🚀 DERNIÈRE VERSION - v9.3.56 (2025-11-24)
 
 **🎯 v9.3.56 : FIX DÉFINITIF ALERTES CLIGNOTANTES - Préservation justifications dans merge**
 
