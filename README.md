@@ -6,9 +6,11 @@
 
 ### 🚀 Production (Cloudflare Pages)
 - **URL principale** : https://ch09.pages.dev
-- **URL de déploiement** : https://18e03db8.ch09.pages.dev *(v9.3.63 - DIRTY STATE + DOM READ)*
+- **URL de déploiement** : https://66412c64.ch09.pages.dev *(v9.3.63 RÉEL - DIRTY STATE + DOM READ)*
 - **API Health** : https://ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
+
+**⚠️ IMPORTANT** : Déploiements précédents utilisaient code ANCIEN (v9.3.11). Maintenant corrigé avec copie forcée `public/static/` → `dist/static/`.
 
 ### 🧪 Développement (Sandbox)
 - **URL sandbox** : https://3000-i7zkuoql3ok16kwjk65o4-cbeee0f9.sandbox.novita.ai
@@ -20,6 +22,8 @@
 ## 🔥 DERNIÈRE VERSION - v9.3.63 (2024-11-24) - 🔒 DIRTY STATE + DOM READ (CRITICAL FIX v2)
 
 **⚠️ v9.3.62 A ÉCHOUÉ - Cette version CORRIGE le problème**
+
+**🔧 FIX BUILD (critique)** : Les déploiements v9.3.62 et premiers v9.3.63 utilisaient du code ANCIEN (v9.3.11) car `vite build` ne copiait pas `public/static/` vers `dist/static/`. Maintenant corrigé avec copie automatique dans `scripts/build-optimized.sh`.
 
 **🚨 v9.3.63 : FIX RACE CONDITION CRITIQUE v2 - Lecture depuis DOM (pas AppContext)**
 

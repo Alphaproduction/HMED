@@ -3828,16 +3828,26 @@ class ProductionDashboard {
       window.AppContext.productionData = productionData;
       window.AppContext.justificationsMap = justificationsMap;
       
-      // 🔥 v4.0.242: PAC COUCHE 1 - MERGE intelligent au lieu d'écraser
-      // Préserver les quantités actuellement en cours de saisie dans le DOM
+      // 🔥 v9.3.63: MERGE INTELLIGENT avec PROTECTION DIRTY STATE + DOM READ
+      // mergeDataFromD1() lit depuis DOM pour dirty rows (pas AppContext)
+      const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+      logger.info(`🔀 [v9.3.63 MERGE] Début merge: ${freshData.length} lignes D1, ${dirtyRows.size} dirty rows`);
+      
       const mergedFreshData = this.mergeDataFromD1(freshData, window.AppContext.freshData || []);
       
-      // 🔥 v9.3.21: CRITIQUE - ÉCRIRE freshData dans AppContext pour updatePriorityAlerts()
-      // PROBLÈME: AppContext.freshData était vide → alertes perdaient les données
-      // SOLUTION: Écrire explicitement freshData (le getter bootstrap est commenté)
-      // 🔥 v9.3.56: UTILISER mergedFreshData au lieu de freshData brut
+      // 🔥 v9.3.63: ÉCRIRE mergedFreshData (avec protection dirty rows)
       window.AppContext.freshData = mergedFreshData;
-      console.log(`✅ [v9.3.56 FIX] AppContext.freshData écrit avec ${mergedFreshData.length} lignes MERGÉES`);
+      
+      // Compter combien de dirty rows ont été protégées
+      const protectedCount = Array.from(dirtyRows).filter(rowId => {
+        const [hour, team] = rowId.split('-');
+        return freshData.some(d => d.hour === hour && String(d.team_number) === team);
+      }).length;
+      
+      if (protectedCount > 0) {
+        logger.warn(`🔒 [v9.3.63 MERGE] ${protectedCount} ligne(s) dirty PROTÉGÉE(S) - Valeurs lues depuis DOM`);
+      }
+      console.log(`✅ [v9.3.63 MERGE] AppContext.freshData écrit: ${mergedFreshData.length} lignes (${protectedCount} protégées DOM)`);
       
       window.AppContext.globalMetrics = global;
       window.AppContext.hourlyMetrics = hourly;
@@ -3845,12 +3855,16 @@ class ProductionDashboard {
       window.AppContext.currentDate = this.currentDate;
       window.AppContext.currentTeam = this.currentTeam;
       
-      // 🔥 v9.3.48: Déclencher événement custom pour alertes réactives
-      // 🔥 v9.3.56: Utiliser mergedFreshData pour inclure justifications préservées
+      // 🔥 v9.3.63: Déclencher événement avec données protégées (dirty rows lues depuis DOM)
       document.dispatchEvent(new CustomEvent('appcontext-updated', {
-        detail: { freshData: mergedFreshData, count: mergedFreshData.length, trigger: 'd1-reload' }
+        detail: { 
+          freshData: mergedFreshData, 
+          count: mergedFreshData.length, 
+          trigger: 'd1-reload',
+          protectedCount: protectedCount  // v9.3.63: Nombre de dirty rows protégées
+        }
       }));
-      console.log(`🔔 [v9.3.56] Événement appcontext-updated déclenché (${mergedFreshData.length} lignes MERGÉES)`);
+      console.log(`🔔 [v9.3.63 MERGE] Événement appcontext-updated: ${mergedFreshData.length} lignes (${protectedCount} protégées DOM)`);
       
       console.log(`✅ [ÉTAPE 3/5] TRS: ${global.trs.toFixed(1)}%, TRG: ${global.trg.toFixed(1)}%`);
       console.log(`✅ [AppContext] ${freshData.length} lignes, ${hourly.length} métriques horaires stockées`);
