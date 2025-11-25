@@ -571,6 +571,11 @@ class ProductionSync {
     
     // 🔥 4️⃣ Cloudflare D1 - SERVEUR (asynchrone)
     const fetchFn = window.d1Session?.fetch || fetch;
+    
+    console.log(`🔍 [v9.3.69] AVANT fetch D1: ${payload.hour} T${payload.team_number}`);
+    console.log(`   → URL: /api/production`);
+    console.log(`   → Payload:`, payload);
+    
     const d1Promise = fetchFn('/api/production', {
       method: 'POST',
       headers: {
@@ -586,15 +591,33 @@ class ProductionSync {
         return false;
       }),
       d1Promise.catch(err => {
-        console.error('❌ [v9.0.0] D1 échec:', err);
+        console.error('❌ [v9.3.69] D1 fetch échec (network/timeout):', err);
         return { ok: false, error: err };
       })
     ]);
+    
+    // 🔍 v9.3.69: Logs détaillés réponse D1
+    console.log(`🔍 [v9.3.69] APRÈS fetch D1:`);
+    console.log(`   → d1Response:`, d1Response);
+    console.log(`   → d1Response.ok:`, d1Response?.ok);
+    console.log(`   → d1Response.status:`, d1Response?.status);
+    
+    // Lire le body de la réponse
+    if (d1Response && d1Response.ok) {
+      try {
+        const responseBody = await d1Response.clone().json();
+        console.log(`   → d1Response.body:`, responseBody);
+      } catch (err) {
+        console.warn(`⚠️ [v9.3.69] Impossible de lire body:`, err);
+      }
+    }
     
     // Incrémenter stats D1
     if (d1Response && d1Response.ok) {
       this.stats.d1Saves++;
       console.log(`✅ [v9.0.0] Cloudflare D1: sauvegardé`);
+    } else {
+      console.error(`❌ [v9.3.69] D1 sauvegarde ÉCHOUÉE! ok=${d1Response?.ok} status=${d1Response?.status}`);
     }
     
     // Résumé

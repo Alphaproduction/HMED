@@ -1,8 +1,12 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.68 - FIX CRITIQUE readRowDataFromDOM
-// MISE À JOUR: 2025-11-25 (Lecture propriété JavaScript au lieu d'attribut HTML)
+// VERSION: v9.3.69 - DEBUG D1 API RESPONSE
+// MISE À JOUR: 2025-11-25 (Logs détaillés réponse D1 pour identifier échec silencieux)
 //
+// 🔍 v9.3.69 DEBUG CRITIQUE: Logs ultra-détaillés fetch D1 API
+//    - PROBLÈME: Sauvegarde lit "1000" ✅ MAIS D1 recharge "42" immédiatement après ❌
+//    - HYPOTHÈSE: Fetch D1 échoue silencieusement (pas de log "✅ Cloudflare D1: sauvegardé")
+//    - LOGS AJOUTÉS: Avant fetch, après fetch, response.ok, response.status, response.body
 // 🔥 v9.3.68 FIX CRITIQUE: readRowDataFromDOM lit maintenant input.value (propriété JS)
 //    - AVANT: Lisait probablement attribut HTML value="42" (valeur initiale)
 //    - APRÈS: Lit propriété JavaScript input.value (valeur courante saisie "1000")
@@ -18,7 +22,7 @@
 // 🛡️ v9.3.64 SMART MERGE: Normalisation IDs (2428 → 15h-16h-1) pour comparaison dirty rows
 // 🔒 v9.3.63: Lecture DOM directe pour dirty rows (AppContext peut être stale)
 // 🔒 v9.3.62: Dirty state protection - race condition save 5s vs polling 3s
-console.log('%c🔥 APP.JS v9.3.68 - FIX CRITIQUE readRowDataFromDOM!', 'background: #DC2626; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('%c🔍 APP.JS v9.3.69 - DEBUG D1 API!', 'background: #7C3AED; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
