@@ -20,7 +20,8 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.73 - PROTECTION ULTIME D1 EVENTUAL CONSISTENCY', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('%c🔄 PRODUCTION SYNC v9.3.74 - FIX RELOAD GRAPH 6s POST-SAVE', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.3.74] RELOAD GRAPH: 6s post-save (au lieu de 2s) pour attendre propagation D1');
 console.log('✅ [v9.3.73] D1 PROPAGATION: 5s post-save (au lieu de 3s)');
 console.log('✅ [v9.3.73] DIRTY STATE PROTECTION: Lecture depuis DOM (pas AppContext)');
 console.log('✅ [v9.3.62] Track rows avec saves en attente (5s debounce)');
@@ -704,36 +705,38 @@ class ProductionSync {
   updateGraphAfterSave(payload) {
     console.log(`📈 [v9.3.16] Mise à jour graphique TEMPS RÉEL depuis D1 ${payload.hour} T${payload.team_number}`);
     
-    // ⏱️ Attendre 2 secondes après la FIN de saisie (réduit de 5s à 2s pour réactivité)
+    // 🔥 v9.3.74: AUGMENTATION 6s pour attendre propagation D1 COMPLÈTE
+    // PROBLÈME: Save D1 à T+5s, reload à T+7s (5+2) → D1 pas propagé
+    // SOLUTION: Reload à T+11s (5+6) → D1 propagé (eventual consistency 1-5s)
     // Annuler le timer précédent si nouvelle saisie
     if (this.updateGraphTimer) {
       clearTimeout(this.updateGraphTimer);
-      console.log(`⏱️ [v9.3.16] Timer précédent annulé (nouvelle saisie détectée)`);
+      console.log(`⏱️ [v9.3.74] Timer précédent annulé (nouvelle saisie détectée)`);
     }
     
     this.updateGraphTimer = setTimeout(async () => {
-      console.log(`📊 [v9.3.50] 2 secondes écoulées → Rechargement COMPLET depuis D1`);
+      console.log(`📊 [v9.3.74] 6 secondes écoulées → Rechargement COMPLET depuis D1 (après propagation)`);
       
       try {
         // 🔥 v9.3.50: RECHARGER TOUT depuis D1 (AppContext.freshData + graphique + alertes)
         if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
-          console.log(`🔄 [v9.3.50] Rechargement AppContext.freshData + graphique depuis D1...`);
+          console.log(`🔄 [v9.3.74] Rechargement AppContext.freshData + graphique depuis D1...`);
           await window.dashboard.loadProductionData();
-          console.log(`✅ [v9.3.50] AppContext.freshData + graphique + alertes mis à jour depuis D1`);
+          console.log(`✅ [v9.3.74] AppContext.freshData + graphique + alertes mis à jour depuis D1`);
           // Note: loadProductionData() déclenche automatiquement l'événement 'appcontext-updated'
         } else {
-          console.warn(`⚠️ [v9.3.50] window.dashboard.loadProductionData() non disponible`);
+          console.warn(`⚠️ [v9.3.74] window.dashboard.loadProductionData() non disponible`);
           
           // Fallback: mettre à jour seulement le graphique
           if (window.productionChart && typeof window.productionChart.loadDataFromD1 === 'function') {
             await window.productionChart.loadDataFromD1();
-            console.log(`✅ [v9.3.50 FALLBACK] Graphique mis à jour depuis D1`);
+            console.log(`✅ [v9.3.74 FALLBACK] Graphique mis à jour depuis D1`);
           }
         }
       } catch (error) {
-        console.error(`❌ [v9.3.50] Erreur rechargement D1:`, error);
+        console.error(`❌ [v9.3.74] Erreur rechargement D1:`, error);
       }
-    }, 2000); // 2 secondes après la dernière saisie (plus réactif)
+    }, 6000); // 6s pour garantir propagation D1 complète (au lieu de 2s)
   }
   
   /**

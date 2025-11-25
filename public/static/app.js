@@ -1,8 +1,9 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.73 - PROTECTION CREATETABLEROW + POLLING 6S + D1 5S
+// VERSION: v9.3.74 - FIX RELOAD GRAPH 6S POST-SAVE
 // MISE À JOUR: 2025-11-25 (Protection vidage inputs pour cases vides)
 //
+// 🔥 v9.3.74 RELOAD GRAPH 6s: Attendre propagation D1 avant reload (au lieu de 2s)
 // 🔥 v9.3.73 PROTECTION CREATETABLEROW: 3ème point d'écriture DOM protégé
 // 🔥 v9.3.73 POLLING 6s: Évite race condition avec debounce 5s
 // 🔥 v9.3.73 D1 PROPAGATION 5s: Au lieu de 3s (eventual consistency)
