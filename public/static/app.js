@@ -3562,12 +3562,31 @@ class ProductionDashboard {
       return d1Data;
     }
     
-    // 🔥 v9.3.63: DIRTY STATE PROTECTION - LECTURE DOM
+    // 🔥 v9.3.64: SMART MERGE - Normalisation IDs (String + hour-team format)
     // Récupérer l'ensemble des lignes avec saves en attente
-    const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+    const dirtyRowsRaw = window.ProductionSync?.getDirtyRows() || new Set();
+    
+    // 🔥 CRITICAL: Normaliser IDs en format hour-team pour comparaison
+    const dirtyRows = new Set();
+    for (const rawId of dirtyRowsRaw) {
+      // rawId peut être "2428" (dataset.id) ou "15h-16h-1" (hour-team)
+      // Essayer de trouver le row correspondant dans le DOM pour récupérer hour/team
+      const rowElement = document.querySelector(`tr[data-id="${String(rawId)}"]`);
+      if (rowElement) {
+        const hour = rowElement.dataset.hour;
+        const team = rowElement.dataset.team;
+        const normalizedId = `${hour}-${team}`;
+        dirtyRows.add(normalizedId);
+        logger.info(`🔄 [v9.3.64 NORMALIZE] ${rawId} → ${normalizedId}`);
+      } else {
+        // Si pas trouvé, supposer que c'est déjà au bon format
+        dirtyRows.add(String(rawId));
+      }
+    }
+    
     if (dirtyRows.size > 0) {
-      logger.warn(`🔒 [v9.3.63 DIRTY] ${dirtyRows.size} ligne(s) avec save en attente → Lecture depuis DOM`);
-      logger.info(`🔒 [v9.3.63 DIRTY] RowIds dirty: ${Array.from(dirtyRows).join(', ')}`);
+      logger.warn(`🔒 [v9.3.64 DIRTY] ${dirtyRows.size} ligne(s) avec save en attente → Lecture depuis DOM`);
+      logger.info(`🔒 [v9.3.64 DIRTY] RowIds dirty normalisés: ${Array.from(dirtyRows).join(', ')}`);
     }
     
     logger.info('🔀 [PAC v4.0.242] MERGE intelligent D1 + AppContext...');
@@ -3583,11 +3602,11 @@ class ProductionDashboard {
         return d1Row;
       }
       
-      // 🔥 v9.3.63: DIRTY STATE PROTECTION - LIRE DEPUIS DOM
+      // 🔥 v9.3.64: SMART MERGE - Protection avec ID normalisé
       // Si cette ligne a un save en attente, LIRE VALEURS DEPUIS DOM (pas AppContext)
       const rowId = `${d1Row.hour}-${d1Row.team_number}`;
       if (dirtyRows.has(rowId)) {
-        logger.warn(`🔒 [v9.3.63 DIRTY] Ligne ${rowId} DIRTY → Lecture depuis DOM (pas D1)`);
+        logger.warn(`🛡️ [v9.3.64 SMART MERGE] Protection active pour ${rowId} → Lecture DOM`);
         
         // 🔥 CRITIQUE: Lire depuis DOM, pas depuis AppContext qui peut être périmé
         if (window.ProductionSync && typeof window.ProductionSync.readRowDataFromDOM === 'function') {
@@ -3834,10 +3853,10 @@ class ProductionDashboard {
       window.AppContext.productionData = productionData;
       window.AppContext.justificationsMap = justificationsMap;
       
-      // 🔥 v9.3.63: MERGE INTELLIGENT avec PROTECTION DIRTY STATE + DOM READ
-      // mergeDataFromD1() lit depuis DOM pour dirty rows (pas AppContext)
-      const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
-      logger.info(`🔀 [v9.3.63 MERGE] Début merge: ${freshData.length} lignes D1, ${dirtyRows.size} dirty rows`);
+      // 🔥 v9.3.64: SMART MERGE avec normalisation IDs + protection dirty state
+      // mergeDataFromD1() lit depuis DOM pour dirty rows avec IDs normalisés
+      const dirtyRowsRaw = window.ProductionSync?.getDirtyRows() || new Set();
+      logger.info(`🔀 [v9.3.64 SMART MERGE] Début: ${freshData.length} lignes D1, ${dirtyRowsRaw.size} dirty rows brutes`);
       
       const mergedFreshData = this.mergeDataFromD1(freshData, window.AppContext.freshData || []);
       
@@ -3851,9 +3870,9 @@ class ProductionDashboard {
       }).length;
       
       if (protectedCount > 0) {
-        logger.warn(`🔒 [v9.3.63 MERGE] ${protectedCount} ligne(s) dirty PROTÉGÉE(S) - Valeurs lues depuis DOM`);
+        logger.warn(`🛡️ [v9.3.64 SMART MERGE] ${protectedCount} ligne(s) PROTÉGÉE(S) - Valeurs locales conservées`);
       }
-      console.log(`✅ [v9.3.63 MERGE] AppContext.freshData écrit: ${mergedFreshData.length} lignes (${protectedCount} protégées DOM)`);
+      console.log(`✅ [v9.3.64 SMART MERGE] AppContext.freshData écrit: ${mergedFreshData.length} lignes (${protectedCount} protégées)`);
       
       window.AppContext.globalMetrics = global;
       window.AppContext.hourlyMetrics = hourly;
@@ -3861,16 +3880,16 @@ class ProductionDashboard {
       window.AppContext.currentDate = this.currentDate;
       window.AppContext.currentTeam = this.currentTeam;
       
-      // 🔥 v9.3.63: Déclencher événement avec données protégées (dirty rows lues depuis DOM)
+      // 🔥 v9.3.64: Déclencher événement avec données protégées (IDs normalisés)
       document.dispatchEvent(new CustomEvent('appcontext-updated', {
         detail: { 
           freshData: mergedFreshData, 
           count: mergedFreshData.length, 
           trigger: 'd1-reload',
-          protectedCount: protectedCount  // v9.3.63: Nombre de dirty rows protégées
+          protectedCount: protectedCount  // v9.3.64: Nombre de dirty rows protégées
         }
       }));
-      console.log(`🔔 [v9.3.63 MERGE] Événement appcontext-updated: ${mergedFreshData.length} lignes (${protectedCount} protégées DOM)`);
+      console.log(`🔔 [v9.3.64 SMART MERGE] Événement: ${mergedFreshData.length} lignes (${protectedCount} protégées)`);
       
       console.log(`✅ [ÉTAPE 3/5] TRS: ${global.trs.toFixed(1)}%, TRG: ${global.trg.toFixed(1)}%`);
       console.log(`✅ [AppContext] ${freshData.length} lignes, ${hourly.length} métriques horaires stockées`);
