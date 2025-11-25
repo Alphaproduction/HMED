@@ -1,12 +1,14 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.69 - DEBUG D1 API RESPONSE
-// MISE À JOUR: 2025-11-25 (Logs détaillés réponse D1 pour identifier échec silencieux)
+// VERSION: v9.3.70 - PAC ULTIME (Protection Absolue Contre perte)
+// MISE À JOUR: 2025-11-25 (Blocage UI pour lignes DIRTY pendant save)
 //
+// 🔥 v9.3.70 PAC ULTIME: Protection inputs DOM pour lignes DIRTY
+//    - PROBLÈME ROOT CAUSE IDENTIFIÉ: updateTableRowData() écrasait inputs avec D1
+//      même quand ligne était DIRTY (save 5s en attente) lors polling 3s
+//    - FIX: Bloquer updateTableRowData() si isDirty (ProductionSync.getDirtyRows)
+//    - RÉSULTAT: UI inputs protégés jusqu'à fin sauvegarde 4-couches
 // 🔍 v9.3.69 DEBUG CRITIQUE: Logs ultra-détaillés fetch D1 API
-//    - PROBLÈME: Sauvegarde lit "1000" ✅ MAIS D1 recharge "42" immédiatement après ❌
-//    - HYPOTHÈSE: Fetch D1 échoue silencieusement (pas de log "✅ Cloudflare D1: sauvegardé")
-//    - LOGS AJOUTÉS: Avant fetch, après fetch, response.ok, response.status, response.body
 // 🔥 v9.3.68 FIX CRITIQUE: readRowDataFromDOM lit maintenant input.value (propriété JS)
 //    - AVANT: Lisait probablement attribut HTML value="42" (valeur initiale)
 //    - APRÈS: Lit propriété JavaScript input.value (valeur courante saisie "1000")
@@ -1428,7 +1430,19 @@ class ProductionDashboard {
   updateTableRowData(row, data) {
     if (!row || !data) return false;
     
-    // 🔒 v9.3.13: PROTECTION CELLULES RÉCEMMENT MODIFIÉES
+    // 🔥 v9.3.70: PROTECTION ABSOLUE - BLOQUER mise à jour si ligne DIRTY
+    // Les lignes DIRTY ont des sauvegardes en attente (timer 5s)
+    // → Ne JAMAIS écraser avec anciennes valeurs D1 pendant cette période
+    const rowId = row.dataset.id || `${data.hour}-${data.team_number}`;
+    const isDirty = window.ProductionSync?.getDirtyRows()?.has(rowId) || 
+                    window.ProductionSync?.getDirtyRows()?.has(String(data.id));
+    
+    if (isDirty) {
+      console.log(`🛡️ [v9.3.70 PAC] ${rowId}: DIRTY - SKIP mise à jour UI (save en attente)`);
+      return false; // Protection absolue contre écrasement
+    }
+    
+    // 🔒 v9.3.13: PROTECTION CELLULES RÉCEMMENT MODIFIÉES (2e barrière)
     const cellKey = `${data.hour}_${data.team_number}`;
     const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
     
