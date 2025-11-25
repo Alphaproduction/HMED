@@ -327,39 +327,69 @@ class ProductionSync {
     
     console.log(`📅 [v9.1.0] Date récupérée: ${date} pour ${hour} T${team}`);
     
-    // 🔥 v9.3.1: Lire depuis input.value OU depuis cellule textContent si input n'existe plus
+    // 🔥 v9.3.68: LECTURE PROPRIÉTÉ JAVASCRIPT (pas attribut HTML)
     let qtyProduced = null;
     let qtyCompliant = null;
     
-    if (producedInput && producedInput.value !== '') {
-      // Cas 1: Input existe et a une valeur
-      qtyProduced = parseInt(producedInput.value);
-    } else {
-      // Cas 2: Input n'existe pas/plus, lire depuis la cellule parente
-      const producedCell = rowElement.children[2];  // 3ème colonne = quantityProduced
-      if (producedCell) {
-        const cellText = producedCell.textContent.trim();
-        if (cellText && cellText !== '' && cellText !== '-') {
-          qtyProduced = parseInt(cellText.replace(/[^\d]/g, ''));  // Enlever espaces/formatage
+    if (producedInput) {
+      // 🔍 v9.3.68 DEBUG: Logs détaillés input properties
+      console.log(`🔍 [v9.3.68 DEBUG] Input produced trouvé pour ${hour} T${team}:`);
+      console.log(`   - input.value (propriété JS): "${producedInput.value}"`);
+      console.log(`   - input.getAttribute('value') (attribut HTML): "${producedInput.getAttribute('value')}"`);
+      console.log(`   - input.defaultValue (valeur initiale): "${producedInput.defaultValue}"`);
+      
+      // 🔥 FIX CRITIQUE: Utiliser la PROPRIÉTÉ JavaScript (pas l'attribut HTML)
+      const rawValue = producedInput.value;  // Propriété JavaScript = valeur courante
+      
+      if (rawValue !== '' && rawValue !== null && rawValue !== undefined) {
+        qtyProduced = parseInt(rawValue);
+        console.log(`✅ [v9.3.68] Valeur lue depuis input.value (propriété JS): ${qtyProduced}`);
+      } else {
+        console.log(`⚠️ [v9.3.68] Input vide, tentative lecture depuis cellule...`);
+        // Cas 2: Input vide, lire depuis la cellule parente
+        const producedCell = rowElement.children[2];  // 3ème colonne = quantityProduced
+        if (producedCell) {
+          const cellText = producedCell.textContent.trim();
+          if (cellText && cellText !== '' && cellText !== '-') {
+            qtyProduced = parseInt(cellText.replace(/[^\d]/g, ''));  // Enlever espaces/formatage
+            console.log(`✅ [v9.3.68] Valeur lue depuis cellule textContent: ${qtyProduced}`);
+          }
         }
       }
+    } else {
+      console.log(`❌ [v9.3.68] Input produced INTROUVABLE pour ${hour} T${team}`);
     }
     
-    if (compliantInput && compliantInput.value !== '') {
-      // Cas 1: Input existe et a une valeur
-      qtyCompliant = parseInt(compliantInput.value);
-    } else {
-      // Cas 2: Input n'existe pas/plus, lire depuis la cellule parente
-      const compliantCell = rowElement.children[3];  // 4ème colonne = quantityCompliant
-      if (compliantCell) {
-        const cellText = compliantCell.textContent.trim();
-        if (cellText && cellText !== '' && cellText !== '-') {
-          qtyCompliant = parseInt(cellText.replace(/[^\d]/g, ''));
+    if (compliantInput) {
+      // 🔍 v9.3.68 DEBUG: Logs détaillés input properties
+      console.log(`🔍 [v9.3.68 DEBUG] Input compliant trouvé pour ${hour} T${team}:`);
+      console.log(`   - input.value (propriété JS): "${compliantInput.value}"`);
+      console.log(`   - input.getAttribute('value') (attribut HTML): "${compliantInput.getAttribute('value')}"`);
+      console.log(`   - input.defaultValue (valeur initiale): "${compliantInput.defaultValue}"`);
+      
+      // 🔥 FIX CRITIQUE: Utiliser la PROPRIÉTÉ JavaScript (pas l'attribut HTML)
+      const rawValue = compliantInput.value;  // Propriété JavaScript = valeur courante
+      
+      if (rawValue !== '' && rawValue !== null && rawValue !== undefined) {
+        qtyCompliant = parseInt(rawValue);
+        console.log(`✅ [v9.3.68] Valeur lue depuis input.value (propriété JS): ${qtyCompliant}`);
+      } else {
+        console.log(`⚠️ [v9.3.68] Input vide, tentative lecture depuis cellule...`);
+        // Cas 2: Input vide, lire depuis la cellule parente
+        const compliantCell = rowElement.children[3];  // 4ème colonne = quantityCompliant
+        if (compliantCell) {
+          const cellText = compliantCell.textContent.trim();
+          if (cellText && cellText !== '' && cellText !== '-') {
+            qtyCompliant = parseInt(cellText.replace(/[^\d]/g, ''));
+            console.log(`✅ [v9.3.68] Valeur lue depuis cellule textContent: ${qtyCompliant}`);
+          }
         }
       }
+    } else {
+      console.log(`❌ [v9.3.68] Input compliant INTROUVABLE pour ${hour} T${team}`);
     }
     
-    console.log(`🔥 [v9.3.1] readRowDataFromDOM ${hour} T${team}: produced=${JSON.stringify(qtyProduced)}, compliant=${JSON.stringify(qtyCompliant)}`);
+    console.log(`🔥 [v9.3.68] readRowDataFromDOM ${hour} T${team}: produced=${JSON.stringify(qtyProduced)}, compliant=${JSON.stringify(qtyCompliant)}`);
     
     // Construire payload
     return {

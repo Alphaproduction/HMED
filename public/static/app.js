@@ -1,8 +1,12 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.67 - RESET COMPLET 4 BASES DE DONNÉES
-// MISE À JOUR: 2025-11-25 (Reset vide LocalStorage + SessionStorage + IndexedDB + D1)
+// VERSION: v9.3.68 - FIX CRITIQUE readRowDataFromDOM
+// MISE À JOUR: 2025-11-25 (Lecture propriété JavaScript au lieu d'attribut HTML)
 //
+// 🔥 v9.3.68 FIX CRITIQUE: readRowDataFromDOM lit maintenant input.value (propriété JS)
+//    - AVANT: Lisait probablement attribut HTML value="42" (valeur initiale)
+//    - APRÈS: Lit propriété JavaScript input.value (valeur courante saisie "1000")
+//    - Logs détaillés: input.value vs getAttribute('value') vs defaultValue
 // 🗑️ v9.3.67 RESET COMPLET: Bouton Reset vide maintenant TOUTES les bases de données
 //    - LocalStorage: clearLocalStorage() supprime clés contenant date
 //    - SessionStorage: clearSessionStorage() supprime clés contenant date
@@ -14,7 +18,7 @@
 // 🛡️ v9.3.64 SMART MERGE: Normalisation IDs (2428 → 15h-16h-1) pour comparaison dirty rows
 // 🔒 v9.3.63: Lecture DOM directe pour dirty rows (AppContext peut être stale)
 // 🔒 v9.3.62: Dirty state protection - race condition save 5s vs polling 3s
-console.log('%c🗑️ APP.JS v9.3.67 - RESET COMPLET 4 BASES!', 'background: #FF6B35; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('%c🔥 APP.JS v9.3.68 - FIX CRITIQUE readRowDataFromDOM!', 'background: #DC2626; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
