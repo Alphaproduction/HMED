@@ -1,13 +1,17 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.65 - SAUVEGARDE 4-COUCHES AUTO (LocalStorage → SessionStorage → IndexedDB → D1)
-// MISE À JOUR: 2025-11-25 (Fix sauvegarde manquante sur saisie directe dans tableau)
+// VERSION: v9.3.66 - FIX ERREUR RÉFÉRENCE + SAUVEGARDE 4-COUCHES
+// MISE À JOUR: 2025-11-25 (Fix ReferenceError dirtyRows dans loadProductionData)
 //
-// 🔥 v9.3.65 FIX CRITIQUE: enqueueRow() ajouté dans event listeners quantityInput/compliantInput
+// 🔥 v9.3.66 BUG FIX CRITIQUE: Correction ReferenceError "dirtyRows is not defined" (ligne 3870)
+//    - Origine: Variable dirtyRows locale à mergeDataFromD1() utilisée dans loadProductionData()
+//    - Solution: Suppression comptage redondant + utilisation dirtyRowsRaw.size
+//    - Impact: Élimine l'erreur "Erreur lors du chargement des données" + crash du tableau
+// 🔥 v9.3.65 FIX: enqueueRow() ajouté dans event listeners quantityInput/compliantInput
 // 🛡️ v9.3.64 SMART MERGE: Normalisation IDs (2428 → 15h-16h-1) pour comparaison dirty rows
 // 🔒 v9.3.63: Lecture DOM directe pour dirty rows (AppContext peut être stale)
 // 🔒 v9.3.62: Dirty state protection - race condition save 5s vs polling 3s
-console.log('%c🔥🔥🔥 APP.JS v9.3.65 SAUVEGARDE 4-COUCHES AUTO!', 'background: #4CAF50; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('%c🔥 APP.JS v9.3.66 - FIX ERREUR RÉFÉRENCE!', 'background: #FF4444; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -3866,16 +3870,9 @@ class ProductionDashboard {
       // 🔥 v9.3.63: ÉCRIRE mergedFreshData (avec protection dirty rows)
       window.AppContext.freshData = mergedFreshData;
       
-      // Compter combien de dirty rows ont été protégées
-      const protectedCount = Array.from(dirtyRows).filter(rowId => {
-        const [hour, team] = rowId.split('-');
-        return freshData.some(d => d.hour === hour && String(d.team_number) === team);
-      }).length;
-      
-      if (protectedCount > 0) {
-        logger.warn(`🛡️ [v9.3.64 SMART MERGE] ${protectedCount} ligne(s) PROTÉGÉE(S) - Valeurs locales conservées`);
-      }
-      console.log(`✅ [v9.3.64 SMART MERGE] AppContext.freshData écrit: ${mergedFreshData.length} lignes (${protectedCount} protégées)`);
+      // 🔥 v9.3.66: CORRECTION BUG - Comptage protectedCount déplacé dans mergeDataFromD1()
+      // (La fonction mergeDataFromD1() affiche déjà ce log aux lignes 3685-3693)
+      console.log(`✅ [v9.3.66 FIX] AppContext.freshData écrit: ${mergedFreshData.length} lignes`);
       
       window.AppContext.globalMetrics = global;
       window.AppContext.hourlyMetrics = hourly;
@@ -3889,10 +3886,10 @@ class ProductionDashboard {
           freshData: mergedFreshData, 
           count: mergedFreshData.length, 
           trigger: 'd1-reload',
-          protectedCount: protectedCount  // v9.3.64: Nombre de dirty rows protégées
+          protectedCount: dirtyRowsRaw.size  // v9.3.66: Utiliser dirtyRowsRaw.size au lieu de protectedCount
         }
       }));
-      console.log(`🔔 [v9.3.64 SMART MERGE] Événement: ${mergedFreshData.length} lignes (${protectedCount} protégées)`);
+      console.log(`🔔 [v9.3.66 FIX] Événement appcontext-updated: ${mergedFreshData.length} lignes (${dirtyRowsRaw.size} dirty rows)`);
       
       console.log(`✅ [ÉTAPE 3/5] TRS: ${global.trs.toFixed(1)}%, TRG: ${global.trg.toFixed(1)}%`);
       console.log(`✅ [AppContext] ${freshData.length} lignes, ${hourly.length} métriques horaires stockées`);

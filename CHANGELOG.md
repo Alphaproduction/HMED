@@ -1,6 +1,125 @@
 # CHANGELOG - MES Production Dashboard
 
-## v9.3.65 - 2025-11-25 - 🔥 SAUVEGARDE 4-COUCHES AUTO (Critical Fix v4)
+## v9.3.66 - 2025-11-25 - 🚨 FIX ERREUR RÉFÉRENCE CRITIQUE (ReferenceError)
+
+### 🔥 ROOT CAUSE IDENTIFIÉE - ORIGINE DE L'ERREUR "Erreur lors du chargement des données"
+
+**PROBLÈME DÉCOUVERT**: Le code v9.3.65 crashait SYSTÉMATIQUEMENT lors du chargement des données avec une `ReferenceError: dirtyRows is not defined`.
+
+#### 🔍 Diagnostic complet:
+
+**1. Erreur JavaScript (ligne 3870 de `app.js`):**
+```javascript
+// loadProductionData() - SCOPE PARENT
+const protectedCount = Array.from(dirtyRows).filter(rowId => {
+  // ❌ ERREUR: dirtyRows N'EXISTE PAS dans cette scope !
+```
+
+**2. Origine de la variable:**
+```javascript
+// mergeDataFromD1() - SCOPE ENFANT (ligne 3573)
+const dirtyRows = new Set();  // Variable LOCALE à mergeDataFromD1()
+for (const rawId of dirtyRowsRaw) {
+  // Normalisation IDs...
+  dirtyRows.add(normalizedId);
+}
+// dirtyRows N'EST PAS retournée, donc inaccessible depuis loadProductionData()
+```
+
+**3. Conséquence en cascade:**
+```
+1. User saisie "1000" dans tableau
+2. enqueueRow() déclenché ✅ (v9.3.65)
+3. Polling D1 se déclenche (toutes les 3s)
+4. loadProductionData() appelé
+5. Ligne 3870: Array.from(dirtyRows) → ReferenceError ❌
+6. Exception capturée (ligne 3996)
+7. showError("Erreur lors du chargement des données") ❌
+8. displayProductionData([]) → EFFACE le tableau ❌
+9. Données perdues malgré sauvegarde 4-couches ❌
+```
+
+### ✅ SOLUTION v9.3.66
+
+**Correction appliquée**: Suppression du bloc de comptage redondant (lignes 3869-3877) car `mergeDataFromD1()` affiche déjà ces informations (lignes 3685-3693).
+
+#### Code modifié (`app.js`)
+
+**AVANT (v9.3.65 - CASSÉ):**
+```javascript
+// Compter combien de dirty rows ont été protégées
+const protectedCount = Array.from(dirtyRows).filter(rowId => {
+  // ❌ CRASH: dirtyRows non défini!
+  const [hour, team] = rowId.split('-');
+  return freshData.some(d => d.hour === hour && String(d.team_number) === team);
+}).length;
+
+if (protectedCount > 0) {
+  logger.warn(`🛡️ ${protectedCount} ligne(s) PROTÉGÉE(S)`);
+}
+
+document.dispatchEvent(new CustomEvent('appcontext-updated', {
+  detail: { 
+    protectedCount: protectedCount  // ❌ CRASH
+  }
+}));
+```
+
+**APRÈS (v9.3.66 - CORRIGÉ):**
+```javascript
+// 🔥 v9.3.66: Comptage déplacé dans mergeDataFromD1() (évite duplication)
+console.log(`✅ [v9.3.66 FIX] AppContext.freshData écrit: ${mergedFreshData.length} lignes`);
+
+document.dispatchEvent(new CustomEvent('appcontext-updated', {
+  detail: { 
+    protectedCount: dirtyRowsRaw.size  // ✅ OK: dirtyRowsRaw existe dans cette scope
+  }
+}));
+console.log(`🔔 [v9.3.66 FIX] Événement: ${mergedFreshData.length} lignes (${dirtyRowsRaw.size} dirty rows)`);
+```
+
+### 📝 FICHIERS MODIFIÉS
+- `public/static/app.js`: 
+  - Ligne 3866-3869: Suppression bloc comptage redondant + utilisation `dirtyRowsRaw.size`
+  - Ligne 3880-3888: Correction `protectedCount` → `dirtyRowsRaw.size` dans événement
+  - En-tête: VERSION v9.3.66 + log de chargement ROUGE pour indiquer fix critique
+
+### 🧪 TEST DE VALIDATION
+
+```
+1. Ouvrir Console DevTools (F12)
+2. Charger tableau production
+3. Vérifier AUCUNE erreur rouge:
+   ✅ Pas de "Erreur lors du chargement des données"
+   ✅ Pas de "ReferenceError: dirtyRows is not defined"
+4. Saisir "1000" dans cellule 15h-16h
+5. Vérifier logs:
+   ✅ "💾 [v9.3.65 FIX] Sauvegarde 4-couches déclenchée"
+   ✅ "🔒 [v9.3.62 DIRTY] Ligne marquée DIRTY"
+6. Attendre 5 secondes (pas de crash pendant polling)
+   ✅ "✅ [v9.3.66 FIX] AppContext.freshData écrit: 16 lignes"
+   ✅ Valeur reste "1000" (pas écrasée)
+7. Attendre 5 secondes (sauvegarde D1)
+   ✅ "✅ [D1 SAVE] Row saved successfully"
+8. Refresh page (F5)
+   ✅ Valeur "1000" rechargée depuis D1
+```
+
+### 🎯 IMPACT v9.3.66
+
+| Aspect | v9.3.65 (CASSÉ) | v9.3.66 (CORRIGÉ) |
+|--------|-----------------|-------------------|
+| **Chargement tableau** | ❌ Crash ReferenceError | ✅ Chargement OK |
+| **Erreur rouge affichée** | ❌ "Erreur lors du chargement" | ✅ Pas d'erreur |
+| **Tableau effacé** | ❌ displayProductionData([]) | ✅ Données préservées |
+| **Sauvegarde déclenchée** | ✅ enqueueRow() appelé | ✅ enqueueRow() appelé |
+| **Données persistées** | ❌ Perdues (tableau effacé) | ✅ Sauvées en D1 |
+
+---
+
+## v9.3.65 - 2025-11-25 - 🔥 SAUVEGARDE 4-COUCHES AUTO (Critical Fix v4) - RETIRÉ
+
+**⚠️ VERSION v9.3.65 RETIRÉE**: Contenait un bug critique (ReferenceError dirtyRows) qui crashait le chargement. Remplacée par v9.3.66.
 
 ### 🚨 PROBLÈME DÉCOUVERT DANS v9.3.64
 **v9.3.64 avait résolu la protection dirty state MAIS la sauvegarde 4-couches n'était PAS déclenchée lors de la saisie directe dans le tableau !**
