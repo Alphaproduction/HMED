@@ -1,15 +1,17 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.70 - PAC ULTIME (Protection Absolue Contre perte)
-// MISE À JOUR: 2025-11-25 (Blocage UI pour lignes DIRTY pendant save)
+// VERSION: v9.3.71 - PAC + D1 EVENTUAL CONSISTENCY
+// MISE À JOUR: 2025-11-25 (Protection prolongée pendant propagation D1)
 //
+// 🔥 v9.3.71 D1 EVENTUAL CONSISTENCY: Protection 3s APRÈS save
+//    - PROBLÈME: Polling juste après save récupère encore anciennes valeurs D1
+//      Car D1 a une "eventual consistency" (délai propagation ~1-3s)
+//    - FIX: GARDER flag DIRTY 3s APRÈS save réussie (au lieu de retirer immédiatement)
+//    - RÉSULTAT: Protection UI continue pendant propagation D1
 // 🔥 v9.3.70 PAC ULTIME: Protection inputs DOM pour lignes DIRTY
-//    - PROBLÈME ROOT CAUSE IDENTIFIÉ: updateTableRowData() écrasait inputs avec D1
-//      même quand ligne était DIRTY (save 5s en attente) lors polling 3s
-//    - FIX: Bloquer updateTableRowData() si isDirty (ProductionSync.getDirtyRows)
-//    - RÉSULTAT: UI inputs protégés jusqu'à fin sauvegarde 4-couches
-// 🔍 v9.3.69 DEBUG CRITIQUE: Logs ultra-détaillés fetch D1 API
-// 🔥 v9.3.68 FIX CRITIQUE: readRowDataFromDOM lit maintenant input.value (propriété JS)
+//    - Bloquer updateTableRowData() si isDirty → UI inputs protégés
+// 🔍 v9.3.69 DEBUG: Logs ultra-détaillés fetch D1 API
+// 🔥 v9.3.68 FIX: readRowDataFromDOM lit input.value (propriété JS)
 //    - AVANT: Lisait probablement attribut HTML value="42" (valeur initiale)
 //    - APRÈS: Lit propriété JavaScript input.value (valeur courante saisie "1000")
 //    - Logs détaillés: input.value vs getAttribute('value') vs defaultValue

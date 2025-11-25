@@ -173,9 +173,14 @@ class ProductionSync {
             this.queue.splice(index, 1);
           }
           
-          // 🔥 v9.3.62: RETIRER du dirty state après save réussie
-          this.dirtyRows.delete(rowId);
-          console.log(`✅ [v9.3.62 DIRTY] Ligne ${rowId} sauvegardée → CLEAN (plus dirty) - Total: ${this.dirtyRows.size}`);
+          // 🔥 v9.3.71: GARDER dirty state 3s APRÈS save pour laisser D1 propager
+          // PROBLÈME: Polling juste après save récupère encore anciennes valeurs D1
+          // SOLUTION: Protection prolongée pendant eventual consistency D1
+          console.log(`⏳ [v9.3.71 D1 PROPAGATION] Ligne ${rowId} sauvegardée, attente 3s pour propagation D1...`);
+          setTimeout(() => {
+            this.dirtyRows.delete(rowId);
+            console.log(`✅ [v9.3.71 CLEAN] Ligne ${rowId} → CLEAN après propagation D1 - Total: ${this.dirtyRows.size}`);
+          }, 3000); // 3s pour laisser D1 propager (eventual consistency)
         } else {
           // Save failed, keep dirty state
           console.log(`⚠️ [v9.3.62 DIRTY] Ligne ${rowId} reste DIRTY (échec save) - Total: ${this.dirtyRows.size}`);
