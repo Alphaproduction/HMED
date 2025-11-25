@@ -120,7 +120,14 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     const date = payload.production_date || payload.date
     const { hour, team_number, quantity_produced, quantity_compliant, operator_comment } = payload
     
-    console.log(`💾 [v9.1.0] POST /api/production: ${date} ${hour} T${team_number}`)
+    console.log(`💾 [v9.3.78 DEBUG] POST /api/production REÇU`)
+    console.log(`   → date: ${date}`)
+    console.log(`   → hour: ${hour}`)
+    console.log(`   → team_number: ${team_number}`)
+    console.log(`   → quantity_produced: ${JSON.stringify(quantity_produced)} (type: ${typeof quantity_produced})`)
+    console.log(`   → quantity_compliant: ${JSON.stringify(quantity_compliant)} (type: ${typeof quantity_compliant})`)
+    console.log(`   → operator_comment: ${JSON.stringify(operator_comment)}`)
+    console.log(`   → payload complet:`, JSON.stringify(payload))
     
     // 1️⃣ Créer la ligne si elle n'existe pas (INSERT OR IGNORE)
     await DB.prepare(`
@@ -129,45 +136,75 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
       VALUES (?, ?, ?, NULL, NULL, '')
     `).bind(date, hour, team_number).run()
     
+    console.log(`✅ [v9.3.78] INSERT OR IGNORE exécuté`)
+    
     // 2️⃣ Mettre à jour avec les valeurs fournies (UPDATE)
-    const result = await DB.prepare(`
+    const updateSQL = `
       UPDATE production_data 
       SET quantity_produced = ?, 
           quantity_compliant = ?, 
           operator_comment = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE production_date = ? AND hour = ? AND team_number = ?
-    `).bind(
+    `;
+    
+    const bindings = [
       quantity_produced ?? null, 
       quantity_compliant ?? null, 
       operator_comment || '', 
       date, 
       hour, 
       team_number
-    ).run()
+    ];
     
-    console.log(`✅ [v9.3.2] Sauvegardé: ${date} ${hour} T${team_number}`)
-    console.log(`   → quantity_produced: ${quantity_produced} (type: ${typeof quantity_produced})`)
-    console.log(`   → quantity_compliant: ${quantity_compliant} (type: ${typeof quantity_compliant})`)
-    console.log(`   → Rows affected: ${result.meta.changes}`)
+    console.log(`🔍 [v9.3.78] SQL UPDATE:`, updateSQL)
+    console.log(`🔍 [v9.3.78] Bindings:`, bindings.map((b, i) => `[${i}]=${JSON.stringify(b)} (${typeof b})`).join(', '))
     
-    // 🔥 v9.3.2: Vérification immédiate après sauvegarde
+    const result = await DB.prepare(updateSQL).bind(...bindings).run()
+    
+    console.log(`✅ [v9.3.78] UPDATE exécuté`)
+    console.log(`   → result.meta.changes: ${result.meta.changes}`)
+    console.log(`   → result.meta.duration: ${result.meta.duration}`)
+    console.log(`   → result.meta:`, JSON.stringify(result.meta))
+    
+    // 🔥 v9.3.78: Vérification immédiate après sauvegarde
     const verification = await DB.prepare(`
-      SELECT quantity_produced, quantity_compliant 
+      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment
       FROM production_data 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
     
-    console.log(`🔍 [v9.3.2] Vérification DB après UPDATE:`, verification)
+    console.log(`🔍 [v9.3.78 VÉRIFICATION] DB après UPDATE:`)
+    console.log(`   → id: ${verification?.id}`)
+    console.log(`   → quantity_produced: ${JSON.stringify(verification?.quantity_produced)} (type: ${typeof verification?.quantity_produced})`)
+    console.log(`   → quantity_compliant: ${JSON.stringify(verification?.quantity_compliant)} (type: ${typeof verification?.quantity_compliant})`)
+    console.log(`   → operator_comment: ${JSON.stringify(verification?.operator_comment)}`)
+    console.log(`   → verification complète:`, JSON.stringify(verification))
+    
+    // 🚨 v9.3.78: ALERTE si mismatch entre ce qu'on a envoyé et ce qu'on lit
+    const mismatch = 
+      verification?.quantity_produced !== (quantity_produced ?? null) ||
+      verification?.quantity_compliant !== (quantity_compliant ?? null);
+    
+    if (mismatch) {
+      console.error(`🚨🚨🚨 [v9.3.78 MISMATCH DÉTECTÉ] 🚨🚨🚨`)
+      console.error(`   ENVOYÉ: produced=${JSON.stringify(quantity_produced)}, compliant=${JSON.stringify(quantity_compliant)}`)
+      console.error(`   LU:     produced=${JSON.stringify(verification?.quantity_produced)}, compliant=${JSON.stringify(verification?.quantity_compliant)}`)
+      console.error(`   → D1 N'A PAS PERSISTÉ LES DONNÉES CORRECTEMENT !`)
+    } else {
+      console.log(`✅ [v9.3.78] Vérification OK: données persistées correctement`)
+    }
     
     return c.json({ 
       success: true, 
       message: 'Sauvegarde réussie',
-      affected: result.meta.changes 
+      affected: result.meta.changes,
+      // 🔥 v9.3.78: Retourner aussi la vérification pour debug frontend
+      verification: verification
     }, 200)
     
   } catch (error) {
-    console.error('❌ [v9.1.0] Erreur POST /api/production:', error)
+    console.error('❌ [v9.3.78] Erreur POST /api/production:', error)
     return c.json({ success: false, error: String(error) }, 500)
   }
 })

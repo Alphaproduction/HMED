@@ -20,7 +20,10 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.74 - FIX RELOAD GRAPH 6s POST-SAVE', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('%c🔄 PRODUCTION SYNC v9.3.78 - DEBUG PERSISTENCE D1', 'background: #f00; color: #fff; font-size: 20px; padding: 10px;');
+console.log('🚨 [v9.3.78] DEBUG: Vérification COMPLÈTE backend + frontend (mismatch detection)');
+console.log('🔍 [v9.3.78] OBJECTIF: Identifier pourquoi D1 retourne NULL après save réussi');
+console.log('✅ [v9.3.77] TRAÇAGE: Logs détaillés pour identifier SECOND SAVE qui écrase valeur');
 console.log('✅ [v9.3.74] RELOAD GRAPH: 6s post-save (au lieu de 2s) pour attendre propagation D1');
 console.log('✅ [v9.3.73] D1 PROPAGATION: 5s post-save (au lieu de 3s)');
 console.log('✅ [v9.3.73] DIRTY STATE PROTECTION: Lecture depuis DOM (pas AppContext)');
@@ -313,6 +316,10 @@ class ProductionSync {
    * 🔥 v9.1.0: Lecture données depuis DOM (au lieu de ProductionState)
    */
   readRowDataFromDOM(rowId) {
+    // 🔥 v9.3.77: TRAÇAGE LECTURE DOM
+    console.log(`🔍🔍🔍 [v9.3.77 READ DOM] readRowDataFromDOM(${rowId})`);
+    console.log(`   → Timestamp: ${Date.now()}`);
+    
     // Trouver la ligne dans le tableau
     const rowElement = document.querySelector(`tr[data-id="${rowId}"]`);
     if (!rowElement) {
@@ -416,6 +423,11 @@ class ProductionSync {
    * Sauvegarde une ligne (avec retry automatique)
    */
   async saveRow(rowId, retryCount = 0) {
+    // 🔥 v9.3.77: TRAÇAGE COMPLET avec stacktrace
+    const callStack = new Error().stack;
+    console.log(`🔥🔥🔥 [v9.3.77 SAVE APPELÉ] saveRow(${rowId}, retry=${retryCount})`);
+    console.log(`   → Timestamp: ${Date.now()}`);
+    console.log(`   → CallStack:`, callStack);
     console.log(`🔥 [v9.0.9] Démarrage saveRow pour ${rowId}...`);
     
     // 🔥 v9.0.9: Lire depuis DOM au lieu de ProductionState
@@ -613,6 +625,27 @@ class ProductionSync {
       try {
         const responseBody = await d1Response.clone().json();
         console.log(`   → d1Response.body:`, responseBody);
+        
+        // 🔥 v9.3.78: VÉRIFIER LES DONNÉES RETOURNÉES PAR LE BACKEND
+        if (responseBody.verification) {
+          console.log(`🔍 [v9.3.78 FRONTEND] Vérification backend retournée:`);
+          console.log(`   → quantity_produced: ${JSON.stringify(responseBody.verification.quantity_produced)}`);
+          console.log(`   → quantity_compliant: ${JSON.stringify(responseBody.verification.quantity_compliant)}`);
+          
+          // Comparer avec ce qu'on a envoyé
+          const sentProduced = payload.quantity_produced;
+          const sentCompliant = payload.quantity_compliant;
+          const receivedProduced = responseBody.verification.quantity_produced;
+          const receivedCompliant = responseBody.verification.quantity_compliant;
+          
+          if (receivedProduced !== sentProduced || receivedCompliant !== sentCompliant) {
+            console.error(`🚨🚨🚨 [v9.3.78 FRONTEND MISMATCH] 🚨🚨🚨`);
+            console.error(`   ENVOYÉ: produced=${JSON.stringify(sentProduced)}, compliant=${JSON.stringify(sentCompliant)}`);
+            console.error(`   REÇU:   produced=${JSON.stringify(receivedProduced)}, compliant=${JSON.stringify(receivedCompliant)}`);
+          } else {
+            console.log(`✅ [v9.3.78 FRONTEND] Vérification OK: match parfait`);
+          }
+        }
       } catch (err) {
         console.warn(`⚠️ [v9.3.69] Impossible de lire body:`, err);
       }
@@ -715,13 +748,17 @@ class ProductionSync {
     }
     
     this.updateGraphTimer = setTimeout(async () => {
+      console.log(`🔥🔥🔥 [v9.3.77 RELOAD] Timer 6s expiré → Rechargement D1 à T+${Date.now()}`);
+      console.log(`   → ATTENTION: Ce reload peut déclencher un SECOND SAVE si dirtyRows protection échoue`);
       console.log(`📊 [v9.3.74] 6 secondes écoulées → Rechargement COMPLET depuis D1 (après propagation)`);
       
       try {
         // 🔥 v9.3.50: RECHARGER TOUT depuis D1 (AppContext.freshData + graphique + alertes)
         if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
+          console.log(`🔄 [v9.3.77] AVANT loadProductionData() - dirtyRows:`, this.dirtyRows);
           console.log(`🔄 [v9.3.74] Rechargement AppContext.freshData + graphique depuis D1...`);
           await window.dashboard.loadProductionData();
+          console.log(`🔄 [v9.3.77] APRÈS loadProductionData() - dirtyRows:`, this.dirtyRows);
           console.log(`✅ [v9.3.74] AppContext.freshData + graphique + alertes mis à jour depuis D1`);
           // Note: loadProductionData() déclenche automatiquement l'événement 'appcontext-updated'
         } else {

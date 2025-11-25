@@ -1,8 +1,15 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.74 - FIX RELOAD GRAPH 6S POST-SAVE
-// MISE À JOUR: 2025-11-25 (Protection vidage inputs pour cases vides)
+// VERSION: v9.3.77 - TRAÇAGE SAVES MULTIPLES
+// MISE À JOUR: 2025-11-25 (Logs détaillés pour identifier double-save)
 //
+// 🔥 v9.3.77 TRAÇAGE SAVES MULTIPLES: Logs détaillés dans production-sync.js
+//    - CallStack dans saveRow() pour identifier l'appelant
+//    - Logs dans readRowDataFromDOM() pour tracer valeurs lues
+//    - Logs dans updateGraphAfterSave() pour tracer reloads
+//    - Logs dans updateTableRowData() pour tracer écrasements DOM
+//    - Logs dans displayProductionData() pour tracer modifications
+//    - OBJECTIF: Identifier le SECOND SAVE qui écrase la valeur 2000 par 1000
 // 🔥 v9.3.76 FIX AUTO-COPIE: event.isTrusted pour éviter copie programmatique
 // 🔥 v9.3.76 PROTECTION loadProductionData(): lignes 659, 2581, 2640 (dateChange, teamChange, needsTeamReload)
 // 🔥 v9.3.75 PROTECTION RELOAD MULTIPLES: Vérifier DIRTY avant TOUS les loadProductionData()
@@ -36,9 +43,12 @@
 // 🛡️ v9.3.64 SMART MERGE: Normalisation IDs (2428 → 15h-16h-1) pour comparaison dirty rows
 // 🔒 v9.3.63: Lecture DOM directe pour dirty rows (AppContext peut être stale)
 // 🔒 v9.3.62: Dirty state protection - race condition save 5s vs polling 3s
-console.log('%c🔍 APP.JS v9.3.69 - DEBUG D1 API!', 'background: #7C3AED; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('%c🔍 APP.JS v9.3.77 - TRAÇAGE SAVES MULTIPLES!', 'background: #7C3AED; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
 console.log('📍 Timestamp: ' + Date.now());
-console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
+console.log('🔥 v9.3.77: Logs ultra-détaillés pour identifier le SECOND SAVE');
+console.log('   → CallStack dans saveRow()');
+console.log('   → Logs dans readRowDataFromDOM(), updateTableRowData(), displayProductionData()');
+console.log('   → OBJECTIF: Tracer pourquoi valeur 2000 devient 1000 après save');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
 console.log('🛡️ PAC COUCHE 2: Suppression loadProductionData des saves/justifications');
 console.log('🛡️ PAC COUCHE 3: atomic-data-manager lit DOM avant AppContext');
@@ -1448,17 +1458,33 @@ class ProductionDashboard {
   updateTableRowData(row, data) {
     if (!row || !data) return false;
     
+    // 🔥 v9.3.77: LOG TRAÇAGE updateTableRowData
+    console.log(`🔥🔥🔥 [v9.3.77 UPDATE UI] updateTableRowData appelé`);
+    console.log(`   → row.dataset.id: ${row.dataset.id}`);
+    console.log(`   → data.hour: ${data.hour}, data.team_number: ${data.team_number}, data.id: ${data.id}`);
+    console.log(`   → Timestamp: ${Date.now()}`);
+    
     // 🔥 v9.3.70: PROTECTION ABSOLUE - BLOQUER mise à jour si ligne DIRTY
     // Les lignes DIRTY ont des sauvegardes en attente (timer 5s)
     // → Ne JAMAIS écraser avec anciennes valeurs D1 pendant cette période
     const rowId = row.dataset.id || `${data.hour}-${data.team_number}`;
-    const isDirty = window.ProductionSync?.getDirtyRows()?.has(rowId) || 
-                    window.ProductionSync?.getDirtyRows()?.has(String(data.id));
+    const dirtyRows = window.ProductionSync?.getDirtyRows();
+    
+    console.log(`🔍 [v9.3.77 DIRTY CHECK] rowId: ${rowId}`);
+    console.log(`   → dirtyRows exists: ${!!dirtyRows}`);
+    console.log(`   → dirtyRows.size: ${dirtyRows?.size || 0}`);
+    console.log(`   → dirtyRows.has(rowId): ${dirtyRows?.has(rowId)}`);
+    console.log(`   → dirtyRows.has(String(data.id)): ${dirtyRows?.has(String(data.id))}`);
+    console.log(`   → dirtyRows contents:`, dirtyRows ? Array.from(dirtyRows) : 'N/A');
+    
+    const isDirty = dirtyRows?.has(rowId) || dirtyRows?.has(String(data.id));
     
     if (isDirty) {
       console.log(`🛡️ [v9.3.70 PAC] ${rowId}: DIRTY - SKIP mise à jour UI (save en attente)`);
       return false; // Protection absolue contre écrasement
     }
+    
+    console.log(`✅ [v9.3.77] Ligne ${rowId} CLEAN - Continuation mise à jour UI`);
     
     // 🔒 v9.3.13: PROTECTION CELLULES RÉCEMMENT MODIFIÉES (2e barrière)
     const cellKey = `${data.hour}_${data.team_number}`;
@@ -1507,6 +1533,9 @@ class ProductionDashboard {
     if (currentProduced !== newProduced) {
       const input = row.querySelector('[data-field="quantity_produced"]');
       if (input) {
+        console.log(`🔥🔥🔥 [v9.3.77 WRITE INPUT] ÉCRASEMENT produced: "${currentProduced}" → "${newProduced}"`);
+        console.log(`   → rowId: ${rowId}, data.hour: ${data.hour}, data.team_number: ${data.team_number}`);
+        console.log(`   → Timestamp: ${Date.now()}`);
         input.value = newProduced;
         hasChanges = true;
       }
@@ -1516,6 +1545,9 @@ class ProductionDashboard {
     if (currentCompliant !== newCompliant) {
       const input = row.querySelector('[data-field="quantity_compliant"]');
       if (input) {
+        console.log(`🔥🔥🔥 [v9.3.77 WRITE INPUT] ÉCRASEMENT compliant: "${currentCompliant}" → "${newCompliant}"`);
+        console.log(`   → rowId: ${rowId}, data.hour: ${data.hour}, data.team_number: ${data.team_number}`);
+        console.log(`   → Timestamp: ${Date.now()}`);
         input.value = newCompliant;
         hasChanges = true;
       }
@@ -4083,6 +4115,11 @@ class ProductionDashboard {
   }
   
   async displayProductionData(data) {  // 🔧 v4.0.187: ASYNC pour attendre API justifications
+    // 🔥 v9.3.77: LOG TRAÇAGE displayProductionData
+    console.log(`🔥🔥🔥 [v9.3.77 DISPLAY DATA] displayProductionData appelé avec ${data.length} lignes`);
+    console.log(`   → Timestamp: ${Date.now()}`);
+    console.log(`   → dirtyRows.size: ${window.ProductionSync?.getDirtyRows()?.size || 0}`);
+    
     // Mode unifié - Tableau unique pour les deux équipes
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) return;
