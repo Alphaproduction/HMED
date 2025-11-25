@@ -1,10 +1,13 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.11 - RECHARGEMENT INTELLIGENT (Protection cellules)
-// MISE À JOUR: 2025-11-22 (Protection cellules récemment modifiées)
+// VERSION: v9.3.64 - SMART MERGE (Normalisation IDs + Protection Dirty State)
+// MISE À JOUR: 2025-11-25 (Fix race condition critique - perte données)
 //
-// 🐛 v9.3.11: Rechargement D1 réactivé avec protection 5s des cellules modifiées
-console.log('%c🔥🔥🔥 APP.JS v9.3.11 CHARGÉ - RECHARGEMENT INTELLIGENT!', 'background: #ff6600; color: #fff; font-size: 24px; padding: 10px;');
+// 🛡️ v9.3.64 SMART MERGE: Normalisation IDs (2428 → 15h-16h-1) pour comparaison dirty rows
+// 🔒 v9.3.64: FIX enqueueRow() manquant dans handleProduiteChange/handleConformeChange
+// 🔒 v9.3.63: Lecture DOM directe pour dirty rows (AppContext peut être stale)
+// 🔒 v9.3.62: Dirty state protection - race condition save 5s vs polling 3s
+console.log('%c🔥🔥🔥 APP.JS v9.3.64 SMART MERGE CHARGÉ!', 'background: #00ff00; color: #000; font-size: 24px; padding: 10px; font-weight: bold;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
