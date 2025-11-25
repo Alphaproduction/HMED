@@ -1,8 +1,11 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.72 - PAC TRIPLE PROTECTION
+// VERSION: v9.3.73 - PROTECTION CREATETABLEROW + POLLING 6S + D1 5S
 // MISE À JOUR: 2025-11-25 (Protection vidage inputs pour cases vides)
 //
+// 🔥 v9.3.73 PROTECTION CREATETABLEROW: 3ème point d'écriture DOM protégé
+// 🔥 v9.3.73 POLLING 6s: Évite race condition avec debounce 5s
+// 🔥 v9.3.73 D1 PROPAGATION 5s: Au lieu de 3s (eventual consistency)
 // 🔥 v9.3.72 PROTECTION VIDAGE: displayProductionData ne vide PAS si DIRTY
 //    - PROBLÈME CRITIQUE: Case vide dans D1 → opérateur saisit → save 5s attente
 //      Polling 3s → rowData=null → inputs VIDÉS → save écrit VIDE ❌
@@ -4191,10 +4194,14 @@ class ProductionDashboard {
       //   console.log(`✅ Justification restaurée depuis DB pour ${downtimeKey}`);
       // }
       
-      // 🔒 v9.3.12: PROTECTION CELLULES RÉCEMMENT MODIFIÉES
-      // Si cellule protégée, préserver les valeurs actuelles du DOM au lieu d'utiliser D1
+      // 🔥 v9.3.73: PROTECTION DIRTY STATE - 3ÈME POINT D'ÉCRITURE DOM
+      // PROBLÈME: createTableRow() peut écraser saisies en cours lors création initiale tableau
+      // SOLUTION: Vérifier DIRTY state avant d'utiliser données D1
       const cellKey = `${hourInfo.hour}_${hourInfo.team}`;
-      const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
+      const rowId = `${hourInfo.hour}-${hourInfo.team}`;
+      
+      // 🔥 VÉRIFIER DIRTY STATE (priorité absolue)
+      const isDirty = window.ProductionSync?.getDirtyRows()?.has(rowId);
       
       let dataToUse = existing || {
         id: null,
@@ -4210,22 +4217,43 @@ class ProductionDashboard {
         is_justified: 0
       };
       
-      // 🔒 Si PROTÉGÉ: Lire valeurs actuelles du DOM
-      if (isRecentlyModified && existingRow) {
-        const producedInput = existingRow.querySelector('[data-field="quantity_produced"]');
-        const compliantInput = existingRow.querySelector('[data-field="quantity_compliant"]');
+      // 🔥 v9.3.73: PROTECTION DIRTY STATE (priorité #1)
+      if (isDirty && window.ProductionSync?.readRowDataFromDOM) {
+        try {
+          const domData = window.ProductionSync.readRowDataFromDOM(rowId);
+          if (domData) {
+            dataToUse = {
+              ...dataToUse,
+              quantity_produced: domData.quantity_produced,
+              quantity_compliant: domData.quantity_compliant,
+              operator_comment: domData.operator_comment || dataToUse.operator_comment
+            };
+            logger.warn(`🛡️ [v9.3.73 createTableRow] ${rowId}: DIRTY - Lecture DOM (save en attente)`);
+          }
+        } catch (err) {
+          logger.error(`❌ [v9.3.73] Erreur lecture DOM pour ${rowId}:`, err);
+        }
+      }
+      // 🔒 v9.3.12: PROTECTION CELLULES RÉCEMMENT MODIFIÉES (2ème barrière)
+      else {
+        const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
         
-        if (producedInput) {
-          const currentValue = producedInput.value;
-          dataToUse = {
-            ...dataToUse,
-            quantity_produced: currentValue === '' ? null : currentValue,
-            quantity_compliant: compliantInput ? (compliantInput.value === '' ? null : compliantInput.value) : null
-          };
+        if (isRecentlyModified && existingRow) {
+          const producedInput = existingRow.querySelector('[data-field="quantity_produced"]');
+          const compliantInput = existingRow.querySelector('[data-field="quantity_compliant"]');
           
-          const modifiedAt = window.recentlyModifiedCells.get(cellKey);
-          const elapsed = Date.now() - modifiedAt;
-          logger.info(`🔒 [createTableRow v9.3.12] ${cellKey}: PROTÉGÉ (${elapsed}ms) - Utiliser valeurs DOM au lieu de D1`);
+          if (producedInput) {
+            const currentValue = producedInput.value;
+            dataToUse = {
+              ...dataToUse,
+              quantity_produced: currentValue === '' ? null : currentValue,
+              quantity_compliant: compliantInput ? (compliantInput.value === '' ? null : compliantInput.value) : null
+            };
+            
+            const modifiedAt = window.recentlyModifiedCells.get(cellKey);
+            const elapsed = Date.now() - modifiedAt;
+            logger.info(`🔒 [createTableRow v9.3.12] ${cellKey}: PROTÉGÉ (${elapsed}ms) - Utiliser valeurs DOM au lieu de D1`);
+          }
         }
       }
       

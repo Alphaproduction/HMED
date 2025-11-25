@@ -283,44 +283,48 @@ export class ReactivePriorityAlerts {
    * 🔥 v9.3.60: POLLING ACTIF D1 - Recharge automatiquement depuis D1 toutes les 3 secondes
    */
   startPeriodicCheck() {
-    // 🔥 v9.3.60: POLLING ACTIF - Recharger depuis D1 toutes les 3 secondes
+    // 🔥 v9.3.73: POLLING 6s - Éviter race condition avec debounce 5s
+    // PROBLÈME: Polling 3s déclenche AVANT fin debounce 5s → écrase saisies
+    // SOLUTION: Polling 6s > debounce 5s + propagation D1 5s = 10s total protection
     this.periodicCheckInterval = setInterval(async () => {
       try {
         // Skip si saisie utilisateur active (PAC COUCHE 1)
         if (window._isInputActive) {
-          safeLogger.debug('⏸️ [REACTIVE ALERTS v9.3.60] Polling D1 skipped (saisie active)');
+          safeLogger.debug('⏸️ [REACTIVE ALERTS v9.3.73] Polling D1 skipped (saisie active)');
           return;
         }
         
         // Skip si loadProductionData déjà en cours (MUTEX)
         if (window._isLoadProductionDataRunning) {
-          safeLogger.debug('⏳ [REACTIVE ALERTS v9.3.60] Polling D1 skipped (load en cours)');
+          safeLogger.debug('⏳ [REACTIVE ALERTS v9.3.73] Polling D1 skipped (load en cours)');
           return;
         }
         
-        // 🔥 v9.3.63: DIRTY STATE AWARENESS (DOM READ)
+        // 🔥 v9.3.73: BLOQUER polling si DIRTY rows existent
+        // CRITIQUE: Ne JAMAIS recharger D1 si saves en attente
         const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
         if (dirtyRows.size > 0) {
-          safeLogger.warn(`🔒 [v9.3.63 DOM] ${dirtyRows.size} ligne(s) avec save en attente → Lecture DOM`);
+          safeLogger.warn(`🛡️ [v9.3.73 PROTECTION] ${dirtyRows.size} ligne(s) DIRTY → SKIP polling D1`);
+          return; // BLOQUER polling totalement
         }
         
-        // 🔥 RECHARGEMENT ACTIF DEPUIS D1
-        safeLogger.info('🔄 [v9.3.60 POLLING] Rechargement automatique D1 → Alertes...');
+        // 🔥 RECHARGEMENT ACTIF DEPUIS D1 (seulement si AUCUN dirty row)
+        safeLogger.info('🔄 [v9.3.73 POLLING] Rechargement automatique D1 → Alertes...');
         
         if (window.dashboard && typeof window.dashboard.loadProductionData === 'function') {
           await window.dashboard.loadProductionData();
-          safeLogger.info('✅ [v9.3.63 POLLING] D1 rechargé → Alertes mises à jour (dirty rows lues depuis DOM)');
+          safeLogger.info('✅ [v9.3.73 POLLING] D1 rechargé → Alertes mises à jour');
         } else {
-          safeLogger.warn('⚠️ [v9.3.60 POLLING] dashboard.loadProductionData() non disponible');
+          safeLogger.warn('⚠️ [v9.3.73 POLLING] dashboard.loadProductionData() non disponible');
         }
         
       } catch (error) {
-        safeLogger.error('❌ [v9.3.60 POLLING] Erreur rechargement D1:', error);
+        safeLogger.error('❌ [v9.3.73 POLLING] Erreur rechargement D1:', error);
       }
-    }, 3000); // 3 secondes (plus réactif)
+    }, 6000); // 6s pour éviter race condition avec debounce 5s + D1 propagation 5s
     
-    this.logger.info('⏰ [v9.3.60 POLLING ACTIF] Rechargement D1 automatique activé (3s)');
-    this.logger.info('✅ [v9.3.60] Alertes se mettent à jour IMMÉDIATEMENT depuis D1');
+    this.logger.info('⏰ [v9.3.73 POLLING] Rechargement D1 automatique activé (6s, BLOQUÉ si DIRTY)');
+    this.logger.info('✅ [v9.3.73] Protection ABSOLUE: Polling SKIP si saves en attente');
   }
   
   /**

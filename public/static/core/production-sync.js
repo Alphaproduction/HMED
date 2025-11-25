@@ -20,11 +20,11 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.63 CHARGÉ - DIRTY STATE + DOM READ', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
-console.log('✅ [v9.3.63] DIRTY STATE PROTECTION: Lecture depuis DOM (pas AppContext)');
+console.log('%c🔄 PRODUCTION SYNC v9.3.73 - PROTECTION ULTIME D1 EVENTUAL CONSISTENCY', 'background: #0a0; color: #fff; font-size: 18px; padding: 10px;');
+console.log('✅ [v9.3.73] D1 PROPAGATION: 5s post-save (au lieu de 3s)');
+console.log('✅ [v9.3.73] DIRTY STATE PROTECTION: Lecture depuis DOM (pas AppContext)');
 console.log('✅ [v9.3.62] Track rows avec saves en attente (5s debounce)');
 console.log('✅ [v9.3.16] GRAPHIQUE LIT DIRECTEMENT DEPUIS D1 (temps réel)');
-console.log('✅ [v9.3.16] Mise à jour automatique 2s après dernière saisie');
 console.log('✅ [v9.3.16] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
 
 class ProductionSync {
@@ -173,14 +173,14 @@ class ProductionSync {
             this.queue.splice(index, 1);
           }
           
-          // 🔥 v9.3.71: GARDER dirty state 3s APRÈS save pour laisser D1 propager
-          // PROBLÈME: Polling juste après save récupère encore anciennes valeurs D1
-          // SOLUTION: Protection prolongée pendant eventual consistency D1
-          console.log(`⏳ [v9.3.71 D1 PROPAGATION] Ligne ${rowId} sauvegardée, attente 3s pour propagation D1...`);
+          // 🔥 v9.3.73: AUGMENTATION 5s pour eventual consistency D1
+          // PROBLÈME: 3s insuffisant, D1 prend 1-5s pour propager globalement
+          // SOLUTION: Protection prolongée 5s (couvre polling 3s + marge sécurité)
+          console.log(`⏳ [v9.3.73 D1 PROPAGATION] Ligne ${rowId} sauvegardée, attente 5s pour propagation D1...`);
           setTimeout(() => {
             this.dirtyRows.delete(rowId);
-            console.log(`✅ [v9.3.71 CLEAN] Ligne ${rowId} → CLEAN après propagation D1 - Total: ${this.dirtyRows.size}`);
-          }, 3000); // 3s pour laisser D1 propager (eventual consistency)
+            console.log(`✅ [v9.3.73 CLEAN] Ligne ${rowId} → CLEAN après propagation D1 - Total: ${this.dirtyRows.size}`);
+          }, 5000); // 5s pour garantir propagation D1 complète (eventual consistency)
         } else {
           // Save failed, keep dirty state
           console.log(`⚠️ [v9.3.62 DIRTY] Ligne ${rowId} reste DIRTY (échec save) - Total: ${this.dirtyRows.size}`);
