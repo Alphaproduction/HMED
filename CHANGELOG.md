@@ -1,5 +1,208 @@
 # CHANGELOG - MES Production Dashboard
 
+## v9.3.67 - 2025-11-25 - 🗑️ RESET COMPLET 4 BASES DE DONNÉES
+
+### 🎯 PROBLÈME IDENTIFIÉ
+
+**Demande utilisateur**: *"Le bouton Reset doit pouvoir vider TOUTES les bases de données pour faire un vidange complet sans erreurs"*
+
+**Problème découvert**: Le bouton Reset existant ne vidait QUE la base D1, mais PAS les caches locaux:
+- ❌ **LocalStorage**: Pas vidé → Données restaient en cache
+- ❌ **SessionStorage**: Pas vidé → Données restaient en cache
+- ❌ **IndexedDB**: Pas vidé → Données restaient en cache
+- ✅ **D1 Database**: Vidé correctement (via API)
+
+**Conséquence**: Après un reset, les données cachées localement étaient rechargées, causant des conflits avec D1 qui avait été vidée.
+
+### ✅ SOLUTION v9.3.67
+
+**4 nouvelles fonctions de nettoyage** ajoutées à `resetAllData()`:
+
+#### 1️⃣ `clearLocalStorage()`
+```javascript
+// Supprime toutes les clés LocalStorage contenant la date actuelle
+clearLocalStorage() {
+  const date = this.currentDate;
+  const keysToRemove = [];
+  
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.includes(date)) {
+      keysToRemove.push(key);
+    }
+  }
+  
+  keysToRemove.forEach(key => localStorage.removeItem(key));
+  logger.info(`✅ LocalStorage: ${keysToRemove.length} clé(s) supprimée(s)`);
+}
+```
+
+#### 2️⃣ `clearSessionStorage()`
+```javascript
+// Supprime toutes les clés SessionStorage contenant la date actuelle
+clearSessionStorage() {
+  const date = this.currentDate;
+  const keysToRemove = [];
+  
+  for (let i = 0; i < sessionStorage.length; i++) {
+    const key = sessionStorage.key(i);
+    if (key && key.includes(date)) {
+      keysToRemove.push(key);
+    }
+  }
+  
+  keysToRemove.forEach(key => sessionStorage.removeItem(key));
+  logger.info(`✅ SessionStorage: ${keysToRemove.length} clé(s) supprimée(s)`);
+}
+```
+
+#### 3️⃣ `clearIndexedDB()`
+```javascript
+// Supprime toutes les entrées IndexedDB contenant la date actuelle
+async clearIndexedDB() {
+  const date = this.currentDate;
+  const db = window.ProductionSync.indexedDB;
+  const transaction = db.transaction(['production'], 'readwrite');
+  const store = transaction.objectStore('production');
+  
+  const keys = await store.getAllKeys();
+  const keysToDelete = keys.filter(key => key.includes(date));
+  
+  for (const key of keysToDelete) {
+    await store.delete(key);
+  }
+  
+  logger.info(`✅ IndexedDB: ${keysToDelete.length} clé(s) supprimée(s)`);
+}
+```
+
+#### 4️⃣ Protection `window.IS_RESETTING`
+```javascript
+// Bloque les saves pendant le reset pour éviter race conditions
+window.IS_RESETTING = true;  // Début reset
+try {
+  // ... nettoyage 4 bases ...
+} finally {
+  window.IS_RESETTING = false;  // Fin reset (même en cas d'erreur)
+}
+```
+
+### 📝 FLUX COMPLET DE RESET
+
+```
+USER CLIQUE BOUTON RESET
+    ↓
+Confirmation utilisateur
+    ↓
+window.IS_RESETTING = true (bloque saves)
+    ↓
+┌─────────────────────────────────────────┐
+│  NETTOYAGE 6 ÉTAPES SÉQUENTIELLES       │
+├─────────────────────────────────────────┤
+│  1️⃣ clearTableVisually()               │
+│     → Vider tous les inputs du tableau  │
+│                                          │
+│  2️⃣ clearLocalStorage()                │
+│     → Supprimer clés avec date actuelle │
+│                                          │
+│  3️⃣ clearSessionStorage()              │
+│     → Supprimer clés avec date actuelle │
+│                                          │
+│  4️⃣ clearIndexedDB()                   │
+│     → Supprimer entrées avec date       │
+│                                          │
+│  5️⃣ clearDatabaseData()                │
+│     → API reset D1 (transaction atomic) │
+│                                          │
+│  6️⃣ loadProductionData()               │
+│     → Recharger données vides depuis D1 │
+└─────────────────────────────────────────┘
+    ↓
+window.IS_RESETTING = false (débloque saves)
+    ↓
+✅ Notification succès
+```
+
+### 🔒 PROTECTION CONTRE RACE CONDITIONS
+
+**Problème potentiel**: Pendant le reset, `enqueueRow()` pourrait être appelé par les event listeners.
+
+**Solution**: `window.IS_RESETTING` bloque toutes les sauvegardes pendant le reset.
+
+**Code de protection** (déjà présent dans `production-sync.js` ligne 133-136):
+```javascript
+enqueueRow(rowId) {
+  if (window.IS_RESETTING) {
+    console.log(`🔒 [v9.2.8] enqueueRow(${rowId}) BLOQUÉ - Reset en cours`);
+    return;  // ✅ Sauvegarde bloquée pendant reset
+  }
+  // ... suite du code ...
+}
+```
+
+### 📊 LOGS ATTENDUS
+
+Quand vous cliquez sur Reset, vous devez voir dans la Console:
+
+```
+🔄 [v9.3.67] Début de la réinitialisation COMPLÈTE des données...
+📊 [v9.3.67] ÉTAPE 1/6: Nettoyage visuel tableau...
+🗑️ [v9.3.67] ÉTAPE 2/6: Nettoyage LocalStorage...
+✅ [v9.3.67] LocalStorage: 16 clé(s) supprimée(s) pour 2025-11-25
+🗑️ [v9.3.67] ÉTAPE 3/6: Nettoyage SessionStorage...
+✅ [v9.3.67] SessionStorage: 16 clé(s) supprimée(s) pour 2025-11-25
+🗑️ [v9.3.67] ÉTAPE 4/6: Nettoyage IndexedDB...
+✅ [v9.3.67] IndexedDB: 16 clé(s) supprimée(s) pour 2025-11-25
+🗑️ [v9.3.67] ÉTAPE 5/6: Nettoyage D1 Database...
+✅ [API] POST /api/production/reset/2025-11-25 - 200 OK
+🔄 [v9.3.67] ÉTAPE 6/6: Rechargement données...
+✅ [v9.3.67] Réinitialisation COMPLÈTE terminée avec succès
+🔓 [v9.3.67] Reset débloqué
+```
+
+### 🧪 TEST DE VALIDATION
+
+```
+1. Saisir "1000" dans plusieurs cellules (15h-16h, 16h-17h, etc.)
+2. Attendre 5 secondes (save D1)
+3. Vérifier que valeurs sont en LocalStorage:
+   → DevTools → Application → Local Storage → Voir clés production_2025-11-25_*
+4. Cliquer sur bouton Reset
+5. Confirmer la popup
+6. Vérifier logs Console (6 étapes)
+7. Vérifier LocalStorage vidé:
+   → DevTools → Application → Local Storage → Plus de clés pour date
+8. Vérifier SessionStorage vidé:
+   → DevTools → Application → Session Storage → Plus de clés pour date
+9. Vérifier IndexedDB vidé:
+   → DevTools → Application → IndexedDB → ProductionDB → Plus d'entrées pour date
+10. Vérifier tableau vide (tous les inputs vides)
+11. Refresh page (F5)
+12. Vérifier que tableau reste vide (données bien effacées en D1)
+```
+
+### 📝 FICHIERS MODIFIÉS
+- `public/static/app.js`:
+  - Ligne 8801-8841: `resetAllData()` améliorée (6 étapes)
+  - Ligne 8865-8962: 3 nouvelles fonctions de nettoyage
+  - Ligne 3-11: En-tête VERSION v9.3.67
+  - Protection `window.IS_RESETTING` (début/fin reset)
+
+### 🎯 IMPACT v9.3.67
+
+| Aspect | AVANT v9.3.67 | APRÈS v9.3.67 |
+|--------|---------------|---------------|
+| **LocalStorage** | ❌ Pas vidé | ✅ Vidé (clés avec date) |
+| **SessionStorage** | ❌ Pas vidé | ✅ Vidé (clés avec date) |
+| **IndexedDB** | ❌ Pas vidé | ✅ Vidé (entrées avec date) |
+| **D1 Database** | ✅ Vidé | ✅ Vidé (transaction atomic) |
+| **Tableau visuel** | ✅ Vidé | ✅ Vidé |
+| **Race conditions** | ⚠️ Possibles | ✅ Bloquées (IS_RESETTING) |
+| **Logs détaillés** | ❌ Basiques | ✅ 6 étapes tracées |
+| **Message succès** | ✅ Générique | ✅ "4 bases vidées" |
+
+---
+
 ## v9.3.66 - 2025-11-25 - 🚨 FIX ERREUR RÉFÉRENCE CRITIQUE (ReferenceError)
 
 ### 🔥 ROOT CAUSE IDENTIFIÉE - ORIGINE DE L'ERREUR "Erreur lors du chargement des données"

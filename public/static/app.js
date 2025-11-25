@@ -1,17 +1,20 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.66 - FIX ERREUR RÉFÉRENCE + SAUVEGARDE 4-COUCHES
-// MISE À JOUR: 2025-11-25 (Fix ReferenceError dirtyRows dans loadProductionData)
+// VERSION: v9.3.67 - RESET COMPLET 4 BASES DE DONNÉES
+// MISE À JOUR: 2025-11-25 (Reset vide LocalStorage + SessionStorage + IndexedDB + D1)
 //
-// 🔥 v9.3.66 BUG FIX CRITIQUE: Correction ReferenceError "dirtyRows is not defined" (ligne 3870)
-//    - Origine: Variable dirtyRows locale à mergeDataFromD1() utilisée dans loadProductionData()
-//    - Solution: Suppression comptage redondant + utilisation dirtyRowsRaw.size
-//    - Impact: Élimine l'erreur "Erreur lors du chargement des données" + crash du tableau
+// 🗑️ v9.3.67 RESET COMPLET: Bouton Reset vide maintenant TOUTES les bases de données
+//    - LocalStorage: clearLocalStorage() supprime clés contenant date
+//    - SessionStorage: clearSessionStorage() supprime clés contenant date
+//    - IndexedDB: clearIndexedDB() supprime entrées contenant date
+//    - D1 Database: clearDatabaseData() API reset (déjà existant)
+//    - Protection: window.IS_RESETTING bloque saves pendant reset
+// 🔥 v9.3.66 BUG FIX: Correction ReferenceError "dirtyRows is not defined"
 // 🔥 v9.3.65 FIX: enqueueRow() ajouté dans event listeners quantityInput/compliantInput
 // 🛡️ v9.3.64 SMART MERGE: Normalisation IDs (2428 → 15h-16h-1) pour comparaison dirty rows
 // 🔒 v9.3.63: Lecture DOM directe pour dirty rows (AppContext peut être stale)
 // 🔒 v9.3.62: Dirty state protection - race condition save 5s vs polling 3s
-console.log('%c🔥 APP.JS v9.3.66 - FIX ERREUR RÉFÉRENCE!', 'background: #FF4444; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('%c🗑️ APP.JS v9.3.67 - RESET COMPLET 4 BASES!', 'background: #FF6B35; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔍 v4.0.244: Logs de debug détaillés pour identifier le problème');
 console.log('🛡️ PAC COUCHE 1: Flag isInputActive + Merge intelligent loadProductionData');
@@ -8800,12 +8803,17 @@ class ProductionDashboard {
   // 🔄 NOUVELLE FONCTION: Réinitialisation complète des saisies
   async resetAllData() {
     // 🛡️ v2.8.6: Confirmation renforcée avec possibilité de récupération
+    // 🔥 v9.3.67: Ajout nettoyage LocalStorage/SessionStorage/IndexedDB
     const confirmed = confirm(
       '⚠️ ATTENTION - RÉINITIALISATION COMPLÈTE ⚠️\n\n' +
       'Cette action va effacer TOUTES les données du tableau actuel:\n' +
       '• Quantités produites\n' +
       '• Quantités conformes\n' +
-      '• Commentaires\n\n' +
+      '• Commentaires\n' +
+      '• Cache LocalStorage\n' +
+      '• Cache SessionStorage\n' +
+      '• Cache IndexedDB\n' +
+      '• Base de données D1\n\n' +
       '🔄 Les données seront remises à 0 mais pourront être récupérées\n' +
       '   depuis l\'historique si nécessaire.\n\n' +
       '📊 Date concernée: ' + this.currentDate + '\n\n' +
@@ -8814,29 +8822,51 @@ class ProductionDashboard {
     
     if (!confirmed) return;
     
+    // 🔒 v9.3.67: Bloquer pendant reset pour éviter race conditions
+    window.IS_RESETTING = true;
+    
     try {
-      logger.info('🔄 Début de la réinitialisation des données...');
+      logger.info('🔄 [v9.3.67] Début de la réinitialisation COMPLÈTE des données...');
       
       // 1️⃣ Réinitialiser visuellement le tableau
+      logger.info('📊 [v9.3.67] ÉTAPE 1/6: Nettoyage visuel tableau...');
       this.clearTableVisually();
       
-      // 2️⃣ Réinitialiser en base de données
+      // 2️⃣ Vider LocalStorage (pour la date actuelle)
+      logger.info('🗑️ [v9.3.67] ÉTAPE 2/6: Nettoyage LocalStorage...');
+      this.clearLocalStorage();
+      
+      // 3️⃣ Vider SessionStorage (pour la date actuelle)
+      logger.info('🗑️ [v9.3.67] ÉTAPE 3/6: Nettoyage SessionStorage...');
+      this.clearSessionStorage();
+      
+      // 4️⃣ Vider IndexedDB (pour la date actuelle)
+      logger.info('🗑️ [v9.3.67] ÉTAPE 4/6: Nettoyage IndexedDB...');
+      await this.clearIndexedDB();
+      
+      // 5️⃣ Réinitialiser en base de données D1
+      logger.info('🗑️ [v9.3.67] ÉTAPE 5/6: Nettoyage D1 Database...');
       await this.clearDatabaseData();
       
-      // 3️⃣ Recharger les données
+      // 6️⃣ Recharger les données
+      logger.info('🔄 [v9.3.67] ÉTAPE 6/6: Rechargement données...');
       await this.loadProductionData();
       
-      // 4️⃣ Mettre à jour tous les outils
+      // 7️⃣ Mettre à jour tous les outils
       this.updateAllDashboardTools();
       
-      // 5️⃣ Notification de succès
-      this.showSuccessMessage('✅ Toutes les données ont été réinitialisées avec succès');
+      // 8️⃣ Notification de succès
+      this.showSuccessMessage('✅ Toutes les données ont été réinitialisées avec succès (4 bases vidées)');
       
-      logger.info('✅ Réinitialisation terminée avec succès');
+      logger.info('✅ [v9.3.67] Réinitialisation COMPLÈTE terminée avec succès');
       
     } catch (error) {
-      logger.error('❌ Erreur lors de la réinitialisation:', error);
+      logger.error('❌ [v9.3.67] Erreur lors de la réinitialisation:', error);
       this.showError('❌ Erreur lors de la réinitialisation des données');
+    } finally {
+      // 🔓 v9.3.67: Débloquer après reset (même en cas d'erreur)
+      window.IS_RESETTING = false;
+      logger.info('🔓 [v9.3.67] Reset débloqué');
     }
   }
   
@@ -8861,6 +8891,123 @@ class ProductionDashboard {
   async clearDatabaseData() {
     // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
     await apiClient.post(`/api/production/reset/${this.currentDate}`);
+  }
+  
+  // 🗑️ v9.3.67: Nettoyer LocalStorage (pour la date actuelle)
+  clearLocalStorage() {
+    try {
+      const date = this.currentDate;
+      let clearedCount = 0;
+      
+      // Parcourir toutes les clés du LocalStorage
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        // Supprimer les clés contenant la date actuelle
+        if (key && key.includes(date)) {
+          keysToRemove.push(key);
+        }
+      }
+      
+      // Supprimer les clés identifiées
+      keysToRemove.forEach(key => {
+        localStorage.removeItem(key);
+        clearedCount++;
+        logger.debug(`🗑️ [v9.3.67] LocalStorage cleared: ${key}`);
+      });
+      
+      logger.info(`✅ [v9.3.67] LocalStorage: ${clearedCount} clé(s) supprimée(s) pour ${date}`);
+    } catch (error) {
+      logger.error('❌ [v9.3.67] Erreur nettoyage LocalStorage:', error);
+    }
+  }
+  
+  // 🗑️ v9.3.67: Nettoyer SessionStorage (pour la date actuelle)
+  clearSessionStorage() {
+    try {
+      const date = this.currentDate;
+      let clearedCount = 0;
+      
+      // Parcourir toutes les clés du SessionStorage
+      const keysToRemove = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const key = sessionStorage.key(i);
+        // Supprimer les clés contenant la date actuelle
+        if (key && key.includes(date)) {
+          keysToRemove.push(key);
+        }
+      }
+      
+      // Supprimer les clés identifiées
+      keysToRemove.forEach(key => {
+        sessionStorage.removeItem(key);
+        clearedCount++;
+        logger.debug(`🗑️ [v9.3.67] SessionStorage cleared: ${key}`);
+      });
+      
+      logger.info(`✅ [v9.3.67] SessionStorage: ${clearedCount} clé(s) supprimée(s) pour ${date}`);
+    } catch (error) {
+      logger.error('❌ [v9.3.67] Erreur nettoyage SessionStorage:', error);
+    }
+  }
+  
+  // 🗑️ v9.3.67: Nettoyer IndexedDB (pour la date actuelle)
+  async clearIndexedDB() {
+    try {
+      const date = this.currentDate;
+      
+      // Vérifier que ProductionSync est disponible
+      if (!window.ProductionSync || !window.ProductionSync.indexedDB) {
+        logger.warn('⚠️ [v9.3.67] IndexedDB non disponible, skip');
+        return;
+      }
+      
+      const db = window.ProductionSync.indexedDB;
+      const transaction = db.transaction(['production'], 'readwrite');
+      const store = transaction.objectStore('production');
+      
+      // Récupérer toutes les clés
+      const getAllKeysRequest = store.getAllKeys();
+      
+      await new Promise((resolve, reject) => {
+        getAllKeysRequest.onsuccess = async () => {
+          const keys = getAllKeysRequest.result;
+          let clearedCount = 0;
+          
+          // Filtrer et supprimer les clés contenant la date actuelle
+          const keysToDelete = keys.filter(key => 
+            typeof key === 'string' && key.includes(date)
+          );
+          
+          // Supprimer chaque clé
+          for (const key of keysToDelete) {
+            const deleteRequest = store.delete(key);
+            await new Promise((resolveDelete) => {
+              deleteRequest.onsuccess = () => {
+                clearedCount++;
+                logger.debug(`🗑️ [v9.3.67] IndexedDB cleared: ${key}`);
+                resolveDelete();
+              };
+              deleteRequest.onerror = () => {
+                logger.error(`❌ [v9.3.67] Erreur suppression IndexedDB: ${key}`);
+                resolveDelete();
+              };
+            });
+          }
+          
+          logger.info(`✅ [v9.3.67] IndexedDB: ${clearedCount} clé(s) supprimée(s) pour ${date}`);
+          resolve();
+        };
+        
+        getAllKeysRequest.onerror = () => {
+          logger.error('❌ [v9.3.67] Erreur lecture clés IndexedDB');
+          reject(getAllKeysRequest.error);
+        };
+      });
+      
+    } catch (error) {
+      logger.error('❌ [v9.3.67] Erreur nettoyage IndexedDB:', error);
+    }
   }
   
   // 📄 NOTE: generateAICReport() est maintenant géré par le module aic-report.js
