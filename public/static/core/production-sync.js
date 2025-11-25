@@ -627,8 +627,8 @@ class ProductionSync {
       })
     ]);
     
-    // 🔍 v9.3.69: Logs détaillés réponse D1
-    console.log(`🔍 [v9.3.69] APRÈS fetch D1:`);
+    // 🔍 v9.3.80: Logs détaillés réponse D1
+    console.log(`🔍 [v9.3.80] APRÈS fetch D1:`);
     console.log(`   → d1Response:`, d1Response);
     console.log(`   → d1Response.ok:`, d1Response?.ok);
     console.log(`   → d1Response.status:`, d1Response?.status);
@@ -639,13 +639,17 @@ class ProductionSync {
         const responseBody = await d1Response.clone().json();
         console.log(`   → d1Response.body:`, responseBody);
         
-        // 🔥 v9.3.79: STOCKER LE BOOKMARK D1
-        if (responseBody.bookmark) {
+        // 🔥 v9.3.80: STOCKER LE BOOKMARK D1 (si supporté)
+        if (responseBody.sessionSupported === false) {
+          console.warn(`⚠️ [v9.3.80] Sessions API non supportée (mode local) - bookmark non disponible`);
+          this.d1Bookmark = null;
+        } else if (responseBody.bookmark) {
           this.d1Bookmark = responseBody.bookmark;
-          console.log(`🔖 [v9.3.79] Bookmark D1 stocké: ${this.d1Bookmark}`);
-          console.log(`✅ [v9.3.79] Ce bookmark sera utilisé dans les prochains GET pour garantir cohérence`);
+          console.log(`🔖 [v9.3.80] Bookmark D1 stocké: ${this.d1Bookmark}`);
+          console.log(`✅ [v9.3.80] Ce bookmark sera utilisé dans les prochains GET pour garantir cohérence`);
         } else {
-          console.warn(`⚠️ [v9.3.79] Aucun bookmark D1 reçu du backend`);
+          console.warn(`⚠️ [v9.3.80] Aucun bookmark D1 reçu (peut-être mode local sans Sessions API)`);
+          this.d1Bookmark = null;
         }
         
         // 🔥 v9.3.78: VÉRIFIER LES DONNÉES RETOURNÉES PAR LE BACKEND
@@ -661,11 +665,11 @@ class ProductionSync {
           const receivedCompliant = responseBody.verification.quantity_compliant;
           
           if (receivedProduced !== sentProduced || receivedCompliant !== sentCompliant) {
-            console.error(`🚨🚨🚨 [v9.3.79 FRONTEND MISMATCH] 🚨🚨🚨`);
+            console.error(`🚨🚨🚨 [v9.3.80 FRONTEND MISMATCH] 🚨🚨🚨`);
             console.error(`   ENVOYÉ: produced=${JSON.stringify(sentProduced)}, compliant=${JSON.stringify(sentCompliant)}`);
             console.error(`   REÇU:   produced=${JSON.stringify(receivedProduced)}, compliant=${JSON.stringify(receivedCompliant)}`);
           } else {
-            console.log(`✅ [v9.3.79 FRONTEND] Vérification OK: match parfait`);
+            console.log(`✅ [v9.3.80 FRONTEND] Vérification OK: match parfait`);
           }
         }
       } catch (err) {

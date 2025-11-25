@@ -3374,27 +3374,27 @@ export class ProductionDashboard {
       
       console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
       
-      // 🔥 v9.3.79: R\u00c9CUP\u00c9RER LE BOOKMARK D1 depuis ProductionSync
+      // 🔥 v9.3.80: R\u00c9CUP\u00c9RER LE BOOKMARK D1 depuis ProductionSync
       const bookmark = window.ProductionSync?.getD1Bookmark?.() || null;
       
       if (bookmark) {
-        console.log(`🔖 [v9.3.79] Bookmark D1 détecté: ${bookmark}`);
-        console.log(`✅ [v9.3.79] Ce bookmark garantira la cohérence read-after-write`);
+        console.log(`🔖 [v9.3.80] Bookmark D1 détecté: ${bookmark}`);
+        console.log(`✅ [v9.3.80] Ce bookmark garantira la cohérence read-after-write`);
       } else {
-        console.log(`⚠️ [v9.3.79] Aucun bookmark D1 (eventual consistency normale)`);
+        console.log(`⚠️ [v9.3.80] Aucun bookmark D1 (eventual consistency normale)`);
       }
       
       // CHARGER production
       const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
       
-      // 🔥 v9.3.79: AJOUTER LE HEADER x-d1-bookmark SI DISPONIBLE
+      // 🔥 v9.3.80: AJOUTER LE HEADER x-d1-bookmark SI DISPONIBLE
       const headers = {
         'Content-Type': 'application/json'
       };
       
       if (bookmark) {
         headers['x-d1-bookmark'] = bookmark;
-        console.log(`📤 [v9.3.79] Envoi header x-d1-bookmark: ${bookmark}`);
+        console.log(`📤 [v9.3.80] Envoi header x-d1-bookmark: ${bookmark}`);
       }
       
       const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`, {
