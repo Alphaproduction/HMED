@@ -3,6 +3,9 @@
 // VERSION: v9.3.74 - FIX RELOAD GRAPH 6S POST-SAVE
 // MISE À JOUR: 2025-11-25 (Protection vidage inputs pour cases vides)
 //
+// 🔥 v9.3.75 PROTECTION RELOAD MULTIPLES: Vérifier DIRTY avant TOUS les loadProductionData()
+//    - Ligne 1624: Détection tableau vide
+//    - Ligne 14529: syncTableContent()
 // 🔥 v9.3.74 RELOAD GRAPH 6s: Attendre propagation D1 avant reload (au lieu de 2s)
 // 🔥 v9.3.73 PROTECTION CREATETABLEROW: 3ème point d'écriture DOM protégé
 // 🔥 v9.3.73 POLLING 6s: Évite race condition avec debounce 5s
@@ -1618,10 +1621,17 @@ class ProductionDashboard {
       tableWrapper.style.opacity = '1';
     }
     
-    // Vérifier que le tableau principal a des données
+    // 🔥 v9.3.75: Vérifier DIRTY avant reload tableau vide
+    // PROBLÈME: Reload sans vérifier dirtyRows → écrase saisies pendant propagation D1
+    // SOLUTION: Skip reload si saves en attente
     if (tableBody && tableBody.children.length === 0) {
-      logger.info('🔄 Tableau vide détecté, rechargement automatique des données...');
-      this.loadProductionData();
+      const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+      if (dirtyRows.size > 0) {
+        logger.warn(`🛡️ [v9.3.75] Tableau vide MAIS ${dirtyRows.size} dirty rows → SKIP reload (save en cours)`);
+      } else {
+        logger.info('🔄 Tableau vide détecté, rechargement automatique des données...');
+        this.loadProductionData();
+      }
     }
     
     // Vérifier si le bouton toggleTableBtn existe (optionnel)
@@ -14517,9 +14527,15 @@ class ProductionDashboard {
     // La synchronisation se fait déjà via les événements réattachés
     if (!this.isFullscreen) return;
     
-    // Recharger les données si nécessaire
+    // 🔥 v9.3.75: Vérifier DIRTY avant reload syncTableContent
+    // PROBLÈME: Reload sans vérifier dirtyRows → peut déclencher pendant save
     setTimeout(() => {
-      this.loadProductionData();
+      const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+      if (dirtyRows.size > 0) {
+        logger.warn(`🛡️ [v9.3.75 syncTableContent] ${dirtyRows.size} dirty rows → SKIP reload`);
+      } else {
+        this.loadProductionData();
+      }
     }, 100);
   }
 
