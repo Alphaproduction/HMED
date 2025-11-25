@@ -1,17 +1,18 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.71 - PAC + D1 EVENTUAL CONSISTENCY
-// MISE À JOUR: 2025-11-25 (Protection prolongée pendant propagation D1)
+// VERSION: v9.3.72 - PAC TRIPLE PROTECTION
+// MISE À JOUR: 2025-11-25 (Protection vidage inputs pour cases vides)
 //
+// 🔥 v9.3.72 PROTECTION VIDAGE: displayProductionData ne vide PAS si DIRTY
+//    - PROBLÈME CRITIQUE: Case vide dans D1 → opérateur saisit → save 5s attente
+//      Polling 3s → rowData=null → inputs VIDÉS → save écrit VIDE ❌
+//    - FIX: VÉRIFIER isDirty AVANT de vider inputs (section `else` rowData=null)
+//    - RÉSULTAT: Saisies dans cases vides protégées pendant timer save
 // 🔥 v9.3.71 D1 EVENTUAL CONSISTENCY: Protection 3s APRÈS save
-//    - PROBLÈME: Polling juste après save récupère encore anciennes valeurs D1
-//      Car D1 a une "eventual consistency" (délai propagation ~1-3s)
-//    - FIX: GARDER flag DIRTY 3s APRÈS save réussie (au lieu de retirer immédiatement)
-//    - RÉSULTAT: Protection UI continue pendant propagation D1
-// 🔥 v9.3.70 PAC ULTIME: Protection inputs DOM pour lignes DIRTY
-//    - Bloquer updateTableRowData() si isDirty → UI inputs protégés
-// 🔍 v9.3.69 DEBUG: Logs ultra-détaillés fetch D1 API
-// 🔥 v9.3.68 FIX: readRowDataFromDOM lit input.value (propriété JS)
+//    - Flag DIRTY 3s après save pour laisser D1 propager
+// 🔥 v9.3.70 PAC ULTIME: updateTableRowData bloque si DIRTY
+// 🔍 v9.3.69 DEBUG: Logs D1 API
+// 🔥 v9.3.68 FIX: readRowDataFromDOM lit input.value
 //    - AVANT: Lisait probablement attribut HTML value="42" (valeur initiale)
 //    - APRÈS: Lit propriété JavaScript input.value (valeur courante saisie "1000")
 //    - Logs détaillés: input.value vs getAttribute('value') vs defaultValue
@@ -4125,6 +4126,20 @@ class ProductionDashboard {
           }
         } else {
           // Aucune donnée pour cette ligne dans l'API
+          
+          // 🔥 v9.3.72: PROTECTION CRITIQUE - VÉRIFIER si ligne DIRTY avant de vider
+          // PROBLÈME: Opérateur saisit dans case vide → save en attente 5s
+          //           Polling à 3s → rowData=null → inputs VIDÉS → save écrit VIDE
+          // SOLUTION: NE PAS vider si ligne DIRTY (save en cours)
+          const rowId = row.dataset.id || `${hour}-${team}`;
+          const isDirty = window.ProductionSync?.getDirtyRows()?.has(rowId) || 
+                          window.ProductionSync?.getDirtyRows()?.has(String(row.dataset.id));
+          
+          if (isDirty) {
+            logger.info(`🛡️ [v9.3.72 displayProductionData] ${rowId}: DIRTY - SKIP vidage (saisie en cours)`);
+            return; // Ne pas toucher aux inputs si save en attente
+          }
+          
           const producedInput = row.querySelector('[data-field="quantity_produced"]');
           const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
           const commentInput = row.querySelector('[data-field="operator_comment"]');
