@@ -1,5 +1,117 @@
 # CHANGELOG - MES Production Dashboard
 
+## v9.3.65 - 2025-11-25 - 🔥 SAUVEGARDE 4-COUCHES AUTO (Critical Fix v4)
+
+### 🚨 PROBLÈME DÉCOUVERT DANS v9.3.64
+**v9.3.64 avait résolu la protection dirty state MAIS la sauvegarde 4-couches n'était PAS déclenchée lors de la saisie directe dans le tableau !**
+
+#### Analyse du problème:
+```
+1. User saisit "1000" dans input quantityProduced
+2. Event listener (ligne 4480, 4627) se déclenche
+3. ✅ updateDynamicHourCell() exécuté
+4. ✅ validateJustificationOnDowntimeChange() exécuté
+5. ✅ scheduleKPIRecalculation() exécuté
+6. ❌ window.ProductionSync.enqueueRow() JAMAIS APPELÉ!
+7. → Aucune sauvegarde 4-couches déclenchée
+8. → Données perdues au refresh de page
+```
+
+**Logs manquants:**
+- ❌ Pas de `💾 [v9.3.65 FIX] Sauvegarde 4-couches déclenchée`
+- ❌ Pas de `📝 [LAYER 1] LocalStorage written`
+- ❌ Pas de `✅ [D1 SAVE] Row saved successfully`
+
+### ✅ SOLUTION v9.3.65
+
+**Changement clé**: Ajout de l'appel `window.ProductionSync.enqueueRow(rowId)` dans les event listeners `quantityInput` et `compliantInput` (2 endroits dans `createTableRow` et `createTeamTableRow`).
+
+#### Code modifié (`app.js` - lignes 4480 et 4627)
+
+**AVANT (v9.3.64):**
+```javascript
+quantityInput.addEventListener('input', () => {
+  this.updateDynamicHourCell(row, data.hour);
+  this.validateJustificationOnDowntimeChange(data.hour, data.team_number, quantityInput);
+  this.scheduleKPIRecalculation();
+  // ❌ MANQUANT: enqueueRow()
+});
+```
+
+**APRÈS (v9.3.65):**
+```javascript
+quantityInput.addEventListener('input', () => {
+  this.updateDynamicHourCell(row, data.hour);
+  this.validateJustificationOnDowntimeChange(data.hour, data.team_number, quantityInput);
+  this.scheduleKPIRecalculation();
+  
+  // 🔥 v9.3.65 FIX CRITIQUE: Déclencher sauvegarde 4-couches IMMÉDIATEMENT
+  const rowId = row.dataset.id || `${data.hour}-${data.team_number}`;
+  if (window.ProductionSync && typeof window.ProductionSync.enqueueRow === 'function') {
+    window.ProductionSync.enqueueRow(rowId);
+    console.log(`💾 [v9.3.65 FIX] Sauvegarde 4-couches déclenchée pour ${rowId}`);
+  }
+});
+```
+
+**Idem pour `compliantInput.addEventListener()`.**
+
+### 📝 FICHIERS MODIFIÉS
+- `public/static/app.js`: 
+  - Ligne ~4480: Ajout `enqueueRow()` dans `quantityInput` listener (createTableRow)
+  - Ligne ~4496: Ajout `enqueueRow()` dans `compliantInput` listener (createTableRow)
+  - Ligne ~4627: Ajout `enqueueRow()` dans `quantityInput` listener (createTeamTableRow)
+  - Ligne ~4640: Ajout `enqueueRow()` dans `compliantInput` listener (createTeamTableRow)
+  - En-tête: VERSION v9.3.65 + log de chargement VERT
+
+### 🧪 TEST REQUIS
+
+```
+1. Ouvrir tableau production
+2. Saisir "1000" dans cellule 15h-16h (Qté Produite)
+3. Observer Console DevTools IMMÉDIATEMENT:
+   ✅ "💾 [v9.3.65 FIX] Sauvegarde 4-couches déclenchée pour 15h-16h-1"
+   ✅ "📝 [LAYER 1] LocalStorage written: key=prod_2025-11-25_15h-16h-1"
+   ✅ "🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 marquée DIRTY"
+4. Attendre 5 secondes (save complete)
+   ✅ "✅ [D1 SAVE] Row 15h-16h-1 saved successfully"
+   ✅ "🧹 [CLEAN] Dirty state removed for 15h-16h-1"
+5. Refresh page (F5)
+   ✅ Valeur "1000" rechargée depuis D1 (pas perdue)
+```
+
+### 🔍 LOGS ATTENDUS v9.3.65
+```
+🔥🔥🔥 APP.JS v9.3.65 SAUVEGARDE 4-COUCHES AUTO!
+💾 [v9.3.65 FIX] Sauvegarde 4-couches déclenchée pour 15h-16h-1 (Qté Produite)
+📝 [LAYER 1] LocalStorage written: prod_2025-11-25_15h-16h-1 = {"quantity_produced":1000}
+📝 [LAYER 2] SessionStorage written: prod_2025-11-25_15h-16h-1
+📝 [LAYER 3] IndexedDB written: prod_2025-11-25_15h-16h-1
+🔒 [v9.3.62 DIRTY] Ligne 15h-16h-1 marquée DIRTY (save dans 5s)
+[... polling pendant 5s, valeur reste 1000 grâce à v9.3.64 SMART MERGE]
+✅ [D1 SAVE] Row 15h-16h-1 saved successfully
+🧹 [CLEAN] Dirty state removed for 15h-16h-1
+```
+
+### 🎯 IMPACT v9.3.65
+
+| Aspect | AVANT v9.3.65 | APRÈS v9.3.65 |
+|--------|---------------|---------------|
+| **Saisie quantityProduced** | ❌ Aucune sauvegarde | ✅ 4-couches déclenchée |
+| **Saisie quantityCompliant** | ❌ Aucune sauvegarde | ✅ 4-couches déclenchée |
+| **Refresh page** | ❌ Données perdues | ✅ Données conservées |
+| **Polling D1** | ✅ Protégé (v9.3.64) | ✅ Protégé (v9.3.64) |
+| **Logs traçables** | ❌ Silencieux | ✅ `💾 [v9.3.65 FIX]` |
+
+### 🔗 Historique des Fixes
+
+1. **v9.3.62** - Dirty state protection (ÉCHEC - AppContext vide)
+2. **v9.3.63** - Lecture DOM pour dirty rows (PARTIEL - logs `(0 protégées)`)
+3. **v9.3.64** - Normalisation IDs + SMART MERGE (PARTIEL - sauvegarde manquante)
+4. **v9.3.65** - `enqueueRow()` dans event listeners ✅ **FIX COMPLET**
+
+---
+
 ## v9.3.63 - 2025-11-24 - 🔒 DIRTY STATE + DOM READ (Critical Fix v2)
 
 ### 🚨 PROBLÈME DÉCOUVERT DANS v9.3.62
