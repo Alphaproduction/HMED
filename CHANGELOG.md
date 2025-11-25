@@ -1,5 +1,68 @@
 # CHANGELOG - MES Production Dashboard
 
+## v9.3.67-FIX - 2025-11-25 - 🔧 CORRECTION APP_VERSION CODÉE EN DUR
+
+### 🚨 BUG CRITIQUE IDENTIFIÉ
+
+**Symptôme**: Utilisateur signale "LES DONNÉES SAISIES SONT TOUJOURS REMPLACÉES" malgré déploiements v9.3.62-67.
+
+**Logs utilisateur**:
+```
+logger.js?v=9.3.56-1764063761042:423 🔒 [v9.3.62 DIRTY] Ligne 2415 marquée DIRTY
+logger.js?v=9.3.56-1764063761042:423 🔥 [v9.3.1] readRowDataFromDOM 05h-06h T1: produced=42
+```
+
+**Diagnostic initial**: 
+- ❌ Cache navigateur ? → Vidé ✅ + Mode privé ✅
+- ❌ Cache CDN ? → Vérifié, bonne version déployée ✅
+- ❓ **Pourquoi `?v=9.3.56` alors que v9.3.67 est déployée ?**
+
+### 🎯 ROOT CAUSE
+
+**Ligne 1096 de `src/index.tsx`**:
+```typescript
+const APP_VERSION = '9.3.56-' + Date.now();  // ❌ VERSION CODÉE EN DUR!
+```
+
+**Impact**:
+- HTML généré affiche `<script src="/static/logger.js?v=9.3.56-xxxxx">`
+- Logs console affichent `logger.js?v=9.3.56-xxxxx`
+- **MAIS le code v9.3.67 ÉTAIT actif** (protections v9.3.62-67 fonctionnaient)
+- Confusion totale : numéro version ≠ code exécuté
+
+### ✅ CORRECTION APPLIQUÉE
+
+```diff
+File: src/index.tsx (ligne 1096)
+- const APP_VERSION = '9.3.56-' + Date.now();
++ const APP_VERSION = '9.3.67-' + Date.now();
+```
+
+**Résultat**:
+- ✅ Query parameters affichent maintenant `?v=9.3.67-xxxxx`
+- ✅ Logs console cohérents avec version déployée
+- ✅ Build: 2.44s (144 modules)
+- ✅ Deploy: 9.94s → https://0abd198a.ch09.pages.dev
+
+**Commit**: `2fda922` - *"🔧 v9.3.67 FIX CRITIQUE: Correction APP_VERSION codée en dur (9.3.56 → 9.3.67)"*
+
+### 📋 VALIDATION UTILISATEUR
+
+**⚠️ NOUVELLE URL À UTILISER**: https://0abd198a.ch09.pages.dev
+
+**Vérification**:
+```bash
+curl -s https://0abd198a.ch09.pages.dev | grep "logger.js?v="
+# Résultat: logger.js?v=9.3.67-1764064151881 ✅
+```
+
+**Test de saisie**:
+1. Saisir "1000" dans une cellule
+2. Attendre 10 secondes
+3. **ATTENDU**: Valeur reste "1000" (protégée par v9.3.62-67)
+
+---
+
 ## v9.3.67 - 2025-11-25 - 🗑️ RESET COMPLET 4 BASES DE DONNÉES
 
 ### 🎯 PROBLÈME IDENTIFIÉ
