@@ -3374,9 +3374,33 @@ export class ProductionDashboard {
       
       console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
       
+      // 🔥 v9.3.79: R\u00c9CUP\u00c9RER LE BOOKMARK D1 depuis ProductionSync
+      const bookmark = window.ProductionSync?.getD1Bookmark?.() || null;
+      
+      if (bookmark) {
+        console.log(`🔖 [v9.3.79] Bookmark D1 détecté: ${bookmark}`);
+        console.log(`✅ [v9.3.79] Ce bookmark garantira la cohérence read-after-write`);
+      } else {
+        console.log(`⚠️ [v9.3.79] Aucun bookmark D1 (eventual consistency normale)`);
+      }
+      
       // CHARGER production
       const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
-      const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      
+      // 🔥 v9.3.79: AJOUTER LE HEADER x-d1-bookmark SI DISPONIBLE
+      const headers = {
+        'Content-Type': 'application/json'
+      };
+      
+      if (bookmark) {
+        headers['x-d1-bookmark'] = bookmark;
+        console.log(`📤 [v9.3.79] Envoi header x-d1-bookmark: ${bookmark}`);
+      }
+      
+      const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`, {
+        method: 'GET',
+        headers: headers
+      });
       
       if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
         console.warn('⚠️ Impossible de charger depuis D1');

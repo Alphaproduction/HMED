@@ -20,9 +20,9 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.78 - DEBUG PERSISTENCE D1', 'background: #f00; color: #fff; font-size: 20px; padding: 10px;');
-console.log('🚨 [v9.3.78] DEBUG: Vérification COMPLÈTE backend + frontend (mismatch detection)');
-console.log('🔍 [v9.3.78] OBJECTIF: Identifier pourquoi D1 retourne NULL après save réussi');
+console.log('%c🔄 PRODUCTION SYNC v9.3.79 - D1 SESSION API FIX', 'background: #0f0; color: #000; font-size: 20px; padding: 10px;');
+console.log('✅ [v9.3.79] FIX: D1 Session API (x-d1-bookmark) pour read-after-write consistency');
+console.log('🔖 [v9.3.79] SOLUTION: Bookmark D1 stocké en mémoire et envoyé dans GET pour éviter stale reads');
 console.log('✅ [v9.3.77] TRAÇAGE: Logs détaillés pour identifier SECOND SAVE qui écrase valeur');
 console.log('✅ [v9.3.74] RELOAD GRAPH: 6s post-save (au lieu de 2s) pour attendre propagation D1');
 console.log('✅ [v9.3.73] D1 PROPAGATION: 5s post-save (au lieu de 3s)');
@@ -38,6 +38,10 @@ class ProductionSync {
     
     // File d'attente simple (array d'IDs)
     this.queue = [];
+    
+    // 🔥 v9.3.79: BOOKMARK D1 pour read-after-write consistency
+    // Stocke le dernier bookmark reçu après chaque sauvegarde POST
+    this.d1Bookmark = null;
     
     // 🔥 v9.0.0: DEBOUNCE 5 SECONDES
     this.debounceTimers = new Map();  // rowId → timerId
@@ -214,6 +218,15 @@ class ProductionSync {
    */
   getDirtyRows() {
     return new Set(this.dirtyRows);
+  }
+  
+  /**
+   * 🔥 v9.3.79: GET D1 BOOKMARK
+   * Retourne le bookmark D1 actuel (null si aucun)
+   * Utilisé par loadProductionData() pour garantir read-after-write consistency
+   */
+  getD1Bookmark() {
+    return this.d1Bookmark;
   }
   
   /**
@@ -626,9 +639,18 @@ class ProductionSync {
         const responseBody = await d1Response.clone().json();
         console.log(`   → d1Response.body:`, responseBody);
         
+        // 🔥 v9.3.79: STOCKER LE BOOKMARK D1
+        if (responseBody.bookmark) {
+          this.d1Bookmark = responseBody.bookmark;
+          console.log(`🔖 [v9.3.79] Bookmark D1 stocké: ${this.d1Bookmark}`);
+          console.log(`✅ [v9.3.79] Ce bookmark sera utilisé dans les prochains GET pour garantir cohérence`);
+        } else {
+          console.warn(`⚠️ [v9.3.79] Aucun bookmark D1 reçu du backend`);
+        }
+        
         // 🔥 v9.3.78: VÉRIFIER LES DONNÉES RETOURNÉES PAR LE BACKEND
         if (responseBody.verification) {
-          console.log(`🔍 [v9.3.78 FRONTEND] Vérification backend retournée:`);
+          console.log(`🔍 [v9.3.79 FRONTEND] Vérification backend retournée:`);
           console.log(`   → quantity_produced: ${JSON.stringify(responseBody.verification.quantity_produced)}`);
           console.log(`   → quantity_compliant: ${JSON.stringify(responseBody.verification.quantity_compliant)}`);
           
@@ -639,15 +661,15 @@ class ProductionSync {
           const receivedCompliant = responseBody.verification.quantity_compliant;
           
           if (receivedProduced !== sentProduced || receivedCompliant !== sentCompliant) {
-            console.error(`🚨🚨🚨 [v9.3.78 FRONTEND MISMATCH] 🚨🚨🚨`);
+            console.error(`🚨🚨🚨 [v9.3.79 FRONTEND MISMATCH] 🚨🚨🚨`);
             console.error(`   ENVOYÉ: produced=${JSON.stringify(sentProduced)}, compliant=${JSON.stringify(sentCompliant)}`);
             console.error(`   REÇU:   produced=${JSON.stringify(receivedProduced)}, compliant=${JSON.stringify(receivedCompliant)}`);
           } else {
-            console.log(`✅ [v9.3.78 FRONTEND] Vérification OK: match parfait`);
+            console.log(`✅ [v9.3.79 FRONTEND] Vérification OK: match parfait`);
           }
         }
       } catch (err) {
-        console.warn(`⚠️ [v9.3.69] Impossible de lire body:`, err);
+        console.warn(`⚠️ [v9.3.79] Impossible de lire body:`, err);
       }
     }
     

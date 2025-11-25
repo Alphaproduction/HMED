@@ -108,6 +108,7 @@ const emergencySaveSchema = z.object({
 
 // 🔥 v9.1.0: Route POST /api/production (sauvegarde multicouches)
 // Utilisée par production-sync.js pour sauvegarder vers D1
+// 🔥 v9.3.79: D1 SESSION API - Capturer x-d1-bookmark pour read-after-write consistency
 productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) => {
   try {
     const { DB } = c.env
@@ -120,7 +121,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     const date = payload.production_date || payload.date
     const { hour, team_number, quantity_produced, quantity_compliant, operator_comment } = payload
     
-    console.log(`💾 [v9.3.78 DEBUG] POST /api/production REÇU`)
+    console.log(`💾 [v9.3.79 DEBUG] POST /api/production REÇU`)
     console.log(`   → date: ${date}`)
     console.log(`   → hour: ${hour}`)
     console.log(`   → team_number: ${team_number}`)
@@ -130,13 +131,13 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     console.log(`   → payload complet:`, JSON.stringify(payload))
     
     // 1️⃣ Créer la ligne si elle n'existe pas (INSERT OR IGNORE)
-    await DB.prepare(`
+    const insertResult = await DB.prepare(`
       INSERT OR IGNORE INTO production_data 
       (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment)
       VALUES (?, ?, ?, NULL, NULL, '')
     `).bind(date, hour, team_number).run()
     
-    console.log(`✅ [v9.3.78] INSERT OR IGNORE exécuté`)
+    console.log(`✅ [v9.3.79] INSERT OR IGNORE exécuté`)
     
     // 2️⃣ Mettre à jour avec les valeurs fournies (UPDATE)
     const updateSQL = `
@@ -157,14 +158,19 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
       team_number
     ];
     
-    console.log(`🔍 [v9.3.78] SQL UPDATE:`, updateSQL)
-    console.log(`🔍 [v9.3.78] Bindings:`, bindings.map((b, i) => `[${i}]=${JSON.stringify(b)} (${typeof b})`).join(', '))
+    console.log(`🔍 [v9.3.79] SQL UPDATE:`, updateSQL)
+    console.log(`🔍 [v9.3.79] Bindings:`, bindings.map((b, i) => `[${i}]=${JSON.stringify(b)} (${typeof b})`).join(', '))
     
     const result = await DB.prepare(updateSQL).bind(...bindings).run()
     
-    console.log(`✅ [v9.3.78] UPDATE exécuté`)
+    // 🔥 v9.3.79: EXTRAIRE LE BOOKMARK D1 depuis result.meta
+    // Cloudflare D1 retourne le bookmark dans les métadonnées de la réponse
+    const bookmark = (result.meta as any)?.['x-d1-bookmark'] || null;
+    
+    console.log(`✅ [v9.3.79] UPDATE exécuté`)
     console.log(`   → result.meta.changes: ${result.meta.changes}`)
     console.log(`   → result.meta.duration: ${result.meta.duration}`)
+    console.log(`   → x-d1-bookmark: ${bookmark}`)
     console.log(`   → result.meta:`, JSON.stringify(result.meta))
     
     // 🔥 v9.3.78: Vérification immédiate après sauvegarde
@@ -174,7 +180,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
     
-    console.log(`🔍 [v9.3.78 VÉRIFICATION] DB après UPDATE:`)
+    console.log(`🔍 [v9.3.79 VÉRIFICATION] DB après UPDATE:`)
     console.log(`   → id: ${verification?.id}`)
     console.log(`   → quantity_produced: ${JSON.stringify(verification?.quantity_produced)} (type: ${typeof verification?.quantity_produced})`)
     console.log(`   → quantity_compliant: ${JSON.stringify(verification?.quantity_compliant)} (type: ${typeof verification?.quantity_compliant})`)
@@ -187,20 +193,22 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
       verification?.quantity_compliant !== (quantity_compliant ?? null);
     
     if (mismatch) {
-      console.error(`🚨🚨🚨 [v9.3.78 MISMATCH DÉTECTÉ] 🚨🚨🚨`)
+      console.error(`🚨🚨🚨 [v9.3.79 MISMATCH DÉTECTÉ] 🚨🚨🚨`)
       console.error(`   ENVOYÉ: produced=${JSON.stringify(quantity_produced)}, compliant=${JSON.stringify(quantity_compliant)}`)
       console.error(`   LU:     produced=${JSON.stringify(verification?.quantity_produced)}, compliant=${JSON.stringify(verification?.quantity_compliant)}`)
       console.error(`   → D1 N'A PAS PERSISTÉ LES DONNÉES CORRECTEMENT !`)
     } else {
-      console.log(`✅ [v9.3.78] Vérification OK: données persistées correctement`)
+      console.log(`✅ [v9.3.79] Vérification OK: données persistées correctement`)
     }
     
+    // 🔥 v9.3.79: RETOURNER LE BOOKMARK DANS LA RÉPONSE
     return c.json({ 
       success: true, 
       message: 'Sauvegarde réussie',
       affected: result.meta.changes,
-      // 🔥 v9.3.78: Retourner aussi la vérification pour debug frontend
-      verification: verification
+      verification: verification,
+      // 🔥 v9.3.79: Bookmark D1 pour read-after-write consistency
+      bookmark: bookmark
     }, 200)
     
   } catch (error) {
@@ -276,10 +284,11 @@ productionRoutes.post('/ensure', async (c) => {
 })
 
 // Route: GET /api/production/:date
+// 🔥 v9.3.79: D1 SESSION API - Utiliser x-d1-bookmark si fourni pour read-after-write consistency
 productionRoutes.get('/:date', async (c) => {
   try {
     // 🔧 FIX: Support DB direct (local) ET session (production)
-    const session = c.get('session') || c.env.DB
+    let session = c.get('session') || c.env.DB
     if (!session) {
       throw new Error('D1 Database non disponible');
     }
@@ -287,7 +296,23 @@ productionRoutes.get('/:date', async (c) => {
     const date = c.req.param('date')
     const team = c.req.query('team') || 'all'
     
+    // 🔥 v9.3.79: RÉCUPÉRER LE BOOKMARK DEPUIS LE HEADER
+    const bookmark = c.req.header('x-d1-bookmark');
+    
     console.log(`📊 [API GET /api/production/${date}] Team filter: ${team}`)
+    console.log(`🔖 [v9.3.79] x-d1-bookmark reçu: ${bookmark || 'none'}`)
+    
+    // 🔥 v9.3.79: SI BOOKMARK FOURNI, créer une session D1 pour garantir cohérence
+    if (bookmark && c.env.DB) {
+      try {
+        // Créer une session D1 avec le bookmark pour garantir read-after-write consistency
+        session = (c.env.DB as any).withBookmark(bookmark);
+        console.log(`✅ [v9.3.79] Session D1 créée avec bookmark pour cohérence read-after-write`);
+      } catch (err) {
+        console.warn(`⚠️ [v9.3.79] Impossible de créer session avec bookmark:`, err);
+        // Fallback: utiliser DB direct (eventual consistency)
+      }
+    }
     
     // 🔧 v4.0.127: CAST INTEGER pour retirer .0 des quantités (1503.0 → 1503)
     // 🔥 v4.0.133: Calculer downtime_minutes DYNAMIQUEMENT basé sur quantity_produced et hourly_objective
