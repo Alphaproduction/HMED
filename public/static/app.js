@@ -3,6 +3,8 @@
 // VERSION: v9.3.74 - FIX RELOAD GRAPH 6S POST-SAVE
 // MISE À JOUR: 2025-11-25 (Protection vidage inputs pour cases vides)
 //
+// 🔥 v9.3.76 FIX AUTO-COPIE: event.isTrusted pour éviter copie programmatique
+// 🔥 v9.3.76 PROTECTION loadProductionData(): lignes 659, 2581, 2640 (dateChange, teamChange, needsTeamReload)
 // 🔥 v9.3.75 PROTECTION RELOAD MULTIPLES: Vérifier DIRTY avant TOUS les loadProductionData()
 //    - Ligne 1624: Détection tableau vide
 //    - Ligne 14529: syncTableContent()
@@ -656,10 +658,16 @@ class ProductionDashboard {
     this.updateTraceabilityDisplay(); // 📋 NOUVEAU: Affichage traçabilité
     
     // 🔧 v3.0.4: Si une équipe spécifique a été restaurée, recharger les données filtrées
+    // 🔥 v9.3.76: Protection DIRTY avant reload
     if (this.needsTeamReload) {
       logger.info(`🔄 [Init] Rechargement des données pour équipe: ${this.currentTeam}`);
       setTimeout(() => {
-        this.loadProductionData();
+        const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+        if (dirtyRows.size > 0) {
+          logger.warn(`🛡️ [v9.3.76 needsTeamReload] ${dirtyRows.size} dirty rows → SKIP reload`);
+        } else {
+          this.loadProductionData();
+        }
         this.needsTeamReload = false;
       }, 800); // Après le délai de restoreFromLocalCache (500ms) + marge
     }
@@ -1793,11 +1801,20 @@ class ProductionDashboard {
       if (field === 'quantity_produced') {
         logger.info(`📋 [AUTO-COPIE] Début: Qté Produite = ${target.value}`);
         
+        // 🔥 v9.3.76: PROTECTION AUTO-COPIE - Seulement si event utilisateur RÉEL
+        // PROBLÈME: updateTableRowData() modifie input.value → trigger 'input' event
+        //           → AUTO-COPIE écrase compliant avec anciennes données
+        // SOLUTION: Vérifier event.isTrusted (true=utilisateur, false=programmatique)
+        if (!e.isTrusted) {
+          logger.warn(`🛡️ [v9.3.76 AUTO-COPIE] Event programmatique détecté → SKIP auto-copie`);
+          return; // Ne PAS copier si modification programmatique
+        }
+        
         // Trouver l'input "Qté Conforme" dans la même ligne
         const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
         
         if (compliantInput) {
-          // ✅ COPIE INSTANTANÉE
+          // ✅ COPIE INSTANTANÉE (seulement si utilisateur réel)
           compliantInput.value = target.value;
           logger.info(`✅ [AUTO-COPIE] Qté Produite (${target.value}) → Qté Conforme (${compliantInput.value})`);
         } else {
@@ -2573,7 +2590,14 @@ class ProductionDashboard {
           logger.debug('[productionDate change] Synchronisation tableDateFilter:', this.currentDate);
         }
         
-        this.loadProductionData();
+        // 🔥 v9.3.76: Protection DIRTY avant reload
+        const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+        if (dirtyRows.size > 0) {
+          logger.warn(`🛡️ [v9.3.76 dateChange] ${dirtyRows.size} dirty rows → SKIP reload (attente saves)`);
+          // TODO: Afficher message utilisateur "Sauvegarde en cours, veuillez patienter"
+        } else {
+          this.loadProductionData();
+        }
       });
     }
     
@@ -2622,7 +2646,14 @@ class ProductionDashboard {
         // 🔧 v3.0.3: Sauvegarder l'équipe dans localStorage
         localStorage.setItem('currentTeam', this.currentTeam);
         logger.debug(`💾 [teamFilter] Équipe sauvegardée: ${this.currentTeam}`);
-        await this.loadProductionData(); // 🚨 v2.3.9: Ajout await manquant
+        
+        // 🔥 v9.3.76: Protection DIRTY avant reload
+        const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+        if (dirtyRows.size > 0) {
+          logger.warn(`🛡️ [v9.3.76 teamChange] ${dirtyRows.size} dirty rows → SKIP reload`);
+        } else {
+          await this.loadProductionData(); // 🚨 v2.3.9: Ajout await manquant
+        }
         
         // 🎯 CORRECTION CRITIQUE: Forcer la mise à jour des KPIs TRS/TRG après le filtrage
         // Utiliser un court délai pour s'assurer que loadProductionData() a terminé
