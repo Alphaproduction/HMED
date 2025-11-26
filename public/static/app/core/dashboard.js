@@ -3193,18 +3193,34 @@ export class ProductionDashboard {
     console.log(`📊 [v9.2.2] ${filteredData.length} lignes après filtre équipe (TOUTES conservées)`);
     
     // ═══════════════════════════════════════════════════════════════
-    // CALCUL MÉTRIQUES GLOBALES
+    // 🔥 v9.4.2: CORRECTION CRITIQUE - Filtrer heures sans production pour TRS/TRG globaux
+    // ═══════════════════════════════════════════════════════════════
+    // PROBLÈME: Les heures avec 0 production diluaient le TRS/TRG global
+    // SOLUTION: Appliquer la même logique de filtrage que ProductionCalc.calculateTRSData
+    const productiveData = filteredData.filter(row => {
+      const qty = Number(row.quantity_produced) || 0;
+      const compliant = Number(row.quantity_compliant) || 0;
+      // Garder uniquement les lignes avec production > 0 OU explicitement saisies
+      return (qty > 0 || compliant > 0) || (row.quantity_produced !== null && row.quantity_produced !== undefined);
+    });
+    
+    console.log(`📊 [v9.4.2] ${productiveData.length} lignes productives (filtrées pour TRS/TRG globaux)`);
+    console.log(`📊 [v9.4.2] ${filteredData.length - productiveData.length} lignes sans production (exclues du calcul global)`);
+    
+    // ═══════════════════════════════════════════════════════════════
+    // CALCUL MÉTRIQUES GLOBALES (sur données filtrées)
     // ═══════════════════════════════════════════════════════════════
     let totalProduced = 0, totalCompliant = 0, totalDowntime = 0, totalDowntimeJustified = 0;
     
-    filteredData.forEach(row => {
+    productiveData.forEach(row => {
       totalProduced += row.quantityProduced || 0;
       totalCompliant += row.quantityCompliant || 0;
       totalDowntime += row.downtime || 0;
       totalDowntimeJustified += row.downtimeJustified || 0;
     });
     
-    const tempsDisponibleTotal = (filteredData.length * 60) - 30;
+    // 🔥 v9.4.2: Utiliser productiveData.length au lieu de filteredData.length
+    const tempsDisponibleTotal = (productiveData.length * 60) - 30;
     const tempsFonctionnement = tempsDisponibleTotal - (totalDowntime - totalDowntimeJustified);
     const cadenceTheorique = this.theoreticalRate || 60;
     const quantiteTheorique = cadenceTheorique * tempsFonctionnement;
@@ -3265,11 +3281,11 @@ export class ProductionDashboard {
       disponibilite: Math.min(disponibilite, 100),
       tauxQualite: Math.min(tauxQualite, 100),
       tauxPerformance: Math.min(tauxPerformance, 100),
-      lignesCalculees: filteredData.length
+      lignesCalculees: productiveData.length // 🔥 v9.4.2: Nombre de lignes PRODUCTIVES
     };
     
-    console.log(`✅ [v4.0.159] Globales: TRS=${globalMetrics.trs.toFixed(1)}%, TRG=${globalMetrics.trg.toFixed(1)}%`);
-    console.log(`✅ [v4.0.159] Horaires: ${hourlyMetrics.length} métriques calculées`);
+    console.log(`✅ [v9.4.2] Globales (${productiveData.length} heures productives): TRS=${globalMetrics.trs.toFixed(1)}%, TRG=${globalMetrics.trg.toFixed(1)}%`);
+    console.log(`✅ [v9.4.2] Horaires: ${hourlyMetrics.length} métriques calculées (incluant heures à 0)`);
     
     return {
       global: globalMetrics,
