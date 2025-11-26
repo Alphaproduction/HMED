@@ -17969,35 +17969,4 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href = '/static/login.html';
     }
   }
-});teur pour le bouton "Passer l'intro"
-    const skipButton = document.getElementById('skip-intro-button');
-    if (skipButton) {
-      skipButton.addEventListener('click', () => {
-        logger.info('⏭️ Utilisateur a cliqué sur "Passer l\'intro"');
-        hideIntro();
-      });
-      
-      // Effet hover
-      skipButton.addEventListener('mouseenter', () => {
-        skipButton.style.background = 'rgba(255,255,255,0.25)';
-        skipButton.style.borderColor = 'rgba(255,255,255,0.5)';
-        skipButton.style.transform = 'scale(1.05)';
-      });
-      skipButton.addEventListener('mouseleave', () => {
-        skipButton.style.background = 'rgba(255,255,255,0.15)';
-        skipButton.style.borderColor = 'rgba(255,255,255,0.3)';
-        skipButton.style.transform = 'scale(1)';
-      });
-    }
-
-  } else {
-    logger.warn('⚠️ Éléments vidéo d\'introduction non trouvés, fonctionnalité optionnelle désactivée');
-    
-    // 🔥 v9.0.6: Si pas de vidéo intro, vérifier quand même l'authentification
-    const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
-    if (!isAuthenticated) {
-      logger.warn('❌ Utilisateur non authentifié → Redirection vers login');
-      window.location.href = '/static/login.html';
-    }
-  }
 });
