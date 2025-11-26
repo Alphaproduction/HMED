@@ -13,7 +13,18 @@ echo "📦 [COPY] Copie fichiers statiques..."
 cp -r public/* dist/
 echo "   → Fichiers publics copiés"
 
-# 3. Build backend TypeScript avec esbuild (simple)
+# 3. Créer _routes.json pour Cloudflare Pages
+echo "📝 [ROUTES] Création _routes.json..."
+cat > dist/_routes.json << 'ROUTES_EOF'
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": ["/static/*", "/*.ico", "/*.html", "/*.mp4", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.jpeg", "/*.gif", "/*.svg", "/*.woff", "/*.woff2", "/*.ttf", "/*.eot"]
+}
+ROUTES_EOF
+echo "   → _routes.json créé"
+
+# 4. Build backend TypeScript avec esbuild (simple)
 echo "🔨 [BACKEND] Build TypeScript avec esbuild..."
 npx esbuild src/index.tsx \
   --bundle \
