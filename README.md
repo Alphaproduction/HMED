@@ -69,7 +69,11 @@ const tempsDisponibleTotal = (filteredData.length * 60) - 30;  // 16 heures
 
 #### Changement dans calculateAllMetrics()
 
-**Fichier** : `public/static/app/core/dashboard.js` (ligne ~3195)
+**Fichiers modifiés** : 
+- ✅ `public/static/app/core/dashboard.js` (ligne ~3195) 
+- ✅ `public/static/app.js` (ligne ~3575) - **FIX FINAL v9.4.2**
+
+**Note importante** : La correction a été appliquée dans **DEUX fichiers** car `app.js` contenait également un calcul TRS/TRG global qui écrasait les valeurs calculées par `dashboard.js`. Le second fichier de logs utilisateur (`1764120250`) montrait que seul `dashboard.js` avait été corrigé initialement, nécessitant un fix complémentaire dans `app.js`.
 
 ```javascript
 // ❌ AVANT v9.4.2:
