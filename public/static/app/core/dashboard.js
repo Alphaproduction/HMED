@@ -3204,8 +3204,8 @@ export class ProductionDashboard {
       return (qty > 0 || compliant > 0) || (row.quantity_produced !== null && row.quantity_produced !== undefined);
     });
     
-    console.log(`📊 [v9.4.2] ${productiveData.length} lignes productives (filtrées pour TRS/TRG globaux)`);
-    console.log(`📊 [v9.4.2] ${filteredData.length - productiveData.length} lignes sans production (exclues du calcul global)`);
+    console.log(`📊 [v9.4.3] ${productiveData.length} lignes productives (filtrées pour TRS/TRG globaux)`);
+    console.log(`📊 [v9.4.3] ${filteredData.length - productiveData.length} lignes sans production (exclues du calcul global)`);
     
     // ═══════════════════════════════════════════════════════════════
     // CALCUL MÉTRIQUES GLOBALES (sur données filtrées)
@@ -3322,8 +3322,8 @@ export class ProductionDashboard {
       lignesCalculees: productiveData.length // 🔥 v9.4.2: Nombre de lignes PRODUCTIVES
     };
     
-    console.log(`✅ [v9.4.2] Globales (${productiveData.length} heures productives): TRS=${globalMetrics.trs.toFixed(1)}%, TRG=${globalMetrics.trg.toFixed(1)}%`);
-    console.log(`✅ [v9.4.2] Horaires: ${hourlyMetrics.length} métriques calculées (incluant heures à 0)`);
+    console.log(`✅ [v9.4.3] Globales (${productiveData.length} heures productives): TRS=${globalMetrics.trs.toFixed(1)}%, TRG=${globalMetrics.trg.toFixed(1)}%`);
+    console.log(`✅ [v9.4.3] Horaires: ${hourlyMetrics.length} métriques calculées (incluant heures à 0)`);
     
     return {
       global: globalMetrics,
