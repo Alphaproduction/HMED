@@ -981,17 +981,18 @@ class ProductionDashboard {
         
         // 🔥 FIX PROFOND: Distinguer null (non saisie) de 0 (vraiment zéro)
         // 🔧 v1.0.5: Préserver "00" comme STRING pour différencier de 0
+        // 🐛 v9.4.8: FIX CRITIQUE - TOUJOURS convertir en Number pour éviter concaténation string
         const producedInput = cells[2]?.querySelector('input');
         const producedRawValue = producedInput ? producedInput.value : cells[2]?.textContent?.trim();
         const quantityProduced = (producedRawValue === null || producedRawValue === undefined || producedRawValue === '')
           ? null
-          : (window.safeParseValue ? window.safeParseValue(producedRawValue) : producedRawValue);
+          : (window.safeParseValue ? window.safeParseValue(producedRawValue) : Number(producedRawValue));
         
         const compliantInput = cells[3]?.querySelector('input');
         const compliantRawValue = compliantInput ? compliantInput.value : cells[3]?.textContent?.trim();
         const quantityCompliant = (compliantRawValue === null || compliantRawValue === undefined || compliantRawValue === '')
           ? null
-          : (window.safeParseValue ? window.safeParseValue(compliantRawValue) : compliantRawValue);
+          : (window.safeParseValue ? window.safeParseValue(compliantRawValue) : Number(compliantRawValue));
         
         const team = parseInt(cells[1]?.textContent?.trim()) || 1;
         
@@ -1089,13 +1090,14 @@ class ProductionDashboard {
     
     // Calculer les totaux
     // 🔥 v4.0.147: INCLURE TOUS les arrêts (justifiés + non justifiés)
+    // 🐛 v9.4.8: FIX CRITIQUE - Forcer Number() pour éviter concaténation string
     const totals = tableData.reduce((acc, row) => {
-      acc.totalProduced += row.quantityProduced;
-      acc.totalCompliant += row.quantityCompliant;
-      acc.totalRejected += row.rejectedQuantity;
+      acc.totalProduced += Number(row.quantityProduced) || 0;
+      acc.totalCompliant += Number(row.quantityCompliant) || 0;
+      acc.totalRejected += Number(row.rejectedQuantity) || 0;
       
       // 🔥 v4.0.147: TOTAL = TOUS les arrêts (justifiés + non justifiés)
-      acc.totalDowntime += row.downtime;
+      acc.totalDowntime += Number(row.downtime) || 0;
       
       if (row.hasJustification || row.downtimeJustified) {
         console.log(`✅ [v4.0.147 KPI] Arrêt justifié INCLUS: ${row.hour} T${row.team} - ${row.downtime.toFixed(1)}min`);
@@ -1356,12 +1358,13 @@ class ProductionDashboard {
   
   calculateAdvancedStats(tableData) {
     // 🔧 v1.0.8: Utiliser toNumber() pour gérer "00" correctement
+    // 🐛 v9.4.8: FIX - Appliquer toNum() à TOUTES les valeurs pour éviter concat string
     const toNum = window.toNumber || Number;
     const totals = tableData.reduce((acc, row) => {
       acc.totalProduced += toNum(row.quantityProduced);
       acc.totalCompliant += toNum(row.quantityCompliant);
-      acc.totalRejected += row.rejectedQuantity;
-      acc.totalDowntime += row.downtime;
+      acc.totalRejected += toNum(row.rejectedQuantity);
+      acc.totalDowntime += toNum(row.downtime);
       return acc;
     }, { totalProduced: 0, totalCompliant: 0, totalRejected: 0, totalDowntime: 0 });
     
@@ -7939,26 +7942,26 @@ class ProductionDashboard {
     // 🔥 v9.0.8: FONCTION DÉSACTIVÉE - production-sync.js gère maintenant
     const scheduleRowSave = (triggerType = 'input') => {
       // ❌ DÉSACTIVÉ: production-sync.js (v9.0.0) gère la sauvegarde multicouches
-      console.log('[v9.0.8] scheduleRowSave() désactivé - production-sync.js actif');
+      console.log(`🔥🔥🔥 [v9.4.7 TRACE] scheduleRowSave(${triggerType}) appelé pour row ${row.dataset.id}`);
       
       // 🔥 CONNECTER LE NOUVEAU SYSTÈME DE SAUVEGARDE (majuscule!)
       const rowId = row.dataset.id;
       if (window.ProductionSync && typeof window.ProductionSync.enqueueRow === 'function') {
         window.ProductionSync.enqueueRow(rowId);
+        console.log(`✅ [v9.4.7 TRACE] enqueueRow(${rowId}) appelé avec succès`);
       } else {
-        console.error('❌ [v9.0.8] window.ProductionSync non disponible!');
+        console.error('❌ [v9.4.7] window.ProductionSync non disponible!');
       }
     };
     
     inputs.forEach(input => {
       // 🎯 MISE À JOUR INSTANTANÉE DE L'UI (pour les autres champs comme commentaires)
       input.addEventListener('input', (e) => {
-        // Skip si quantity_produced ou quantity_compliant (déjà géré par délégation)
-        if (input.dataset.field === 'quantity_produced' || input.dataset.field === 'quantity_compliant') {
-          return; // La délégation s'en occupe
-        }
+        // 🔥 v9.4.7 FIX CRITIQUE: NE PLUS SKIP quantity fields
+        // PROBLÈME: La délégation d'événements ne fonctionne pas toujours
+        // SOLUTION: Laisser cet event listener gérer TOUS les champs
         
-        // Pour les autres champs (commentaires, etc.)
+        // Pour TOUS les champs (y compris quantity_produced/compliant)
         this.showSaveIndicator(row, 'modified');
         this.updateRowPerformance(row);
         
@@ -7974,6 +7977,16 @@ class ProductionDashboard {
       
       // 🔥 v4.0.22: EVENT UNIFIÉ 'input' - Debounce 300ms
       input.addEventListener('input', (e) => {
+        // 🔥🔥🔥 v9.4.7: TRACE DÉTAILLÉE
+        console.log(`🔥🔥🔥 [v9.4.7 INPUT] Event 'input' détecté:`, {
+          field: input.dataset.field,
+          value: e.target.value,
+          rowId: row.dataset.id,
+          hour: row.dataset.hour,
+          team: row.dataset.team,
+          timestamp: Date.now()
+        });
+        
         // Cache local instantané
         this.saveToLocalCache(row, input.dataset.field, e.target.value);
         
