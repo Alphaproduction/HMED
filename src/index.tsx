@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { serveStatic } from 'hono/cloudflare-workers'
+// 🔥 v9.3.81: serveStatic désactivé - wrangler pages dev gère les fichiers statiques
+// import { serveStatic } from 'hono/cloudflare-workers'
 import { renderer } from './renderer'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -502,41 +503,48 @@ pm2 start ecosystem.config.cjs</div>
 })
 
 // 🚨 v2.5.10: FIX CRITIQUE - Serve static avec charset UTF-8 forcé
+// 🔥 v9.3.81: serveStatic désactivé - wrangler pages dev gère automatiquement les fichiers statiques
+// Les fichiers dans dist/ sont servis directement par wrangler pages dev
+// En production Cloudflare Pages, les assets sont automatiquement servis via le réseau CDN
+// 
 // Cloudflare Workers ne supporte pas response.headers.set() après création
 // Solution: utiliser onNotFound pour intercepter et modifier
-const staticHandler = serveStatic({ 
-  root: './public',
-  onNotFound: (path, c) => {
-    // Laisse passer si fichier non trouvé
-    return undefined
-  }
-})
+// const staticHandler = serveStatic({ 
+//   root: './',
+//   onNotFound: (path, c) => {
+//     // Laisse passer si fichier non trouvé
+//     return undefined
+//   }
+// })
 
-app.use('/static/*', async (c, next) => {
-  // 📦 v4.0.160: Skip backups.html pour laisser la route personnalisée le gérer
-  if (c.req.path === '/static/backups.html') {
-    return next()
-  }
-  
-  // Wrapper autour de serveStatic pour modifier les headers
-  const res = await staticHandler(c, next)
-  
-  if (res && res.headers) {
-    const ct = res.headers.get('content-type')
-    if (ct && !ct.includes('charset')) {
-      // Créer nouvelle response avec headers modifiés
-      const newHeaders = new Headers(res.headers)
-      newHeaders.set('Content-Type', `${ct}; charset=UTF-8`)
-      
-      return c.newResponse(res.body, {
-        status: res.status,
-        headers: newHeaders
-      })
-    }
-  }
-  
-  return res
-})
+// app.use('/static/*', async (c, next) => {
+//   // 📦 v4.0.160: Skip backups.html pour laisser la route personnalisée le gérer
+//   if (c.req.path === '/static/backups.html') {
+//     return next()
+//   }
+//   
+//   // Wrapper autour de serveStatic pour modifier les headers
+//   const res = await staticHandler(c, next)
+//   
+//   if (res && res.headers) {
+//     const ct = res.headers.get('content-type')
+//     if (ct && !ct.includes('charset')) {
+//       // Créer nouvelle response avec headers modifiés
+//       const newHeaders = new Headers(res.headers)
+//       newHeaders.set('Content-Type', `${ct}; charset=UTF-8`)
+//       
+//       return c.newResponse(res.body, {
+//         status: res.status,
+//         headers: newHeaders
+//       })
+//     }
+//   }
+//   
+//   return res
+// })
+
+// 🔥 v9.3.81: Les fichiers statiques sont servis automatiquement par wrangler/Cloudflare
+// Pas besoin de middleware serveStatic
 
 app.use(renderer)
 
