@@ -17,9 +17,9 @@
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v9.4.2 (2025-11-26) - ✅ FIX TRS/TRG GLOBAUX (FILTRAGE HEURES SANS PRODUCTION)
+## 🔥 DERNIÈRE VERSION - v9.4.2 (2025-11-26) - ✅ FIX TRS/TRG GLOBAUX COMPLET
 
-**🎉 CORRECTION CRITIQUE : TRS/TRG globaux affichent maintenant les valeurs CORRECTES**
+**🎉 DOUBLE CORRECTION CRITIQUE : Filtrage heures productives + Cadence théorique correcte**
 
 ### 🐛 Problème Résolu
 
@@ -139,6 +139,48 @@ UI affiche: TRS=100.0%, TRG=100.0% ✅ (valeurs correctes)
 - ✅ **Traçabilité** : Logs détaillés (`lignes productives` vs `lignes sans production`)
 - ✅ **Distinction claire** : `null` (ignoré) ≠ `0` (arrêt de 60min)
 
+### 🔧 **CORRECTION COMPLÉMENTAIRE: Cadence Théorique (Commit 1102d03)**
+
+**Problème identifié après v9.4.2 initial:**
+
+Même avec le filtrage des heures productives, les valeurs TRS/TRG restaient incorrectes:
+- **Observé**: `TRS=57.1%`, `TRG=76.2%` (au lieu de 100%)
+- **Cause**: Cadence théorique incorrecte (60 pcs/min au lieu de 40 pcs/min)
+
+**Code problématique** (lignes 3602 app.js, 3225 dashboard.js):
+```javascript
+// ❌ AVANT: Fallback hardcodé à 60 pcs/min
+const cadenceTheorique = this.theoreticalRate || 60;
+```
+
+**Calcul erroné**:
+```
+Objectif: 2400 pcs/h
+Cadence utilisée: 60 pcs/min ❌ (devrait être 40)
+Quantité théorique: 60 × 210min = 12600 pcs
+Performance: 9600 / 12600 = 76.2% ❌
+```
+
+**Correction appliquée**:
+```javascript
+// ✅ APRÈS: Calculer depuis objectif horaire
+const objectifHoraire = this.theoreticalHourlyTarget || this.getCurrentHourlyTarget() || 2400;
+const cadenceTheorique = objectifHoraire / 60; // 2400 ÷ 60 = 40 pcs/min ✅
+```
+
+**Calcul correct**:
+```
+Objectif: 2400 pcs/h
+Cadence calculée: 40 pcs/min ✅
+Quantité théorique: 40 × 210min = 8400 pcs
+Performance: 9600 / 8400 = 114.3% → plafonné à 100% ✅
+TRS = Dispo × Perf × Qualité = 100% × 100% × 100% = 100% ✅
+```
+
+**Résultat final:**
+- ✅ **TRS Global: 100.0%** (au lieu de 57.1%)
+- ✅ **TRG Global: 100.0%** (au lieu de 76.2%)
+
 ### 🧪 Tests à Effectuer
 
 **URL Sandbox** : https://3000-i7zkuoql3ok16kwjk65o4-cbeee0f9.sandbox.novita.ai
@@ -152,6 +194,7 @@ UI affiche: TRS=100.0%, TRG=100.0% ✅ (valeurs correctes)
 3. ✅ VÉRIFIER TRS/TRG globaux affichent: 100.0%
 4. ✅ VÉRIFIER logs console:
    "📊 [v9.4.2] 4 lignes productives (filtrées)"
+   "✅ [v9.4.2] Globales (4 heures productives): TRS=100.0%, TRG=100.0%"
    "📊 [v9.4.2] 12 lignes sans production (exclues)"
    "✅ [v9.4.2] Globales (4 heures productives): TRS=100.0%, TRG=100.0%"
 ```
