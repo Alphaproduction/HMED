@@ -6256,6 +6256,11 @@ class ProductionDashboard {
       // 🔧 v2.8.7: Meilleure extraction des données de justification
       // 🎯 v4.0.117: Ajouter type, impactTRS, impactTRG pour différenciation planned/unplanned
       // Préparer les données pour l'API (format compatible avec justifications multiples)
+      console.error(`🚨🚨🚨 [v9.4.4 DEBUG] saveJustificationToDatabase - justification INPUT:`);
+      console.error(`   → type: "${justification.type}"`);
+      console.error(`   → impactTRS (INPUT): ${justification.impactTRS}`);
+      console.error(`   → impactTRG (INPUT): ${justification.impactTRG}`);
+      
       const justifications = [{
         equipment: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
         category: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
@@ -6268,6 +6273,11 @@ class ProductionDashboard {
         impactTRS: justification.impactTRS !== undefined ? justification.impactTRS : true,  // 🎯 v4.0.117: Impact TRS
         impactTRG: justification.impactTRG !== undefined ? justification.impactTRG : true   // 🎯 v4.0.117: Impact TRG
       }];
+      
+      console.error(`🚨🚨🚨 [v9.4.4 DEBUG] saveJustificationToDatabase - justifications OUTPUT:`);
+      console.error(`   → type: "${justifications[0].type}"`);
+      console.error(`   → impactTRS (OUTPUT): ${justifications[0].impactTRS}`);
+      console.error(`   → impactTRG (OUTPUT): ${justifications[0].impactTRG}`);
       
       logger.info('📦 [v1.4.40] Payload à envoyer:', { 
         date: this.currentDate, 

@@ -502,6 +502,12 @@
       // 🎯 v4.0.117 RECTIFIÉ: Stocker le type de catégorie
       this.currentCategoryType = categoryType; // 'planned' ou 'unplanned'
       
+      console.error(`🚨🚨🚨 [v9.4.4 DEBUG] selectCategory appelé:`);
+      console.error(`   → categoryKey: "${categoryKey}"`);
+      console.error(`   → category.name: "${category?.name}"`);
+      console.error(`   → categoryType REÇU: "${categoryType}"`);
+      console.error(`   → this.currentCategoryType STOCKÉ: "${this.currentCategoryType}"`);
+      
       logger.debug('🎯 [v4.0.117 RECTIFIÉ] Catégorie sélectionnée:', {
         key: categoryKey,
         name: category?.name,
@@ -1205,6 +1211,11 @@
         timestamp: new Date().toISOString()
       };
       
+      console.error(`🚨🚨🚨 [v9.4.4 DEBUG] DIAGNOSTIC COMPLET impactTRS:`);
+      console.error(`   → this.currentCategoryType: "${this.currentCategoryType}"`);
+      console.error(`   → categoryType: "${categoryType}"`);
+      console.error(`   → impactTRS (booléen): ${impactTRS}`);
+      console.error(`   → impactTRS (integer pour BDD): ${impactTRS ? 1 : 0}`);
       logger.info(`✅ [v4.0.117] Justification créée avec type: ${categoryType}, impactTRS=${impactTRS}, impactTRG=${impactTRG}`);
       
       // 🗑️ v4.0.124: SUPPRIMÉ - window.downtimeJustifications n'est utilisé nulle part
