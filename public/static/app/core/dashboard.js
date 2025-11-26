@@ -3734,14 +3734,67 @@ export class ProductionDashboard {
       existingRows.forEach(row => {
         const hour = row.dataset.hour;
         const team = parseInt(row.dataset.team);
+        const rowId = parseInt(row.dataset.id);
         
         // Trouver les données correspondantes
         const rowData = data.find(d => d.hour === hour && d.team_number === team);
         
         if (rowData) {
-          // Mise à jour ciblée
-          if (this.updateTableRowData(row, rowData)) {
-            updatedCount++;
+          // 🔥 v9.4.0: DATA-DRIVEN DIRTY STATE CHECK
+          // Vérifier si cette ligne est dans dirtyRows (save en attente)
+          const isDirty = window.ProductionSync?.isRowDirty?.(rowId);
+          
+          if (isDirty) {
+            // Récupérer les valeurs attendues (ce que l'utilisateur a saisi)
+            const expectedValues = window.ProductionSync?.getExpectedValues?.(rowId);
+            
+            console.log(`🔍 [v9.4.0 DIRTY CHECK] rowId: ${rowId} → isDirty: true`);
+            console.log(`   → expectedValues:`, expectedValues);
+            console.log(`   → polledData: produced=${rowData.quantity_produced}, compliant=${rowData.quantity_compliant}`);
+            
+            if (expectedValues) {
+              // Comparer les valeurs polled avec les valeurs attendues
+              const polledProduced = rowData.quantity_produced;
+              const polledCompliant = rowData.quantity_compliant;
+              const expectedProduced = expectedValues.produced;
+              const expectedCompliant = expectedValues.compliant;
+              
+              // Vérifier si les données MATCHENT
+              const dataMatches = (polledProduced === expectedProduced) && (polledCompliant === expectedCompliant);
+              
+              if (dataMatches) {
+                // ✅ Les données polled MATCHENT les valeurs attendues
+                console.log(`✅ [v9.4.0 DATA MATCH] rowId ${rowId}: polled data MATCH expected values`);
+                console.log(`   → Ligne ${rowId} sera nettoyée (CLEAN) et UI mise à jour`);
+                
+                // Nettoyer le dirty state (data-driven cleanup)
+                window.ProductionSync?.cleanRow?.(rowId, '(data match confirmé)');
+                
+                // Mettre à jour l'UI normalement
+                if (this.updateTableRowData(row, rowData)) {
+                  updatedCount++;
+                }
+              } else {
+                // ⚠️ Les données polled NE MATCHENT PAS les valeurs attendues
+                console.warn(`⚠️ [v9.4.0 DATA MISMATCH] rowId ${rowId}: polled data ≠ expected values`);
+                console.warn(`   → Expected: produced=${expectedProduced}, compliant=${expectedCompliant}`);
+                console.warn(`   → Polled:   produced=${polledProduced}, compliant=${polledCompliant}`);
+                console.warn(`   → UI NE SERA PAS MISE À JOUR (protection anti-écrasement)`);
+                console.warn(`   → Ligne reste DIRTY, attente du prochain polling...`);
+                
+                // NE PAS mettre à jour l'UI pour cette ligne
+                // Ligne reste dans dirtyRows
+              }
+            } else {
+              // Pas d'expectedValues (erreur), fallback sécurisé: ne pas update
+              console.warn(`⚠️ [v9.4.0] rowId ${rowId}: Dirty mais expectedValues introuvable, skip update`);
+            }
+          } else {
+            // Ligne pas dirty, mise à jour normale
+            console.log(`🔓 [v9.4.0 CLEAN] rowId ${rowId}: Ligne CLEAN, mise à jour UI normale`);
+            if (this.updateTableRowData(row, rowData)) {
+              updatedCount++;
+            }
           }
         } else {
           // Aucune donnée pour cette ligne dans l'API

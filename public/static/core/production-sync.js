@@ -20,15 +20,15 @@
  * @date 2025-11-21
  */
 
-console.log('%c🔄 PRODUCTION SYNC v9.3.79 - D1 SESSION API FIX', 'background: #0f0; color: #000; font-size: 20px; padding: 10px;');
-console.log('✅ [v9.3.79] FIX: D1 Session API (x-d1-bookmark) pour read-after-write consistency');
-console.log('🔖 [v9.3.79] SOLUTION: Bookmark D1 stocké en mémoire et envoyé dans GET pour éviter stale reads');
+console.log('%c🔄 PRODUCTION SYNC v9.4.0 - DATA-DRIVEN DIRTY STATE', 'background: #0f0; color: #000; font-size: 20px; padding: 10px;');
+console.log('🔥 [v9.4.0] ROOT CAUSE FIX: Vérification de cohérence data-driven pour dirtyRows');
+console.log('🔥 [v9.4.0] SOLUTION: dirtyRows stocke expectedValues et compare avec polled data');
+console.log('🔥 [v9.4.0] EFFET: UI ne sera mise à jour QUE si polled data MATCH expected values');
+console.log('✅ [v9.3.80] D1 Session API (x-d1-bookmark) pour read-after-write consistency');
 console.log('✅ [v9.3.77] TRAÇAGE: Logs détaillés pour identifier SECOND SAVE qui écrase valeur');
 console.log('✅ [v9.3.74] RELOAD GRAPH: 6s post-save (au lieu de 2s) pour attendre propagation D1');
 console.log('✅ [v9.3.73] D1 PROPAGATION: 5s post-save (au lieu de 3s)');
-console.log('✅ [v9.3.73] DIRTY STATE PROTECTION: Lecture depuis DOM (pas AppContext)');
 console.log('✅ [v9.3.62] Track rows avec saves en attente (5s debounce)');
-console.log('✅ [v9.3.16] GRAPHIQUE LIT DIRECTEMENT DEPUIS D1 (temps réel)');
 console.log('✅ [v9.3.16] Sauvegarde 4 DBs: LocalStorage + SessionStorage + IndexedDB + D1');
 
 class ProductionSync {
@@ -47,9 +47,11 @@ class ProductionSync {
     this.debounceTimers = new Map();  // rowId → timerId
     this.debounceDelay = 5000;  // 5 secondes
     
-    // 🔥 v9.3.62: DIRTY STATE PROTECTION
-    // Track des lignes avec saves en attente (protection race condition)
-    this.dirtyRows = new Set();  // Set<rowId>
+    // 🔥 v9.4.0: DATA-DRIVEN DIRTY STATE PROTECTION
+    // Track des lignes avec saves en attente + VALEURS ATTENDUES
+    // Structure: Map<rowId, {produced: number|null, compliant: number|null}>
+    // Permet de vérifier si les données polled MATCHENT les valeurs sauvées
+    this.dirtyRows = new Map();  // Map<rowId, expectedValues>
     
     // Statut sync
     this.isSyncing = false;
@@ -149,16 +151,32 @@ class ProductionSync {
       console.log(`⏰ [v9.0.0] Timer RESET pour ${rowId} - Compte à rebours recommence`);
     }
     
-    // 🔥 v9.3.62: MARQUER LIGNE COMME DIRTY
-    this.dirtyRows.add(rowId);
-    console.log(`🔒 [v9.3.62 DIRTY] Ligne ${rowId} marquée DIRTY (save en attente) - Total: ${this.dirtyRows.size}`);
+    // 🔥 v9.4.0: MARQUER LIGNE COMME DIRTY AVEC VALEURS ATTENDUES
+    // Lire les valeurs actuelles depuis le DOM pour les stocker
+    const rowElement = document.querySelector(`tr[data-id="${rowId}"]`);
+    if (rowElement) {
+      const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
+      
+      const expectedValues = {
+        produced: producedInput ? (producedInput.value === '' ? null : parseInt(producedInput.value)) : null,
+        compliant: compliantInput ? (compliantInput.value === '' ? null : parseInt(compliantInput.value)) : null
+      };
+      
+      this.dirtyRows.set(rowId, expectedValues);
+      console.log(`🔒 [v9.4.0 DIRTY] Ligne ${rowId} marquée DIRTY avec expectedValues:`, expectedValues, `- Total: ${this.dirtyRows.size}`);
+    } else {
+      // Fallback si rowElement introuvable
+      this.dirtyRows.set(rowId, { produced: null, compliant: null });
+      console.warn(`⚠️ [v9.4.0 DIRTY] Ligne ${rowId} marquée DIRTY sans expectedValues (rowElement introuvable)`);
+    }
     
     // Créer nouveau timer 5 secondes
     const timerId = setTimeout(() => {
       // 🔒 v9.2.8: DOUBLE CHECK avant sauvegarde
       if (window.IS_RESETTING) {
         console.log(`🔒 [v9.2.8] saveRow(${rowId}) BLOQUÉ - Reset en cours`);
-        // 🔥 v9.3.62: RETIRER du dirty state si reset en cours
+        // 🔥 v9.4.0: RETIRER du dirty state si reset en cours
         this.dirtyRows.delete(rowId);
         return;
       }
@@ -181,17 +199,16 @@ class ProductionSync {
             this.queue.splice(index, 1);
           }
           
-          // 🔥 v9.3.73: AUGMENTATION 5s pour eventual consistency D1
-          // PROBLÈME: 3s insuffisant, D1 prend 1-5s pour propager globalement
-          // SOLUTION: Protection prolongée 5s (couvre polling 3s + marge sécurité)
-          console.log(`⏳ [v9.3.73 D1 PROPAGATION] Ligne ${rowId} sauvegardée, attente 5s pour propagation D1...`);
-          setTimeout(() => {
-            this.dirtyRows.delete(rowId);
-            console.log(`✅ [v9.3.73 CLEAN] Ligne ${rowId} → CLEAN après propagation D1 - Total: ${this.dirtyRows.size}`);
-          }, 5000); // 5s pour garantir propagation D1 complète (eventual consistency)
+          // 🔥 v9.4.0: NE PLUS NETTOYER dirtyRows AUTOMATIQUEMENT APRÈS 5s
+          // ROOT CAUSE: Le timer fixe ne garantit PAS que le polling retournera des données cohérentes
+          // SOLUTION: dirtyRows reste DIRTY jusqu'à ce que loadProductionData() confirme data match
+          // Le nettoyage sera géré par displayProductionData() après vérification
+          console.log(`🔒 [v9.4.0 DATA-DRIVEN] Ligne ${rowId} reste DIRTY jusqu'à confirmation par polling`);
+          console.log(`✅ [v9.4.0] expectedValues stockées:`, this.dirtyRows.get(rowId));
+          // PAS de setTimeout + delete ici !
         } else {
           // Save failed, keep dirty state
-          console.log(`⚠️ [v9.3.62 DIRTY] Ligne ${rowId} reste DIRTY (échec save) - Total: ${this.dirtyRows.size}`);
+          console.log(`⚠️ [v9.4.0 DIRTY] Ligne ${rowId} reste DIRTY (échec save) - Total: ${this.dirtyRows.size}`);
         }
       });
       
@@ -205,7 +222,7 @@ class ProductionSync {
   }
   
   /**
-   * 🔥 v9.3.62: DIRTY STATE CHECKER
+   * 🔥 v9.4.0: DIRTY STATE CHECKER
    * Vérifie si une ligne a une sauvegarde en attente
    */
   isRowDirty(rowId) {
@@ -213,11 +230,30 @@ class ProductionSync {
   }
   
   /**
-   * 🔥 v9.3.62: GET ALL DIRTY ROWS
+   * 🔥 v9.4.0: GET ALL DIRTY ROWS
    * Retourne l'ensemble des rowId avec saves en attente
    */
   getDirtyRows() {
-    return new Set(this.dirtyRows);
+    return this.dirtyRows; // Retourne Map directement (contient expectedValues)
+  }
+  
+  /**
+   * 🔥 v9.4.0: GET EXPECTED VALUES FOR ROW
+   * Retourne les valeurs attendues pour une ligne dirty
+   */
+  getExpectedValues(rowId) {
+    return this.dirtyRows.get(rowId) || null;
+  }
+  
+  /**
+   * 🔥 v9.4.0: CLEAN ROW (Data-Driven)
+   * Retire une ligne du dirty state après confirmation de cohérence
+   */
+  cleanRow(rowId, reason = '') {
+    if (this.dirtyRows.has(rowId)) {
+      this.dirtyRows.delete(rowId);
+      console.log(`✅ [v9.4.0 CLEAN] Ligne ${rowId} → CLEAN ${reason} - Total: ${this.dirtyRows.size}`);
+    }
   }
   
   /**
