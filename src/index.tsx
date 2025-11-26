@@ -1101,7 +1101,7 @@ app.get('/', (c) => {
   // - Après 2s: loadProductionData() → justifications chargées → isJustified=true → disparaît
   // - SOLUTION: Mettre à jour rowToUpdate.justifications = justifications array
   // - RÉSULTAT: Alertes vertes restent vertes, pas de clignotement
-  const APP_VERSION = '9.4.4-' + Date.now();
+  const APP_VERSION = '9.4.5-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
