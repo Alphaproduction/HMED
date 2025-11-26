@@ -3597,7 +3597,8 @@ class ProductionDashboard {
     });
     
     // 🔥 v9.4.2: Utiliser productiveData.length au lieu de filteredData.length
-    const tempsDisponibleTotal = (productiveData.length * 60) - 30;
+    // 🔥 v9.4.2: Ne PAS soustraire pause car heures productives n'incluent PAS l'heure de pause
+    const tempsDisponibleTotal = productiveData.length * 60;
     const tempsFonctionnement = tempsDisponibleTotal - (totalDowntime - totalDowntimeJustified);
     // 🔥 v9.4.2: Calculer cadence depuis objectif horaire (au lieu de fallback 60)
     const objectifHoraire = this.theoreticalHourlyTarget || this.getCurrentHourlyTarget() || 2400;
