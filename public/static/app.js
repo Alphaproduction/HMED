@@ -3596,20 +3596,55 @@ class ProductionDashboard {
       totalDowntimeJustified += row.downtimeJustified || 0;
     });
     
-    // 🔥 v9.4.2: Utiliser productiveData.length au lieu de filteredData.length
-    // 🔥 v9.4.2: Ne PAS soustraire pause car heures productives n'incluent PAS l'heure de pause
+    // 🔥 v9.4.3: UTILISER LES FORMULES CORRECTES (identiques à ProductionCalc.calculateTRSMetrics)
+    // Ne PAS soustraire 30min car heures productives n'incluent PAS l'heure de pause
     const tempsDisponibleTotal = productiveData.length * 60;
-    const tempsFonctionnement = tempsDisponibleTotal - (totalDowntime - totalDowntimeJustified);
-    // 🔥 v9.4.2: Calculer cadence depuis objectif horaire (au lieu de fallback 60)
-    const objectifHoraire = this.theoreticalHourlyTarget || this.getCurrentHourlyTarget() || 2400;
-    const cadenceTheorique = objectifHoraire / 60; // Convertir en pièces/minute
-    const quantiteTheorique = cadenceTheorique * tempsFonctionnement;
     
-    const trs = quantiteTheorique > 0 ? (totalCompliant / quantiteTheorique) * 100 : 0;
-    const disponibilite = tempsDisponibleTotal > 0 ? (tempsFonctionnement / tempsDisponibleTotal) * 100 : 0;
-    const trg = (trs * disponibilite) / 100;
-    const tauxQualite = totalProduced > 0 ? (totalCompliant / totalProduced) * 100 : 0;
-    const tauxPerformance = quantiteTheorique > 0 ? (totalProduced / quantiteTheorique) * 100 : 0;
+    // 🔥 v9.4.3: Calculer DEUX downtime séparés (TRS vs TRG)
+    // TRS exclut arrêts planifiés (impactTRS=0), TRG inclut TOUS les arrêts
+    let totalDowntimeTRS = 0;
+    let totalDowntimeTRG = 0;
+    
+    productiveData.forEach(row => {
+      const impactTRS = row.impactTRS !== undefined ? row.impactTRS : 1;
+      const downtime = row.downtime || 0;
+      
+      if (impactTRS === 1) {
+        totalDowntimeTRS += downtime;
+      }
+      // TRG compte TOUS les arrêts
+      totalDowntimeTRG += downtime;
+    });
+    
+    // 🔥 v9.4.3: DEUX disponibilités différentes
+    const availabilityTRS = tempsDisponibleTotal > 0
+      ? ((tempsDisponibleTotal - totalDowntimeTRS) / tempsDisponibleTotal * 100)
+      : 0;
+    
+    const availabilityTRG = tempsDisponibleTotal > 0
+      ? ((tempsDisponibleTotal - totalDowntimeTRG) / tempsDisponibleTotal * 100)
+      : 0;
+    
+    // 🔥 v9.4.3: Performance = Production réelle / Production théorique
+    const objectifHoraire = this.theoreticalHourlyTarget || this.getCurrentHourlyTarget() || 2400;
+    const theoreticalTotal = (tempsDisponibleTotal / 60) * objectifHoraire;
+    const performance = theoreticalTotal > 0
+      ? (totalProduced / theoreticalTotal * 100)
+      : 0;
+    
+    // 🔥 v9.4.3: Qualité = Conformes / Produits
+    const quality = totalProduced > 0
+      ? (totalCompliant / totalProduced * 100)
+      : 0;
+    
+    // 🔥 v9.4.3: FORMULES CORRECTES (identiques à calculateTRSMetrics)
+    const trs = (availabilityTRS * performance * quality) / 10000;
+    const trg = (availabilityTRG * performance * quality) / 10000;
+    
+    // Variables rétro-compatibles
+    const disponibilite = availabilityTRS;
+    const tauxQualite = quality;
+    const tauxPerformance = performance;
     
     // ═══════════════════════════════════════════════════════════════
     // CALCUL MÉTRIQUES HORAIRES (pour graphique)
