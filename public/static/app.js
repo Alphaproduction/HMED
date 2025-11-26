@@ -17857,6 +17857,33 @@ window.hideAllCurves = () => window.chartVisibilityManager?.hideAllDatasets();
 window.showProductionOnly = () => window.chartVisibilityManager?.showProductionOnly();
 window.showTRSOnly = () => window.chartVisibilityManager?.showTRSOnly();
 
+// 🔥 v9.4.5: Protection contre écrasement des commentaires pendant saisie
+// Initialiser flag global pour détecter saisie utilisateur active
+window._isInputActive = false;
+
+// Event listeners globaux sur tout le document
+document.addEventListener('focusin', (e) => {
+  const target = e.target;
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+    window._isInputActive = true;
+    console.log('🔒 [v9.4.5] Input actif - Polling bloqué');
+  }
+});
+
+document.addEventListener('focusout', (e) => {
+  // Attendre un peu avant de réactiver le polling (au cas où l'utilisateur change juste de champ)
+  setTimeout(() => {
+    const activeElement = document.activeElement;
+    const isStillTyping = activeElement && 
+      (activeElement.tagName === 'INPUT' || activeElement.tagName === 'TEXTAREA');
+    
+    if (!isStillTyping) {
+      window._isInputActive = false;
+      console.log('🔓 [v9.4.5] Input inactif - Polling réactivé');
+    }
+  }, 500); // 500ms de délai pour éviter flickering
+});
+
 // 🎬 GESTION DE LA VIDÉO D'INTRODUCTION
 document.addEventListener('DOMContentLoaded', () => {
   const videoContainer = document.getElementById('video-intro-container');

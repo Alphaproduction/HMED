@@ -283,14 +283,24 @@ export class ReactivePriorityAlerts {
    * 🔥 v9.3.60: POLLING ACTIF D1 - Recharge automatiquement depuis D1 toutes les 3 secondes
    */
   startPeriodicCheck() {
+    // 🔥 v9.4.5: Initialiser window._isInputActive
+    window._isInputActive = false;
+    
     // 🔥 v9.3.73: POLLING 6s - Éviter race condition avec debounce 5s
     // PROBLÈME: Polling 3s déclenche AVANT fin debounce 5s → écrase saisies
     // SOLUTION: Polling 6s > debounce 5s + propagation D1 5s = 10s total protection
     this.periodicCheckInterval = setInterval(async () => {
       try {
+        // 🔥 v9.4.5: Skip si un input/textarea a le focus
+        const activeElement = document.activeElement;
+        const isInputFocused = activeElement && 
+          (activeElement.tagName === 'INPUT' || 
+           activeElement.tagName === 'TEXTAREA' ||
+           activeElement.getAttribute('contenteditable') === 'true');
+        
         // Skip si saisie utilisateur active (PAC COUCHE 1)
-        if (window._isInputActive) {
-          safeLogger.debug('⏸️ [REACTIVE ALERTS v9.3.73] Polling D1 skipped (saisie active)');
+        if (window._isInputActive || isInputFocused) {
+          safeLogger.debug('⏸️ [REACTIVE ALERTS v9.4.5] Polling D1 skipped (saisie active)');
           return;
         }
         
