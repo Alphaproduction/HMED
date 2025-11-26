@@ -344,7 +344,12 @@ export class FourLayerSaveSystem {
       
       // Récupérer toutes les données depuis D1
       const date = window.getLocalDateString();
-      const response = await fetch(`/api/production/${date}`);
+      
+      // 🔖 v9.4.9: Envoyer bookmark D1 pour read-after-write consistency
+      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      const headers = bookmark ? { 'x-d1-bookmark': bookmark } : {};
+      
+      const response = await fetch(`/api/production/${date}`, { headers });
       
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);

@@ -3889,9 +3889,21 @@ class ProductionDashboard {
       
       console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
       
+      // 🔖 v9.4.9 FIX CRITIQUE: Envoyer bookmark D1 pour read-after-write consistency
+      // ROOT CAUSE: Sans bookmark, GET peut aller vers replica qui n'a pas encore reçu les données
+      // SOLUTION: Inclure x-d1-bookmark header avec le dernier bookmark stocké par ProductionSync
+      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      
+      const headers = {};
+      if (bookmark) {
+        headers['x-d1-bookmark'] = bookmark;
+        console.log(`🔖 [v9.4.9] Envoi bookmark D1 dans GET: ${bookmark.substring(0, 20)}...`);
+      } else {
+        console.warn(`⚠️ [v9.4.9] Aucun bookmark D1 disponible - première requête ou mode local`);
+      }
+      
       // CHARGER production
-      const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
-      const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`, { headers });
       
       if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
         console.warn('⚠️ Impossible de charger depuis D1');
@@ -7310,9 +7322,16 @@ class ProductionDashboard {
         chartContainer.style.opacity = '0.7';
       }
       
-      // 🚨 v2.3.11: Utiliser d1Session.fetch() pour cohérence forte (read-after-write garanti)
-      const d1Fetch = window.d1Session?.fetch.bind(window.d1Session) || fetch;
-      const response = await d1Fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`);
+      // 🔖 v9.4.9 FIX CRITIQUE: Envoyer bookmark D1 pour read-after-write consistency
+      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      
+      const headers = {};
+      if (bookmark) {
+        headers['x-d1-bookmark'] = bookmark;
+        console.log(`🔖 [v9.4.9 refreshChart] Envoi bookmark D1 dans GET: ${bookmark.substring(0, 20)}...`);
+      }
+      
+      const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`, { headers });
       
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!this.handleApiError(response, `GET production refresh chart`)) {
@@ -16429,8 +16448,12 @@ class ProductionDashboard {
       
       const today = new Date().toISOString().split('T')[0];
       
+      // 🔖 v9.4.9: Envoyer bookmark D1 pour read-after-write consistency
+      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      const headers = bookmark ? { 'x-d1-bookmark': bookmark } : {};
+      
       // Récupérer toutes les données du jour
-      const response = await fetch(`/api/production/${today}`);
+      const response = await fetch(`/api/production/${today}`, { headers });
       
       if (!response.ok) {
         throw new Error('Erreur lors de la récupération des données');
@@ -16801,7 +16824,11 @@ function loadMainTableData() {
   updateTableSyncStatus('loading');
   
   // 🔥 v4.0.38: Utiliser la date du dashboard pour la requête API
-  fetch(`/api/production/data?date=${apiDate}`)
+  // 🔖 v9.4.9: Envoyer bookmark D1 pour read-after-write consistency
+  const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+  const headers = bookmark ? { 'x-d1-bookmark': bookmark } : {};
+  
+  fetch(`/api/production/data?date=${apiDate}`, { headers })
     .then(response => {
       // ⚠️ Vérifier erreur 503 avant de continuer
       if (!response.ok) {

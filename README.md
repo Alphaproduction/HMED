@@ -1,4 +1,4 @@
-# 📊 Tableau de Bord Production Cosmétique - v9.4.2
+# 📊 Tableau de Bord Production Cosmétique - v9.4.7
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
@@ -1017,6 +1017,182 @@ if (rowToUpdate) {
 2. Save vers D1
                 ↓
 3. AppContext.freshData.is_justified mis à jour localement
+                ↓
+4. 🔔 Événement 'appcontext-updated' déclenché
+                ↓
+5. ✅ Alertes mises à jour IMMÉDIATEMENT
+   (Alerte rouge → verte)
+```
+
+### 🧪 Tests à Effectuer
+
+**URL** : https://3000-iz2hf3wqdmacnmfql3kqd-5c13a017.sandbox.novita.ai?dev=true
+
+#### **Test 1 : Modification quantité**
+1. Sélectionner une date avec données
+2. Observer alertes affichées
+3. Modifier une quantité (ex: 2000 → 1500)
+4. Attendre **2-3 secondes**
+5. ✅ Vérifier : Alertes se mettent à jour automatiquement
+
+**Logs attendus** :
+```
+📊 [v9.3.50] 2 secondes écoulées → Rechargement COMPLET depuis D1
+🔄 [v9.3.50] Rechargement AppContext.freshData + graphique depuis D1...
+✅ [v9.3.21 FIX] AppContext.freshData écrit avec 16 lignes
+🔔 [v9.3.48] Événement appcontext-updated déclenché (16 lignes)
+📊 [REACTIVE ALERTS] AppContext.freshData mis à jour, scheduling update...
+✅ [REACTIVE ALERTS] Mise à jour terminée - X alertes affichées
+```
+
+#### **Test 2 : Ajout justification**
+1. Observer une alerte ROUGE (arrêt non justifié)
+2. Cliquer sur la cellule justification
+3. Ajouter justification (ex: "Changement format")
+4. ✅ Vérifier : Alerte devient VERTE immédiatement
+
+**Logs attendus** :
+```
+🔔 [v9.3.50] Événement appcontext-updated déclenché (justification ajoutée)
+📊 [REACTIVE ALERTS] AppContext.freshData mis à jour, scheduling update...
+✅ [REACTIVE ALERTS] Mise à jour terminée - X alertes affichées
+```
+
+#### **Test 3 : Suppression justification**
+1. Observer une alerte VERTE (arrêt justifié)
+2. Cliquer sur "Supprimer justification"
+3. ✅ Vérifier : Alerte devient ROUGE immédiatement
+
+### 🎯 Résultats Attendus
+
+| Action | Délai | Résultat |
+|--------|-------|----------|
+| **Modifier quantité** | 2-3s | ✅ Alertes mises à jour |
+| **Ajouter justification** | Immédiat | ✅ Rouge → Vert |
+| **Supprimer justification** | Immédiat | ✅ Vert → Rouge |
+| **Sélectionner date** | 1-2s | ✅ Alertes chargées |
+
+### 🏷️ Commit
+
+```bash
+Commit: 2f29439
+Message: "🔄 v9.3.50: RECHARGEMENT D1 COMPLET après CHAQUE modification"
+```
+
+### 📝 Versions Historique
+
+| Version | Fix | Status |
+|---------|-----|--------|
+| v9.3.44 | Logger fonctionne | ✅ |
+| v9.3.45 | Détection automatique | ✅ |
+| v9.3.46 | Single Source of Truth | ✅ |
+| v9.3.47 | NULL vs 0 (heures ignorées) | ✅ |
+| v9.3.48 | Événement custom | ✅ |
+| v9.3.49 | Commande test | ✅ |
+| v9.3.50 | **Rechargement D1 automatique** | ✅ **FINAL** |
+
+---
+# 📊 Tableau de Bord Production Cosmétique
+
+**Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
+
+---
+
+## 🚀 SANDBOX DEPLOYMENT v9.3.47 (2025-11-23)
+
+**🔥 v9.3.47 : FIX CRITIQUE - Heures NON SAISIES ignorées (NULL vs 0)**
+
+### 🎯 Problème Signalé
+
+**User** : "POUR QUOI Alertes Prioritaires AFFICHE LES HEURES NON SAISIE PAR L OPERATEUR NON TRAVAILLER AVEC DES ARRETS DE 60 MIN"
+
+**Symptôme** :
+- Heure 22:00-23:00 : Opérateur ne travaille pas (cellule vide)
+- Alerte affichée : ❌ "Arrêt non justifié - 22:00 Équipe 1 (60min)"
+- **Devrait être** : ✅ Aucune alerte (ligne ignorée)
+
+### 🔍 Diagnostic
+
+**Même bug que v9.2.0 pour le graphique !**
+
+```javascript
+// ❌ Code buggé (ligne 422-423):
+quantity_produced: row.quantity_produced || row.quantityProduced || 0
+downtime_minutes: row.downtime_minutes || row.downtime || 0
+```
+
+**Mécanisme du bug** :
+1. Cellule vide → `AppContext.freshData` : `{quantity_produced: null, downtime_minutes: null}`
+2. Opérateur `|| 0` transforme `null` → `0`
+3. Résultat : `{quantity_produced: 0, downtime_minutes: 0}`
+4. Logique calcul : `0 < hourlyTarget (2400)` → downtime estimé
+5. Calcul : `(2400 - 0) / 2400 * 60 = 60 min` ❌
+6. Alerte rouge : "Arrêt non justifié 60min" ❌
+
+### ✅ Solution Implémentée
+
+#### 1. **Utiliser `??` au lieu de `||`**
+
+```javascript
+// ✅ CORRECT:
+quantity_produced: row.quantity_produced ?? row.quantityProduced ?? null
+downtime_minutes: row.downtime_minutes ?? row.downtime ?? null
+```
+
+**Différence** :
+- `||` : Retourne le premier **truthy** (`0` est falsy → transformé en autre chose)
+- `??` : Retourne le premier **non-nullish** (`0` est préservé, seuls `null`/`undefined` sont remplacés)
+
+#### 2. **Logique d'ignorance stricte**
+
+```javascript
+// Ignorer si TOUT est null (ligne non saisie par opérateur)
+if (quantity_produced === null && downtime_minutes === null && !justificationText) {
+  return; // ← Ligne complètement ignorée
+}
+```
+
+#### 3. **Fallback intelligent pour calculs**
+
+```javascript
+// Si une valeur existe mais est null, utiliser 0 UNIQUEMENT pour calcul
+const qtyProd = quantity_produced ?? 0;
+const downtimeMins = downtime_minutes ?? 0;
+```
+
+### 📊 Distinction Critique
+
+| Valeur | Signification | Traitement |
+|--------|---------------|------------|
+| **NULL** | Opérateur n'a RIEN saisi | ✅ **IGNORER** complètement |
+| **0** | Opérateur a saisi zéro | ✅ **TRAITER** comme arrêt (60min) |
+| **2400** | Production normale | ✅ Aucune alerte |
+
+### 🔄 Cohérence Architecture
+
+Cette correction reprend **exactement la logique de v9.2.0** :
+
+| Composant | Correction | Commit | Logique |
+|-----------|-----------|--------|---------|
+| **Graphique** | v9.2.0 | 7a1e68e | NULL = ignorer, 0 = 60min |
+| **Alertes** | v9.3.47 | 4df075a | NULL = ignorer, 0 = 60min |
+
+**Source commune** : `AppContext.freshData`  
+**Résultat** : **100% cohérence** entre graphique et alertes
+
+### 🧪 Tests Effectués
+
+- ✅ **Version** : v=9.3.47
+- ✅ **Serveur** : Running port 3000
+- ✅ **Code** : `??` au lieu de `||`
+
+### 🎯 Résultats Attendus
+
+**Scénarios** :
+
+1. **Heure NON saisie** (NULL) :
+   - Données : `{quantity_produced: null, downtime_minutes: null}`
+ jour localement
                 ↓
 4. 🔔 Événement 'appcontext-updated' déclenché
                 ↓

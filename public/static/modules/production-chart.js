@@ -365,7 +365,11 @@ createCanvas() {
       console.log(`📅 [v9.3.16] Date: ${currentDate}`);
       
       // 🔥 APPEL API DIRECT vers Cloudflare D1
-      const response = await fetch(`/api/production/${currentDate}`);
+      // 🔖 v9.4.9: Envoyer bookmark D1 pour read-after-write consistency
+      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      const headers = bookmark ? { 'x-d1-bookmark': bookmark } : {};
+      
+      const response = await fetch(`/api/production/${currentDate}`, { headers });
       
       if (!response.ok) {
         throw new Error(`API error: ${response.status} ${response.statusText}`);
