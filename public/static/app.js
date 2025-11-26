@@ -7854,6 +7854,55 @@ class ProductionDashboard {
     `).join('');
   }
   
+  // 🔥 v9.4.6: SAUVEGARDE IMMÉDIATE DES COMMENTAIRES (sans debounce)
+  // Bypass ProductionSync pour les champs operator_comment et supervisor_comment
+  async saveCommentImmediately(row, commentValue, fieldName = 'operator_comment') {
+    const rowId = row.dataset.id;
+    const hour = row.dataset.hour;
+    const team = parseInt(row.dataset.team, 10);
+    
+    if (!hour || !team) {
+      console.error(`❌ [v9.4.6] Données manquantes: hour=${hour}, team=${team}`);
+      return;
+    }
+    
+    console.log(`💾 [v9.4.6] Sauvegarde IMMÉDIATE commentaire: ${hour}_T${team} - "${commentValue}"`);
+    
+    try {
+      const payload = {
+        production_date: this.currentDate,
+        hour: hour,
+        team_number: team,
+        [fieldName]: commentValue,
+        _immediate: true  // Flag pour indiquer sauvegarde immédiate
+      };
+      
+      const response = await fetch('/api/production', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-Immediate-Save': 'true'  // Header pour traçabilité
+        },
+        body: JSON.stringify(payload)
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const result = await response.json();
+      console.log(`✅ [v9.4.6] Commentaire sauvegardé en D1: ${hour}_T${team}`, result);
+      
+      // Mettre à jour l'indicateur visuel
+      this.showSaveIndicator(row, 'saved');
+      
+    } catch (error) {
+      console.error(`❌ [v9.4.6] Erreur sauvegarde commentaire ${hour}_T${team}:`, error);
+      this.showSaveIndicator(row, 'error');
+      this.showError(`Erreur sauvegarde commentaire: ${error.message}`);
+    }
+  }
+  
   addRowEventListeners(row) {
     const inputs = row.querySelectorAll('input');
     
@@ -7932,14 +7981,16 @@ class ProductionDashboard {
         // PROBLÈME: Justification peut être validée AVANT que saveRowData ne mette à jour AppContext
         // SOLUTION: Synchroniser AppContext IMMÉDIATEMENT lors de la saisie (pas attendre debounce)
         // 🔥 v4.0.251: Extension pour operator_comment (fix perte commentaires)
+        // 🔥 v9.4.6: Ajout supervisor_comment dans synchronisation
         if (input.dataset.field === 'quantity_produced' || 
             input.dataset.field === 'quantity_compliant' || 
-            input.dataset.field === 'operator_comment') {
+            input.dataset.field === 'operator_comment' ||
+            input.dataset.field === 'supervisor_comment') {
           const rowId = row.dataset.id;
           const hour = row.dataset.hour;
           const team = row.dataset.team;
           const fieldName = input.dataset.field;
-          const newValue = (fieldName === 'operator_comment') 
+          const newValue = (fieldName === 'operator_comment' || fieldName === 'supervisor_comment') 
             ? e.target.value 
             : (parseInt(e.target.value) || 0);
           
@@ -7960,10 +8011,13 @@ class ProductionDashboard {
                 rowInContext.operatorComment = newValue;
                 // 🔥 v4.0.254: TIMESTAMP pour détecter commentaires récents (priorité sur BDD)
                 rowInContext._commentTimestamp = Date.now();
+              } else if (fieldName === 'supervisor_comment') {
+                rowInContext.supervisorComment = newValue;
+                rowInContext._commentTimestamp = Date.now();
               }
-              console.log(`🔄 [v4.0.251 NIVEAU 3] AppContext synchronisé: ${fieldName}="${newValue}" pour ${hour}_T${team}`);
+              console.log(`🔄 [v9.4.6 NIVEAU 3] AppContext synchronisé: ${fieldName}="${newValue}" pour ${hour}_T${team}`);
             } else {
-              console.warn(`⚠️ [v4.0.251] Ligne non trouvée dans AppContext: ${hour}_T${team} (ID=${rowId})`);
+              console.warn(`⚠️ [v9.4.6] Ligne non trouvée dans AppContext: ${hour}_T${team} (ID=${rowId})`);
             }
           }
           
@@ -7974,7 +8028,7 @@ class ProductionDashboard {
             );
             if (rowInOldContext) {
               rowInOldContext[fieldName] = newValue;
-              console.log(`🔄 [v4.0.251 NIVEAU 3] appContext.shared synchronisé: ${fieldName}="${newValue}"`);
+              console.log(`🔄 [v9.4.6 NIVEAU 3] appContext.shared synchronisé: ${fieldName}="${newValue}"`);
             }
           }
         }
@@ -7984,8 +8038,15 @@ class ProductionDashboard {
           this.scheduleChartUpdate('quantity_produced', 'ultra_high');
         }
         
-        // Programmer sauvegarde avec debounce
-        scheduleRowSave('input');
+        // 🔥 v9.4.6: SAUVEGARDE IMMÉDIATE pour les commentaires (sans debounce)
+        const fieldName = input.dataset.field;
+        if (fieldName === 'operator_comment' || fieldName === 'supervisor_comment') {
+          console.log(`🚀 [v9.4.6] Détection champ commentaire: ${fieldName} - Sauvegarde IMMÉDIATE`);
+          this.saveCommentImmediately(row, e.target.value, fieldName);
+        } else {
+          // Programmer sauvegarde avec debounce pour les autres champs
+          scheduleRowSave('input');
+        }
       });
       
       // 🔥 v4.0.22: EVENT 'blur' - Sauvegarde immédiate
@@ -7995,14 +8056,28 @@ class ProductionDashboard {
           this.validateCompliantQuantity(row);
         }
         
-        // Sauvegarder immédiatement (délai 0)
-        scheduleRowSave('blur');
+        // 🔥 v9.4.6: SAUVEGARDE IMMÉDIATE pour les commentaires (sans debounce)
+        const fieldName = input.dataset.field;
+        if (fieldName === 'operator_comment' || fieldName === 'supervisor_comment') {
+          console.log(`🚀 [v9.4.6] Blur sur commentaire: ${fieldName} - Sauvegarde IMMÉDIATE`);
+          this.saveCommentImmediately(row, e.target.value, fieldName);
+        } else {
+          // Sauvegarder immédiatement (délai 0) pour les autres champs
+          scheduleRowSave('blur');
+        }
       });
       
       // 🔥 v4.0.22: EVENT 'keydown' Enter - Sauvegarde + blur
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
-          scheduleRowSave('blur'); // Sauvegarde immédiate
+          // 🔥 v9.4.6: SAUVEGARDE IMMÉDIATE pour les commentaires
+          const fieldName = input.dataset.field;
+          if (fieldName === 'operator_comment' || fieldName === 'supervisor_comment') {
+            console.log(`🚀 [v9.4.6] Enter sur commentaire: ${fieldName} - Sauvegarde IMMÉDIATE`);
+            this.saveCommentImmediately(row, e.target.value, fieldName);
+          } else {
+            scheduleRowSave('blur'); // Sauvegarde immédiate pour autres champs
+          }
           e.target.blur(); // Sort du champ
         }
       });

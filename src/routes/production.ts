@@ -78,6 +78,7 @@ const updateProductionSchema = z.object({
 })
 
 // 🔧 v9.1.0: Schéma pour sauvegarde multicouches (production-sync.js)
+// 🔥 v9.4.6: Ajout supervisor_comment
 const multiLayerSaveSchema = z.object({
   production_date: z.string(),
   date: z.string().optional(),  // Alias
@@ -86,6 +87,7 @@ const multiLayerSaveSchema = z.object({
   quantity_produced: z.number().min(0).nullable().optional(),
   quantity_compliant: z.number().min(0).nullable().optional(),
   operator_comment: z.string().optional(),
+  supervisor_comment: z.string().optional(),  // v9.4.6
   fabrication_order: z.string().optional(),
   batch_number: z.string().optional(),
   justifications: z.array(z.any()).optional()
@@ -119,15 +121,19 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     
     const payload = c.req.valid('json')
     const date = payload.production_date || payload.date
-    const { hour, team_number, quantity_produced, quantity_compliant, operator_comment } = payload
+    const { hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment } = payload
     
-    console.log(`💾 [v9.3.80 DEBUG] POST /api/production REÇU`)
+    // 🔥 v9.4.6: Détection sauvegarde immédiate de commentaire
+    const isImmediateSave = payload._immediate || c.req.header('X-Immediate-Save') === 'true'
+    
+    console.log(`💾 [v9.4.6 DEBUG] POST /api/production REÇU ${isImmediateSave ? '(IMMEDIATE)' : ''}`)
     console.log(`   → date: ${date}`)
     console.log(`   → hour: ${hour}`)
     console.log(`   → team_number: ${team_number}`)
     console.log(`   → quantity_produced: ${JSON.stringify(quantity_produced)} (type: ${typeof quantity_produced})`)
     console.log(`   → quantity_compliant: ${JSON.stringify(quantity_compliant)} (type: ${typeof quantity_compliant})`)
     console.log(`   → operator_comment: ${JSON.stringify(operator_comment)}`)
+    console.log(`   → supervisor_comment: ${JSON.stringify(supervisor_comment)}`)
     console.log(`   → payload complet:`, JSON.stringify(payload))
     
     // 🔥 v9.3.80: CRÉER UNE SESSION D1 pour capturer le bookmark
@@ -151,18 +157,20 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     // 1️⃣ Créer la ligne si elle n'existe pas (INSERT OR IGNORE)
     const insertResult = await session.prepare(`
       INSERT OR IGNORE INTO production_data 
-      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment)
-      VALUES (?, ?, ?, NULL, NULL, '')
+      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment)
+      VALUES (?, ?, ?, NULL, NULL, '', '')
     `).bind(date, hour, team_number).run()
     
-    console.log(`✅ [v9.3.80] INSERT OR IGNORE exécuté`)
+    console.log(`✅ [v9.4.6] INSERT OR IGNORE exécuté`)
     
     // 2️⃣ Mettre à jour avec les valeurs fournies (UPDATE)
+    // 🔥 v9.4.6: Ajout supervisor_comment
     const updateSQL = `
       UPDATE production_data 
       SET quantity_produced = ?, 
           quantity_compliant = ?, 
           operator_comment = ?,
+          supervisor_comment = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `;
@@ -171,6 +179,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
       quantity_produced ?? null, 
       quantity_compliant ?? null, 
       operator_comment || '', 
+      supervisor_comment || '',
       date, 
       hour, 
       team_number
@@ -202,17 +211,19 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     console.log(`   → result.meta complet:`, JSON.stringify(result.meta))
     
     // 🔥 v9.3.78: Vérification immédiate après sauvegarde
+    // 🔥 v9.4.6: Ajout supervisor_comment
     const verification = await session.prepare(`
-      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment
+      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment
       FROM production_data 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
     
-    console.log(`🔍 [v9.3.80 VÉRIFICATION] DB après UPDATE:`)
+    console.log(`🔍 [v9.4.6 VÉRIFICATION] DB après UPDATE:`)
     console.log(`   → id: ${verification?.id}`)
     console.log(`   → quantity_produced: ${JSON.stringify(verification?.quantity_produced)} (type: ${typeof verification?.quantity_produced})`)
     console.log(`   → quantity_compliant: ${JSON.stringify(verification?.quantity_compliant)} (type: ${typeof verification?.quantity_compliant})`)
     console.log(`   → operator_comment: ${JSON.stringify(verification?.operator_comment)}`)
+    console.log(`   → supervisor_comment: ${JSON.stringify(verification?.supervisor_comment)}`)
     console.log(`   → verification complète:`, JSON.stringify(verification))
     
     // 🚨 v9.3.78: ALERTE si mismatch entre ce qu'on a envoyé et ce qu'on lit
