@@ -3574,19 +3574,30 @@ class ProductionDashboard {
     
     console.log(`📊 [v9.2.2] ${filteredData.length} lignes après filtre équipe (TOUTES conservées)`);
     
+    // 🔥 v9.4.2: CORRECTION CRITIQUE - Filtrer heures sans production pour TRS/TRG globaux
+    const productiveData = filteredData.filter(row => {
+      const qty = Number(row.quantityProduced) || 0;
+      const compliant = Number(row.quantityCompliant) || 0;
+      return (qty > 0 || compliant > 0) || (row.quantityProduced !== null && row.quantityProduced !== undefined);
+    });
+    
+    console.log(`📊 [v9.4.2] ${productiveData.length} lignes productives (filtrées pour TRS/TRG globaux)`);
+    
     // ═══════════════════════════════════════════════════════════════
     // CALCUL MÉTRIQUES GLOBALES
     // ═══════════════════════════════════════════════════════════════
     let totalProduced = 0, totalCompliant = 0, totalDowntime = 0, totalDowntimeJustified = 0;
     
-    filteredData.forEach(row => {
+    // 🔥 v9.4.2: Calcul sur productiveData au lieu de filteredData
+    productiveData.forEach(row => {
       totalProduced += row.quantityProduced || 0;
       totalCompliant += row.quantityCompliant || 0;
       totalDowntime += row.downtime || 0;
       totalDowntimeJustified += row.downtimeJustified || 0;
     });
     
-    const tempsDisponibleTotal = (filteredData.length * 60) - 30;
+    // 🔥 v9.4.2: Utiliser productiveData.length au lieu de filteredData.length
+    const tempsDisponibleTotal = (productiveData.length * 60) - 30;
     const tempsFonctionnement = tempsDisponibleTotal - (totalDowntime - totalDowntimeJustified);
     const cadenceTheorique = this.theoreticalRate || 60;
     const quantiteTheorique = cadenceTheorique * tempsFonctionnement;
@@ -3651,11 +3662,11 @@ class ProductionDashboard {
       disponibilite: Math.min(disponibilite, 100),
       tauxQualite: Math.min(tauxQualite, 100),
       tauxPerformance: Math.min(tauxPerformance, 100),
-      lignesCalculees: filteredData.length
+      lignesCalculees: productiveData.length // 🔥 v9.4.2: Nombre de lignes PRODUCTIVES
     };
     
-    console.log(`✅ [v4.0.159] Globales: TRS=${globalMetrics.trs.toFixed(1)}%, TRG=${globalMetrics.trg.toFixed(1)}%`);
-    console.log(`✅ [v4.0.159] Horaires: ${hourlyMetrics.length} métriques calculées`);
+    console.log(`✅ [v9.4.2] Globales (${productiveData.length} heures productives): TRS=${globalMetrics.trs.toFixed(1)}%, TRG=${globalMetrics.trg.toFixed(1)}%`);
+    console.log(`✅ [v9.4.2] Horaires: ${hourlyMetrics.length} métriques calculées (incluant heures à 0)`);
     
     return {
       global: globalMetrics,
@@ -17928,6 +17939,37 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // 🔥 v9.0.5: Écouteur pour le bouton "Passer l'intro"
+    const skipButton = document.getElementById('skip-intro-button');
+    if (skipButton) {
+      skipButton.addEventListener('click', () => {
+        logger.info('⏭️ Utilisateur a cliqué sur "Passer l\'intro"');
+        hideIntro();
+      });
+      
+      // Effet hover
+      skipButton.addEventListener('mouseenter', () => {
+        skipButton.style.background = 'rgba(255,255,255,0.25)';
+        skipButton.style.borderColor = 'rgba(255,255,255,0.5)';
+        skipButton.style.transform = 'scale(1.05)';
+      });
+      skipButton.addEventListener('mouseleave', () => {
+        skipButton.style.background = 'rgba(255,255,255,0.15)';
+        skipButton.style.borderColor = 'rgba(255,255,255,0.3)';
+        skipButton.style.transform = 'scale(1)';
+      });
+    }
+
+  } else {
+    logger.warn('⚠️ Éléments vidéo d\'introduction non trouvés, fonctionnalité optionnelle désactivée');
+    
+    // 🔥 v9.0.6: Si pas de vidéo intro, vérifier quand même l'authentification
+    const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
+    if (!isAuthenticated) {
+      logger.warn('❌ Utilisateur non authentifié → Redirection vers login');
+      window.location.href = '/static/login.html';
+    }
+  }
+});teur pour le bouton "Passer l'intro"
     const skipButton = document.getElementById('skip-intro-button');
     if (skipButton) {
       skipButton.addEventListener('click', () => {
