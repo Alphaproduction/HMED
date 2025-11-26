@@ -3876,6 +3876,41 @@ app.post('/api/downtime-justifications', async (c) => {
   }
 })
 
+// 🔍 v9.4.4 DEBUG: Endpoint pour inspecter les justifications avec détails impactTRS
+app.get('/api/debug/justifications/:date', async (c) => {
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const { date } = c.req.param();
+    const query = `SELECT 
+      production_date, hour, team_number, category, reason, 
+      duration_minutes, type, impactTRS, impactTRG, status, priority
+      FROM downtime_justifications 
+      WHERE production_date = ?
+      ORDER BY hour, team_number`;
+    
+    const { results } = await session.prepare(query).bind(date).all();
+    
+    console.log(`🔍 [v9.4.4 DEBUG API] ${results?.length || 0} justifications pour ${date}`);
+    results?.forEach((j: any) => {
+      console.log(`   → ${j.hour} T${j.team_number}: ${j.category} (type=${j.type}, impactTRS=${j.impactTRS}, impactTRG=${j.impactTRG})`);
+    });
+    
+    return c.json({ 
+      success: true, 
+      date, 
+      count: results?.length || 0,
+      justifications: results || [] 
+    });
+  } catch (error: any) {
+    console.error('❌ [API DEBUG] Erreur:', error.message);
+    return c.json({ success: false, error: error.message }, 500);
+  }
+});
+
 // 📖 v4.0.92: Charger les justifications d'arrêts pour une date (Session D1)
 app.get('/api/downtime-justifications/:date', async (c) => {
   // ✅ Utiliser la session D1 avec fallback
