@@ -3599,7 +3599,9 @@ class ProductionDashboard {
     // 🔥 v9.4.2: Utiliser productiveData.length au lieu de filteredData.length
     const tempsDisponibleTotal = (productiveData.length * 60) - 30;
     const tempsFonctionnement = tempsDisponibleTotal - (totalDowntime - totalDowntimeJustified);
-    const cadenceTheorique = this.theoreticalRate || 60;
+    // 🔥 v9.4.2: Calculer cadence depuis objectif horaire (au lieu de fallback 60)
+    const objectifHoraire = this.theoreticalHourlyTarget || this.getCurrentHourlyTarget() || 2400;
+    const cadenceTheorique = objectifHoraire / 60; // Convertir en pièces/minute
     const quantiteTheorique = cadenceTheorique * tempsFonctionnement;
     
     const trs = quantiteTheorique > 0 ? (totalCompliant / quantiteTheorique) * 100 : 0;
