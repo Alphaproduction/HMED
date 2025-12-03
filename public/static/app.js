@@ -1,6 +1,6 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.4 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
+// VERSION: v9.6.5 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
 // MISE À JOUR: 2025-11-26 (Fix case-sensitive: window.ProductionSync au lieu de window.productionSync)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
@@ -315,12 +315,9 @@ window.scheduleKPIUpdate = function(source = 'unknown') {
                 // B. Mise à jour du graphique
                 window.dashboard.scheduleChartUpdate('kpi_global', 'high');
                 
-                // E. 🚀 v9.6.4: Mise à jour Alertes Prioritaires
-                if (typeof window.dashboard.debouncedUpdatePriorityAlerts === 'function') {
-                    window.dashboard.debouncedUpdatePriorityAlerts();
-                } else if (typeof window.dashboard.updatePriorityAlerts === 'function') {
-                    window.dashboard.updatePriorityAlerts();
-                }
+                // E. 🚀 v9.6.5: NE PAS appeler updatePriorityAlerts ici
+                // ReactiveAlerts gère les alertes via l'événement kpi-updated
+                // Appeler updatePriorityAlerts sans données cause "Aucune donnée disponible"
             }
 
             // C. Mise à jour des cartes principales (si fonction existe)
@@ -333,7 +330,8 @@ window.scheduleKPIUpdate = function(source = 'unknown') {
                 window.ProductionChart.update();
             }
             
-            // F. 🚀 v9.6.4: Déclencher événement pour modules externes (ReactiveAlerts)
+            // F. 🚀 v9.6.5: Déclencher événement pour ReactiveAlerts
+            // ReactiveAlerts écoute cet événement et met à jour les alertes avec AppContext.freshData
             document.dispatchEvent(new CustomEvent('kpi-updated', { 
                 detail: { source, timestamp: Date.now() }
             }));
