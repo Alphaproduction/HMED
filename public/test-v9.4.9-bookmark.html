@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test v9.4.9 Bookmark</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .success { color: #10B981; font-weight: bold; }
+        .error { color: #EF4444; font-weight: bold; }
+        .info { color: #3B82F6; }
+        button {
+            background: #7C3AED;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #6D28D9; }
+        pre {
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔖 Test v9.4.9 - D1 Bookmark Read-After-Write Consistency</h1>
+    
+    <div class="test-box">
+        <h2>Étape 1 : Charger ProductionSync</h2>
+        <button onclick="loadProductionSync()">Charger le module</button>
+        <div id="load-result"></div>
+    </div>
+    
+    <div class="test-box">
+        <h2>Étape 2 : POST une valeur test</h2>
+        <button onclick="testPost()">POST 4444 sur 09h-10h</button>
+        <div id="post-result"></div>
+    </div>
+    
+    <div class="test-box">
+        <h2>Étape 3 : GET avec bookmark</h2>
+        <button onclick="testGetWithBookmark()">GET avec bookmark</button>
+        <div id="get-result"></div>
+    </div>
+    
+    <div class="test-box">
+        <h2>Étape 4 : GET sans bookmark (comparaison)</h2>
+        <button onclick="testGetWithoutBookmark()">GET sans bookmark</button>
+        <div id="get-no-bookmark-result"></div>
+    </div>
+
+    <script src="/static/core/production-sync.js" type="module"></script>
+    <script>
+        let lastBookmark = null;
+
+        async function loadProductionSync() {
+            const resultDiv = document.getElementById('load-result');
+            try {
+                // Attendre que ProductionSync soit chargé
+                await new Promise((resolve) => {
+                    const check = () => {
+                        if (window.ProductionSync) {
+                            resolve();
+                        } else {
+                            setTimeout(check, 100);
+                        }
+                    };
+                    check();
+                });
+
+                resultDiv.innerHTML = `
+                    <p class="success">✅ ProductionSync chargé !</p>
+                    <p class="info">Type: ${typeof window.ProductionSync}</p>
+                    <p class="info">getD1Bookmark: ${typeof window.ProductionSync.getD1Bookmark}</p>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ Erreur: ${error.message}</p>`;
+            }
+        }
+
+        async function testPost() {
+            const resultDiv = document.getElementById('post-result');
+            resultDiv.innerHTML = '<p class="info">⏳ Envoi POST...</p>';
+
+            try {
+                const response = await fetch('/api/production', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        production_date: '2025-11-26',
+                        hour: '09h-10h',
+                        team_number: 1,
+                        quantity_produced: 4444,
+                        quantity_compliant: 4444,
+                        downtime_minutes: 5,
+                        operator_comment: 'Test v9.4.9 bookmark from HTML'
+                    })
+                });
+
+                const data = await response.json();
+                lastBookmark = data.bookmark;
+
+                if (data.success && data.bookmark) {
+                    resultDiv.innerHTML = `
+                        <p class="success">✅ POST réussi !</p>
+                        <p class="info">Valeur sauvegardée: ${data.verification.quantity_produced}</p>
+                        <p class="info">Bookmark reçu: <code>${data.bookmark}</code></p>
+                        <p class="info">Session supportée: ${data.sessionSupported ? 'OUI ✅' : 'NON ❌'}</p>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p class="error">❌ Pas de bookmark reçu</p><pre>${JSON.stringify(data, null, 2)}</pre>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ Erreur: ${error.message}</p>`;
+            }
+        }
+
+        async function testGetWithBookmark() {
+            const resultDiv = document.getElementById('get-result');
+            
+            if (!lastBookmark) {
+                resultDiv.innerHTML = '<p class="error">❌ Aucun bookmark disponible. Faites un POST d\'abord.</p>';
+                return;
+            }
+
+            resultDiv.innerHTML = '<p class="info">⏳ GET avec bookmark...</p>';
+
+            try {
+                const response = await fetch('/api/production/2025-11-26?team=1', {
+                    headers: {
+                        'x-d1-bookmark': lastBookmark
+                    }
+                });
+
+                const data = await response.json();
+                const row09h = data.data?.find(r => r.hour === '09h-10h');
+
+                if (row09h) {
+                    resultDiv.innerHTML = `
+                        <p class="success">✅ GET avec bookmark réussi !</p>
+                        <p class="info">Bookmark envoyé: <code>${lastBookmark.substring(0, 30)}...</code></p>
+                        <p class="info">Valeur lue: <strong>${row09h.quantity_produced}</strong></p>
+                        <p class="success">🎯 ${row09h.quantity_produced === 4444 ? 'COHÉRENCE OK !' : 'ATTENTION: Valeur différente'}</p>
+                    `;
+                } else {
+                    resultDiv.innerHTML = '<p class="error">❌ Ligne 09h-10h non trouvée</p>';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ Erreur: ${error.message}</p>`;
+            }
+        }
+
+        async function testGetWithoutBookmark() {
+            const resultDiv = document.getElementById('get-no-bookmark-result');
+            resultDiv.innerHTML = '<p class="info">⏳ GET sans bookmark...</p>';
+
+            try {
+                const response = await fetch('/api/production/2025-11-26?team=1');
+                const data = await response.json();
+                const row09h = data.data?.find(r => r.hour === '09h-10h');
+
+                if (row09h) {
+                    resultDiv.innerHTML = `
+                        <p class="info">ℹ️ GET sans bookmark</p>
+                        <p class="info">Valeur lue: <strong>${row09h.quantity_produced}</strong></p>
+                        <p class="info">⚠️ Sans bookmark, peut lire depuis replica stale (eventual consistency)</p>
+                    `;
+                } else {
+                    resultDiv.innerHTML = '<p class="error">❌ Ligne 09h-10h non trouvée</p>';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">❌ Erreur: ${error.message}</p>`;
+            }
+        }
+
+        // Auto-load ProductionSync au chargement de la page
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(loadProductionSync, 500);
+        });
+    </script>
+</body>
+</html>

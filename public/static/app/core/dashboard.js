@@ -3799,27 +3799,48 @@ export class ProductionDashboard {
           const isDirty = window.ProductionSync?.isRowDirty?.(rowId);
           
           if (isDirty) {
+            // 🔥 v9.5.3: Utiliser ProductionStateManager pour validation cohérence
             // Récupérer les valeurs attendues (ce que l'utilisateur a saisi)
             const expectedValues = window.ProductionSync?.getExpectedValues?.(rowId);
             
-            console.log(`🔍 [v9.4.0 DIRTY CHECK] rowId: ${rowId} → isDirty: true`);
+            console.log(`🔍 [v9.5.3 DIRTY CHECK] rowId: ${rowId} → isDirty: true`);
             console.log(`   → expectedValues:`, expectedValues);
             console.log(`   → polledData: produced=${rowData.quantity_produced}, compliant=${rowData.quantity_compliant}`);
             
             if (expectedValues) {
-              // Comparer les valeurs polled avec les valeurs attendues
+              // 🔥 v9.5.3: Comparaison robuste avec normalisation des types
               const polledProduced = rowData.quantity_produced;
               const polledCompliant = rowData.quantity_compliant;
               const expectedProduced = expectedValues.produced;
               const expectedCompliant = expectedValues.compliant;
               
-              // Vérifier si les données MATCHENT
-              const dataMatches = (polledProduced === expectedProduced) && (polledCompliant === expectedCompliant);
+              // 🔥 v9.5.3: Fonction de comparaison tolérante aux types
+              // null == null ✓, 1000 == 1000 ✓, "1000" == 1000 ✓
+              const valuesMatch = (polled, expected) => {
+                // Les deux sont null/undefined → match
+                if ((polled === null || polled === undefined) && 
+                    (expected === null || expected === undefined)) {
+                  return true;
+                }
+                // Un seul est null → pas match
+                if (polled === null || polled === undefined || 
+                    expected === null || expected === undefined) {
+                  return false;
+                }
+                // Comparer en nombres
+                return Number(polled) === Number(expected);
+              };
+              
+              const producedMatches = valuesMatch(polledProduced, expectedProduced);
+              const compliantMatches = valuesMatch(polledCompliant, expectedCompliant);
+              const dataMatches = producedMatches && compliantMatches;
+              
+              console.log(`🔍 [v9.5.3] Comparaison: produced ${polledProduced}==${expectedProduced}? ${producedMatches}, compliant ${polledCompliant}==${expectedCompliant}? ${compliantMatches}`);
               
               if (dataMatches) {
                 // ✅ Les données polled MATCHENT les valeurs attendues
-                console.log(`✅ [v9.4.0 DATA MATCH] rowId ${rowId}: polled data MATCH expected values`);
-                console.log(`   → Ligne ${rowId} sera nettoyée (CLEAN) et UI mise à jour`);
+                console.log(`✅ [v9.5.3 DATA MATCH] rowId ${rowId}: Serveur a confirmé les bonnes valeurs!`);
+                console.log(`   → D1 réplication COMPLÈTE - Ligne peut être nettoyée`);
                 
                 // Nettoyer le dirty state (data-driven cleanup)
                 window.ProductionSync?.cleanRow?.(rowId, '(data match confirmé)');
@@ -3830,18 +3851,20 @@ export class ProductionDashboard {
                 }
               } else {
                 // ⚠️ Les données polled NE MATCHENT PAS les valeurs attendues
-                console.warn(`⚠️ [v9.4.0 DATA MISMATCH] rowId ${rowId}: polled data ≠ expected values`);
-                console.warn(`   → Expected: produced=${expectedProduced}, compliant=${expectedCompliant}`);
-                console.warn(`   → Polled:   produced=${polledProduced}, compliant=${polledCompliant}`);
-                console.warn(`   → UI NE SERA PAS MISE À JOUR (protection anti-écrasement)`);
-                console.warn(`   → Ligne reste DIRTY, attente du prochain polling...`);
+                console.warn(`🛑 [v9.5.3 DATA MISMATCH] rowId ${rowId}: Serveur retourne données STALE!`);
+                console.warn(`   → Expected (local): produced=${expectedProduced}, compliant=${expectedCompliant}`);
+                console.warn(`   → Polled (server):  produced=${polledProduced}, compliant=${polledCompliant}`);
+                console.warn(`   → 🛡️ UI PROTÉGÉE - Valeur locale PRÉSERVÉE`);
+                console.warn(`   → Ligne reste DIRTY, attente réplication D1...`);
                 
                 // NE PAS mettre à jour l'UI pour cette ligne
-                // Ligne reste dans dirtyRows
+                // Ligne reste dans dirtyRows - CRITICAL pour éviter flickering
               }
             } else {
-              // Pas d'expectedValues (erreur), fallback sécurisé: ne pas update
-              console.warn(`⚠️ [v9.4.0] rowId ${rowId}: Dirty mais expectedValues introuvable, skip update`);
+              // Pas d'expectedValues - utiliser la protection par défaut
+              console.warn(`⚠️ [v9.5.3] rowId ${rowId}: Dirty mais expectedValues introuvable`);
+              console.warn(`   → 🛡️ SKIP update par précaution (anti-écrasement)`);
+              // NE PAS mettre à jour - sécurité maximale
             }
           } else {
             // Ligne pas dirty, mise à jour normale
@@ -7612,22 +7635,43 @@ export class ProductionDashboard {
   }
   
   // 🛡️ v4.0.63: Ajout paramètre options pour transmission à saveRowData
-  // 🔥 v9.0.7: DÉSACTIVÉ - Remplacé par production-sync.js (v9.0.0)
-  // Cet ancien système causait une boucle infinie avec des centaines d'appels
+  // 🔥 v9.5.7: REDIRIGE vers ProductionSync.enqueueRow()
+  // L'ancien système direct est remplacé par une architecture queue-based
   async autoSaveRow(row, options = {}) {
-    // ❌ DÉSACTIVÉ: Ne rien faire, production-sync.js gère maintenant
-    console.log('[v9.0.7] autoSaveRow() désactivé - production-sync.js actif');
-    return;
+    const id = row.dataset.id;
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
     
-    // ANCIEN CODE (garde pour référence):
-    // const id = row.dataset.id;
-    // const hour = row.dataset.hour;
-    // const team = row.dataset.team;
-    // if (!id) {
-    //   await this.createNewEntry(row, hour, team);
-    //   return;
-    // }
-    // await this.saveRowData(id, hour, team, true, options);
+    console.log(`🔄 [v9.5.7] autoSaveRow(${hour} T${team}) → Redirigé vers ProductionSync`);
+    
+    // 🔥 v9.5.7: DÉLÉGUER À ProductionSync (qui gère debounce + queue)
+    if (window.ProductionSync) {
+      // Lire les valeurs actuelles depuis le DOM
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      
+      const values = {
+        produced: producedInput ? (producedInput.value === '' ? null : parseInt(producedInput.value, 10)) : null,
+        compliant: compliantInput ? (compliantInput.value === '' ? null : parseInt(compliantInput.value, 10)) : null,
+        comment: commentInput ? commentInput.value : ''
+      };
+      
+      // Utiliser l'ID numérique ou la clé heure-équipe
+      const rowKey = id || `${hour}-${team}`;
+      
+      // Marquer dirty et programmer sauvegarde
+      if (window.ProductionStateManager) {
+        window.ProductionStateManager.instantLock(rowKey);
+        window.ProductionStateManager.markDirty(rowKey, values);
+      }
+      
+      // Ajouter à la queue de ProductionSync
+      window.ProductionSync.enqueueRow(rowKey, values);
+      console.log(`✅ [v9.5.7] Ligne ${rowKey} ajoutée à la queue ProductionSync`);
+    } else {
+      console.error('❌ [v9.5.7] ProductionSync non disponible - sauvegarde impossible!');
+    }
   }
   
   // 🚀 QUEUE-BASED ARCHITECTURE v2.0.0

@@ -8,7 +8,7 @@ module.exports = {
     {
       name: 'webapp-dev',
       script: 'npx',
-      args: 'wrangler pages dev dist --d1=aic-760-production --ip 0.0.0.0 --port 3000',
+      args: 'wrangler pages dev dist --d1=AIC-760-Production --local --ip 0.0.0.0 --port 3000',
       cwd: '/home/user/webapp',
       env: {
         NODE_ENV: 'development',

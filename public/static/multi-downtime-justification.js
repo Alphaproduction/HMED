@@ -1228,46 +1228,87 @@
       logger.info(`   → this.justifications:`, this.justifications);
       logger.info(`   → hour: ${hour}, team: ${team}`);
       
-      // 🛡️ v4.0.89: Sauvegarde détails avec valeurs VALIDÉES
-      // 🔥 v9.2.9: LOGS DÉTAILLÉS pour diagnostic sauvegarde justifications
-      logger.info('💾 [v9.2.9] Sauvegarde INCONDITIONNELLE des détails justification...');
-      logger.info(`   → ${this.justifications.length} justification(s) à sauvegarder`);
+      // 🔥 v9.5.35 FIX CRITIQUE: ENVOYER TOUTES LES JUSTIFICATIONS EN UN SEUL APPEL API
+      // PROBLÈME v9.2.9: La boucle appelait saveJustificationToDatabase() pour CHAQUE justification
+      // → 1er appel: API DELETE tout + INSERT cause1
+      // → 2ème appel: API DELETE cause1 + INSERT cause2
+      // → Résultat: SEULEMENT la dernière cause reste en DB!
+      // 
+      // SOLUTION v9.5.35: Appeler l'API UNE SEULE FOIS avec TOUTES les justifications
+      logger.info('💾 [v9.5.35] Sauvegarde de TOUTES les justifications en UN SEUL appel API...');
+      logger.info(`   → ${this.justifications.length} justification(s) à sauvegarder ENSEMBLE`);
       logger.info(`   → hour: ${hour}, team: ${team}, type: ${categoryType}`);
       
-      if (typeof window.dashboard?.saveJustificationToDatabase === 'function') {
-        try {
-          // 🔧 v4.0.89: Pour chaque justification, utiliser valeurs validées
-          // 🎯 v4.0.117: Ajouter type/impactTRS/impactTRG à chaque justification
-          for (const justif of this.justifications) {
-            const justificationData = {
-              hour: hour,  // Utiliser variable validée
-              team: team,  // Utiliser variable validée
-              downtime: justif.duration || downtime,
-              duration: justif.duration || downtime,
-              equipmentName: justif.equipment,
-              equipmentKey: justif.equipment,
-              category: justif.equipment,
-              cause: justif.cause,
-              reason: justif.cause,
-              type: categoryType,        // ⭐ v4.0.117 NEW: 'planned'/'unplanned'/'legacy'
-              impactTRS: impactTRS,      // ⭐ v4.0.117 NEW: true si impact TRS
-              impactTRG: impactTRG,      // ⭐ v4.0.117 NEW: true si impact TRG
-              urgencyLevel: severity || 'medium',
-              priority: severity || 'medium'
-            };
-            
-            logger.info(`🔥 [v9.2.9] Appel saveJustificationToDatabase pour: ${justif.equipment} - ${justif.cause}`);
-            await window.dashboard.saveJustificationToDatabase(justificationData);
-            logger.info(`✅ [v9.2.9] Justification sauvegardée en D1: ${justif.equipment} - ${justif.cause} (type=${categoryType})`);
-          }
-        } catch (err) {
-          logger.error('❌ [v9.2.9] Erreur saveJustificationToDatabase:', err);
-          logger.error('   → Stack:', err.stack);
+      try {
+        // Préparer TOUTES les justifications pour l'API
+        const allJustifications = this.justifications.map(justif => ({
+          equipment: justif.equipment,
+          category: justif.equipment,
+          cause: justif.cause,
+          reason: justif.cause,
+          duration: justif.duration || downtime,
+          priority: severity || 'medium',
+          status: 'justified',
+          type: categoryType,
+          impactTRS: impactTRS,
+          impactTRG: impactTRG
+        }));
+        
+        logger.info(`📦 [v9.5.35] Payload avec ${allJustifications.length} justifications:`, 
+          allJustifications.map(j => `${j.equipment}: ${j.cause} (${j.duration}min)`));
+        
+        // UN SEUL appel API avec toutes les justifications
+        const response = await fetch('/api/downtime-justifications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
+            hour: hour,
+            team: team,
+            justifications: allJustifications
+          })
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
-      } else {
-        logger.error('❌ [v9.2.9] CRITIQUE: window.dashboard.saveJustificationToDatabase n\'existe pas!');
-        logger.debug('   - window.dashboard existe?', !!window.dashboard);
-        logger.debug('   - typeof saveJustificationToDatabase:', typeof window.dashboard?.saveJustificationToDatabase);
+        
+        const result = await response.json();
+        logger.info(`✅ [v9.5.35] ${allJustifications.length} justification(s) sauvegardées en D1 en UN appel!`, result);
+        
+        // Mettre à jour AppContext.freshData avec TOUTES les justifications
+        const rowToUpdate = window.AppContext?.freshData?.find(
+          r => r.hour === hour && (r.team === team || r.team_number === team)
+        );
+        if (rowToUpdate) {
+          rowToUpdate.justifications = allJustifications;
+          rowToUpdate.is_justified = 1;
+          rowToUpdate.hasJustification = true;
+          rowToUpdate.downtime_justified = 1;
+          logger.info(`✅ [v9.5.35] AppContext.freshData mis à jour avec ${allJustifications.length} justifications`);
+          
+          // Déclencher mise à jour des alertes
+          document.dispatchEvent(new CustomEvent('appcontext-updated', {
+            detail: { freshData: window.AppContext.freshData, trigger: 'multi-justification-saved' }
+          }));
+        }
+        
+        // Mettre à jour justificationsMap aussi
+        if (window.AppContext?.justificationsMap) {
+          const mapKey = `${hour}_${team}`;
+          window.AppContext.justificationsMap.set(mapKey, allJustifications.map(j => ({
+            category: j.equipment,
+            reason: j.cause,
+            duration: j.duration,
+            priority: j.priority,
+            impactTRS: j.impactTRS ? 1 : 0
+          })));
+          logger.info(`✅ [v9.5.35] justificationsMap mis à jour pour ${mapKey}`);
+        }
+        
+      } catch (err) {
+        logger.error('❌ [v9.5.35] Erreur sauvegarde justifications:', err);
+        logger.error('   → Stack:', err.stack);
       }
       
       // 🚀 v4.0.228: INTÉGRATION ATOMIC DATA MANAGER - handleJustificationValidation

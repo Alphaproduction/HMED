@@ -403,11 +403,18 @@ createCanvas() {
         // Calcul qualité (conformes / produits)
         const quality = produced > 0 ? Math.min(100, (compliant / produced) * 100) : 100;
         
-        // TRS = Disponibilité × Performance × Qualité
-        const trs = (availability * performance * quality) / 10000;
+        // 🔥 v9.5.7 FIX: FORMULES UNIFIÉES (identiques à production-calculations.js)
+        // TRS = Disponibilité TRS × Performance × Qualité / 10000
+        // (Disponibilité TRS exclut arrêts planifiés - impactTRS=0)
+        const impactTRSValue = row.impact_trs !== undefined ? row.impact_trs : 1;
+        const downtimeTRS = impactTRSValue === 0 ? 0 : downtime; // Exclure arrêts planifiés
+        const availabilityTRS = Math.max(0, Math.min(100, ((60 - downtimeTRS) / 60) * 100));
+        const trs = (availabilityTRS * performance * quality) / 10000;
         
-        // TRG = Performance × Qualité (sans disponibilité)
-        const trg = (performance * quality) / 100;
+        // TRG = Disponibilité TRG × Performance × Qualité / 10000
+        // (Disponibilité TRG inclut TOUS les arrêts)
+        const availabilityTRG = availability; // Tous les arrêts comptés
+        const trg = (availabilityTRG * performance * quality) / 10000;
         
         // 🎯 Appliquer impactTRS pour downtime affiché
         const impactTRS = row.impact_trs !== undefined ? row.impact_trs : 1;

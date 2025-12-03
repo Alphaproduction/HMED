@@ -232,13 +232,20 @@ class ManualToolsConnector {
   }
 
   // 📊 MISE À JOUR DIRECTE DES COMPTEURS TRS/TRG
+  // 🔥 v9.5.7 FIX: FORMULES UNIFIÉES
   updateTRSDirect(data) {
-    // Calculs TRS simples et stables
+    // Calculs TRS/TRG avec formules unifiées
+    // Note: Ici on simplifie car on n'a pas accès aux arrêts planifiés vs non-planifiés
+    // TRS et TRG seront identiques (approximation acceptable pour connecteur manuel)
     const availability = Math.round(Math.max(0, 100 - (data.totalDowntime / 60 * 100)));
     const performance = Math.round(data.efficiency);
     const quality = Math.round(data.conformityRate);
+    
+    // 🔥 v9.5.7: FORMULE UNIFIÉE
+    // TRS = Disponibilité × Performance × Qualité / 10000
     const trs = Math.round((availability * performance * quality) / 10000);
-    const trg = Math.round(trs * 0.95);
+    // TRG = Disponibilité × Performance × Qualité / 10000 (même formule, même disponibilité ici)
+    const trg = Math.round((availability * performance * quality) / 10000);
 
     // Mise à jour directe
     this.updateElementDirect('trsValue', `${trs}%`);

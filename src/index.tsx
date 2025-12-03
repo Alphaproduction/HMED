@@ -35,6 +35,220 @@ app.route("/api/production/history", historyRoutes)  // 📅 Routes historique
 app.route("/api/improvements", aicRoutes)  // 💡 Routes amélioration continue
 app.route("/api/downtime-justifications", justificationRoutes)  // 🔧 Routes justifications
 
+// ====================================================================
+// 📦 v9.5.40: API PALETTISATION - Persistance D1
+// ====================================================================
+
+// 🔥 v9.5.40: Créer les tables de palettisation si elles n'existent pas
+async function ensurePalettisationTables(DB: D1Database) {
+  try {
+    // Table principale
+    await DB.prepare(`
+      CREATE TABLE IF NOT EXISTS palettisation (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        production_date TEXT NOT NULL,
+        team_number INTEGER NOT NULL DEFAULT 1,
+        numero_palette_base INTEGER DEFAULT 1,
+        produits_par_carton INTEGER DEFAULT 24,
+        cartons_par_palette INTEGER DEFAULT 48,
+        cartons_initial_palette INTEGER DEFAULT 0,
+        cartons_produits_jour INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(production_date, team_number)
+      )
+    `).run();
+    
+    // Table historique
+    await DB.prepare(`
+      CREATE TABLE IF NOT EXISTS palettisation_historique (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        production_date TEXT NOT NULL,
+        team_number INTEGER NOT NULL DEFAULT 1,
+        heure TEXT NOT NULL,
+        cartons_ajoutes INTEGER NOT NULL,
+        cartons_total INTEGER NOT NULL,
+        numero_palette INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `).run();
+    
+    // Index
+    await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_palettisation_date ON palettisation(production_date)`).run();
+    await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_palettisation_hist_date ON palettisation_historique(production_date, team_number)`).run();
+    
+    console.log('✅ [API] Tables palettisation vérifiées/créées');
+  } catch (e) {
+    console.log('📦 [API] Tables palettisation déjà existantes ou erreur:', e);
+  }
+}
+
+// GET /api/palettisation/:date - Récupérer les données de palettisation pour une date
+app.get('/api/palettisation/:date', async (c) => {
+  const { DB } = c.env
+  const date = c.req.param('date')
+  const teamNumber = parseInt(c.req.query('team') || '1')
+  
+  console.log(`📦 [API] GET palettisation: date=${date}, team=${teamNumber}`)
+  
+  try {
+    // Assurer que les tables existent
+    await ensurePalettisationTables(DB);
+    
+    // Récupérer la configuration de palettisation
+    const result = await DB.prepare(`
+      SELECT * FROM palettisation 
+      WHERE production_date = ? AND team_number = ?
+    `).bind(date, teamNumber).first()
+    
+    if (!result) {
+      // Retourner les valeurs par défaut si pas de données
+      return c.json({
+        success: true,
+        data: {
+          production_date: date,
+          team_number: teamNumber,
+          numero_palette_base: 1,
+          produits_par_carton: 24,
+          cartons_par_palette: 48,
+          cartons_initial_palette: 0,
+          cartons_produits_jour: 0,
+          isDefault: true
+        }
+      })
+    }
+    
+    return c.json({
+      success: true,
+      data: {
+        ...result,
+        isDefault: false
+      }
+    })
+  } catch (error) {
+    console.error('❌ [API] Erreur GET palettisation:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+// POST /api/palettisation - Sauvegarder/mettre à jour les données de palettisation
+app.post('/api/palettisation', async (c) => {
+  const { DB } = c.env
+  
+  try {
+    const body = await c.req.json()
+    const {
+      production_date,
+      team_number = 1,
+      numero_palette_base = 1,
+      produits_par_carton = 24,
+      cartons_par_palette = 48,
+      cartons_initial_palette = 0,
+      cartons_produits_jour = 0
+    } = body
+    
+    if (!production_date) {
+      return c.json({ success: false, error: 'production_date requis' }, 400)
+    }
+    
+    console.log(`📦 [API] POST palettisation: date=${production_date}, team=${team_number}`)
+    console.log(`📦 [API] Données:`, { numero_palette_base, produits_par_carton, cartons_par_palette, cartons_initial_palette, cartons_produits_jour })
+    
+    // UPSERT: Insérer ou mettre à jour
+    await DB.prepare(`
+      INSERT INTO palettisation (
+        production_date, team_number, numero_palette_base, produits_par_carton,
+        cartons_par_palette, cartons_initial_palette, cartons_produits_jour, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(production_date, team_number) DO UPDATE SET
+        numero_palette_base = excluded.numero_palette_base,
+        produits_par_carton = excluded.produits_par_carton,
+        cartons_par_palette = excluded.cartons_par_palette,
+        cartons_initial_palette = excluded.cartons_initial_palette,
+        cartons_produits_jour = excluded.cartons_produits_jour,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(
+      production_date, team_number, numero_palette_base, produits_par_carton,
+      cartons_par_palette, cartons_initial_palette, cartons_produits_jour
+    ).run()
+    
+    console.log(`✅ [API] Palettisation sauvegardée: ${production_date} / team ${team_number}`)
+    
+    return c.json({ 
+      success: true, 
+      message: 'Palettisation sauvegardée',
+      data: {
+        production_date,
+        team_number,
+        numero_palette_base,
+        produits_par_carton,
+        cartons_par_palette,
+        cartons_initial_palette,
+        cartons_produits_jour
+      }
+    })
+  } catch (error) {
+    console.error('❌ [API] Erreur POST palettisation:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+// POST /api/palettisation/historique - Ajouter une entrée à l'historique
+app.post('/api/palettisation/historique', async (c) => {
+  const { DB } = c.env
+  
+  try {
+    const body = await c.req.json()
+    const {
+      production_date,
+      team_number = 1,
+      heure,
+      cartons_ajoutes,
+      cartons_total,
+      numero_palette
+    } = body
+    
+    if (!production_date || !heure || cartons_ajoutes === undefined) {
+      return c.json({ success: false, error: 'Paramètres manquants' }, 400)
+    }
+    
+    await DB.prepare(`
+      INSERT INTO palettisation_historique (
+        production_date, team_number, heure, cartons_ajoutes, cartons_total, numero_palette
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `).bind(production_date, team_number, heure, cartons_ajoutes, cartons_total, numero_palette).run()
+    
+    console.log(`📦 [API] Historique palettisation ajouté: ${heure} +${cartons_ajoutes} cartons`)
+    
+    return c.json({ success: true, message: 'Historique ajouté' })
+  } catch (error) {
+    console.error('❌ [API] Erreur historique palettisation:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+// GET /api/palettisation/historique/:date - Récupérer l'historique
+app.get('/api/palettisation/historique/:date', async (c) => {
+  const { DB } = c.env
+  const date = c.req.param('date')
+  const teamNumber = parseInt(c.req.query('team') || '1')
+  
+  try {
+    const results = await DB.prepare(`
+      SELECT * FROM palettisation_historique 
+      WHERE production_date = ? AND team_number = ?
+      ORDER BY created_at ASC
+    `).bind(date, teamNumber).all()
+    
+    return c.json({ success: true, data: results.results || [] })
+  } catch (error) {
+    console.error('❌ [API] Erreur GET historique palettisation:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+// ====================================================================
+
 // 🚨 v2.3.11: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
 // Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
 app.use('/api/*', async (c, next) => {
@@ -1101,7 +1315,12 @@ app.get('/', (c) => {
   // - Après 2s: loadProductionData() → justifications chargées → isJustified=true → disparaît
   // - SOLUTION: Mettre à jour rowToUpdate.justifications = justifications array
   // - RÉSULTAT: Alertes vertes restent vertes, pas de clignotement
-  const APP_VERSION = '9.4.6-' + Date.now();
+  // 🔥 v9.5.38: Changement de Format - Résultat COMPACT après saisie
+  // - Formulaire masqué après calcul
+  // - Résultat affiché EN MINUTES (pas en heures)
+  // - Bouton "Modifier" pour rééditer
+  // - Interface réduite et propre
+  const APP_VERSION = '9.6.1-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -1420,6 +1639,27 @@ app.get('/', (c) => {
                               <option value="2">Équipe 2 (13h-21h)</option>
                             </select>
                           </div>
+                        </div>
+                        
+                        {/* 🔥 v9.5.16: BOUTON PALETTISATION avec BADGE + pour saisie cartons */}
+                        <div class="relative">
+                          <button id="palettisationBtn" 
+                                  class="flex items-center gap-2 bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white px-4 py-3 rounded-xl border-2 border-purple-300 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
+                                  title="Configurer la palettisation">
+                            <div class="bg-white/20 p-2 rounded-lg">
+                              <i class="fas fa-pallet text-white text-sm"></i>
+                            </div>
+                            <div class="text-left">
+                              <div class="text-xs font-medium uppercase tracking-wide opacity-90">Palettisation</div>
+                              <div class="text-sm font-bold" id="palettisationStatus">1</div>
+                            </div>
+                          </button>
+                          {/* BADGE + pour saisir les cartons produits */}
+                          <button id="addCartonsBtn" 
+                                  class="absolute -top-2 -right-2 w-8 h-8 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110 flex items-center justify-center border-2 border-white"
+                                  title="Saisir cartons produits">
+                            <i class="fas fa-plus text-sm font-bold"></i>
+                          </button>
                         </div>
                         
                         {/* OBJECTIF HORAIRE */}
@@ -2670,6 +2910,204 @@ app.get('/', (c) => {
           </div>
         </div>
 
+        {/* 📦 v9.5.16: Modal Palettisation - SCROLLABLE */}
+        <div id="palettisationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 overflow-y-auto">
+          <div class="flex items-start justify-center min-h-screen p-4 py-8">
+            <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
+              {/* Header - FIXE */}
+              <div class="p-4 border-b bg-gradient-to-r from-purple-500 to-violet-600 text-white rounded-t-2xl flex items-center justify-between flex-shrink-0">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                  <i class="fas fa-pallet"></i>
+                  Palettisation
+                </h3>
+                <button id="closePalettisationModal" class="text-white hover:text-gray-200 p-1 hover:bg-white/20 rounded-lg transition-all">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+              
+              {/* Content - SCROLLABLE */}
+              <div class="p-4 space-y-4 overflow-y-auto flex-1">
+                {/* Info progression palettes */}
+                <div id="palettisationInfo" class="bg-gradient-to-r from-slate-50 to-gray-50 p-3 rounded-xl border border-slate-200">
+                  <div class="text-xs text-gray-500 text-center">Chargement...</div>
+                </div>
+
+                {/* CARTONS DÉJÀ SUR PALETTE (Prise de poste) */}
+                <div class="bg-gradient-to-r from-amber-50 to-orange-50 p-3 rounded-xl border-2 border-amber-300">
+                  <label class="text-xs font-bold text-amber-700 uppercase tracking-wide flex items-center gap-2 mb-2">
+                    <i class="fas fa-dolly"></i>
+                    Cartons déjà sur palette (prise de poste)
+                  </label>
+                  <div class="flex items-center gap-3">
+                    <button id="palettisationInitialMoins" class="bg-amber-500 hover:bg-amber-600 text-white w-10 h-10 rounded-xl text-xl font-bold transition-all">-</button>
+                    <input type="number" id="palettisationInitial" value="0" min="0"
+                           class="flex-1 px-3 py-2 text-xl font-bold text-center border-2 border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                    <button id="palettisationInitialPlus" class="bg-amber-500 hover:bg-amber-600 text-white w-10 h-10 rounded-xl text-xl font-bold transition-all">+</button>
+                  </div>
+                  <div class="text-xs text-amber-600 text-center mt-1">Cartons trouvés à la prise de poste</div>
+                </div>
+
+                {/* Numéro de palette de DÉPART */}
+                <div class="bg-gradient-to-r from-purple-50 to-violet-50 p-3 rounded-xl border-2 border-purple-200">
+                  <label class="text-xs font-bold text-purple-700 uppercase tracking-wide flex items-center gap-2 mb-2">
+                    <i class="fas fa-hashtag"></i>
+                    Numéro Palette de Départ
+                  </label>
+                  <input type="number" id="palettisationNumero" 
+                         value="1" min="1"
+                         placeholder="Ex: 1"
+                         class="w-full px-3 py-2 text-lg font-bold text-center border-2 border-purple-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500" />
+                  <div class="text-xs text-purple-600 text-center mt-1">Le numéro s'incrémente automatiquement</div>
+                </div>
+                
+                {/* Produits par carton */}
+                <div class="bg-gradient-to-r from-blue-50 to-cyan-50 p-3 rounded-xl border-2 border-blue-200">
+                  <label class="text-xs font-bold text-blue-700 uppercase tracking-wide flex items-center gap-2 mb-2">
+                    <i class="fas fa-box"></i>
+                    Produits par Carton
+                  </label>
+                  <div class="flex items-center gap-3">
+                    <button id="palettisationProduitsMoins" class="bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded-xl text-xl font-bold transition-all">-</button>
+                    <input type="number" id="palettisationProduits" value="24" min="1"
+                           class="flex-1 px-3 py-2 text-xl font-bold text-center border-2 border-blue-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <button id="palettisationProduitsPlus" class="bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded-xl text-xl font-bold transition-all">+</button>
+                  </div>
+                </div>
+                
+                {/* Cartons par palette */}
+                <div class="bg-gradient-to-r from-green-50 to-emerald-50 p-3 rounded-xl border-2 border-green-200">
+                  <label class="text-xs font-bold text-green-700 uppercase tracking-wide flex items-center gap-2 mb-2">
+                    <i class="fas fa-boxes"></i>
+                    Cartons par Palette
+                  </label>
+                  <div class="flex items-center gap-3">
+                    <button id="palettisationCartonsMoins" class="bg-green-500 hover:bg-green-600 text-white w-10 h-10 rounded-xl text-xl font-bold transition-all">-</button>
+                    <input type="number" id="palettisationCartons" value="48" min="1"
+                           class="flex-1 px-3 py-2 text-xl font-bold text-center border-2 border-green-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500" />
+                    <button id="palettisationCartonsPlus" class="bg-green-500 hover:bg-green-600 text-white w-10 h-10 rounded-xl text-xl font-bold transition-all">+</button>
+                  </div>
+                </div>
+                
+                {/* Résumé calcul avec formule - COMPACT */}
+                <div class="bg-gradient-to-r from-amber-50 to-orange-50 p-3 rounded-xl border-2 border-amber-300">
+                  <div class="text-center">
+                    <div class="text-xs text-amber-700 font-bold uppercase tracking-wider mb-2">
+                      <i class="fas fa-calculator mr-1"></i>
+                      TOTAL PAR PALETTE
+                    </div>
+                    <div class="flex items-center justify-center gap-2">
+                      <span id="palettisationFormula" class="text-sm text-amber-700 font-medium">24 × 48 =</span>
+                      <span class="text-3xl font-black text-amber-600" id="palettisationTotal">1 152</span>
+                      <span class="text-sm text-amber-600">produits</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Footer - FIXE avec bouton ENREGISTRER bien visible */}
+              <div class="p-4 border-t bg-gray-100 rounded-b-2xl flex items-center justify-between gap-4 flex-shrink-0">
+                <button id="resetPalettisation" class="px-3 py-2 text-gray-600 hover:text-gray-800 hover:bg-gray-200 rounded-lg transition-all flex items-center gap-2 text-sm">
+                  <i class="fas fa-undo"></i>
+                  Reset
+                </button>
+                <button id="savePalettisation" class="px-6 py-3 bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center gap-2 text-lg">
+                  <i class="fas fa-save"></i>
+                  Enregistrer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 📦 v9.5.16: Modal SAISIE CARTONS PRODUITS */}
+        <div id="cartonsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+          <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl">
+              {/* Header */}
+              <div class="p-4 border-b bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-t-2xl flex items-center justify-between">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                  <i class="fas fa-boxes"></i>
+                  Saisie Cartons Produits
+                </h3>
+                <button id="closeCartonsModal" class="text-white hover:text-gray-200 p-1 hover:bg-white/20 rounded-lg transition-all">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+              
+              {/* Content */}
+              <div class="p-5 space-y-4">
+                {/* Info palettisation actuelle */}
+                <div class="bg-purple-50 p-3 rounded-xl border border-purple-200">
+                  <div class="text-xs text-purple-600 font-medium uppercase mb-1">Configuration Palettisation</div>
+                  <div class="flex items-center justify-between text-sm">
+                    <span class="text-gray-600">Produits/carton:</span>
+                    <span class="font-bold text-purple-700" id="cartonsInfoProduits">24</span>
+                  </div>
+                  <div class="flex items-center justify-between text-sm">
+                    <span class="text-gray-600">Cartons/palette:</span>
+                    <span class="font-bold text-purple-700" id="cartonsInfoCartons">48</span>
+                  </div>
+                  <div class="border-t border-purple-200 mt-2 pt-2">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-600">Palette en cours:</span>
+                      <span class="font-bold text-purple-700" id="cartonsInfoPalette">PAL-1</span>
+                    </div>
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-600">Cartons sur palette:</span>
+                      <span class="font-bold text-purple-700" id="cartonsInfoProgress">0/48</span>
+                    </div>
+                    <div class="mt-1 bg-gray-200 rounded-full h-2 overflow-hidden">
+                      <div id="cartonsProgressBar" class="bg-gradient-to-r from-purple-500 to-violet-600 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Saisie nombre de cartons */}
+                <div class="bg-gradient-to-r from-orange-50 to-amber-50 p-4 rounded-xl border-2 border-orange-300">
+                  <label class="text-sm font-bold text-orange-700 uppercase tracking-wide flex items-center gap-2 mb-3">
+                    <i class="fas fa-box"></i>
+                    Nombre de Cartons Produits
+                  </label>
+                  <div class="flex items-center gap-3">
+                    <button id="cartonsMoins" class="bg-orange-500 hover:bg-orange-600 text-white w-12 h-12 rounded-xl text-2xl font-bold transition-all">-</button>
+                    <input type="number" id="cartonsProduitsInput" value="0" min="0"
+                           class="flex-1 px-4 py-3 text-3xl font-bold text-center border-2 border-orange-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                    <button id="cartonsPlus" class="bg-orange-500 hover:bg-orange-600 text-white w-12 h-12 rounded-xl text-2xl font-bold transition-all">+</button>
+                  </div>
+                  <div class="text-center text-sm text-orange-600 mt-2">cartons produits cette heure</div>
+                </div>
+
+                {/* Calcul automatique */}
+                <div class="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border-2 border-green-300">
+                  <div class="text-center">
+                    <div class="text-xs text-green-700 font-bold uppercase tracking-wider mb-2">
+                      <i class="fas fa-calculator mr-1"></i>
+                      QUANTITÉ PRODUITE CALCULÉE
+                    </div>
+                    <div class="flex items-center justify-center gap-2 mb-2">
+                      <span id="cartonsFormula" class="text-sm text-green-700">0 cartons × 24 produits =</span>
+                    </div>
+                    <div class="text-4xl font-black text-green-600" id="qteProduite">0</div>
+                    <div class="text-sm text-green-600 font-medium mt-1">unités à reporter</div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Footer */}
+              <div class="p-4 border-t bg-gray-100 rounded-b-2xl flex items-center justify-between gap-4">
+                <button id="closeCartonsModalBtn" class="px-4 py-2 text-gray-600 hover:text-gray-800 hover:bg-gray-200 rounded-lg transition-all flex items-center gap-2">
+                  <i class="fas fa-times"></i>
+                  Annuler
+                </button>
+                <button id="applyCartonsBtn" class="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
+                  <i class="fas fa-check"></i>
+                  Appliquer à l'heure
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* 📅 Modal Historique des Jours avec Données */}
         <div id="historyDaysModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
           <div class="flex items-center justify-center min-h-screen p-4">
@@ -2746,7 +3184,9 @@ app.get('/', (c) => {
         <script src={`/static/utils/fetch-with-retry.js?${cacheBuster}`}></script>
         {/* 🗄️ v4.0.0: Gestionnaire de bases de données avec diagnostic et réactivation */}
         <script src={`/static/utils/DatabaseManager.js?${cacheBuster}`}></script>
-        {/* 🔥 v9.0.7: Système de sauvegarde multi-couches avec debounce 5s */}
+        {/* 🔐 v9.5.0: PRODUCTION STATE MANAGER - SINGLETON GLOBAL - LOCAL TRUTH FIRST */}
+        <script src={`/static/core/production-state-manager.js?${cacheBuster}`}></script>
+        {/* 🔥 v9.5.0: Système de sauvegarde avec DEBOUNCE 2s + NO DOM READ */}
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
         {/* 💾 v9.3.38: Système de sauvegarde en 4 COUCHES avec logs détaillés */}
         <script type="module" src={`/static/core/4-layer-save-system.js?${cacheBuster}`}></script>
@@ -2772,6 +3212,8 @@ app.get('/', (c) => {
         <script type="module" src={`/static/modules/performance-monitor.js?${cacheBuster}`}></script>
         {/* 📊 v4.0.110: AIC Report Module - Système de rapport d'amélioration continue */}
         <script type="module" src={`/static/modules/aic-report.js?${cacheBuster}`}></script>
+        {/* 📦 v9.5.15: Module Palettisation */}
+        <script src={`/static/modules/palettisation.js?${cacheBuster}`}></script>
         {/* ✅ cosmetic-ai-chat.js converti en module ES6 - Plus chargé ici */}
         {/* ✅ empty-fields-fix.js migré vers modules/empty-fields-patch.js (ES6) */}
         {/* ✅ kpi-fixes.js migré vers modules/kpi-patches.js (ES6) */}

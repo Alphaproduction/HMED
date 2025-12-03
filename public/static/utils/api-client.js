@@ -4,13 +4,13 @@
  * Fonctionnalités:
  * - ✅ Vérification automatique response.ok
  * - ✅ Retry automatique avec backoff exponentiel
- * - ✅ Timeout configurable
+ * - ✅ Timeout configurable (60s pour justifications)
  * - ✅ Messages d'erreur clairs et structurés
  * - ✅ Logging détaillé avec logger.js
  * - ✅ Support GET/POST/PUT/DELETE
  * 
- * @version 3.5.0
- * @date 2025-10-31
+ * @version 3.5.1 (v9.5.22) - Timeout augmenté pour justifications
+ * @date 2025-12-01
  */
 
 // 🔧 v3.5.1: Logger accessible via window.logger (chargé en mode synchrone)
@@ -38,7 +38,7 @@ export class ApiError extends Error {
    */
   getUserMessage() {
     if (this.isTimeout) {
-      return '⏱️ La requête a pris trop de temps. Vérifiez votre connexion.';
+      return '⏱️ La requête a pris trop de temps. Vérifiez votre connexion. La sauvegarde sera réessayée automatiquement.';
     }
     
     if (this.isNetworkError) {
@@ -99,7 +99,7 @@ export class ApiClient {
   constructor(options = {}) {
     this.maxRetries = options.maxRetries ?? 3; // 3 tentatives par défaut
     this.retryDelay = options.retryDelay ?? 1000; // 1s délai initial
-    this.timeout = options.timeout ?? 30000; // 30s timeout
+    this.timeout = options.timeout ?? 60000; // 60s timeout (v9.5.22: augmenté de 30s pour justifications)
     this.logger = options.logger || logger;
     
     // Stratégie de backoff: exponentiel ou linéaire

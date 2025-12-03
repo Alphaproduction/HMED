@@ -3,8 +3,48 @@
  * Version Dynamique avec Sections Sécurité et Reprise
  * Extension du ProductionDashboard pour générer rapports AIC
  * 
- * @version 4.0.111 - TRS/TRG Corrigés - Exclusion Arrêts Justifiés
- * @date 2025-11-07
+ * @version 4.0.119 (v9.5.48) - Section informations complémentaires compacte (1 ligne)
+ * @date 2025-12-02
+ * 
+ * v4.0.119 (2025-12-02):
+ * - 🔥 AMÉLIORATION: Textarea compact (1 seule ligne à l'état initial)
+ * - ✅ S'agrandit automatiquement selon le texte saisi par l'opérateur
+ * - ✅ Hauteur min: 36px (1 ligne) → max: 500px
+ * - ✅ Interface épurée et compacte
+ * 
+ * v4.0.118 (2025-12-02):
+ * - 🔥 NOUVEAU: Bouton "Ajouter des informations complémentaires" après Top 3 Arrêts
+ * - ✅ Section avec textarea adaptatif (auto-resize selon contenu)
+ * - ✅ Sauvegarde automatique dans localStorage par date
+ * - ✅ Animation d'ouverture/fermeture fluide
+ * - ✅ Inclus dans le rapport imprimé
+ * 
+ * v4.0.117 (2025-12-01):
+ * - 🔥 NOUVEAU: Bouton "Ajouter" sous le bouton "Modifier" pour chaque changement
+ * - ✅ Permet d'ajouter un nouveau changement indépendant directement depuis chaque entrée
+ * - ✅ Les changements sont affichés séparément, non additionnés
+ * 
+ * v4.0.116 (2025-12-01):
+ * - 🔥 CAUSE RACINE: collectReportData() ne transmettait pas type/impactTRS des justifications DB
+ * - ✅ FIX: app.js collectReportData() ajoute maintenant type, impactTRS, impact_trs
+ * - ✅ Le filtre Top 3 peut enfin identifier les arrêts planifiés correctement
+ * 
+ * v4.0.115 (2025-12-01):
+ * - 🔥 FIX SIMPLIFIÉ: Utilise directement type='planned' ou impactTRS=0 du système
+ * - ✅ Plus besoin de liste de catégories - le système de justification gère déjà
+ * - ✅ type='planned' OU impactTRS=0 → Exclu du Top 3
+ * - ✅ type='unplanned' OU impactTRS=1 → Inclus dans Top 3
+ * 
+ * v4.0.114 (2025-12-01):
+ * - 🔥 FIX AMÉLIORÉ: Top 3 Arrêts NON PLANIFIÉS - Liste catégories étendue
+ * - ✅ Exclusion: Début/Fin de Poste, Changement Série/Format, Changement OF
+ * - ✅ Exclusion: Nettoyage Planifié, Réunion, Formation, Pause Repas
+ * - ✅ Vérification du TYPE (planned/unplanned) + catégorie + impactTRS
+ * 
+ * v4.0.113 (2025-12-01):
+ * - 🔥 FIX: Top 3 Arrêts les Plus Impactants affiche UNIQUEMENT les arrêts NON PLANIFIÉS
+ * - ✅ Exclusion des arrêts planifiés (catégorie "Arrêts Planifiés" ou impactTRS=0)
+ * - ✅ Les pauses, maintenances préventives, changements de série planifiés sont exclus
  * 
  * v4.0.111 (2025-11-07):
  * - 🔥 CORRECTION CRITIQUE: TRS/TRG excluent maintenant les arrêts justifiés
@@ -28,12 +68,27 @@
 // État et données du module
 export const state = {
   showReworkInReport: localStorage.getItem('showReworkInReport') === 'true' || false,
+  showFormatChangeInReport: localStorage.getItem('showFormatChangeInReport') === 'true' || false,
   reworkData: new Map(),              // Map(hour_team -> quantité)
   securityReports: new Map(),         // Map(fieldId -> {hour, team, issue, action, resolved})
   reworkDetailedData: new Map(),      // Map(fieldId -> {hour, team, quantity, reconditioned, nonCompliant, defect})
+  formatChangeData: {                 // 🔥 v9.5.35: Données changement de format
+    lastPieceTime: '',                // Heure dernière pièce (ancien format)
+    firstBoxTime: '',                 // Heure premier carton (nouveau format)
+    deductions: []                    // [{type, duration, description}]
+  },
+  // 🔥 v9.5.39: Liste des changements de format (multiples indépendants)
+  formatChanges: [],                  // [{id, lastPieceTime, firstBoxTime, deductions, grossTime, netTime}]
   securityFieldCounter: 0,
-  reworkFieldCounter: 0
+  reworkFieldCounter: 0,
+  formatDeductionCounter: 0,
+  formatChangeCounter: 0
 };
+
+// 🔥 v9.5.35: Initialiser showFormatChangeInReport dans window
+window.showFormatChangeInReport = state.showFormatChangeInReport;
+// 🔥 v9.5.39: Initialiser la liste des changements
+window.formatChanges = state.formatChanges;
 
   // ====================================================================
   // PARTIE 2: GESTION SÉCURITÉ DYNAMIQUE
@@ -219,6 +274,7 @@ export const state = {
   /**
    * Ajouter un champ reprise dynamiquement
    */
+  // 🔥 v9.5.15: Formulaire simplifié - Quantité, Temps, Cause, Commentaires
   window.addReworkField = function() {
     window.reworkFieldCounter++;
     const fieldId = `rework_${window.reworkFieldCounter}_${Date.now()}`;
@@ -239,70 +295,51 @@ export const state = {
           ×
         </button>
         
-        <div style="display: grid; grid-template-columns: 140px 90px repeat(3, 90px) 1fr; gap: 10px; align-items: center;">
+        <!-- v9.5.15: Ligne 1 - Quantité et Temps -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
-            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Heure</label>
-            <input type="text" 
-                   class="rework-detail-input" 
-                   data-field-id="${fieldId}"
-                   data-field="hour"
-                   placeholder="Ex: 08h-09h"
-                   style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; font-size: 13px; color: #374151;" />
-          </div>
-          
-          <div>
-            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Équipe</label>
-            <select class="rework-detail-input" 
-                    data-field-id="${fieldId}"
-                    data-field="team"
-                    style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; font-size: 13px; color: #374151; cursor: pointer;">
-              <option value="1">Éq. 1</option>
-              <option value="2">Éq. 2</option>
-            </select>
-          </div>
-          
-          <div>
-            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Qté à Reprendre</label>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">📦 Quantité Reprise</label>
             <input type="number" 
                    class="rework-detail-input" 
                    data-field-id="${fieldId}"
                    data-field="quantity"
-                   placeholder=""
+                   placeholder="Ex: 150"
                    min="0"
-                   style="width: 100%; padding: 8px; border: 2px solid #f59e0b; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #d97706;" />
+                   style="width: 100%; padding: 10px; border: 2px solid #f59e0b; border-radius: 6px; background: white; text-align: center; font-weight: 600; font-size: 16px; color: #d97706;" />
           </div>
           
           <div>
-            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Reconditionné</label>
+            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">⏱️ Temps Reprise (min)</label>
             <input type="number" 
                    class="rework-detail-input" 
                    data-field-id="${fieldId}"
-                   data-field="reconditioned"
-                   placeholder=""
+                   data-field="duration"
+                   placeholder="Ex: 30"
                    min="0"
-                   style="width: 100%; padding: 8px; border: 2px solid #10b981; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #059669;" />
+                   style="width: 100%; padding: 10px; border: 2px solid #3b82f6; border-radius: 6px; background: white; text-align: center; font-weight: 600; font-size: 16px; color: #1d4ed8;" />
           </div>
-          
-          <div>
-            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Non Conforme</label>
-            <input type="number" 
-                   class="rework-detail-input" 
-                   data-field-id="${fieldId}"
-                   data-field="nonCompliant"
-                   placeholder=""
-                   min="0"
-                   style="width: 100%; padding: 8px; border: 2px solid #dc2626; border-radius: 6px; background: white; text-align: center; font-weight: 600; color: #b91c1c;" />
-          </div>
-          
-          <div>
-            <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">Défaut</label>
-            <input type="text" 
-                   class="rework-detail-input" 
-                   data-field-id="${fieldId}"
-                   data-field="defect"
-                   placeholder="Ex: Étiquette mal collée..."
-                   style="width: 100%; padding: 8px; border: 2px solid #6b7280; border-radius: 6px; background: white; font-size: 12px; color: #374151;" />
-          </div>
+        </div>
+        
+        <!-- v9.5.15: Ligne 2 - Cause -->
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">🔍 Cause de la Reprise</label>
+          <input type="text" 
+                 class="rework-detail-input" 
+                 data-field-id="${fieldId}"
+                 data-field="cause"
+                 placeholder="Ex: Étiquette mal collée, défaut d'emballage..."
+                 style="width: 100%; padding: 10px; border: 2px solid #dc2626; border-radius: 6px; background: white; font-size: 13px; color: #374151;" />
+        </div>
+        
+        <!-- v9.5.15: Ligne 3 - Commentaires -->
+        <div>
+          <label style="font-size: 11px; color: #92400e; font-weight: 600; display: block; margin-bottom: 4px;">💬 Commentaires</label>
+          <textarea class="rework-detail-input" 
+                    data-field-id="${fieldId}"
+                    data-field="comments"
+                    placeholder="Commentaires additionnels..."
+                    rows="2"
+                    style="width: 100%; padding: 10px; border: 2px solid #6b7280; border-radius: 6px; background: white; font-size: 13px; color: #374151; resize: vertical;"></textarea>
         </div>
       </div>
     `;
@@ -328,71 +365,50 @@ export const state = {
   /**
    * Sauvegarder détail reprise dynamique
    */
+  // 🔥 v9.5.15: Structure simplifiée - Quantité, Temps, Cause, Commentaires
   window.saveReworkDetailDynamic = function(fieldId, field, value) {
     let reworkData = window.reworkDetailedData.get(fieldId) || {
-      hour: '',
-      team: 1,
       quantity: 0,
-      reconditioned: 0,
-      nonCompliant: 0,
-      defect: ''
+      duration: 0,
+      cause: '',
+      comments: ''
     };
     
-    if (field === 'defect' || field === 'hour') {
+    if (field === 'cause' || field === 'comments') {
       reworkData[field] = value;
-    } else if (field === 'team') {
-      reworkData.team = parseInt(value);
-    } else {
+    } else if (field === 'quantity' || field === 'duration') {
       reworkData[field] = parseInt(value) || 0;
     }
     
     window.reworkDetailedData.set(fieldId, reworkData);
-    console.log(`✅ Reprise dynamique sauvegardée: ${fieldId}`, reworkData);
+    console.log(`✅ [v9.5.15] Reprise sauvegardée: ${fieldId}`, reworkData);
     
     // 🔄 MISE À JOUR EN TEMPS RÉEL des statistiques
     updateReworkStatistics();
   };
 
   /**
-   * 🔄 NOUVEAU: Mettre à jour les statistiques de reprise en temps réel
+   * 🔄 v9.5.15: Mettre à jour les statistiques de reprise en temps réel
+   * Affiche: Quantité totale et Temps total
    */
   function updateReworkStatistics() {
     // Calculer les totaux depuis window.reworkDetailedData
     let totalQuantity = 0;
-    let totalReconditioned = 0;
-    let totalNonCompliant = 0;
+    let totalDuration = 0;
     
     window.reworkDetailedData.forEach(rework => {
       totalQuantity += rework.quantity || 0;
-      totalReconditioned += rework.reconditioned || 0;
-      totalNonCompliant += rework.nonCompliant || 0;
+      totalDuration += rework.duration || 0;
     });
-    
-    // Calculer TRQ Final (avec données du tableau principal)
-    const productionData = window.dashboard?.getProductionDataForReport() || [];
-    let totalCompliant = 0;
-    let totalProduced = 0;
-    
-    productionData.forEach(row => {
-      totalCompliant += row.quantityCompliant || 0;
-      totalProduced += row.quantityProduced || 0;
-    });
-    
-    const totalFinalGood = totalCompliant + totalReconditioned - totalNonCompliant;
-    const trqWithRework = totalProduced > 0 ? ((totalFinalGood / totalProduced) * 100).toFixed(1) : 0;
     
     // Mettre à jour les éléments HTML
     const quantityEl = document.getElementById('rework-stat-quantity');
-    const reconditionedEl = document.getElementById('rework-stat-reconditioned');
-    const nonCompliantEl = document.getElementById('rework-stat-noncompliant');
-    const trqFinalEl = document.getElementById('rework-stat-trq');
+    const durationEl = document.getElementById('rework-stat-duration');
     
     if (quantityEl) quantityEl.textContent = totalQuantity.toLocaleString();
-    if (reconditionedEl) reconditionedEl.textContent = totalReconditioned.toLocaleString();
-    if (nonCompliantEl) nonCompliantEl.textContent = totalNonCompliant.toLocaleString();
-    if (trqFinalEl) trqFinalEl.textContent = trqWithRework + '%';
+    if (durationEl) durationEl.textContent = totalDuration + ' min';
     
-    console.log(`📊 Statistiques reprise mises à jour: Qté=${totalQuantity}, Recondit=${totalReconditioned}, NonConf=${totalNonCompliant}, TRQ=${trqWithRework}%`);
+    console.log(`📊 [v9.5.15] Statistiques reprise: Qté=${totalQuantity}, Temps=${totalDuration}min`);
   }
 
   /**
@@ -601,6 +617,917 @@ export const state = {
   };
 
   // ====================================================================
+  // 🔥 v9.5.35: PARTIE 4B - GESTION CHANGEMENT DE FORMAT
+  // ====================================================================
+
+  /**
+   * Toggle affichage section Changement de Format
+   */
+  window.toggleFormatChangeInReport = async function() {
+    window.showFormatChangeInReport = !window.showFormatChangeInReport;
+    localStorage.setItem('showFormatChangeInReport', window.showFormatChangeInReport);
+    
+    // Régénérer le rapport
+    if (window.dashboard) {
+      await window.dashboard.generateAICReport();
+    }
+    
+    console.log('🔄 Section Changement de Format:', window.showFormatChangeInReport ? 'VISIBLE' : 'MASQUÉE');
+  };
+
+  /**
+   * 🔥 v9.5.39: Calculer et sauvegarder un changement de format
+   * Supporte maintenant plusieurs changements indépendants
+   */
+  window.calculateFormatChangeTime = function(editingId = null) {
+    const lastPieceInput = document.getElementById('formatChangeLastPiece');
+    const firstBoxInput = document.getElementById('formatChangeFirstBox');
+    const resultDiv = document.getElementById('formatChangeResult');
+    
+    if (!lastPieceInput || !firstBoxInput || !resultDiv) {
+      console.error('❌ Éléments de changement de format non trouvés');
+      return;
+    }
+    
+    const lastPiece = lastPieceInput.value;
+    const firstBox = firstBoxInput.value;
+    
+    if (!lastPiece || !firstBox) {
+      // 🔥 Si on est en mode ajout/édition mais pas de données, juste afficher les existants
+      renderAllFormatChanges();
+      return;
+    }
+    
+    // Parser les heures (format HH:MM)
+    const [lastH, lastM] = lastPiece.split(':').map(Number);
+    const [firstH, firstM] = firstBox.split(':').map(Number);
+    
+    if (isNaN(lastH) || isNaN(lastM) || isNaN(firstH) || isNaN(firstM)) {
+      alert('Format d\'heure invalide. Utilisez HH:MM');
+      return;
+    }
+    
+    // Calculer la différence en minutes
+    let totalMinutes = (firstH * 60 + firstM) - (lastH * 60 + lastM);
+    
+    // Si négatif, on suppose que c'est le jour suivant
+    if (totalMinutes < 0) {
+      totalMinutes += 24 * 60;
+    }
+    
+    // Calculer les déductions
+    let totalDeductions = 0;
+    const deductionInputs = document.querySelectorAll('.format-deduction-input');
+    const deductionDetails = [];
+    
+    deductionInputs.forEach(input => {
+      const minutes = parseInt(input.value) || 0;
+      const type = input.dataset.type || 'Autre';
+      if (minutes > 0) {
+        totalDeductions += minutes;
+        deductionDetails.push({ type, minutes });
+      }
+    });
+    
+    const netChangeTime = totalMinutes - totalDeductions;
+    
+    // 🔥 v9.5.41: Récupérer le commentaire
+    const commentInput = document.getElementById('formatChangeCommentInput');
+    const comment = commentInput?.value?.trim() || '';
+    
+    // 🔥 v9.5.39: Créer ou mettre à jour le changement de format
+    const formatChange = {
+      id: editingId || `fc_${Date.now()}_${state.formatChangeCounter++}`,
+      lastPieceTime: lastPiece,
+      firstBoxTime: firstBox,
+      grossTime: totalMinutes,
+      deductions: deductionDetails,
+      totalDeductions: totalDeductions,
+      netTime: netChangeTime,
+      comment: comment,  // 🔥 v9.5.41: Ajouter le commentaire
+      createdAt: new Date().toISOString()
+    };
+    
+    // Si on édite un existant, le remplacer (conserver le commentaire existant si pas modifié)
+    if (editingId) {
+      const index = state.formatChanges.findIndex(fc => fc.id === editingId);
+      if (index !== -1) {
+        // Conserver l'ancien commentaire si le nouveau est vide
+        if (!comment && state.formatChanges[index].comment) {
+          formatChange.comment = state.formatChanges[index].comment;
+        }
+        state.formatChanges[index] = formatChange;
+      } else {
+        state.formatChanges.push(formatChange);
+      }
+    } else {
+      // Ajouter nouveau changement
+      state.formatChanges.push(formatChange);
+    }
+    
+    // Sync avec window
+    window.formatChanges = state.formatChanges;
+    
+    // Masquer le formulaire
+    const formSection = document.getElementById('formatChangeForm');
+    if (formSection) {
+      formSection.style.display = 'none';
+    }
+    
+    // Réinitialiser le formulaire pour le prochain ajout
+    lastPieceInput.value = '';
+    firstBoxInput.value = '';
+    const deductionsContainer = document.getElementById('formatDeductionsContainer');
+    if (deductionsContainer) deductionsContainer.innerHTML = '';
+    const noMsg = document.getElementById('noDeductionsMsg');
+    if (noMsg) noMsg.style.display = 'block';
+    
+    // 🔥 v9.5.41: Réinitialiser le commentaire
+    if (commentInput) commentInput.value = '';
+    
+    // Effacer l'ID d'édition
+    window.currentEditingFormatChangeId = null;
+    
+    // Afficher tous les changements
+    renderAllFormatChanges();
+    
+    console.log('✅ Changement de format sauvegardé:', formatChange);
+    console.log(`📊 Total: ${state.formatChanges.length} changement(s) de format`);
+  };
+
+  /**
+   * 🔥 v9.5.39: Afficher tous les changements de format indépendamment
+   */
+  window.renderAllFormatChanges = function() {
+    const resultDiv = document.getElementById('formatChangeResult');
+    if (!resultDiv) return;
+    
+    if (state.formatChanges.length === 0) {
+      resultDiv.innerHTML = `
+        <div style="color: #6b7280; padding: 16px; background: #f9fafb; border-radius: 8px; text-align: center; font-size: 13px;">
+          <i class="fas fa-info-circle"></i> Cliquez sur le formulaire ci-dessus pour ajouter un changement de format
+        </div>
+      `;
+      return;
+    }
+    
+    // Générer le HTML pour tous les changements
+    let html = '<div style="display: flex; flex-direction: column; gap: 12px;">';
+    
+    state.formatChanges.forEach((fc, index) => {
+      html += `
+        <div id="fc-result-${fc.id}" style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); padding: 12px; border-radius: 12px; border: 2px solid #10b981; position: relative;">
+          <!-- Numéro du changement -->
+          <div style="position: absolute; top: -10px; left: 16px; background: #10b981; color: white; padding: 2px 12px; border-radius: 12px; font-size: 11px; font-weight: bold;">
+            Changement #${index + 1}
+          </div>
+          
+          <!-- 🔥 v9.5.43: Layout optimisé - Header + Infos sur une ligne -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; margin-top: 4px; flex-wrap: wrap; gap: 8px;">
+            <!-- Colonne gauche: Heures + Déductions + Commentaire -->
+            <div style="flex: 1; min-width: 300px;">
+              <!-- Heures sur une ligne -->
+              <div style="display: flex; gap: 8px; margin-bottom: 6px; font-size: 11px; color: #374151; flex-wrap: wrap;">
+                <span style="background: white; padding: 4px 8px; border-radius: 4px;">
+                  <i class="fas fa-stop-circle" style="color: #dc2626;"></i> 
+                  Dernière pièce: <strong>${fc.lastPieceTime}</strong>
+                </span>
+                <span style="background: white; padding: 4px 8px; border-radius: 4px;">
+                  <i class="fas fa-play-circle" style="color: #10b981;"></i> 
+                  Premier carton: <strong>${fc.firstBoxTime}</strong>
+                </span>
+              </div>
+              
+              <!-- Déductions inline (si présentes) -->
+              ${fc.deductions.length > 0 ? `
+                <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+                  <span style="font-size: 10px; color: #065f46; font-weight: 600;">📋 Déductions:</span>
+                  ${fc.deductions.map(d => `<span style="background: #fee2e2; color: #991b1b; padding: 2px 6px; border-radius: 10px; font-size: 10px;">${d.type}: ${d.minutes}min</span>`).join('')}
+                </div>
+              ` : ''}
+              
+              <!-- Commentaire inline -->
+              ${fc.comment ? `
+                <div style="display: flex; align-items: flex-start; gap: 6px;">
+                  <span style="font-size: 10px; color: #065f46; font-weight: 600; white-space: nowrap;">💬 Commentaire:</span>
+                  <span style="background: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; color: #374151; flex: 1;">${fc.comment}</span>
+                </div>
+              ` : ''}
+            </div>
+            
+            <!-- Colonne droite: Boutons -->
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; gap: 6px;">
+                <button onclick="editFormatChange('${fc.id}')" 
+                        style="background: #8b5cf6; color: white; border: none; padding: 4px 10px; 
+                               border-radius: 4px; cursor: pointer; font-size: 11px;">
+                  <i class="fas fa-edit"></i> Modifier
+                </button>
+                <button onclick="deleteFormatChange('${fc.id}')" 
+                        style="background: #dc2626; color: white; border: none; padding: 4px 10px; 
+                               border-radius: 4px; cursor: pointer; font-size: 11px;">
+                  <i class="fas fa-trash"></i> Supprimer
+                </button>
+              </div>
+              <!-- 🔥 v9.5.44: Bouton AJOUTER un nouveau changement indépendant -->
+              <button onclick="showFormatChangeFormForNew()" 
+                      style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); 
+                             color: white; border: none; padding: 4px 10px; 
+                             border-radius: 4px; cursor: pointer; font-size: 11px; width: 100%;
+                             box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);">
+                <i class="fas fa-plus"></i> Ajouter
+              </button>
+            </div>
+          </div>
+          
+          <!-- Résultats EN MINUTES - Plus compact -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center;">
+            <div style="background: white; padding: 8px; border-radius: 6px;">
+              <div style="font-size: 10px; color: #6b7280;">⏱️ Temps Brut</div>
+              <div style="font-size: 24px; font-weight: bold; color: #374151;">${fc.grossTime}</div>
+              <div style="font-size: 9px; color: #6b7280;">minutes</div>
+            </div>
+            <div style="background: white; padding: 8px; border-radius: 6px;">
+              <div style="font-size: 10px; color: #dc2626;">➖ Déductions</div>
+              <div style="font-size: 24px; font-weight: bold; color: #dc2626;">${fc.totalDeductions}</div>
+              <div style="font-size: 9px; color: #dc2626;">minutes</div>
+            </div>
+            <div style="background: white; padding: 8px; border-radius: 6px; border: 2px solid #10b981;">
+              <div style="font-size: 10px; color: #065f46;">✅ Temps Net</div>
+              <div style="font-size: 28px; font-weight: bold; color: #10b981;">${fc.netTime}</div>
+              <div style="font-size: 9px; color: #065f46;">minutes</div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    
+    // 🔥 v9.5.45: Zone de commentaire uniquement (bouton Ajouter supprimé - doublon avec celui de chaque changement)
+    html += `
+      <div style="background: white; padding: 12px; border-radius: 12px; border: 2px dashed #8b5cf6; margin-top: 8px;">
+        <label style="font-size: 12px; font-weight: 600; color: #5b21b6; display: block; margin-bottom: 8px;">
+          <i class="fas fa-comment-dots"></i> Commentaire pour le prochain changement (optionnel)
+        </label>
+        <textarea id="formatChangeCommentInput"
+                  placeholder="Ajouter un commentaire sur le changement de format..."
+                  style="width: 100%; min-height: 60px; padding: 10px; border: 2px solid #a78bfa; border-radius: 8px; 
+                         font-size: 13px; resize: vertical; font-family: inherit; background: #f5f3ff;
+                         transition: border-color 0.2s, min-height 0.2s;"
+                  oninput="this.style.height = 'auto'; this.style.height = (this.scrollHeight) + 'px';"
+                  onfocus="this.style.borderColor = '#8b5cf6'; this.style.background = 'white';"
+                  onblur="this.style.borderColor = '#a78bfa'; this.style.background = '#f5f3ff';"></textarea>
+      </div>
+    `;
+    
+    html += '</div>';
+    resultDiv.innerHTML = html;
+  };
+
+  /**
+   * 🔥 v9.5.38: Réafficher le formulaire de saisie
+   */
+  window.showFormatChangeForm = function() {
+    const formSection = document.getElementById('formatChangeForm');
+    const resultDiv = document.getElementById('formatChangeResult');
+    
+    if (formSection) {
+      formSection.style.display = 'block';
+    }
+    
+    if (resultDiv) {
+      resultDiv.innerHTML = `
+        <div style="color: #6b7280; padding: 12px; background: #f9fafb; border-radius: 8px; text-align: center; font-size: 13px;">
+          <i class="fas fa-calculator"></i> Modifiez les informations ci-dessus
+        </div>
+      `;
+    }
+  };
+
+  /**
+   * 🔥 v9.5.46: Ajouter une déduction depuis le dropdown
+   * Avec modal calendrier pour Redémarrage Journée et Weekend/Férié
+   */
+  window.formatDeductionCounter = 0;
+  
+  /**
+   * 🔥 v9.5.46: Afficher le modal calendrier pour calculer les heures d'arrêt
+   */
+  window.showProductionStopCalendar = function(type, icon, color) {
+    // Créer le modal
+    const modalHTML = `
+      <div id="productionStopModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+                                           background: rgba(0,0,0,0.5); z-index: 10000; 
+                                           display: flex; justify-content: center; align-items: center;">
+        <div style="background: white; border-radius: 16px; padding: 24px; max-width: 500px; width: 90%; 
+                    box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: fadeIn 0.3s ease;">
+          <!-- Header -->
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="margin: 0; color: #1f2937; font-size: 18px;">
+              <span style="font-size: 24px; margin-right: 8px;">${icon}</span>
+              ${type}
+            </h3>
+            <button onclick="closeProductionStopModal()" 
+                    style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6b7280;">
+              ×
+            </button>
+          </div>
+          
+          <!-- Dates -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+            <div>
+              <label style="display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px;">
+                📅 Date fin de production
+              </label>
+              <input type="date" id="stopDateEnd" 
+                     style="width: 100%; padding: 10px; border: 2px solid #d1d5db; border-radius: 8px; font-size: 14px;"
+                     onchange="calculateProductionStopTime()">
+            </div>
+            <div>
+              <label style="display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px;">
+                📅 Date reprise production
+              </label>
+              <input type="date" id="stopDateStart" 
+                     style="width: 100%; padding: 10px; border: 2px solid #d1d5db; border-radius: 8px; font-size: 14px;"
+                     onchange="calculateProductionStopTime()">
+            </div>
+          </div>
+          
+          <!-- Heures sup -->
+          <div style="background: #f3f4f6; padding: 16px; border-radius: 12px; margin-bottom: 20px;">
+            <div style="font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 12px;">
+              ⏰ Heures supplémentaires
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <!-- Heure sup fin de journée (21h) -->
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; 
+                           background: white; padding: 12px; border-radius: 8px; border: 2px solid #e5e7eb;">
+                <input type="checkbox" id="heureSupSoir" onchange="calculateProductionStopTime()"
+                       style="width: 18px; height: 18px; cursor: pointer;">
+                <div>
+                  <div style="font-weight: 600; color: #1f2937; font-size: 13px;">Fin à 21h</div>
+                  <div style="font-size: 11px; color: #6b7280;">Au lieu de 20h</div>
+                </div>
+              </label>
+              <!-- Heure sup matin (5h) -->
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; 
+                           background: white; padding: 12px; border-radius: 8px; border: 2px solid #e5e7eb;">
+                <input type="checkbox" id="heureSupMatin" onchange="calculateProductionStopTime()"
+                       style="width: 18px; height: 18px; cursor: pointer;">
+                <div>
+                  <div style="font-weight: 600; color: #1f2937; font-size: 13px;">Reprise à 5h</div>
+                  <div style="font-size: 11px; color: #6b7280;">Au lieu de 6h</div>
+                </div>
+              </label>
+            </div>
+          </div>
+          
+          <!-- Info horaires -->
+          <div style="background: #dbeafe; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 12px; color: #1e40af;">
+            <strong>ℹ️ Rappel horaires :</strong><br>
+            • Sans heure sup : 6h → 20h (14h de prod/jour)<br>
+            • Avec heure sup matin : 5h → 20h ou 21h<br>
+            • Avec heure sup soir : 6h ou 5h → 21h
+          </div>
+          
+          <!-- Résultat calcul -->
+          <div id="stopTimeResult" style="background: #f0fdf4; padding: 16px; border-radius: 12px; 
+                                          border: 2px solid #22c55e; text-align: center; margin-bottom: 20px; display: none;">
+            <div style="font-size: 12px; color: #166534; margin-bottom: 4px;">Temps d'arrêt calculé</div>
+            <div id="stopTimeValue" style="font-size: 36px; font-weight: bold; color: #16a34a;">0</div>
+            <div style="font-size: 12px; color: #166534;">minutes</div>
+            <div id="stopTimeDetails" style="font-size: 11px; color: #6b7280; margin-top: 8px;"></div>
+          </div>
+          
+          <!-- Boutons -->
+          <div style="display: flex; gap: 12px;">
+            <button onclick="closeProductionStopModal()" 
+                    style="flex: 1; padding: 12px; border: 2px solid #d1d5db; background: white; 
+                           border-radius: 8px; font-size: 14px; cursor: pointer; color: #374151;">
+              Annuler
+            </button>
+            <button onclick="confirmProductionStopDeduction('${type}', '${icon}', '${color}')" 
+                    id="confirmStopBtn"
+                    style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); 
+                           border-radius: 8px; font-size: 14px; cursor: pointer; color: white; font-weight: 600;
+                           opacity: 0.5; pointer-events: none;">
+              <i class="fas fa-check"></i> Confirmer
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+    
+    // Pré-remplir avec la date d'aujourd'hui
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('stopDateEnd').value = today;
+    document.getElementById('stopDateStart').value = today;
+  };
+  
+  /**
+   * 🔥 v9.5.46: Fermer le modal calendrier
+   */
+  window.closeProductionStopModal = function() {
+    const modal = document.getElementById('productionStopModal');
+    if (modal) modal.remove();
+  };
+  
+  /**
+   * 🔥 v9.5.46: Calculer le temps d'arrêt de production
+   * Horaires standards:
+   * - Sans heure sup: 6h → 20h (14h de prod)
+   * - Heure sup matin: 5h → ...
+   * - Heure sup soir: ... → 21h
+   */
+  window.calculateProductionStopTime = function() {
+    const dateEndInput = document.getElementById('stopDateEnd');
+    const dateStartInput = document.getElementById('stopDateStart');
+    const heureSupSoir = document.getElementById('heureSupSoir')?.checked || false;
+    const heureSupMatin = document.getElementById('heureSupMatin')?.checked || false;
+    const resultDiv = document.getElementById('stopTimeResult');
+    const valueDiv = document.getElementById('stopTimeValue');
+    const detailsDiv = document.getElementById('stopTimeDetails');
+    const confirmBtn = document.getElementById('confirmStopBtn');
+    
+    if (!dateEndInput?.value || !dateStartInput?.value) {
+      if (resultDiv) resultDiv.style.display = 'none';
+      if (confirmBtn) {
+        confirmBtn.style.opacity = '0.5';
+        confirmBtn.style.pointerEvents = 'none';
+      }
+      return 0;
+    }
+    
+    const dateEnd = new Date(dateEndInput.value);
+    const dateStart = new Date(dateStartInput.value);
+    
+    // Horaires de fin et début selon heures sup
+    const heureFin = heureSupSoir ? 21 : 20;   // Fin de prod le jour d'arrêt
+    const heureDebut = heureSupMatin ? 5 : 6; // Reprise de prod le jour de reprise
+    
+    // Calculer le temps d'arrêt
+    let totalMinutes = 0;
+    let details = '';
+    
+    // Si même jour
+    if (dateEnd.toDateString() === dateStart.toDateString()) {
+      // Pas d'arrêt réel, ou juste la nuit
+      totalMinutes = 0;
+      details = 'Même jour - pas d\'arrêt inter-journée';
+    } else {
+      // Calculer le temps entre la fin de prod et la reprise
+      // Jour d'arrêt: de heureFin jusqu'à minuit = (24 - heureFin) heures
+      // Jours intermédiaires: 24h chacun
+      // Jour de reprise: de minuit jusqu'à heureDebut = heureDebut heures
+      
+      const diffDays = Math.floor((dateStart - dateEnd) / (1000 * 60 * 60 * 24));
+      
+      if (diffDays < 0) {
+        totalMinutes = 0;
+        details = '⚠️ La date de reprise doit être après la date de fin';
+      } else if (diffDays === 0) {
+        // Même jour
+        totalMinutes = 0;
+        details = 'Même jour';
+      } else {
+        // Temps du soir du jour d'arrêt (après fin de prod jusqu'à minuit)
+        const minutesSoirArret = (24 - heureFin) * 60;
+        
+        // Temps du matin du jour de reprise (de minuit jusqu'à reprise)
+        const minutesMatinReprise = heureDebut * 60;
+        
+        // Jours complets entre les deux (si diffDays > 1)
+        const joursComplets = diffDays - 1;
+        const minutesJoursComplets = joursComplets * 24 * 60;
+        
+        totalMinutes = minutesSoirArret + minutesJoursComplets + minutesMatinReprise;
+        
+        // Détails
+        const heures = Math.floor(totalMinutes / 60);
+        const mins = totalMinutes % 60;
+        details = `${dateEndInput.value} (fin ${heureFin}h) → ${dateStartInput.value} (reprise ${heureDebut}h)`;
+        details += `<br>${heures}h ${mins}min d'arrêt total`;
+        if (joursComplets > 0) {
+          details += ` (${joursComplets} jour(s) complet(s))`;
+        }
+      }
+    }
+    
+    // Afficher le résultat
+    if (resultDiv) resultDiv.style.display = 'block';
+    if (valueDiv) valueDiv.textContent = totalMinutes;
+    if (detailsDiv) detailsDiv.innerHTML = details;
+    
+    // Activer/désactiver le bouton confirmer
+    if (confirmBtn) {
+      if (totalMinutes > 0) {
+        confirmBtn.style.opacity = '1';
+        confirmBtn.style.pointerEvents = 'auto';
+      } else {
+        confirmBtn.style.opacity = '0.5';
+        confirmBtn.style.pointerEvents = 'none';
+      }
+    }
+    
+    // Stocker la valeur pour confirmation
+    window.calculatedStopMinutes = totalMinutes;
+    
+    return totalMinutes;
+  };
+  
+  /**
+   * 🔥 v9.5.46: Confirmer et ajouter la déduction calculée
+   */
+  window.confirmProductionStopDeduction = function(type, icon, color) {
+    const minutes = window.calculatedStopMinutes || 0;
+    if (minutes <= 0) {
+      alert('Veuillez sélectionner des dates valides');
+      return;
+    }
+    
+    // Récupérer les détails pour le type
+    const dateEnd = document.getElementById('stopDateEnd')?.value || '';
+    const dateStart = document.getElementById('stopDateStart')?.value || '';
+    const heureSupSoir = document.getElementById('heureSupSoir')?.checked || false;
+    const heureSupMatin = document.getElementById('heureSupMatin')?.checked || false;
+    
+    // Créer un type enrichi avec les détails
+    const heureFin = heureSupSoir ? '21h' : '20h';
+    const heureDebut = heureSupMatin ? '5h' : '6h';
+    const finalType = `${type} (${dateEnd} ${heureFin} → ${dateStart} ${heureDebut})`;
+    
+    // Fermer le modal
+    closeProductionStopModal();
+    
+    // Ajouter la déduction
+    addDeductionBadge(finalType, icon, color, minutes);
+  };
+  
+  /**
+   * 🔥 v9.5.46: Ajouter un badge de déduction (fonction utilitaire)
+   */
+  window.addDeductionBadge = function(type, icon, color, duration) {
+    window.formatDeductionCounter++;
+    const container = document.getElementById('formatDeductionsContainer');
+    const noMsg = document.getElementById('noDeductionsMsg');
+    if (!container) return;
+    
+    // Masquer le message "Aucune déduction"
+    if (noMsg) noMsg.style.display = 'none';
+    
+    const fieldId = `deduction_${window.formatDeductionCounter}_${Date.now()}`;
+    
+    // Créer un badge compact
+    const badgeHTML = `
+      <div id="${fieldId}" 
+           class="format-deduction-badge"
+           style="display: inline-flex; align-items: center; gap: 8px; 
+                  background: linear-gradient(135deg, ${color}15 0%, ${color}25 100%); 
+                  border: 2px solid ${color}; 
+                  padding: 8px 12px; 
+                  border-radius: 20px;
+                  font-size: 13px;
+                  animation: fadeIn 0.3s ease;">
+        <span style="font-size: 16px;">${icon}</span>
+        <span style="font-weight: 600; color: #374151; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" 
+              title="${type}">${type}</span>
+        <input type="number" 
+               value="${parseInt(duration)}"
+               class="format-deduction-input" 
+               data-type="${type}"
+               onchange="calculateFormatChangeTime()"
+               style="width: 60px; padding: 4px; border: 1px solid ${color}; border-radius: 6px; 
+                      text-align: center; font-weight: bold; font-size: 13px; background: white;" />
+        <span style="color: #6b7280; font-size: 11px;">min</span>
+        <button onclick="removeFormatDeduction('${fieldId}')" 
+                style="background: none; border: none; color: #dc2626; cursor: pointer; 
+                       font-size: 16px; padding: 0 4px; opacity: 0.7; transition: opacity 0.2s;"
+                onmouseover="this.style.opacity='1'"
+                onmouseout="this.style.opacity='0.7'">
+          <i class="fas fa-times-circle"></i>
+        </button>
+      </div>
+    `;
+    
+    container.insertAdjacentHTML('beforeend', badgeHTML);
+    
+    // Reset le select
+    const select = document.getElementById('deductionTypeSelect');
+    if (select) select.value = '';
+    
+    // Recalculer
+    window.calculateFormatChangeTime();
+    
+    console.log(`✅ Déduction ajoutée: ${type} (${duration} min)`);
+  };
+  
+  window.addSelectedDeduction = function() {
+    const select = document.getElementById('deductionTypeSelect');
+    if (!select || !select.value) {
+      alert('Veuillez sélectionner un type de déduction');
+      return;
+    }
+    
+    const [type, icon, color] = select.value.split('|');
+    
+    // 🔥 v9.5.46: Si Redémarrage Journée ou Weekend/Férié, afficher le modal calendrier
+    if (type === 'Redémarrage' || type === 'Weekend/Férié') {
+      // Afficher un nom plus descriptif pour le modal
+      const displayName = type === 'Redémarrage' ? 'Redémarrage Journée' : type;
+      showProductionStopCalendar(displayName, icon, color);
+      return;
+    }
+    
+    // Si "Autre", demander le nom
+    let finalType = type;
+    if (type === 'Autre') {
+      finalType = prompt('Nom de la déduction:');
+      if (!finalType) return;
+    }
+    
+    // Demander la durée
+    const duration = prompt(`Durée de "${finalType}" en minutes:`);
+    if (!duration || isNaN(parseInt(duration))) {
+      alert('Veuillez entrer une durée valide en minutes');
+      return;
+    }
+    
+    // Utiliser la fonction utilitaire
+    addDeductionBadge(finalType, icon, color, parseInt(duration));
+  };
+
+  /**
+   * Supprimer une déduction
+   */
+  window.removeFormatDeduction = function(fieldId) {
+    const field = document.getElementById(fieldId);
+    if (field) {
+      field.remove();
+      
+      // Afficher le message si plus de déductions
+      const container = document.getElementById('formatDeductionsContainer');
+      const noMsg = document.getElementById('noDeductionsMsg');
+      if (container && container.children.length === 0 && noMsg) {
+        noMsg.style.display = 'block';
+      }
+    }
+  };
+
+  // ====================================================================
+  // 🔥 v9.5.47: SECTION INFORMATIONS COMPLÉMENTAIRES ARRÊTS
+  // ====================================================================
+
+  /**
+   * Toggle l'affichage de la section informations complémentaires
+   */
+  window.toggleComplementaryInfoSection = function() {
+    const section = document.getElementById('complementaryInfoSection');
+    const btnText = document.getElementById('btnComplementaryInfoText');
+    const btnIcon = document.getElementById('btnComplementaryInfoIcon');
+    
+    if (!section) return;
+    
+    const isVisible = section.style.display !== 'none';
+    
+    if (isVisible) {
+      // Masquer
+      section.style.display = 'none';
+      if (btnText) btnText.textContent = 'Ajouter des informations complémentaires';
+      if (btnIcon) btnIcon.style.transform = 'rotate(0deg)';
+    } else {
+      // Afficher
+      section.style.display = 'block';
+      if (btnText) btnText.textContent = 'Masquer les informations complémentaires';
+      if (btnIcon) btnIcon.style.transform = 'rotate(180deg)';
+      
+      // Charger les données sauvegardées
+      loadComplementaryInfo();
+      
+      // Focus sur le textarea
+      setTimeout(() => {
+        const textarea = document.getElementById('complementaryInfoTextarea');
+        if (textarea) {
+          textarea.focus();
+          autoResizeComplementaryTextarea(textarea);
+        }
+      }, 100);
+    }
+    
+    console.log('📝 [v9.5.47] Section informations complémentaires:', isVisible ? 'masquée' : 'affichée');
+  };
+
+  /**
+   * Auto-resize du textarea selon le contenu (1 ligne min → s'agrandit avec le texte)
+   */
+  window.autoResizeComplementaryTextarea = function(textarea) {
+    if (!textarea) return;
+    
+    // Reset height pour recalculer correctement
+    textarea.style.height = '36px';
+    
+    // Calculer la nouvelle hauteur basée sur le contenu
+    // Minimum 36px (1 ligne), Maximum 500px
+    const scrollHeight = textarea.scrollHeight;
+    const newHeight = Math.min(Math.max(scrollHeight, 36), 500);
+    textarea.style.height = newHeight + 'px';
+    
+    // Ajouter scrollbar si contenu dépasse max
+    textarea.style.overflowY = newHeight >= 500 ? 'auto' : 'hidden';
+  };
+
+  /**
+   * Sauvegarder les informations complémentaires (localStorage + state)
+   */
+  window.saveComplementaryInfo = function() {
+    const textarea = document.getElementById('complementaryInfoTextarea');
+    const statusEl = document.getElementById('complementaryInfoSaveStatus');
+    
+    if (!textarea) return;
+    
+    const content = textarea.value;
+    const date = window.AppContext?.selectedDate || new Date().toISOString().split('T')[0];
+    const key = `complementary_info_${date}`;
+    
+    // Sauvegarder dans localStorage
+    try {
+      localStorage.setItem(key, content);
+      
+      // Sauvegarder dans state pour le rapport
+      state.complementaryInfo = content;
+      window.complementaryInfo = content;
+      
+      // Afficher confirmation
+      if (statusEl) {
+        statusEl.style.display = 'inline';
+        setTimeout(() => {
+          statusEl.style.display = 'none';
+        }, 2000);
+      }
+      
+      console.log('💾 [v9.5.47] Informations complémentaires sauvegardées:', content.length, 'caractères');
+    } catch (e) {
+      console.error('❌ Erreur sauvegarde infos complémentaires:', e);
+    }
+  };
+
+  /**
+   * Charger les informations complémentaires sauvegardées
+   */
+  window.loadComplementaryInfo = function() {
+    const textarea = document.getElementById('complementaryInfoTextarea');
+    
+    if (!textarea) return;
+    
+    const date = window.AppContext?.selectedDate || new Date().toISOString().split('T')[0];
+    const key = `complementary_info_${date}`;
+    
+    try {
+      const content = localStorage.getItem(key) || '';
+      textarea.value = content;
+      state.complementaryInfo = content;
+      window.complementaryInfo = content;
+      
+      // Auto-resize
+      autoResizeComplementaryTextarea(textarea);
+      
+      console.log('📂 [v9.5.47] Informations complémentaires chargées:', content.length, 'caractères');
+    } catch (e) {
+      console.error('❌ Erreur chargement infos complémentaires:', e);
+    }
+  };
+
+  /**
+   * 🔥 v9.5.39: Afficher le formulaire pour un NOUVEAU changement
+   */
+  window.showFormatChangeFormForNew = function() {
+    const formSection = document.getElementById('formatChangeForm');
+    const lastPieceInput = document.getElementById('formatChangeLastPiece');
+    const firstBoxInput = document.getElementById('formatChangeFirstBox');
+    const deductionsContainer = document.getElementById('formatDeductionsContainer');
+    const noMsg = document.getElementById('noDeductionsMsg');
+    
+    // Réinitialiser le formulaire
+    if (lastPieceInput) lastPieceInput.value = '';
+    if (firstBoxInput) firstBoxInput.value = '';
+    if (deductionsContainer) deductionsContainer.innerHTML = '';
+    if (noMsg) noMsg.style.display = 'block';
+    
+    // Pas d'ID d'édition
+    window.currentEditingFormatChangeId = null;
+    
+    // Afficher le formulaire
+    if (formSection) {
+      formSection.style.display = 'block';
+    }
+    
+    console.log('📝 Formulaire ouvert pour nouveau changement de format');
+  };
+
+  /**
+   * 🔥 v9.5.39: Éditer un changement de format existant
+   */
+  window.editFormatChange = function(id) {
+    const fc = state.formatChanges.find(f => f.id === id);
+    if (!fc) {
+      console.error('❌ Changement de format non trouvé:', id);
+      return;
+    }
+    
+    const formSection = document.getElementById('formatChangeForm');
+    const lastPieceInput = document.getElementById('formatChangeLastPiece');
+    const firstBoxInput = document.getElementById('formatChangeFirstBox');
+    const deductionsContainer = document.getElementById('formatDeductionsContainer');
+    const noMsg = document.getElementById('noDeductionsMsg');
+    
+    // Remplir le formulaire avec les données existantes
+    if (lastPieceInput) lastPieceInput.value = fc.lastPieceTime;
+    if (firstBoxInput) firstBoxInput.value = fc.firstBoxTime;
+    
+    // Remplir les déductions
+    if (deductionsContainer) {
+      deductionsContainer.innerHTML = '';
+      
+      if (fc.deductions && fc.deductions.length > 0) {
+        if (noMsg) noMsg.style.display = 'none';
+        
+        fc.deductions.forEach(d => {
+          window.formatDeductionCounter++;
+          const fieldId = `deduction_${window.formatDeductionCounter}_${Date.now()}`;
+          const color = '#6b7280'; // Couleur par défaut
+          
+          const badgeHTML = `
+            <div id="${fieldId}" 
+                 class="format-deduction-badge"
+                 style="display: inline-flex; align-items: center; gap: 8px; 
+                        background: linear-gradient(135deg, ${color}15 0%, ${color}25 100%); 
+                        border: 2px solid ${color}; 
+                        padding: 8px 12px; 
+                        border-radius: 20px;
+                        font-size: 13px;">
+              <span style="font-weight: 600; color: #374151;">${d.type}</span>
+              <input type="number" 
+                     value="${d.minutes}"
+                     class="format-deduction-input" 
+                     data-type="${d.type}"
+                     style="width: 50px; padding: 4px; border: 1px solid ${color}; border-radius: 6px; 
+                            text-align: center; font-weight: bold; font-size: 13px; background: white;" />
+              <span style="color: #6b7280; font-size: 11px;">min</span>
+              <button onclick="removeFormatDeduction('${fieldId}')" 
+                      style="background: none; border: none; color: #dc2626; cursor: pointer; 
+                             font-size: 16px; padding: 0 4px; opacity: 0.7;">
+                <i class="fas fa-times-circle"></i>
+              </button>
+            </div>
+          `;
+          deductionsContainer.insertAdjacentHTML('beforeend', badgeHTML);
+        });
+      } else {
+        if (noMsg) noMsg.style.display = 'block';
+      }
+    }
+    
+    // 🔥 v9.5.41: Remplir le commentaire existant
+    const commentInput = document.getElementById('formatChangeCommentInput');
+    if (commentInput) {
+      commentInput.value = fc.comment || '';
+      // Ajuster la hauteur du textarea
+      commentInput.style.height = 'auto';
+      commentInput.style.height = (commentInput.scrollHeight) + 'px';
+    }
+    
+    // Sauvegarder l'ID d'édition
+    window.currentEditingFormatChangeId = id;
+    
+    // Afficher le formulaire
+    if (formSection) {
+      formSection.style.display = 'block';
+    }
+    
+    console.log('✏️ Édition du changement de format:', id);
+  };
+
+  /**
+   * 🔥 v9.5.39: Supprimer un changement de format
+   */
+  window.deleteFormatChange = function(id) {
+    if (!confirm('Êtes-vous sûr de vouloir supprimer ce changement de format ?')) {
+      return;
+    }
+    
+    const index = state.formatChanges.findIndex(f => f.id === id);
+    if (index !== -1) {
+      state.formatChanges.splice(index, 1);
+      window.formatChanges = state.formatChanges;
+      
+      // Réafficher les résultats
+      renderAllFormatChanges();
+      
+      console.log('🗑️ Changement de format supprimé:', id);
+    }
+  };
+
+  // ====================================================================
   // PARTIE 5: RÉCUPÉRATION DONNÉES PRODUCTION
   // ====================================================================
 
@@ -691,15 +1618,19 @@ export const state = {
     let totalDowntime = 0;
     let totalObjective = 0;
     
-    // Calcul depuis les données dynamiques
+    // 🔥 v9.5.15: Calcul par équipe pour résumé production
+    let team1Produced = 0;
+    let team1Objective = 0;
+    let team2Produced = 0;
+    let team2Objective = 0;
+    
+    // 🔥 v9.5.15: Calcul simplifié des reprises - Quantité et Temps seulement
     let totalReworkQuantity = 0;
-    let totalReworkReconditioned = 0;
-    let totalReworkNonCompliant = 0;
+    let totalReworkDuration = 0;
     
     window.reworkDetailedData.forEach(rework => {
       totalReworkQuantity += rework.quantity || 0;
-      totalReworkReconditioned += rework.reconditioned || 0;
-      totalReworkNonCompliant += rework.nonCompliant || 0;
+      totalReworkDuration += rework.duration || 0;
     });
     
     // ⬇️ CORRECTION BUG RAPPORT AIC - Utiliser objectif horaire actuel depuis input
@@ -716,24 +1647,52 @@ export const state = {
       // ⬇️ CORRECTION BUG - Utiliser objectif dynamique au lieu de 2400 hardcodé
       // Objectif: currentHourlyTarget/h sauf pauses (currentHourlyTarget/2)
       const isBreakTime = (row.hour === '12h-13h' || row.hour === '00h-01h');
-      totalObjective += isBreakTime ? Math.round(currentHourlyTarget / 2) : currentHourlyTarget;
+      const hourObjective = isBreakTime ? Math.round(currentHourlyTarget / 2) : currentHourlyTarget;
+      totalObjective += hourObjective;
       // ⬆️ FIN CORRECTION
+      
+      // 🔥 v9.5.15: Calcul par équipe
+      if (row.team === 1) {
+        team1Produced += row.quantityProduced;
+        team1Objective += hourObjective;
+      } else if (row.team === 2) {
+        team2Produced += row.quantityProduced;
+        team2Objective += hourObjective;
+      }
     });
     
-    // Calcul TRS (Taux Rendement Synthétique)
-    const trs = totalObjective > 0 ? ((totalCompliant / totalObjective) * 100).toFixed(1) : 0;
+    // 🔥 v9.5.7 FIX: FORMULES UNIFIÉES (identiques à production-calculations.js)
+    // TRS = Disponibilité TRS × Performance × Qualité / 10000
+    // TRG = Disponibilité TRG × Performance × Qualité / 10000
     
-    // Calcul TRG (Taux Rendement Global) - temps disponible
     const totalMinutes = productionData.length * 60;
-    const availableMinutes = totalMinutes - totalDowntime;
-    const trg = totalMinutes > 0 ? ((availableMinutes / totalMinutes) * 100).toFixed(1) : 0;
+    
+    // Calculer downtime TRS (exclut arrêts planifiés) et TRG (tous arrêts)
+    let downtimeTRS = 0;
+    let downtimeTRG = totalDowntime;
+    productionData.forEach(row => {
+      const impactTRS = row.impactTRS !== undefined ? row.impactTRS : 1;
+      if (impactTRS === 1) {
+        downtimeTRS += (row.downtime || 0);
+      }
+    });
+    
+    // Disponibilités
+    const availabilityTRS = totalMinutes > 0 ? ((totalMinutes - downtimeTRS) / totalMinutes * 100) : 0;
+    const availabilityTRG = totalMinutes > 0 ? ((totalMinutes - downtimeTRG) / totalMinutes * 100) : 0;
+    
+    // Performance = Production réelle / Production théorique
+    const performance = totalObjective > 0 ? (totalProduced / totalObjective * 100) : 0;
+    
+    // Qualité = Conformes / Produits
+    const quality = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
+    
+    // Calcul final TRS et TRG
+    const trs = ((availabilityTRS * performance * quality) / 10000).toFixed(1);
+    const trg = ((availabilityTRG * performance * quality) / 10000).toFixed(1);
     
     // Calcul TRQ (Taux Rendement Qualité)
     const trq = totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) : 0;
-    
-    // TRQ avec reprise
-    const totalFinalGood = totalCompliant + totalReworkReconditioned - totalReworkNonCompliant;
-    const trqWithRework = totalProduced > 0 ? ((totalFinalGood / totalProduced) * 100).toFixed(1) : 0;
     
     return {
       totalProduced,
@@ -741,14 +1700,17 @@ export const state = {
       totalRejects,
       totalDowntime: Math.round(totalDowntime),
       totalReworkQuantity,
-      totalReworkReconditioned,
-      totalReworkNonCompliant,
+      totalReworkDuration,  // 🔥 v9.5.15: Temps total reprise
       totalObjective,
       trs: parseFloat(trs),
       trg: parseFloat(trg),
       trq: parseFloat(trq),
-      trqWithRework: parseFloat(trqWithRework),
-      performance: totalObjective > 0 ? ((totalProduced / totalObjective) * 100).toFixed(1) : 0
+      performance: totalObjective > 0 ? ((totalProduced / totalObjective) * 100).toFixed(1) : 0,
+      // 🔥 v9.5.15: Données par équipe
+      team1Produced,
+      team1Objective,
+      team2Produced,
+      team2Objective
     };
   };
 
@@ -773,14 +1735,55 @@ export const state = {
     const fabricationOrder = this.currentFabricationOrder || 'N/A';
     const batchNumber = this.currentBatchNumber || 'N/A';
     
-    // 🎯 Top 3 arrêts les plus impactants (depuis collectReportData qui inclut justifications)
-    const top3Downtimes = reportData.downtimes.slice(0, 3);
-    console.log('🔝 [generateReportContent] Top 3 arrêts:', top3Downtimes.map(d => ({
+    // 🎯 Top 3 arrêts les plus impactants - UNIQUEMENT NON PLANIFIÉS (v4.0.115)
+    // FILTRE SIMPLIFIÉ: Utiliser directement le champ type/impactTRS du système de justification
+    // - type='planned' OU impactTRS=0 → Arrêt PLANIFIÉ → EXCLURE
+    // - type='unplanned' OU impactTRS=1 → Arrêt NON PLANIFIÉ → INCLURE
+    
+    const unplannedDowntimes = reportData.downtimes.filter(downtime => {
+      // Si pas de justifications, on garde l'arrêt (non justifié = problème à traiter)
+      if (!downtime.justifications || downtime.justifications.length === 0) {
+        return true;
+      }
+      
+      // 🔥 v4.0.116: Vérifier si AU MOINS UNE justification est planifiée
+      // Un arrêt est planifié si:
+      // - type === 'planned' OU
+      // - impactTRS === 0 (ou impact_trs === 0)
+      
+      // 🔍 v4.0.116 DEBUG: Afficher les champs reçus
+      console.log(`🔍 [v4.0.116 DEBUG] ${downtime.hour} T${downtime.team_number}: justifications=`, 
+        downtime.justifications.map(j => ({type: j.type, impactTRS: j.impactTRS, impact_trs: j.impact_trs, category: j.category})));
+      
+      const isPlanned = downtime.justifications.some(j => {
+        const isPlannedType = j.type === 'planned';
+        const isPlannedImpact = j.impactTRS === 0 || j.impact_trs === 0 || 
+                                j.impactTRS === false || j.impact_trs === false;
+        return isPlannedType || isPlannedImpact;
+      });
+      
+      if (isPlanned) {
+        console.log(`🚧 [Rapport AIC v4.0.116] Arrêt PLANIFIÉ exclu: ${downtime.hour} Équipe ${downtime.team_number} - type=${downtime.justifications[0]?.type}, impactTRS=${downtime.justifications[0]?.impactTRS}`);
+        return false;
+      }
+      
+      return true;
+    });
+    
+    // Trier par durée décroissante et prendre les 3 premiers
+    const top3Downtimes = unplannedDowntimes
+      .sort((a, b) => (b.downtime_minutes || 0) - (a.downtime_minutes || 0))
+      .slice(0, 3);
+    
+    console.log('🔝 [generateReportContent v4.0.116] Top 3 arrêts NON PLANIFIÉS:', top3Downtimes.map(d => ({
       hour: d.hour,
       team: d.team_number,
       minutes: d.downtime_minutes,
-      justifications: d.justifications?.length || 0
+      category: d.justifications?.[0]?.category,
+      type: d.justifications?.[0]?.type,
+      impactTRS: d.justifications?.[0]?.impactTRS
     })));
+    console.log(`📊 [Rapport AIC v4.0.116] Total arrêts: ${reportData.downtimes.length}, Non planifiés: ${unplannedDowntimes.length}, Top 3 affichés: ${top3Downtimes.length}`);
     
     // Filtrer les arrêts justifiés (pour la section actuelle)
     const justifiedDowntimes = productionData
@@ -802,8 +1805,43 @@ export const state = {
     const html = `
       <div class="report-container" style="font-family: Arial, sans-serif; color: #1f2937;">
         
-        <!-- BOUTON TOGGLE REPRISE EN HAUT DU RAPPORT -->
-        <div style="margin-bottom: 20px; text-align: right;">
+        <!-- BOUTONS TOGGLE EN HAUT DU RAPPORT -->
+        <div style="margin-bottom: 20px; display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap;">
+          
+          <!-- 🔥 v9.5.48: Bouton Informations Complémentaires -->
+          <button onclick="toggleComplementaryInfoSection()" 
+                  id="btnToggleComplementaryInfo"
+                  style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); 
+                         color: white; 
+                         padding: 12px 24px; 
+                         border-radius: 8px; 
+                         border: none; 
+                         cursor: pointer; 
+                         font-weight: 600; 
+                         box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+                         transition: all 0.3s;
+                         display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-info-circle"></i>
+            <span id="btnComplementaryInfoText">Informations Complémentaires</span>
+            <i class="fas fa-chevron-down" id="btnComplementaryInfoIcon" style="transition: transform 0.3s ease;"></i>
+          </button>
+          
+          <!-- 🔥 v9.5.35: Bouton Changement de Format -->
+          <button onclick="toggleFormatChangeInReport()" 
+                  style="background: ${window.showFormatChangeInReport ? 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)' : 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)'}; 
+                         color: white; 
+                         padding: 12px 24px; 
+                         border-radius: 8px; 
+                         border: none; 
+                         cursor: pointer; 
+                         font-weight: 600; 
+                         box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+                         transition: all 0.3s;">
+            <i class="fas ${window.showFormatChangeInReport ? 'fa-toggle-on' : 'fa-exchange-alt'}" style="margin-right: 8px;"></i>
+            <span>${window.showFormatChangeInReport ? 'Masquer Changement Format' : 'Changement de Format'}</span>
+          </button>
+          
+          <!-- Bouton Afficher Reprise -->
           <button onclick="toggleReworkInReport()" 
                   style="background: ${window.showReworkInReport ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)'}; 
                          color: white; 
@@ -961,25 +1999,68 @@ export const state = {
             <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
               <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">✅ TRQ - Rendement Qualité</div>
               <div style="font-size: 36px; font-weight: bold;">${kpis.trq}%</div>
-              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">
-                ${window.showReworkInReport && kpis.totalReworkQuantity > 0 ? `Avec reprise: ${kpis.trqWithRework}%` : 'Conformité'}
-              </div>
+              <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">Conformité</div>
             </div>
           </div>
         </div>
 
-        <!-- RÉSUMÉ PRODUCTION -->
+        <!-- RÉSUMÉ PRODUCTION - v9.5.15 avec détail par équipe -->
         <div class="report-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
           <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
             <i class="fas fa-calculator"></i> Résumé Production
           </h2>
+          
+          <!-- 🔥 v9.5.15: Production par équipe -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+            <!-- Équipe 1 -->
+            <div style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); padding: 16px; border-radius: 12px; border: 2px solid #3b82f6;">
+              <div style="font-size: 16px; font-weight: bold; color: #1e40af; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-users"></i> Équipe 1
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="background: white; padding: 12px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;">🎯 Objectif</div>
+                  <div style="font-size: 22px; font-weight: bold; color: #1f2937;">${kpis.team1Objective.toLocaleString()}</div>
+                </div>
+                <div style="background: white; padding: 12px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;">🏭 Produite</div>
+                  <div style="font-size: 22px; font-weight: bold; color: ${kpis.team1Produced >= kpis.team1Objective ? '#10b981' : '#f59e0b'};">${kpis.team1Produced.toLocaleString()}</div>
+                </div>
+              </div>
+              <div style="margin-top: 8px; text-align: center; font-size: 13px; color: #1e40af;">
+                Performance: <strong>${kpis.team1Objective > 0 ? ((kpis.team1Produced / kpis.team1Objective) * 100).toFixed(1) : 0}%</strong>
+              </div>
+            </div>
+            
+            <!-- Équipe 2 -->
+            <div style="background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%); padding: 16px; border-radius: 12px; border: 2px solid #ec4899;">
+              <div style="font-size: 16px; font-weight: bold; color: #9d174d; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-users"></i> Équipe 2
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="background: white; padding: 12px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;">🎯 Objectif</div>
+                  <div style="font-size: 22px; font-weight: bold; color: #1f2937;">${kpis.team2Objective.toLocaleString()}</div>
+                </div>
+                <div style="background: white; padding: 12px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;">🏭 Produite</div>
+                  <div style="font-size: 22px; font-weight: bold; color: ${kpis.team2Produced >= kpis.team2Objective ? '#10b981' : '#f59e0b'};">${kpis.team2Produced.toLocaleString()}</div>
+                </div>
+              </div>
+              <div style="margin-top: 8px; text-align: center; font-size: 13px; color: #9d174d;">
+                Performance: <strong>${kpis.team2Objective > 0 ? ((kpis.team2Produced / kpis.team2Objective) * 100).toFixed(1) : 0}%</strong>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Totaux globaux -->
           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
-              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🎯 Objectif</div>
+              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🎯 Objectif Total</div>
               <div style="font-size: 28px; font-weight: bold; color: #1f2937;">${kpis.totalObjective.toLocaleString()}</div>
             </div>
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
-              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🏭 Produite</div>
+              <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🏭 Produite Total</div>
               <div style="font-size: 28px; font-weight: bold; color: ${kpis.totalProduced >= kpis.totalObjective ? '#10b981' : '#f59e0b'};">${kpis.totalProduced.toLocaleString()}</div>
             </div>
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
@@ -1001,12 +2082,164 @@ export const state = {
           </div>
         </div>
 
+        ${window.showFormatChangeInReport ? `
+        <!-- 🔥 v9.5.38: SECTION CHANGEMENT DE FORMAT - Compacte après saisie -->
+        <div class="report-section" style="background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%); padding: 16px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; border: 2px solid #8b5cf6;">
+          
+          <!-- Formulaire de saisie (masqué après calcul) -->
+          <div id="formatChangeForm">
+            <h2 style="font-size: 18px; font-weight: bold; color: #5b21b6; margin: 0 0 12px 0;">
+              <i class="fas fa-exchange-alt"></i> Changement de Format
+            </h2>
+            
+            <!-- Saisie des heures - Plus compact -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div style="background: white; padding: 12px; border-radius: 10px; border: 2px solid #a78bfa;">
+                <label style="font-size: 12px; font-weight: 600; color: #5b21b6; display: block; margin-bottom: 6px;">
+                  <i class="fas fa-stop-circle" style="color: #dc2626;"></i> Dernière Pièce
+                </label>
+                <input type="time" 
+                       id="formatChangeLastPiece"
+                       value="${state.formatChangeData.lastPieceTime || ''}"
+                       style="width: 100%; padding: 10px; border: 2px solid #a78bfa; border-radius: 8px; font-size: 16px; text-align: center; background: #f5f3ff;" />
+              </div>
+              
+              <div style="background: white; padding: 12px; border-radius: 10px; border: 2px solid #10b981;">
+                <label style="font-size: 12px; font-weight: 600; color: #065f46; display: block; margin-bottom: 6px;">
+                  <i class="fas fa-play-circle" style="color: #10b981;"></i> Premier Carton
+                </label>
+                <input type="time" 
+                       id="formatChangeFirstBox"
+                       value="${state.formatChangeData.firstBoxTime || ''}"
+                       style="width: 100%; padding: 10px; border: 2px solid #10b981; border-radius: 8px; font-size: 16px; text-align: center; background: #f0fdf4;" />
+              </div>
+            </div>
+          
+            <!-- 🔥 v9.5.37: Déductions COMPACTES avec dropdown -->
+          <div style="background: white; padding: 12px; border-radius: 12px; margin-bottom: 16px;">
+            <!-- Header avec bouton d'ajout -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #5b21b6;">
+                <i class="fas fa-minus-circle" style="color: #dc2626;"></i> Temps à Déduire
+              </span>
+              
+              <!-- Dropdown + Bouton Ajouter -->
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <select id="deductionTypeSelect" 
+                        style="padding: 8px 12px; border: 2px solid #8b5cf6; border-radius: 8px; font-size: 13px; background: white; cursor: pointer; min-width: 180px;">
+                  <option value="">-- Choisir une déduction --</option>
+                  <option value="Pause|☕|#f59e0b">☕ Pause</option>
+                  <option value="Réunion|👥|#3b82f6">👥 Réunion</option>
+                  <option value="Redémarrage|🔄|#ec4899">🔄 Redémarrage Journée</option>
+                  <option value="Arrêt Production|🛑|#dc2626">🛑 Arrêt Production</option>
+                  <option value="Weekend/Férié|📅|#6366f1">📅 Weekend/Férié</option>
+                  <option value="Formation|📚|#10b981">📚 Formation</option>
+                  <option value="Maintenance|🔧|#f97316">🔧 Maintenance</option>
+                  <option value="Nettoyage|🧹|#14b8a6">🧹 Nettoyage</option>
+                  <option value="Autre|📝|#6b7280">📝 Autre...</option>
+                </select>
+                
+                <button onclick="addSelectedDeduction()" 
+                        style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); 
+                               color: white; 
+                               padding: 8px 16px; 
+                               border-radius: 8px; 
+                               border: none; 
+                               cursor: pointer; 
+                               font-size: 13px;
+                               font-weight: 600;
+                               white-space: nowrap;">
+                  <i class="fas fa-plus"></i> Ajouter
+                </button>
+              </div>
+            </div>
+            
+            <!-- Liste des déductions ajoutées -->
+            <div id="formatDeductionsContainer" style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <!-- Les déductions seront ajoutées ici sous forme de badges -->
+            </div>
+            
+            <!-- Message si aucune déduction -->
+            <div id="noDeductionsMsg" style="color: #9ca3af; font-size: 12px; font-style: italic; text-align: center; padding: 8px;">
+              Aucune déduction ajoutée
+            </div>
+          </div>
+          
+            <!-- Bouton Calculer - Passe l'ID d'édition si présent -->
+            <button onclick="calculateFormatChangeTime(window.currentEditingFormatChangeId)" 
+                    style="width: 100%; background: linear-gradient(135deg, #10b981 0%, #059669 100%); 
+                           color: white; padding: 12px; border-radius: 8px; border: none; 
+                           cursor: pointer; font-size: 14px; font-weight: 600; margin-top: 8px;">
+              <i class="fas fa-calculator"></i> Valider le changement
+            </button>
+          </div>
+          <!-- Fin du formulaire -->
+          
+          <!-- 🔥 v9.5.39: Zone d'affichage de TOUS les changements de format -->
+          <div id="formatChangeResult">
+            <!-- Les changements seront affichés ici indépendamment -->
+          </div>
+        </div>
+        ` : ''}
+
+        ${window.showReworkInReport ? `
+        <!-- 🔥 v9.5.15: SECTION REPRISE - Placée après Résumé Production -->
+        <div class="report-section" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; border: 2px solid #f59e0b;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #92400e; margin: 0 0 16px 0;">
+            <i class="fas fa-recycle"></i> Détail Reprise
+          </h2>
+          
+          <!-- v9.5.15: Statistiques simplifiées - Quantité et Temps -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+            <div style="text-align: center; padding: 16px; background: white; border-radius: 12px; border: 2px solid #f59e0b;">
+              <div style="font-size: 14px; color: #92400e; margin-bottom: 8px;">📦 Quantité Totale Reprise</div>
+              <div id="rework-stat-quantity" style="font-size: 32px; font-weight: bold; color: #d97706;">${kpis.totalReworkQuantity.toLocaleString()}</div>
+              <div style="font-size: 12px; color: #92400e; margin-top: 4px;">unités</div>
+            </div>
+            <div style="text-align: center; padding: 16px; background: white; border-radius: 12px; border: 2px solid #3b82f6;">
+              <div style="font-size: 14px; color: #1d4ed8; margin-bottom: 8px;">⏱️ Temps Total Reprise</div>
+              <div id="rework-stat-duration" style="font-size: 32px; font-weight: bold; color: #1d4ed8;">${kpis.totalReworkDuration} min</div>
+              <div style="font-size: 12px; color: #1d4ed8; margin-top: 4px;">minutes</div>
+            </div>
+          </div>
+
+          <!-- v9.5.15: Saisie simplifiée -->
+          <div style="background: white; padding: 16px; border-radius: 8px;">
+            <h3 style="font-size: 16px; font-weight: bold; color: #92400e; margin: 0 0 12px 0;">
+              📝 Saisie Reprise
+            </h3>
+            
+            <div id="reworkFieldsContainer">
+              <!-- Les champs seront ajoutés dynamiquement ici -->
+            </div>
+            
+            <button onclick="addReworkField()" 
+                    style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); 
+                           color: white; 
+                           padding: 12px 24px; 
+                           border-radius: 8px; 
+                           border: none; 
+                           cursor: pointer; 
+                           font-weight: 600; 
+                           box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
+                           transition: all 0.3s; 
+                           width: 100%; 
+                           margin-top: 12px;"
+                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+              <i class="fas fa-plus-circle" style="margin-right: 8px;"></i>
+              Ajouter une Reprise
+            </button>
+          </div>
+        </div>
+        ` : ''}
+
         ${top3Downtimes.length > 0 ? `
-        <!-- 🔴 3 ARRÊTS LES PLUS IMPACTANTS - v4.0.109 Design Compact Pro -->
+        <!-- 🔴 3 ARRÊTS NON PLANIFIÉS LES PLUS IMPACTANTS - v4.0.113 -->
         <div class="report-section page-break-after" style="margin-bottom: 24px;">
           <h2 style="font-size: 18px; font-weight: bold; color: #991b1b; margin: 0 0 16px 0; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-exclamation-circle" style="color: #dc2626; font-size: 20px;"></i> 
-            3 Arrêts les Plus Impactants
+            3 Arrêts Non Planifiés les Plus Impactants
           </h2>
           
           <!-- Grille Horizontale Compacte -->
@@ -1088,6 +2321,33 @@ export const state = {
               `;
             }).join('')}
           </div>
+          
+          <!-- 🔥 v9.5.49: Section Informations Complémentaires (après Top 3 Arrêts) -->
+          <div id="complementaryInfoSection" style="display: none; margin-top: 16px;">
+            <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); 
+                        border: 2px solid #3b82f6; border-radius: 12px; padding: 12px 16px;">
+              <label style="display: block; font-size: 13px; font-weight: 600; color: #1e40af; margin-bottom: 8px;">
+                <i class="fas fa-edit" style="margin-right: 6px;"></i>
+                Informations complémentaires opérateur
+              </label>
+              <textarea id="complementaryInfoTextarea"
+                        placeholder="Saisissez vos informations complémentaires ici..."
+                        oninput="autoResizeComplementaryTextarea(this); saveComplementaryInfo()"
+                        rows="1"
+                        style="width: 100%; min-height: 36px; max-height: 500px; padding: 8px 12px; 
+                               border: 2px solid #93c5fd; border-radius: 8px; font-size: 14px; 
+                               font-family: inherit; resize: none; line-height: 1.5;
+                               background: white; color: #1f2937;
+                               transition: border-color 0.2s, box-shadow 0.2s, height 0.15s ease;
+                               overflow-y: hidden;"
+                        onfocus="this.style.borderColor='#3b82f6'; this.style.boxShadow='0 0 0 3px rgba(59,130,246,0.2)';"
+                        onblur="this.style.borderColor='#93c5fd'; this.style.boxShadow='none';"></textarea>
+              <span id="complementaryInfoSaveStatus" style="font-size: 11px; color: #10b981; display: none; margin-top: 4px;">
+                <i class="fas fa-check-circle"></i> Sauvegardé
+              </span>
+            </div>
+          </div>
+          
         </div>
         ` : ''}
 
@@ -1146,64 +2406,6 @@ export const state = {
             Ajouter une Amélioration Continue
           </button>
         </div>
-
-        ${window.showReworkInReport ? `
-        <!-- SECTION REPRISE DÉTAILLÉE (DYNAMIQUE) -->
-        <div class="report-section" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px; border: 2px solid #f59e0b;">
-          <h2 style="font-size: 20px; font-weight: bold; color: #92400e; margin: 0 0 16px 0;">
-            <i class="fas fa-recycle"></i> Détail Reprise & Reconditionnement (Opérateur)
-          </h2>
-          
-          <!-- Statistiques Reprise (Mise à jour en temps réel) -->
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;">
-            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #f59e0b;">
-              <div style="font-size: 12px; color: #92400e; margin-bottom: 4px;">🔄 Qté à Reprendre</div>
-              <div id="rework-stat-quantity" style="font-size: 24px; font-weight: bold; color: #d97706;">${kpis.totalReworkQuantity.toLocaleString()}</div>
-            </div>
-            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #10b981;">
-              <div style="font-size: 12px; color: #065f46; margin-bottom: 4px;">✅ Reconditionné</div>
-              <div id="rework-stat-reconditioned" style="font-size: 24px; font-weight: bold; color: #10b981;">${kpis.totalReworkReconditioned.toLocaleString()}</div>
-            </div>
-            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #dc2626;">
-              <div style="font-size: 12px; color: #991b1b; margin-bottom: 4px;">❌ Non Conforme</div>
-              <div id="rework-stat-noncompliant" style="font-size: 24px; font-weight: bold; color: #dc2626;">${kpis.totalReworkNonCompliant.toLocaleString()}</div>
-            </div>
-            <div style="text-align: center; padding: 12px; background: white; border-radius: 8px; border: 2px solid #4f46e5;">
-              <div style="font-size: 12px; color: #3730a3; margin-bottom: 4px;">💯 TRQ Final</div>
-              <div id="rework-stat-trq" style="font-size: 24px; font-weight: bold; color: #4f46e5;">${kpis.trqWithRework}%</div>
-            </div>
-          </div>
-
-          <!-- Saisie Dynamique Reprise -->
-          <div style="background: white; padding: 16px; border-radius: 8px;">
-            <h3 style="font-size: 16px; font-weight: bold; color: #92400e; margin: 0 0 12px 0;">
-              📝 Saisie Opérateur (Ajouter selon besoin)
-            </h3>
-            
-            <div id="reworkFieldsContainer">
-              <!-- Les champs seront ajoutés dynamiquement ici -->
-            </div>
-            
-            <button onclick="addReworkField()" 
-                    style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); 
-                           color: white; 
-                           padding: 12px 24px; 
-                           border-radius: 8px; 
-                           border: none; 
-                           cursor: pointer; 
-                           font-weight: 600; 
-                           box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
-                           transition: all 0.3s; 
-                           width: 100%; 
-                           margin-top: 12px;"
-                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
-                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
-              <i class="fas fa-plus-circle" style="margin-right: 8px;"></i>
-              Ajouter une Reprise
-            </button>
-          </div>
-        </div>
-        ` : ''}
 
         ${justifiedDowntimes.length > 0 ? `
         <div class="report-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
@@ -1334,11 +2536,13 @@ export const state = {
               line-height: 1.6;
             }
             
-            /* ===== STYLES IMPRESSION ===== */
+            /* ===== STYLES IMPRESSION OPTIMISÉS v9.5.42 ===== */
             @media print {
               body {
-                padding: 0;
-                background: white;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: white !important;
+                font-size: 10pt !important;
               }
               
               /* Cacher les boutons */
@@ -1353,35 +2557,149 @@ export const state = {
                 color-adjust: exact !important;
               }
               
-              /* Pagination intelligente */
-              .report-section {
-                page-break-inside: avoid;
-                margin-bottom: 10mm;
+              /* 🔥 OPTIMISATION ESPACE - Réduire TOUS les margins et paddings */
+              .report-container {
+                padding: 0 !important;
               }
               
-              h1, h2, h3 {
+              .report-section {
+                page-break-inside: avoid;
+                margin-bottom: 8px !important;
+                padding: 10px !important;
+                border-radius: 6px !important;
+              }
+              
+              /* Headers compacts */
+              h1 {
+                font-size: 18pt !important;
+                margin: 0 0 6px 0 !important;
                 page-break-after: avoid;
               }
               
-              /* Images (y compris graphique converti) */
+              h2 {
+                font-size: 12pt !important;
+                margin: 0 0 6px 0 !important;
+                page-break-after: avoid;
+              }
+              
+              h3 {
+                font-size: 10pt !important;
+                margin: 0 0 4px 0 !important;
+                page-break-after: avoid;
+              }
+              
+              /* Grilles compactes */
+              [style*="grid"] {
+                gap: 6px !important;
+              }
+              
+              [style*="gap: 16px"], [style*="gap: 12px"], [style*="gap: 24px"] {
+                gap: 6px !important;
+              }
+              
+              /* Paddings réduits dans les cartes */
+              [style*="padding: 20px"], [style*="padding: 24px"] {
+                padding: 10px !important;
+              }
+              
+              [style*="padding: 16px"] {
+                padding: 8px !important;
+              }
+              
+              [style*="padding: 12px"] {
+                padding: 6px !important;
+              }
+              
+              /* Margins réduits */
+              [style*="margin-bottom: 24px"], [style*="margin-bottom: 20px"] {
+                margin-bottom: 8px !important;
+              }
+              
+              [style*="margin-bottom: 16px"], [style*="margin-bottom: 12px"] {
+                margin-bottom: 6px !important;
+              }
+              
+              /* Tailles de texte compactes */
+              [style*="font-size: 36px"], [style*="font-size: 32px"] {
+                font-size: 20pt !important;
+              }
+              
+              [style*="font-size: 28px"] {
+                font-size: 16pt !important;
+              }
+              
+              [style*="font-size: 22px"], [style*="font-size: 20px"], [style*="font-size: 18px"] {
+                font-size: 11pt !important;
+              }
+              
+              [style*="font-size: 14px"], [style*="font-size: 16px"] {
+                font-size: 9pt !important;
+              }
+              
+              [style*="font-size: 12px"], [style*="font-size: 13px"] {
+                font-size: 8pt !important;
+              }
+              
+              [style*="font-size: 11px"] {
+                font-size: 7pt !important;
+              }
+              
+              /* Border-radius réduits */
+              [style*="border-radius: 12px"], [style*="border-radius: 8px"] {
+                border-radius: 4px !important;
+              }
+              
+              /* Images/Graphiques optimisés */
               img {
                 page-break-inside: avoid;
                 max-width: 100% !important;
-                height: auto !important;
+                max-height: 250px !important;
                 display: block;
-                margin: 0 auto;
+                margin: 4px auto !important;
               }
               
-              /* Canvas (au cas où) */
               canvas {
                 page-break-inside: avoid;
                 max-width: 100%;
-                height: auto;
+                max-height: 250px;
+              }
+              
+              /* Section changement de format compacte */
+              #formatChangeResult > div {
+                padding: 8px !important;
+                margin-bottom: 6px !important;
+              }
+              
+              /* Section sécurité compacte */
+              #securityFieldsContainer > div {
+                padding: 8px !important;
+                margin-bottom: 6px !important;
+              }
+              
+              /* Masquer les éléments d'édition à l'impression */
+              textarea, input[type="text"], input[type="number"], input[type="time"] {
+                border: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+              }
+              
+              /* Tableau de données compact */
+              table {
+                font-size: 8pt !important;
+              }
+              
+              table td, table th {
+                padding: 3px 4px !important;
               }
               
               @page {
                 size: A4;
-                margin: 15mm 10mm;
+                margin: 10mm 8mm;
+              }
+              
+              /* Première page */
+              @page :first {
+                margin-top: 10mm;
               }
             }
             
@@ -1546,7 +2864,6 @@ INDICATEURS DE PERFORMANCE
 TRS: ${kpis.trs}% (Objectif: ≥ 85%)
 TRG: ${kpis.trg}%
 TRQ: ${kpis.trq}%
-${window.showReworkInReport && kpis.totalReworkQuantity > 0 ? `TRQ Final (avec reprise): ${kpis.trqWithRework}%\n` : ''}
 ═══════════════════════════════════════════
 RÉSUMÉ PRODUCTION
 ═══════════════════════════════════════════
@@ -1557,14 +2874,14 @@ Rebuts: ${kpis.totalRejects} unités
 Arrêts: ${kpis.totalDowntime} min
 `;
 
+    // 🔥 v9.5.15: Section reprise simplifiée avec temps
     if (window.showReworkInReport && kpis.totalReworkQuantity > 0) {
       textContent += `
 ═══════════════════════════════════════════
-DÉTAIL REPRISE & RECONDITIONNEMENT
+DÉTAIL REPRISE
 ═══════════════════════════════════════════
-Quantité à reprendre: ${kpis.totalReworkQuantity} unités
-Reconditionné: ${kpis.totalReworkReconditioned} unités
-Non conforme: ${kpis.totalReworkNonCompliant} unités
+Quantité reprise: ${kpis.totalReworkQuantity} unités
+Temps reprise: ${kpis.totalReworkDuration} min
 `;
     }
 
@@ -1771,18 +3088,29 @@ Ce rapport a été généré automatiquement.
     const trsData = [];
     const trgData = [];
     
+    // 🔥 v9.5.7 FIX: FORMULES UNIFIÉES (identiques à production-calculations.js)
     productionData.forEach(row => {
-      // 🔥 v4.0.111: Si l'arrêt est justifié, ne pas le compter dans la disponibilité
-      const effectiveDowntime = (row.hasJustification || row.downtimeJustified) ? 0 : (row.downtime || 0);
+      // Récupérer impactTRS (0 = planifié, 1 = non planifié)
+      const impactTRS = row.impactTRS !== undefined ? row.impactTRS : 1;
+      const downtime = row.downtime || 0;
       
-      const availability = effectiveDowntime ? Math.max(0, (60 - effectiveDowntime) / 60 * 100) : 100;
+      // TRS: Exclut arrêts planifiés (impactTRS=0)
+      const downtimeTRS = impactTRS === 0 ? 0 : downtime;
+      const availabilityTRS = Math.max(0, (60 - downtimeTRS) / 60 * 100);
+      
+      // TRG: Inclut TOUS les arrêts
+      const availabilityTRG = Math.max(0, (60 - downtime) / 60 * 100);
+      
+      // Performance et Qualité communes
       const performance = row.quantityProduced > 0 ? (row.quantityProduced / currentTarget) * 100 : 0;
       const quality = row.quantityProduced > 0 ? (row.quantityCompliant / row.quantityProduced) * 100 : 100;
-      const trs = (availability * performance * quality) / 10000;
-      const trg = (performance * quality) / 100;
       
-      if (effectiveDowntime !== row.downtime) {
-        console.log(`⏭️  [v4.0.111 AIC] Arrêt justifié EXCLU: ${row.hour} - ${row.downtime}min (TRS non impacté)`);
+      // FORMULES UNIFIÉES
+      const trs = (availabilityTRS * performance * quality) / 10000;
+      const trg = (availabilityTRG * performance * quality) / 10000;
+      
+      if (impactTRS === 0) {
+        console.log(`⏭️  [v9.5.7 AIC] Arrêt PLANIFIÉ (impactTRS=0): ${row.hour} - ${downtime}min (exclu du TRS, inclus dans TRG)`);
       }
       
       trsData.push(Math.max(0, Math.min(100, trs)));
@@ -1997,6 +3325,16 @@ Ce rapport a été généré automatiquement.
     // Générer graphique après affichage (attendre que le canvas soit dans le DOM)
     setTimeout(() => {
       this.generateReportChart();
+      
+      // 🔥 v9.5.39: Afficher les changements de format existants
+      if (window.showFormatChangeInReport && typeof window.renderAllFormatChanges === 'function') {
+        window.renderAllFormatChanges();
+        // Masquer le formulaire par défaut si des changements existent
+        if (state.formatChanges.length > 0) {
+          const formSection = document.getElementById('formatChangeForm');
+          if (formSection) formSection.style.display = 'none';
+        }
+      }
     }, 300); // 100ms → 300ms pour plus de robustesse
     
     console.log('✅ Rapport dynamique affiché');

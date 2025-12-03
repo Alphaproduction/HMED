@@ -1,8 +1,14 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.3.77 - TRAÇAGE SAVES MULTIPLES
-// MISE À JOUR: 2025-11-25 (Logs détaillés pour identifier double-save)
+// VERSION: v9.5.27 - FIX Alertes Prioritaires: downtime TOUJOURS recalculé avec objectif actuel
+// MISE À JOUR: 2025-11-26 (Fix case-sensitive: window.ProductionSync au lieu de window.productionSync)
 //
+// 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
+//    - ROOT CAUSE: Sans bookmark, GET /api/production peut router vers replica stale
+//    - SOLUTION: Envoyer x-d1-bookmark header dans tous les GET requests
+//    - CODE: window.ProductionSync.getD1Bookmark() retourne le dernier bookmark
+//    - EFFET: Garantit que GET lit les données depuis le replica qui a traité le POST
+//    - FIX: Correction case-sensitive window.productionSync → window.ProductionSync
 // 🔥 v9.3.77 TRAÇAGE SAVES MULTIPLES: Logs détaillés dans production-sync.js
 //    - CallStack dans saveRow() pour identifier l'appelant
 //    - Logs dans readRowDataFromDOM() pour tracer valeurs lues
@@ -43,7 +49,22 @@
 // 🛡️ v9.3.64 SMART MERGE: Normalisation IDs (2428 → 15h-16h-1) pour comparaison dirty rows
 // 🔒 v9.3.63: Lecture DOM directe pour dirty rows (AppContext peut être stale)
 // 🔒 v9.3.62: Dirty state protection - race condition save 5s vs polling 3s
-console.log('%c🔍 APP.JS v9.3.77 - TRAÇAGE SAVES MULTIPLES!', 'background: #7C3AED; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('%c🔐 APP.JS v9.5.27 - FIX Alertes: downtime TOUJOURS recalculé avec objectif actuel!', 'background: #DC2626; color: #fff; font-size: 24px; padding: 10px; font-weight: bold;');
+console.log('%c🔥 FAILLE 1 FIX: Dirty State persistant (window.ProductionStateManager singleton)', 'background: #F59E0B; color: #000; font-size: 14px; padding: 5px;');
+console.log('%c🔥 FAILLE 2 FIX: Polling 10s + BLOCK si dirty rows', 'background: #F59E0B; color: #000; font-size: 14px; padding: 5px;');
+console.log('%c🔥 FAILLE 3 FIX: pendingChangesQueue - NO DOM READ au save', 'background: #F59E0B; color: #000; font-size: 14px; padding: 5px;');
+
+// 🔐 v9.5.0: AUTO-LOAD ProductionStateManager si pas encore chargé
+if (!window.ProductionStateManager) {
+  console.log('⏳ [v9.5.0] ProductionStateManager pas encore chargé, chargement dynamique...');
+  const script = document.createElement('script');
+  script.src = '/static/core/production-state-manager.js?' + Date.now();
+  script.onload = () => console.log('✅ [v9.5.0] ProductionStateManager chargé dynamiquement');
+  script.onerror = () => console.error('❌ [v9.5.0] Échec chargement ProductionStateManager');
+  document.head.appendChild(script);
+} else {
+  console.log('✅ [v9.5.0] ProductionStateManager déjà initialisé');
+}
 console.log('📍 Timestamp: ' + Date.now());
 console.log('🔥 v9.3.77: Logs ultra-détaillés pour identifier le SECOND SAVE');
 console.log('   → CallStack dans saveRow()');
@@ -1245,9 +1266,10 @@ class ProductionDashboard {
       console.log(`   🟡 Performance = ${performance.toFixed(1)}%`);
       console.log(`   🟠 Qualité = ${quality.toFixed(1)}%`);
       
-      // 🔥 v4.0.157: Vérification mathématique
+      // 🔥 v9.5.7: Vérification mathématique (FORMULES UNIFIÉES)
       const verificationTRS = (availability * performance * quality) / 10000;
-      const verificationTRG = (performance * quality) / 100;
+      // 🔥 v9.5.7 FIX: TRG utilise availabilityTRG (pas perf*qual sans dispo!)
+      const verificationTRG = (globalMetrics.availabilityTRG * performance * quality) / 10000;
       
       console.log(`\n🧮 [v4.0.157] VÉRIFICATION MATHÉMATIQUE:`);
       console.log(`   TRS calculé = ${trs.toFixed(1)}%`);
@@ -1458,36 +1480,72 @@ class ProductionDashboard {
   }
   
   // 🚀 OPTIMISATION v2.7.14: Mise à jour ciblée d'une ligne existante sans recréation
+  // 🔥 v9.5.6: VALIDATION DE COHÉRENCE - Intégration validatePolledData()
   updateTableRowData(row, data) {
     if (!row || !data) return false;
     
     // 🔥 v9.3.77: LOG TRAÇAGE updateTableRowData
-    console.log(`🔥🔥🔥 [v9.3.77 UPDATE UI] updateTableRowData appelé`);
+    console.log(`🔥🔥🔥 [v9.5.6 UPDATE UI] updateTableRowData appelé`);
     console.log(`   → row.dataset.id: ${row.dataset.id}`);
     console.log(`   → data.hour: ${data.hour}, data.team_number: ${data.team_number}, data.id: ${data.id}`);
-    console.log(`   → Timestamp: ${Date.now()}`);
+    console.log(`   → Timestamp: ${Date.now()}`)
     
-    // 🔥 v9.3.70: PROTECTION ABSOLUE - BLOQUER mise à jour si ligne DIRTY
-    // Les lignes DIRTY ont des sauvegardes en attente (timer 5s)
-    // → Ne JAMAIS écraser avec anciennes valeurs D1 pendant cette période
-    const rowId = row.dataset.id || `${data.hour}-${data.team_number}`;
-    const dirtyRows = window.ProductionSync?.getDirtyRows();
+    // 🚨 v9.5.6: PROTECTION AVEC INSTANT LOCK + OPTIMISTIC LOCKING
+    // Calculer TOUS les formats possibles de rowId
+    const rowIdNumeric = row.dataset.id;
+    const rowIdNormalized = `${data.hour}-${data.team_number}`;
+    const rowIdAlt = `${data.hour}_${data.team_number}`;
     
-    console.log(`🔍 [v9.3.77 DIRTY CHECK] rowId: ${rowId}`);
-    console.log(`   → dirtyRows exists: ${!!dirtyRows}`);
-    console.log(`   → dirtyRows.size: ${dirtyRows?.size || 0}`);
-    console.log(`   → dirtyRows.has(rowId): ${dirtyRows?.has(rowId)}`);
-    console.log(`   → dirtyRows.has(String(data.id)): ${dirtyRows?.has(String(data.id))}`);
-    console.log(`   → dirtyRows contents:`, dirtyRows ? Array.from(dirtyRows) : 'N/A');
+    // 🚨 VÉRIFICATION #1: INSTANT LOCK (Set global synchrone)
+    const hasInstantLock = window._instantDirtyLock?.has(rowIdNumeric) ||
+                          window._instantDirtyLock?.has(rowIdNormalized) ||
+                          window._instantDirtyLock?.has(rowIdAlt);
     
-    const isDirty = dirtyRows?.has(rowId) || dirtyRows?.has(String(data.id));
-    
-    if (isDirty) {
-      console.log(`🛡️ [v9.3.70 PAC] ${rowId}: DIRTY - SKIP mise à jour UI (save en attente)`);
-      return false; // Protection absolue contre écrasement
+    if (hasInstantLock) {
+      console.log(`🚨 [v9.5.6 INSTANT LOCK] ${rowIdNormalized}: VERROUILLÉ - SKIP UI update`);
+      return false;
     }
     
-    console.log(`✅ [v9.3.77] Ligne ${rowId} CLEAN - Continuation mise à jour UI`);
+    // 🔍 VÉRIFICATION #2: shouldProtectRow (vérifie tous les stores)
+    if (window.ProductionStateManager?.shouldProtectRow(rowIdNormalized) ||
+        window.ProductionStateManager?.shouldProtectRow(rowIdNumeric)) {
+      console.log(`🛡️ [v9.5.6 PROTECT] ${rowIdNormalized}: Ligne protégée - SKIP UI update`);
+      return false;
+    }
+    
+    // 🔍 VÉRIFICATION #3: Legacy dirty check via ProductionSync
+    const dirtyRows = window.ProductionSync?.getDirtyRows();
+    const isDirtyLegacy = dirtyRows?.has(rowIdNumeric) || 
+                         dirtyRows?.has(rowIdNormalized) || 
+                         dirtyRows?.has(String(data.id));
+    
+    // 🔍 VÉRIFICATION #4: OPTIMISTIC LOCKING - Valider les données serveur
+    if (window.ProductionStateManager) {
+      const serverData = {
+        quantity_produced: data.quantity_produced,
+        quantity_compliant: data.quantity_compliant
+      };
+      
+      // Essayer de valider avec tous les formats
+      for (const tryRowId of [rowIdNormalized, rowIdNumeric, rowIdAlt]) {
+        if (tryRowId && window.ProductionStateManager.expectedValues?.has(tryRowId)) {
+          const isValid = window.ProductionStateManager.validateServerData(tryRowId, serverData);
+          if (!isValid) {
+            console.log(`🛑 [v9.5.6 STALE] ${tryRowId}: Données serveur STALE - UI PROTÉGÉE`);
+            return false;
+          }
+          // Si valide, confirmAndClean a été appelé
+          console.log(`✅ [v9.5.6 CONFIRMED] ${tryRowId}: Serveur confirmé - UI peut être mise à jour`);
+        }
+      }
+    }
+    
+    if (isDirtyLegacy) {
+      console.log(`🛡️ [v9.5.6 LEGACY] ${rowIdNormalized}: DIRTY (legacy) - SKIP UI update`);
+      return false;
+    }
+    
+    console.log(`✅ [v9.5.6] Ligne ${rowIdNormalized} CLEAN - Mise à jour UI autorisée`);
     
     // 🔒 v9.3.13: PROTECTION CELLULES RÉCEMMENT MODIFIÉES (2e barrière)
     const cellKey = `${data.hour}_${data.team_number}`;
@@ -1818,7 +1876,8 @@ class ProductionDashboard {
       }
     });
     
-    // 🆕 DÉLÉGATION D'ÉVÉNEMENTS: AUTO-COPIE ET CALCULS TEMPS RÉEL
+    // 🆕 v9.5.6: DÉLÉGATION D'ÉVÉNEMENTS + INSTANT SYNC LOCK
+    // 🚨 FIX RACE CONDITION: instantLock() est la TOUTE PREMIÈRE instruction
     document.addEventListener('input', (e) => {
       const target = e.target;
       
@@ -1829,20 +1888,79 @@ class ProductionDashboard {
       if (!row) return;
       
       const field = target.dataset.field;
+      const value = target.value;
       
-      logger.debug(`⚡ [DÉLÉGATION] Input détecté: ${field} = ${target.value}`);
+      // 🔥 v9.5.6: CALCUL IMMÉDIAT DES IDs
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      const numericId = row.dataset.id;
+      const rowIdNormalized = `${hour}-${team}`;
+      
+      // 🚨🚨🚨 v9.5.6: INSTANT SYNC LOCK - PREMIÈRE INSTRUCTION 🚨🚨🚨
+      // Cette opération est PUREMENT SYNCHRONE - elle bloque AVANT tout autre code
+      // window._instantDirtyLock est un Set global, pas un state React
+      if (field === 'quantity_produced' || field === 'quantity_compliant') {
+        // 🚨 LOCK INSTANTANÉ - AVANT TOUTE AUTRE OPÉRATION
+        if (window.ProductionStateManager) {
+          window.ProductionStateManager.instantLock(rowIdNormalized);
+          if (numericId) {
+            window.ProductionStateManager.instantLock(numericId);
+          }
+        } else {
+          // Fallback direct sur le Set global si StateManager pas encore chargé
+          window._instantDirtyLock = window._instantDirtyLock || new Set();
+          window._instantDirtyLock.add(rowIdNormalized);
+          if (numericId) window._instantDirtyLock.add(numericId);
+        }
+        
+        console.log(`🚨 [v9.5.6 INSTANT LOCK] ${rowIdNormalized} + ${numericId || 'N/A'} VERROUILLÉS`);
+        console.log(`   ⏱️ ${Date.now()} - Polling BLOQUÉ INSTANTANÉMENT`);
+      }
+      
+      logger.debug(`⚡ [v9.5.6 DÉLÉGATION] Input détecté: ${field} = ${value} (row: ${rowIdNormalized})`);
+      
+      // 🔐 v9.5.6: MISE À JOUR COMPLÈTE DANS LE STATE MANAGER (après le lock instantané)
+      if (field === 'quantity_produced' || field === 'quantity_compliant') {
+        if (!window.ProductionStateManager) {
+          console.error('❌ [v9.5.6 CRITICAL] ProductionStateManager NON INITIALISÉ!');
+        } else {
+          const fieldKey = field === 'quantity_produced' ? 'produced' : 'compliant';
+          
+          // Mettre à jour la Queue avec la valeur
+          window.ProductionStateManager.updatePendingValue(rowIdNormalized, fieldKey, value);
+          if (numericId) {
+            window.ProductionStateManager.updatePendingValue(numericId, fieldKey, value);
+          }
+          
+          // Lire les valeurs actuelles pour le markDirty complet
+          const producedInput = row.querySelector('[data-field="quantity_produced"]');
+          const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+          const commentInput = row.querySelector('[data-field="operator_comment"]');
+          
+          const currentValues = {
+            produced: producedInput ? (producedInput.value === '' ? null : parseInt(producedInput.value, 10)) : null,
+            compliant: compliantInput ? (compliantInput.value === '' ? null : parseInt(compliantInput.value, 10)) : null,
+            comment: commentInput ? commentInput.value : ''
+          };
+          
+          // Mettre à jour le dirty state complet
+          window.ProductionStateManager.markDirty(rowIdNormalized, currentValues);
+          if (numericId) {
+            window.ProductionStateManager.markDirty(numericId, currentValues);
+          }
+          
+          console.log(`🔒 [v9.5.6] ${rowIdNormalized} DIRTY COMPLET - ${fieldKey}=${value}`);
+        }
+      }
       
       // 📋 SCÉNARIO 1: L'utilisateur modifie "Qté Produite"
       if (field === 'quantity_produced') {
-        logger.info(`📋 [AUTO-COPIE] Début: Qté Produite = ${target.value}`);
+        logger.info(`📋 [v9.5.0 AUTO-COPIE] Début: Qté Produite = ${value}`);
         
         // 🔥 v9.3.76: PROTECTION AUTO-COPIE - Seulement si event utilisateur RÉEL
-        // PROBLÈME: updateTableRowData() modifie input.value → trigger 'input' event
-        //           → AUTO-COPIE écrase compliant avec anciennes données
-        // SOLUTION: Vérifier event.isTrusted (true=utilisateur, false=programmatique)
         if (!e.isTrusted) {
           logger.warn(`🛡️ [v9.3.76 AUTO-COPIE] Event programmatique détecté → SKIP auto-copie`);
-          return; // Ne PAS copier si modification programmatique
+          return;
         }
         
         // Trouver l'input "Qté Conforme" dans la même ligne
@@ -1850,8 +1968,17 @@ class ProductionDashboard {
         
         if (compliantInput) {
           // ✅ COPIE INSTANTANÉE (seulement si utilisateur réel)
-          compliantInput.value = target.value;
-          logger.info(`✅ [AUTO-COPIE] Qté Produite (${target.value}) → Qté Conforme (${compliantInput.value})`);
+          compliantInput.value = value;
+          logger.info(`✅ [AUTO-COPIE] Qté Produite (${value}) → Qté Conforme (${compliantInput.value})`);
+          
+          // 🔐 v9.5.6: METTRE À JOUR LA QUEUE POUR compliant AUSSI
+          if (window.ProductionStateManager) {
+            window.ProductionStateManager.updatePendingValue(rowIdNormalized, 'compliant', value);
+            if (numericId) {
+              window.ProductionStateManager.updatePendingValue(numericId, 'compliant', value);
+            }
+            console.log(`🔐 [v9.5.6] AUTO-COPY: compliant=${value} stocké dans Queue`);
+          }
         } else {
           logger.warn(`⚠️ [AUTO-COPIE] Input "quantity_compliant" manquant, structure DOM incorrecte`);
         }
@@ -1879,6 +2006,19 @@ class ProductionDashboard {
       // 🆕 MISE À JOUR TEMPS RÉEL: Alertes Prioritaires
       logger.debug(`🔍 [DÉLÉGATION] Appel updateCriticalAlerts...`);
       this.updateCriticalAlerts();
+      
+      // 🔥 v9.5.6: PROGRAMMER DEBOUNCE VIA STATE MANAGER (2s)
+      // La sauvegarde lira depuis pendingChangesQueue, PAS le DOM
+      if (window.ProductionStateManager && (field === 'quantity_produced' || field === 'quantity_compliant')) {
+        console.log(`⏰ [v9.5.6] DEBOUNCE 2s programmé pour ${rowIdNormalized}`);
+        window.ProductionStateManager.scheduleDebounce(rowIdNormalized, (id, values) => {
+          console.log(`💾 [v9.5.6] SAUVEGARDE depuis Queue (NO DOM READ): ${id}`, values);
+          // Appeler ProductionSync avec les valeurs de la Queue
+          if (window.ProductionSync) {
+            window.ProductionSync.saveRowFromQueue(id, values);
+          }
+        });
+      }
     });
   }
   
@@ -2682,13 +2822,26 @@ class ProductionDashboard {
         localStorage.setItem('currentTeam', this.currentTeam);
         logger.debug(`💾 [teamFilter] Équipe sauvegardée: ${this.currentTeam}`);
         
-        // 🔥 v9.3.76: Protection DIRTY avant reload
+        // 🔥 v9.4.10: FIX - FORCER LE RELOAD même avec dirty rows (team filter doit toujours fonctionner)
+        // Si dirty rows existent, sauvegarder d'abord, PUIS recharger
         const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
         if (dirtyRows.size > 0) {
-          logger.warn(`🛡️ [v9.3.76 teamChange] ${dirtyRows.size} dirty rows → SKIP reload`);
-        } else {
-          await this.loadProductionData(); // 🚨 v2.3.9: Ajout await manquant
+          console.warn(`⚠️ [v9.4.10 teamChange] ${dirtyRows.size} dirty rows détectés - SAUVEGARDE FORCÉE avant reload`);
+          
+          // Forcer la sauvegarde immédiate des dirty rows
+          if (window.ProductionSync && typeof window.ProductionSync.syncQueue === 'function') {
+            await window.ProductionSync.syncQueue();
+            console.log(`✅ [v9.4.10 teamChange] Dirty rows sauvegardées`);
+          }
+          
+          // Attendre stabilisation
+          await new Promise(resolve => setTimeout(resolve, 300));
         }
+        
+        // TOUJOURS recharger après changement d'équipe
+        console.log(`🔄 [v9.4.10 teamChange] Rechargement équipe ${this.currentTeam}...`);
+        await this.loadProductionData(); // 🚨 v2.3.9: Ajout await manquant
+        console.log(`✅ [v9.4.10 teamChange] Rechargement terminé`);
         
         // 🎯 CORRECTION CRITIQUE: Forcer la mise à jour des KPIs TRS/TRG après le filtrage
         // Utiliser un court délai pour s'assurer que loadProductionData() a terminé
@@ -2820,6 +2973,11 @@ class ProductionDashboard {
             
             // Mettre à jour jauges TRS/TRG
             this.updateTRSGauges(window.AppContext.freshData, global);
+            
+            // 🔥 v9.5.26: RAFRAÎCHIR LES ALERTES PRIORITAIRES avec nouvel objectif
+            // Les downtimes sont recalculés dynamiquement dans updatePriorityAlerts
+            logger.info('🔄 [6b/6] Rafraîchissement Alertes Prioritaires avec nouvel objectif...');
+            await this.updatePriorityAlerts(window.AppContext.freshData);
             
             logger.info('✅ [6/6] UI mise à jour avec nouvel objectif');
           }
@@ -3858,6 +4016,43 @@ class ProductionDashboard {
   }
 
   async loadProductionData() {
+    // 🔍 v9.5.1: LOG DIAGNOSTIC AVANT TOUTE VÉRIFICATION
+    const stateManagerExists = !!window.ProductionStateManager;
+    const stateManagerDirtyCount = window.ProductionStateManager?.getDirtyCount?.() || 0;
+    const syncDirtyCount = window.ProductionSync?.getDirtyRows?.()?.size || 0;
+    
+    console.log(`🔄 [v9.5.1] loadProductionData() APPELÉ`);
+    console.log(`   📊 StateManager existe: ${stateManagerExists}`);
+    console.log(`   📊 StateManager.dirtyCount: ${stateManagerDirtyCount}`);
+    console.log(`   📊 ProductionSync.dirtyRows.size: ${syncDirtyCount}`);
+    if (stateManagerExists && stateManagerDirtyCount > 0) {
+      console.log(`   📋 Dirty rows: [${Array.from(window.ProductionStateManager.getDirtyRows()).join(', ')}]`);
+    }
+    
+    // 🚨 v9.5.6: VÉRIFICATION DIRTY ROWS UNIQUEMENT (pas user activity au démarrage)
+    // 1. Instant locks (Set global synchrone)
+    const hasInstantLocks = window._instantDirtyLock?.size > 0;
+    // 2. Dirty rows dans StateManager
+    const hasDirtyRows = stateManagerDirtyCount > 0;
+    // 3. Legacy ProductionSync
+    const legacyBlocks = syncDirtyCount > 0;
+    
+    // NE PAS utiliser shouldBlockPolling() qui peut bloquer au démarrage à cause de userActivityTimeout
+    const shouldBlock = hasInstantLocks || hasDirtyRows || legacyBlocks;
+    
+    console.log(`🔍 [v9.5.6] loadProductionData() CHECK:`);
+    console.log(`   🚨 Instant locks: ${window._instantDirtyLock?.size || 0}`);
+    console.log(`   🔒 Dirty rows: ${stateManagerDirtyCount}`);
+    console.log(`   📦 Legacy dirty: ${syncDirtyCount}`);
+    console.log(`   🛑 Should block: ${shouldBlock}`);
+    
+    if (shouldBlock) {
+      console.log(`🛑 [v9.5.6 BLOCK] loadProductionData() BLOQUÉ - dirty rows en attente`);
+      return;
+    }
+    
+    console.log(`✅ [v9.5.6] loadProductionData() AUTORISÉ - aucun dirty row`);
+    
     // 🔥 v4.0.242: PAC COUCHE 1 - Bloquer si saisie active
     if (window.isInputActive) {
       logger.warn('🛑 [PAC v4.0.242] loadProductionData BLOQUÉ: Saisie utilisateur active.');
@@ -3892,7 +4087,7 @@ class ProductionDashboard {
       // 🔖 v9.4.9 FIX CRITIQUE: Envoyer bookmark D1 pour read-after-write consistency
       // ROOT CAUSE: Sans bookmark, GET peut aller vers replica qui n'a pas encore reçu les données
       // SOLUTION: Inclure x-d1-bookmark header avec le dernier bookmark stocké par ProductionSync
-      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      const bookmark = window.ProductionSync?.getD1Bookmark?.() || null;
       
       const headers = {};
       if (bookmark) {
@@ -4277,9 +4472,13 @@ class ProductionDashboard {
           // PROBLÈME: Opérateur saisit dans case vide → save en attente 5s
           //           Polling à 3s → rowData=null → inputs VIDÉS → save écrit VIDE
           // SOLUTION: NE PAS vider si ligne DIRTY (save en cours)
-          const rowId = row.dataset.id || `${hour}-${team}`;
-          const isDirty = window.ProductionSync?.getDirtyRows()?.has(rowId) || 
-                          window.ProductionSync?.getDirtyRows()?.has(String(row.dataset.id));
+          const rowId = `${hour}-${team}`; // 🔥 v9.5.1: Format normalisé
+          const rowIdAlt = `${hour}_${team}`; // Format alternatif
+          const rowIdNumeric = row.dataset.id;
+          
+          // 🔥 v9.5.1: Vérifier TOUS les formats possibles de rowId
+          const dirtyRows = window.ProductionStateManager?.getDirtyRows() || window.ProductionSync?.getDirtyRows() || new Set();
+          const isDirty = dirtyRows.has(rowId) || dirtyRows.has(rowIdAlt) || dirtyRows.has(rowIdNumeric) || dirtyRows.has(String(rowIdNumeric));
           
           if (isDirty) {
             logger.info(`🛡️ [v9.3.72 displayProductionData] ${rowId}: DIRTY - SKIP vidage (saisie en cours)`);
@@ -4337,14 +4536,13 @@ class ProductionDashboard {
       //   console.log(`✅ Justification restaurée depuis DB pour ${downtimeKey}`);
       // }
       
-      // 🔥 v9.3.73: PROTECTION DIRTY STATE - 3ÈME POINT D'ÉCRITURE DOM
-      // PROBLÈME: createTableRow() peut écraser saisies en cours lors création initiale tableau
-      // SOLUTION: Vérifier DIRTY state avant d'utiliser données D1
+      // 🔥 v9.5.1: PROTECTION DIRTY STATE - VÉRIFIER TOUS LES FORMATS
       const cellKey = `${hourInfo.hour}_${hourInfo.team}`;
       const rowId = `${hourInfo.hour}-${hourInfo.team}`;
       
-      // 🔥 VÉRIFIER DIRTY STATE (priorité absolue)
-      const isDirty = window.ProductionSync?.getDirtyRows()?.has(rowId);
+      // 🔥 v9.5.1: VÉRIFIER DIRTY STATE via StateManager (priorité absolue)
+      const dirtyRows = window.ProductionStateManager?.getDirtyRows() || window.ProductionSync?.getDirtyRows() || new Set();
+      const isDirty = dirtyRows.has(rowId) || dirtyRows.has(cellKey);
       
       let dataToUse = existing || {
         id: null,
@@ -6271,12 +6469,14 @@ class ProductionDashboard {
       // 🔧 v2.8.7: Meilleure extraction des données de justification
       // 🎯 v4.0.117: Ajouter type, impactTRS, impactTRG pour différenciation planned/unplanned
       // Préparer les données pour l'API (format compatible avec justifications multiples)
-      console.error(`🚨🚨🚨 [v9.4.4 DEBUG] saveJustificationToDatabase - justification INPUT:`);
-      console.error(`   → type: "${justification.type}"`);
-      console.error(`   → impactTRS (INPUT): ${justification.impactTRS}`);
-      console.error(`   → impactTRG (INPUT): ${justification.impactTRG}`);
+      console.log(`🔍 [v9.5.34 DEBUG] saveJustificationToDatabase - justification INPUT:`, justification);
       
-      const justifications = [{
+      // 🔥 v9.5.34 FIX CRITIQUE: FUSIONNER avec justifications EXISTANTES avant envoi API
+      // PROBLÈME: L'API DELETE toutes les anciennes justifs puis INSERT la nouvelle seule
+      // SOLUTION: Récupérer les justifications existantes et les envoyer TOUTES ensemble
+      
+      // 1. Créer l'objet de la nouvelle justification
+      const newJustification = {
         equipment: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
         category: justification.equipmentName || justification.equipmentKey || justification.category || 'Non spécifié',
         cause: justification.cause || justification.reason || 'Non spécifié',
@@ -6284,21 +6484,99 @@ class ProductionDashboard {
         duration: justification.downtime || justification.duration || 0,
         priority: justification.urgencyLevel || justification.priority || 'medium',
         status: 'justified',
-        type: justification.type || 'legacy',              // 🎯 v4.0.117: Type d'arrêt
-        impactTRS: justification.impactTRS !== undefined ? justification.impactTRS : true,  // 🎯 v4.0.117: Impact TRS
-        impactTRG: justification.impactTRG !== undefined ? justification.impactTRG : true   // 🎯 v4.0.117: Impact TRG
-      }];
+        type: justification.type || 'legacy',
+        impactTRS: justification.impactTRS !== undefined ? justification.impactTRS : true,
+        impactTRG: justification.impactTRG !== undefined ? justification.impactTRG : true
+      };
       
-      console.error(`🚨🚨🚨 [v9.4.4 DEBUG] saveJustificationToDatabase - justifications OUTPUT:`);
-      console.error(`   → type: "${justifications[0].type}"`);
-      console.error(`   → impactTRS (OUTPUT): ${justifications[0].impactTRS}`);
-      console.error(`   → impactTRG (OUTPUT): ${justifications[0].impactTRG}`);
+      // 2. Récupérer les justifications existantes depuis AppContext
+      const justifKey = `${justification.hour}_${justification.team}`;
+      let existingJustifications = [];
       
-      logger.info('📦 [v1.4.40] Payload à envoyer:', { 
+      // 2a. Chercher dans AppContext.freshData
+      const existingRow = window.AppContext?.freshData?.find(
+        r => r.hour === justification.hour && (r.team === justification.team || r.team_number === justification.team)
+      );
+      if (existingRow && existingRow.justifications && Array.isArray(existingRow.justifications)) {
+        existingJustifications = existingRow.justifications.map(j => ({
+          equipment: j.equipment || j.category || 'N/A',
+          category: j.category || j.equipment || 'N/A',
+          cause: j.cause || j.reason || 'N/A',
+          reason: j.reason || j.cause || 'N/A',
+          duration: j.duration || j.duration_minutes || 0,
+          priority: j.priority || 'medium',
+          status: 'justified',
+          type: j.type || 'legacy',
+          impactTRS: j.impactTRS !== undefined ? j.impactTRS : true,
+          impactTRG: j.impactTRG !== undefined ? j.impactTRG : true
+        }));
+        console.log(`📋 [v9.5.34] ${existingJustifications.length} justification(s) existante(s) trouvée(s) dans AppContext`);
+      }
+      
+      // 2b. Si pas dans AppContext, chercher dans justificationsMap
+      if (existingJustifications.length === 0 && window.AppContext?.justificationsMap) {
+        const mapJustifs = window.AppContext.justificationsMap.get(justifKey);
+        if (mapJustifs && Array.isArray(mapJustifs)) {
+          existingJustifications = mapJustifs.map(j => ({
+            equipment: j.equipment || j.category || 'N/A',
+            category: j.category || j.equipment || 'N/A',
+            cause: j.cause || j.reason || 'N/A',
+            reason: j.reason || j.cause || 'N/A',
+            duration: j.duration || j.duration_minutes || 0,
+            priority: j.priority || 'medium',
+            status: 'justified',
+            type: j.type || 'legacy',
+            impactTRS: j.impactTRS !== undefined ? j.impactTRS : true,
+            impactTRG: j.impactTRG !== undefined ? j.impactTRG : true
+          }));
+          console.log(`📋 [v9.5.34] ${existingJustifications.length} justification(s) existante(s) trouvée(s) dans justificationsMap`);
+        }
+      }
+      
+      // 2c. Si toujours pas, chercher dans dashboard.justifiedDowntimes
+      if (existingJustifications.length === 0 && this.justifiedDowntimes) {
+        const dashData = this.justifiedDowntimes.get(justifKey);
+        if (dashData && dashData.justifications && Array.isArray(dashData.justifications)) {
+          existingJustifications = dashData.justifications.map(j => ({
+            equipment: j.equipment || j.category || 'N/A',
+            category: j.category || j.equipment || 'N/A',
+            cause: j.cause || j.reason || 'N/A',
+            reason: j.reason || j.cause || 'N/A',
+            duration: j.duration || j.duration_minutes || 0,
+            priority: j.priority || 'medium',
+            status: 'justified',
+            type: j.type || 'legacy',
+            impactTRS: j.impactTRS !== undefined ? j.impactTRS : true,
+            impactTRG: j.impactTRG !== undefined ? j.impactTRG : true
+          }));
+          console.log(`📋 [v9.5.34] ${existingJustifications.length} justification(s) existante(s) trouvée(s) dans justifiedDowntimes`);
+        }
+      }
+      
+      // 3. Vérifier si la nouvelle justification existe déjà (éviter doublons)
+      const isDuplicate = existingJustifications.some(existing => 
+        existing.equipment === newJustification.equipment && 
+        existing.cause === newJustification.cause &&
+        existing.duration === newJustification.duration
+      );
+      
+      // 4. Construire le tableau final de justifications
+      let justifications;
+      if (isDuplicate) {
+        console.log(`⏭️ [v9.5.34] Justification déjà existante, envoi des ${existingJustifications.length} justifications sans ajout`);
+        justifications = existingJustifications;
+      } else {
+        justifications = [...existingJustifications, newJustification];
+        console.log(`✅ [v9.5.34] Nouvelle justification ajoutée: ${existingJustifications.length} existantes + 1 nouvelle = ${justifications.length} total`);
+      }
+      
+      // 5. Log du payload final
+      console.log(`📦 [v9.5.34] Payload COMPLET à envoyer:`, { 
         date: this.currentDate, 
         hour: justification.hour, 
         team: justification.team, 
-        justifications 
+        nombreJustifications: justifications.length,
+        justifications: justifications.map(j => `${j.equipment}: ${j.cause} (${j.duration}min)`)
       });
       
       // 🛡️ v3.5.0: Utiliser apiClient avec retry automatique
@@ -6306,7 +6584,7 @@ class ProductionDashboard {
         date: this.currentDate,
         hour: justification.hour,
         team: justification.team,
-        justifications: justifications
+        justifications: justifications  // 🔥 v9.5.34: Envoyer TOUTES les justifications
       });
       
       logger.info('✅ [v1.4.22] Justification sauvegardée en DB:', result);
@@ -6348,7 +6626,28 @@ class ProductionDashboard {
         rowToUpdate.is_justified = 1;
         rowToUpdate.hasJustification = true;
         rowToUpdate.downtime_justified = 1;  // Pour compatibilité
-        rowToUpdate.justifications = justifications;  // 🔥 CRITIQUE: Array justifications
+        
+        // 🔥 v9.5.32 FIX CRITIQUE: FUSIONNER justifications au lieu de REMPLACER
+        // PROBLÈME: rowToUpdate.justifications = justifications ÉCRASE les justifications existantes
+        // SOLUTION: Ajouter les nouvelles justifications au tableau existant
+        if (!rowToUpdate.justifications || !Array.isArray(rowToUpdate.justifications)) {
+          rowToUpdate.justifications = [];
+        }
+        // Ajouter chaque nouvelle justification (éviter doublons par equipment+cause)
+        for (const newJustif of justifications) {
+          const isDuplicate = rowToUpdate.justifications.some(existing => 
+            existing.equipment === newJustif.equipment && 
+            existing.cause === newJustif.cause &&
+            existing.duration === newJustif.duration
+          );
+          if (!isDuplicate) {
+            rowToUpdate.justifications.push(newJustif);
+            console.log(`✅ [v9.5.32] Justification AJOUTÉE: ${newJustif.equipment} - ${newJustif.cause}`);
+          } else {
+            console.log(`⏭️ [v9.5.32] Justification IGNORÉE (doublon): ${newJustif.equipment} - ${newJustif.cause}`);
+          }
+        }
+        console.log(`📊 [v9.5.32] Total justifications pour ${justification.hour} T${justification.team}: ${rowToUpdate.justifications.length}`);
         
         // 🔍 v9.3.55: DEBUG - Logger état APRÈS mise à jour
         console.log(`🔍 [v9.3.55 AFTER] ${justification.hour} T${justification.team}:`, {
@@ -7018,8 +7317,9 @@ class ProductionDashboard {
       // ✅ Calcul via ProductionCalc pour obtenir metrics.performance correct
       const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
       
-      // 🔥 v4.0.154: TRG = Performance × Qualité / 100 (SANS Disponibilité)
-      const trg = (metrics.performance * metrics.quality) / 100;
+      // 🔥 v9.5.7 FIX: TRG = availabilityTRG × Performance × Qualité / 10000 (FORMULE UNIFIÉE)
+      // AVANT: trg = (perf × qual) / 100 (INCORRECT - ignorait disponibilité)
+      const trg = metrics.trg; // Utiliser directement la valeur calculée par ProductionCalc
       
       if (index === 0) {
         logger.debug(`🔴 [v4.0.154] TRG[${d.hour}]: Perf=${metrics.performance.toFixed(1)}%, Qual=${metrics.quality.toFixed(1)}% => TRG=${trg.toFixed(1)}%`);
@@ -7323,7 +7623,7 @@ class ProductionDashboard {
       }
       
       // 🔖 v9.4.9 FIX CRITIQUE: Envoyer bookmark D1 pour read-after-write consistency
-      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      const bookmark = window.ProductionSync?.getD1Bookmark?.() || null;
       
       const headers = {};
       if (bookmark) {
@@ -7377,21 +7677,25 @@ class ProductionDashboard {
     return [metrics.trs]; // Retourner TRS global
   }
   
+  // 🔥 v9.5.7 FIX: FORMULE UNIFIÉE pour TRG
+  // TRG = availabilityTRG × Performance × Qualité / 10000 (AVEC disponibilité tous arrêts)
   calculateTRGData(data) {
     if (!data || data.length === 0) return [];
     
+    // 🔥 v9.5.7: Utiliser ProductionCalc pour calcul unifié
     return data.map(row => {
-      const produced = parseFloat(row.quantity_produced) || 0;
-      const compliant = parseFloat(row.quantity_compliant) || 0;
+      const tableData = [{
+        quantityProduced: parseFloat(row.quantity_produced) || 0,
+        quantityCompliant: parseFloat(row.quantity_compliant) || 0,
+        downtime: row.downtime_minutes || 0,
+        hour: row.hour,
+        team: row.team_number,
+        impactTRS: row.impact_trs !== undefined ? row.impact_trs : 1,
+        impactTRG: row.impact_trg !== undefined ? row.impact_trg : 1
+      }];
       
-      // TRG = Performance globale * Qualité (sans disponibilité)
-      const theoreticalProduction = 60 * 40; // 40 unités/min * 60 min
-      const globalPerformance = theoreticalProduction > 0 ? (produced / theoreticalProduction) * 100 : 0;
-      const quality = produced > 0 ? (compliant / produced) * 100 : 100;
-      
-      const trg = (globalPerformance * quality) / 100;
-      
-      return Math.max(0, Math.min(100, trg));
+      const metrics = ProductionCalc.calculateTRSMetrics(tableData, this.theoreticalHourlyTarget);
+      return Math.max(0, Math.min(100, metrics.trg));
     });
   }
   
@@ -8282,22 +8586,43 @@ class ProductionDashboard {
   }
   
   // 🛡️ v4.0.63: Ajout paramètre options pour transmission à saveRowData
-  // 🔥 v9.0.7: DÉSACTIVÉ - Remplacé par production-sync.js (v9.0.0)
-  // Cet ancien système causait une boucle infinie avec des centaines d'appels
+  // 🔥 v9.5.7: REDIRIGE vers ProductionSync.enqueueRow()
+  // L'ancien système direct est remplacé par une architecture queue-based
   async autoSaveRow(row, options = {}) {
-    // ❌ DÉSACTIVÉ: Ne rien faire, production-sync.js gère maintenant
-    console.log('[v9.0.7] autoSaveRow() désactivé - production-sync.js actif');
-    return;
+    const id = row.dataset.id;
+    const hour = row.dataset.hour;
+    const team = row.dataset.team;
     
-    // ANCIEN CODE (garde pour référence):
-    // const id = row.dataset.id;
-    // const hour = row.dataset.hour;
-    // const team = row.dataset.team;
-    // if (!id) {
-    //   await this.createNewEntry(row, hour, team);
-    //   return;
-    // }
-    // await this.saveRowData(id, hour, team, true, options);
+    console.log(`🔄 [v9.5.7] autoSaveRow(${hour} T${team}) → Redirigé vers ProductionSync`);
+    
+    // 🔥 v9.5.7: DÉLÉGUER À ProductionSync (qui gère debounce + queue)
+    if (window.ProductionSync) {
+      // Lire les valeurs actuelles depuis le DOM
+      const producedInput = row.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      
+      const values = {
+        produced: producedInput ? (producedInput.value === '' ? null : parseInt(producedInput.value, 10)) : null,
+        compliant: compliantInput ? (compliantInput.value === '' ? null : parseInt(compliantInput.value, 10)) : null,
+        comment: commentInput ? commentInput.value : ''
+      };
+      
+      // Utiliser l'ID numérique ou la clé heure-équipe
+      const rowKey = id || `${hour}-${team}`;
+      
+      // Marquer dirty et programmer sauvegarde
+      if (window.ProductionStateManager) {
+        window.ProductionStateManager.instantLock(rowKey);
+        window.ProductionStateManager.markDirty(rowKey, values);
+      }
+      
+      // Ajouter à la queue de ProductionSync
+      window.ProductionSync.enqueueRow(rowKey, values);
+      console.log(`✅ [v9.5.7] Ligne ${rowKey} ajoutée à la queue ProductionSync`);
+    } else {
+      console.error('❌ [v9.5.7] ProductionSync non disponible - sauvegarde impossible!');
+    }
   }
   
   // 🚀 QUEUE-BASED ARCHITECTURE v2.0.0
@@ -9345,13 +9670,18 @@ class ProductionDashboard {
         if (!dbJustifications.has(key)) {
           dbJustifications.set(key, []);
         }
+        // 🔥 v9.5.25 FIX CAUSE RACINE: Ajouter type et impactTRS pour filtrage Top 3
         dbJustifications.get(key).push({
           category: just.category,
           cause: just.reason,
           equipment: just.category,
           duration: just.duration_minutes || 0,
           priority: just.priority || 'medium',
-          aiSolution: just.ai_solution || ''
+          aiSolution: just.ai_solution || '',
+          // 🎯 v9.5.25: CHAMPS CRITIQUES pour distinguer planned/unplanned
+          type: just.type || 'legacy',                    // 'planned', 'unplanned', ou 'legacy'
+          impactTRS: just.impact_trs !== undefined ? just.impact_trs : 1,  // 0=planifié, 1=non planifié
+          impact_trs: just.impact_trs !== undefined ? just.impact_trs : 1  // Alias pour compatibilité
         });
       });
     } catch (error) {
@@ -11037,22 +11367,16 @@ class ProductionDashboard {
           return;
         }
         
-        // 🔥 v4.0.258: CRITIQUE - Calculer downtime ici car API ne l'envoie pas
-        // PROBLÈME: row.downtime était undefined → alertes jamais affichées
-        // SOLUTION: Lire downtime_minutes de l'API OU calculer depuis quantité
-        let downtime = row.downtime_minutes || row.downtime || 0;
+        // 🔥 v9.5.26: TOUJOURS recalculer downtime avec l'objectif ACTUEL
+        // PROBLÈME: row.downtime_minutes en DB utilise l'ancien objectif (2400)
+        // SOLUTION: Utiliser calculateDowntime() qui lit getCurrentHourlyTarget()
+        const produced = row.quantity_produced || row.quantityProduced || 0;
         
-        // Si toujours 0, calculer depuis quantité produite
-        if (downtime === 0) {
-          const target = this.getCurrentHourlyTarget() || 2400;
-          const produced = row.quantity_produced || row.quantityProduced || 0;
-          if (produced < target * 0.8) {
-            // Estimer downtime basé sur manque de production
-            downtime = ((target - produced) / target) * 60;
-          }
-        }
+        // 🎯 v9.5.26: Utiliser la fonction centralisée calculateDowntime()
+        // Cette fonction lit TOUJOURS l'objectif actuel depuis l'input #hourlyTarget
+        let downtime = this.calculateDowntime(produced, hour);
         
-        console.log(`🔍 [v4.0.258 Downtime] ${hour} T${team}: ${downtime.toFixed(1)}min (from API: ${row.downtime_minutes}, produced: ${row.quantity_produced})`);
+        console.log(`🔍 [v9.5.26 Downtime DYNAMIQUE] ${hour} T${team}: ${downtime.toFixed(1)}min (objectif actuel: ${this.getCurrentHourlyTarget()}, produced: ${produced})`);
         
         // Ignorer downtimes < 5 min
         if (downtime < 5) {
@@ -16449,7 +16773,7 @@ class ProductionDashboard {
       const today = new Date().toISOString().split('T')[0];
       
       // 🔖 v9.4.9: Envoyer bookmark D1 pour read-after-write consistency
-      const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+      const bookmark = window.ProductionSync?.getD1Bookmark?.() || null;
       const headers = bookmark ? { 'x-d1-bookmark': bookmark } : {};
       
       // Récupérer toutes les données du jour
@@ -16825,7 +17149,7 @@ function loadMainTableData() {
   
   // 🔥 v4.0.38: Utiliser la date du dashboard pour la requête API
   // 🔖 v9.4.9: Envoyer bookmark D1 pour read-after-write consistency
-  const bookmark = window.productionSync?.getD1Bookmark?.() || null;
+  const bookmark = window.ProductionSync?.getD1Bookmark?.() || null;
   const headers = bookmark ? { 'x-d1-bookmark': bookmark } : {};
   
   fetch(`/api/production/data?date=${apiDate}`, { headers })

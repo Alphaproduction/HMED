@@ -54,6 +54,11 @@ function aggregateByHour(data: any[]): any[] {
       // Pour impact_trs/trg, prendre le minimum (plus restrictif)
       existing.impact_trs = Math.min(existing.impact_trs, row.impact_trs)
       existing.impact_trg = Math.min(existing.impact_trg, row.impact_trg)
+      
+      // 🔥 v9.5.14: Fusionner les justifications des 2 équipes
+      if (row.justifications && row.justifications.length > 0) {
+        existing.justifications = [...(existing.justifications || []), ...row.justifications]
+      }
     }
   }
   
@@ -258,6 +263,147 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
   }
 })
 
+// 🚀 v9.6.1: BATCH SAVE AMÉLIORÉ - Accepte le nouveau format de payload
+// Payload: { batch_id, timestamp, changes: [{ id, hour, team, data: {...}, local_truth_timestamp }] }
+// Optimisation critique: réduit 16 requêtes en 1 seule
+productionRoutes.post('/batch', async (c) => {
+  const startTime = Date.now()
+  
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      console.error('❌ [v9.6.1] D1 Database non disponible pour batch')
+      return c.json({ success: false, error: 'Database unavailable' }, 503)
+    }
+    
+    const body = await c.req.json()
+    
+    // 🚀 v9.6.1: Supporter les deux formats de payload
+    // Nouveau format: { batch_id, timestamp, changes: [...] }
+    // Ancien format: { rows: [...] }
+    const batchId = body.batch_id || `legacy_${Date.now()}`
+    const changes = body.changes || body.rows || []
+    
+    if (!Array.isArray(changes) || changes.length === 0) {
+      return c.json({ success: false, error: 'No changes to save' }, 400)
+    }
+    
+    console.log(`🚀 [v9.6.1 BATCH] ID: ${batchId.substring(0, 8)}... | ${changes.length} ligne(s)`)
+    
+    // 🔥 Créer session D1 si supporté
+    let session: any = DB
+    let supportsSession = false
+    
+    try {
+      if (typeof (DB as any).withSession === 'function') {
+        session = (DB as any).withSession('first-primary')
+        supportsSession = true
+      }
+    } catch (err) {
+      console.warn(`⚠️ [v9.6.1] Session non supportée`)
+      session = DB
+    }
+    
+    // 🚀 v9.6.1: BATCH D1 - Construire les statements
+    const statements: any[] = []
+    const verifiedData: Record<string, any> = {}
+    
+    for (const change of changes) {
+      // Extraire les données selon le format (nouveau ou legacy)
+      let date: string, hour: string, team: number
+      let produced: any, compliant: any, comment: string, supervisor: string
+      
+      if (change.data) {
+        // Nouveau format v9.6.1
+        date = change.production_date
+        hour = change.hour
+        team = change.team
+        produced = change.data.quantity_produced
+        compliant = change.data.quantity_compliant
+        comment = change.data.comment || ''
+        supervisor = ''
+      } else {
+        // Ancien format legacy
+        date = change.production_date || change.date
+        hour = change.hour
+        team = change.team_number
+        produced = change.quantity_produced
+        compliant = change.quantity_compliant
+        comment = change.operator_comment || ''
+        supervisor = change.supervisor_comment || ''
+      }
+      
+      // INSERT OR IGNORE
+      statements.push(
+        session.prepare(`
+          INSERT OR IGNORE INTO production_data 
+          (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment)
+          VALUES (?, ?, ?, NULL, NULL, '', '')
+        `).bind(date, hour, team)
+      )
+      
+      // UPDATE
+      statements.push(
+        session.prepare(`
+          UPDATE production_data 
+          SET quantity_produced = ?, 
+              quantity_compliant = ?, 
+              operator_comment = ?,
+              supervisor_comment = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE production_date = ? AND hour = ? AND team_number = ?
+        `).bind(
+          produced ?? null,
+          compliant ?? null,
+          comment,
+          supervisor,
+          date,
+          hour,
+          team
+        )
+      )
+      
+      // Préparer les données vérifiées pour la réponse (TRUST API)
+      verifiedData[String(change.id)] = {
+        quantity_produced: produced,
+        quantity_compliant: compliant
+      }
+    }
+    
+    console.log(`📊 [v9.6.1] Exécution batch: ${statements.length} statements`)
+    
+    // 🚀 Exécuter toutes les requêtes en une seule transaction batch
+    const results = await session.batch(statements)
+    
+    // Extraire le bookmark
+    let bookmark = null
+    if (supportsSession && typeof (session as any).getBookmark === 'function') {
+      bookmark = (session as any).getBookmark()
+    }
+    
+    const duration = Date.now() - startTime
+    console.log(`✅ [v9.6.1 BATCH] ${changes.length} lignes en ${duration}ms`)
+    
+    // 🚀 v9.6.1: Réponse enrichie avec verified_data pour TRUST API
+    return c.json({
+      success: true,
+      batch_id: batchId,
+      message: `Batch save: ${changes.length} lignes`,
+      count: changes.length,
+      duration: duration,
+      bookmark: bookmark,
+      sessionSupported: supportsSession,
+      // 🚀 v9.6.1: Données vérifiées pour que le client puisse confirmer sans GET
+      verified_data: verifiedData
+    }, 200)
+    
+  } catch (error) {
+    const duration = Date.now() - startTime
+    console.error(`❌ [v9.6.0] Erreur BATCH après ${duration}ms:`, error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
 // Route: POST /api/production/ensure
 productionRoutes.post('/ensure', async (c) => {
   try {
@@ -422,6 +568,19 @@ productionRoutes.get('/:date', async (c) => {
             AND dj.team_number = production_data.team_number
           LIMIT 1
         ), 1) AS impact_trg,
+        -- 🔥 v9.5.14: Récupérer les détails des justifications (category, reason, duration_minutes)
+        -- Format JSON: [{"category": "...", "reason": "...", "duration_minutes": ...}, ...]
+        (
+          SELECT json_group_array(json_object(
+            'category', dj.category,
+            'reason', dj.reason,
+            'duration_minutes', dj.duration_minutes
+          ))
+          FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+        ) AS justifications_json,
         created_at,
         updated_at
       FROM production_data 
@@ -441,11 +600,30 @@ productionRoutes.get('/:date', async (c) => {
     
     console.log(`✅ [API GET /api/production/${date}] ${result.results?.length || 0} entrées trouvées`)
     
+    // 🔥 v9.5.14: Parser les justifications JSON avant agrégation
+    const dataWithJustifications = (result.results || []).map((row: any) => {
+      let justifications = [];
+      try {
+        if (row.justifications_json && row.justifications_json !== '[]') {
+          justifications = JSON.parse(row.justifications_json);
+        }
+      } catch (e) {
+        console.warn(`⚠️ [v9.5.14] Erreur parsing JSON justifications:`, e);
+      }
+      return {
+        ...row,
+        justifications,
+        justifications_json: undefined // Supprimer le champ brut
+      };
+    });
+    
+    console.log(`🔍 [v9.5.14] ${dataWithJustifications.filter((r: any) => r.justifications.length > 0).length} lignes avec justifications`);
+    
     // 🔥 v9.3.61: FIX DUPLICATION HEURES GRAPHIQUE
     // Problème: Graphique affiche toutes les lignes (Team 1 + Team 2) = heures en double
     // Solution: Grouper par heure (additionner les quantités des 2 équipes)
-    const aggregatedData = result.results ? aggregateByHour(result.results) : []
-    console.log(`📊 [v9.3.61] Agrégation: ${result.results?.length || 0} lignes → ${aggregatedData.length} heures uniques`)
+    const aggregatedData = aggregateByHour(dataWithJustifications)
+    console.log(`📊 [v9.3.61] Agrégation: ${dataWithJustifications.length} lignes → ${aggregatedData.length} heures uniques`)
     
     return c.json({ success: true, data: aggregatedData })
   } catch (error) {

@@ -5,8 +5,30 @@
  * sans besoin de F5, avec mise à jour INSTANTANÉE à chaque modification.
  * 
  * @module ReactivePriorityAlerts
- * @version 2.1.0 (v9.3.62 - DIRTY STATE AWARENESS)
- * @date 2025-11-24
+ * @version 2.7.2 (v9.5.32 - FIX MULTI-JUSTIFICATION ROBUST)
+ * @date 2025-12-01
+ * 
+ * v2.7.0 (2025-12-01):
+ * - 🔥 FIX CRITIQUE: Récupérer justifications depuis justificationsMap (pas freshData)
+ * - ✅ freshData ne contient pas toujours les justifications correctement
+ * - ✅ Utiliser AppContext.justificationsMap comme source de vérité pour les détails
+ * - ✅ Affichage correct de TOUTES les multi-justifications
+ * 
+ * v2.6.0 (2025-12-01):
+ * - 🔥 FIX: Affichage correct des MULTI-JUSTIFICATIONS pour une même heure
+ * - ✅ Badge "X causes" pour heures avec plusieurs justifications
+ * - ✅ Liste numérotée de toutes les causes avec durées individuelles
+ * - ✅ Total des durées justifiées affiché
+ * 
+ * v2.5.0 (2025-12-01):
+ * - 🔥 FIX: Ignorer heures non travaillées (quantity_produced=NULL ou 0 sans justification)
+ * - ✅ Ne plus afficher 60min d'arrêt pour heures non saisies
+ * - ✅ Seules les heures avec production OU justification sont affichées
+ * 
+ * v2.4.0 (2025-12-01):
+ * - 🔥 FIX: Downtime recalculé TOUJOURS avec l'objectif actuel (plus depuis DB)
+ * - ✅ Utilise ProductionCalc.calculateDowntime() comme source de vérité
+ * - ✅ Les alertes s'adaptent quand l'opérateur change l'objectif horaire
  * 
  * 🎯 PRINCIPE ARCHITECTURAL CRITIQUE:
  * ===================================
@@ -195,6 +217,16 @@ export class ReactivePriorityAlerts {
       this.logger.info('📊 [REACTIVE ALERTS] AppContext.freshData mis à jour, scheduling update...');
       this.scheduleUpdate();
     });
+    
+    // 4c. 🔥 v9.5.27: Écouter les changements d'objectif horaire
+    const hourlyTargetInput = document.querySelector('#hourlyTarget');
+    if (hourlyTargetInput) {
+      hourlyTargetInput.addEventListener('input', () => {
+        this.logger.info('🎯 [REACTIVE ALERTS v9.5.27] Objectif horaire modifié, recalcul alertes...');
+        this.scheduleUpdate();
+      });
+      this.logger.info('✅ [REACTIVE ALERTS] Listener objectif horaire configuré');
+    }
     
     // 5. Intercepter loadProductionData (SI dashboard existe déjà)
     this.setupDashboardHook();
@@ -461,6 +493,21 @@ export class ReactivePriorityAlerts {
     // ✅ Extraire données depuis AppContext.freshData
     this.logger.info(`📊 [REACTIVE ALERTS] SOURCE DE VÉRITÉ: AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
     
+    // 🔥 v9.5.31: DIAGNOSTIC - Vérifier les sources de justifications disponibles
+    const hasJustificationsMap = !!(window.AppContext?.justificationsMap && window.AppContext.justificationsMap.size > 0);
+    const hasJustifiedDowntimes = !!(window.dashboard?.justifiedDowntimes && window.dashboard.justifiedDowntimes.size > 0);
+    this.logger.info(`🔍 [v9.5.31 DIAGNOSTIC SOURCES]:`);
+    this.logger.info(`   - AppContext.justificationsMap: ${hasJustificationsMap ? window.AppContext.justificationsMap.size + ' entrées' : 'NON DISPONIBLE'}`);
+    this.logger.info(`   - dashboard.justifiedDowntimes: ${hasJustifiedDowntimes ? window.dashboard.justifiedDowntimes.size + ' entrées' : 'NON DISPONIBLE'}`);
+    
+    // Lister les clés si disponibles
+    if (hasJustificationsMap) {
+      this.logger.info(`   - Clés justificationsMap: ${Array.from(window.AppContext.justificationsMap.keys()).join(', ')}`);
+    }
+    if (hasJustifiedDowntimes) {
+      this.logger.info(`   - Clés justifiedDowntimes: ${Array.from(window.dashboard.justifiedDowntimes.keys()).join(', ')}`);
+    }
+    
     const data = window.AppContext.freshData.map(row => {
       // 🎯 CRITIQUE: Respecter NULL vs 0 (comme dans v9.2.0)
       // - NULL = Opérateur n'a RIEN saisi → IGNORER
@@ -468,19 +515,105 @@ export class ReactivePriorityAlerts {
       const qtyProduced = row.quantity_produced ?? row.quantityProduced ?? null;
       const downtimeMins = row.downtime_minutes ?? row.downtime ?? null;
       
+      // 🔥 v9.5.30 FIX CRITIQUE: Récupérer justifications depuis justificationsMap
+      // PROBLÈME: row.justifications est souvent VIDE même si des justifications existent
+      // CAUSE: Les justifications sont stockées dans AppContext.justificationsMap, pas dans freshData
+      // SOLUTION: Chercher dans justificationsMap avec la clé hour_team
+      const team = row.team || row.team_number;
+      const justifKey = `${row.hour}_${team}`;
+      
+      // 1. Essayer depuis row.justifications (si disponible)
+      let justifArray = row.justifications || [];
+      let justifSource = 'row.justifications';
+      
+      // 2. Si vide, chercher dans justificationsMap (source de vérité pour les détails)
+      if (justifArray.length === 0 && window.AppContext?.justificationsMap) {
+        const mapJustifs = window.AppContext.justificationsMap.get(justifKey);
+        if (mapJustifs && Array.isArray(mapJustifs) && mapJustifs.length > 0) {
+          justifArray = mapJustifs;
+          justifSource = 'AppContext.justificationsMap';
+        }
+      }
+      
+      // 3. Si toujours vide, chercher dans dashboard.justifiedDowntimes
+      if (justifArray.length === 0 && window.dashboard?.justifiedDowntimes) {
+        const dashJustifs = window.dashboard.justifiedDowntimes.get(justifKey);
+        if (dashJustifs && dashJustifs.justifications && dashJustifs.justifications.length > 0) {
+          // 🔥 v9.5.31: Normaliser format (equipment/cause/duration → category/reason/duration_minutes)
+          justifArray = dashJustifs.justifications.map(j => ({
+            category: j.equipment || j.category || 'N/A',
+            reason: j.cause || j.reason || 'N/A',
+            duration: j.duration || j.duration_minutes || 0,
+            duration_minutes: j.duration || j.duration_minutes || 0
+          }));
+          justifSource = 'dashboard.justifiedDowntimes';
+        }
+      }
+      
+      // 4. 🔥 v9.5.31 FALLBACK: Si toujours vide mais row dit justified, chercher via DOM
+      if (justifArray.length === 0 && (row.is_justified === 1 || row.hasJustification)) {
+        // Essayer de récupérer depuis le DOM (bouton de justification)
+        const tableRow = document.querySelector(`tr[data-hour="${row.hour}"][data-team="${team}"]`);
+        if (tableRow) {
+          const justifCell = tableRow.querySelector('td:last-child');
+          if (justifCell) {
+            const badges = justifCell.querySelectorAll('.badge, .justif-badge, [class*="badge"]');
+            if (badges.length > 0) {
+              badges.forEach(badge => {
+                const text = badge.textContent || badge.innerText;
+                if (text && text.trim()) {
+                  justifArray.push({
+                    category: 'Justification',
+                    reason: text.trim(),
+                    duration: 0,
+                    duration_minutes: 0
+                  });
+                }
+              });
+              if (justifArray.length > 0) {
+                justifSource = 'DOM badges';
+              }
+            }
+          }
+        }
+      }
+      
+      // 🔥 v9.5.31: Log détaillé pour chaque ligne avec justifications
+      if (justifArray.length > 0) {
+        this.logger.info(`✅ [v9.5.31] ${row.hour} T${team}: ${justifArray.length} justification(s) depuis ${justifSource}`);
+        justifArray.forEach((j, idx) => {
+          this.logger.info(`   ${idx+1}. ${j.category}: ${j.reason} (${j.duration || j.duration_minutes || 0}min)`);
+        });
+      } else if (row.is_justified === 1 || row.hasJustification) {
+        // PROBLÈME: Marqué justifié mais pas de détails!
+        this.logger.warn(`⚠️ [v9.5.31] ${row.hour} T${team}: JUSTIFIÉ mais AUCUN DÉTAIL trouvé!`);
+        this.logger.warn(`   - row.is_justified=${row.is_justified}, row.hasJustification=${row.hasJustification}`);
+        this.logger.warn(`   - Clé recherchée: ${justifKey}`);
+      }
+      
       const mapped = {
         hour: row.hour,
-        team: row.team || row.team_number,
+        team: team,
         quantity_produced: qtyProduced,
         downtime_minutes: downtimeMins,
-        isJustified: (row.justifications && Array.isArray(row.justifications) && row.justifications.length > 0) || row.hasJustification || row.downtime_justified === 1,
-        justifications: row.justifications || [],
-        justificationText: row.justifications?.map(j => `${j.category}: ${j.reason}`).join(', ') || ''
+        // 🔥 v9.5.30 FIX: Déterminer isJustified en incluant justifArray récupéré
+        isJustified: justifArray.length > 0 
+                     || row.hasJustification 
+                     || row.downtime_justified === 1
+                     || row.is_justified === 1
+                     || row.is_justified === true,
+        justifications: justifArray,
+        justificationText: justifArray.map(j => `${j.category}: ${j.reason}`).join(', ') || ''
       };
       
       // Log première ligne pour debug
       if (row.hour === window.AppContext.freshData[0].hour) {
-        this.logger.info('🔍 [REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
+        this.logger.info('🔍 [v9.5.14 REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
+        this.logger.info('🔍 [v9.5.14 DEBUG] row.is_justified =', row.is_justified, 'row.justifications =', row.justifications);
+        // 🔥 v9.5.14: Afficher les causes d'arrêts si présentes
+        if (row.justifications && row.justifications.length > 0) {
+          this.logger.info('✅ [v9.5.14 CAUSES ARRÊTS]', row.justifications.map(j => `${j.category}: ${j.reason} (${j.duration_minutes}min)`));
+        }
       }
       
       return mapped;
@@ -500,39 +633,49 @@ export class ReactivePriorityAlerts {
     data.forEach(row => {
       const { hour, team, quantity_produced, downtime_minutes, isJustified, justifications, justificationText } = row;
       
-      // 🎯 v9.3.52 - CORRECTION CRITIQUE: Ignorer TOUTES les lignes non saisies
-      // RÈGLE: Si quantity_produced ET downtime_minutes sont NULL → PAS DE SAISIE → IGNORER
+      // 🎯 v9.5.28 - CORRECTION: Ignorer les heures NON TRAVAILLÉES / NON SAISIES
       // 
-      // CAS À IGNORER:
-      // - quantity_produced = NULL, downtime_minutes = NULL → Heure non travaillée
-      // - quantity_produced = NULL, downtime_minutes = NULL, justificationText = '' → Heure vide
+      // CAS À IGNORER (heure non travaillée):
+      // - quantity_produced = NULL → Opérateur n'a RIEN saisi
+      // - quantity_produced = 0 sans justification et sans commentaire → Heure vide
       // 
-      // CAS À TRAITER:
-      // - quantity_produced = 0, downtime_minutes = NULL → Production saisie à 0
-      // - quantity_produced = NULL, downtime_minutes = 10 → Arrêt saisi
-      // - quantity_produced = 2000, downtime_minutes = NULL → Production saisie
-      if (quantity_produced === null && downtime_minutes === null) {
-        // 🚫 LIGNE COMPLÈTEMENT VIDE - PAS DE SAISIE OPÉRATEUR
+      // CAS À TRAITER (heure travaillée avec arrêt):
+      // - quantity_produced = 0 AVEC justification → Arrêt justifié
+      // - quantity_produced > 0 mais < objectif → Arrêt partiel
+      // - downtime_minutes saisi manuellement → Arrêt explicite
+      
+      // 🚫 Si quantity_produced est NULL → IGNORER (pas de saisie opérateur)
+      if (quantity_produced === null) {
+        this.logger.debug(`⏭️ [v9.5.28] ${hour} T${team}: IGNORÉ - quantity_produced=NULL (non saisi)`);
         return;
       }
       
-      // ✅ À partir d'ici, au moins UNE valeur a été saisie par l'opérateur
+      // 🚫 Si quantity_produced = 0 SANS justification → IGNORER (heure non travaillée)
+      if (quantity_produced === 0 && !isJustified && !justificationText) {
+        this.logger.debug(`⏭️ [v9.5.28] ${hour} T${team}: IGNORÉ - qty=0 sans justification (heure non travaillée)`);
+        return;
+      }
       
-      // Utiliser les valeurs réelles (0 si saisi, null si pas saisi)
-      const qtyProd = quantity_produced ?? 0;
-      const downtimeMins = downtime_minutes ?? 0;
+      // ✅ À partir d'ici: heure travaillée avec production OU arrêt justifié
+      const qtyProd = quantity_produced;
       
-      // Calculer le downtime si l'opérateur a saisi une production mais pas de downtime
-      let downtime = downtimeMins;
+      // 🔥 v9.5.27 FIX: TOUJOURS recalculer downtime avec l'objectif ACTUEL
+      // PROBLÈME: downtime_minutes en DB utilise l'ancien objectif (2400)
+      // SOLUTION: Utiliser ProductionCalc.calculateDowntime() qui lit l'objectif actuel
+      let downtime = 0;
       
-      // Seulement calculer downtime si:
-      // - quantity_produced a été SAISI (pas NULL)
-      // - downtime_minutes n'a PAS été saisi (NULL ou 0)
-      // - Production < 80% de l'objectif
-      if (quantity_produced !== null && downtime === 0 && qtyProd < hourlyTarget * 0.8) {
-        // Estimer downtime basé sur manque de production
-        const missingProduction = hourlyTarget - qtyProd;
-        downtime = (missingProduction / hourlyTarget) * 60;
+      // Utiliser ProductionCalc si disponible (source de vérité)
+      if (window.ProductionCalc && typeof window.ProductionCalc.calculateDowntime === 'function') {
+        // Vérifier si c'est une pause
+        const isBreakHour = window.dashboard?.isBreakTime?.(hour) || false;
+        downtime = window.ProductionCalc.calculateDowntime(qtyProd, hour, hourlyTarget, isBreakHour, null);
+        this.logger.debug(`🎯 [v9.5.27] ${hour} T${team}: downtime=${downtime.toFixed(1)}min (ProductionCalc, objectif=${hourlyTarget})`);
+      } else {
+        // Fallback: calculer manuellement avec objectif actuel
+        if (qtyProd < hourlyTarget) {
+          downtime = ((hourlyTarget - qtyProd) / hourlyTarget) * 60;
+        }
+        this.logger.debug(`🎯 [v9.5.27] ${hour} T${team}: downtime=${downtime.toFixed(1)}min (fallback, objectif=${hourlyTarget})`);
       }
       
       // Ignorer les downtimes < 5 min
@@ -557,16 +700,27 @@ export class ReactivePriorityAlerts {
         
       } else {
         // 🟢 ARRÊT JUSTIFIÉ - CONFORME
+        // 🔥 v9.5.29: MULTI-JUSTIFICATION - Calculer durée totale justifiée
+        const totalJustifiedDuration = justifications.reduce((sum, j) => sum + (j.duration || j.duration_minutes || 0), 0);
+        const justifCount = justifications.length;
+        
+        this.logger.debug(`🟢 [v9.5.29] ${hour} T${team}: ${justifCount} justification(s), total=${totalJustifiedDuration}min`);
+        
         alerts.push({
           type: 'success',
           priority: 2,
           icon: 'fas fa-check-circle',
-          message: `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
+          // 🔥 v9.5.29: Afficher le nombre de justifications si > 1
+          message: justifCount > 1 
+            ? `Arrêt justifié - ${hour} Équipe ${team} (${justifCount} justifications, ${totalJustifiedDuration}min)`
+            : `Arrêt justifié - ${hour} Équipe ${team} (${Math.round(downtime)}min)`,
           hour,
           team,
           downtime: Math.round(downtime),
           isJustified: true,
-          justifications: justifications || []
+          justifications: justifications || [],
+          justificationCount: justifCount,
+          totalJustifiedDuration
         });
       }
     });
@@ -641,19 +795,34 @@ export class ReactivePriorityAlerts {
         'success': 'bg-green-500/10 border-green-500 text-green-300'
       }[alert.type] || 'bg-gray-500/10 border-gray-500 text-gray-300';
       
+      // 🔥 v9.5.29: Amélioration affichage MULTI-JUSTIFICATION
+      const hasMultipleJustifs = alert.justifications && alert.justifications.length > 1;
+      const justifBadge = hasMultipleJustifs 
+        ? `<span class="ml-2 px-2 py-0.5 bg-green-600/30 text-green-200 text-xs rounded-full">${alert.justifications.length} causes</span>` 
+        : '';
+      
       html += `
-        <div class="flex items-start gap-3 p-3 rounded-lg border ${colorClass} transition-all hover:scale-[1.01]">
+        <div class="flex items-start gap-3 p-3 rounded-lg border ${colorClass} transition-all hover:scale-[1.01]" 
+             data-hour="${alert.hour}" data-team="${alert.team}">
           <i class="${alert.icon} mt-1 text-lg"></i>
           <div class="flex-1">
-            <p class="text-sm font-medium">${alert.message}</p>
+            <p class="text-sm font-medium">${alert.message}${justifBadge}</p>
             ${alert.justifications && alert.justifications.length > 0 ? `
-              <div class="mt-2 text-xs opacity-80 space-y-1">
-                ${alert.justifications.map(j => `
-                  <div class="flex items-center gap-2">
-                    <i class="fas fa-arrow-right text-xs"></i>
-                    <span>${j.category}: ${j.reason} (${j.duration_minutes || j.duration}min)</span>
+              <div class="mt-2 text-xs opacity-90 space-y-1 ${hasMultipleJustifs ? 'bg-black/20 p-2 rounded' : ''}">
+                ${alert.justifications.map((j, idx) => `
+                  <div class="flex items-start gap-2 ${hasMultipleJustifs ? 'border-l-2 border-green-400/50 pl-2' : ''}">
+                    <span class="text-green-400 font-bold">${hasMultipleJustifs ? (idx + 1) + '.' : '→'}</span>
+                    <span class="flex-1">
+                      <strong>${j.category || 'N/A'}</strong>: ${j.reason || 'N/A'} 
+                      <span class="text-yellow-300/80">(${j.duration_minutes || j.duration || 0}min)</span>
+                    </span>
                   </div>
                 `).join('')}
+                ${hasMultipleJustifs ? `
+                  <div class="mt-2 pt-2 border-t border-green-400/30 text-green-200">
+                    <strong>Total justifié: ${alert.totalJustifiedDuration || 0}min</strong>
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
           </div>

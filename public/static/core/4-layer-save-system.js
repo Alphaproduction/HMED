@@ -572,6 +572,17 @@ export class FourLayerSaveSystem {
       // Restaurer les données
       if (window.AppContext) {
         window.AppContext.freshData = snapshot.data;
+        
+        // 🔥 v9.5.12: Déclencher événement pour synchroniser les alertes
+        document.dispatchEvent(new CustomEvent('appcontext-updated', {
+          detail: { 
+            freshData: snapshot.data, 
+            count: snapshot.data?.length || 0,
+            source: '4-layer-snapshot-restore',
+            version: 'v9.5.12'
+          }
+        }));
+        logger.info(`🚨 [v9.5.12] Événement appcontext-updated déclenché après restauration snapshot`);
       }
       
       return { success: true, snapshot };
