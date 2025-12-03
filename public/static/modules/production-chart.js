@@ -8,8 +8,8 @@
  */
 
 const CONFIG = {
-  VERSION: '2.1.0',          // 🚀 v9.6.5: Écoute batch-save-success et kpi-updated
-  UPDATE_DEBOUNCE: 200,      // ms - Délai avant mise à jour après input
+  VERSION: '2.2.0',          // 🚀 v9.6.8: IMMEDIATE update depuis freshData (pas de requête D1)
+  UPDATE_DEBOUNCE: 100,      // ms - Délai minimal avant mise à jour (vs 200ms)
   ANTI_OSCILLATION: 100,     // ms - Temps minimum entre updates
   CHART_RETRY_DELAY: 100,    // ms - Délai retry si Chart.js pas chargé
   SETUP_RETRY_DELAY: 1000,   // ms - Délai retry si container pas trouvé
@@ -350,7 +350,33 @@ createCanvas() {
   }
 
   /**
-   * 🔥 v9.3.16: NOUVEAU - Charger données DIRECTEMENT depuis Cloudflare D1
+   * 🚀 v9.6.8: NOUVEAU - Charger depuis freshData OU D1
+   * Priorité 1: AppContext.freshData (déjà synchronisé avec D1 via verified_data)
+   * Fallback: Appel API D1 si freshData non disponible
+   * 
+   * AVANTAGE: Pas de requête réseau si freshData est à jour
+   * @returns {Promise<void>}
+   */
+  async loadDataFromFreshDataOrD1() {
+    // 🚀 v9.6.8: Vérifier si freshData est disponible et à jour
+    if (window.AppContext?.freshData?.length > 0) {
+      console.log(`📊 [v9.6.8] Chargement IMMÉDIAT depuis AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
+      try {
+        await this.updateChartFromData(window.AppContext.freshData);
+        console.log('✅ [v9.6.8] Graphique mis à jour depuis freshData (AUCUNE requête réseau)');
+        return;
+      } catch (error) {
+        console.warn('⚠️ [v9.6.8] Erreur freshData, fallback sur D1:', error);
+      }
+    }
+    
+    // Fallback: Charger depuis D1
+    console.log('🔄 [v9.6.8] freshData non disponible, fallback sur D1...');
+    await this.loadDataFromD1();
+  }
+  
+  /**
+   * 🔥 v9.3.16: Charger données DIRECTEMENT depuis Cloudflare D1
    * Appel API temps réel pour obtenir les données fraîches depuis la base
    * @returns {Promise<void>}
    */
@@ -450,6 +476,70 @@ createCanvas() {
     } catch (error) {
       console.error('❌ [v9.3.16] Erreur chargement D1:', error);
       throw error;
+    }
+  }
+  
+  /**
+   * 🚀 v9.6.8: Mettre à jour le graphique depuis un tableau de données
+   * Utilisé pour freshData ou toute source de données déjà en mémoire
+   * @param {Array} dataArray - Tableau de données (format API ou freshData)
+   * @returns {Promise<void>}
+   */
+  async updateChartFromData(dataArray) {
+    if (!dataArray || dataArray.length === 0) {
+      console.warn('⚠️ [v9.6.8] updateChartFromData: Aucune donnée');
+      return;
+    }
+    
+    // 🔧 TRANSFORMATION: Format données → Format graphique
+    // Supporte les deux formats: API (quantity_produced) et freshData (quantity_produced ou quantityProduced)
+    const chartData = dataArray.map(row => {
+      // Supporter les deux formats de noms de propriétés
+      const produced = parseInt(row.quantity_produced ?? row.quantityProduced) || 0;
+      const compliant = parseInt(row.quantity_compliant ?? row.quantityCompliant) || 0;
+      const downtime = parseFloat(row.downtime_minutes ?? row.downtime) || 0;
+      const objective = parseInt(row.hourlyTarget ?? row.hourly_target) || 2400;
+      const team = row.team_number ?? row.team ?? 1;
+      
+      // Calcul disponibilité (temps utile / temps ouverture)
+      const availability = Math.max(0, Math.min(100, ((60 - downtime) / 60) * 100));
+      
+      // Calcul performance (production réelle / production théorique)
+      const performance = objective > 0 ? Math.min(100, (produced / objective) * 100) : 0;
+      
+      // Calcul qualité (conformes / produits)
+      const quality = produced > 0 ? Math.min(100, (compliant / produced) * 100) : 100;
+      
+      // TRS/TRG avec impactTRS
+      const impactTRSValue = row.impact_trs !== undefined ? row.impact_trs : 1;
+      const downtimeTRS = impactTRSValue === 0 ? 0 : downtime;
+      const availabilityTRS = Math.max(0, Math.min(100, ((60 - downtimeTRS) / 60) * 100));
+      const trs = (availabilityTRS * performance * quality) / 10000;
+      const trg = (availability * performance * quality) / 10000;
+      
+      const impactTRS = row.impact_trs !== undefined ? row.impact_trs : 1;
+      const impactTRG = row.impact_trg !== undefined ? row.impact_trg : 1;
+      const downtimeDisplay = impactTRS === 0 ? 0 : downtime;
+      
+      return {
+        hour: row.hour,
+        team: team,
+        produced: produced,
+        compliant: compliant,
+        downtime: downtimeDisplay,
+        downtimeBrut: downtime,
+        impactTRS: impactTRS,
+        impactTRG: impactTRG,
+        trs: Math.max(0, Math.min(100, trs)),
+        trg: Math.max(0, Math.min(100, trg))
+      };
+    });
+    
+    console.log(`✅ [v9.6.8] ${chartData.length} points transformés depuis freshData`);
+    
+    // 📊 Mettre à jour le graphique
+    if (chartData.length > 0) {
+      this.updateChartData(chartData);
     }
   }
 
@@ -1862,22 +1952,23 @@ export async function initProductionChart() {
     console.log('✅ [v2.9.11] Graphique: mise à jour debouncée (60s) sur événements queueManager');
   }
   
-  // 🚀 v9.6.5: Écouter ProductionSync batch-save-success (nouveau système)
-  // Mise à jour plus rapide (2s) car le batch est déjà terminé
+  // 🚀 v9.6.8: Écouter ProductionSync batch-save-success (nouveau système)
+  // MISE À JOUR IMMÉDIATE depuis AppContext.freshData (déjà synchronisé avec D1)
   const setupProductionSyncListener = () => {
     if (window.ProductionSync) {
       window.ProductionSync.on('batch-save-success', async (data) => {
-        console.log(`🚀 [v9.6.5 CHART] Batch save success (${data.count} lignes), mise à jour graphique...`);
-        // Debounce court de 2s car le batch est déjà terminé
+        console.log(`🚀 [v9.6.8 CHART] Batch save success (${data.count} lignes), mise à jour IMMÉDIATE...`);
+        // 🚀 v9.6.8: Debounce minimal (100ms) car freshData est déjà synchronisé
         if (chartUpdateTimer) clearTimeout(chartUpdateTimer);
         chartUpdateTimer = setTimeout(async () => {
           if (window.productionChart) {
-            await window.productionChart.loadDataFromD1();
-            console.log('📊 [v9.6.5] Graphique mis à jour depuis D1 (après batch)');
+            // 🚀 v9.6.8: Priorité à freshData (déjà synchronisé via verified_data)
+            await window.productionChart.loadDataFromFreshDataOrD1();
+            console.log('📊 [v9.6.8] Graphique mis à jour IMMÉDIATEMENT après batch');
           }
-        }, 2000); // 2 secondes après batch
+        }, 100); // 100ms seulement (vs 2000ms avant)
       });
-      console.log('✅ [v9.6.5] Graphique: listener ProductionSync.batch-save-success configuré');
+      console.log('✅ [v9.6.8] Graphique: listener ProductionSync.batch-save-success configuré (IMMEDIATE)');
     } else {
       // Retry si ProductionSync pas encore disponible
       setTimeout(setupProductionSyncListener, 1000);
@@ -1885,17 +1976,30 @@ export async function initProductionChart() {
   };
   setupProductionSyncListener();
   
+  // 🚀 v9.6.8: Écouter événement appcontext-updated (freshData synchronisé avec D1)
+  document.addEventListener('appcontext-updated', async (e) => {
+    const detail = e.detail || {};
+    if (detail.source === 'batch-save' && window.productionChart) {
+      console.log(`📊 [v9.6.8 CHART] AppContext synchronisé (${detail.count} lignes), refresh immédiat...`);
+      // Très court délai pour laisser le temps à freshData d'être complètement mis à jour
+      if (chartUpdateTimer) clearTimeout(chartUpdateTimer);
+      chartUpdateTimer = setTimeout(async () => {
+        await window.productionChart.loadDataFromFreshDataOrD1();
+      }, 50);
+    }
+  });
+  
   // 🚀 v9.6.5: Écouter événement kpi-updated (après calculs KPI)
   document.addEventListener('kpi-updated', async (e) => {
-    console.log(`🧮 [v9.6.5 CHART] KPI mis à jour (source: ${e.detail?.source}), refresh graphique...`);
+    console.log(`🧮 [v9.6.8 CHART] KPI mis à jour (source: ${e.detail?.source}), refresh graphique...`);
     // Mise à jour immédiate si source = batch
     if (e.detail?.source?.includes('batch') && window.productionChart) {
       // Annuler le timer précédent car kpi-updated arrive après batch-save-success
       if (chartUpdateTimer) clearTimeout(chartUpdateTimer);
       chartUpdateTimer = setTimeout(async () => {
-        await window.productionChart.loadDataFromD1();
-        console.log('📊 [v9.6.5] Graphique rafraîchi après KPI update');
-      }, 500); // 500ms après KPI
+        await window.productionChart.loadDataFromFreshDataOrD1();
+        console.log('📊 [v9.6.8] Graphique rafraîchi après KPI update');
+      }, 100); // 100ms (vs 500ms avant)
     }
   });
   

@@ -1,6 +1,6 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.7 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
+// VERSION: v9.6.8 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
 // MISE À JOUR: 2025-11-26 (Fix case-sensitive: window.ProductionSync au lieu de window.productionSync)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
