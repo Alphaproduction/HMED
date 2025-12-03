@@ -193,12 +193,35 @@ export class ReactivePriorityAlerts {
       }
     }, true);
     
-    // 3. Écouter les événements save-success
+    // 3. Écouter les événements save-success (legacy queueManager)
     if (window.queueManager) {
       window.queueManager.on('save-success', () => {
         this.logger.info('💾 [REACTIVE ALERTS] Save success détecté, scheduling update...');
         this.scheduleUpdate();
       });
+    }
+    
+    // 3b. 🚀 v9.6.3: Écouter ProductionSync batch-save-success
+    if (window.ProductionSync) {
+      window.ProductionSync.on('batch-save-success', (data) => {
+        this.logger.info(`🚀 [REACTIVE ALERTS v9.6.3] Batch save success (${data.count} lignes), scheduling update...`);
+        this.scheduleUpdate();
+      });
+      this.logger.info('✅ [REACTIVE ALERTS] Listener ProductionSync.batch-save-success configuré');
+    } else {
+      // Fallback: attendre que ProductionSync soit disponible
+      const checkProductionSync = setInterval(() => {
+        if (window.ProductionSync) {
+          window.ProductionSync.on('batch-save-success', (data) => {
+            this.logger.info(`🚀 [REACTIVE ALERTS v9.6.3] Batch save success (${data.count} lignes), scheduling update...`);
+            this.scheduleUpdate();
+          });
+          this.logger.info('✅ [REACTIVE ALERTS] Listener ProductionSync.batch-save-success configuré (delayed)');
+          clearInterval(checkProductionSync);
+        }
+      }, 500);
+      // Timeout après 10s
+      setTimeout(() => clearInterval(checkProductionSync), 10000);
     }
     
     // 4. Écouter les événements de justification
@@ -215,6 +238,12 @@ export class ReactivePriorityAlerts {
     // 4b. Écouter événement custom appcontext-updated
     document.addEventListener('appcontext-updated', () => {
       this.logger.info('📊 [REACTIVE ALERTS] AppContext.freshData mis à jour, scheduling update...');
+      this.scheduleUpdate();
+    });
+    
+    // 4b2. 🚀 v9.6.4: Écouter événement kpi-updated (après batch save)
+    document.addEventListener('kpi-updated', (e) => {
+      this.logger.info(`🧮 [REACTIVE ALERTS v9.6.4] KPI mis à jour (source: ${e.detail?.source}), scheduling update...`);
       this.scheduleUpdate();
     });
     

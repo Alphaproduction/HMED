@@ -1,6 +1,6 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.2 - KPI DEBOUNCE GLOBAL (window.scheduleKPIUpdate 300ms)
+// VERSION: v9.6.4 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
 // MISE À JOUR: 2025-11-26 (Fix case-sensitive: window.ProductionSync au lieu de window.productionSync)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
@@ -285,13 +285,13 @@ window.displayValue = function(value) {
 };
 
 // ====================================================================
-// 🧮 OPTIMISATION KPI v9.6.2 - DEBOUNCE GLOBAL
+// 🧮 OPTIMISATION KPI v9.6.4 - DEBOUNCE GLOBAL + ALERTES PRIORITAIRES
 // Attend 300ms de "silence" avant de recalculer tous les indicateurs
 // ====================================================================
 let _kpiCalculationTimer = null;
 
 /**
- * Planifie une mise à jour globale des indicateurs (Jauges + Cartes + Graphique)
+ * Planifie une mise à jour globale des indicateurs (Jauges + Cartes + Graphique + Alertes)
  * Attend 300ms de silence avant de se lancer.
  * @param {string} source - Source de l'appel (pour logs)
  */
@@ -303,7 +303,7 @@ window.scheduleKPIUpdate = function(source = 'unknown') {
 
     // 2. On reprogramme le calcul dans 300ms
     _kpiCalculationTimer = setTimeout(() => {
-        console.log(`🧮 [KPI MANAGER v9.6.2] Calcul global unique (source: ${source})`);
+        console.log(`🧮 [KPI MANAGER v9.6.4] Calcul global unique (source: ${source})`);
 
         try {
             // A. Mise à jour des Jauges TRS/TRG via dashboard
@@ -314,6 +314,13 @@ window.scheduleKPIUpdate = function(source = 'unknown') {
                 }
                 // B. Mise à jour du graphique
                 window.dashboard.scheduleChartUpdate('kpi_global', 'high');
+                
+                // E. 🚀 v9.6.4: Mise à jour Alertes Prioritaires
+                if (typeof window.dashboard.debouncedUpdatePriorityAlerts === 'function') {
+                    window.dashboard.debouncedUpdatePriorityAlerts();
+                } else if (typeof window.dashboard.updatePriorityAlerts === 'function') {
+                    window.dashboard.updatePriorityAlerts();
+                }
             }
 
             // C. Mise à jour des cartes principales (si fonction existe)
@@ -325,6 +332,11 @@ window.scheduleKPIUpdate = function(source = 'unknown') {
             if (window.ProductionChart && typeof window.ProductionChart.update === 'function') {
                 window.ProductionChart.update();
             }
+            
+            // F. 🚀 v9.6.4: Déclencher événement pour modules externes (ReactiveAlerts)
+            document.dispatchEvent(new CustomEvent('kpi-updated', { 
+                detail: { source, timestamp: Date.now() }
+            }));
         } catch (e) {
             console.warn('⚠️ [KPI MANAGER] Erreur lors du calcul:', e);
         }
