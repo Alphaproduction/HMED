@@ -263,9 +263,9 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
   }
 })
 
-// 🚀 v9.6.1: BATCH SAVE AMÉLIORÉ - Accepte le nouveau format de payload
+// 🚀 v9.6.3: BATCH SAVE + TRUST API RESPONSE
 // Payload: { batch_id, timestamp, changes: [{ id, hour, team, data: {...}, local_truth_timestamp }] }
-// Optimisation critique: réduit 16 requêtes en 1 seule
+// Optimisation critique: réduit 16 requêtes en 1 seule + élimine Read-After-Write
 productionRoutes.post('/batch', async (c) => {
   const startTime = Date.now()
   
@@ -382,18 +382,22 @@ productionRoutes.post('/batch', async (c) => {
     }
     
     const duration = Date.now() - startTime
-    console.log(`✅ [v9.6.1 BATCH] ${changes.length} lignes en ${duration}ms`)
+    console.log(`✅ [v9.6.3 BATCH] ${changes.length} lignes en ${duration}ms`)
     
-    // 🚀 v9.6.1: Réponse enrichie avec verified_data pour TRUST API
+    // 🚀 v9.6.3: Réponse enrichie avec TOUT ce dont le client a besoin pour TRUST
+    // Le client ne fera AUCUN GET après ce POST - il fait confiance à cette réponse
     return c.json({
       success: true,
       batch_id: batchId,
       message: `Batch save: ${changes.length} lignes`,
       count: changes.length,
       duration: duration,
+      // 🔖 Bookmark D1 pour cohérence si besoin de lecture future
       bookmark: bookmark,
       sessionSupported: supportsSession,
-      // 🚀 v9.6.1: Données vérifiées pour que le client puisse confirmer sans GET
+      // 🚀 v9.6.3: Liste des IDs traités pour déverrouillage côté client
+      processedIds: changes.map((row: any) => row.id),
+      // 🚀 v9.6.3: Données "officielles" écrites - le client compare et nettoie
       verified_data: verifiedData
     }, 200)
     

@@ -1,19 +1,24 @@
 /**
- * 🔐 PRODUCTION STATE MANAGER v9.5.5
- * SINGLETON GLOBAL - OPTIMISTIC UI LOCK
+ * 🔐 PRODUCTION STATE MANAGER v9.6.3
+ * SINGLETON GLOBAL - OPTIMISTIC UI LOCK + TRUST API
  * 
  * 🚨 CRITICAL BUG FIXES:
  * - v9.5.5 FIX #1: INSTANT SYNC LOCK - dirtyRows.add() est SYNCHRONE, pas dans React state
  * - v9.5.5 FIX #2: OPTIMISTIC LOCKING - dirty reste jusqu'à confirmation serveur
  * - v9.5.5 FIX #3: SMART POLLING - polling pausé quand user est actif
  * 
+ * 🚀 v9.6.3: TRUST API RESPONSE
+ * - confirmSave() alias pour confirmAndClean()
+ * - Aucun appel réseau après POST - on fait confiance au serveur
+ * - Déverrouillage local immédiat après confirmation
+ * 
  * STRATÉGIE: "OPTIMISTIC UI LOCK"
  * 1. L'input déclenche un lock INSTANTANÉ (synchrone, pas d'async)
  * 2. Le polling est BLOQUÉ pour les lignes dirty
  * 3. Le dirty state reste jusqu'à ce que le serveur confirme la bonne valeur
  * 
- * @version 9.5.5 - OPTIMISTIC UI LOCK
- * @date 2025-11-28
+ * @version 9.6.3 - TRUST API RESPONSE
+ * @date 2025-12-03
  */
 
 // ============================================================================
@@ -29,16 +34,15 @@ window._instantDirtyLock = window._instantDirtyLock || new Set();
   'use strict';
 
   // Éviter double initialisation
-  if (window.ProductionStateManager && window.ProductionStateManager._version === '9.5.5') {
-    console.log('⚠️ [v9.5.5] ProductionStateManager déjà initialisé');
+  if (window.ProductionStateManager && window.ProductionStateManager._version === '9.6.3') {
+    console.log('⚠️ [v9.6.3] ProductionStateManager déjà initialisé');
     return;
   }
 
-  console.log('%c🔐 PRODUCTION STATE MANAGER v9.5.5 - OPTIMISTIC UI LOCK', 
-    'background: #DC2626; color: #fff; font-size: 18px; padding: 10px; font-weight: bold;');
-  console.log('🚨 [v9.5.5] FIX #1: INSTANT SYNC LOCK - Verrouillage synchrone immédiat');
-  console.log('🚨 [v9.5.5] FIX #2: OPTIMISTIC LOCKING - Dirty jusqu\'à confirmation serveur');
-  console.log('🚨 [v9.5.5] FIX #3: SMART POLLING - Polling pausé si user actif');
+  console.log('%c🔐 PRODUCTION STATE MANAGER v9.6.3 - TRUST API RESPONSE', 
+    'background: #059669; color: #fff; font-size: 18px; padding: 10px; font-weight: bold;');
+  console.log('🚀 [v9.6.3] TRUST API: Aucun GET après POST - confiance au serveur');
+  console.log('🚀 [v9.6.3] confirmSave(): Déverrouillage local immédiat');
 
   // ============================================================================
   // 🔐 LE SINGLETON
@@ -46,7 +50,7 @@ window._instantDirtyLock = window._instantDirtyLock || new Set();
 
   const ProductionStateManager = {
     
-    _version: '9.5.5',
+    _version: '9.6.3',
     
     // ========================================================================
     // 📦 STATE PERSISTANT (JAMAIS RÉINITIALISÉ)
@@ -299,6 +303,17 @@ window._instantDirtyLock = window._instantDirtyLock || new Set();
       
       console.log(`✅ [v9.5.5 CLEAN] Ligne ${key} nettoyée après confirmation serveur`);
       console.log(`   📊 Remaining: dirty=${this.dirtyRows.size}, locks=${window._instantDirtyLock.size}`);
+    },
+    
+    /**
+     * 🚀 v9.6.3: ALIAS pour confirmSave (utilisé par ProductionSync)
+     * Équivalent à confirmAndClean - ne fait AUCUN appel réseau
+     * @param {string|number} rowId
+     */
+    confirmSave(rowId) {
+      // Déléguer à confirmAndClean (même logique)
+      this.confirmAndClean(rowId);
+      this.stats.successfulSaves++;
     },
     
     // ========================================================================

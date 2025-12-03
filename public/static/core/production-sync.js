@@ -1,8 +1,8 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.2 - ARCHITECTURE BATCH + KPI DEBOUNCE
+ * 🔄 PRODUCTION SYNC v9.6.3 - BATCH + KPI DEBOUNCE + TRUST API
  * 
  * Transformation de l'architecture "séquentielle" (1 requête/ligne) 
- * en architecture "batch" (tir groupé)
+ * en architecture "batch" (tir groupé) avec confiance au serveur
  * 
  * FONCTIONNALITÉS:
  * - ✅ Debounce 500ms (reset à chaque saisie)
@@ -12,13 +12,15 @@
  * - ✅ Nettoyage dirty state uniquement après confirmation serveur
  * - ✅ KPI recalcul UNE SEULE FOIS après batch (via window.scheduleKPIUpdate)
  * - ✅ Log levels configurables (DEBUG/INFO/WARN/ERROR)
+ * - ✅ TRUST API: Aucun GET après POST - confiance au bookmark
  * 
- * CHANGELOG v9.6.2:
- * - Délégation KPI vers window.scheduleKPIUpdate() globale (300ms debounce)
- * - Centralisation de tous les recalculs TRS/TRG/Graphiques
- * - Logs réduits: KPI manager unique au lieu de multiples appels
+ * CHANGELOG v9.6.3:
+ * - Trust API Response: pas de GET verify après POST batch
+ * - handleBatchSuccess() utilise processedIds + verified_data
+ * - Feedback visuel (classe is-saved) après confirmation
+ * - Bookmark stocké dans ProductionContext global
  * 
- * @version 9.6.2
+ * @version 9.6.3
  * @date 2025-12-03
  */
 
@@ -308,41 +310,85 @@ class ProductionSync {
   }
 
   /**
-   * Gère le succès du batch
+   * 🚀 v9.6.3: TRUST API RESPONSE - Mise à jour locale SANS rechargement réseau
+   * Le serveur a confirmé l'écriture, on fait confiance et on déverrouille
    */
   handleBatchSuccess(sentRows, rowIds, serverResult) {
-    Logger.info(`✅ [Batch] Sauvegarde confirmée - ${sentRows.length} lignes`);
+    Logger.info(`✅ [Batch v9.6.3] Sauvegarde confirmée - ${sentRows.length} lignes (TRUST MODE)`);
     
     // Stats
     this.stats.batchCount++;
     this.stats.totalRowsSaved += sentRows.length;
     this.stats.totalSaves++;
     
-    // Stocker le bookmark D1 si présent
+    // 1. 🔖 MISE À JOUR DU BOOKMARK GLOBAL (CRITIQUE)
+    // On stocke la preuve pour que le prochain "Load Global" soit cohérent
     if (serverResult.bookmark) {
       this.d1Bookmark = serverResult.bookmark;
-      Logger.debug(`🔖 Bookmark D1: ${this.d1Bookmark}`);
-    }
-    
-    // Nettoyer l'état dirty pour chaque ligne
-    for (const rowId of rowIds) {
-      // Nettoyer dans ProductionStateManager
-      if (window.ProductionStateManager) {
-        window.ProductionStateManager.confirmSave(rowId);
+      // Stocker aussi dans un contexte global pour autres modules
+      if (window.ProductionContext) {
+        window.ProductionContext.lastBookmark = serverResult.bookmark;
       }
-      // Nettoyer localement
-      this.dirtyRows.delete(rowId);
+      Logger.debug(`🔖 Bookmark D1 mis à jour: ${this.d1Bookmark.substring(0, 20)}...`);
     }
     
-    // Émettre événement
+    // 2. 🔓 DÉVERROUILLAGE LOCAL - On retire les "cadenas"
+    // Utiliser processedIds si disponible, sinon rowIds
+    const idsToClean = serverResult.processedIds || rowIds;
+    
+    for (const rowId of idsToClean) {
+      const key = String(rowId);
+      
+      // A. Nettoyer dans ProductionStateManager (méthode principale)
+      if (window.ProductionStateManager) {
+        // confirmAndClean est la méthode officielle qui nettoie tout
+        if (typeof window.ProductionStateManager.confirmAndClean === 'function') {
+          window.ProductionStateManager.confirmAndClean(key);
+        }
+      }
+      
+      // B. Nettoyer localement dans ce module
+      this.dirtyRows.delete(key);
+      
+      // C. 🎨 Feedback visuel optionnel - petit flash vert
+      this.showSaveConfirmation(key);
+    }
+    
+    // 3. 📊 Optionnel: Vérifier verified_data si présent (paranoid mode)
+    if (serverResult.verified_data && Logger.CURRENT_LEVEL <= LOG_LEVEL.DEBUG) {
+      for (const [id, data] of Object.entries(serverResult.verified_data)) {
+        Logger.debug(`   ✓ ID ${id}: prod=${data.quantity_produced}, conf=${data.quantity_compliant}`);
+      }
+    }
+    
+    // 4. Émettre événement pour autres modules
     this.emit('batch-save-success', { 
       count: sentRows.length, 
-      rowIds,
-      duration: serverResult.duration 
+      rowIds: idsToClean,
+      duration: serverResult.duration,
+      bookmark: serverResult.bookmark
     });
     
-    // 🧮 KPI: Déclencher recalcul UNE SEULE FOIS
+    // 5. 🧮 KPI: Déclencher recalcul UNE SEULE FOIS (via debouncer global)
     this.scheduleKPIUpdate();
+    
+    Logger.info(`🔓 [Trust API] ${idsToClean.length} lignes déverrouillées - AUCUN GET nécessaire`);
+  }
+  
+  /**
+   * 🎨 Afficher un feedback visuel de confirmation de sauvegarde
+   */
+  showSaveConfirmation(rowId) {
+    try {
+      const row = document.querySelector(`tr[data-id="${rowId}"]`);
+      if (row) {
+        row.classList.remove('is-dirty');
+        row.classList.add('is-saved');
+        setTimeout(() => row.classList.remove('is-saved'), 1000);
+      }
+    } catch (e) {
+      // Silencieux si DOM pas dispo
+    }
   }
 
   /**
