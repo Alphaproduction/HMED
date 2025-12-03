@@ -5,8 +5,8 @@
  * sans besoin de F5, avec mise à jour INSTANTANÉE à chaque modification.
  * 
  * @module ReactivePriorityAlerts
- * @version 2.7.2 (v9.5.32 - FIX MULTI-JUSTIFICATION ROBUST)
- * @date 2025-12-01
+ * @version 2.8.0 (v9.6.7 - D1 SOURCE OF TRUTH)
+ * @date 2025-12-03
  * 
  * v2.7.0 (2025-12-01):
  * - 🔥 FIX CRITIQUE: Récupérer justifications depuis justificationsMap (pas freshData)
@@ -30,17 +30,19 @@
  * - ✅ Utilise ProductionCalc.calculateDowntime() comme source de vérité
  * - ✅ Les alertes s'adaptent quand l'opérateur change l'objectif horaire
  * 
- * 🎯 PRINCIPE ARCHITECTURAL CRITIQUE:
- * ===================================
- * ⚠️ SOURCE DE VÉRITÉ UNIQUE: AppContext.freshData
+ * 🎯 PRINCIPE ARCHITECTURAL CRITIQUE (v9.6.7):
+ * =============================================
+ * ⚠️ SOURCE DE VÉRITÉ: AppContext.freshData = Données D1
  * 
- * Ce système utilise EXCLUSIVEMENT AppContext.freshData comme source de données.
- * AUCUNE lecture DOM directe n'est effectuée pour garantir la cohérence.
+ * Ce système utilise AppContext.freshData comme source PRINCIPALE.
+ * Cette source reflète EXACTEMENT les données en D1 car:
+ * - Mis à jour par loadProductionData() après chaque chargement D1
+ * - Mis à jour par ProductionSync.handleBatchSuccess() via verified_data
+ * - L'événement 'appcontext-updated' est émis après chaque synchronisation
  * 
- * POURQUOI ?
- * - AppContext.freshData est synchronisé avec D1 (base de données)
- * - Mis à jour par loadProductionData() après chaque chargement
- * - Mis à jour par production-sync.js après chaque sauvegarde
+ * POURQUOI AppContext.freshData et non le DOM ?
+ * - AppContext.freshData est synchronisé avec D1 (base de données) 
+ * - Mis à jour PAR LE SERVEUR via verified_data (Trust API mode)
  * - Contient les justifications (contrairement au DOM)
  * - Garantit cohérence entre tableau, graphiques, et alertes
  * 
@@ -235,10 +237,13 @@ export class ReactivePriorityAlerts {
       this.scheduleUpdate();
     });
     
-    // 4b. Écouter événement custom appcontext-updated
-    document.addEventListener('appcontext-updated', () => {
-      this.logger.info('📊 [REACTIVE ALERTS] AppContext.freshData mis à jour, scheduling update...');
-      this.scheduleUpdate();
+    // 4b. 🚀 v9.6.7: Écouter événement appcontext-updated (émis par ProductionSync après batch save)
+    // CRITIQUE: Cet événement signifie que AppContext.freshData a été synchronisé avec D1
+    document.addEventListener('appcontext-updated', (e) => {
+      const detail = e.detail || {};
+      this.logger.info(`📊 [REACTIVE ALERTS v9.6.7] AppContext.freshData synchronisé avec D1 (source: ${detail.source}, count: ${detail.count})`);
+      // Utiliser un délai court pour s'assurer que freshData est complètement mis à jour
+      setTimeout(() => this.scheduleUpdate(), 50);
     });
     
     // 4b2. 🚀 v9.6.4: Écouter événement kpi-updated (après batch save)
@@ -492,35 +497,62 @@ export class ReactivePriorityAlerts {
   }
   
   /**
-   * 🎯 SINGLE SOURCE OF TRUTH : Collecte les données UNIQUEMENT depuis AppContext.freshData
+   * 🎯 v9.6.7: LECTURE D1 VIA AppContext.freshData (SOURCE DE VÉRITÉ)
    * 
    * PRINCIPE ARCHITECTURAL:
-   * - AppContext.freshData est la SOURCE DE VÉRITÉ UNIQUE
-   * - Alimenté par loadProductionData() qui lit D1
-   * - Synchronisé après chaque save/justification
-   * - PAS de lecture DOM directe (évite incohérences)
+   * - PRIORITÉ 1: AppContext.freshData = données synchronisées avec D1
+   * - FALLBACK: dashboard.getTableData() si freshData vide (rare)
    * 
-   * Si AppContext vide : attendre qu'il soit peuplé via MutationObserver/périodique
+   * POURQUOI AppContext.freshData en priorité ?
+   * - freshData est mis à jour après chaque batch save via verified_data
+   * - verified_data contient les VRAIES valeurs écrites en D1
+   * - L'événement 'appcontext-updated' signale la synchronisation
+   * - Garantit que les alertes reflètent EXACTEMENT D1
+   * 
+   * CHAÎNE DE DONNÉES:
+   * 1. Utilisateur modifie → DOM
+   * 2. ProductionSync envoie batch → D1
+   * 3. D1 retourne verified_data → ProductionSync
+   * 4. ProductionSync met à jour AppContext.freshData
+   * 5. ProductionSync émet 'appcontext-updated'
+   * 6. ReactiveAlerts reçoit l'événement et lit freshData
+   * 7. Alertes affichent EXACTEMENT ce qui est en D1
    */
   collectDataFromAppContext() {
-    // 🔍 DIAGNOSTIC: Vérifier AppContext
-    this.logger.info('🔍 [REACTIVE ALERTS DIAGNOSTIC] État AppContext:', {
-      exists: !!window.AppContext,
-      hasFreshData: !!window.AppContext?.freshData,
-      isArray: Array.isArray(window.AppContext?.freshData),
-      length: window.AppContext?.freshData?.length || 0,
-      firstRow: window.AppContext?.freshData?.[0]
+    // 🚀 v9.6.7: PRIORITÉ 1 - AppContext.freshData = données D1 synchronisées
+    let tableData = [];
+    let dataSource = 'none';
+    
+    // Priorité 1: AppContext.freshData (synchronisé avec D1 via verified_data)
+    if (window.AppContext?.freshData?.length > 0) {
+      tableData = window.AppContext.freshData;
+      dataSource = 'AppContext.freshData (D1 sync)';
+      this.logger.info(`📊 [REACTIVE ALERTS v9.6.7] SOURCE: ${dataSource} (${tableData.length} lignes depuis D1)`);
+    }
+    // Fallback: DOM si freshData vide (cas rare: page vient de charger)
+    else if (window.dashboard && typeof window.dashboard.getTableData === 'function') {
+      tableData = window.dashboard.getTableData();
+      if (tableData && tableData.length > 0) {
+        dataSource = 'DOM (fallback)';
+        this.logger.warn(`⚠️ [REACTIVE ALERTS v9.6.7] FALLBACK: ${dataSource} (${tableData.length} lignes) - freshData vide`);
+      }
+    }
+    
+    // 🔍 DIAGNOSTIC
+    this.logger.info('🔍 [REACTIVE ALERTS v9.6.7 DIAGNOSTIC]:', {
+      source: dataSource,
+      freshDataLength: window.AppContext?.freshData?.length || 0,
+      domAvailable: !!(window.dashboard?.getTableData),
+      finalLength: tableData.length
     });
     
-    // 🎯 SOURCE DE VÉRITÉ UNIQUE: AppContext.freshData
-    if (!window.AppContext?.freshData || !Array.isArray(window.AppContext.freshData) || window.AppContext.freshData.length === 0) {
-      this.logger.warn('⚠️ [REACTIVE ALERTS] AppContext.freshData vide - En attente de chargement données...');
-      this.logger.info('💡 [REACTIVE ALERTS] MutationObserver et vérification périodique vont détecter les données automatiquement');
+    if (tableData.length === 0) {
+      this.logger.warn('⚠️ [REACTIVE ALERTS] Aucune donnée disponible (freshData et DOM vides)');
       return [];
     }
     
-    // ✅ Extraire données depuis AppContext.freshData
-    this.logger.info(`📊 [REACTIVE ALERTS] SOURCE DE VÉRITÉ: AppContext.freshData (${window.AppContext.freshData.length} lignes)`);
+    // ✅ Utiliser les données collectées
+    this.logger.info(`📊 [REACTIVE ALERTS] SOURCE DE VÉRITÉ: ${dataSource} (${tableData.length} lignes)`);
     
     // 🔥 v9.5.31: DIAGNOSTIC - Vérifier les sources de justifications disponibles
     const hasJustificationsMap = !!(window.AppContext?.justificationsMap && window.AppContext.justificationsMap.size > 0);
@@ -537,12 +569,13 @@ export class ReactivePriorityAlerts {
       this.logger.info(`   - Clés justifiedDowntimes: ${Array.from(window.dashboard.justifiedDowntimes.keys()).join(', ')}`);
     }
     
-    const data = window.AppContext.freshData.map(row => {
+    const data = tableData.map(row => {
       // 🎯 CRITIQUE: Respecter NULL vs 0 (comme dans v9.2.0)
       // - NULL = Opérateur n'a RIEN saisi → IGNORER
       // - 0 = Opérateur a saisi zéro → Considérer comme arrêt
-      const qtyProduced = row.quantity_produced ?? row.quantityProduced ?? null;
-      const downtimeMins = row.downtime_minutes ?? row.downtime ?? null;
+      // 🚀 v9.6.7: Supporter les deux formats (DOM = quantityProduced, API = quantity_produced)
+      const qtyProduced = row.quantityProduced ?? row.quantity_produced ?? null;
+      const downtimeMins = row.downtime ?? row.downtime_minutes ?? null;
       
       // 🔥 v9.5.30 FIX CRITIQUE: Récupérer justifications depuis justificationsMap
       // PROBLÈME: row.justifications est souvent VIDE même si des justifications existent
@@ -636,7 +669,7 @@ export class ReactivePriorityAlerts {
       };
       
       // Log première ligne pour debug
-      if (row.hour === window.AppContext.freshData[0].hour) {
+      if (row.hour === tableData[0]?.hour) {
         this.logger.info('🔍 [v9.5.14 REACTIVE ALERTS] Exemple première ligne mappée:', mapped);
         this.logger.info('🔍 [v9.5.14 DEBUG] row.is_justified =', row.is_justified, 'row.justifications =', row.justifications);
         // 🔥 v9.5.14: Afficher les causes d'arrêts si présentes
@@ -648,7 +681,7 @@ export class ReactivePriorityAlerts {
       return mapped;
     });
     
-    this.logger.info(`✅ [REACTIVE ALERTS] ${data.length} lignes extraites depuis AppContext.freshData`);
+    this.logger.info(`✅ [REACTIVE ALERTS v9.6.7] ${data.length} lignes extraites depuis ${dataSource}`);
     return data;
   }
   

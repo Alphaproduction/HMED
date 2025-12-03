@@ -1,5 +1,5 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.3 - BATCH + KPI DEBOUNCE + TRUST API
+ * 🔄 PRODUCTION SYNC v9.6.7 - BATCH + KPI DEBOUNCE + TRUST API + FRESHDATA SYNC
  * 
  * Transformation de l'architecture "séquentielle" (1 requête/ligne) 
  * en architecture "batch" (tir groupé) avec confiance au serveur
@@ -13,6 +13,12 @@
  * - ✅ KPI recalcul UNE SEULE FOIS après batch (via window.scheduleKPIUpdate)
  * - ✅ Log levels configurables (DEBUG/INFO/WARN/ERROR)
  * - ✅ TRUST API: Aucun GET après POST - confiance au bookmark
+ * - ✅ v9.6.7: SYNC AppContext.freshData depuis verified_data (alertes réactives)
+ * 
+ * CHANGELOG v9.6.7:
+ * - NOUVEAU: AppContext.freshData mis à jour après batch save
+ * - NOUVEAU: Émet 'appcontext-updated' pour alertes réactives
+ * - FIX: Alertes prioritaires reflètent maintenant exactement D1
  * 
  * CHANGELOG v9.6.3:
  * - Trust API Response: pas de GET verify après POST batch
@@ -20,7 +26,7 @@
  * - Feedback visuel (classe is-saved) après confirmation
  * - Bookmark stocké dans ProductionContext global
  * 
- * @version 9.6.3
+ * @version 9.6.7
  * @date 2025-12-03
  */
 
@@ -354,11 +360,49 @@ class ProductionSync {
       this.showSaveConfirmation(key);
     }
     
-    // 3. 📊 Optionnel: Vérifier verified_data si présent (paranoid mode)
-    if (serverResult.verified_data && Logger.CURRENT_LEVEL <= LOG_LEVEL.DEBUG) {
-      for (const [id, data] of Object.entries(serverResult.verified_data)) {
-        Logger.debug(`   ✓ ID ${id}: prod=${data.quantity_produced}, conf=${data.quantity_compliant}`);
+    // 3. 🚀 v9.6.7 SYNC AppContext.freshData: Mise à jour IMMÉDIATE depuis verified_data
+    // CRITIQUE: Les alertes utilisent AppContext.freshData comme source de vérité
+    // En mode Trust API, on n'a plus de GET de vérification, donc on DOIT mettre à jour freshData
+    if (serverResult.verified_data && window.AppContext?.freshData) {
+      let updatedCount = 0;
+      
+      for (const [id, verifiedRow] of Object.entries(serverResult.verified_data)) {
+        // Trouver la ligne correspondante dans freshData
+        const freshIndex = window.AppContext.freshData.findIndex(row => {
+          // Matcher par hour + team OU par ID direct
+          const hourMatch = row.hour === verifiedRow.hour;
+          const teamMatch = String(row.team || row.team_number) === String(verifiedRow.team_number || verifiedRow.team);
+          const idMatch = String(row.id) === String(id);
+          return idMatch || (hourMatch && teamMatch);
+        });
+        
+        if (freshIndex >= 0) {
+          // Mettre à jour les valeurs avec les données vérifiées du serveur
+          const existingRow = window.AppContext.freshData[freshIndex];
+          window.AppContext.freshData[freshIndex] = {
+            ...existingRow,
+            quantity_produced: verifiedRow.quantity_produced,
+            quantity_compliant: verifiedRow.quantity_compliant,
+            operator_comment: verifiedRow.operator_comment ?? existingRow.operator_comment,
+            supervisor_comment: verifiedRow.supervisor_comment ?? existingRow.supervisor_comment,
+            // Conserver les justifications existantes (ne changent pas via batch)
+            is_justified: existingRow.is_justified,
+            justifications: existingRow.justifications
+          };
+          updatedCount++;
+          Logger.debug(`   ✓ freshData[${freshIndex}] synced: prod=${verifiedRow.quantity_produced}, conf=${verifiedRow.quantity_compliant}`);
+        }
       }
+      
+      if (updatedCount > 0) {
+        Logger.info(`📊 [v9.6.7 SYNC] AppContext.freshData mis à jour: ${updatedCount}/${Object.keys(serverResult.verified_data).length} lignes`);
+        // Émettre événement pour que ReactiveAlerts se mette à jour
+        document.dispatchEvent(new CustomEvent('appcontext-updated', { 
+          detail: { source: 'batch-save', count: updatedCount } 
+        }));
+      }
+    } else if (serverResult.verified_data) {
+      Logger.debug(`📊 [v9.6.7] verified_data reçu mais AppContext.freshData non disponible`);
     }
     
     // 4. Émettre événement pour autres modules
