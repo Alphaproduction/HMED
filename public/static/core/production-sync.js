@@ -1,5 +1,5 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.2 - ARCHITECTURE BATCH OPTIMISÉE
+ * 🔄 PRODUCTION SYNC v9.6.2 - ARCHITECTURE BATCH + KPI DEBOUNCE
  * 
  * Transformation de l'architecture "séquentielle" (1 requête/ligne) 
  * en architecture "batch" (tir groupé)
@@ -10,8 +10,13 @@
  * - ✅ Force envoi si buffer >= 20 items
  * - ✅ Sauvegarde LocalStorage immédiate (sécurité couche 1)
  * - ✅ Nettoyage dirty state uniquement après confirmation serveur
- * - ✅ KPI recalcul UNE SEULE FOIS après batch
+ * - ✅ KPI recalcul UNE SEULE FOIS après batch (via window.scheduleKPIUpdate)
  * - ✅ Log levels configurables (DEBUG/INFO/WARN/ERROR)
+ * 
+ * CHANGELOG v9.6.2:
+ * - Délégation KPI vers window.scheduleKPIUpdate() globale (300ms debounce)
+ * - Centralisation de tous les recalculs TRS/TRG/Graphiques
+ * - Logs réduits: KPI manager unique au lieu de multiples appels
  * 
  * @version 9.6.2
  * @date 2025-12-03
@@ -371,34 +376,19 @@ class ProductionSync {
    * Évite les recalculs multiples lors de modifications rapides
    */
   scheduleKPIUpdate() {
-    // Annuler timer précédent
-    if (this.kpiTimer) {
-      clearTimeout(this.kpiTimer);
-    }
-    
-    // Planifier dans 200ms
-    this.kpiTimer = setTimeout(() => {
-      Logger.info('🧮 [KPI] Recalcul global déclenché');
-      
-      try {
-        if (window.dashboard) {
-          window.dashboard.updateTRSGauges(window.dashboard.getTableData());
-          window.dashboard.scheduleChartUpdate('batch_complete', 'high');
-        }
-        
-        // Legacy support
-        if (window.updateTRSGauges && !window.dashboard) {
-          window.updateTRSGauges();
-        }
-        if (window.updateMainDashboardCards && !window.dashboard) {
-          window.updateMainDashboardCards();
-        }
-      } catch (e) {
-        Logger.warn('Erreur KPI update', e);
+    // 🚀 v9.6.2: Déléguer à la fonction globale window.scheduleKPIUpdate
+    // Elle gère son propre debounce de 300ms et centralise tous les appels
+    if (typeof window.scheduleKPIUpdate === 'function') {
+      Logger.debug('🧮 [KPI] Délégation vers window.scheduleKPIUpdate (source: ProductionSync)');
+      window.scheduleKPIUpdate('ProductionSync.batch');
+    } else {
+      // Fallback si la fonction globale n'existe pas encore
+      Logger.info('🧮 [KPI] Recalcul direct (fallback)');
+      if (window.dashboard) {
+        window.dashboard.updateTRSGauges(window.dashboard.getTableData());
+        window.dashboard.scheduleChartUpdate('batch_complete', 'high');
       }
-      
-      this.kpiTimer = null;
-    }, this.KPI_DELAY);
+    }
   }
 
   // ==================================================================

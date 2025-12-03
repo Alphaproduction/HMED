@@ -1,6 +1,6 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.5.27 - FIX Alertes Prioritaires: downtime TOUJOURS recalculé avec objectif actuel
+// VERSION: v9.6.2 - KPI DEBOUNCE GLOBAL (window.scheduleKPIUpdate 300ms)
 // MISE À JOUR: 2025-11-26 (Fix case-sensitive: window.ProductionSync au lieu de window.productionSync)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
@@ -282,6 +282,55 @@ window.displayValue = function(value) {
   }
   
   return String(value);
+};
+
+// ====================================================================
+// 🧮 OPTIMISATION KPI v9.6.2 - DEBOUNCE GLOBAL
+// Attend 300ms de "silence" avant de recalculer tous les indicateurs
+// ====================================================================
+let _kpiCalculationTimer = null;
+
+/**
+ * Planifie une mise à jour globale des indicateurs (Jauges + Cartes + Graphique)
+ * Attend 300ms de silence avant de se lancer.
+ * @param {string} source - Source de l'appel (pour logs)
+ */
+window.scheduleKPIUpdate = function(source = 'unknown') {
+    // 1. Si un calcul était déjà prévu, on l'annule (car une nouvelle donnée vient d'arriver)
+    if (_kpiCalculationTimer) {
+        clearTimeout(_kpiCalculationTimer);
+    }
+
+    // 2. On reprogramme le calcul dans 300ms
+    _kpiCalculationTimer = setTimeout(() => {
+        console.log(`🧮 [KPI MANAGER v9.6.2] Calcul global unique (source: ${source})`);
+
+        try {
+            // A. Mise à jour des Jauges TRS/TRG via dashboard
+            if (window.dashboard) {
+                const tableData = window.dashboard.getTableData();
+                if (tableData && tableData.length > 0) {
+                    window.dashboard.updateTRSGauges(tableData);
+                }
+                // B. Mise à jour du graphique
+                window.dashboard.scheduleChartUpdate('kpi_global', 'high');
+            }
+
+            // C. Mise à jour des cartes principales (si fonction existe)
+            if (typeof window.updateMainDashboardCards === 'function') {
+                window.updateMainDashboardCards();
+            }
+
+            // D. Mise à jour graphique Production (si existe)
+            if (window.ProductionChart && typeof window.ProductionChart.update === 'function') {
+                window.ProductionChart.update();
+            }
+        } catch (e) {
+            console.warn('⚠️ [KPI MANAGER] Erreur lors du calcul:', e);
+        }
+
+        _kpiCalculationTimer = null;
+    }, 300); // 300ms = Le temps idéal pour que l'œil humain ne voie pas de latence
 };
 
 // Application de Tableau de Production Cosmétique
