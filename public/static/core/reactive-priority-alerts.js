@@ -674,7 +674,8 @@ export class ReactivePriorityAlerts {
         this.logger.info('🔍 [v9.5.14 DEBUG] row.is_justified =', row.is_justified, 'row.justifications =', row.justifications);
         // 🔥 v9.5.14: Afficher les causes d'arrêts si présentes
         if (row.justifications && row.justifications.length > 0) {
-          this.logger.info('✅ [v9.5.14 CAUSES ARRÊTS]', row.justifications.map(j => `${j.category}: ${j.reason} (${j.duration_minutes}min)`));
+          // 🔧 v9.6.7: Supporter duration OU duration_minutes
+          this.logger.info('✅ [v9.5.14 CAUSES ARRÊTS]', row.justifications.map(j => `${j.category}: ${j.reason} (${j.duration_minutes ?? j.duration ?? 0}min)`));
         }
       }
       
