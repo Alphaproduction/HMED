@@ -8,7 +8,7 @@
  */
 
 const CONFIG = {
-  VERSION: '2.0.2',          // 🎯 v4.0.118: Suppression pauses hardcodées 10h-11h/17h-18h
+  VERSION: '2.1.0',          // 🚀 v9.6.5: Écoute batch-save-success et kpi-updated
   UPDATE_DEBOUNCE: 200,      // ms - Délai avant mise à jour après input
   ANTI_OSCILLATION: 100,     // ms - Temps minimum entre updates
   CHART_RETRY_DELAY: 100,    // ms - Délai retry si Chart.js pas chargé
@@ -1859,10 +1859,47 @@ export async function initProductionChart() {
     window.queueManager.on('save-success', debouncedChartUpdate);
     window.queueManager.on('ensure-success', debouncedChartUpdate);
     
-    console.log('✅ [v2.9.11] Graphique: mise à jour debouncée (60s) sur événements');
+    console.log('✅ [v2.9.11] Graphique: mise à jour debouncée (60s) sur événements queueManager');
   }
   
-  console.log('✅ ProductionChart Module initialisé');
+  // 🚀 v9.6.5: Écouter ProductionSync batch-save-success (nouveau système)
+  // Mise à jour plus rapide (2s) car le batch est déjà terminé
+  const setupProductionSyncListener = () => {
+    if (window.ProductionSync) {
+      window.ProductionSync.on('batch-save-success', async (data) => {
+        console.log(`🚀 [v9.6.5 CHART] Batch save success (${data.count} lignes), mise à jour graphique...`);
+        // Debounce court de 2s car le batch est déjà terminé
+        if (chartUpdateTimer) clearTimeout(chartUpdateTimer);
+        chartUpdateTimer = setTimeout(async () => {
+          if (window.productionChart) {
+            await window.productionChart.loadDataFromD1();
+            console.log('📊 [v9.6.5] Graphique mis à jour depuis D1 (après batch)');
+          }
+        }, 2000); // 2 secondes après batch
+      });
+      console.log('✅ [v9.6.5] Graphique: listener ProductionSync.batch-save-success configuré');
+    } else {
+      // Retry si ProductionSync pas encore disponible
+      setTimeout(setupProductionSyncListener, 1000);
+    }
+  };
+  setupProductionSyncListener();
+  
+  // 🚀 v9.6.5: Écouter événement kpi-updated (après calculs KPI)
+  document.addEventListener('kpi-updated', async (e) => {
+    console.log(`🧮 [v9.6.5 CHART] KPI mis à jour (source: ${e.detail?.source}), refresh graphique...`);
+    // Mise à jour immédiate si source = batch
+    if (e.detail?.source?.includes('batch') && window.productionChart) {
+      // Annuler le timer précédent car kpi-updated arrive après batch-save-success
+      if (chartUpdateTimer) clearTimeout(chartUpdateTimer);
+      chartUpdateTimer = setTimeout(async () => {
+        await window.productionChart.loadDataFromD1();
+        console.log('📊 [v9.6.5] Graphique rafraîchi après KPI update');
+      }, 500); // 500ms après KPI
+    }
+  });
+  
+  console.log('✅ ProductionChart Module initialisé (v9.6.5 - Batch reactive)');
   
   return chartInstance;
 }
