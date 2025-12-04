@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.9 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
-// MISE À JOUR: 2025-11-26 (Fix case-sensitive: window.ProductionSync au lieu de window.productionSync)
+// VERSION: v9.6.33 - FALLBACK D2→D1 pour anciennes dates historiques
+// MISE À JOUR: 2025-12-04 (Fix: Anciennes dates chargées depuis D1 si D2 vide)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
 //    - ROOT CAUSE: Sans bookmark, GET /api/production peut router vers replica stale

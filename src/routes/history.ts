@@ -1142,10 +1142,11 @@ historyRoutes.get('/audit/entry/:id', async (c) => {
 
 // ============================================================
 // LECTURE HISTORIQUE - GET /api/history/:date
+// 🔧 v9.6.33: FALLBACK D2 → D1 pour anciennes dates non synchronisées
 // ============================================================
 historyRoutes.get('/:date', async (c) => {
   try {
-    const { D2 } = c.env
+    const { DB, D2 } = c.env
     const date = c.req.param('date')
     const team = c.req.query('team') || 'all'
     
@@ -1171,7 +1172,89 @@ historyRoutes.get('/:date', async (c) => {
     
     const result = await D2.prepare(query).bind(...bindings).all()
     
-    console.log(`✅ [D2 READ] ${result.results?.length || 0} lignes trouvées`)
+    console.log(`✅ [D2 READ] ${result.results?.length || 0} lignes trouvées dans D2`)
+    
+    // 🔧 v9.6.33: FALLBACK vers D1 si D2 est vide pour cette date
+    // Cela permet de charger les anciennes données qui n'ont pas été synchronisées vers D2
+    if ((!result.results || result.results.length === 0) && DB) {
+      console.log(`⚠️ [v9.6.33 FALLBACK] D2 vide pour ${date} → Tentative D1...`)
+      
+      try {
+        // Construire la même requête pour D1
+        let d1Query = `
+          SELECT * FROM production_data 
+          WHERE production_date = ?
+        `
+        const d1Bindings: any[] = [date]
+        
+        if (team !== 'all') {
+          d1Query += ` AND team_number = ?`
+          d1Bindings.push(parseInt(team))
+        }
+        
+        d1Query += ` ORDER BY hour ASC`
+        
+        const d1Result = await DB.prepare(d1Query).bind(...d1Bindings).all()
+        
+        if (d1Result.results && d1Result.results.length > 0) {
+          console.log(`✅ [v9.6.33 FALLBACK] ${d1Result.results.length} lignes trouvées dans D1 (fallback)`)
+          
+          // 🔧 v9.6.33: Synchroniser automatiquement vers D2 pour les prochaines fois
+          // (fire-and-forget pour ne pas bloquer la réponse)
+          try {
+            const syncPromises = (d1Result.results as any[]).map(record => 
+              D2.prepare(`
+                INSERT OR REPLACE INTO production_data 
+                (production_date, hour, team_number, quantity_produced, quantity_compliant,
+                 downtime_minutes, operator_comment, supervisor_comment, fabrication_order,
+                 batch_number, impact_trs, created_at, updated_at, synced_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+              `).bind(
+                record.production_date,
+                record.hour,
+                record.team_number,
+                record.quantity_produced,
+                record.quantity_compliant,
+                record.downtime_minutes || 0,
+                record.operator_comment || '',
+                record.supervisor_comment || '',
+                record.fabrication_order || '',
+                record.batch_number || '',
+                record.impact_trs ?? 1.0,
+                record.created_at,
+                record.updated_at
+              ).run()
+            )
+            
+            // Attendre la sync (max 2 secondes)
+            await Promise.race([
+              Promise.all(syncPromises),
+              new Promise(resolve => setTimeout(resolve, 2000))
+            ])
+            
+            console.log(`🔄 [v9.6.33 FALLBACK] Données D1 synchronisées vers D2 pour ${date}`)
+          } catch (syncError) {
+            console.warn(`⚠️ [v9.6.33 FALLBACK] Sync D1→D2 échouée:`, syncError)
+            // Continuer même si la sync échoue
+          }
+          
+          return c.json({
+            success: true,
+            source: 'D1_FALLBACK',  // Indiquer que les données viennent de D1
+            readonly: true,
+            data: d1Result.results || [],
+            count: d1Result.results?.length || 0,
+            fallback: true,
+            message: 'Données chargées depuis D1 (anciennes données non synchronisées)'
+          })
+        } else {
+          console.log(`⚠️ [v9.6.33 FALLBACK] D1 aussi vide pour ${date}`)
+        }
+      } catch (d1Error) {
+        console.error(`❌ [v9.6.33 FALLBACK] Erreur lecture D1:`, d1Error)
+        // Continuer avec D2 vide
+      }
+    }
     
     return c.json({
       success: true,
@@ -1189,10 +1272,11 @@ historyRoutes.get('/:date', async (c) => {
 
 // ============================================================
 // LECTURE JUSTIFICATIONS HISTORIQUE
+// 🔧 v9.6.33: FALLBACK D2 → D1 pour anciennes justifications
 // ============================================================
 historyRoutes.get('/:date/justifications', async (c) => {
   try {
-    const { D2 } = c.env
+    const { DB, D2 } = c.env
     const date = c.req.param('date')
     const team = c.req.query('team') || 'all'
     
@@ -1212,6 +1296,58 @@ historyRoutes.get('/:date/justifications', async (c) => {
     }
     
     const result = await D2.prepare(query).bind(...bindings).all()
+    
+    // 🔧 v9.6.33: FALLBACK vers D1 si D2 est vide
+    if ((!result.results || result.results.length === 0) && DB) {
+      console.log(`⚠️ [v9.6.33 JUSTIF FALLBACK] D2 vide pour ${date} → Tentative D1...`)
+      
+      try {
+        let d1Query = `
+          SELECT * FROM downtime_justifications 
+          WHERE production_date = ?
+        `
+        const d1Bindings: any[] = [date]
+        
+        if (team !== 'all') {
+          d1Query += ` AND team_number = ?`
+          d1Bindings.push(parseInt(team))
+        }
+        
+        const d1Result = await DB.prepare(d1Query).bind(...d1Bindings).all()
+        
+        if (d1Result.results && d1Result.results.length > 0) {
+          console.log(`✅ [v9.6.33 JUSTIF FALLBACK] ${d1Result.results.length} justifications trouvées dans D1`)
+          
+          // Sync automatique vers D2 (fire-and-forget)
+          try {
+            for (const j of d1Result.results as any[]) {
+              await D2.prepare(`
+                INSERT OR REPLACE INTO downtime_justifications
+                (production_date, hour, team_number, equipment_id, equipment_name, cause,
+                 duration_minutes, is_planned, comment, created_at, synced_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+              `).bind(
+                j.production_date, j.hour, j.team_number, j.equipment_id, j.equipment_name,
+                j.cause, j.duration_minutes, j.is_planned, j.comment, j.created_at
+              ).run()
+            }
+            console.log(`🔄 [v9.6.33 JUSTIF FALLBACK] Justifications D1 synchronisées vers D2 pour ${date}`)
+          } catch (syncError) {
+            console.warn(`⚠️ [v9.6.33 JUSTIF FALLBACK] Sync échouée:`, syncError)
+          }
+          
+          return c.json({
+            success: true,
+            source: 'D1_FALLBACK',
+            readonly: true,
+            data: d1Result.results || [],
+            fallback: true
+          })
+        }
+      } catch (d1Error) {
+        console.error(`❌ [v9.6.33 JUSTIF FALLBACK] Erreur D1:`, d1Error)
+      }
+    }
     
     return c.json({
       success: true,
