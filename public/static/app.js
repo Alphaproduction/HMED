@@ -17499,6 +17499,18 @@ function loadMainTableData() {
     return;
   }
   
+  // 🚫 v9.6.31 FIX CRITIQUE: En mode historique, NE PAS charger depuis D1
+  // Le chargement des données est géré par loadProductionData() via D2
+  // Cette fonction loadMainTableData() ne doit charger que les données PRODUCTION (D1)
+  const isHistoryMode = window.IS_HISTORY_MODE || window.FORCE_HISTORY_MODE;
+  if (isHistoryMode) {
+    console.log('🚫 [v9.6.31] loadMainTableData() BLOQUÉ - Mode historique actif');
+    console.log('   → IS_HISTORY_MODE:', window.IS_HISTORY_MODE);
+    console.log('   → FORCE_HISTORY_MODE:', window.FORCE_HISTORY_MODE);
+    console.log('   → Données chargées par loadProductionData() via /api/history');
+    return; // NE PAS charger depuis D1 en mode historique
+  }
+  
   // 🔥 v4.0.38: LIRE LA DATE depuis tableDateFilter et mettre à jour dashboard.currentDate
   const dateFilter = document.getElementById('tableDateFilter');
   if (dateFilter && dateFilter.value) {
