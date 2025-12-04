@@ -4093,21 +4093,25 @@ class ProductionDashboard {
     const stateManagerDirtyCount = window.ProductionStateManager?.getDirtyCount?.() || 0;
     const syncDirtyCount = window.ProductionSync?.getDirtyRows?.()?.size || 0;
     
-    console.log(`🔄 [v9.5.1] loadProductionData() APPELÉ`);
+    console.log(`🔄 [v9.6.29] loadProductionData() APPELÉ`);
     console.log(`   📊 StateManager existe: ${stateManagerExists}`);
     console.log(`   📊 StateManager.dirtyCount: ${stateManagerDirtyCount}`);
     console.log(`   📊 ProductionSync.dirtyRows.size: ${syncDirtyCount}`);
+    console.log(`   🔒 IS_HISTORY_MODE: ${window.IS_HISTORY_MODE}`);
+    console.log(`   🔒 FORCE_HISTORY_MODE: ${window.FORCE_HISTORY_MODE}`);
     if (stateManagerExists && stateManagerDirtyCount > 0) {
       console.log(`   📋 Dirty rows: [${Array.from(window.ProductionStateManager.getDirtyRows()).join(', ')}]`);
     }
     
-    // 🚨 v9.6.27 FIX CRITIQUE: En mode HISTORIQUE, IGNORER les dirty rows et les clearer
+    // 🚨 v9.6.29 FIX CRITIQUE: En mode HISTORIQUE, IGNORER les dirty rows et les clearer
     // Les dirty rows concernent la date de production (aujourd'hui), pas l'historique
     // L'utilisateur veut VOIR l'historique, les modifications non sauvées de D1 ne s'appliquent pas à D2
     const isHistoryModeActive = window.IS_HISTORY_MODE === true || window.FORCE_HISTORY_MODE === true;
     
+    console.log(`🔍 [v9.6.29] isHistoryModeActive CALCULÉ: ${isHistoryModeActive}`);
+    
     if (isHistoryModeActive) {
-      console.log(`📖 [v9.6.27] MODE HISTORIQUE ACTIF → BYPASS dirty rows check`);
+      console.log(`📖 [v9.6.29] MODE HISTORIQUE ACTIF → BYPASS dirty rows check`);
       console.log(`   📊 IS_HISTORY_MODE: ${window.IS_HISTORY_MODE}`);
       console.log(`   📊 FORCE_HISTORY_MODE: ${window.FORCE_HISTORY_MODE}`);
       
@@ -4126,7 +4130,7 @@ class ProductionDashboard {
         window.ProductionSync.clearDirtyRows();
       }
       
-      console.log(`✅ [v9.6.27] Dirty rows cleared → loadProductionData() AUTORISÉ (historique)`);
+      console.log(`✅ [v9.6.29] Dirty rows cleared → loadProductionData() AUTORISÉ (historique)`);
     } else {
       // 🚨 v9.5.6: VÉRIFICATION DIRTY ROWS UNIQUEMENT (pas user activity au démarrage)
       // 1. Instant locks (Set global synchrone)
