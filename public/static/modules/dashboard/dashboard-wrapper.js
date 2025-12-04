@@ -67,9 +67,32 @@ export function wrapDashboardWithEvents(dashboardInstance) {
 
   // ====================================================================
   // WRAPPER: displayProductionData()
+  // 🔥 v9.6.38: FIX CRITIQUE - Async/await + protection anti-récursion
+  // PROBLÈME: displayProductionData rappelé avec 0 lignes PENDANT exécution
+  // CAUSE: wrapper sync avec fonction async + pas de mutex
   // ====================================================================
   const originalDisplayProductionData = dashboardInstance.displayProductionData;
-  dashboardInstance.displayProductionData = function(data) {
+  let _displayInProgress = false;  // 🔒 Mutex anti-récursion
+  let _lastDisplayDataLength = -1; // 🔍 Traçage dernier appel
+  
+  dashboardInstance.displayProductionData = async function(data) {
+    // 🔒 v9.6.38: Protection anti-récursion CRITIQUE
+    // Si un appel est déjà en cours, ignorer les appels avec data vide
+    if (_displayInProgress) {
+      if (!data || data.length === 0) {
+        console.warn(`🚫 [v9.6.38 MUTEX] displayProductionData(${data?.length || 0}) BLOQUÉ - appel en cours avec ${_lastDisplayDataLength} lignes`);
+        return; // IGNORER appel récursif avec données vides
+      }
+      // Si données non vides, autoriser (mise à jour légitime)
+      console.log(`⚠️ [v9.6.38] displayProductionData(${data.length}) pendant exécution - autorisé car données valides`);
+    }
+    
+    // 🔒 Verrouiller le mutex
+    _displayInProgress = true;
+    _lastDisplayDataLength = data?.length || 0;
+    
+    console.log(`🔄 [v9.6.38 WRAPPER] displayProductionData DÉBUT - ${data?.length || 0} lignes`);
+    
     // Émettre avant render
     eventBus.emitSync(EVENTS.TABLE.UPDATED, {
       rowCount: data?.length || 0,
@@ -77,21 +100,29 @@ export function wrapDashboardWithEvents(dashboardInstance) {
     });
 
     try {
-      // Appel original
-      const result = originalDisplayProductionData.call(this, data);
+      // 🔧 v9.6.38: AWAIT sur fonction async originale
+      const result = await originalDisplayProductionData.call(this, data);
 
-      // Sauvegarder dans contexte
-      appContext.setShared('productionData', data);
+      // Sauvegarder dans contexte SEULEMENT si données valides
+      if (data && data.length > 0) {
+        appContext.setShared('productionData', data);
+      } else {
+        console.warn(`⚠️ [v9.6.38] setShared SKIP - data vide (${data?.length || 0})`);
+      }
 
       // Émettre après render
       eventBus.emitSync(EVENTS.TABLE.RENDERED, {
         rowCount: data?.length || 0
       });
 
+      console.log(`✅ [v9.6.38 WRAPPER] displayProductionData FIN - ${data?.length || 0} lignes`);
       return result;
     } catch (error) {
       logger.error('[DashboardWrapper] Erreur displayProductionData:', error);
       throw error;
+    } finally {
+      // 🔓 Déverrouiller le mutex
+      _displayInProgress = false;
     }
   };
 

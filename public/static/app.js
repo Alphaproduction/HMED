@@ -1,7 +1,17 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.37 - FIX CACHE CRITIQUE: Forcer reload JS après mise à jour
-// MISE À JOUR: 2025-12-04 (Fix: navigateur gardait v9.6.32 en cache → btn-return-today absent)
+// VERSION: v9.6.38 - FIX CRITIQUE: displayProductionData mutex anti-récursion
+// MISE À JOUR: 2025-12-04
+// 
+// 🔥 v9.6.38 FIX CRITIQUE: displayProductionData rappelé avec 0 lignes
+//    - ROOT CAUSE: Pendant updateTableRowData, displayProductionData était rappelé
+//    - SYMPTÔME: Log "displayProductionData appelé avec 19 lignes" puis "0 lignes"
+//    - CONSÉQUENCE: Table vidée, 16 lignes marquées dirty, données corrompues
+//    - SOLUTION 1: Wrapper dashboard-wrapper.js rendu async/await
+//    - SOLUTION 2: Mutex _displayDataInProgress dans displayProductionData
+//    - SOLUTION 3: Ignorer appels récursifs avec data.length === 0
+// 
+// 🔥 v9.6.37 FIX CACHE: Forcer reload JS après mise à jour
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
 //    - ROOT CAUSE: Sans bookmark, GET /api/production peut router vers replica stale
@@ -4797,13 +4807,41 @@ class ProductionDashboard {
   
   async displayProductionData(data) {  // 🔧 v4.0.187: ASYNC pour attendre API justifications
     // 🔥 v9.3.77: LOG TRAÇAGE displayProductionData
-    console.log(`🔥🔥🔥 [v9.3.77 DISPLAY DATA] displayProductionData appelé avec ${data.length} lignes`);
+    console.log(`🔥🔥🔥 [v9.3.77 DISPLAY DATA] displayProductionData appelé avec ${data?.length || 0} lignes`);
     console.log(`   → Timestamp: ${Date.now()}`);
     console.log(`   → dirtyRows.size: ${window.ProductionSync?.getDirtyRows()?.size || 0}`);
     
+    // 🔒 v9.6.38: PROTECTION - data doit être un tableau
+    if (!Array.isArray(data)) {
+      console.error(`❌ [v9.6.38] displayProductionData: data n'est pas un tableau!`, typeof data);
+      data = [];
+    }
+    
+    // 🔒 v9.6.38: PROTECTION MUTEX - Si exécution déjà en cours avec données valides
+    // et nouvel appel avec 0 lignes → BLOQUER (appel récursif parasite)
+    if (this._displayDataInProgress && data.length === 0 && this._lastValidDataLength > 0) {
+      console.warn(`🚫 [v9.6.38] displayProductionData(0) BLOQUÉ - exécution en cours avec ${this._lastValidDataLength} lignes`);
+      return;
+    }
+    
+    // Initialiser le mutex si non défini
+    if (typeof this._displayDataInProgress === 'undefined') {
+      this._displayDataInProgress = false;
+      this._lastValidDataLength = 0;
+    }
+    
+    // Marquer début d'exécution
+    this._displayDataInProgress = true;
+    if (data.length > 0) {
+      this._lastValidDataLength = data.length;
+    }
+    
     // Mode unifié - Tableau unique pour les deux équipes
     const tbody = document.getElementById('productionTableBody');
-    if (!tbody) return;
+    if (!tbody) {
+      this._displayDataInProgress = false;
+      return;
+    }
     
     // 🔧 v4.0.52: NORMALISER les heures au format HHh-HHh
     // Corriger les anciennes données avec format HH:MM vers HHh-HHh
@@ -5051,6 +5089,10 @@ class ProductionDashboard {
         logger.warn("⚠️ Impossible de forcer la mise à jour initiale du graphique - window.productionChart non prêt.");
       }
     }, 500);
+    
+    // 🔓 v9.6.38: Déverrouiller le mutex à la fin de displayProductionData
+    this._displayDataInProgress = false;
+    console.log(`✅ [v9.6.38] displayProductionData TERMINÉ - mutex libéré`);
   }
   
   generateAllHours() {
