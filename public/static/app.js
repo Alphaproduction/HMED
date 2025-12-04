@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.34 - FIX TABLEAU HISTORIQUE: Double vérification flag+date
-// MISE À JOUR: 2025-12-04 (Fix: loadMainTableData() bloqué si date < today)
+// VERSION: v9.6.35 - FIX MÉLANGE JUSTIFICATIONS: Nettoyage justifiedDowntimes
+// MISE À JOUR: 2025-12-04 (Fix: justifications d'anciennes dates mélangées)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
 //    - ROOT CAUSE: Sans bookmark, GET /api/production peut router vers replica stale
@@ -4130,6 +4130,14 @@ class ProductionDashboard {
         window.ProductionSync.clearDirtyRows();
       }
       
+      // 🧹 v9.6.35 FIX CRITIQUE: Nettoyer justifiedDowntimes AVANT chargement nouvelle date
+      // ROOT CAUSE: Les justifications de l'ancienne date (ex: 04/12) restaient en mémoire
+      // et étaient affichées pour la nouvelle date (ex: 03/12)
+      if (this.justifiedDowntimes && this.justifiedDowntimes.size > 0) {
+        console.log(`   🧹 [v9.6.35] Clearing ${this.justifiedDowntimes.size} justifications résiduelles`);
+        this.justifiedDowntimes.clear();
+      }
+      
       console.log(`✅ [v9.6.29] Dirty rows cleared → loadProductionData() AUTORISÉ (historique)`);
     } else {
       // 🚨 v9.5.6: VÉRIFICATION DIRTY ROWS UNIQUEMENT (pas user activity au démarrage)
@@ -4194,6 +4202,16 @@ class ProductionDashboard {
       window.APP_STATE.appState = 'LOADING';
       window.APP_STATE.isInitialDataLoad = true;
       console.log('🚦 [v4.0.184] État: LOADING - Sauvegardes BLOQUÉES');
+      
+      // 🧹 v9.6.35 FIX CRITIQUE: TOUJOURS nettoyer justifiedDowntimes au début du chargement
+      // ROOT CAUSE: Les justifications d'une date précédente restaient dans la Map
+      // et étaient mélangées avec les nouvelles justifications
+      // EXEMPLE: Passer de 04/12 à 03/12 → justifications du 04 apparaissaient pour le 03
+      if (this.justifiedDowntimes && this.justifiedDowntimes.size > 0) {
+        console.log(`🧹 [v9.6.35] PRÉ-NETTOYAGE: ${this.justifiedDowntimes.size} justifications avant chargement`);
+        this.justifiedDowntimes.clear();
+        console.log(`✅ [v9.6.35] justifiedDowntimes vidé AVANT chargement nouvelle date`);
+      }
       
       console.log('🔒 [v4.0.158 ÉTAPE 1/5] CHARGEMENT depuis BDD...');
       
