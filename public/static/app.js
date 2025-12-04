@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.36 - FIX BOUTON SORTIE HISTORIQUE: Ajout "Retour Aujourd'hui"
-// MISE À JOUR: 2025-12-04 (Fix: bouton sortie historique manquant pour dates passées)
+// VERSION: v9.6.37 - FIX CACHE CRITIQUE: Forcer reload JS après mise à jour
+// MISE À JOUR: 2025-12-04 (Fix: navigateur gardait v9.6.32 en cache → btn-return-today absent)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
 //    - ROOT CAUSE: Sans bookmark, GET /api/production peut router vers replica stale
