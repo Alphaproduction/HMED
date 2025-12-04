@@ -4153,25 +4153,34 @@ class ProductionDashboard {
     
     console.log(`✅ [v9.5.6] loadProductionData() AUTORISÉ - aucun dirty row`);
     
-    // 🔥 v4.0.242: PAC COUCHE 1 - Bloquer si saisie active
-    if (window.isInputActive) {
-      logger.warn('🛑 [PAC v4.0.242] loadProductionData BLOQUÉ: Saisie utilisateur active.');
-      return;
+    // 🔥 v9.6.28: En mode historique, BYPASSER toutes les protections
+    // L'utilisateur a EXPLICITEMENT demandé à voir l'historique - on doit le charger
+    if (!isHistoryModeActive) {
+      // 🔥 v4.0.242: PAC COUCHE 1 - Bloquer si saisie active (production uniquement)
+      if (window.isInputActive) {
+        logger.warn('🛑 [PAC v4.0.242] loadProductionData BLOQUÉ: Saisie utilisateur active.');
+        return;
+      }
+      
+      // 🔒 v4.0.158: MUTEX - Empêche appels concurrents (production uniquement)
+      if (isGlobalLoading) {
+        console.warn('⚠️ [MUTEX v4.0.158] loadProductionData() déjà en cours, SKIP');
+        return;
+      }
+      
+      // 🛑 v4.0.168: ANTI-BOUCLE - Throttling timestamp (production uniquement)
+      const now = Date.now();
+      if (this._lastLoadProductionTime && (now - this._lastLoadProductionTime < 5000)) {
+        console.warn(`🛑 [v4.0.168 ANTI-LOOP] loadProductionData() bloqué - Dernier appel il y a ${now - this._lastLoadProductionTime}ms`);
+        return;
+      }
+      this._lastLoadProductionTime = now;
+    } else {
+      console.log(`📖 [v9.6.28] MODE HISTORIQUE → BYPASS protections (PAC, MUTEX, ANTI-LOOP)`);
+      // Réinitialiser le timestamp et déverrouiller le mutex pour permettre le chargement
+      this._lastLoadProductionTime = 0;
+      isGlobalLoading = false; // Forcer le déverrouillage en mode historique
     }
-    
-    // 🔒 v4.0.158: MUTEX - Empêche appels concurrents
-    if (isGlobalLoading) {
-      console.warn('⚠️ [MUTEX v4.0.158] loadProductionData() déjà en cours, SKIP');
-      return;
-    }
-    
-    // 🛑 v4.0.168: ANTI-BOUCLE - Throttling timestamp (5 secondes minimum entre appels)
-    const now = Date.now();
-    if (this._lastLoadProductionTime && (now - this._lastLoadProductionTime < 5000)) {
-      console.warn(`🛑 [v4.0.168 ANTI-LOOP] loadProductionData() bloqué - Dernier appel il y a ${now - this._lastLoadProductionTime}ms`);
-      return;
-    }
-    this._lastLoadProductionTime = now;
     
     try {
       isGlobalLoading = true; // 🔒 VERROUILLER
