@@ -1070,9 +1070,23 @@ class DateNavigationManager {
   
   /**
    * 📅 Définir une date et recharger les données
+   * 🔒 v9.6.19: PROTECTION CRITIQUE - Bloquer autoSaveRow AVANT changement de date
    */
   setDate(date) {
     const formattedDate = this.formatDate(date);
+    
+    // 🔒 v9.6.19 FIX CRITIQUE: Déterminer IMMÉDIATEMENT si c'est une date historique
+    // AVANT de changer la date dans l'input (pour bloquer autoSaveRow)
+    const today = new Date().toISOString().split('T')[0];
+    const isHistoryDate = formattedDate !== today;
+    
+    if (isHistoryDate && !window.IS_HISTORY_MODE) {
+      // 🛑 BLOQUER IMMÉDIATEMENT les sauvegardes automatiques
+      window.IS_HISTORY_MODE = true;
+      window.ProductionSync?.pause?.();
+      console.log(`🔒 [v9.6.19 setDate] IS_HISTORY_MODE=true ACTIVÉ IMMÉDIATEMENT - Date: ${formattedDate}`);
+    }
+    
     this.productionDateInput.value = formattedDate;
     
     // Mettre à jour le mois du calendrier
@@ -1399,9 +1413,23 @@ class DateNavigationManager {
   
   /**
    * 📅 Sélectionner un jour et fermer le modal
+   * 🔒 v9.6.19: PROTECTION CRITIQUE - Activer IS_HISTORY_MODE IMMÉDIATEMENT
    */
   selectDate(dateString) {
     console.log('📅 [selectDate] DÉBUT - Date cliquée:', dateString);
+    
+    // 🔒 v9.6.19 FIX CRITIQUE: Déterminer IMMÉDIATEMENT si c'est une date historique
+    // AVANT de changer la date (pour bloquer autoSaveRow)
+    const today = new Date().toISOString().split('T')[0];
+    const isHistoryDate = dateString !== today;
+    
+    if (isHistoryDate) {
+      // 🛑 BLOQUER IMMÉDIATEMENT les sauvegardes automatiques
+      window.IS_HISTORY_MODE = true;
+      window.ProductionSync?.pause?.();
+      console.log(`🔒 [v9.6.19] IS_HISTORY_MODE=true ACTIVÉ IMMÉDIATEMENT avant changement de date`);
+    }
+    
     const date = new Date(dateString);
     this.setDate(date);
     this.closeHistoryModal();

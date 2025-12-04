@@ -1,5 +1,13 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.17 - JOURNAL D'AUDIT IMMUABLE
+ * 🔄 PRODUCTION SYNC v9.6.19 - PROTECTION CHANGEMENT DATE
+ * 
+ * 🚨 v9.6.19 CHANGELOG:
+ * - FIX CRITIQUE: IS_HISTORY_MODE maintenant activé IMMÉDIATEMENT dans setDate()
+ *   AVANT le déclenchement de l'événement 'change' qui appelle loadProductionData
+ * - Problème: autoSaveRow était appelé ENTRE le changement de date et loadProductionData
+ *   => IS_HISTORY_MODE n'était pas encore true => lignes NULL envoyées
+ * 
+ * ANCIEN v9.6.17 - JOURNAL D'AUDIT IMMUABLE
  * 
  * 🚨 v9.6.13 CHANGELOG CRITIQUE:
  * - FIX: enqueueChange() REJETTE maintenant les lignes vides (produced=null, compliant=null, comment='')
