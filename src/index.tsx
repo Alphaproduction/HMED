@@ -32,7 +32,42 @@ type Variables = {
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
-// 🔗 v4.0.83: Monter les routes modulaires (APRÈS déclaration de app)
+// 🚨 v9.6.32 FIX CRITIQUE: Middleware AVANT routes pour que c.get('session') fonctionne
+// CORS d'abord (permet les requêtes cross-origin)
+app.use('/api/*', cors())
+
+// 🚨 v9.6.32: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
+// Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
+// DOIT être AVANT les routes pour que c.get('session') retourne la session
+app.use('/api/*', async (c, next) => {
+  const { DB } = c.env
+  
+  // Récupérer le bookmark depuis le header (si client l'envoie)
+  const clientBookmark = c.req.header('x-d1-bookmark')
+  
+  // Créer une session D1 avec cohérence séquentielle
+  // - Si bookmark fourni : garantit que la session voit au moins cet état
+  // - Sinon 'first-unconstrained' : première requête peut aller vers n'importe quel replica
+  const bookmark = clientBookmark || 'first-unconstrained'
+  
+  // @ts-ignore - D1 Sessions API (disponible en production)
+  const session = DB.withSession ? DB.withSession(bookmark) : DB
+  
+  // Stocker la session dans le contexte pour les routes
+  c.set('session', session as D1DatabaseSession)
+  
+  await next()
+  
+  // Après traitement, retourner le bookmark au client
+  // Le client peut l'inclure dans la prochaine requête pour garantir la cohérence
+  // @ts-ignore
+  if (session.getBookmark) {
+    // @ts-ignore
+    c.res.headers.set('x-d1-bookmark', session.getBookmark())
+  }
+})
+
+// 🔗 v4.0.83: Monter les routes modulaires (APRÈS middlewares)
 // Note: Routes production migrées vers src/routes/production.ts
 // 🔧 CRITICAL FIX: Monter sur /api/production (pas -NEW) pour compatibilité frontend
 app.route("/api/production", productionRoutes)
@@ -257,39 +292,6 @@ app.get('/api/palettisation/historique/:date', async (c) => {
 })
 
 // ====================================================================
-
-// 🚨 v2.3.11: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
-// Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
-app.use('/api/*', async (c, next) => {
-  const { DB } = c.env
-  
-  // Récupérer le bookmark depuis le header (si client l'envoie)
-  const clientBookmark = c.req.header('x-d1-bookmark')
-  
-  // Créer une session D1 avec cohérence séquentielle
-  // - Si bookmark fourni : garantit que la session voit au moins cet état
-  // - Sinon 'first-unconstrained' : première requête peut aller vers n'importe quel replica
-  const bookmark = clientBookmark || 'first-unconstrained'
-  
-  // @ts-ignore - D1 Sessions API (disponible en production)
-  const session = DB.withSession ? DB.withSession(bookmark) : DB
-  
-  // Stocker la session dans le contexte pour les routes
-  c.set('session', session as D1DatabaseSession)
-  
-  await next()
-  
-  // Après traitement, retourner le bookmark au client
-  // Le client peut l'inclure dans la prochaine requête pour garantir la cohérence
-  // @ts-ignore
-  if (session.getBookmark) {
-    // @ts-ignore
-    c.res.headers.set('x-d1-bookmark', session.getBookmark())
-  }
-})
-
-// Middleware
-app.use('/api/*', cors())
 
 // 📦 v4.0.160: Route pour servir backups.html directement (AVANT serveStatic)
 app.get('/static/backups.html', (c) => {
@@ -1329,7 +1331,7 @@ app.get('/', (c) => {
   // - Résultat affiché EN MINUTES (pas en heures)
   // - Bouton "Modifier" pour rééditer
   // - Interface réduite et propre
-  const APP_VERSION = '9.6.31-' + Date.now();
+  const APP_VERSION = '9.6.32-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
