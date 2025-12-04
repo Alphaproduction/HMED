@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.35 - FIX MÉLANGE JUSTIFICATIONS: Nettoyage justifiedDowntimes
-// MISE À JOUR: 2025-12-04 (Fix: justifications d'anciennes dates mélangées)
+// VERSION: v9.6.36 - FIX BOUTON SORTIE HISTORIQUE: Ajout "Retour Aujourd'hui"
+// MISE À JOUR: 2025-12-04 (Fix: bouton sortie historique manquant pour dates passées)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
 //    - ROOT CAUSE: Sans bookmark, GET /api/production peut router vers replica stale
@@ -4568,15 +4568,23 @@ class ProductionDashboard {
         // Créer l'indicateur s'il n'existe pas
         indicator = document.createElement('div');
         indicator.id = 'history-mode-indicator';
-        // 🆕 v9.6.22: Ajouter bouton pour quitter mode historique si c'est aujourd'hui
+        // 🆕 v9.6.36: TOUJOURS afficher un bouton pour sortir du mode historique
+        // Avant v9.6.36: Le bouton n'apparaissait que si isToday === true
+        // Problème signalé: "LE BOUTON POUR SORTIR DE L HISTORIQUE N EXISTE PLUS"
         const today = new Date().toISOString().split('T')[0];
         const isToday = this.currentDate === today;
+        // v9.6.36: Bouton différent selon la date, mais TOUJOURS présent
         const exitButtonHtml = isToday ? `
             <button id="btn-exit-history-mode" class="btn-exit-history" title="Revenir en mode production">
               <i class="fas fa-edit"></i>
               <span>Mode Édition</span>
             </button>
-        ` : '';
+        ` : `
+            <button id="btn-return-today" class="btn-exit-history" title="Retourner à la date du jour en mode production">
+              <i class="fas fa-calendar-day"></i>
+              <span>Retour Aujourd'hui</span>
+            </button>
+        `;
         
         indicator.innerHTML = `
           <div class="history-indicator-content">
@@ -4728,6 +4736,38 @@ class ProductionDashboard {
           this.loadProductionData();
           
           console.log('✏️✏️✏️ [v9.6.22] Mode PRODUCTION RÉACTIVÉ - Sauvegardes ACTIVES');
+        });
+        
+        // 🆕 v9.6.36: Lier le bouton "Retour Aujourd'hui" pour les dates passées
+        document.getElementById('btn-return-today')?.addEventListener('click', () => {
+          console.log('📅📅📅 [v9.6.36] Bouton Retour Aujourd\'hui cliqué');
+          
+          // 1️⃣ Obtenir la date du jour
+          const today = new Date().toISOString().split('T')[0];
+          console.log(`📅 [v9.6.36] Date du jour: ${today}`);
+          
+          // 2️⃣ Désactiver les modes historiques
+          window.FORCE_HISTORY_MODE = false;
+          window.IS_HISTORY_MODE = false;
+          
+          // 3️⃣ Mettre à jour la date dans le sélecteur et le dashboard
+          const dateInput = document.getElementById('productionDate');
+          if (dateInput) {
+            dateInput.value = today;
+          }
+          this.currentDate = today;
+          window.AppContext.currentDate = today;
+          
+          // 4️⃣ Réactiver les sauvegardes
+          window.ProductionSync?.resume?.();
+          
+          // 5️⃣ Masquer l'indicateur
+          this.showHistoryModeIndicator(false);
+          
+          // 6️⃣ Recharger les données en mode production (D1)
+          this.loadProductionData();
+          
+          console.log('📅✅ [v9.6.36] RETOUR À AUJOURD\'HUI - Mode PRODUCTION RÉACTIVÉ');
         });
       }
       
