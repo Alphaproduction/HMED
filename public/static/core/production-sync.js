@@ -1,5 +1,5 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.13 - FIX CRITIQUE PERTE DONNÉES HISTORIQUE
+ * 🔄 PRODUCTION SYNC v9.6.17 - JOURNAL D'AUDIT IMMUABLE
  * 
  * 🚨 v9.6.13 CHANGELOG CRITIQUE:
  * - FIX: enqueueChange() REJETTE maintenant les lignes vides (produced=null, compliant=null, comment='')
@@ -202,9 +202,12 @@ class ProductionSync {
     
     const rowId = String(rowData.id);
     
-    // 🔥 v9.6.16: JOURNAL D'AUDIT (Boîte Noire) - Fire and Forget
+    // 🔥 v9.6.17: JOURNAL D'AUDIT IMMUABLE (Boîte Noire) - Fire and Forget
     // Envoyer immédiatement une trace de l'action manuelle dans D2
     // Cette trace est INDÉPENDANTE de la synchronisation production_data
+    // NOUVEAU: Capture de l'ancienne valeur pour traçabilité complète
+    const oldValue = this.getOldValueForRow(rowId);
+    
     this.sendAuditLog({
       action: 'UPDATE',
       id: rowData.id,
@@ -212,12 +215,13 @@ class ProductionSync {
       hour: rowData.hour,
       team_number: rowData.team_number,
       field: 'production_entry',
-      oldVal: null, // On pourrait stocker l'ancienne valeur si disponible
+      oldVal: oldValue ? JSON.stringify(oldValue) : null,
       newVal: JSON.stringify({
         quantity_produced: rowData.quantity_produced,
         quantity_compliant: rowData.quantity_compliant,
         operator_comment: rowData.operator_comment || ''
-      })
+      }),
+      client_timestamp: new Date().toISOString()
     });
     
     // 1️⃣ Sauvegarde de sécurité IMMÉDIATE (LocalStorage)
@@ -697,6 +701,83 @@ class ProductionSync {
       }
     }
     return this._sessionId;
+  }
+  
+  /**
+   * 🔥 v9.6.17: Récupère l'ancienne valeur d'une ligne pour l'audit trail
+   * Sources de données (par ordre de priorité):
+   * 1. AppContext.freshData (données confirmées depuis D1)
+   * 2. Dernière valeur dirty enregistrée
+   * 3. LocalStorage backup
+   */
+  getOldValueForRow(rowId) {
+    const stringRowId = String(rowId);
+    
+    // 1. Chercher dans AppContext.freshData (source de vérité confirmée)
+    if (window.AppContext?.freshData) {
+      const row = window.AppContext.freshData.find(r => 
+        String(r.id) === stringRowId
+      );
+      if (row) {
+        return {
+          quantity_produced: row.quantity_produced,
+          quantity_compliant: row.quantity_compliant,
+          operator_comment: row.operator_comment || ''
+        };
+      }
+    }
+    
+    // 2. Chercher dans le cache des anciennes valeurs (si disponible)
+    if (this._oldValuesCache?.has(stringRowId)) {
+      return this._oldValuesCache.get(stringRowId);
+    }
+    
+    // 3. Chercher dans ProductionStateManager (dernière valeur confirmée)
+    if (window.ProductionStateManager?.getConfirmedValues) {
+      const confirmed = window.ProductionStateManager.getConfirmedValues(stringRowId);
+      if (confirmed) {
+        return {
+          quantity_produced: confirmed.produced,
+          quantity_compliant: confirmed.compliant,
+          operator_comment: confirmed.comment || ''
+        };
+      }
+    }
+    
+    // 4. Fallback: chercher dans LocalStorage
+    try {
+      const rowElement = document.querySelector(`tr[data-id="${stringRowId}"]`);
+      if (rowElement) {
+        const date = rowElement.dataset.date;
+        const hour = rowElement.dataset.hour;
+        const team = rowElement.dataset.team;
+        const key = `prod_${date}_${hour}_${team}`;
+        const stored = localStorage.getItem(key);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          return {
+            quantity_produced: parsed.quantity_produced,
+            quantity_compliant: parsed.quantity_compliant,
+            operator_comment: parsed.operator_comment || ''
+          };
+        }
+      }
+    } catch (e) {
+      // Silencieux
+    }
+    
+    return null;
+  }
+  
+  /**
+   * 🔥 v9.6.17: Cache les anciennes valeurs avant modification
+   * Appelé au moment du focus sur un input
+   */
+  cacheOldValue(rowId, values) {
+    if (!this._oldValuesCache) {
+      this._oldValuesCache = new Map();
+    }
+    this._oldValuesCache.set(String(rowId), values);
   }
 
   // ==================================================================

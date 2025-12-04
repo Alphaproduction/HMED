@@ -85,35 +85,63 @@ historyRoutes.post('/init', async (c) => {
     
     await D2.batch(statements)
     
-    // 🔥 v9.6.16: Créer aussi la table manual_audit_logs
+    // 🔥 v9.6.17: Créer la table audit_trail IMMUABLE (Blockchain-like)
     await D2.prepare(`
-      CREATE TABLE IF NOT EXISTS manual_audit_logs (
+      CREATE TABLE IF NOT EXISTS audit_trail (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
+        timestamp TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
         action_type TEXT NOT NULL,
-        table_name TEXT NOT NULL,
+        table_name TEXT NOT NULL DEFAULT 'production_data',
         record_id INTEGER,
-        production_date TEXT,
-        hour TEXT,
-        team_number INTEGER,
+        production_date TEXT NOT NULL,
+        hour TEXT NOT NULL,
+        team_number INTEGER NOT NULL,
         field_name TEXT,
         old_value TEXT,
         new_value TEXT,
+        operator_id TEXT,
+        operator_name TEXT,
+        workstation TEXT,
+        change_reason TEXT,
+        supervisor_approval TEXT,
         user_agent TEXT,
+        ip_address TEXT,
         session_id TEXT,
-        synced_to_d1 INTEGER DEFAULT 1
+        client_timestamp TEXT,
+        previous_hash TEXT,
+        entry_hash TEXT NOT NULL,
+        sequence_number INTEGER,
+        is_verified INTEGER DEFAULT 0,
+        verified_by TEXT,
+        verified_at TEXT
       )
     `).run()
     
-    await D2.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON manual_audit_logs(timestamp)`).run()
-    await D2.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_date ON manual_audit_logs(production_date)`).run()
+    await D2.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_trail(timestamp)`).run()
+    await D2.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_date ON audit_trail(production_date)`).run()
+    await D2.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_hash ON audit_trail(entry_hash)`).run()
+    await D2.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_sequence ON audit_trail(sequence_number)`).run()
     
-    console.log('✅ [D2 INIT] Tables créées avec succès (incluant manual_audit_logs)')
+    // Table de métadonnées pour la chaîne d'intégrité
+    await D2.prepare(`
+      CREATE TABLE IF NOT EXISTS audit_chain_metadata (
+        id INTEGER PRIMARY KEY,
+        last_sequence_number INTEGER DEFAULT 0,
+        last_entry_hash TEXT,
+        chain_created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        last_verified_at TEXT,
+        total_entries INTEGER DEFAULT 0
+      )
+    `).run()
+    
+    await D2.prepare(`INSERT OR IGNORE INTO audit_chain_metadata (id, last_sequence_number) VALUES (1, 0)`).run()
+    
+    console.log('✅ [D2 INIT] Tables créées avec succès (incluant audit_trail IMMUABLE)')
     
     return c.json({ 
       success: true, 
       message: 'D2 database initialized successfully',
-      tables: ['production_data', 'downtime_justifications', 'sync_metadata', 'manual_audit_logs']
+      tables: ['production_data', 'downtime_justifications', 'sync_metadata', 'audit_trail', 'audit_chain_metadata']
     })
     
   } catch (error) {
@@ -123,54 +151,121 @@ historyRoutes.post('/init', async (c) => {
 })
 
 // ============================================================
-// 🔥 v9.6.16: JOURNAL D'AUDIT (Boîte Noire) - Fire and Forget
-// Trace chaque action manuelle de l'opérateur
+// 🔥 v9.6.17: JOURNAL D'AUDIT IMMUABLE (Blockchain-like)
+// Conforme BPF/GMP - Traçabilité Qualité
 // ============================================================
+
+/**
+ * Génère un hash SHA-256 pour l'intégrité de l'entrée
+ * Utilise l'API Web Crypto disponible dans Cloudflare Workers
+ */
+async function generateEntryHash(data: string): Promise<string> {
+  const encoder = new TextEncoder()
+  const dataBuffer = encoder.encode(data)
+  const hashBuffer = await crypto.subtle.digest('SHA-256', dataBuffer)
+  const hashArray = Array.from(new Uint8Array(hashBuffer))
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * POST /api/history/audit - Enregistre une entrée IMMUABLE
+ * Fire-and-Forget pour ne pas bloquer l'UI
+ */
 historyRoutes.post('/audit', async (c) => {
   try {
     const { D2 } = c.env
     
     if (!D2) {
-      // Silencieux - on ne bloque jamais la prod pour un log
       return c.json({ success: false }, 200)
     }
     
     const body = await c.req.json()
+    const timestamp = new Date().toISOString()
     
-    // Insertion asynchrone (Fire-and-Forget)
+    // 1️⃣ Récupérer les métadonnées de la chaîne
+    const metadata = await D2.prepare(
+      `SELECT last_sequence_number, last_entry_hash FROM audit_chain_metadata WHERE id = 1`
+    ).first() as any
+    
+    const newSequence = (metadata?.last_sequence_number || 0) + 1
+    const previousHash = metadata?.last_entry_hash || 'GENESIS'
+    
+    // 2️⃣ Construire les données pour le hash
+    const entryData = JSON.stringify({
+      sequence: newSequence,
+      previous: previousHash,
+      timestamp: timestamp,
+      action: body.action || 'UPDATE',
+      date: body.production_date || body.date,
+      hour: body.hour,
+      team: body.team_number || body.team,
+      field: body.field || 'production_entry',
+      oldVal: body.oldVal,
+      newVal: body.newVal,
+      operator: body.operator_id || body.operator_name,
+      reason: body.change_reason
+    })
+    
+    // 3️⃣ Générer le hash d'intégrité
+    const entryHash = await generateEntryHash(entryData)
+    
+    // 4️⃣ Insérer l'entrée IMMUABLE
     await D2.prepare(`
-      INSERT INTO manual_audit_logs 
-      (action_type, table_name, record_id, production_date, hour, team_number,
-       field_name, old_value, new_value, user_agent, session_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO audit_trail 
+      (timestamp, action_type, table_name, record_id, production_date, hour, team_number,
+       field_name, old_value, new_value, operator_id, operator_name, workstation,
+       change_reason, user_agent, ip_address, session_id, client_timestamp,
+       previous_hash, entry_hash, sequence_number)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
+      timestamp,
       body.action || 'UPDATE',
       'production_data',
       body.id || null,
-      body.production_date || body.date || null,
-      body.hour || null,
-      body.team_number || body.team || null,
+      body.production_date || body.date || '',
+      body.hour || '',
+      body.team_number || body.team || 0,
       body.field || 'production_entry',
       body.oldVal || null,
       body.newVal || null,
+      body.operator_id || null,
+      body.operator_name || null,
+      body.workstation || null,
+      body.change_reason || null,
       c.req.header('User-Agent') || 'Unknown',
-      body.session_id || null
+      c.req.header('CF-Connecting-IP') || c.req.header('X-Forwarded-For') || 'Unknown',
+      body.session_id || null,
+      body.client_timestamp || null,
+      previousHash,
+      entryHash,
+      newSequence
     ).run()
     
-    console.log(`📝 [AUDIT] ${body.action || 'UPDATE'} ${body.hour} T${body.team_number}: ${body.field}`)
+    // 5️⃣ Mettre à jour les métadonnées de la chaîne
+    await D2.prepare(`
+      UPDATE audit_chain_metadata 
+      SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
+      WHERE id = 1
+    `).bind(newSequence, entryHash).run()
     
-    return c.json({ success: true })
+    console.log(`📝 [AUDIT #${newSequence}] ${body.action || 'UPDATE'} ${body.hour} T${body.team_number} | Hash: ${entryHash.substring(0, 8)}...`)
+    
+    return c.json({ 
+      success: true, 
+      sequence: newSequence,
+      hash: entryHash 
+    })
     
   } catch (e) {
-    // On ne bloque JAMAIS la prod pour un log qui échoue
     console.error('⚠️ [AUDIT] Erreur (non bloquante):', e)
-    return c.json({ success: false }, 200) // On renvoie 200 quand même
+    return c.json({ success: false }, 200)
   }
 })
 
-// ============================================================
-// 🔥 v9.6.16: LECTURE DES LOGS D'AUDIT
-// ============================================================
+/**
+ * GET /api/history/audit/logs - Lecture des logs d'audit
+ * v9.6.17: Filtres améliorés pour interface utilisateur
+ */
 historyRoutes.get('/audit/logs', async (c) => {
   try {
     const { D2 } = c.env
@@ -180,16 +275,32 @@ historyRoutes.get('/audit/logs', async (c) => {
     }
     
     const date = c.req.query('date')
+    const dateFrom = c.req.query('date_from') // v9.6.17: Filtre période
+    const dateTo = c.req.query('date_to')     // v9.6.17: Filtre période
     const hour = c.req.query('hour')
+    const team = c.req.query('team')          // v9.6.17: Filtre équipe
+    const operator = c.req.query('operator')
+    const action = c.req.query('action')      // v9.6.17: Filtre type action
     const limit = parseInt(c.req.query('limit') || '100')
+    const offset = parseInt(c.req.query('offset') || '0') // v9.6.17: Pagination
     
-    let query = `SELECT * FROM manual_audit_logs`
+    let query = `SELECT * FROM audit_trail`
     const bindings: any[] = []
     const conditions: string[] = []
     
+    // Filtre date exacte ou période
     if (date) {
       conditions.push(`production_date = ?`)
       bindings.push(date)
+    } else if (dateFrom || dateTo) {
+      if (dateFrom) {
+        conditions.push(`production_date >= ?`)
+        bindings.push(dateFrom)
+      }
+      if (dateTo) {
+        conditions.push(`production_date <= ?`)
+        bindings.push(dateTo)
+      }
     }
     
     if (hour) {
@@ -197,24 +308,322 @@ historyRoutes.get('/audit/logs', async (c) => {
       bindings.push(hour)
     }
     
+    // v9.6.17: Filtre équipe
+    if (team && team !== 'all') {
+      conditions.push(`team_number = ?`)
+      bindings.push(parseInt(team))
+    }
+    
+    if (operator) {
+      conditions.push(`(operator_id = ? OR operator_name LIKE ? OR session_id = ?)`)
+      bindings.push(operator, `%${operator}%`, operator)
+    }
+    
+    // v9.6.17: Filtre type d'action
+    if (action) {
+      conditions.push(`action_type = ?`)
+      bindings.push(action)
+    }
+    
     if (conditions.length > 0) {
       query += ` WHERE ${conditions.join(' AND ')}`
     }
     
-    query += ` ORDER BY timestamp DESC LIMIT ?`
-    bindings.push(limit)
+    query += ` ORDER BY sequence_number DESC LIMIT ? OFFSET ?`
+    bindings.push(limit, offset)
     
     const result = await D2.prepare(query).bind(...bindings).all()
     
+    // v9.6.17: Compter le total pour la pagination
+    let countQuery = `SELECT COUNT(*) as total FROM audit_trail`
+    if (conditions.length > 0) {
+      // Retirer limit et offset des bindings pour le count
+      const countBindings = bindings.slice(0, -2)
+      countQuery += ` WHERE ${conditions.join(' AND ')}`
+      const countResult = await D2.prepare(countQuery).bind(...countBindings).first() as any
+      var totalCount = countResult?.total || 0
+    } else {
+      const countResult = await D2.prepare(`SELECT COUNT(*) as total FROM audit_trail`).first() as any
+      var totalCount = countResult?.total || 0
+    }
+    
     return c.json({
       success: true,
-      source: 'D2_AUDIT_LOG',
+      source: 'D2_AUDIT_TRAIL',
+      immutable: true,
       count: result.results?.length || 0,
+      total: totalCount,
+      offset: offset,
+      limit: limit,
       logs: result.results || []
     })
     
   } catch (error) {
     console.error('❌ [AUDIT LOGS] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
+ * GET /api/history/audit/verify - Vérification d'intégrité de la chaîne
+ */
+historyRoutes.get('/audit/verify', async (c) => {
+  try {
+    const { D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    // Récupérer toutes les entrées ordonnées par séquence
+    const entries = await D2.prepare(
+      `SELECT sequence_number, previous_hash, entry_hash, timestamp, action_type, 
+              production_date, hour, team_number, field_name, old_value, new_value,
+              operator_id, change_reason
+       FROM audit_trail ORDER BY sequence_number ASC`
+    ).all()
+    
+    const results = entries.results || []
+    let isValid = true
+    let brokenAt: number | null = null
+    let expectedHash = 'GENESIS'
+    
+    for (const entry of results as any[]) {
+      // Vérifier que previous_hash correspond au hash de l'entrée précédente
+      if (entry.previous_hash !== expectedHash) {
+        isValid = false
+        brokenAt = entry.sequence_number
+        break
+      }
+      
+      // Recalculer le hash pour vérifier l'intégrité
+      // IMPORTANT: Le format doit être IDENTIQUE à celui utilisé lors de la création
+      const entryData = JSON.stringify({
+        sequence: entry.sequence_number,
+        previous: entry.previous_hash,
+        timestamp: entry.timestamp,
+        action: entry.action_type,
+        date: entry.production_date,
+        hour: entry.hour,
+        team: entry.team_number,
+        field: entry.field_name,
+        oldVal: entry.old_value,
+        newVal: entry.new_value,
+        operator: entry.operator_id || entry.operator_name, // Utiliser la même logique que la création
+        reason: entry.change_reason
+      })
+      
+      const recalculatedHash = await generateEntryHash(entryData)
+      
+      if (recalculatedHash !== entry.entry_hash) {
+        isValid = false
+        brokenAt = entry.sequence_number
+        break
+      }
+      
+      expectedHash = entry.entry_hash
+    }
+    
+    // Mettre à jour la date de vérification
+    if (isValid) {
+      await D2.prepare(
+        `UPDATE audit_chain_metadata SET last_verified_at = CURRENT_TIMESTAMP WHERE id = 1`
+      ).run()
+    }
+    
+    return c.json({
+      success: true,
+      chain_valid: isValid,
+      total_entries: results.length,
+      broken_at_sequence: brokenAt,
+      verified_at: new Date().toISOString(),
+      message: isValid 
+        ? `✅ Chaîne d'audit intègre (${results.length} entrées vérifiées)`
+        : `❌ ALERTE: Chaîne brisée à la séquence #${brokenAt}`
+    })
+    
+  } catch (error) {
+    console.error('❌ [AUDIT VERIFY] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
+ * GET /api/history/audit/timeline - Chronologie des modifications par créneau
+ * v9.6.17: Pour affichage dans l'interface historique
+ */
+historyRoutes.get('/audit/timeline', async (c) => {
+  try {
+    const { D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    const date = c.req.query('date')
+    const team = c.req.query('team')
+    
+    if (!date) {
+      return c.json({ success: false, error: 'date parameter required' }, 400)
+    }
+    
+    // Récupérer toutes les modifications pour cette date, groupées par heure
+    let query = `
+      SELECT 
+        hour,
+        COUNT(*) as modification_count,
+        GROUP_CONCAT(DISTINCT session_id) as sessions,
+        MIN(timestamp) as first_modification,
+        MAX(timestamp) as last_modification,
+        json_group_array(json_object(
+          'id', id,
+          'timestamp', timestamp,
+          'action', action_type,
+          'field', field_name,
+          'old_value', old_value,
+          'new_value', new_value,
+          'sequence', sequence_number,
+          'hash', substr(entry_hash, 1, 12)
+        )) as modifications
+      FROM audit_trail
+      WHERE production_date = ?
+    `
+    const bindings: any[] = [date]
+    
+    if (team && team !== 'all') {
+      query += ` AND team_number = ?`
+      bindings.push(parseInt(team))
+    }
+    
+    query += ` GROUP BY hour ORDER BY hour ASC`
+    
+    const result = await D2.prepare(query).bind(...bindings).all()
+    
+    // Parser les JSON groupés
+    const timeline = (result.results || []).map((row: any) => ({
+      hour: row.hour,
+      modification_count: row.modification_count,
+      sessions: row.sessions ? row.sessions.split(',').filter(Boolean) : [],
+      first_modification: row.first_modification,
+      last_modification: row.last_modification,
+      modifications: JSON.parse(row.modifications || '[]')
+    }))
+    
+    return c.json({
+      success: true,
+      source: 'D2_AUDIT_TIMELINE',
+      date: date,
+      team: team || 'all',
+      hourly_modifications: timeline,
+      total_hours_modified: timeline.length
+    })
+    
+  } catch (error) {
+    console.error('❌ [AUDIT TIMELINE] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
+ * GET /api/history/audit/summary - Résumé des modifications par date
+ * v9.6.17: Vue globale pour le calendrier
+ */
+historyRoutes.get('/audit/summary', async (c) => {
+  try {
+    const { D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    const days = parseInt(c.req.query('days') || '30')
+    
+    // Résumé des modifications par date
+    const result = await D2.prepare(`
+      SELECT 
+        production_date,
+        COUNT(*) as total_modifications,
+        COUNT(DISTINCT hour) as hours_modified,
+        COUNT(DISTINCT session_id) as unique_sessions,
+        COUNT(DISTINCT team_number) as teams_involved,
+        MIN(timestamp) as first_modification,
+        MAX(timestamp) as last_modification
+      FROM audit_trail
+      WHERE production_date >= date('now', '-' || ? || ' days')
+      GROUP BY production_date
+      ORDER BY production_date DESC
+    `).bind(days).all()
+    
+    return c.json({
+      success: true,
+      source: 'D2_AUDIT_SUMMARY',
+      days_requested: days,
+      summary: result.results || []
+    })
+    
+  } catch (error) {
+    console.error('❌ [AUDIT SUMMARY] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
+ * GET /api/history/audit/chain - Métadonnées de la chaîne d'audit
+ */
+historyRoutes.get('/audit/chain', async (c) => {
+  try {
+    const { D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    const metadata = await D2.prepare(
+      `SELECT * FROM audit_chain_metadata WHERE id = 1`
+    ).first()
+    
+    return c.json({
+      success: true,
+      chain: metadata
+    })
+    
+  } catch (error) {
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
+ * GET /api/history/audit/entry/:id - Détail d'une entrée avec preuve d'intégrité
+ */
+historyRoutes.get('/audit/entry/:id', async (c) => {
+  try {
+    const { D2 } = c.env
+    const id = c.req.param('id')
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    const entry = await D2.prepare(
+      `SELECT * FROM audit_trail WHERE id = ?`
+    ).bind(id).first()
+    
+    if (!entry) {
+      return c.json({ success: false, error: 'Entry not found' }, 404)
+    }
+    
+    return c.json({
+      success: true,
+      entry: entry,
+      integrity: {
+        sequence: (entry as any).sequence_number,
+        hash: (entry as any).entry_hash,
+        previous_hash: (entry as any).previous_hash,
+        message: 'Cette entrée fait partie d\'une chaîne immuable et vérifiable'
+      }
+    })
+    
+  } catch (error) {
     return c.json({ success: false, error: String(error) }, 500)
   }
 })

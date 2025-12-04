@@ -1323,7 +1323,7 @@ app.get('/', (c) => {
   // - Résultat affiché EN MINUTES (pas en heures)
   // - Bouton "Modifier" pour rééditer
   // - Interface réduite et propre
-  const APP_VERSION = '9.6.16-' + Date.now();
+  const APP_VERSION = '9.6.17-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -3191,6 +3191,8 @@ app.get('/', (c) => {
         <script src={`/static/core/production-state-manager.js?${cacheBuster}`}></script>
         {/* 🔥 v9.5.0: Système de sauvegarde avec DEBOUNCE 2s + NO DOM READ */}
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
+        {/* 📋 v9.6.17: JOURNAL D'AUDIT IMMUABLE - Interface de consultation */}
+        <script type="module" src={`/static/core/audit-viewer.js?${cacheBuster}`}></script>
         {/* 💾 v9.3.38: Système de sauvegarde en 4 COUCHES avec logs détaillés */}
         <script type="module" src={`/static/core/4-layer-save-system.js?${cacheBuster}`}></script>
         {/* 🚨 v9.3.60: ALERTES PRIORITAIRES + POLLING ACTIF D1 (3s) - Rechargement automatique */}

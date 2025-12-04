@@ -4179,6 +4179,9 @@ class ProductionDashboard {
         // 🔒 Désactiver autoSaveRow pour l'historique
         window.IS_HISTORY_MODE = true;
         window.ProductionSync?.pause?.();
+        
+        // 🔥 v9.6.17: Afficher l'indicateur de mode historique + bouton audit
+        this.showHistoryModeIndicator(true);
       } else {
         // ✏️ PRODUCTION: Utiliser D1 (base principale, lecture/écriture)
         apiEndpoint = `/api/production/${this.currentDate}?team=${this.currentTeam}`;
@@ -4187,6 +4190,9 @@ class ProductionDashboard {
         // 🔓 Réactiver autoSaveRow pour la production
         window.IS_HISTORY_MODE = false;
         window.ProductionSync?.resume?.();
+        
+        // 🔥 v9.6.17: Masquer l'indicateur de mode historique
+        this.showHistoryModeIndicator(false);
       }
       
       // CHARGER production (D1 ou D2 selon le mode)
@@ -4467,6 +4473,153 @@ class ProductionDashboard {
       // 🔓 CRITIQUE: TOUJOURS déverrouiller
       isGlobalLoading = false;
       console.log('🔓 [v4.0.158] MUTEX DÉVERROUILLÉ');
+    }
+  }
+  
+  /**
+   * 🔥 v9.6.17: Affiche/masque l'indicateur de mode historique avec bouton d'audit
+   * @param {boolean} show - Afficher ou masquer l'indicateur
+   */
+  showHistoryModeIndicator(show) {
+    // Créer ou récupérer l'indicateur
+    let indicator = document.getElementById('history-mode-indicator');
+    
+    if (show) {
+      if (!indicator) {
+        // Créer l'indicateur s'il n'existe pas
+        indicator = document.createElement('div');
+        indicator.id = 'history-mode-indicator';
+        indicator.innerHTML = `
+          <div class="history-indicator-content">
+            <div class="history-indicator-badge">
+              <i class="fas fa-history"></i>
+              <span>MODE HISTORIQUE</span>
+              <span class="history-readonly">LECTURE SEULE</span>
+            </div>
+            <div class="history-indicator-info">
+              <span class="history-date-label">Date:</span>
+              <span class="history-date-value" id="history-indicator-date">${this.currentDate}</span>
+            </div>
+            <button id="btn-view-audit-log" class="btn-view-audit" title="Voir le journal des modifications">
+              <i class="fas fa-clipboard-list"></i>
+              <span>Journal d'Audit</span>
+            </button>
+          </div>
+        `;
+        
+        // Ajouter les styles inline (pour être sûr qu'ils sont appliqués)
+        indicator.style.cssText = `
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+          color: white;
+          padding: 8px 16px;
+          z-index: 9998;
+          box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+          display: flex;
+          justify-content: center;
+          align-items: center;
+        `;
+        
+        document.body.insertBefore(indicator, document.body.firstChild);
+        
+        // Ajouter les styles pour les éléments internes
+        const style = document.createElement('style');
+        style.id = 'history-indicator-styles';
+        style.textContent = `
+          .history-indicator-content {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            justify-content: center;
+          }
+          .history-indicator-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 14px;
+          }
+          .history-readonly {
+            background: rgba(255,255,255,0.2);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+          }
+          .history-indicator-info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+          }
+          .history-date-label {
+            opacity: 0.8;
+          }
+          .history-date-value {
+            font-weight: 600;
+          }
+          .btn-view-audit {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+          }
+          .btn-view-audit:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-1px);
+          }
+          body.history-mode-active {
+            padding-top: 48px;
+          }
+          /* Désactiver les inputs en mode historique */
+          body.history-mode-active .production-input {
+            background-color: #f3f4f6 !important;
+            cursor: not-allowed;
+          }
+        `;
+        document.head.appendChild(style);
+        
+        // Lier le bouton audit
+        document.getElementById('btn-view-audit-log')?.addEventListener('click', () => {
+          if (window.AuditViewer) {
+            window.AuditViewer.show(this.currentDate, this.currentTeam);
+          } else {
+            console.warn('AuditViewer non disponible');
+            alert('Module d\'audit en cours de chargement...');
+          }
+        });
+      }
+      
+      // Mettre à jour la date affichée
+      const dateEl = document.getElementById('history-indicator-date');
+      if (dateEl) {
+        dateEl.textContent = this.currentDate;
+      }
+      
+      indicator.style.display = 'flex';
+      document.body.classList.add('history-mode-active');
+      console.log(`📋 [v9.6.17] Indicateur mode historique AFFICHÉ - Date: ${this.currentDate}`);
+      
+    } else {
+      // Masquer l'indicateur
+      if (indicator) {
+        indicator.style.display = 'none';
+      }
+      document.body.classList.remove('history-mode-active');
+      console.log(`📋 [v9.6.17] Indicateur mode historique MASQUÉ`);
     }
   }
   
