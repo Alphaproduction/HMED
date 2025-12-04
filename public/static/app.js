@@ -2824,13 +2824,19 @@ class ProductionDashboard {
           logger.debug('[productionDate change] Synchronisation tableDateFilter:', this.currentDate);
         }
         
-        // 🔥 v9.3.76: Protection DIRTY avant reload
-        const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
-        if (dirtyRows.size > 0) {
-          logger.warn(`🛡️ [v9.3.76 dateChange] ${dirtyRows.size} dirty rows → SKIP reload (attente saves)`);
-          // TODO: Afficher message utilisateur "Sauvegarde en cours, veuillez patienter"
-        } else {
+        // 🔥 v9.6.20: En mode HISTORIQUE, TOUJOURS charger (pas de dirty rows en lecture seule)
+        if (window.IS_HISTORY_MODE) {
+          logger.info(`📖 [v9.6.20 dateChange] MODE HISTORIQUE → Chargement IMMÉDIAT (D2 lecture seule)`);
           this.loadProductionData();
+        } else {
+          // 🔥 v9.3.76: Protection DIRTY avant reload (mode production uniquement)
+          const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+          if (dirtyRows.size > 0) {
+            logger.warn(`🛡️ [v9.3.76 dateChange] ${dirtyRows.size} dirty rows → SKIP reload (attente saves)`);
+            // TODO: Afficher message utilisateur "Sauvegarde en cours, veuillez patienter"
+          } else {
+            this.loadProductionData();
+          }
         }
       });
     }
@@ -4163,11 +4169,23 @@ class ProductionDashboard {
         console.warn(`⚠️ [v9.4.9] Aucun bookmark D1 disponible - première requête ou mode local`);
       }
       
-      // 🔒 v9.6.14: BASCULEMENT D1/D2 selon la date
-      // - Aujourd'hui → D1 (production) = lecture/écriture
+      // 🔒 v9.6.22: BASCULEMENT D1/D2 selon la date ET FORCE_HISTORY_MODE
+      // - Aujourd'hui → D1 (production) = lecture/écriture (SAUF si FORCE_HISTORY_MODE)
       // - Historique → D2 (history) = LECTURE SEULE
+      // - FORCE_HISTORY_MODE → D2 même pour aujourd'hui (opérateur a cliqué sur Historique)
       const today = new Date().toISOString().split('T')[0];
-      const isHistoryMode = this.currentDate !== today;
+      const isDateInPast = this.currentDate !== today;
+      const forceHistory = window.FORCE_HISTORY_MODE === true;
+      const isHistoryMode = isDateInPast || forceHistory;
+      
+      console.log(`🔀🔀🔀 [v9.6.22] ========================================`);
+      console.log(`🔀🔀🔀 [v9.6.22] BASCULEMENT D1/D2 CHECK`);
+      console.log(`🔀🔀🔀 [v9.6.22] today = ${today}`);
+      console.log(`🔀🔀🔀 [v9.6.22] currentDate = ${this.currentDate}`);
+      console.log(`🔀🔀🔀 [v9.6.22] isDateInPast = ${isDateInPast}`);
+      console.log(`🔀🔀🔀 [v9.6.22] FORCE_HISTORY_MODE = ${forceHistory}`);
+      console.log(`🔀🔀🔀 [v9.6.22] isHistoryMode (final) = ${isHistoryMode}`);
+      console.log(`🔀🔀🔀 [v9.6.22] ========================================`);
       
       // Déterminer l'endpoint API à utiliser
       let apiEndpoint;
@@ -4481,6 +4499,8 @@ class ProductionDashboard {
    * @param {boolean} show - Afficher ou masquer l'indicateur
    */
   showHistoryModeIndicator(show) {
+    console.log(`🎯🎯🎯 [v9.6.20] showHistoryModeIndicator(${show}) APPELÉ - Date: ${this.currentDate}`);
+    
     // Créer ou récupérer l'indicateur
     let indicator = document.getElementById('history-mode-indicator');
     
@@ -4489,6 +4509,16 @@ class ProductionDashboard {
         // Créer l'indicateur s'il n'existe pas
         indicator = document.createElement('div');
         indicator.id = 'history-mode-indicator';
+        // 🆕 v9.6.22: Ajouter bouton pour quitter mode historique si c'est aujourd'hui
+        const today = new Date().toISOString().split('T')[0];
+        const isToday = this.currentDate === today;
+        const exitButtonHtml = isToday ? `
+            <button id="btn-exit-history-mode" class="btn-exit-history" title="Revenir en mode production">
+              <i class="fas fa-edit"></i>
+              <span>Mode Édition</span>
+            </button>
+        ` : '';
+        
         indicator.innerHTML = `
           <div class="history-indicator-content">
             <div class="history-indicator-badge">
@@ -4504,6 +4534,7 @@ class ProductionDashboard {
               <i class="fas fa-clipboard-list"></i>
               <span>Journal d'Audit</span>
             </button>
+            ${exitButtonHtml}
           </div>
         `;
         
@@ -4581,6 +4612,24 @@ class ProductionDashboard {
             background: rgba(255,255,255,0.3);
             transform: translateY(-1px);
           }
+          .btn-exit-history {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #10b981;
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s;
+          }
+          .btn-exit-history:hover {
+            background: #059669;
+            transform: translateY(-1px);
+          }
           body.history-mode-active {
             padding-top: 48px;
           }
@@ -4601,6 +4650,26 @@ class ProductionDashboard {
             alert('Module d\'audit en cours de chargement...');
           }
         });
+        
+        // 🆕 v9.6.22: Lier le bouton "Mode Édition" pour quitter le mode historique
+        document.getElementById('btn-exit-history-mode')?.addEventListener('click', () => {
+          console.log('🔓🔓🔓 [v9.6.22] Bouton Mode Édition cliqué - Sortie du mode historique');
+          
+          // 1️⃣ Désactiver FORCE_HISTORY_MODE
+          window.FORCE_HISTORY_MODE = false;
+          window.IS_HISTORY_MODE = false;
+          
+          // 2️⃣ Réactiver les sauvegardes
+          window.ProductionSync?.resume?.();
+          
+          // 3️⃣ Masquer l'indicateur
+          this.showHistoryModeIndicator(false);
+          
+          // 4️⃣ Recharger les données en mode production (D1)
+          this.loadProductionData();
+          
+          console.log('✏️✏️✏️ [v9.6.22] Mode PRODUCTION RÉACTIVÉ - Sauvegardes ACTIVES');
+        });
       }
       
       // Mettre à jour la date affichée
@@ -4611,7 +4680,11 @@ class ProductionDashboard {
       
       indicator.style.display = 'flex';
       document.body.classList.add('history-mode-active');
-      console.log(`📋 [v9.6.17] Indicateur mode historique AFFICHÉ - Date: ${this.currentDate}`);
+      console.log(`📋📋📋 [v9.6.20] ========================================`);
+      console.log(`📋📋📋 [v9.6.20] MODE HISTORIQUE ACTIVÉ`);
+      console.log(`📋📋📋 [v9.6.20] Date: ${this.currentDate}`);
+      console.log(`📋📋📋 [v9.6.20] Bandeau VISIBLE: ${indicator?.style.display}`);
+      console.log(`📋📋📋 [v9.6.20] ========================================`);
       
     } else {
       // Masquer l'indicateur

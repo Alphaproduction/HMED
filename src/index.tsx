@@ -19,6 +19,12 @@ type Bindings = {
   D2: D1Database   // D2 - Historique (lecture seule)
 }
 
+// 🔥 v9.6.25: Types pour Cron Triggers
+interface ScheduledEvent {
+  cron: string
+  scheduledTime: number
+}
+
 // 🚨 v2.3.11: Ajout type pour D1 Session (sequential consistency)
 type Variables = {
   session: D1DatabaseSession // Session D1 avec bookmarks
@@ -1323,7 +1329,7 @@ app.get('/', (c) => {
   // - Résultat affiché EN MINUTES (pas en heures)
   // - Bouton "Modifier" pour rééditer
   // - Interface réduite et propre
-  const APP_VERSION = '9.6.19-' + Date.now();
+  const APP_VERSION = '9.6.25-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -6416,4 +6422,264 @@ app.get('/api/improvements/stats/:date', async (c) => {
   }
 })
 
-export default app
+// ====================================================================
+// 🔥 v9.6.25: CRON TRIGGER - Synchronisation automatique D1 → D2
+// Exécution: Tous les jours à 03h00 UTC
+// ====================================================================
+
+/**
+ * Handler pour les Cron Triggers Cloudflare
+ * Synchronise les données de production (D1) vers l'historique (D2)
+ * et purge optionnellement les anciennes données de D1
+ */
+async function scheduledHandler(
+  event: ScheduledEvent,
+  env: Bindings,
+  ctx: ExecutionContext
+): Promise<void> {
+  const startTime = Date.now()
+  console.log('🕐 [CRON] ========================================')
+  console.log('🕐 [CRON] Démarrage synchronisation D1 → D2')
+  console.log(`🕐 [CRON] Timestamp: ${new Date().toISOString()}`)
+  console.log(`🕐 [CRON] Cron: ${event.cron}`)
+  console.log('🕐 [CRON] ========================================')
+  
+  const { DB, D2 } = env
+  
+  if (!DB || !D2) {
+    console.error('❌ [CRON] Bases de données non disponibles')
+    return
+  }
+  
+  try {
+    // 📅 Calculer la date d'hier (données à synchroniser)
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    const targetDate = yesterday.toISOString().split('T')[0]
+    
+    // 📅 Calculer la date limite pour purge (données > 7 jours)
+    const purgeDate = new Date()
+    purgeDate.setDate(purgeDate.getDate() - 7)
+    const purgeBefore = purgeDate.toISOString().split('T')[0]
+    
+    console.log(`📅 [CRON] Date cible sync: ${targetDate}`)
+    console.log(`📅 [CRON] Purge données avant: ${purgeBefore}`)
+    
+    // ============================================================
+    // ÉTAPE 1: Synchroniser les données de production D1 → D2
+    // ============================================================
+    console.log('📦 [CRON] ÉTAPE 1: Synchronisation production_data...')
+    
+    // Récupérer les données de la veille depuis D1
+    const productionData = await DB.prepare(`
+      SELECT * FROM production_data 
+      WHERE production_date = ?
+    `).bind(targetDate).all()
+    
+    const records = productionData.results || []
+    console.log(`📊 [CRON] ${records.length} enregistrements production à synchroniser`)
+    
+    let syncedProduction = 0
+    for (const record of records as any[]) {
+      try {
+        await D2.prepare(`
+          INSERT OR REPLACE INTO production_data 
+          (production_date, hour, team_number, quantity_produced, quantity_compliant,
+           downtime_minutes, operator_comment, supervisor_comment, fabrication_order,
+           batch_number, impact_trs, created_at, updated_at, synced_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        `).bind(
+          record.production_date,
+          record.hour,
+          record.team_number,
+          record.quantity_produced,
+          record.quantity_compliant,
+          record.downtime_minutes || 0,
+          record.operator_comment || '',
+          record.supervisor_comment || '',
+          record.fabrication_order || '',
+          record.batch_number || '',
+          record.impact_trs ?? 1.0,
+          record.created_at,
+          record.updated_at
+        ).run()
+        syncedProduction++
+      } catch (err) {
+        console.error(`⚠️ [CRON] Erreur sync production ${record.hour}:`, err)
+      }
+    }
+    
+    console.log(`✅ [CRON] ${syncedProduction}/${records.length} production synchronisés`)
+    
+    // ============================================================
+    // ÉTAPE 2: Synchroniser les justifications D1 → D2
+    // ============================================================
+    console.log('📦 [CRON] ÉTAPE 2: Synchronisation justifications...')
+    
+    const justifData = await DB.prepare(`
+      SELECT * FROM downtime_justifications 
+      WHERE production_date = ?
+    `).bind(targetDate).all()
+    
+    const justifications = justifData.results || []
+    console.log(`📊 [CRON] ${justifications.length} justifications à synchroniser`)
+    
+    let syncedJustif = 0
+    for (const j of justifications as any[]) {
+      try {
+        await D2.prepare(`
+          INSERT OR REPLACE INTO downtime_justifications
+          (production_date, hour, team_number, equipment_id, equipment_name, cause,
+           duration_minutes, is_planned, comment, created_at, synced_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        `).bind(
+          j.production_date, j.hour, j.team_number, j.equipment_id, j.equipment_name,
+          j.cause, j.duration_minutes, j.is_planned, j.comment, j.created_at
+        ).run()
+        syncedJustif++
+      } catch (err) {
+        // Ignorer les erreurs de doublon
+      }
+    }
+    
+    console.log(`✅ [CRON] ${syncedJustif}/${justifications.length} justifications synchronisées`)
+    
+    // ============================================================
+    // ÉTAPE 3: Mettre à jour les métadonnées de sync dans D2
+    // ============================================================
+    await D2.prepare(`
+      UPDATE sync_metadata 
+      SET last_sync_date = ?, last_sync_timestamp = CURRENT_TIMESTAMP, records_synced = ?
+      WHERE id = 1
+    `).bind(targetDate, syncedProduction).run()
+    
+    // ============================================================
+    // ÉTAPE 4: Purge optionnelle des anciennes données D1 (> 7 jours)
+    // ============================================================
+    console.log('🗑️ [CRON] ÉTAPE 4: Purge des anciennes données D1...')
+    
+    // Compter avant purge
+    const countBefore = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_data WHERE production_date < ?
+    `).bind(purgeBefore).first() as any
+    
+    const toPurge = countBefore?.count || 0
+    
+    if (toPurge > 0) {
+      // Vérifier que les données sont bien dans D2 avant de purger
+      const d2Count = await D2.prepare(`
+        SELECT COUNT(*) as count FROM production_data WHERE production_date < ?
+      `).bind(purgeBefore).first() as any
+      
+      if ((d2Count?.count || 0) >= toPurge * 0.9) { // Tolérance 90%
+        // Purger production_data
+        await DB.prepare(`
+          DELETE FROM production_data WHERE production_date < ?
+        `).bind(purgeBefore).run()
+        
+        // Purger justifications
+        await DB.prepare(`
+          DELETE FROM downtime_justifications WHERE production_date < ?
+        `).bind(purgeBefore).run()
+        
+        console.log(`🗑️ [CRON] ${toPurge} anciens enregistrements purgés de D1`)
+      } else {
+        console.warn(`⚠️ [CRON] Purge annulée - D2 incomplet (D1: ${toPurge}, D2: ${d2Count?.count || 0})`)
+      }
+    } else {
+      console.log('🗑️ [CRON] Aucune donnée à purger')
+    }
+    
+    // ============================================================
+    // ÉTAPE 5: Enregistrer dans le journal d'audit
+    // ============================================================
+    try {
+      const auditEntry = {
+        action: 'CRON_SYNC',
+        production_date: targetDate,
+        hour: '03h-04h',
+        team_number: 0,
+        field: 'system_sync',
+        oldVal: null,
+        newVal: JSON.stringify({
+          synced_production: syncedProduction,
+          synced_justifications: syncedJustif,
+          purged_records: toPurge,
+          duration_ms: Date.now() - startTime
+        })
+      }
+      
+      // Récupérer métadonnées chaîne audit
+      const metadata = await D2.prepare(
+        `SELECT last_sequence_number, last_entry_hash FROM audit_chain_metadata WHERE id = 1`
+      ).first() as any
+      
+      const newSequence = (metadata?.last_sequence_number || 0) + 1
+      const previousHash = metadata?.last_entry_hash || 'GENESIS'
+      const timestamp = new Date().toISOString()
+      
+      // Générer hash
+      const entryData = JSON.stringify({
+        sequence: newSequence,
+        previous: previousHash,
+        timestamp: timestamp,
+        action: 'CRON_SYNC',
+        date: targetDate || null,
+        hour: '03h-04h' || null,
+        team: 0 || null,
+        field: 'system_sync',
+        oldVal: null,
+        newVal: auditEntry.newVal || null,
+        operator: 'SYSTEM_CRON' || null,
+        reason: 'Synchronisation automatique nocturne' || null
+      })
+      
+      const encoder = new TextEncoder()
+      const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(entryData))
+      const hashArray = Array.from(new Uint8Array(hashBuffer))
+      const entryHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+      
+      await D2.batch([
+        D2.prepare(`
+          INSERT INTO audit_trail 
+          (timestamp, action_type, table_name, production_date, hour, team_number,
+           field_name, old_value, new_value, operator_id, change_reason,
+           previous_hash, entry_hash, sequence_number)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          timestamp, 'CRON_SYNC', 'system', targetDate, '03h-04h', 0,
+          'system_sync', null, auditEntry.newVal,
+          'SYSTEM_CRON', 'Synchronisation automatique nocturne',
+          previousHash, entryHash, newSequence
+        ),
+        D2.prepare(`
+          UPDATE audit_chain_metadata 
+          SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
+          WHERE id = 1
+        `).bind(newSequence, entryHash)
+      ])
+      
+      console.log(`📝 [CRON] Audit enregistré: séquence #${newSequence}`)
+    } catch (auditErr) {
+      console.warn('⚠️ [CRON] Erreur audit (non bloquant):', auditErr)
+    }
+    
+    const duration = Date.now() - startTime
+    console.log('🕐 [CRON] ========================================')
+    console.log(`✅ [CRON] Synchronisation terminée en ${duration}ms`)
+    console.log(`   → Production: ${syncedProduction} lignes`)
+    console.log(`   → Justifications: ${syncedJustif} lignes`)
+    console.log(`   → Purgé: ${toPurge} anciennes lignes`)
+    console.log('🕐 [CRON] ========================================')
+    
+  } catch (error) {
+    console.error('❌ [CRON] Erreur fatale:', error)
+    throw error
+  }
+}
+
+// Export avec support Cron Trigger
+export default {
+  fetch: app.fetch,
+  scheduled: scheduledHandler
+}

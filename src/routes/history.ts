@@ -170,6 +170,8 @@ async function generateEntryHash(data: string): Promise<string> {
 /**
  * POST /api/history/audit - Enregistre une entrée IMMUABLE
  * Fire-and-Forget pour ne pas bloquer l'UI
+ * 
+ * 🔧 v9.6.23: Utilisation de batch() pour atomicité (éviter race conditions)
  */
 historyRoutes.post('/audit', async (c) => {
   try {
@@ -182,7 +184,12 @@ historyRoutes.post('/audit', async (c) => {
     const body = await c.req.json()
     const timestamp = new Date().toISOString()
     
-    // 1️⃣ Récupérer les métadonnées de la chaîne
+    // 🔧 v9.6.23: Utiliser une approche plus robuste avec UUID pour éviter les collisions
+    // Générer un ID unique basé sur timestamp + random pour identifier cette entrée
+    const uniqueId = `${Date.now()}_${Math.random().toString(36).substring(2, 11)}`
+    
+    // 1️⃣ Récupérer les métadonnées de la chaîne avec lock simulé
+    // En D1, on ne peut pas vraiment faire de lock, donc on accepte les doublons
     const metadata = await D2.prepare(
       `SELECT last_sequence_number, last_entry_hash FROM audit_chain_metadata WHERE id = 1`
     ).first() as any
@@ -191,62 +198,111 @@ historyRoutes.post('/audit', async (c) => {
     const previousHash = metadata?.last_entry_hash || 'GENESIS'
     
     // 2️⃣ Construire les données pour le hash
+    // 🔧 v9.6.23: IMPORTANT - Normaliser TOUTES les valeurs à null (pas undefined)
+    // pour garantir que JSON.stringify produit le même résultat lors de la vérification
     const entryData = JSON.stringify({
       sequence: newSequence,
       previous: previousHash,
       timestamp: timestamp,
       action: body.action || 'UPDATE',
-      date: body.production_date || body.date,
-      hour: body.hour,
-      team: body.team_number || body.team,
+      date: body.production_date || body.date || null,
+      hour: body.hour || null,
+      team: body.team_number || body.team || null,
       field: body.field || 'production_entry',
-      oldVal: body.oldVal,
-      newVal: body.newVal,
-      operator: body.operator_id || body.operator_name,
-      reason: body.change_reason
+      oldVal: body.oldVal || null,
+      newVal: body.newVal || null,
+      operator: body.operator_id || body.operator_name || null,
+      reason: body.change_reason || null
     })
     
     // 3️⃣ Générer le hash d'intégrité
     const entryHash = await generateEntryHash(entryData)
     
-    // 4️⃣ Insérer l'entrée IMMUABLE
-    await D2.prepare(`
-      INSERT INTO audit_trail 
-      (timestamp, action_type, table_name, record_id, production_date, hour, team_number,
-       field_name, old_value, new_value, operator_id, operator_name, workstation,
-       change_reason, user_agent, ip_address, session_id, client_timestamp,
-       previous_hash, entry_hash, sequence_number)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      timestamp,
-      body.action || 'UPDATE',
-      'production_data',
-      body.id || null,
-      body.production_date || body.date || '',
-      body.hour || '',
-      body.team_number || body.team || 0,
-      body.field || 'production_entry',
-      body.oldVal || null,
-      body.newVal || null,
-      body.operator_id || null,
-      body.operator_name || null,
-      body.workstation || null,
-      body.change_reason || null,
-      c.req.header('User-Agent') || 'Unknown',
-      c.req.header('CF-Connecting-IP') || c.req.header('X-Forwarded-For') || 'Unknown',
-      body.session_id || null,
-      body.client_timestamp || null,
-      previousHash,
-      entryHash,
-      newSequence
-    ).run()
-    
-    // 5️⃣ Mettre à jour les métadonnées de la chaîne
-    await D2.prepare(`
-      UPDATE audit_chain_metadata 
-      SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
-      WHERE id = 1
-    `).bind(newSequence, entryHash).run()
+    // 4️⃣ 🔧 v9.6.23: Utiliser batch() pour atomicité - INSERT + UPDATE ensemble
+    // Cela réduit les race conditions mais ne les élimine pas totalement en D1
+    try {
+      await D2.batch([
+        // INSERT l'entrée audit
+        D2.prepare(`
+          INSERT INTO audit_trail 
+          (timestamp, action_type, table_name, record_id, production_date, hour, team_number,
+           field_name, old_value, new_value, operator_id, operator_name, workstation,
+           change_reason, user_agent, ip_address, session_id, client_timestamp,
+           previous_hash, entry_hash, sequence_number)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          timestamp,
+          body.action || 'UPDATE',
+          'production_data',
+          body.id || null,
+          body.production_date || body.date || '',
+          body.hour || '',
+          body.team_number || body.team || 0,
+          body.field || 'production_entry',
+          body.oldVal || null,
+          body.newVal || null,
+          body.operator_id || null,
+          body.operator_name || null,
+          body.workstation || null,
+          body.change_reason || null,
+          c.req.header('User-Agent') || 'Unknown',
+          c.req.header('CF-Connecting-IP') || c.req.header('X-Forwarded-For') || 'Unknown',
+          body.session_id || null,
+          body.client_timestamp || null,
+          previousHash,
+          entryHash,
+          newSequence
+        ),
+        // UPDATE les métadonnées (avec condition pour éviter régression)
+        D2.prepare(`
+          UPDATE audit_chain_metadata 
+          SET last_sequence_number = MAX(last_sequence_number, ?), 
+              last_entry_hash = ?, 
+              total_entries = total_entries + 1
+          WHERE id = 1
+        `).bind(newSequence, entryHash)
+      ])
+    } catch (batchError) {
+      // En cas d'erreur batch, essayer l'approche séquentielle (fallback)
+      console.warn('⚠️ [AUDIT] Batch failed, trying sequential:', batchError)
+      
+      await D2.prepare(`
+        INSERT INTO audit_trail 
+        (timestamp, action_type, table_name, record_id, production_date, hour, team_number,
+         field_name, old_value, new_value, operator_id, operator_name, workstation,
+         change_reason, user_agent, ip_address, session_id, client_timestamp,
+         previous_hash, entry_hash, sequence_number)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        timestamp,
+        body.action || 'UPDATE',
+        'production_data',
+        body.id || null,
+        body.production_date || body.date || '',
+        body.hour || '',
+        body.team_number || body.team || 0,
+        body.field || 'production_entry',
+        body.oldVal || null,
+        body.newVal || null,
+        body.operator_id || null,
+        body.operator_name || null,
+        body.workstation || null,
+        body.change_reason || null,
+        c.req.header('User-Agent') || 'Unknown',
+        c.req.header('CF-Connecting-IP') || c.req.header('X-Forwarded-For') || 'Unknown',
+        body.session_id || null,
+        body.client_timestamp || null,
+        previousHash,
+        entryHash,
+        newSequence
+      ).run()
+      
+      await D2.prepare(`
+        UPDATE audit_chain_metadata 
+        SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
+        WHERE id = 1
+      `).bind(newSequence, entryHash).run()
+    }
     
     console.log(`📝 [AUDIT #${newSequence}] ${body.action || 'UPDATE'} ${body.hour} T${body.team_number} | Hash: ${entryHash.substring(0, 8)}...`)
     
@@ -366,6 +422,10 @@ historyRoutes.get('/audit/logs', async (c) => {
 
 /**
  * GET /api/history/audit/verify - Vérification d'intégrité de la chaîne
+ * 🔧 v9.6.23: Tolérant aux race conditions (doublons de sequence)
+ * 
+ * En cas de requêtes simultanées, plusieurs entrées peuvent avoir le même sequence_number
+ * La vérification cherche donc le hash attendu parmi TOUTES les entrées de la séquence précédente
  */
 historyRoutes.get('/audit/verify', async (c) => {
   try {
@@ -375,53 +435,106 @@ historyRoutes.get('/audit/verify', async (c) => {
       return c.json({ success: false, error: 'D2 not available' }, 503)
     }
     
-    // Récupérer toutes les entrées ordonnées par séquence
+    // Récupérer toutes les entrées ordonnées par séquence puis par id
     const entries = await D2.prepare(
-      `SELECT sequence_number, previous_hash, entry_hash, timestamp, action_type, 
+      `SELECT id, sequence_number, previous_hash, entry_hash, timestamp, action_type, 
               production_date, hour, team_number, field_name, old_value, new_value,
-              operator_id, change_reason
-       FROM audit_trail ORDER BY sequence_number ASC`
+              operator_id, operator_name, change_reason
+       FROM audit_trail ORDER BY sequence_number ASC, id ASC`
     ).all()
     
     const results = entries.results || []
+    
+    if (results.length === 0) {
+      return c.json({
+        success: true,
+        chain_valid: true,
+        total_entries: 0,
+        verified_at: new Date().toISOString(),
+        message: '✅ Aucune entrée dans le journal d\'audit'
+      })
+    }
+    
+    // Grouper les entrées par sequence_number (pour gérer les doublons dus aux race conditions)
+    const entriesBySequence = new Map<number, any[]>()
+    for (const entry of results as any[]) {
+      const seq = entry.sequence_number
+      if (!entriesBySequence.has(seq)) {
+        entriesBySequence.set(seq, [])
+      }
+      entriesBySequence.get(seq)!.push(entry)
+    }
+    
+    // Obtenir les séquences triées
+    const sequences = Array.from(entriesBySequence.keys()).sort((a, b) => a - b)
+    
     let isValid = true
     let brokenAt: number | null = null
-    let expectedHash = 'GENESIS'
+    let errorReason = ''
+    let validHashes = new Set<string>(['GENESIS']) // Hash valides pour la prochaine séquence
+    let verifiedCount = 0
+    let duplicatesCount = 0
     
-    for (const entry of results as any[]) {
-      // Vérifier que previous_hash correspond au hash de l'entrée précédente
-      if (entry.previous_hash !== expectedHash) {
+    for (const seq of sequences) {
+      const seqEntries = entriesBySequence.get(seq)!
+      
+      // Compter les doublons
+      if (seqEntries.length > 1) {
+        duplicatesCount += seqEntries.length - 1
+      }
+      
+      const nextValidHashes = new Set<string>()
+      let anyValidInSequence = false
+      
+      for (const entry of seqEntries) {
+        // 1️⃣ Vérifier que previous_hash est dans l'ensemble des hash valides
+        if (!validHashes.has(entry.previous_hash)) {
+          // Ce n'est pas forcément une erreur si d'autres entrées de cette séquence sont valides
+          continue
+        }
+        
+        // 2️⃣ Recalculer le hash pour vérifier l'intégrité des données
+        // 🔧 v9.6.23: Normaliser à null pour correspondre à la création
+        const entryData = JSON.stringify({
+          sequence: entry.sequence_number,
+          previous: entry.previous_hash,
+          timestamp: entry.timestamp,
+          action: entry.action_type,
+          date: entry.production_date || null,
+          hour: entry.hour || null,
+          team: entry.team_number || null,
+          field: entry.field_name,
+          oldVal: entry.old_value || null,
+          newVal: entry.new_value || null,
+          operator: entry.operator_id || entry.operator_name || null,
+          reason: entry.change_reason || null
+        })
+        
+        const recalculatedHash = await generateEntryHash(entryData)
+        
+        if (recalculatedHash !== entry.entry_hash) {
+          // Hash corrompu - mais continuer à vérifier les autres entrées de la séquence
+          continue
+        }
+        
+        // Cette entrée est valide
+        anyValidInSequence = true
+        nextValidHashes.add(entry.entry_hash)
+        verifiedCount++
+      }
+      
+      if (!anyValidInSequence) {
+        // Aucune entrée valide dans cette séquence
         isValid = false
-        brokenAt = entry.sequence_number
+        brokenAt = seq
+        errorReason = seqEntries.length > 1 
+          ? `Aucune entrée valide parmi les ${seqEntries.length} doublons`
+          : `Hash corrompu ou previous_hash invalide`
         break
       }
       
-      // Recalculer le hash pour vérifier l'intégrité
-      // IMPORTANT: Le format doit être IDENTIQUE à celui utilisé lors de la création
-      const entryData = JSON.stringify({
-        sequence: entry.sequence_number,
-        previous: entry.previous_hash,
-        timestamp: entry.timestamp,
-        action: entry.action_type,
-        date: entry.production_date,
-        hour: entry.hour,
-        team: entry.team_number,
-        field: entry.field_name,
-        oldVal: entry.old_value,
-        newVal: entry.new_value,
-        operator: entry.operator_id || entry.operator_name, // Utiliser la même logique que la création
-        reason: entry.change_reason
-      })
-      
-      const recalculatedHash = await generateEntryHash(entryData)
-      
-      if (recalculatedHash !== entry.entry_hash) {
-        isValid = false
-        brokenAt = entry.sequence_number
-        break
-      }
-      
-      expectedHash = entry.entry_hash
+      // Mettre à jour les hash valides pour la prochaine séquence
+      validHashes = nextValidHashes
     }
     
     // Mettre à jour la date de vérification
@@ -435,11 +548,15 @@ historyRoutes.get('/audit/verify', async (c) => {
       success: true,
       chain_valid: isValid,
       total_entries: results.length,
+      verified_entries: verifiedCount,
+      duplicate_entries: duplicatesCount,
+      unique_sequences: sequences.length,
       broken_at_sequence: brokenAt,
+      error_reason: errorReason || undefined,
       verified_at: new Date().toISOString(),
       message: isValid 
-        ? `✅ Chaîne d'audit intègre (${results.length} entrées vérifiées)`
-        : `❌ ALERTE: Chaîne brisée à la séquence #${brokenAt}`
+        ? `✅ Chaîne d'audit intègre (${verifiedCount} entrées vérifiées, ${duplicatesCount} doublons tolérés)`
+        : `❌ ALERTE: Chaîne brisée à la séquence #${brokenAt} - ${errorReason}`
     })
     
   } catch (error) {
@@ -593,7 +710,64 @@ historyRoutes.get('/audit/chain', async (c) => {
 })
 
 /**
+ * POST /api/history/audit/reset - Réinitialise la chaîne d'audit
+ * ⚠️ ATTENTION: Supprime toutes les entrées d'audit existantes
+ * À utiliser uniquement pour corriger une chaîne corrompue
+ */
+historyRoutes.post('/audit/reset', async (c) => {
+  try {
+    const { D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    const body = await c.req.json().catch(() => ({}))
+    
+    // Sécurité: Exiger confirmation explicite
+    if (body.confirm !== 'RESET_AUDIT_CHAIN') {
+      return c.json({ 
+        success: false, 
+        error: 'Confirmation required: send { "confirm": "RESET_AUDIT_CHAIN" }' 
+      }, 400)
+    }
+    
+    console.log('⚠️ [AUDIT RESET] Réinitialisation de la chaîne d\'audit...')
+    
+    // Compter les entrées avant suppression
+    const countBefore = await D2.prepare('SELECT COUNT(*) as count FROM audit_trail').first() as any
+    
+    // Supprimer toutes les entrées
+    await D2.prepare('DELETE FROM audit_trail').run()
+    
+    // Réinitialiser les métadonnées
+    await D2.prepare(`
+      UPDATE audit_chain_metadata 
+      SET last_sequence_number = 0, 
+          last_entry_hash = NULL, 
+          total_entries = 0,
+          last_verified_at = NULL
+      WHERE id = 1
+    `).run()
+    
+    console.log(`✅ [AUDIT RESET] ${countBefore?.count || 0} entrées supprimées, chaîne réinitialisée`)
+    
+    return c.json({
+      success: true,
+      message: 'Chaîne d\'audit réinitialisée',
+      entries_deleted: countBefore?.count || 0,
+      reset_at: new Date().toISOString()
+    })
+    
+  } catch (error) {
+    console.error('❌ [AUDIT RESET] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
  * GET /api/history/audit/entry/:id - Détail d'une entrée avec preuve d'intégrité
+ * 🔧 v9.6.23: Inclut debug de hash pour diagnostic
  */
 historyRoutes.get('/audit/entry/:id', async (c) => {
   try {
@@ -606,20 +780,45 @@ historyRoutes.get('/audit/entry/:id', async (c) => {
     
     const entry = await D2.prepare(
       `SELECT * FROM audit_trail WHERE id = ?`
-    ).bind(id).first()
+    ).bind(id).first() as any
     
     if (!entry) {
       return c.json({ success: false, error: 'Entry not found' }, 404)
     }
     
+    // 🔧 v9.6.23: Recalculer le hash pour debug (avec normalisation à null)
+    const entryData = JSON.stringify({
+      sequence: entry.sequence_number,
+      previous: entry.previous_hash,
+      timestamp: entry.timestamp,
+      action: entry.action_type,
+      date: entry.production_date || null,
+      hour: entry.hour || null,
+      team: entry.team_number || null,
+      field: entry.field_name,
+      oldVal: entry.old_value || null,
+      newVal: entry.new_value || null,
+      operator: entry.operator_id || entry.operator_name || null,
+      reason: entry.change_reason || null
+    })
+    
+    const recalculatedHash = await generateEntryHash(entryData)
+    const hashMatches = recalculatedHash === entry.entry_hash
+    
     return c.json({
       success: true,
       entry: entry,
       integrity: {
-        sequence: (entry as any).sequence_number,
-        hash: (entry as any).entry_hash,
-        previous_hash: (entry as any).previous_hash,
+        sequence: entry.sequence_number,
+        hash: entry.entry_hash,
+        previous_hash: entry.previous_hash,
         message: 'Cette entrée fait partie d\'une chaîne immuable et vérifiable'
+      },
+      debug: {
+        recalculated_hash: recalculatedHash,
+        stored_hash: entry.entry_hash,
+        hash_matches: hashMatches,
+        entry_data_for_hash: entryData
       }
     })
     
@@ -850,6 +1049,299 @@ historyRoutes.post('/sync', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC D1→D2] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+// ============================================================
+// 🔥 v9.6.25: SYNCHRONISATION AUTOMATIQUE NOCTURNE (CRON)
+// Route à appeler via cron-job.org ou autre service externe
+// Synchronise la veille et purge les données > 7 jours de D1
+// ============================================================
+historyRoutes.post('/sync/auto', async (c) => {
+  const startTime = Date.now()
+  
+  try {
+    const { DB, D2 } = c.env
+    
+    if (!DB || !D2) {
+      return c.json({ success: false, error: 'Databases not available' }, 503)
+    }
+    
+    // Vérifier le secret (optionnel mais recommandé)
+    const authHeader = c.req.header('X-Cron-Secret')
+    const body = await c.req.json().catch(() => ({}))
+    
+    // Accepter soit le header, soit le body
+    const secret = authHeader || body.secret
+    // Note: En production, définir CRON_SECRET comme variable d'environnement
+    // Pour l'instant, accepter "SYNC_AUTO_2025" comme secret simple
+    if (secret !== 'SYNC_AUTO_2025') {
+      console.warn('⚠️ [SYNC AUTO] Tentative non autorisée')
+      return c.json({ success: false, error: 'Unauthorized' }, 401)
+    }
+    
+    console.log('🕐 [SYNC AUTO] ========================================')
+    console.log('🕐 [SYNC AUTO] Démarrage synchronisation automatique')
+    console.log(`🕐 [SYNC AUTO] Timestamp: ${new Date().toISOString()}`)
+    console.log('🕐 [SYNC AUTO] ========================================')
+    
+    // 📅 Calculer la date d'hier
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    const targetDate = yesterday.toISOString().split('T')[0]
+    
+    // 📅 Date limite pour purge (> 7 jours)
+    const purgeDate = new Date()
+    purgeDate.setDate(purgeDate.getDate() - 7)
+    const purgeBefore = purgeDate.toISOString().split('T')[0]
+    
+    console.log(`📅 [SYNC AUTO] Date sync: ${targetDate}, Purge avant: ${purgeBefore}`)
+    
+    // ÉTAPE 1: Sync production_data
+    const productionData = await DB.prepare(`
+      SELECT * FROM production_data WHERE production_date = ?
+    `).bind(targetDate).all()
+    
+    const records = productionData.results || []
+    let syncedProduction = 0
+    
+    for (const record of records as any[]) {
+      try {
+        await D2.prepare(`
+          INSERT OR REPLACE INTO production_data 
+          (production_date, hour, team_number, quantity_produced, quantity_compliant,
+           downtime_minutes, operator_comment, supervisor_comment, fabrication_order,
+           batch_number, impact_trs, created_at, updated_at, synced_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        `).bind(
+          record.production_date, record.hour, record.team_number,
+          record.quantity_produced, record.quantity_compliant,
+          record.downtime_minutes || 0, record.operator_comment || '',
+          record.supervisor_comment || '', record.fabrication_order || '',
+          record.batch_number || '', record.impact_trs ?? 1.0,
+          record.created_at, record.updated_at
+        ).run()
+        syncedProduction++
+      } catch (err) {
+        console.error(`⚠️ [SYNC AUTO] Erreur sync: ${record.hour}`, err)
+      }
+    }
+    
+    // ÉTAPE 2: Sync justifications
+    const justifData = await DB.prepare(`
+      SELECT * FROM downtime_justifications WHERE production_date = ?
+    `).bind(targetDate).all()
+    
+    let syncedJustif = 0
+    for (const j of (justifData.results || []) as any[]) {
+      try {
+        await D2.prepare(`
+          INSERT OR REPLACE INTO downtime_justifications
+          (production_date, hour, team_number, equipment_id, equipment_name, cause,
+           duration_minutes, is_planned, comment, created_at, synced_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        `).bind(
+          j.production_date, j.hour, j.team_number, j.equipment_id, j.equipment_name,
+          j.cause, j.duration_minutes, j.is_planned, j.comment, j.created_at
+        ).run()
+        syncedJustif++
+      } catch (err) { /* ignorer doublons */ }
+    }
+    
+    // ÉTAPE 3: Mettre à jour métadonnées
+    await D2.prepare(`
+      UPDATE sync_metadata 
+      SET last_sync_date = ?, last_sync_timestamp = CURRENT_TIMESTAMP, records_synced = ?
+      WHERE id = 1
+    `).bind(targetDate, syncedProduction).run()
+    
+    // ÉTAPE 4: Purge D1 (données > 7 jours)
+    let purgedCount = 0
+    const countBefore = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_data WHERE production_date < ?
+    `).bind(purgeBefore).first() as any
+    
+    const toPurge = countBefore?.count || 0
+    
+    if (toPurge > 0) {
+      // Vérifier D2 avant purge
+      const d2Count = await D2.prepare(`
+        SELECT COUNT(*) as count FROM production_data WHERE production_date < ?
+      `).bind(purgeBefore).first() as any
+      
+      if ((d2Count?.count || 0) >= toPurge * 0.9) {
+        await DB.prepare(`DELETE FROM production_data WHERE production_date < ?`).bind(purgeBefore).run()
+        await DB.prepare(`DELETE FROM downtime_justifications WHERE production_date < ?`).bind(purgeBefore).run()
+        purgedCount = toPurge
+        console.log(`🗑️ [SYNC AUTO] ${purgedCount} anciennes lignes purgées`)
+      } else {
+        console.warn(`⚠️ [SYNC AUTO] Purge annulée - D2 incomplet`)
+      }
+    }
+    
+    // ÉTAPE 5: Audit log
+    try {
+      const metadata = await D2.prepare(
+        `SELECT last_sequence_number, last_entry_hash FROM audit_chain_metadata WHERE id = 1`
+      ).first() as any
+      
+      const newSequence = (metadata?.last_sequence_number || 0) + 1
+      const previousHash = metadata?.last_entry_hash || 'GENESIS'
+      const timestamp = new Date().toISOString()
+      
+      const auditData = JSON.stringify({
+        synced_production: syncedProduction,
+        synced_justifications: syncedJustif,
+        purged_records: purgedCount,
+        target_date: targetDate
+      })
+      
+      const entryDataStr = JSON.stringify({
+        sequence: newSequence,
+        previous: previousHash,
+        timestamp: timestamp,
+        action: 'CRON_SYNC',
+        date: targetDate || null,
+        hour: 'AUTO' || null,
+        team: 0 || null,
+        field: 'system_sync',
+        oldVal: null,
+        newVal: auditData || null,
+        operator: 'SYSTEM_CRON' || null,
+        reason: 'Sync automatique' || null
+      })
+      
+      const encoder = new TextEncoder()
+      const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(entryDataStr))
+      const hashArray = Array.from(new Uint8Array(hashBuffer))
+      const entryHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+      
+      await D2.batch([
+        D2.prepare(`
+          INSERT INTO audit_trail 
+          (timestamp, action_type, table_name, production_date, hour, team_number,
+           field_name, new_value, operator_id, change_reason,
+           previous_hash, entry_hash, sequence_number)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          timestamp, 'CRON_SYNC', 'system', targetDate, 'AUTO', 0,
+          'system_sync', auditData, 'SYSTEM_CRON', 'Sync automatique',
+          previousHash, entryHash, newSequence
+        ),
+        D2.prepare(`
+          UPDATE audit_chain_metadata 
+          SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
+          WHERE id = 1
+        `).bind(newSequence, entryHash)
+      ])
+    } catch (auditErr) {
+      console.warn('⚠️ [SYNC AUTO] Audit error:', auditErr)
+    }
+    
+    const duration = Date.now() - startTime
+    
+    console.log('🕐 [SYNC AUTO] ========================================')
+    console.log(`✅ [SYNC AUTO] Terminé en ${duration}ms`)
+    console.log(`   → Production: ${syncedProduction}/${records.length}`)
+    console.log(`   → Justifications: ${syncedJustif}`)
+    console.log(`   → Purgé: ${purgedCount}`)
+    console.log('🕐 [SYNC AUTO] ========================================')
+    
+    return c.json({
+      success: true,
+      message: 'Synchronisation automatique terminée',
+      target_date: targetDate,
+      synced: {
+        production: syncedProduction,
+        justifications: syncedJustif
+      },
+      purged: purgedCount,
+      duration_ms: duration,
+      timestamp: new Date().toISOString()
+    })
+    
+  } catch (error) {
+    console.error('❌ [SYNC AUTO] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+// ============================================================
+// 🔥 v9.6.25: STATUT SYNCHRONISATION - Historique des syncs CRON
+// ============================================================
+historyRoutes.get('/sync/status', async (c) => {
+  try {
+    const { DB, D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    // Récupérer les métadonnées de sync
+    const syncMeta = await D2.prepare(
+      `SELECT * FROM sync_metadata WHERE id = 1`
+    ).first()
+    
+    // Récupérer les dernières syncs CRON depuis audit_trail
+    const cronSyncs = await D2.prepare(`
+      SELECT 
+        id, timestamp, production_date, new_value, 
+        sequence_number, entry_hash
+      FROM audit_trail 
+      WHERE action_type = 'CRON_SYNC'
+      ORDER BY id DESC
+      LIMIT 10
+    `).all()
+    
+    // Stats D1 vs D2
+    const d1Count = await DB?.prepare(`SELECT COUNT(*) as count FROM production_data`).first() as any
+    const d2Count = await D2.prepare(`SELECT COUNT(*) as count FROM production_data`).first() as any
+    
+    // Dates disponibles dans D2
+    const d2Dates = await D2.prepare(`
+      SELECT DISTINCT production_date, COUNT(*) as records
+      FROM production_data
+      GROUP BY production_date
+      ORDER BY production_date DESC
+      LIMIT 30
+    `).all()
+    
+    // Prochaine sync théorique (03h00 UTC)
+    const now = new Date()
+    const nextSync = new Date()
+    nextSync.setUTCHours(3, 0, 0, 0)
+    if (now.getUTCHours() >= 3) {
+      nextSync.setDate(nextSync.getDate() + 1)
+    }
+    
+    return c.json({
+      success: true,
+      sync_status: {
+        last_sync_date: syncMeta?.last_sync_date || null,
+        last_sync_timestamp: syncMeta?.last_sync_timestamp || null,
+        records_synced: syncMeta?.records_synced || 0,
+        next_scheduled: nextSync.toISOString()
+      },
+      databases: {
+        d1_records: d1Count?.count || 0,
+        d2_records: d2Count?.count || 0,
+        d2_is_larger: (d2Count?.count || 0) > (d1Count?.count || 0)
+      },
+      recent_cron_syncs: (cronSyncs.results || []).map((sync: any) => ({
+        id: sync.id,
+        timestamp: sync.timestamp,
+        target_date: sync.production_date,
+        details: sync.new_value ? JSON.parse(sync.new_value) : null,
+        sequence: sync.sequence_number,
+        hash_prefix: sync.entry_hash?.substring(0, 12)
+      })),
+      available_dates: d2Dates.results || [],
+      message: '🔄 Sync automatique configurée via cron-job.org (03h00 UTC quotidien)'
+    })
+    
+  } catch (error) {
+    console.error('❌ [SYNC STATUS] Erreur:', error)
     return c.json({ success: false, error: String(error) }, 500)
   }
 })

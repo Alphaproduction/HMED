@@ -355,6 +355,16 @@ class AuditViewer {
         color: #dc2626;
       }
       
+      .audit-action-badge.JUSTIFICATION {
+        background: #f3e8ff;
+        color: #7c3aed;
+      }
+      
+      .audit-action-badge.CRON_SYNC {
+        background: #e0f2fe;
+        color: #0369a1;
+      }
+      
       .audit-entry-changes {
         display: flex;
         flex-wrap: wrap;
@@ -586,6 +596,7 @@ class AuditViewer {
   
   /**
    * Rendu d'une modification
+   * 🔥 v9.6.23: Support des justifications d'arrêts
    */
   renderModification(mod) {
     const time = mod.timestamp ? new Date(mod.timestamp).toLocaleTimeString('fr-FR') : '-';
@@ -601,16 +612,20 @@ class AuditViewer {
       newVal = mod.new_value;
     }
     
+    // 🔥 v9.6.23: Badge spécial pour JUSTIFICATION
+    const actionBadgeClass = mod.action === 'JUSTIFICATION' ? 'JUSTIFICATION' : mod.action;
+    const fieldLabel = mod.field === 'downtime_justification' ? 'Arrêt justifié' : (mod.field || 'production_entry');
+    
     return `
       <div class="audit-entry">
         <div class="audit-entry-time">${time}</div>
         <div class="audit-entry-content">
           <div class="audit-entry-action">
-            <span class="audit-action-badge ${mod.action}">${mod.action}</span>
-            <span style="color: #64748b; font-size: 12px;">${mod.field || 'production_entry'}</span>
+            <span class="audit-action-badge ${actionBadgeClass}">${mod.action}</span>
+            <span style="color: #64748b; font-size: 12px;">${fieldLabel}</span>
           </div>
           <div class="audit-entry-changes">
-            ${this.renderChanges(oldVal, newVal)}
+            ${this.renderChanges(oldVal, newVal, mod.action)}
           </div>
           <div class="audit-entry-hash">
             <i class="fas fa-fingerprint"></i> #${mod.sequence || '-'} | Hash: ${mod.hash || '-'}
@@ -622,13 +637,81 @@ class AuditViewer {
   
   /**
    * Rendu des changements old/new
+   * 🔥 v9.6.23: Support des justifications d'arrêts
    */
-  renderChanges(oldVal, newVal) {
+  renderChanges(oldVal, newVal, action = 'UPDATE') {
     if (!newVal) return '<span style="color: #94a3b8;">Pas de détails</span>';
     
     const changes = [];
     
     if (typeof newVal === 'object') {
+      // 🔥 v9.6.25: Affichage spécial pour les CRON_SYNC
+      if (newVal.synced_production !== undefined || newVal.synced_justifications !== undefined) {
+        changes.push(`
+          <div style="padding: 8px; background: #f0f9ff; border-radius: 6px; border-left: 3px solid #0369a1;">
+            <div style="font-weight: 600; color: #0369a1; margin-bottom: 6px;">🔄 Synchronisation Automatique</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <div>
+                <span style="color: #64748b;">Production:</span>
+                <span style="color: #059669; font-weight: 600;">${newVal.synced_production || 0} lignes</span>
+              </div>
+              <div>
+                <span style="color: #64748b;">Justifications:</span>
+                <span style="color: #7c3aed; font-weight: 600;">${newVal.synced_justifications || 0} lignes</span>
+              </div>
+              ${newVal.purged_records > 0 ? `
+              <div>
+                <span style="color: #64748b;">Purgé:</span>
+                <span style="color: #dc2626; font-weight: 600;">${newVal.purged_records} anciennes lignes</span>
+              </div>
+              ` : ''}
+              ${newVal.target_date ? `
+              <div>
+                <span style="color: #64748b;">Date cible:</span>
+                <span style="color: #1e293b; font-weight: 500;">${newVal.target_date}</span>
+              </div>
+              ` : ''}
+            </div>
+          </div>
+        `);
+        return changes.join('');
+      }
+      
+      // 🔥 v9.6.23: Affichage spécial pour les justifications d'arrêts
+      if (newVal.justifications && Array.isArray(newVal.justifications)) {
+        // Durée totale d'arrêt
+        if (newVal.downtime_minutes !== undefined) {
+          changes.push(`
+            <div class="audit-change-item" style="margin-bottom: 8px;">
+              <span style="color: #64748b;">⏱️ Durée arrêt:</span>
+              <span class="audit-new-value" style="background: #fef3c7; color: #92400e;">${newVal.downtime_minutes} min</span>
+              <span style="color: #64748b; margin-left: 8px;">Type:</span>
+              <span class="audit-new-value" style="background: ${newVal.impactTRS ? '#fee2e2' : '#d1fae5'}; color: ${newVal.impactTRS ? '#dc2626' : '#059669'};">
+                ${newVal.type === 'unplanned' ? '❌ Non planifié' : '✅ Planifié'}
+              </span>
+            </div>
+          `);
+        }
+        
+        // Liste des causes
+        changes.push(`<div style="margin-top: 8px; padding: 8px; background: #f8fafc; border-radius: 6px; border-left: 3px solid #7c3aed;">`);
+        changes.push(`<div style="font-weight: 600; color: #7c3aed; margin-bottom: 6px;">📋 Causes justifiées:</div>`);
+        
+        newVal.justifications.forEach((j, idx) => {
+          changes.push(`
+            <div style="padding: 4px 0; border-bottom: ${idx < newVal.justifications.length - 1 ? '1px dashed #e2e8f0' : 'none'};">
+              <span style="color: #1e293b; font-weight: 500;">🔧 ${j.equipment || 'Équipement'}</span>
+              <span style="color: #64748b;"> → </span>
+              <span style="color: #475569;">${j.cause || 'Cause'}</span>
+              <span style="color: #7c3aed; font-weight: 600; margin-left: 8px;">${j.duration} min</span>
+            </div>
+          `);
+        });
+        
+        changes.push(`</div>`);
+        return changes.join('');
+      }
+      
       // Production entry avec plusieurs champs
       if (newVal.quantity_produced !== undefined) {
         const oldProd = oldVal?.quantity_produced;

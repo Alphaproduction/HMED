@@ -1,4 +1,4 @@
-# 📊 Tableau de Bord Production Cosmétique - v9.6.17
+# 📊 Tableau de Bord Production Cosmétique - v9.6.25
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
@@ -11,7 +11,79 @@
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v9.6.17 (2025-12-04) - JOURNAL D'AUDIT IMMUABLE
+## 🔥 DERNIÈRE VERSION - v9.6.25 (2025-12-04) - SYNC AUTOMATIQUE CRON
+
+### 🆕 Nouveautés v9.6.25 - Synchronisation Automatique D1 → D2
+
+#### 🕐 Cron Trigger via API externe
+
+Cloudflare Pages ne supporte pas les Cron Triggers natifs. La synchronisation automatique est déclenchée par un service externe (ex: **cron-job.org**, **EasyCron**, **UptimeRobot**).
+
+##### Configuration cron-job.org (GRATUIT)
+
+1. **Créer un compte** sur https://cron-job.org
+2. **Ajouter un nouveau cron job** :
+   - **URL** : `https://ch09.pages.dev/api/history/sync/auto`
+   - **Méthode** : `POST`
+   - **Headers** :
+     ```
+     Content-Type: application/json
+     X-Cron-Secret: SYNC_AUTO_2025
+     ```
+   - **Body** : `{}`
+   - **Schedule** : `0 3 * * *` (tous les jours à 03h00 UTC)
+
+3. **Activer le job**
+
+##### API de Synchronisation
+
+| Endpoint | Méthode | Auth | Description |
+|----------|---------|------|-------------|
+| `/api/history/sync/auto` | POST | Header `X-Cron-Secret` | Sync automatique D1→D2 + purge |
+| `/api/history/sync/status` | GET | Aucune | Statut et historique des syncs |
+| `/api/history/sync` | POST | Aucune | Sync manuelle (une date ou toutes) |
+
+##### Ce que fait le sync automatique
+
+1. **Synchronise la veille** : Copie les données de production de J-1 de D1 vers D2
+2. **Synchronise les justifications** : Copie aussi les justifications d'arrêts
+3. **Purge D1** : Supprime les données > 7 jours de D1 (si D2 les a bien reçues)
+4. **Audit** : Enregistre un log `CRON_SYNC` dans le journal immuable
+
+##### Vérifier le statut
+
+```bash
+curl https://ch09.pages.dev/api/history/sync/status
+```
+
+Réponse :
+```json
+{
+  "sync_status": {
+    "last_sync_date": "2025-12-03",
+    "last_sync_timestamp": "2025-12-04T19:37:32Z",
+    "records_synced": 16,
+    "next_scheduled": "2025-12-05T03:00:00.000Z"
+  },
+  "databases": {
+    "d1_records": 128,
+    "d2_records": 930,
+    "d2_is_larger": true
+  },
+  "recent_cron_syncs": [...]
+}
+```
+
+##### Bénéfices
+
+- ✅ **Maintenance zéro** : Tout est automatisé
+- ✅ **D1 légère** : Garde seulement 7 jours de données (~128 lignes)
+- ✅ **D2 complète** : Historique complet pour conformité BPF/GMP (930+ lignes)
+- ✅ **Traçabilité** : Chaque sync est loggée dans l'audit trail
+
+---
+
+## 📖 Historique - v9.6.17 - JOURNAL D'AUDIT IMMUABLE
 
 ### 🎯 Objectif
 
@@ -131,7 +203,11 @@ curl https://ch09.pages.dev/api/history/audit/verify
 
 | Version | Date | Description |
 |---------|------|-------------|
-| **v9.6.17** | 2025-12-04 | Journal d'Audit Immuable (Blockchain-like) |
+| **v9.6.25** | 2025-12-04 | Sync Automatique CRON D1→D2 + Purge |
+| v9.6.24 | 2025-12-04 | Justifications dans Audit Log |
+| v9.6.23 | 2025-12-04 | FIX hash intégrité (undefined→null) |
+| v9.6.22 | 2025-12-04 | Mode Historique D2 pour date du jour |
+| v9.6.17 | 2025-12-04 | Journal d'Audit Immuable (Blockchain-like) |
 | v9.6.16 | 2025-12-04 | Audit Log Fire-and-Forget |
 | v9.6.15 | 2025-12-04 | Backup temps réel D2 |
 | v9.6.14 | 2025-12-04 | Base D2 dédiée historique |
@@ -178,8 +254,18 @@ CREATE TABLE audit_chain_metadata (
 ### Synchronisation D1 → D2
 
 ```bash
-# Synchroniser manuellement
+# Sync manuelle (toutes les dates passées)
 curl -X POST https://ch09.pages.dev/api/history/sync
+
+# Sync manuelle (une date spécifique)
+curl -X POST https://ch09.pages.dev/api/history/sync \
+  -H "Content-Type: application/json" \
+  -d '{"date": "2025-12-03"}'
+
+# Sync automatique CRON (requiert secret)
+curl -X POST https://ch09.pages.dev/api/history/sync/auto \
+  -H "X-Cron-Secret: SYNC_AUTO_2025" \
+  -H "Content-Type: application/json"
 
 # Vérifier le statut
 curl https://ch09.pages.dev/api/history/sync/status
@@ -228,7 +314,11 @@ curl -X POST https://ch09.pages.dev/api/history/init
 
 ---
 
-**Version actuelle** : v9.6.17  
-**Commit** : `d16776e`  
+**Version actuelle** : v9.6.25  
 **Date** : 2025-12-04  
-**URL** : https://ch09.pages.dev
+**URL** : https://ch09.pages.dev  
+
+### 🔄 Synchronisation Automatique
+
+La synchronisation D1→D2 s'exécute automatiquement à **03h00 UTC** via cron-job.org.
+Pour vérifier : `curl https://ch09.pages.dev/api/history/sync/status`

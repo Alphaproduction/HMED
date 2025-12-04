@@ -1113,8 +1113,13 @@ class DateNavigationManager {
   
   /**
    * 📖 Ouvrir le modal d'historique
+   * 🆕 v9.6.22: Activer FORCE_HISTORY_MODE pour permettre historique même pour aujourd'hui
    */
   async openHistoryModal() {
+    // 🆕 v9.6.22: Flag global pour forcer le mode historique même pour aujourd'hui
+    window.FORCE_HISTORY_MODE = true;
+    console.log('🔒🔒🔒 [v9.6.22] FORCE_HISTORY_MODE=true - Historique forcé même pour aujourd\'hui');
+    
     this.historyDaysModal.classList.remove('hidden');
     
     // 🆕 v2.7.4: Récupérer les références aux éléments du modal (ils existent maintenant)
@@ -1413,27 +1418,57 @@ class DateNavigationManager {
   
   /**
    * 📅 Sélectionner un jour et fermer le modal
-   * 🔒 v9.6.19: PROTECTION CRITIQUE - Activer IS_HISTORY_MODE IMMÉDIATEMENT
+   * 🔒 v9.6.20: BASCULEMENT IMMÉDIAT - Affiche l'historique INSTANTANÉMENT
    */
   selectDate(dateString) {
-    console.log('📅 [selectDate] DÉBUT - Date cliquée:', dateString);
+    console.log('📅📅📅 [v9.6.20 selectDate] ========================================');
+    console.log('📅📅📅 [v9.6.22 selectDate] Date cliquée:', dateString);
     
-    // 🔒 v9.6.19 FIX CRITIQUE: Déterminer IMMÉDIATEMENT si c'est une date historique
-    // AVANT de changer la date (pour bloquer autoSaveRow)
     const today = new Date().toISOString().split('T')[0];
-    const isHistoryDate = dateString !== today;
+    const isDateInPast = dateString !== today;
     
+    // 🆕 v9.6.22: FORCE_HISTORY_MODE permet l'historique MÊME POUR AUJOURD'HUI
+    // Quand l'opérateur clique sur Historique, il VEUT voir l'historique D2
+    const forceHistory = window.FORCE_HISTORY_MODE === true;
+    const isHistoryDate = isDateInPast || forceHistory;
+    
+    console.log('📅📅📅 [v9.6.22 selectDate] today:', today);
+    console.log('📅📅📅 [v9.6.22 selectDate] isDateInPast:', isDateInPast);
+    console.log('📅📅📅 [v9.6.22 selectDate] FORCE_HISTORY_MODE:', forceHistory);
+    console.log('📅📅📅 [v9.6.22 selectDate] isHistoryDate (final):', isHistoryDate);
+    
+    // 🔒 v9.6.22: BASCULEMENT IMMÉDIAT pour historique (date passée OU forcé)
     if (isHistoryDate) {
-      // 🛑 BLOQUER IMMÉDIATEMENT les sauvegardes automatiques
+      // 1️⃣ BLOQUER les sauvegardes IMMÉDIATEMENT
       window.IS_HISTORY_MODE = true;
       window.ProductionSync?.pause?.();
-      console.log(`🔒 [v9.6.19] IS_HISTORY_MODE=true ACTIVÉ IMMÉDIATEMENT avant changement de date`);
+      console.log('🔒🔒🔒 [v9.6.22] IS_HISTORY_MODE=true - Sauvegardes BLOQUÉES');
+      console.log('🔒🔒🔒 [v9.6.22] Raison:', isDateInPast ? 'Date passée' : 'FORCE_HISTORY_MODE actif');
+      
+      // 2️⃣ AFFICHER l'indicateur visuel IMMÉDIATEMENT
+      if (window.dashboard?.showHistoryModeIndicator) {
+        window.dashboard.currentDate = dateString;
+        window.dashboard.showHistoryModeIndicator(true);
+        console.log('🎯🎯🎯 [v9.6.22] Indicateur MODE HISTORIQUE AFFICHÉ IMMÉDIATEMENT');
+      }
+    } else {
+      // Mode production (aujourd'hui sans FORCE_HISTORY)
+      window.IS_HISTORY_MODE = false;
+      window.FORCE_HISTORY_MODE = false; // Réinitialiser le flag
+      window.ProductionSync?.resume?.();
+      if (window.dashboard?.showHistoryModeIndicator) {
+        window.dashboard.showHistoryModeIndicator(false);
+      }
+      console.log('✏️✏️✏️ [v9.6.22] Mode PRODUCTION - Sauvegardes ACTIVES');
     }
     
+    // 3️⃣ Changer la date et recharger les données
     const date = new Date(dateString);
     this.setDate(date);
     this.closeHistoryModal();
-    console.log('📅 [selectDate] FIN - Modal fermé, événement change déclenché');
+    
+    console.log('📅📅📅 [v9.6.20 selectDate] FIN - Basculement COMPLET');
+    console.log('📅📅📅 [v9.6.20 selectDate] ========================================');
   }
   
   /**

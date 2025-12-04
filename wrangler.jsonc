@@ -18,4 +18,15 @@
       "database_id": "b7039627-ceb6-46b6-87bd-c85862667cc9"
     }
   ]
+  
+  // ⚠️ NOTE v9.6.25: Cloudflare Pages ne supporte pas les Cron Triggers natifs
+  // La synchronisation automatique D1 → D2 est déclenchée via:
+  //   POST https://ch09.pages.dev/api/history/sync/auto
+  //   Header: X-Cron-Secret: SYNC_AUTO_2025
+  // 
+  // Configurer cron-job.org pour appeler cette route:
+  // - URL: https://ch09.pages.dev/api/history/sync/auto
+  // - Méthode: POST
+  // - Headers: X-Cron-Secret: SYNC_AUTO_2025, Content-Type: application/json
+  // - Schedule: 0 3 * * * (03h00 UTC quotidiennement)
 }

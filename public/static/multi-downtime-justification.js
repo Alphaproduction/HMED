@@ -1276,6 +1276,46 @@
         const result = await response.json();
         logger.info(`✅ [v9.5.35] ${allJustifications.length} justification(s) sauvegardées en D1 en UN appel!`, result);
         
+        // 🔥 v9.6.23: ENVOYER AU JOURNAL D'AUDIT IMMUABLE (D2)
+        // Les arrêts justifiés sont des opérations manuelles importantes à tracer
+        try {
+          const auditPayload = {
+            action: 'JUSTIFICATION',
+            production_date: window.dashboard?.currentDate || new Date().toISOString().split('T')[0],
+            hour: hour,
+            team_number: team,
+            field: 'downtime_justification',
+            oldVal: null, // Pas d'ancienne valeur pour une nouvelle justification
+            newVal: JSON.stringify({
+              downtime_minutes: downtime,
+              type: categoryType,
+              impactTRS: impactTRS,
+              justifications: allJustifications.map(j => ({
+                equipment: j.equipment,
+                cause: j.cause,
+                duration: j.duration
+              }))
+            }),
+            session_id: window.sessionId || `session_${Date.now()}`,
+            client_timestamp: new Date().toISOString()
+          };
+          
+          fetch('/api/history/audit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(auditPayload)
+          }).then(auditResponse => {
+            if (auditResponse.ok) {
+              logger.info(`📝 [v9.6.23] Justification enregistrée dans Journal Audit D2`);
+            }
+          }).catch(auditErr => {
+            // Fire-and-forget - ne pas bloquer l'UI
+            logger.warn(`⚠️ [v9.6.23] Audit log non envoyé (non bloquant):`, auditErr);
+          });
+        } catch (auditError) {
+          logger.warn(`⚠️ [v9.6.23] Erreur audit (non bloquant):`, auditError);
+        }
+        
         // Mettre à jour AppContext.freshData avec TOUTES les justifications
         const rowToUpdate = window.AppContext?.freshData?.find(
           r => r.hour === hour && (r.team === team || r.team_number === team)
