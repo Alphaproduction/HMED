@@ -1,7 +1,15 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.38 - FIX CRITIQUE: displayProductionData mutex anti-récursion
-// MISE À JOUR: 2025-12-04
+// VERSION: v9.6.39 - FIX CRITIQUE: Date UTC → Date locale (décalage minuit)
+// MISE À JOUR: 2025-12-05
+// 
+// 🔥 v9.6.39 FIX CRITIQUE: Date UTC au lieu de locale dans "Retour Aujourd'hui"
+//    - ROOT CAUSE: toISOString().split('T')[0] retourne UTC, pas timezone locale
+//    - SYMPTÔME: À 00h45 en France (05/12), today = 04/12 (UTC encore en 04/12)
+//    - CONSÉQUENCE: Données du 04/12 chargées alors qu'on est le 05/12
+//    - SOLUTION: Remplacer toISOString() par getLocalDateString() partout
+//    - LIGNES CORRIGÉES: 4756 (btn-return-today), 4247 (loadProductionData), 
+//      4588 (showHistoryModeIndicator), 17250 (performDailyBackup)
 // 
 // 🔥 v9.6.38 FIX CRITIQUE: displayProductionData rappelé avec 0 lignes
 //    - ROOT CAUSE: Pendant updateTableRowData, displayProductionData était rappelé
@@ -4242,7 +4250,8 @@ class ProductionDashboard {
       // - Aujourd'hui → D1 (production) = lecture/écriture (SAUF si FORCE_HISTORY_MODE)
       // - Historique → D2 (history) = LECTURE SEULE
       // - FORCE_HISTORY_MODE → D2 même pour aujourd'hui (opérateur a cliqué sur Historique)
-      const today = new Date().toISOString().split('T')[0];
+      // 🔥 v9.6.39: Utiliser getLocalDateString() au lieu de toISOString() pour éviter décalage UTC
+      const today = window.getLocalDateString();
       const isDateInPast = this.currentDate !== today;
       const forceHistory = window.FORCE_HISTORY_MODE === true;
       const isHistoryMode = isDateInPast || forceHistory;
@@ -4581,7 +4590,8 @@ class ProductionDashboard {
         // 🆕 v9.6.36: TOUJOURS afficher un bouton pour sortir du mode historique
         // Avant v9.6.36: Le bouton n'apparaissait que si isToday === true
         // Problème signalé: "LE BOUTON POUR SORTIR DE L HISTORIQUE N EXISTE PLUS"
-        const today = new Date().toISOString().split('T')[0];
+        // 🔥 v9.6.39: Utiliser getLocalDateString() pour date locale correcte
+        const today = window.getLocalDateString();
         const isToday = this.currentDate === today;
         // v9.6.36: Bouton différent selon la date, mais TOUJOURS présent
         const exitButtonHtml = isToday ? `
@@ -4752,9 +4762,9 @@ class ProductionDashboard {
         document.getElementById('btn-return-today')?.addEventListener('click', () => {
           console.log('📅📅📅 [v9.6.36] Bouton Retour Aujourd\'hui cliqué');
           
-          // 1️⃣ Obtenir la date du jour
-          const today = new Date().toISOString().split('T')[0];
-          console.log(`📅 [v9.6.36] Date du jour: ${today}`);
+          // 1️⃣ Obtenir la date du jour (🔥 v9.6.39: getLocalDateString au lieu de toISOString pour éviter décalage UTC)
+          const today = window.getLocalDateString();
+          console.log(`📅 [v9.6.39] Date du jour (locale): ${today}`);
           
           // 2️⃣ Désactiver les modes historiques
           window.FORCE_HISTORY_MODE = false;
@@ -17243,7 +17253,8 @@ class ProductionDashboard {
     try {
       logger.info('💾 [Backup] Démarrage du backup automatique...');
       
-      const today = new Date().toISOString().split('T')[0];
+      // 🔥 v9.6.39: Utiliser getLocalDateString() pour date locale correcte
+      const today = window.getLocalDateString();
       
       // 🔖 v9.4.9: Envoyer bookmark D1 pour read-after-write consistency
       const bookmark = window.ProductionSync?.getD1Bookmark?.() || null;
