@@ -1,7 +1,7 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.33 - FALLBACK D2→D1 pour anciennes dates historiques
-// MISE À JOUR: 2025-12-04 (Fix: Anciennes dates chargées depuis D1 si D2 vide)
+// VERSION: v9.6.34 - FIX TABLEAU HISTORIQUE: Double vérification flag+date
+// MISE À JOUR: 2025-12-04 (Fix: loadMainTableData() bloqué si date < today)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
 //    - ROOT CAUSE: Sans bookmark, GET /api/production peut router vers replica stale
@@ -17499,14 +17499,28 @@ function loadMainTableData() {
     return;
   }
   
-  // 🚫 v9.6.31 FIX CRITIQUE: En mode historique, NE PAS charger depuis D1
+  // 🚫 v9.6.34 FIX CRITIQUE: En mode historique, NE PAS charger depuis D1
   // Le chargement des données est géré par loadProductionData() via D2
   // Cette fonction loadMainTableData() ne doit charger que les données PRODUCTION (D1)
-  const isHistoryMode = window.IS_HISTORY_MODE || window.FORCE_HISTORY_MODE;
+  
+  // 🔥 v9.6.34: DOUBLE VÉRIFICATION - Flag ET Date
+  // PROBLÈME ROOT CAUSE: IS_HISTORY_MODE peut être undefined si loadMainTableData()
+  // est appelé AVANT loadProductionData() qui définit le flag
+  // SOLUTION: Vérifier aussi si la date sélectionnée est dans le passé
+  const flagHistoryMode = window.IS_HISTORY_MODE === true || window.FORCE_HISTORY_MODE === true;
+  
+  // 🔥 v9.6.34: Vérification par DATE (backup si flag non défini)
+  const today = window.getLocalDateString ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
+  const selectedDate = window.dashboard?.currentDate || today;
+  const dateHistoryMode = selectedDate < today; // Date passée = historique
+  
+  const isHistoryMode = flagHistoryMode || dateHistoryMode;
+  
   if (isHistoryMode) {
-    console.log('🚫 [v9.6.31] loadMainTableData() BLOQUÉ - Mode historique actif');
-    console.log('   → IS_HISTORY_MODE:', window.IS_HISTORY_MODE);
+    console.log('🚫 [v9.6.34] loadMainTableData() BLOQUÉ - Mode historique actif');
+    console.log('   → IS_HISTORY_MODE (flag):', window.IS_HISTORY_MODE);
     console.log('   → FORCE_HISTORY_MODE:', window.FORCE_HISTORY_MODE);
+    console.log('   → selectedDate:', selectedDate, '< today:', today, '=', dateHistoryMode);
     console.log('   → Données chargées par loadProductionData() via /api/history');
     return; // NE PAS charger depuis D1 en mode historique
   }
