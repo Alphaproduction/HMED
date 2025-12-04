@@ -316,6 +316,34 @@ window._instantDirtyLock = window._instantDirtyLock || new Set();
       this.stats.successfulSaves++;
     },
     
+    /**
+     * 🧹 v9.6.27: Clear TOUS les dirty states
+     * Utilisé lors du basculement vers mode historique pour éviter le blocage de loadProductionData
+     * Les dirty rows concernent la production (D1), pas l'historique (D2)
+     */
+    clearAllDirty() {
+      const dirtyCount = this.dirtyRows.size;
+      const lockCount = window._instantDirtyLock?.size || 0;
+      const pendingCount = this.pendingChangesQueue.size;
+      
+      // Clearer tous les stores
+      this.dirtyRows.clear();
+      window._instantDirtyLock?.clear();
+      this.pendingChangesQueue.clear();
+      this.expectedValues.clear();
+      
+      // Annuler tous les timers de debounce
+      for (const [key, timer] of this.debounceTimers) {
+        clearTimeout(timer);
+      }
+      this.debounceTimers.clear();
+      
+      console.log(`🧹 [v9.6.27 CLEAR ALL] Dirty state réinitialisé:`);
+      console.log(`   📊 dirtyRows: ${dirtyCount} → 0`);
+      console.log(`   📊 instantLocks: ${lockCount} → 0`);
+      console.log(`   📊 pendingChanges: ${pendingCount} → 0`);
+    },
+    
     // ========================================================================
     // 🛑 SMART POLLING (FIX #3) - PAUSE SI USER ACTIF
     // ========================================================================

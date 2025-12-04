@@ -4101,26 +4101,54 @@ class ProductionDashboard {
       console.log(`   📋 Dirty rows: [${Array.from(window.ProductionStateManager.getDirtyRows()).join(', ')}]`);
     }
     
-    // 🚨 v9.5.6: VÉRIFICATION DIRTY ROWS UNIQUEMENT (pas user activity au démarrage)
-    // 1. Instant locks (Set global synchrone)
-    const hasInstantLocks = window._instantDirtyLock?.size > 0;
-    // 2. Dirty rows dans StateManager
-    const hasDirtyRows = stateManagerDirtyCount > 0;
-    // 3. Legacy ProductionSync
-    const legacyBlocks = syncDirtyCount > 0;
+    // 🚨 v9.6.27 FIX CRITIQUE: En mode HISTORIQUE, IGNORER les dirty rows et les clearer
+    // Les dirty rows concernent la date de production (aujourd'hui), pas l'historique
+    // L'utilisateur veut VOIR l'historique, les modifications non sauvées de D1 ne s'appliquent pas à D2
+    const isHistoryModeActive = window.IS_HISTORY_MODE === true || window.FORCE_HISTORY_MODE === true;
     
-    // NE PAS utiliser shouldBlockPolling() qui peut bloquer au démarrage à cause de userActivityTimeout
-    const shouldBlock = hasInstantLocks || hasDirtyRows || legacyBlocks;
-    
-    console.log(`🔍 [v9.5.6] loadProductionData() CHECK:`);
-    console.log(`   🚨 Instant locks: ${window._instantDirtyLock?.size || 0}`);
-    console.log(`   🔒 Dirty rows: ${stateManagerDirtyCount}`);
-    console.log(`   📦 Legacy dirty: ${syncDirtyCount}`);
-    console.log(`   🛑 Should block: ${shouldBlock}`);
-    
-    if (shouldBlock) {
-      console.log(`🛑 [v9.5.6 BLOCK] loadProductionData() BLOQUÉ - dirty rows en attente`);
-      return;
+    if (isHistoryModeActive) {
+      console.log(`📖 [v9.6.27] MODE HISTORIQUE ACTIF → BYPASS dirty rows check`);
+      console.log(`   📊 IS_HISTORY_MODE: ${window.IS_HISTORY_MODE}`);
+      console.log(`   📊 FORCE_HISTORY_MODE: ${window.FORCE_HISTORY_MODE}`);
+      
+      // 🧹 v9.6.27: CLEARER les dirty rows pour éviter qu'elles bloquent le reload
+      // Ces dirty rows concernent une AUTRE date (production), pas l'historique consulté
+      if (window._instantDirtyLock?.size > 0) {
+        console.log(`   🧹 Clearing ${window._instantDirtyLock.size} instant locks`);
+        window._instantDirtyLock.clear();
+      }
+      if (window.ProductionStateManager?.clearAllDirty) {
+        console.log(`   🧹 Clearing ProductionStateManager dirty state`);
+        window.ProductionStateManager.clearAllDirty();
+      }
+      if (window.ProductionSync?.clearDirtyRows) {
+        console.log(`   🧹 Clearing ProductionSync dirty rows`);
+        window.ProductionSync.clearDirtyRows();
+      }
+      
+      console.log(`✅ [v9.6.27] Dirty rows cleared → loadProductionData() AUTORISÉ (historique)`);
+    } else {
+      // 🚨 v9.5.6: VÉRIFICATION DIRTY ROWS UNIQUEMENT (pas user activity au démarrage)
+      // 1. Instant locks (Set global synchrone)
+      const hasInstantLocks = window._instantDirtyLock?.size > 0;
+      // 2. Dirty rows dans StateManager
+      const hasDirtyRows = stateManagerDirtyCount > 0;
+      // 3. Legacy ProductionSync
+      const legacyBlocks = syncDirtyCount > 0;
+      
+      // NE PAS utiliser shouldBlockPolling() qui peut bloquer au démarrage à cause de userActivityTimeout
+      const shouldBlock = hasInstantLocks || hasDirtyRows || legacyBlocks;
+      
+      console.log(`🔍 [v9.5.6] loadProductionData() CHECK:`);
+      console.log(`   🚨 Instant locks: ${window._instantDirtyLock?.size || 0}`);
+      console.log(`   🔒 Dirty rows: ${stateManagerDirtyCount}`);
+      console.log(`   📦 Legacy dirty: ${syncDirtyCount}`);
+      console.log(`   🛑 Should block: ${shouldBlock}`);
+      
+      if (shouldBlock) {
+        console.log(`🛑 [v9.5.6 BLOCK] loadProductionData() BLOQUÉ - dirty rows en attente`);
+        return;
+      }
     }
     
     console.log(`✅ [v9.5.6] loadProductionData() AUTORISÉ - aucun dirty row`);

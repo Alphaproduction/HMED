@@ -921,6 +921,21 @@ class ProductionSync {
     return new Set(this.dirtyRows.keys());
   }
   
+  /**
+   * 🧹 v9.6.27: Clear toutes les dirty rows
+   * Utilisé lors du basculement vers mode historique pour éviter le blocage
+   */
+  clearDirtyRows() {
+    const count = this.dirtyRows.size;
+    this.dirtyRows.clear();
+    Logger.info(`🧹 [v9.6.27] ProductionSync: ${count} dirty rows cleared`);
+    
+    // Également clearer dans StateManager si disponible
+    if (window.ProductionStateManager?.clearAllDirty) {
+      window.ProductionStateManager.clearAllDirty();
+    }
+  }
+  
   isRowDirty(rowId) {
     if (window.ProductionStateManager) {
       return window.ProductionStateManager.isRowDirty(rowId);
