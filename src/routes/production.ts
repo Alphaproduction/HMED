@@ -11,6 +11,49 @@ type Variables = {
 }
 
 /**
+ * 🔥 v9.6.12: Normalisation du format d'heure
+ * Convertit les différents formats en format standard HHh-HHh
+ * @param hour - Format entrant: '05:00', '05:00-06:00', '05h-06h', etc.
+ * @returns Format normalisé: '05h-06h'
+ */
+function normalizeHourFormat(hour: string): string {
+  if (!hour) return hour
+  
+  // Mapping des formats HH:00 vers HHh-HHh
+  const hourMapping: Record<string, string> = {
+    '05:00': '05h-06h', '06:00': '06h-07h', '07:00': '07h-08h',
+    '08:00': '08h-09h', '09:00': '09h-10h', '10:00': '10h-11h',
+    '11:00': '11h-12h', '12:00': '12h-13h', '13:00': '13h-14h',
+    '14:00': '14h-15h', '15:00': '15h-16h', '16:00': '16h-17h',
+    '17:00': '17h-18h', '18:00': '18h-19h', '19:00': '19h-20h',
+    '20:00': '20h-21h', '21:00': '21h-22h',
+    // Formats range HH:MM-HH:MM
+    '05:00-06:00': '05h-06h', '06:00-07:00': '06h-07h', '07:00-08:00': '07h-08h',
+    '08:00-09:00': '08h-09h', '09:00-10:00': '09h-10h', '10:00-11:00': '10h-11h',
+    '11:00-12:00': '11h-12h', '12:00-13:00': '12h-13h', '13:00-14:00': '13h-14h',
+    '14:00-15:00': '14h-15h', '15:00-16:00': '15h-16h', '16:00-17:00': '16h-17h',
+    '17:00-18:00': '17h-18h', '18:00-19:00': '18h-19h', '19:00-20:00': '19h-20h',
+    '20:00-21:00': '20h-21h', '21:00-22:00': '21h-22h'
+  }
+  
+  // Si format déjà correct (contient 'h-'), retourner tel quel
+  if (hour.includes('h-')) {
+    return hour
+  }
+  
+  // Sinon, chercher dans le mapping
+  const normalized = hourMapping[hour]
+  if (normalized) {
+    console.log(`🔄 [v9.6.12] Normalisation heure: '${hour}' → '${normalized}'`)
+    return normalized
+  }
+  
+  // Aucune correspondance trouvée, retourner tel quel avec avertissement
+  console.warn(`⚠️ [v9.6.12] Format d'heure non reconnu: '${hour}'`)
+  return hour
+}
+
+/**
  * 🔥 v9.3.61: Agrégation des données par heure
  * Additionne les quantités des 2 équipes pour avoir UNE ligne par heure
  */
@@ -126,7 +169,9 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     
     const payload = c.req.valid('json')
     const date = payload.production_date || payload.date
-    const { hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment } = payload
+    // 🔥 v9.6.12: Normaliser le format d'heure pour éviter les doublons HH:00 vs HHh-HHh
+    const hour = normalizeHourFormat(payload.hour)
+    const { team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment } = payload
     
     // 🔥 v9.4.6: Détection sauvegarde immédiate de commentaire
     const isImmediateSave = payload._immediate || c.req.header('X-Immediate-Save') === 'true'
@@ -316,7 +361,8 @@ productionRoutes.post('/batch', async (c) => {
       if (change.data) {
         // Nouveau format v9.6.1
         date = change.production_date
-        hour = change.hour
+        // 🔥 v9.6.12: Normaliser le format d'heure
+        hour = normalizeHourFormat(change.hour)
         team = change.team
         produced = change.data.quantity_produced
         compliant = change.data.quantity_compliant
@@ -325,7 +371,8 @@ productionRoutes.post('/batch', async (c) => {
       } else {
         // Ancien format legacy
         date = change.production_date || change.date
-        hour = change.hour
+        // 🔥 v9.6.12: Normaliser le format d'heure
+        hour = normalizeHourFormat(change.hour)
         team = change.team_number
         produced = change.quantity_produced
         compliant = change.quantity_compliant
@@ -422,7 +469,11 @@ productionRoutes.post('/ensure', async (c) => {
       }, 503)
     }
     
-    const { date, hour, team_number } = await c.req.json()
+    const requestBody = await c.req.json()
+    const date = requestBody.date
+    // 🔥 v9.6.12: Normaliser le format d'heure
+    const hour = normalizeHourFormat(requestBody.hour)
+    const team_number = requestBody.team_number
     
     if (!date || !hour || !team_number) {
       console.warn('⚠️ [/api/production/ensure] Missing required parameters:', { date, hour, team_number })

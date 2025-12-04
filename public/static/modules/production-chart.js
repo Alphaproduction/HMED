@@ -501,16 +501,18 @@ createCanvas() {
     // Supporte les deux formats: API (quantity_produced) et freshData (quantity_produced ou quantityProduced)
     // 🔥 v9.6.9 FIX: Préserver NULL au lieu de convertir en 0 pour les heures non saisies
     const chartData = dataArray.map(row => {
-      // Supporter les deux formats de noms de propriétés
+      // Supporter les deux formats de noms de propriétés (snake_case ET camelCase)
       // 🎯 v9.6.9: NULL = non saisi (ignorer), 0 = saisi par opérateur (traiter)
+      // 🔥 v9.6.11: FIX - Supporter TOUS les formats de nommage pour compatibilité freshData/API
       const rawProduced = row.quantity_produced ?? row.quantityProduced;
       const produced = (rawProduced === null || rawProduced === undefined || rawProduced === '') ? 0 : parseInt(rawProduced);
       const rawCompliant = row.quantity_compliant ?? row.quantityCompliant;
       const compliant = (rawCompliant === null || rawCompliant === undefined || rawCompliant === '') ? 0 : parseInt(rawCompliant);
       // 🎯 v9.6.9: Marquer si heure non travaillée pour affichage graphique
       const isNonWorked = (rawProduced === null || rawProduced === undefined || rawProduced === '');
-      const downtime = parseFloat(row.downtime_minutes ?? row.downtime) || 0;
-      const objective = parseInt(row.hourlyTarget ?? row.hourly_target) || 2400;
+      // 🔥 v9.6.11 FIX: Supporter downtime_minutes ET downtime ET downtimeJustified
+      const downtime = parseFloat(row.downtime_minutes ?? row.downtime ?? row.downtimeJustified) || 0;
+      const objective = parseInt(row.hourlyTarget ?? row.hourly_target ?? row.hourlyTarget) || 2400;
       const team = row.team_number ?? row.team ?? 1;
       
       // Calcul disponibilité (temps utile / temps ouverture)
@@ -523,14 +525,15 @@ createCanvas() {
       const quality = produced > 0 ? Math.min(100, (compliant / produced) * 100) : 100;
       
       // TRS/TRG avec impactTRS
-      const impactTRSValue = row.impact_trs !== undefined ? row.impact_trs : 1;
+      // 🔥 v9.6.11 FIX: Supporter impact_trs ET impactTRS (snake_case ET camelCase)
+      const impactTRSValue = row.impact_trs ?? row.impactTRS ?? 1;
       const downtimeTRS = impactTRSValue === 0 ? 0 : downtime;
       const availabilityTRS = Math.max(0, Math.min(100, ((60 - downtimeTRS) / 60) * 100));
       const trs = (availabilityTRS * performance * quality) / 10000;
       const trg = (availability * performance * quality) / 10000;
       
-      const impactTRS = row.impact_trs !== undefined ? row.impact_trs : 1;
-      const impactTRG = row.impact_trg !== undefined ? row.impact_trg : 1;
+      const impactTRS = row.impact_trs ?? row.impactTRS ?? 1;
+      const impactTRG = row.impact_trg ?? row.impactTRG ?? 1;
       const downtimeDisplay = impactTRS === 0 ? 0 : downtime;
       
       return {
@@ -548,6 +551,30 @@ createCanvas() {
     });
     
     console.log(`✅ [v9.6.8] ${chartData.length} points transformés depuis freshData`);
+    
+    // 🔍 v9.6.11 DEBUG: Afficher les premières lignes avec données SOURCE et RÉSULTAT
+    if (dataArray.length > 0) {
+      const row0 = dataArray[0];
+      console.log(`🔍 [v9.6.11 DEBUG] RAW DATA row[0]:`, JSON.stringify({
+        quantity_produced: row0.quantity_produced,
+        quantityProduced: row0.quantityProduced,
+        quantity_compliant: row0.quantity_compliant,
+        quantityCompliant: row0.quantityCompliant,
+        downtime_minutes: row0.downtime_minutes,
+        downtime: row0.downtime,
+        impact_trs: row0.impact_trs,
+        impactTRS: row0.impactTRS
+      }));
+    }
+    const firstRows = chartData.slice(0, 5);
+    console.log(`🔍 [v9.6.11 DEBUG] Premiers points TRANSFORMÉS:`, JSON.stringify(firstRows.map(r => ({
+      hour: r.hour,
+      produced: r.produced,
+      compliant: r.compliant,
+      downtime: r.downtime,
+      trs: r.trs.toFixed(1),
+      trg: r.trg.toFixed(1)
+    }))));
     
     // 📊 Mettre à jour le graphique
     if (chartData.length > 0) {
@@ -636,6 +663,13 @@ createCanvas() {
     const downtimeData = data.map(d => d.downtime);
     const trsData = data.map(d => d.trs);
     const trgData = data.map(d => d.trg);
+    
+    // 🔍 v9.6.11 DEBUG: Afficher toutes les données pour diagnostic
+    console.log(`🔍 [v9.6.11] producedData: [${producedData.join(', ')}]`);
+    console.log(`🔍 [v9.6.11] compliantData: [${compliantData.join(', ')}]`);
+    console.log(`🔍 [v9.6.11] downtimeData: [${downtimeData.join(', ')}]`);
+    console.log(`🔍 [v9.6.11] trsData: [${trsData.map(v => v.toFixed(1)).join(', ')}]`);
+    console.log(`🔍 [v9.6.11] trgData: [${trgData.map(v => v.toFixed(1)).join(', ')}]`);
 
     // ✅ CORRECTION CRITIQUE: Ajuster l'échelle de l'axe y1 (arrêts) en fonction de l'objectif
     // Pour que 60 minutes corresponde visuellement à l'objectif horaire sur l'axe y

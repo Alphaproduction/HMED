@@ -3772,7 +3772,9 @@ class ProductionDashboard {
         batch_number: prodRow?.batch_number || '',
         production_date: prodRow?.production_date || this.currentDate,
         downtime_minutes: finalDowntimeMinutes,  // ✅ v4.0.230: Utiliser valeur rapatriée ou calculée
-        impactTRS  // 🔥 v4.0.249: CRITIQUE - Ajouter impactTRS pour graphiques TRS/TRG
+        impactTRS,  // 🔥 v4.0.249: CRITIQUE - Ajouter impactTRS pour graphiques TRS/TRG
+        impact_trs: impactTRS,  // 🔥 v9.6.11: Ajouter snake_case pour compatibilité production-chart.js
+        impact_trg: impactTRS   // 🔥 v9.6.11: Ajouter impact_trg (même valeur par défaut)
       });
     });
     
