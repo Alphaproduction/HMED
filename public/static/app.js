@@ -4163,15 +4163,46 @@ class ProductionDashboard {
         console.warn(`⚠️ [v9.4.9] Aucun bookmark D1 disponible - première requête ou mode local`);
       }
       
-      // CHARGER production
-      const response = await fetch(`/api/production/${this.currentDate}?team=${this.currentTeam}`, { headers });
+      // 🔒 v9.6.14: BASCULEMENT D1/D2 selon la date
+      // - Aujourd'hui → D1 (production) = lecture/écriture
+      // - Historique → D2 (history) = LECTURE SEULE
+      const today = new Date().toISOString().split('T')[0];
+      const isHistoryMode = this.currentDate !== today;
       
-      if (!this.handleApiError(response, `GET production ${this.currentDate}`)) {
-        console.warn('⚠️ Impossible de charger depuis D1');
+      // Déterminer l'endpoint API à utiliser
+      let apiEndpoint;
+      if (isHistoryMode) {
+        // 📖 HISTORIQUE: Utiliser D2 (base séparée, lecture seule)
+        apiEndpoint = `/api/history/${this.currentDate}?team=${this.currentTeam}`;
+        console.log(`📖 [v9.6.14 D2] Mode HISTORIQUE activé - Base D2 (lecture seule)`);
+        
+        // 🔒 Désactiver autoSaveRow pour l'historique
+        window.IS_HISTORY_MODE = true;
+        window.ProductionSync?.pause?.();
+      } else {
+        // ✏️ PRODUCTION: Utiliser D1 (base principale, lecture/écriture)
+        apiEndpoint = `/api/production/${this.currentDate}?team=${this.currentTeam}`;
+        console.log(`✏️ [v9.6.14 D1] Mode PRODUCTION activé - Base D1 (lecture/écriture)`);
+        
+        // 🔓 Réactiver autoSaveRow pour la production
+        window.IS_HISTORY_MODE = false;
+        window.ProductionSync?.resume?.();
+      }
+      
+      // CHARGER production (D1 ou D2 selon le mode)
+      const response = await fetch(apiEndpoint, { headers });
+      
+      if (!this.handleApiError(response, `GET ${isHistoryMode ? 'history' : 'production'} ${this.currentDate}`)) {
+        console.warn(`⚠️ Impossible de charger depuis ${isHistoryMode ? 'D2' : 'D1'}`);
         return;
       }
       
       const result = await response.json();
+      
+      // 🔒 v9.6.14: Log la source des données
+      if (result.source === 'D2_HISTORY') {
+        console.log(`📖 [v9.6.14] Données chargées depuis D2 (historique) - ${result.count || 0} lignes`);
+      }
       
       if (!result.success || !Array.isArray(result.data)) {
         console.warn('⚠️ Données invalides');

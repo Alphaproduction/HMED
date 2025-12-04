@@ -15,7 +15,8 @@ import { aicRoutes } from "./routes/aic"
 import { justificationRoutes } from "./routes/justification"
 
 type Bindings = {
-  DB: D1Database
+  DB: D1Database   // D1 - Production (lecture/écriture)
+  D2: D1Database   // D2 - Historique (lecture seule)
 }
 
 // 🚨 v2.3.11: Ajout type pour D1 Session (sequential consistency)
@@ -31,7 +32,9 @@ const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 app.route("/api/production", productionRoutes)
 app.route("/api/audit", auditRoutes)  // 📜 v4.0.84: Routes audit BPF/GMP
 // 🔗 v4.0.173: Monter les routes modulaires supplémentaires
-app.route("/api/production/history", historyRoutes)  // 📅 Routes historique
+app.route("/api/production/history", historyRoutes)  // 📅 Routes historique (legacy)
+// 🔒 v9.6.14: Routes D2 - Base historique LECTURE SEULE
+app.route("/api/history", historyRoutes)  // 📅 Routes D2 historique (nouveau)
 app.route("/api/improvements", aicRoutes)  // 💡 Routes amélioration continue
 app.route("/api/downtime-justifications", justificationRoutes)  // 🔧 Routes justifications
 
@@ -1320,7 +1323,7 @@ app.get('/', (c) => {
   // - Résultat affiché EN MINUTES (pas en heures)
   // - Bouton "Modifier" pour rééditer
   // - Interface réduite et propre
-  const APP_VERSION = '9.6.13-' + Date.now();
+  const APP_VERSION = '9.6.14-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

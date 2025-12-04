@@ -11,6 +11,11 @@
       "binding": "DB",
       "database_name": "aic-760-production",
       "database_id": "44be7146-bc40-4e6e-81e9-e06064306641"
+    },
+    {
+      "binding": "D2",
+      "database_name": "Historique de l'application web",
+      "database_id": "b7039627-ceb6-46b6-87bd-c85862667cc9"
     }
   ]
 }

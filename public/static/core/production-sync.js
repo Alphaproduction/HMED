@@ -115,6 +115,9 @@ class ProductionSync {
     // État sync
     this.isSyncing = false;
     
+    // 🔒 v9.6.14: État pause pour mode historique (D2)
+    this.isPaused = false;
+    
     // Événements
     this.listeners = new Map();
     
@@ -130,6 +133,39 @@ class ProductionSync {
   }
 
   // ==================================================================
+  // 🔒 v9.6.14: PAUSE/RESUME pour mode historique (D2)
+  // ==================================================================
+  
+  /**
+   * Pause la synchronisation (mode historique - D2 lecture seule)
+   */
+  pause() {
+    this.isPaused = true;
+    Logger.warn('⏸️ [v9.6.14] ProductionSync EN PAUSE (mode historique D2)');
+    // Vider le buffer pour éviter d'envoyer des données de l'historique
+    this.syncBuffer.clear();
+    if (this.batchTimer) {
+      clearTimeout(this.batchTimer);
+      this.batchTimer = null;
+    }
+  }
+  
+  /**
+   * Reprend la synchronisation (mode production - D1)
+   */
+  resume() {
+    this.isPaused = false;
+    Logger.info('▶️ [v9.6.14] ProductionSync REPRIS (mode production D1)');
+  }
+  
+  /**
+   * Vérifie si la synchronisation est en pause
+   */
+  isInPauseMode() {
+    return this.isPaused || window.IS_HISTORY_MODE === true;
+  }
+
+  // ==================================================================
   // MÉTHODE PRINCIPALE: enqueueChange
   // Remplace l'ancien saveRow(data)
   // ==================================================================
@@ -139,6 +175,12 @@ class ProductionSync {
    * @param {Object} rowData - Données de la ligne {id, hour, team_number, quantity_produced, ...}
    */
   enqueueChange(rowData) {
+    // 🔒 v9.6.14: Bloquer si en mode historique (D2 - lecture seule)
+    if (this.isInPauseMode()) {
+      Logger.warn(`🔒 [v9.6.14] enqueueChange(${rowData.id}) BLOQUÉ - Mode historique D2 (lecture seule)`);
+      return;
+    }
+    
     // 🔒 Bloquer si reset en cours
     if (window.IS_RESETTING) {
       Logger.debug(`enqueueChange(${rowData.id}) BLOQUÉ - Reset en cours`);
@@ -203,6 +245,11 @@ class ProductionSync {
    * Redirige vers enqueueChange avec construction du payload
    */
   enqueueRow(rowId, values = null) {
+    // 🔒 v9.6.14: Bloquer si en mode historique
+    if (this.isInPauseMode()) {
+      Logger.warn(`🔒 [v9.6.14] enqueueRow(${rowId}) BLOQUÉ - Mode historique D2`);
+      return;
+    }
     if (window.IS_RESETTING) return;
     
     const stringRowId = String(rowId);
