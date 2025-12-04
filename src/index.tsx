@@ -1323,7 +1323,7 @@ app.get('/', (c) => {
   // - Résultat affiché EN MINUTES (pas en heures)
   // - Bouton "Modifier" pour rééditer
   // - Interface réduite et propre
-  const APP_VERSION = '9.6.14-' + Date.now();
+  const APP_VERSION = '9.6.16-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload

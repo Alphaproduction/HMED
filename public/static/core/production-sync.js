@@ -202,6 +202,24 @@ class ProductionSync {
     
     const rowId = String(rowData.id);
     
+    // 🔥 v9.6.16: JOURNAL D'AUDIT (Boîte Noire) - Fire and Forget
+    // Envoyer immédiatement une trace de l'action manuelle dans D2
+    // Cette trace est INDÉPENDANTE de la synchronisation production_data
+    this.sendAuditLog({
+      action: 'UPDATE',
+      id: rowData.id,
+      production_date: rowData.production_date,
+      hour: rowData.hour,
+      team_number: rowData.team_number,
+      field: 'production_entry',
+      oldVal: null, // On pourrait stocker l'ancienne valeur si disponible
+      newVal: JSON.stringify({
+        quantity_produced: rowData.quantity_produced,
+        quantity_compliant: rowData.quantity_compliant,
+        operator_comment: rowData.operator_comment || ''
+      })
+    });
+    
     // 1️⃣ Sauvegarde de sécurité IMMÉDIATE (LocalStorage)
     this.saveToLocalStorage(rowData);
     this.saveToSessionStorage(rowData);
@@ -402,6 +420,7 @@ class ProductionSync {
     Logger.info(`🚀 [Batch] Envoi de ${batchPayload.length} ligne(s) vers D1...`);
     
     try {
+      // 1️⃣ Envoi vers D1 (base principale - production)
       const response = await fetch('/api/production/batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -413,6 +432,13 @@ class ProductionSync {
       }
       
       const result = await response.json();
+      
+      // 2️⃣ 🔥 v9.6.15: BACKUP TEMPS RÉEL vers D2 (historique - sécurité)
+      // Chaque modification manuelle est immédiatement dupliquée dans D2
+      // En cas de perte de données D1, D2 aura une copie de secours
+      this.backupToD2(batchPayload).catch(err => {
+        Logger.warn(`⚠️ [D2 BACKUP] Échec backup D2 (non bloquant): ${err.message}`);
+      });
       
       // Succès: nettoyer l'état dirty
       this.handleBatchSuccess(batchPayload, rowIds, result);
@@ -566,6 +592,111 @@ class ProductionSync {
     
     // Quand même mettre à jour les KPIs (données locales valides)
     this.scheduleKPIUpdate();
+  }
+
+  // ==================================================================
+  // 🔥 v9.6.15: BACKUP D2 - Sauvegarde temps réel vers historique
+  // ==================================================================
+  
+  /**
+   * Sauvegarde les modifications vers D2 (base historique)
+   * Cette copie de secours permet de récupérer les données en cas de perte D1
+   * @param {Array} rows - Lignes à sauvegarder
+   */
+  async backupToD2(rows) {
+    if (!rows || rows.length === 0) return;
+    
+    // Ne pas backup si on est en mode historique (lecture seule)
+    if (this.isInPauseMode()) {
+      Logger.debug('⏭️ [D2 BACKUP] Skip - Mode historique actif');
+      return;
+    }
+    
+    try {
+      Logger.info(`💾 [D2 BACKUP] Sauvegarde temps réel: ${rows.length} ligne(s)...`);
+      
+      const response = await fetch('/api/history/backup/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ changes: rows })
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        Logger.info(`✅ [D2 BACKUP] ${result.saved} ligne(s) sauvegardées dans D2`);
+        
+        // Émettre événement pour UI
+        this.emit('d2-backup-success', { count: result.saved });
+      } else {
+        Logger.warn(`⚠️ [D2 BACKUP] Échec: ${result.error}`);
+      }
+      
+    } catch (error) {
+      // Non bloquant - D1 reste la source principale
+      Logger.warn(`⚠️ [D2 BACKUP] Erreur (non bloquante): ${error.message}`);
+      this.emit('d2-backup-error', { error: error.message });
+    }
+  }
+
+  // ==================================================================
+  // 🔥 v9.6.16: JOURNAL D'AUDIT (Boîte Noire) - Fire and Forget
+  // ==================================================================
+  
+  /**
+   * Envoie un log d'audit vers D2 (Fire-and-Forget)
+   * Cette méthode est NON BLOQUANTE - elle ne retourne pas de Promise await
+   * Le log est envoyé en arrière-plan sans impacter l'UI
+   * 
+   * @param {Object} data - Données de l'audit
+   * @param {string} data.action - Type d'action ('UPDATE', 'CREATE', 'DELETE')
+   * @param {number} data.id - ID de la ligne modifiée
+   * @param {string} data.production_date - Date de production
+   * @param {string} data.hour - Créneau horaire
+   * @param {number} data.team_number - Numéro d'équipe
+   * @param {string} data.field - Nom du champ modifié
+   * @param {string} data.oldVal - Ancienne valeur (JSON)
+   * @param {string} data.newVal - Nouvelle valeur (JSON)
+   */
+  sendAuditLog(data) {
+    // 🔥 Fire-and-Forget: fetch SANS await = non bloquant pour l'UI
+    // On lance la requête et on laisse le navigateur gérer
+    fetch('/api/history/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...data,
+        session_id: this.getSessionId()
+      })
+    })
+    .then(response => {
+      if (response.ok) {
+        Logger.debug(`📝 [AUDIT] Log enregistré: ${data.hour} T${data.team_number}`);
+      }
+    })
+    .catch(err => {
+      // Silencieux - on ne bloque JAMAIS la prod pour un log
+      Logger.debug(`⚠️ [AUDIT] Échec log (non bloquant): ${err.message}`);
+    });
+  }
+  
+  /**
+   * Génère ou récupère un ID de session unique
+   */
+  getSessionId() {
+    if (!this._sessionId) {
+      // Utiliser sessionStorage pour persister pendant la session
+      this._sessionId = sessionStorage.getItem('audit_session_id');
+      if (!this._sessionId) {
+        this._sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        sessionStorage.setItem('audit_session_id', this._sessionId);
+      }
+    }
+    return this._sessionId;
   }
 
   // ==================================================================
