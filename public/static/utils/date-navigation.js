@@ -1201,17 +1201,32 @@ class DateNavigationManager {
         `;
       }
       
-      // Appeler l'API pour récupérer les jours avec données
-      // 🔧 v4.0.32: Cache-buster pour forcer données fraîches
+      // 🔧 v9.6.18: CORRECTION CRITIQUE - Utiliser D2 (historique immuable) au lieu de D1
+      // L'ancienne API /api/production/history/days retournait des données vides
+      // La bonne API est /api/history/dates/available qui lit depuis D2
       const cacheBuster = Date.now();
-      const response = await fetch(`/api/production/history/days?_=${cacheBuster}`);
+      const response = await fetch(`/api/history/dates/available?_=${cacheBuster}`);
       
       if (!response.ok) {
         throw new Error(`Erreur API: ${response.status}`);
       }
       
       const data = await response.json();
-      const newDays = data.days || [];
+      
+      // 🔧 v9.6.18: Adapter le format D2 (dates) vers le format attendu (days)
+      // Format D2 enrichi: { dates: [{ production_date, record_count, data_count, total_produced, total_compliant, conformity_rate, data_quality }] }
+      const rawDates = data.dates || [];
+      const newDays = rawDates.map(d => ({
+        date: d.production_date,
+        total_produced: d.total_produced || 0,
+        total_compliant: d.total_compliant || 0,
+        trs_percentage: d.conformity_rate || 0,
+        hours_with_data: d.data_count || 0,
+        total_hours: d.record_count || 0,
+        data_quality: d.data_quality || 'minimal'
+      }));
+      
+      console.log(`📊 [DateNavigation] D2 retourne ${rawDates.length} dates depuis l'historique immuable`);
       
       // 🔧 v4.0.69: Calculer hash des nouvelles données
       const newHash = this.calculateDataHash(newDays);

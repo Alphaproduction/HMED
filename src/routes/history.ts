@@ -1065,6 +1065,7 @@ historyRoutes.get('/sync/status', async (c) => {
 
 // ============================================================
 // LISTE DES DATES DISPONIBLES DANS L'HISTORIQUE
+// 🔧 v9.6.18: Enrichi avec statistiques complètes pour affichage frontend
 // ============================================================
 historyRoutes.get('/dates/available', async (c) => {
   try {
@@ -1074,19 +1075,44 @@ historyRoutes.get('/dates/available', async (c) => {
       return c.json({ success: false, error: 'D2 not available' }, 503)
     }
     
+    // 🔧 v9.6.18: Requête enrichie avec totaux et qualité
     const result = await D2.prepare(`
-      SELECT DISTINCT production_date, 
-             COUNT(*) as record_count,
-             SUM(CASE WHEN quantity_produced IS NOT NULL THEN 1 ELSE 0 END) as data_count
+      SELECT 
+        production_date,
+        COUNT(*) as record_count,
+        SUM(CASE WHEN quantity_produced IS NOT NULL THEN 1 ELSE 0 END) as data_count,
+        COALESCE(SUM(quantity_produced), 0) as total_produced,
+        COALESCE(SUM(quantity_compliant), 0) as total_compliant,
+        ROUND(
+          CASE 
+            WHEN SUM(quantity_produced) > 0 
+            THEN (SUM(quantity_compliant) * 100.0 / SUM(quantity_produced))
+            ELSE 0 
+          END, 1
+        ) as conformity_rate
       FROM production_data 
       GROUP BY production_date
       ORDER BY production_date DESC
     `).all()
     
+    // 🔧 v9.6.18: Formater pour compatibilité avec date-navigation.js
+    const dates = (result.results || []).map((r: any) => ({
+      production_date: r.production_date,
+      record_count: r.record_count,
+      data_count: r.data_count,
+      total_produced: r.total_produced,
+      total_compliant: r.total_compliant,
+      conformity_rate: r.conformity_rate,
+      // Qualité des données basée sur le taux de remplissage
+      data_quality: r.data_count >= r.record_count * 0.8 ? 'complete' :
+                    r.data_count >= r.record_count * 0.5 ? 'partial' : 'minimal'
+    }))
+    
     return c.json({
       success: true,
       source: 'D2_HISTORY',
-      dates: result.results || []
+      dates,
+      count: dates.length
     })
     
   } catch (error) {
