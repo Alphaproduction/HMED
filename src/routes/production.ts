@@ -176,6 +176,25 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     // 🔥 v9.4.6: Détection sauvegarde immédiate de commentaire
     const isImmediateSave = payload._immediate || c.req.header('X-Immediate-Save') === 'true'
     
+    // 🚨 v9.6.13 FIX CRITIQUE: REJETER les requêtes avec produced=null ET compliant=null ET comment=''
+    // PROBLÈME: Lors du changement de date, le frontend envoie des lignes vides → écrase les données D1 !
+    // SOLUTION: Refuser ces requêtes côté serveur
+    const hasNoData = (quantity_produced === null || quantity_produced === undefined) && 
+                      (quantity_compliant === null || quantity_compliant === undefined) && 
+                      (!operator_comment || operator_comment === '');
+    
+    if (hasNoData) {
+      console.warn(`🛑 [v9.6.13] POST /api/production REJETÉ - tentative de sauvegarder NULL/NULL/''`);
+      console.warn(`   → date: ${date}, hour: ${hour}, team: ${team_number}`);
+      console.warn(`   → PROTECTION: Les données existantes ne seront PAS écrasées`);
+      return c.json({ 
+        success: true, 
+        message: 'Ignored - empty data',
+        protected: true,
+        reason: 'v9.6.13: Empty data rejected to prevent overwriting existing values'
+      }, 200); // 200 OK pour éviter les erreurs côté frontend
+    }
+    
     console.log(`💾 [v9.4.6 DEBUG] POST /api/production REÇU ${isImmediateSave ? '(IMMEDIATE)' : ''}`)
     console.log(`   → date: ${date}`)
     console.log(`   → hour: ${hour}`)
@@ -353,6 +372,8 @@ productionRoutes.post('/batch', async (c) => {
     const statements: any[] = []
     const verifiedData: Record<string, any> = {}
     
+    let skippedCount = 0; // v9.6.13: Compteur de lignes vides ignorées
+    
     for (const change of changes) {
       // Extraire les données selon le format (nouveau ou legacy)
       let date: string, hour: string, team: number
@@ -378,6 +399,17 @@ productionRoutes.post('/batch', async (c) => {
         compliant = change.quantity_compliant
         comment = change.operator_comment || ''
         supervisor = change.supervisor_comment || ''
+      }
+      
+      // 🚨 v9.6.13 FIX CRITIQUE: IGNORER les lignes vides pour ne pas écraser les données existantes
+      const hasNoData = (produced === null || produced === undefined) && 
+                        (compliant === null || compliant === undefined) && 
+                        (!comment || comment === '');
+      
+      if (hasNoData) {
+        console.warn(`🛑 [v9.6.13 BATCH] IGNORÉ: ${hour} T${team} - ligne vide (NULL/NULL/'')`);
+        skippedCount++;
+        continue; // Skip cette entrée, NE PAS créer de statements UPDATE
       }
       
       // INSERT OR IGNORE
@@ -429,15 +461,19 @@ productionRoutes.post('/batch', async (c) => {
     }
     
     const duration = Date.now() - startTime
-    console.log(`✅ [v9.6.3 BATCH] ${changes.length} lignes en ${duration}ms`)
+    const savedCount = changes.length - skippedCount
+    console.log(`✅ [v9.6.13 BATCH] ${savedCount}/${changes.length} lignes en ${duration}ms (${skippedCount} vides ignorées)`)
     
     // 🚀 v9.6.3: Réponse enrichie avec TOUT ce dont le client a besoin pour TRUST
     // Le client ne fera AUCUN GET après ce POST - il fait confiance à cette réponse
+    // 🚀 v9.6.13: Ajout skipped_count pour transparence
     return c.json({
       success: true,
       batch_id: batchId,
-      message: `Batch save: ${changes.length} lignes`,
-      count: changes.length,
+      message: `Batch save: ${savedCount}/${changes.length} lignes (${skippedCount} vides ignorées)`,
+      count: savedCount,
+      total_received: changes.length,
+      skipped_count: skippedCount, // v9.6.13: Nombre de lignes vides ignorées
       duration: duration,
       // 🔖 Bookmark D1 pour cohérence si besoin de lecture future
       bookmark: bookmark,

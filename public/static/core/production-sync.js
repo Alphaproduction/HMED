@@ -1,5 +1,13 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.7 - BATCH + KPI DEBOUNCE + TRUST API + FRESHDATA SYNC
+ * 🔄 PRODUCTION SYNC v9.6.13 - FIX CRITIQUE PERTE DONNÉES HISTORIQUE
+ * 
+ * 🚨 v9.6.13 CHANGELOG CRITIQUE:
+ * - FIX: enqueueChange() REJETTE maintenant les lignes vides (produced=null, compliant=null, comment='')
+ * - PROBLÈME RÉSOLU: Lors du changement de date/historique, le DOM était vidé,
+ *   autoSaveRow lisait les champs vides → NULL → écrasait les données D1 existantes
+ * - PROTECTION: Les lignes vides ne sont plus jamais ajoutées au buffer ni marquées dirty
+ * 
+ * ANCIEN COMMENTAIRE v9.6.7 - BATCH + KPI DEBOUNCE + TRUST API + FRESHDATA SYNC
  * 
  * Transformation de l'architecture "séquentielle" (1 requête/ligne) 
  * en architecture "batch" (tir groupé) avec confiance au serveur
@@ -135,6 +143,19 @@ class ProductionSync {
     if (window.IS_RESETTING) {
       Logger.debug(`enqueueChange(${rowData.id}) BLOQUÉ - Reset en cours`);
       return;
+    }
+    
+    // 🚨 v9.6.13 FIX CRITIQUE: BLOQUER IMMÉDIATEMENT les lignes vides
+    // PROBLÈME: Lors du changement de date/historique, le DOM est vidé,
+    // autoSaveRow lit les champs vides → NULL → écraserait les données D1
+    // SOLUTION: Rejeter EN AMONT les lignes sans données réelles
+    const produced = rowData.quantity_produced;
+    const compliant = rowData.quantity_compliant;
+    const comment = rowData.operator_comment || '';
+    
+    if (produced === null && compliant === null && comment === '') {
+      Logger.warn(`🛑 [v9.6.13] enqueueChange(${rowData.id}) REJETÉ - ligne vide (produced=null, compliant=null)`);
+      return; // NE PAS ajouter au buffer, NE PAS marquer dirty
     }
     
     const rowId = String(rowData.id);
