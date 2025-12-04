@@ -8952,7 +8952,16 @@ class ProductionDashboard {
   // 🛡️ v4.0.63: Ajout paramètre options pour transmission à saveRowData
   // 🔥 v9.5.7: REDIRIGE vers ProductionSync.enqueueRow()
   // L'ancien système direct est remplacé par une architecture queue-based
+  // 🔒 v9.6.30: BLOQUER en mode historique (D2 est lecture seule!)
   async autoSaveRow(row, options = {}) {
+    // 🔒 v9.6.30 FIX CRITIQUE: NE PAS SAUVEGARDER EN MODE HISTORIQUE
+    // L'historique est en LECTURE SEULE (base D2)
+    // Si on sauvegarde ici, on écrase D1 avec les données de D2!
+    if (window.IS_HISTORY_MODE === true || window.FORCE_HISTORY_MODE === true) {
+      console.log(`🚫 [v9.6.30] autoSaveRow BLOQUÉ - Mode historique (lecture seule)`);
+      return;
+    }
+    
     const id = row.dataset.id;
     const hour = row.dataset.hour;
     const team = row.dataset.team;
