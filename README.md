@@ -1,4 +1,4 @@
-# 📊 Tableau de Bord Production Cosmétique - v9.6.25
+# 📊 Tableau de Bord Production Cosmétique - v9.6.26
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
@@ -11,7 +11,77 @@
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v9.6.25 (2025-12-04) - SYNC AUTOMATIQUE CRON
+## 🔥 DERNIÈRE VERSION - v9.6.26 (2025-12-04) - TIME TRAVEL (ROLLBACK)
+
+### 🆕 Nouveautés v9.6.26 - Time Travel (Restauration Granulaire)
+
+#### 🕐 Interface de Restauration des Valeurs
+
+Les superviseurs peuvent désormais **restaurer des versions antérieures** de n'importe quelle cellule sans intervention IT.
+
+##### Fonctionnalités
+
+| Fonctionnalité | Description |
+|----------------|-------------|
+| **Bouton Historique** | Hover sur une cellule éditable → Icône 🕐 apparaît |
+| **Timeline complète** | Toutes les modifications avec old_value → new_value |
+| **Restauration 1-clic** | Bouton "Restaurer cette version" |
+| **Audit ROLLBACK** | Chaque restauration crée un log dans la chaîne immuable |
+| **Traçabilité** | Opérateur, timestamp, raison, hash blockchain |
+
+##### APIs Time Travel
+
+| Endpoint | Méthode | Description |
+|----------|---------|-------------|
+| `/api/history/audit/cell/:date/:hour/:team/:field` | GET | Historique complet d'une cellule |
+| `/api/history/audit/cell-summary/:date/:hour/:team` | GET | Résumé des modifications d'un créneau |
+| `/api/history/audit/rollback` | POST | Restaurer une valeur antérieure |
+
+##### Exemple de Rollback
+
+```bash
+# Restaurer une valeur
+curl -X POST https://ch09.pages.dev/api/history/audit/rollback \
+  -H "Content-Type: application/json" \
+  -d '{
+    "production_date": "2025-12-04",
+    "hour": "08h-09h",
+    "team_number": 1,
+    "field": "quantity_produced",
+    "restore_value": "1000",
+    "restore_from_audit_id": 123,
+    "operator_name": "SUPERVISOR",
+    "reason": "Erreur de saisie"
+  }'
+```
+
+Réponse :
+```json
+{
+  "success": true,
+  "rollback": {
+    "field": "quantity_produced",
+    "previous_value": 1500,
+    "restored_value": "1000"
+  },
+  "audit": {
+    "sequence": 35,
+    "hash_prefix": "24a3fb405d1f",
+    "action": "ROLLBACK"
+  }
+}
+```
+
+##### Bénéfices
+
+- ✅ **Autonomie superviseurs** : Correction d'erreurs sans IT
+- ✅ **Traçabilité totale** : Qui, quand, pourquoi, depuis quelle valeur
+- ✅ **Intégrité blockchain** : ROLLBACK fait partie de la chaîne immuable
+- ✅ **Conformité BPF/GMP** : Toutes les modifications sont auditables
+
+---
+
+## 📖 Historique - v9.6.25 - SYNC AUTOMATIQUE CRON
 
 ### 🆕 Nouveautés v9.6.25 - Synchronisation Automatique D1 → D2
 
@@ -203,7 +273,8 @@ curl https://ch09.pages.dev/api/history/audit/verify
 
 | Version | Date | Description |
 |---------|------|-------------|
-| **v9.6.25** | 2025-12-04 | Sync Automatique CRON D1→D2 + Purge |
+| **v9.6.26** | 2025-12-04 | Time Travel - Rollback granulaire avec audit |
+| v9.6.25 | 2025-12-04 | Sync Automatique CRON D1→D2 + Purge |
 | v9.6.24 | 2025-12-04 | Justifications dans Audit Log |
 | v9.6.23 | 2025-12-04 | FIX hash intégrité (undefined→null) |
 | v9.6.22 | 2025-12-04 | Mode Historique D2 pour date du jour |
@@ -314,9 +385,14 @@ curl -X POST https://ch09.pages.dev/api/history/init
 
 ---
 
-**Version actuelle** : v9.6.25  
+**Version actuelle** : v9.6.26  
 **Date** : 2025-12-04  
 **URL** : https://ch09.pages.dev  
+
+### 🕐 Time Travel (Rollback)
+
+Survolez une cellule éditable pour voir le bouton **🕐 Historique**.
+Cliquez pour voir toutes les modifications et **restaurer** une version antérieure.
 
 ### 🔄 Synchronisation Automatique
 

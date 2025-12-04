@@ -3199,6 +3199,8 @@ app.get('/', (c) => {
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
         {/* 📋 v9.6.17: JOURNAL D'AUDIT IMMUABLE - Interface de consultation */}
         <script type="module" src={`/static/core/audit-viewer.js?${cacheBuster}`}></script>
+        {/* 🕐 v9.6.26: TIME TRAVEL - Historique et restauration granulaire des cellules */}
+        <script src={`/static/core/time-travel.js?${cacheBuster}`}></script>
         {/* 💾 v9.3.38: Système de sauvegarde en 4 COUCHES avec logs détaillés */}
         <script type="module" src={`/static/core/4-layer-save-system.js?${cacheBuster}`}></script>
         {/* 🚨 v9.3.60: ALERTES PRIORITAIRES + POLLING ACTIF D1 (3s) - Rechargement automatique */}

@@ -709,6 +709,319 @@ historyRoutes.get('/audit/chain', async (c) => {
   }
 })
 
+// ============================================================
+// 🕐 v9.6.26: TIME TRAVEL - Historique et restauration granulaire
+// ============================================================
+
+/**
+ * GET /api/history/audit/cell/:date/:hour/:team/:field
+ * Récupère l'historique complet d'une cellule spécifique
+ */
+historyRoutes.get('/audit/cell/:date/:hour/:team/:field', async (c) => {
+  try {
+    const { D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    const date = c.req.param('date')
+    const hour = decodeURIComponent(c.req.param('hour'))
+    const team = parseInt(c.req.param('team'))
+    const field = c.req.param('field')
+    
+    console.log(`🕐 [TIME TRAVEL] Historique cellule: ${date} ${hour} T${team} - ${field}`)
+    
+    // Récupérer toutes les modifications de cette cellule
+    const result = await D2.prepare(`
+      SELECT 
+        id, timestamp, action_type, field_name,
+        old_value, new_value, operator_id, operator_name,
+        change_reason, session_id, sequence_number, 
+        substr(entry_hash, 1, 12) as hash_prefix
+      FROM audit_trail
+      WHERE production_date = ? 
+        AND hour = ? 
+        AND team_number = ?
+        AND (field_name = ? OR field_name = 'production_entry')
+      ORDER BY id DESC
+    `).bind(date, hour, team, field).all()
+    
+    // Extraire les valeurs du champ si stockées dans production_entry
+    const history = (result.results || []).map((entry: any) => {
+      let oldVal = entry.old_value
+      let newVal = entry.new_value
+      
+      // Si c'est un production_entry, extraire la valeur du champ spécifique
+      if (entry.field_name === 'production_entry') {
+        try {
+          const oldObj = oldVal ? JSON.parse(oldVal) : {}
+          const newObj = newVal ? JSON.parse(newVal) : {}
+          
+          // Mapping des noms de champs
+          const fieldMap: Record<string, string> = {
+            'quantity_produced': 'quantity_produced',
+            'quantity_compliant': 'quantity_compliant',
+            'downtime_minutes': 'downtime_minutes',
+            'operator_comment': 'operator_comment',
+            'produced': 'quantity_produced',
+            'compliant': 'quantity_compliant',
+            'downtime': 'downtime_minutes',
+            'comment': 'operator_comment'
+          }
+          
+          const mappedField = fieldMap[field] || field
+          
+          if (mappedField in oldObj || mappedField in newObj) {
+            oldVal = oldObj[mappedField] ?? null
+            newVal = newObj[mappedField] ?? null
+          }
+        } catch (e) {
+          // Garder les valeurs brutes si parse échoue
+        }
+      }
+      
+      return {
+        id: entry.id,
+        timestamp: entry.timestamp,
+        action: entry.action_type,
+        field: entry.field_name,
+        old_value: oldVal,
+        new_value: newVal,
+        operator: entry.operator_id || entry.operator_name || 'Inconnu',
+        reason: entry.change_reason,
+        session: entry.session_id,
+        sequence: entry.sequence_number,
+        hash: entry.hash_prefix
+      }
+    })
+    
+    // Récupérer la valeur actuelle depuis D2
+    const currentData = await D2.prepare(`
+      SELECT * FROM production_data
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(date, hour, team).first() as any
+    
+    const currentValue = currentData ? currentData[field] : null
+    
+    return c.json({
+      success: true,
+      cell: {
+        date,
+        hour,
+        team,
+        field,
+        current_value: currentValue
+      },
+      history: history,
+      total_changes: history.length,
+      message: history.length > 0 
+        ? `📜 ${history.length} modification(s) trouvée(s)` 
+        : '✨ Aucune modification enregistrée'
+    })
+    
+  } catch (error) {
+    console.error('❌ [TIME TRAVEL] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
+ * POST /api/history/audit/rollback
+ * Restaure une valeur antérieure et crée un log ROLLBACK
+ */
+historyRoutes.post('/audit/rollback', async (c) => {
+  try {
+    const { DB, D2 } = c.env
+    
+    if (!DB || !D2) {
+      return c.json({ success: false, error: 'Databases not available' }, 503)
+    }
+    
+    const body = await c.req.json()
+    const { 
+      production_date, 
+      hour, 
+      team_number, 
+      field,
+      restore_value,
+      restore_from_audit_id,
+      operator_name,
+      reason
+    } = body
+    
+    if (!production_date || !hour || !team_number || !field) {
+      return c.json({ success: false, error: 'Missing required parameters' }, 400)
+    }
+    
+    console.log(`⏪ [ROLLBACK] ${production_date} ${hour} T${team_number} - ${field} → ${restore_value}`)
+    
+    // 1. Récupérer la valeur actuelle (avant rollback)
+    const currentData = await DB.prepare(`
+      SELECT * FROM production_data
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(production_date, hour, team_number).first() as any
+    
+    const oldValue = currentData ? currentData[field] : null
+    
+    // 2. Vérifier que la valeur est différente
+    if (String(oldValue) === String(restore_value)) {
+      return c.json({ 
+        success: false, 
+        error: 'La valeur est déjà identique, pas de rollback nécessaire' 
+      }, 400)
+    }
+    
+    // 3. Mapper le field au bon nom de colonne
+    const fieldMap: Record<string, string> = {
+      'quantity_produced': 'quantity_produced',
+      'quantity_compliant': 'quantity_compliant',
+      'downtime_minutes': 'downtime_minutes',
+      'operator_comment': 'operator_comment',
+      'supervisor_comment': 'supervisor_comment',
+      'produced': 'quantity_produced',
+      'compliant': 'quantity_compliant',
+      'downtime': 'downtime_minutes',
+      'comment': 'operator_comment'
+    }
+    
+    const columnName = fieldMap[field] || field
+    
+    // 4. Mettre à jour D1 (production)
+    await DB.prepare(`
+      UPDATE production_data 
+      SET ${columnName} = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(restore_value, production_date, hour, team_number).run()
+    
+    // 5. Mettre à jour D2 (historique)
+    await D2.prepare(`
+      UPDATE production_data 
+      SET ${columnName} = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(restore_value, production_date, hour, team_number).run()
+    
+    // 6. Créer le log d'audit ROLLBACK
+    const timestamp = new Date().toISOString()
+    
+    // Récupérer métadonnées de la chaîne
+    const metadata = await D2.prepare(
+      `SELECT last_sequence_number, last_entry_hash FROM audit_chain_metadata WHERE id = 1`
+    ).first() as any
+    
+    const newSequence = (metadata?.last_sequence_number || 0) + 1
+    const previousHash = metadata?.last_entry_hash || 'GENESIS'
+    
+    // Créer les données pour le hash
+    const entryData = JSON.stringify({
+      sequence: newSequence,
+      previous: previousHash,
+      timestamp: timestamp,
+      action: 'ROLLBACK',
+      date: production_date || null,
+      hour: hour || null,
+      team: team_number || null,
+      field: field,
+      oldVal: String(oldValue) || null,
+      newVal: String(restore_value) || null,
+      operator: operator_name || null,
+      reason: reason || `Restauration depuis audit #${restore_from_audit_id}` || null
+    })
+    
+    // Calculer le hash
+    const encoder = new TextEncoder()
+    const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(entryData))
+    const hashArray = Array.from(new Uint8Array(hashBuffer))
+    const entryHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+    
+    // Insérer dans audit_trail avec transaction
+    await D2.batch([
+      D2.prepare(`
+        INSERT INTO audit_trail 
+        (timestamp, action_type, table_name, production_date, hour, team_number,
+         field_name, old_value, new_value, operator_name, change_reason,
+         previous_hash, entry_hash, sequence_number)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        timestamp, 'ROLLBACK', 'production_data', production_date, hour, team_number,
+        field, String(oldValue), String(restore_value), operator_name || 'SUPERVISOR',
+        reason || `Restauration depuis audit #${restore_from_audit_id}`,
+        previousHash, entryHash, newSequence
+      ),
+      D2.prepare(`
+        UPDATE audit_chain_metadata 
+        SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
+        WHERE id = 1
+      `).bind(newSequence, entryHash)
+    ])
+    
+    console.log(`✅ [ROLLBACK] Succès: ${field} = ${oldValue} → ${restore_value}`)
+    
+    return c.json({
+      success: true,
+      message: 'Rollback effectué avec succès',
+      rollback: {
+        date: production_date,
+        hour,
+        team: team_number,
+        field,
+        previous_value: oldValue,
+        restored_value: restore_value,
+        from_audit_id: restore_from_audit_id
+      },
+      audit: {
+        sequence: newSequence,
+        hash_prefix: entryHash.substring(0, 12),
+        action: 'ROLLBACK'
+      }
+    })
+    
+  } catch (error) {
+    console.error('❌ [ROLLBACK] Erreur:', error)
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
+/**
+ * GET /api/history/audit/cell-summary/:date/:hour/:team
+ * Résumé rapide de toutes les cellules modifiées pour un créneau
+ */
+historyRoutes.get('/audit/cell-summary/:date/:hour/:team', async (c) => {
+  try {
+    const { D2 } = c.env
+    
+    if (!D2) {
+      return c.json({ success: false, error: 'D2 not available' }, 503)
+    }
+    
+    const date = c.req.param('date')
+    const hour = decodeURIComponent(c.req.param('hour'))
+    const team = parseInt(c.req.param('team'))
+    
+    // Compter les modifications par champ
+    const result = await D2.prepare(`
+      SELECT 
+        field_name,
+        COUNT(*) as change_count,
+        MAX(timestamp) as last_change
+      FROM audit_trail
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+      GROUP BY field_name
+      ORDER BY change_count DESC
+    `).bind(date, hour, team).all()
+    
+    return c.json({
+      success: true,
+      slot: { date, hour, team },
+      fields_modified: result.results || [],
+      total_modifications: (result.results || []).reduce((sum: number, r: any) => sum + r.change_count, 0)
+    })
+    
+  } catch (error) {
+    return c.json({ success: false, error: String(error) }, 500)
+  }
+})
+
 /**
  * POST /api/history/audit/reset - Réinitialise la chaîne d'audit
  * ⚠️ ATTENTION: Supprime toutes les entrées d'audit existantes
