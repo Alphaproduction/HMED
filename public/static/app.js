@@ -1,6 +1,6 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.8 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
+// VERSION: v9.6.9 - KPI + ALERTES PRIORITAIRES RÉACTIVES après batch save
 // MISE À JOUR: 2025-11-26 (Fix case-sensitive: window.ProductionSync au lieu de window.productionSync)
 //
 // 🔖 v9.4.9 FIX CRITIQUE: D1 Bookmark pour read-after-write consistency
@@ -3723,13 +3723,18 @@ class ProductionDashboard {
         }
         
         // ✅ RAPATRIER quantités si présentes dans D1 (protection contre écrasement)
-        // 🎯 v9.3.53: Même si dans ce bloc, remplacer || 0 par conversion explicite
-        if (prodRow.quantity_produced !== null && prodRow.quantity_produced !== undefined) {
+        // 🔥 v9.6.9 FIX: Préserver NULL si valeur invalide (ne pas convertir en 0)
+        // 🎯 RÈGLE: NULL = non saisi, 0 = saisi par opérateur
+        if (prodRow.quantity_produced !== null && prodRow.quantity_produced !== undefined && prodRow.quantity_produced !== '') {
           finalQuantityProduced = parseInt(prodRow.quantity_produced);
-          if (isNaN(finalQuantityProduced)) finalQuantityProduced = 0;
+          if (isNaN(finalQuantityProduced)) finalQuantityProduced = null;  // v9.6.9: null au lieu de 0
+        }
+        if (prodRow.quantity_compliant !== null && prodRow.quantity_compliant !== undefined && prodRow.quantity_compliant !== '') {
           finalQuantityCompliant = parseInt(prodRow.quantity_compliant);
-          if (isNaN(finalQuantityCompliant)) finalQuantityCompliant = 0;
-          console.log(`🔀 [FUSION v9.3.11] ${justifKey}: Rapatriement QTE prod=${finalQuantityProduced}, conf=${finalQuantityCompliant} depuis D1`);
+          if (isNaN(finalQuantityCompliant)) finalQuantityCompliant = null;  // v9.6.9: null au lieu de 0
+        }
+        if (finalQuantityProduced !== null || finalQuantityCompliant !== null) {
+          console.log(`🔀 [FUSION v9.6.9] ${justifKey}: Rapatriement QTE prod=${finalQuantityProduced}, conf=${finalQuantityCompliant} depuis D1`);
         }
       }
       

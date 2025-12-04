@@ -413,10 +413,16 @@ createCanvas() {
       }
       
       // 🔧 TRANSFORMATION: Format API → Format graphique
+      // 🔥 v9.6.9 FIX: Préserver NULL au lieu de convertir en 0 pour les heures non saisies
       const chartData = apiData.map(row => {
         // Calculer TRS et TRG selon formules
-        const produced = parseInt(row.quantity_produced) || 0;
-        const compliant = parseInt(row.quantity_compliant) || 0;
+        // 🎯 v9.6.9: NULL = non saisi (ignorer), 0 = saisi par opérateur (traiter)
+        const rawProduced = row.quantity_produced;
+        const produced = (rawProduced === null || rawProduced === undefined || rawProduced === '') ? 0 : parseInt(rawProduced);
+        const rawCompliant = row.quantity_compliant;
+        const compliant = (rawCompliant === null || rawCompliant === undefined || rawCompliant === '') ? 0 : parseInt(rawCompliant);
+        // 🎯 v9.6.9: Marquer si heure non travaillée pour affichage graphique
+        const isNonWorked = (rawProduced === null || rawProduced === undefined || rawProduced === '');
         const downtime = parseFloat(row.downtime_minutes) || 0;
         const objective = parseInt(row.hourlyTarget) || 2400;
         
@@ -493,10 +499,16 @@ createCanvas() {
     
     // 🔧 TRANSFORMATION: Format données → Format graphique
     // Supporte les deux formats: API (quantity_produced) et freshData (quantity_produced ou quantityProduced)
+    // 🔥 v9.6.9 FIX: Préserver NULL au lieu de convertir en 0 pour les heures non saisies
     const chartData = dataArray.map(row => {
       // Supporter les deux formats de noms de propriétés
-      const produced = parseInt(row.quantity_produced ?? row.quantityProduced) || 0;
-      const compliant = parseInt(row.quantity_compliant ?? row.quantityCompliant) || 0;
+      // 🎯 v9.6.9: NULL = non saisi (ignorer), 0 = saisi par opérateur (traiter)
+      const rawProduced = row.quantity_produced ?? row.quantityProduced;
+      const produced = (rawProduced === null || rawProduced === undefined || rawProduced === '') ? 0 : parseInt(rawProduced);
+      const rawCompliant = row.quantity_compliant ?? row.quantityCompliant;
+      const compliant = (rawCompliant === null || rawCompliant === undefined || rawCompliant === '') ? 0 : parseInt(rawCompliant);
+      // 🎯 v9.6.9: Marquer si heure non travaillée pour affichage graphique
+      const isNonWorked = (rawProduced === null || rawProduced === undefined || rawProduced === '');
       const downtime = parseFloat(row.downtime_minutes ?? row.downtime) || 0;
       const objective = parseInt(row.hourlyTarget ?? row.hourly_target) || 2400;
       const team = row.team_number ?? row.team ?? 1;

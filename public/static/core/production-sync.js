@@ -283,10 +283,53 @@ class ProductionSync {
     this.isSyncing = true;
     
     // Copier et vider le buffer immédiatement (ne pas bloquer futures saisies)
-    const batchPayload = Array.from(this.syncBuffer.values());
-    const rowIds = Array.from(this.syncBuffer.keys());
+    let batchPayload = Array.from(this.syncBuffer.values());
+    let rowIds = Array.from(this.syncBuffer.keys());
     this.syncBuffer.clear();
     this.batchTimer = null;
+    
+    // 🔥 v9.6.9 FIX: NE PAS ENVOYER les lignes vides (produced=null ET compliant=null)
+    // PROBLÈME: Au démarrage, autoSaveRow était appelé pour toutes les lignes,
+    // même celles non saisies, ce qui sauvegardait 0 au lieu de NULL
+    // SOLUTION: Filtrer les lignes vides avant envoi
+    const originalCount = batchPayload.length;
+    const filteredPayload = [];
+    const filteredIds = [];
+    
+    for (let i = 0; i < batchPayload.length; i++) {
+      const row = batchPayload[i];
+      const produced = row.quantity_produced ?? row.data?.quantity_produced;
+      const compliant = row.quantity_compliant ?? row.data?.quantity_compliant;
+      const comment = row.operator_comment ?? row.data?.comment ?? '';
+      
+      // Si tous les champs sont vides/null, ignorer cette ligne
+      if (produced === null && compliant === null && comment === '') {
+        Logger.debug(`⏭️ [v9.6.9] ${rowIds[i]}: IGNORÉ (ligne vide - aucune saisie)`);
+        // Déverrouiller immédiatement cette ligne
+        if (window.ProductionStateManager) {
+          window.ProductionStateManager.confirmAndClean(String(rowIds[i]));
+        }
+        this.dirtyRows.delete(String(rowIds[i]));
+        continue;
+      }
+      
+      filteredPayload.push(row);
+      filteredIds.push(rowIds[i]);
+    }
+    
+    // Si toutes les lignes ont été filtrées, ne rien envoyer
+    if (filteredPayload.length === 0) {
+      Logger.info(`⏭️ [v9.6.9] Batch ignoré: ${originalCount} ligne(s) vide(s) filtrée(s)`);
+      this.isSyncing = false;
+      return;
+    }
+    
+    batchPayload = filteredPayload;
+    rowIds = filteredIds;
+    
+    if (filteredPayload.length < originalCount) {
+      Logger.info(`🔍 [v9.6.9] ${originalCount - filteredPayload.length} ligne(s) vide(s) filtrée(s)`);
+    }
     
     Logger.info(`🚀 [Batch] Envoi de ${batchPayload.length} ligne(s) vers D1...`);
     
