@@ -1320,7 +1320,7 @@ app.get('/', (c) => {
   // - Résultat affiché EN MINUTES (pas en heures)
   // - Bouton "Modifier" pour rééditer
   // - Interface réduite et propre
-  const APP_VERSION = '9.6.9-' + Date.now();
+  const APP_VERSION = '9.6.10-' + Date.now();
   const cacheBuster = `v=${APP_VERSION}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
@@ -4209,6 +4209,99 @@ app.post('/api/emergency/recover-data', async (c) => {
 // 🔄 v4.0.119: Route POST /api/production/emergency-save SUPPRIMÉE (dupliquée)
 // Cette route est gérée par le module production routes
 // Voir: src/routes/production.ts - POST /emergency-save
+
+// 🔥 v9.6.10: ENDPOINT NETTOYAGE - Convertir "00" → NULL pour lignes non saisies
+// CAUSE RACINE: Des valeurs "00" (string double zéro) ont été sauvegardées à tort
+// pour des lignes qui n'ont jamais été saisies par l'opérateur
+app.post('/api/emergency/cleanup-double-zero', async (c) => {
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    console.error('❌ [POST /api/emergency/cleanup-double-zero] D1 session non disponible');
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const { date, confirm } = await c.req.json();
+
+    // Sécurité: Confirmation obligatoire
+    if (!confirm) {
+      return c.json({
+        success: false,
+        error: 'Confirmation required',
+        help: 'Set confirm: true to execute cleanup'
+      }, 400);
+    }
+
+    console.log(`🔥 [v9.6.10 CLEANUP] Début nettoyage "00" → NULL pour ${date || 'toutes les dates'}`);
+
+    // 1. Compter les lignes à nettoyer
+    let countQuery = `
+      SELECT COUNT(*) as count FROM production_data 
+      WHERE quantity_produced = '00' 
+        AND (operator_comment IS NULL OR operator_comment = '')
+    `;
+    if (date) {
+      countQuery += ` AND production_date = '${date}'`;
+    }
+    
+    const countResult = await session.prepare(countQuery).first();
+    const beforeCount = (countResult as any)?.count || 0;
+    
+    console.log(`📊 [v9.6.10] ${beforeCount} lignes à nettoyer`);
+
+    if (beforeCount === 0) {
+      return c.json({
+        success: true,
+        message: 'Aucune ligne à nettoyer',
+        cleaned: 0
+      });
+    }
+
+    // 2. Nettoyer quantity_produced = '00' → NULL
+    let updateQuery1 = `
+      UPDATE production_data
+      SET quantity_produced = NULL
+      WHERE quantity_produced = '00'
+        AND (operator_comment IS NULL OR operator_comment = '')
+    `;
+    if (date) {
+      updateQuery1 += ` AND production_date = '${date}'`;
+    }
+    await session.prepare(updateQuery1).run();
+    
+    // 3. Nettoyer quantity_compliant = '00' → NULL
+    let updateQuery2 = `
+      UPDATE production_data
+      SET quantity_compliant = NULL
+      WHERE quantity_compliant = '00'
+        AND (operator_comment IS NULL OR operator_comment = '')
+    `;
+    if (date) {
+      updateQuery2 += ` AND production_date = '${date}'`;
+    }
+    await session.prepare(updateQuery2).run();
+
+    // 4. Vérifier le résultat
+    const afterResult = await session.prepare(countQuery).first();
+    const afterCount = (afterResult as any)?.count || 0;
+    
+    const cleaned = beforeCount - afterCount;
+    console.log(`✅ [v9.6.10] Nettoyage terminé: ${cleaned} lignes corrigées`);
+
+    return c.json({
+      success: true,
+      message: `Nettoyage terminé: ${cleaned} lignes corrigées`,
+      before: beforeCount,
+      after: afterCount,
+      cleaned
+    });
+
+  } catch (error) {
+    const err = error as Error;
+    console.error('❌ [POST /api/emergency/cleanup-double-zero] Erreur:', err.message);
+    return c.json({ success: false, error: 'Cleanup Error', message: err.message }, 500);
+  }
+});
 
 // ==========================================
 // 📊 ROUTES JUSTIFICATIONS D'ARRÊTS
