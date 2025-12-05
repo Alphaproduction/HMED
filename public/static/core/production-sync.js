@@ -1,5 +1,12 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.49 - AUDIT ENRICHI AVEC CAUSE RACINE
+ * 🔄 PRODUCTION SYNC v9.6.50 - TRAÇABILITÉ OUTIL SOURCE COMPLET
+ * 
+ * 🚨 v9.6.50 CHANGELOG:
+ * - NOUVEAU: source_tool et source_trigger dans toutes les données d'audit
+ * - NOUVEAU: _getSimplifiedCallStack() pour tracer la pile d'appels
+ * - NOUVEAU: buildRowData() inclut source_tool automatiquement
+ * - NOUVEAU: Affichage de l'outil responsable dans Time Travel
+ * - AMÉLIORATION: _determineChangeReason() format: [OUTIL] action (trigger)
  * 
  * 🚨 v9.6.49 CHANGELOG:
  * - NOUVEAU: sendAuditLog() enrichit les données avec operator_name et change_reason
@@ -333,7 +340,7 @@ class ProductionSync {
       return; // 🛡️ NE PAS sauvegarder si aucun changement réel
     }
     
-    // 🔥 v9.6.17: JOURNAL D'AUDIT IMMUABLE (Boîte Noire) - Fire and Forget
+    // 🔥 v9.6.50: JOURNAL D'AUDIT IMMUABLE avec SOURCE TOOL
     // Envoyer uniquement si changement réel (après dirty check)
     this.sendAuditLog({
       action: 'UPDATE',
@@ -344,7 +351,10 @@ class ProductionSync {
       field: 'production_entry',
       oldVal: oldValue ? JSON.stringify(oldValue) : null,
       newVal: JSON.stringify(newData),
-      client_timestamp: new Date().toISOString()
+      client_timestamp: new Date().toISOString(),
+      // 🔥 v9.6.50: Tracer l'outil source
+      source_tool: 'ProductionSync.enqueueChange',
+      source_trigger: rowData._trigger || 'user_input'
     });
     
     // 1️⃣ Sauvegarde de sécurité IMMÉDIATE (LocalStorage)
@@ -464,6 +474,7 @@ class ProductionSync {
       downtime = parseInt(downtimeEl.textContent) || 0;
     }
     
+    // 🔥 v9.6.50: Ajouter source_tool pour traçabilité complète
     return {
       id: parseInt(rowId) || rowId,
       production_date: rowElement.dataset.date || this.getCurrentProductionDate(),
@@ -472,7 +483,10 @@ class ProductionSync {
       quantity_produced: produced,
       quantity_compliant: compliant,
       downtime_minutes: downtime,
-      operator_comment: comment
+      operator_comment: comment,
+      // 🔥 v9.6.50: TRAÇABILITÉ OUTIL SOURCE
+      _trigger: 'user_input',
+      source_tool: 'ProductionSync.buildRowData'
     };
   }
 
@@ -797,7 +811,7 @@ class ProductionSync {
    * @param {string} data.newVal - Nouvelle valeur (JSON)
    */
   sendAuditLog(data) {
-    // 🔥 v9.6.49: Enrichir les données d'audit avec plus de contexte
+    // 🔥 v9.6.50: Enrichir les données d'audit avec OUTIL SOURCE
     const enrichedData = {
       ...data,
       session_id: this.getSessionId(),
@@ -805,7 +819,12 @@ class ProductionSync {
       operator_name: this._getCurrentOperator(),
       change_reason: this._determineChangeReason(data),
       user_agent: navigator.userAgent?.substring(0, 200),
-      client_timestamp: new Date().toISOString()
+      client_timestamp: new Date().toISOString(),
+      // 🔥 v9.6.50: OUTIL SOURCE - Tracer quelle fonction a déclenché le changement
+      source_tool: data.source_tool || 'unknown',
+      source_trigger: data.source_trigger || 'unknown',
+      // 🔥 v9.6.50: Stack trace simplifié pour debug
+      call_stack: this._getSimplifiedCallStack()
     };
     
     // 🔥 Fire-and-Forget: fetch SANS await = non bloquant pour l'UI
@@ -838,34 +857,45 @@ class ProductionSync {
   }
   
   /**
-   * 🔥 v9.6.49: Déterminer la raison du changement automatiquement
+   * 🔥 v9.6.50: Déterminer la raison du changement avec OUTIL SOURCE
    */
   _determineChangeReason(data) {
     const oldVal = data.oldVal;
     const newVal = data.newVal;
+    const sourceTool = data.source_tool || 'unknown';
+    const sourceTrigger = data.source_trigger || 'unknown';
     
     // Analyser le type de changement
     const oldParsed = this._parseAuditValue(oldVal);
     const newParsed = this._parseAuditValue(newVal);
     
+    // 🔥 v9.6.50: Construire la raison avec l'outil source
+    let reason = '';
+    let toolInfo = `[${sourceTool}]`;
+    
     // Nouvelle saisie
     if (this._isEmpty(oldParsed?.quantity_produced) && !this._isEmpty(newParsed?.quantity_produced)) {
-      return `Saisie production: ${newParsed.quantity_produced}`;
+      reason = `Saisie: ${newParsed.quantity_produced}`;
     }
-    
     // Modification
-    if (!this._isEmpty(oldParsed?.quantity_produced) && !this._isEmpty(newParsed?.quantity_produced)) {
+    else if (!this._isEmpty(oldParsed?.quantity_produced) && !this._isEmpty(newParsed?.quantity_produced)) {
       if (String(oldParsed.quantity_produced) !== String(newParsed.quantity_produced)) {
-        return `Correction: ${oldParsed.quantity_produced} → ${newParsed.quantity_produced}`;
+        reason = `Modif: ${oldParsed.quantity_produced}→${newParsed.quantity_produced}`;
+      } else {
+        reason = 'Sync (même valeur)';
       }
     }
-    
     // Effacement
-    if (!this._isEmpty(oldParsed?.quantity_produced) && this._isEmpty(newParsed?.quantity_produced)) {
-      return `Effacement valeur: ${oldParsed.quantity_produced} → vide`;
+    else if (!this._isEmpty(oldParsed?.quantity_produced) && this._isEmpty(newParsed?.quantity_produced)) {
+      reason = `Effacé: ${oldParsed.quantity_produced}→vide`;
+    }
+    // Autre
+    else {
+      reason = 'Sync auto';
     }
     
-    return 'Synchronisation automatique';
+    // 🔥 v9.6.50: Format final avec OUTIL SOURCE
+    return `${toolInfo} ${reason} (trigger:${sourceTrigger})`;
   }
   
   /**
@@ -888,6 +918,30 @@ class ProductionSync {
    */
   _isEmpty(val) {
     return val === null || val === undefined || val === '' || val === 'null';
+  }
+  
+  /**
+   * 🔥 v9.6.50: Obtenir un stack trace simplifié pour tracer l'origine de l'appel
+   */
+  _getSimplifiedCallStack() {
+    try {
+      const stack = new Error().stack || '';
+      const lines = stack.split('\n').slice(2, 6); // Skip Error + this function
+      
+      // Extraire les noms de fonctions pertinents
+      const relevantFunctions = lines
+        .map(line => {
+          // Extraire nom de fonction depuis "at functionName (file:line)"
+          const match = line.match(/at\s+([^\s(]+)/);
+          return match ? match[1] : null;
+        })
+        .filter(fn => fn && !fn.includes('sendAuditLog') && !fn.includes('_get'))
+        .slice(0, 3);
+      
+      return relevantFunctions.join(' → ');
+    } catch {
+      return 'unavailable';
+    }
   }
   
   /**

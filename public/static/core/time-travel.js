@@ -1,6 +1,13 @@
 /**
  * 🕐 TIME TRAVEL - Historique et Restauration Granulaire des Cellules
- * @version 9.6.49
+ * @version 9.6.50
+ * 
+ * 🔥 v9.6.50 CHANGELOG - AFFICHAGE OUTIL SOURCE:
+ * - NOUVEAU: Affichage de l'OUTIL RESPONSABLE du changement (ProductionSync, autoSaveRow, etc.)
+ * - NOUVEAU: Section "🔧 Outil Responsable" dans l'historique
+ * - NOUVEAU: Parsing intelligent du change_reason pour extraire source_tool et trigger
+ * - NOUVEAU: Icône distincte et badge coloré pour l'outil
+ * - AMÉLIORATION: analyzeCauseRacine() utilise source_tool pour meilleure précision
  * 
  * 🔥 v9.6.49 CHANGELOG - CAUSE RACINE DANS HISTORIQUE:
  * - NOUVEAU: Analyse intelligente de la CAUSE RACINE de chaque changement
@@ -801,8 +808,65 @@ class TimeTravelManager {
   }
   
   /**
+   * 🔥 v9.6.50: Parser le change_reason pour extraire l'outil source
+   * Format attendu: "[OUTIL] action (trigger:xxx)"
+   * Exemples:
+   * - "[ProductionSync.enqueueChange] Saisie: 462 (trigger:user_input)"
+   * - "[ProductionSync.buildRowData] Modif: 100→462 (trigger:user_input)"
+   * - "Restauration manuelle depuis Time Travel"
+   */
+  parseSourceTool(reason) {
+    if (!reason) {
+      return { tool: null, action: null, trigger: null };
+    }
+    
+    // Pattern: [OUTIL] action (trigger:xxx)
+    const toolMatch = reason.match(/\[([^\]]+)\]/);
+    const triggerMatch = reason.match(/\(trigger:([^)]+)\)/);
+    
+    // Extraire l'action (entre ] et ()
+    let action = reason;
+    if (toolMatch) {
+      action = reason.substring(toolMatch[0].length).trim();
+    }
+    if (triggerMatch) {
+      action = action.replace(triggerMatch[0], '').trim();
+    }
+    
+    // Mapping des noms d'outils pour affichage lisible
+    const toolNames = {
+      'ProductionSync.enqueueChange': 'ProductionSync (enqueueChange)',
+      'ProductionSync.buildRowData': 'ProductionSync (buildRowData)',
+      'ProductionSync.flushBatch': 'ProductionSync (flushBatch)',
+      'autoSaveRow': 'Auto-sauvegarde ligne',
+      'loadProductionData': 'Chargement données',
+      'loadDataFromD1': 'Reload depuis D1',
+      'user_input': 'Saisie utilisateur',
+      'unknown': 'Source inconnue'
+    };
+    
+    const tool = toolMatch ? (toolNames[toolMatch[1]] || toolMatch[1]) : null;
+    const trigger = triggerMatch ? triggerMatch[1] : null;
+    
+    // Fallback: Si pas de pattern, essayer d'identifier la source
+    if (!tool && reason) {
+      if (reason.includes('Time Travel') || reason.includes('Restauration')) {
+        return { tool: 'Time Travel (Superviseur)', action: reason, trigger: 'manual_restore' };
+      }
+      if (reason.includes('ROLLBACK')) {
+        return { tool: 'Time Travel (ROLLBACK)', action: reason, trigger: 'rollback' };
+      }
+      if (reason.includes('Sync') || reason.includes('sync')) {
+        return { tool: 'ProductionSync', action: reason, trigger: 'auto_sync' };
+      }
+    }
+    
+    return { tool, action: action || null, trigger };
+  }
+  
+  /**
    * Rendre un élément d'historique
-   * 🔥 v9.6.49: Affiche la CAUSE RACINE de chaque changement
+   * 🔥 v9.6.50: Affiche l'OUTIL RESPONSABLE + CAUSE RACINE
    */
   renderHistoryItem(entry, index) {
     const actionClass = entry.action?.toLowerCase() || 'update';
@@ -822,6 +886,9 @@ class TimeTravelManager {
     // 🔥 v9.6.49: Extraire ID de session court pour affichage
     const sessionShort = entry.session ? entry.session.split('_').pop()?.substring(0, 8) : null;
     
+    // 🔥 v9.6.50: Extraire OUTIL SOURCE depuis change_reason
+    const toolInfo = this.parseSourceTool(entry.reason);
+    
     return `
       <div class="history-item ${actionClass} ${cause.isLoss ? 'data-loss' : ''}">
         <div class="history-item-header">
@@ -831,6 +898,34 @@ class TimeTravelManager {
           </span>
           <span class="history-timestamp">${timestamp}</span>
         </div>
+        
+        <!-- 🔥 v9.6.50: OUTIL RESPONSABLE -->
+        ${toolInfo.tool ? `
+        <div class="history-tool" style="background: #1e293b; border-left: 3px solid #f59e0b; padding: 8px 12px; margin: 8px 0; border-radius: 4px;">
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #f59e0b;">
+            <i class="fas fa-cog"></i>
+            <span>🔧 OUTIL RESPONSABLE</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px;">
+            <div style="background: #334155; padding: 4px 10px; border-radius: 4px; font-size: 13px; color: #e2e8f0;">
+              <i class="fas fa-code" style="color: #60a5fa; margin-right: 4px;"></i>
+              <strong>${toolInfo.tool}</strong>
+            </div>
+            ${toolInfo.trigger ? `
+            <div style="background: #334155; padding: 4px 10px; border-radius: 4px; font-size: 13px; color: #e2e8f0;">
+              <i class="fas fa-bolt" style="color: #fbbf24; margin-right: 4px;"></i>
+              Trigger: <strong>${toolInfo.trigger}</strong>
+            </div>
+            ` : ''}
+            ${toolInfo.action ? `
+            <div style="background: #334155; padding: 4px 10px; border-radius: 4px; font-size: 13px; color: #e2e8f0;">
+              <i class="fas fa-play" style="color: #34d399; margin-right: 4px;"></i>
+              ${toolInfo.action}
+            </div>
+            ` : ''}
+          </div>
+        </div>
+        ` : ''}
         
         <!-- 🔥 v9.6.49: CAUSE RACINE -->
         <div class="history-cause" style="background: ${cause.color}15; border-left: 3px solid ${cause.color}; padding: 8px 12px; margin: 8px 0; border-radius: 4px;">
@@ -860,12 +955,6 @@ class TimeTravelManager {
             <i class="fas fa-user"></i>
             <span>${entry.operator || 'Système'}</span>
           </div>
-          ${entry.reason ? `
-            <div class="history-meta-item">
-              <i class="fas fa-comment"></i>
-              <span>${entry.reason}</span>
-            </div>
-          ` : ''}
           ${sessionShort ? `
             <div class="history-meta-item" title="Session: ${entry.session}">
               <i class="fas fa-laptop"></i>
