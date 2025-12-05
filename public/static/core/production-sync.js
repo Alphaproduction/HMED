@@ -1,5 +1,15 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.19 - PROTECTION CHANGEMENT DATE
+ * 🔄 PRODUCTION SYNC v9.6.41 - DIRTY CHECK INTELLIGENT INTÉGRÉ
+ * 
+ * 🚨 v9.6.41 CHANGELOG:
+ * - INTÉGRATION: isDirtyRow() maintenant utilisé dans enqueueChange()
+ * - BLOQUE: Les sauvegardes fantômes AVANT d'envoyer au buffer
+ * - LOG: Message détaillé "[v9.6.41 DIRTY CHECK] BLOQUÉ - aucun changement réel"
+ * 
+ * 🚨 v9.6.40 CHANGELOG:
+ * - NOUVEAU: normalizeValue() pour comparaison stricte des valeurs
+ * - NOUVEAU: isDirtyRow() compare OLD vs NEW avec normalisation
+ * - LOGIQUE: null/undefined/'' → 0 pour nombres, '' pour texte
  * 
  * 🚨 v9.6.19 CHANGELOG:
  * - FIX CRITIQUE: IS_HISTORY_MODE maintenant activé IMMÉDIATEMENT dans setDate()
@@ -79,6 +89,72 @@ const Logger = {
     console.error(`❌ [ERROR] ${msg}`, data || '');
   }
 };
+
+// ====================================================================
+// 🔥 v9.6.40: FONCTIONS DE NORMALISATION POUR DIRTY CHECK
+// ====================================================================
+
+/**
+ * Normalise une valeur pour comparaison stricte.
+ * @param {any} value - La valeur brute (venant du state ou de l'input)
+ * @param {string} type - Le type attendu: 'number' ou 'text'
+ * @returns {number|string} Valeur normalisée
+ */
+function normalizeValue(value, type) {
+  // Cas 1 : Gestion des NOMBRES (Production, Rebuts, Downtime)
+  if (type === 'number') {
+    // Transforme "", null, undefined en 0 pour la comparaison
+    if (value === "" || value === null || value === undefined) return 0;
+    // Transforme "730" (string) en 730 (number)
+    return Number(value);
+  }
+
+  // Cas 2 : Gestion du TEXTE (Commentaires, Justifications)
+  // Transforme null ou undefined en chaîne vide ""
+  if (value === null || value === undefined) return "";
+  
+  // .trim() est CRUCIAL : il enlève les espaces avant/après
+  // "  Panne  " devient "Panne"
+  return String(value).trim();
+}
+
+/**
+ * Vérifie si une valeur a réellement changé après normalisation.
+ * @param {any} oldValue - Ancienne valeur (depuis DB/state)
+ * @param {any} newValue - Nouvelle valeur (depuis input)
+ * @param {string} type - 'number' ou 'text'
+ * @returns {boolean} true si la valeur a RÉELLEMENT changé
+ */
+function hasValueChanged(oldValue, newValue, type) {
+  const normalizedOld = normalizeValue(oldValue, type);
+  const normalizedNew = normalizeValue(newValue, type);
+  return normalizedOld !== normalizedNew;
+}
+
+/**
+ * Vérifie si une ligne a des changements réels par rapport aux anciennes valeurs.
+ * @param {Object} newData - Nouvelles données de la ligne
+ * @param {Object} oldData - Anciennes données de la ligne
+ * @returns {boolean} true si au moins un champ a changé
+ */
+function isDirtyRow(newData, oldData) {
+  if (!oldData) return true; // Pas d'ancienne valeur = nouveau = dirty
+  
+  const producedChanged = hasValueChanged(oldData.quantity_produced, newData.quantity_produced, 'number');
+  const compliantChanged = hasValueChanged(oldData.quantity_compliant, newData.quantity_compliant, 'number');
+  const commentChanged = hasValueChanged(oldData.operator_comment, newData.operator_comment, 'text');
+  
+  if (producedChanged || compliantChanged || commentChanged) {
+    Logger.debug(`[v9.6.40 DIRTY CHECK] Changement détecté:`, {
+      produced: producedChanged ? `${oldData.quantity_produced} → ${newData.quantity_produced}` : 'inchangé',
+      compliant: compliantChanged ? `${oldData.quantity_compliant} → ${newData.quantity_compliant}` : 'inchangé',
+      comment: commentChanged ? `"${oldData.operator_comment}" → "${newData.operator_comment}"` : 'inchangé'
+    });
+    return true;
+  }
+  
+  return false;
+}
 
 // ====================================================================
 // CLASSE PRINCIPALE: ProductionSync
@@ -210,12 +286,35 @@ class ProductionSync {
     
     const rowId = String(rowData.id);
     
-    // 🔥 v9.6.17: JOURNAL D'AUDIT IMMUABLE (Boîte Noire) - Fire and Forget
-    // Envoyer immédiatement une trace de l'action manuelle dans D2
-    // Cette trace est INDÉPENDANTE de la synchronisation production_data
-    // NOUVEAU: Capture de l'ancienne valeur pour traçabilité complète
+    // 🔥 v9.6.17: Récupérer l'ancienne valeur pour audit et dirty check
     const oldValue = this.getOldValueForRow(rowId);
     
+    // 🔥 v9.6.41 DIRTY CHECK INTELLIGENT: Comparer OLD vs NEW avec normalisation
+    // Évite les sauvegardes fantômes causées par:
+    // - null vs 0 (pas de différence réelle)
+    // - "  Panne  " vs "Panne" (espaces invisibles)
+    // - "" vs null (chaînes vides)
+    const newData = {
+      quantity_produced: rowData.quantity_produced,
+      quantity_compliant: rowData.quantity_compliant,
+      operator_comment: rowData.operator_comment || ''
+    };
+    
+    if (oldValue && !isDirtyRow(newData, oldValue)) {
+      Logger.info(`🛡️ [v9.6.41 DIRTY CHECK] enqueueChange(${rowId}) BLOQUÉ - aucun changement réel`, {
+        old: oldValue,
+        new: newData,
+        normalized: {
+          produced: `${normalizeValue(oldValue.quantity_produced, 'number')} === ${normalizeValue(newData.quantity_produced, 'number')}`,
+          compliant: `${normalizeValue(oldValue.quantity_compliant, 'number')} === ${normalizeValue(newData.quantity_compliant, 'number')}`,
+          comment: `"${normalizeValue(oldValue.operator_comment, 'text')}" === "${normalizeValue(newData.operator_comment, 'text')}"`
+        }
+      });
+      return; // 🛡️ NE PAS sauvegarder si aucun changement réel
+    }
+    
+    // 🔥 v9.6.17: JOURNAL D'AUDIT IMMUABLE (Boîte Noire) - Fire and Forget
+    // Envoyer uniquement si changement réel (après dirty check)
     this.sendAuditLog({
       action: 'UPDATE',
       id: rowData.id,
@@ -224,11 +323,7 @@ class ProductionSync {
       team_number: rowData.team_number,
       field: 'production_entry',
       oldVal: oldValue ? JSON.stringify(oldValue) : null,
-      newVal: JSON.stringify({
-        quantity_produced: rowData.quantity_produced,
-        quantity_compliant: rowData.quantity_compliant,
-        operator_comment: rowData.operator_comment || ''
-      }),
+      newVal: JSON.stringify(newData),
       client_timestamp: new Date().toISOString()
     });
     

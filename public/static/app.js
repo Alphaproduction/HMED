@@ -1,8 +1,15 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.40 - FIX CRITIQUE: FORCE_HISTORY_MODE + displayProductionData(0)
+// VERSION: v9.6.41 - DIRTY CHECK INTELLIGENT INTÉGRÉ
 // MISE À JOUR: 2025-12-05
 // 
+// 🔥 v9.6.41 DIRTY CHECK INTELLIGENT:
+//    - INTÉGRATION: isDirtyRow() utilisé dans ProductionSync.enqueueChange()
+//    - BLOQUE: Sauvegardes fantômes AVANT ajout au buffer
+//    - LOGIQUE: null/0/"" → 0 pour nombres, "" pour texte après trim()
+//    - DÉTECTION: "  Panne  " === "Panne" (espaces invisibles éliminés)
+//    - LOG: Message "[v9.6.41 DIRTY CHECK] BLOQUÉ - aucun changement réel"
+//
 // 🔥 v9.6.40 FIX CRITIQUE #1: FORCE_HISTORY_MODE reste à true pour aujourd'hui
 //    - ROOT CAUSE: Quand on sélectionne aujourd'hui dans Time Travel, FORCE_HISTORY_MODE
 //      n'était pas désactivé, forçant le chargement depuis D2 (historique) au lieu de D1
