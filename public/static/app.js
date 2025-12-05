@@ -1609,10 +1609,22 @@ class ProductionDashboard {
     const currentProducedInput = row.querySelector('[data-field="quantity_produced"]');
     const currentValue = currentProducedInput?.value || '';
     
-    // 🔥 v9.6.52: UTILISER PROTECTION MANAGER CENTRALISÉ
-    if (window.ProtectionManager) {
+    // 🔥 v9.6.55 FIX CRITIQUE: Si D1 a une valeur > 0 et DOM est vide, FORCER l'écriture
+    // PROBLÈME: Les locks bloquent l'écriture des données D1 dans le DOM vide
+    // SOLUTION: Bypass automatique si D1 > 0 et DOM vide
+    const d1HasPositiveValue = data.quantity_produced !== null && data.quantity_produced !== '' && data.quantity_produced > 0;
+    const domIsEmptyOrZero = !currentValue || currentValue === '' || currentValue === '0' || currentValue === 0;
+    
+    // 🔥 v9.6.55 BYPASS TOTAL: Si D1 a une valeur > 0 et DOM vide → FORCER l'écriture
+    // PROBLÈME: Les locks et protections bloquaient l'écriture des données D1 valides
+    // SOLUTION: Bypass automatique de TOUTES les protections si D1 > 0 et DOM vide
+    if (d1HasPositiveValue && domIsEmptyOrZero) {
+      console.log(`✅ [v9.6.55 FORCE D1] ${rowIdNormalized}: D1=${data.quantity_produced}, DOM vide → BYPASS TOTAL`);
+      // Continuer directement à l'écriture, ignorer toutes les protections
+    } else if (window.ProtectionManager) {
+      // 🔥 v9.6.52: UTILISER PROTECTION MANAGER CENTRALISÉ (si D1 n'a pas priorité)
       const decision = window.ProtectionManager.shouldAllowUIUpdate(rowIdNormalized, {
-        source: context.source || 'd1_load',  // Par défaut, considérer comme load D1
+        source: context.source || 'd1_load',
         newValue: data.quantity_produced,
         currentValue: currentValue,
         timestamp: Date.now()
@@ -1625,7 +1637,6 @@ class ProductionDashboard {
       
       if (decision.bypass) {
         console.log(`✅ [v9.6.52 PM BYPASS] ${rowIdNormalized}: ${decision.reason}`);
-        // Continuer sans vérifications supplémentaires
       }
     } else {
       // Fallback: anciennes protections si ProtectionManager pas chargé
@@ -5055,6 +5066,11 @@ class ProductionDashboard {
       // Utiliser data directement - Si data est [], .find() retourne undefined (comportement correct)
       const existing = data.find(d => d.hour === hourInfo.hour && d.team_number === hourInfo.team);
       
+      // 🔍 v9.6.55 DIAGNOSTIC: Tracer si D1 a une valeur pour cette heure
+      if (existing && existing.quantity_produced !== null && existing.quantity_produced !== '' && existing.quantity_produced > 0) {
+        console.log(`🔍 [v9.6.55 DIAGNOSTIC] ${hourInfo.hour} T${hourInfo.team}: D1 a valeur=${existing.quantity_produced}`);
+      }
+      
       // 🚨 v2.3.18: DÉSACTIVÉ - Utilise maintenant loadJustificationsFromDatabase()
       // Ce code ancien chargeait depuis production_data.operator_comment qui est obsolète
       // Les justifications détaillées sont maintenant dans downtime_justifications
@@ -5144,6 +5160,11 @@ class ProductionDashboard {
             logger.info(`🔒 [createTableRow v9.3.12] ${cellKey}: PROTÉGÉ (${elapsed}ms) - Utiliser valeurs DOM au lieu de D1`);
           }
         }
+      }
+      
+      // 🔍 v9.6.55 DIAGNOSTIC: Tracer la valeur passée à createTableRow
+      if (dataToUse.quantity_produced !== null && dataToUse.quantity_produced !== '' && dataToUse.quantity_produced > 0) {
+        console.log(`✅ [v9.6.55] createTableRow(${hourInfo.hour} T${hourInfo.team}): quantity_produced=${dataToUse.quantity_produced}`);
       }
       
       const row = this.createTableRow(dataToUse);

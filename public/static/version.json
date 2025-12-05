@@ -1,11 +1,11 @@
 {
-  "version": "9.6.54",
-  "build": "2025-12-05T23:30:00Z",
+  "version": "9.6.56",
+  "build": "2025-12-06T00:15:00Z",
   "features": [
-    "FIX CRITIQUE: autoSaveRow et flushBatch bloquent écrasement D1 par DOM vide",
-    "Protection D1: Ne pas envoyer 0 si D1 contient valeur > 0",
-    "ProtectionManager v9.6.53",
-    "Source Tool Display v9.6.50",
-    "Triple Protection v9.6.51"
+    "FIX SYNTAXE CRITIQUE: Correction erreur else-else dans updateTableRowData",
+    "BYPASS TOTAL: D1>0 + DOM vide → ignore TOUTES protections (PM, locks, legacy)",
+    "Flow corrigé: if-else if-else au lieu de if-else-else invalide",
+    "Protection D1 maintenue dans autoSaveRow/flushBatch",
+    "Source Tool Display v9.6.50"
   ]
 }
