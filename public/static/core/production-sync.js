@@ -1,5 +1,11 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.46 - VIDAGE BUFFER LORS ROLLBACK
+ * 🔄 PRODUCTION SYNC v9.6.49 - AUDIT ENRICHI AVEC CAUSE RACINE
+ * 
+ * 🚨 v9.6.49 CHANGELOG:
+ * - NOUVEAU: sendAuditLog() enrichit les données avec operator_name et change_reason
+ * - NOUVEAU: _determineChangeReason() analyse automatiquement le type de changement
+ * - NOUVEAU: Détection: Saisie, Correction, Effacement, Synchronisation
+ * - NOUVEAU: Envoi user_agent et client_timestamp pour traçabilité complète
  * 
  * 🚨 v9.6.45 CHANGELOG CRITIQUE:
  * - FIX: enqueueChange() et flushBatch() BLOQUÉS si ROLLBACK_IN_PROGRESS
@@ -791,15 +797,23 @@ class ProductionSync {
    * @param {string} data.newVal - Nouvelle valeur (JSON)
    */
   sendAuditLog(data) {
+    // 🔥 v9.6.49: Enrichir les données d'audit avec plus de contexte
+    const enrichedData = {
+      ...data,
+      session_id: this.getSessionId(),
+      // 🔥 v9.6.49: Ajouter des informations sur la source du changement
+      operator_name: this._getCurrentOperator(),
+      change_reason: this._determineChangeReason(data),
+      user_agent: navigator.userAgent?.substring(0, 200),
+      client_timestamp: new Date().toISOString()
+    };
+    
     // 🔥 Fire-and-Forget: fetch SANS await = non bloquant pour l'UI
     // On lance la requête et on laisse le navigateur gérer
     fetch('/api/history/audit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...data,
-        session_id: this.getSessionId()
-      })
+      body: JSON.stringify(enrichedData)
     })
     .then(response => {
       if (response.ok) {
@@ -810,6 +824,70 @@ class ProductionSync {
       // Silencieux - on ne bloque JAMAIS la prod pour un log
       Logger.debug(`⚠️ [AUDIT] Échec log (non bloquant): ${err.message}`);
     });
+  }
+  
+  /**
+   * 🔥 v9.6.49: Récupérer le nom de l'opérateur actuel
+   */
+  _getCurrentOperator() {
+    // Chercher dans différentes sources
+    return localStorage.getItem('operator_name') 
+      || sessionStorage.getItem('operator_name')
+      || window.AppContext?.operatorName
+      || 'Opérateur';
+  }
+  
+  /**
+   * 🔥 v9.6.49: Déterminer la raison du changement automatiquement
+   */
+  _determineChangeReason(data) {
+    const oldVal = data.oldVal;
+    const newVal = data.newVal;
+    
+    // Analyser le type de changement
+    const oldParsed = this._parseAuditValue(oldVal);
+    const newParsed = this._parseAuditValue(newVal);
+    
+    // Nouvelle saisie
+    if (this._isEmpty(oldParsed?.quantity_produced) && !this._isEmpty(newParsed?.quantity_produced)) {
+      return `Saisie production: ${newParsed.quantity_produced}`;
+    }
+    
+    // Modification
+    if (!this._isEmpty(oldParsed?.quantity_produced) && !this._isEmpty(newParsed?.quantity_produced)) {
+      if (String(oldParsed.quantity_produced) !== String(newParsed.quantity_produced)) {
+        return `Correction: ${oldParsed.quantity_produced} → ${newParsed.quantity_produced}`;
+      }
+    }
+    
+    // Effacement
+    if (!this._isEmpty(oldParsed?.quantity_produced) && this._isEmpty(newParsed?.quantity_produced)) {
+      return `Effacement valeur: ${oldParsed.quantity_produced} → vide`;
+    }
+    
+    return 'Synchronisation automatique';
+  }
+  
+  /**
+   * 🔥 v9.6.49: Parser une valeur d'audit
+   */
+  _parseAuditValue(val) {
+    if (!val) return null;
+    try {
+      if (typeof val === 'string') {
+        return JSON.parse(val);
+      }
+      return val;
+    } catch {
+      return { quantity_produced: val };
+    }
+  }
+  
+  /**
+   * 🔥 v9.6.49: Vérifier si une valeur est vide
+   */
+  _isEmpty(val) {
+    return val === null || val === undefined || val === '' || val === 'null';
   }
   
   /**

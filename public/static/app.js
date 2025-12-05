@@ -1,15 +1,19 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.48 - MODE MANAGER INTELLIGENT
+// VERSION: v9.6.49 - HISTORIQUE AVEC CAUSE RACINE
 // MISE À JOUR: 2025-12-05
 // 
+// 🔥 v9.6.49 HISTORIQUE CAUSE RACINE:
+//    - NOUVEAU: Analyse intelligente de la CAUSE de chaque changement
+//    - NOUVEAU: Détection automatique des PERTES DE DONNÉES (rouge)
+//    - NOUVEAU: Audit enrichi avec operator_name et change_reason
+//    - VISUEL: Icônes et couleurs distinctes par type de changement
+//    - TYPES: Saisie (vert), Modification (bleu), Perte (rouge), Rollback (violet)
+//
 // 🔥 v9.6.48 MODE MANAGER - BASCULEMENT INTELLIGENT:
 //    - NOUVEAU: ModeManager.js - Source UNIQUE de vérité pour le mode
-//    - SUPPRIME: Flags éparpillés IS_HISTORY_MODE/FORCE_HISTORY_MODE
 //    - FLUIDE: Transition automatique Production/Historique selon date
-//    - STRICTEMENT INDÉPENDANT: Modes isolés, pas de mélange
 //    - API: ModeManager.setDate(), switchToProduction(), switchToHistory()
-//    - COMPATIBLE: Synchronise les anciens flags pour legacy
 //
 // 🔥 v9.6.47 PROTECTION DÉFINITIVE ROLLBACK:
 //    - NOUVEAU: Protection SERVEUR dans /api/production/batch

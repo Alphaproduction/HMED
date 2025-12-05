@@ -1,12 +1,18 @@
 /**
  * 🕐 TIME TRAVEL - Historique et Restauration Granulaire des Cellules
- * @version 9.6.47
+ * @version 9.6.49
+ * 
+ * 🔥 v9.6.49 CHANGELOG - CAUSE RACINE DANS HISTORIQUE:
+ * - NOUVEAU: Analyse intelligente de la CAUSE RACINE de chaque changement
+ * - NOUVEAU: Icônes et couleurs distinctes selon le type de changement
+ * - NOUVEAU: Détection automatique des PERTES DE DONNÉES (surlignées en rouge)
+ * - NOUVEAU: Affichage de la session source pour traçabilité
+ * - AMÉLIORATION: Messages explicatifs pour chaque modification
  * 
  * 🔥 v9.6.47 CHANGELOG - PROTECTION SERVEUR + CLIENT ÉTENDUE:
- * - NOUVEAU: Protection SERVEUR dans /api/production/batch (vérifie audit_log)
- * - NOUVEAU: Bloque les UPDATE 0/null si ROLLBACK < 5 minutes dans audit_log
- * - MODIF: Protection client étendue à 60 secondes (au lieu de 10)
- * - MODIF: rollbackTimestamp protection à 60 secondes dans autoSaveRow
+ * - Protection SERVEUR dans /api/production/batch (vérifie audit_trail)
+ * - Bloque les UPDATE 0/null si ROLLBACK < 5 minutes dans audit_trail
+ * - Protection client étendue à 60 secondes
  * 
  * 🔥 v9.6.46 CHANGELOG - VIDAGE BUFFER + RELOAD FORCÉ:
  * - FIX CRITIQUE: Le buffer ProductionSync contenait les anciennes valeurs (0)
@@ -344,6 +350,23 @@ class TimeTravelManager {
       .history-item.rollback {
         background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
         border-color: #f59e0b;
+      }
+      
+      /* 🔥 v9.6.49: Style pour perte de données */
+      .history-item.data-loss {
+        background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+        border-color: #ef4444;
+        border-width: 2px;
+      }
+      
+      .value-lost {
+        background: #fef3c7 !important;
+        border: 2px dashed #f59e0b !important;
+      }
+      
+      .value-suspect {
+        background: #fee2e2 !important;
+        border: 2px solid #ef4444 !important;
       }
       
       .history-item-header {
@@ -696,7 +719,90 @@ class TimeTravelManager {
   }
   
   /**
+   * 🔥 v9.6.49: Analyser la CAUSE RACINE d'un changement
+   */
+  analyzeCauseRacine(entry) {
+    const causes = [];
+    
+    // 1. Analyser le type d'action
+    if (entry.action === 'ROLLBACK') {
+      return {
+        icon: 'undo-alt',
+        label: 'RESTAURATION MANUELLE',
+        description: entry.reason || 'Restauration par superviseur via Time Travel',
+        color: '#7c3aed',  // Violet
+        isManual: true
+      };
+    }
+    
+    // 2. Analyser la session pour détecter la source
+    const session = entry.session || '';
+    const isAutoSave = session.includes('session_');
+    
+    // 3. Analyser old_value vs new_value
+    const oldVal = entry.old_value;
+    const newVal = entry.new_value;
+    const oldIsEmpty = oldVal === null || oldVal === '' || oldVal === 'null';
+    const newIsEmpty = newVal === null || newVal === '' || newVal === 'null' || newVal === 0 || newVal === '0' || newVal === '00';
+    
+    // 4. Déterminer la cause probable
+    if (oldIsEmpty && !newIsEmpty) {
+      // Nouvelle valeur saisie
+      return {
+        icon: 'keyboard',
+        label: 'SAISIE OPÉRATEUR',
+        description: `Saisie de la valeur ${newVal}`,
+        color: '#10b981',  // Vert
+        isManual: true
+      };
+    }
+    
+    if (!oldIsEmpty && newIsEmpty) {
+      // Valeur effacée ou perdue
+      if (isAutoSave) {
+        return {
+          icon: 'exclamation-triangle',
+          label: '⚠️ PERTE DE DONNÉES',
+          description: `Valeur ${oldVal} écrasée par ${newVal} - Vérifier rechargement page ou conflit de synchronisation`,
+          color: '#ef4444',  // Rouge
+          isManual: false,
+          isLoss: true
+        };
+      } else {
+        return {
+          icon: 'eraser',
+          label: 'EFFACEMENT MANUEL',
+          description: `Valeur ${oldVal} effacée par l'opérateur`,
+          color: '#f59e0b',  // Orange
+          isManual: true
+        };
+      }
+    }
+    
+    if (!oldIsEmpty && !newIsEmpty && String(oldVal) !== String(newVal)) {
+      // Modification de valeur
+      return {
+        icon: 'edit',
+        label: 'MODIFICATION',
+        description: `Valeur modifiée: ${oldVal} → ${newVal}`,
+        color: '#3b82f6',  // Bleu
+        isManual: true
+      };
+    }
+    
+    // Cas par défaut
+    return {
+      icon: 'sync',
+      label: 'SYNCHRONISATION',
+      description: entry.reason || 'Synchronisation automatique',
+      color: '#6b7280',  // Gris
+      isManual: false
+    };
+  }
+  
+  /**
    * Rendre un élément d'historique
+   * 🔥 v9.6.49: Affiche la CAUSE RACINE de chaque changement
    */
   renderHistoryItem(entry, index) {
     const actionClass = entry.action?.toLowerCase() || 'update';
@@ -706,12 +812,18 @@ class TimeTravelManager {
     const oldVal = entry.old_value ?? '-';
     const newVal = entry.new_value ?? '-';
     
+    // 🔥 v9.6.49: Analyser la cause racine
+    const cause = this.analyzeCauseRacine(entry);
+    
     // Ne pas permettre la restauration si c'est la dernière valeur
     const isCurrentValue = index === 0;
     const canRestore = !isCurrentValue && oldVal !== '-';
     
+    // 🔥 v9.6.49: Extraire ID de session court pour affichage
+    const sessionShort = entry.session ? entry.session.split('_').pop()?.substring(0, 8) : null;
+    
     return `
-      <div class="history-item ${actionClass}">
+      <div class="history-item ${actionClass} ${cause.isLoss ? 'data-loss' : ''}">
         <div class="history-item-header">
           <span class="history-action-badge ${actionClass}">
             <i class="fas fa-${this.getActionIcon(entry.action)}"></i>
@@ -720,13 +832,24 @@ class TimeTravelManager {
           <span class="history-timestamp">${timestamp}</span>
         </div>
         
+        <!-- 🔥 v9.6.49: CAUSE RACINE -->
+        <div class="history-cause" style="background: ${cause.color}15; border-left: 3px solid ${cause.color}; padding: 8px 12px; margin: 8px 0; border-radius: 4px;">
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: ${cause.color};">
+            <i class="fas fa-${cause.icon}"></i>
+            <span>${cause.label}</span>
+          </div>
+          <div style="font-size: 12px; color: #64748b; margin-top: 4px;">
+            ${cause.description}
+          </div>
+        </div>
+        
         <div class="history-values">
-          <div class="history-value-box old">
+          <div class="history-value-box old ${cause.isLoss && oldVal !== '-' ? 'value-lost' : ''}">
             <div class="history-value-label">Avant</div>
             <div class="history-value-data">${this.formatValue(oldVal)}</div>
           </div>
           <i class="fas fa-arrow-right history-arrow"></i>
-          <div class="history-value-box new">
+          <div class="history-value-box new ${cause.isLoss ? 'value-suspect' : ''}">
             <div class="history-value-label">Après</div>
             <div class="history-value-data">${this.formatValue(newVal)}</div>
           </div>
@@ -735,12 +858,18 @@ class TimeTravelManager {
         <div class="history-meta">
           <div class="history-meta-item">
             <i class="fas fa-user"></i>
-            <span>${entry.operator || 'Inconnu'}</span>
+            <span>${entry.operator || 'Système'}</span>
           </div>
           ${entry.reason ? `
             <div class="history-meta-item">
               <i class="fas fa-comment"></i>
               <span>${entry.reason}</span>
+            </div>
+          ` : ''}
+          ${sessionShort ? `
+            <div class="history-meta-item" title="Session: ${entry.session}">
+              <i class="fas fa-laptop"></i>
+              <span>Session: ${sessionShort}</span>
             </div>
           ` : ''}
           <div class="history-meta-item">
