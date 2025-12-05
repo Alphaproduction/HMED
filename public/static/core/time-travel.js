@@ -1,6 +1,13 @@
 /**
  * 🕐 TIME TRAVEL - Historique et Restauration Granulaire des Cellules
- * @version 9.6.26
+ * @version 9.6.42
+ * 
+ * 🔥 v9.6.42 CHANGELOG:
+ * - FIX: Deux boutons de restauration: "Restaurer AVANT" et "Restaurer APRÈS"
+ * - L'utilisateur peut maintenant choisir quelle valeur restaurer
+ * - Bouton AVANT (orange): restaure la valeur avant la modification
+ * - Bouton APRÈS (bleu): restaure la valeur après la modification
+ * - PROBLÈME RÉSOLU: "valeur identique" quand on voulait restaurer l'autre valeur
  * 
  * Permet aux superviseurs de:
  * - Voir l'historique complet d'une cellule
@@ -435,21 +442,32 @@ class TimeTravelManager {
       .history-actions {
         display: flex;
         justify-content: flex-end;
+        gap: 8px;
+        flex-wrap: wrap;
       }
       
       .btn-restore {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 8px 16px;
+        padding: 8px 12px;
         background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
         color: white;
         border: none;
         border-radius: 8px;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 600;
         cursor: pointer;
         transition: all 0.2s;
+      }
+      
+      /* 🔥 v9.6.42: Bouton "Restaurer APRÈS" en bleu */
+      .btn-restore-after {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      }
+      
+      .btn-restore-after:hover {
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4) !important;
       }
       
       .btn-restore:hover {
@@ -717,10 +735,18 @@ class TimeTravelManager {
         
         ${canRestore ? `
           <div class="history-actions">
-            <button class="btn-restore" onclick="window.TimeTravelManager?.restore(${entry.id}, '${this.escapeHtml(String(oldVal))}')">
-              <i class="fas fa-undo"></i>
-              Restaurer cette version
-            </button>
+            ${oldVal !== '-' ? `
+              <button class="btn-restore" onclick="window.TimeTravelManager?.restore(${entry.id}, '${this.escapeHtml(String(oldVal))}', 'AVANT')" title="Restaurer la valeur AVANT cette modification">
+                <i class="fas fa-undo"></i>
+                Restaurer AVANT (${this.formatValue(oldVal)})
+              </button>
+            ` : ''}
+            ${newVal !== '-' ? `
+              <button class="btn-restore btn-restore-after" onclick="window.TimeTravelManager?.restore(${entry.id}, '${this.escapeHtml(String(newVal))}', 'APRÈS')" title="Restaurer la valeur APRÈS cette modification">
+                <i class="fas fa-redo"></i>
+                Restaurer APRÈS (${this.formatValue(newVal)})
+              </button>
+            ` : ''}
           </div>
         ` : ''}
       </div>
@@ -729,8 +755,11 @@ class TimeTravelManager {
   
   /**
    * Restaurer une version antérieure
+   * @param {number} auditId - ID de l'entrée d'audit
+   * @param {string} value - Valeur à restaurer
+   * @param {string} type - 'AVANT' ou 'APRÈS' (pour le message de confirmation)
    */
-  async restore(auditId, value) {
+  async restore(auditId, value, type = 'AVANT') {
     if (!this.currentCell) {
       this.showToast('Erreur: Cellule non définie', true);
       return;
@@ -738,9 +767,9 @@ class TimeTravelManager {
     
     const { date, hour, team, field } = this.currentCell;
     
-    // Demander confirmation
+    // 🔥 v9.6.42: Message de confirmation amélioré
     const confirmed = confirm(
-      `Voulez-vous vraiment restaurer la valeur "${value}" ?\n\n` +
+      `Voulez-vous vraiment restaurer la valeur "${value}" (${type}) ?\n\n` +
       `Cette action sera enregistrée dans le journal d'audit.`
     );
     

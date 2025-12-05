@@ -1,8 +1,14 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.41 - DIRTY CHECK INTELLIGENT INTÉGRÉ
+// VERSION: v9.6.42 - TIME TRAVEL ROLLBACK FIX
 // MISE À JOUR: 2025-12-05
 // 
+// 🔥 v9.6.42 TIME TRAVEL FIX:
+//    - FIX: Deux boutons de restauration "AVANT" et "APRÈS"
+//    - L'utilisateur choisit quelle valeur restaurer
+//    - PROBLÈME RÉSOLU: "valeur identique" lors de restauration de 462
+//    - Bouton orange = restaurer AVANT, Bouton bleu = restaurer APRÈS
+//
 // 🔥 v9.6.41 DIRTY CHECK INTELLIGENT:
 //    - INTÉGRATION: isDirtyRow() utilisé dans ProductionSync.enqueueChange()
 //    - BLOQUE: Sauvegardes fantômes AVANT ajout au buffer
