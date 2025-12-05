@@ -1598,83 +1598,58 @@ class ProductionDashboard {
   }
   
   // 🚀 OPTIMISATION v2.7.14: Mise à jour ciblée d'une ligne existante sans recréation
-  // 🔥 v9.5.6: VALIDATION DE COHÉRENCE - Intégration validatePolledData()
-  updateTableRowData(row, data) {
+  // 🔥 v9.6.52: REFACTORISÉ - Utilise ProtectionManager centralisé
+  updateTableRowData(row, data, context = {}) {
     if (!row || !data) return false;
     
-    // 🔥 v9.3.77: LOG TRAÇAGE updateTableRowData
-    console.log(`🔥🔥🔥 [v9.5.6 UPDATE UI] updateTableRowData appelé`);
-    console.log(`   → row.dataset.id: ${row.dataset.id}`);
-    console.log(`   → data.hour: ${data.hour}, data.team_number: ${data.team_number}, data.id: ${data.id}`);
-    console.log(`   → Timestamp: ${Date.now()}`)
-    
-    // 🚨 v9.5.6: PROTECTION AVEC INSTANT LOCK + OPTIMISTIC LOCKING
-    // Calculer TOUS les formats possibles de rowId
     const rowIdNumeric = row.dataset.id;
     const rowIdNormalized = `${data.hour}-${data.team_number}`;
-    const rowIdAlt = `${data.hour}_${data.team_number}`;
     
-    // 🚨 VÉRIFICATION #1: INSTANT LOCK (Set global synchrone)
-    const hasInstantLock = window._instantDirtyLock?.has(rowIdNumeric) ||
-                          window._instantDirtyLock?.has(rowIdNormalized) ||
-                          window._instantDirtyLock?.has(rowIdAlt);
+    // Lire valeur actuelle du DOM
+    const currentProducedInput = row.querySelector('[data-field="quantity_produced"]');
+    const currentValue = currentProducedInput?.value || '';
     
-    if (hasInstantLock) {
-      console.log(`🚨 [v9.5.6 INSTANT LOCK] ${rowIdNormalized}: VERROUILLÉ - SKIP UI update`);
-      return false;
-    }
-    
-    // 🔍 VÉRIFICATION #2: shouldProtectRow (vérifie tous les stores)
-    if (window.ProductionStateManager?.shouldProtectRow(rowIdNormalized) ||
-        window.ProductionStateManager?.shouldProtectRow(rowIdNumeric)) {
-      console.log(`🛡️ [v9.5.6 PROTECT] ${rowIdNormalized}: Ligne protégée - SKIP UI update`);
-      return false;
-    }
-    
-    // 🔍 VÉRIFICATION #3: Legacy dirty check via ProductionSync
-    const dirtyRows = window.ProductionSync?.getDirtyRows();
-    const isDirtyLegacy = dirtyRows?.has(rowIdNumeric) || 
-                         dirtyRows?.has(rowIdNormalized) || 
-                         dirtyRows?.has(String(data.id));
-    
-    // 🔍 VÉRIFICATION #4: OPTIMISTIC LOCKING - Valider les données serveur
-    if (window.ProductionStateManager) {
-      const serverData = {
-        quantity_produced: data.quantity_produced,
-        quantity_compliant: data.quantity_compliant
-      };
+    // 🔥 v9.6.52: UTILISER PROTECTION MANAGER CENTRALISÉ
+    if (window.ProtectionManager) {
+      const decision = window.ProtectionManager.shouldAllowUIUpdate(rowIdNormalized, {
+        source: context.source || 'd1_load',  // Par défaut, considérer comme load D1
+        newValue: data.quantity_produced,
+        currentValue: currentValue,
+        timestamp: Date.now()
+      });
       
-      // Essayer de valider avec tous les formats
-      for (const tryRowId of [rowIdNormalized, rowIdNumeric, rowIdAlt]) {
-        if (tryRowId && window.ProductionStateManager.expectedValues?.has(tryRowId)) {
-          const isValid = window.ProductionStateManager.validateServerData(tryRowId, serverData);
-          if (!isValid) {
-            console.log(`🛑 [v9.5.6 STALE] ${tryRowId}: Données serveur STALE - UI PROTÉGÉE`);
-            return false;
-          }
-          // Si valide, confirmAndClean a été appelé
-          console.log(`✅ [v9.5.6 CONFIRMED] ${tryRowId}: Serveur confirmé - UI peut être mise à jour`);
-        }
+      if (!decision.allowed && !decision.bypass) {
+        console.log(`🛡️ [v9.6.52 PM] ${rowIdNormalized}: BLOQUÉ - ${decision.reason}`);
+        return false;
+      }
+      
+      if (decision.bypass) {
+        console.log(`✅ [v9.6.52 PM BYPASS] ${rowIdNormalized}: ${decision.reason}`);
+        // Continuer sans vérifications supplémentaires
+      }
+    } else {
+      // Fallback: anciennes protections si ProtectionManager pas chargé
+      console.warn('⚠️ [v9.6.52] ProtectionManager non disponible - fallback anciennes protections');
+      
+      // 🚨 VÉRIFICATION LEGACY #1: INSTANT LOCK
+      const rowIdAlt = `${data.hour}_${data.team_number}`;
+      const hasInstantLock = window._instantDirtyLock?.has(rowIdNumeric) ||
+                            window._instantDirtyLock?.has(rowIdNormalized) ||
+                            window._instantDirtyLock?.has(rowIdAlt);
+      
+      if (hasInstantLock) {
+        console.log(`🚨 [LEGACY INSTANT LOCK] ${rowIdNormalized}: VERROUILLÉ`);
+        return false;
+      }
+      
+      // 🔍 VÉRIFICATION LEGACY #2: shouldProtectRow
+      if (window.ProductionStateManager?.shouldProtectRow(rowIdNormalized)) {
+        console.log(`🛡️ [LEGACY PROTECT] ${rowIdNormalized}: Ligne protégée`);
+        return false;
       }
     }
     
-    if (isDirtyLegacy) {
-      console.log(`🛡️ [v9.5.6 LEGACY] ${rowIdNormalized}: DIRTY (legacy) - SKIP UI update`);
-      return false;
-    }
-    
-    console.log(`✅ [v9.5.6] Ligne ${rowIdNormalized} CLEAN - Mise à jour UI autorisée`);
-    
-    // 🔒 v9.3.13: PROTECTION CELLULES RÉCEMMENT MODIFIÉES (2e barrière)
-    const cellKey = `${data.hour}_${data.team_number}`;
-    const isRecentlyModified = window.recentlyModifiedCells && window.recentlyModifiedCells.has(cellKey);
-    
-    if (isRecentlyModified) {
-      const modifiedAt = window.recentlyModifiedCells.get(cellKey);
-      const elapsed = Date.now() - modifiedAt;
-      logger.info(`🔒 [updateTableRowData v9.3.13] ${cellKey}: PROTÉGÉ (${elapsed}ms) - SKIP mise à jour`);
-      return false; // Ne pas modifier la ligne
-    }
+    console.log(`✅ [v9.6.52] Ligne ${rowIdNormalized} - Mise à jour UI autorisée`);
     
     // Vérifier si les données ont changé
     const currentProduced = row.querySelector('[data-field="quantity_produced"]')?.value || '';
@@ -4163,11 +4138,20 @@ class ProductionDashboard {
   }
 
   async loadProductionData() {
-    // 🔥 v9.6.44: BLOQUER pendant un ROLLBACK pour éviter d'écraser la valeur restaurée
-    if (window.ROLLBACK_IN_PROGRESS) {
-      console.log('🛑 [v9.6.44] loadProductionData() BLOQUÉ - ROLLBACK en cours');
-      console.log('   📦 Cellule protégée:', window.ROLLBACK_PROTECTED_CELL);
-      return; // NE PAS recharger pendant un rollback
+    // 🔥 v9.6.52: UTILISER PROTECTION MANAGER pour décision centralisée
+    if (window.ProtectionManager) {
+      const loadDecision = window.ProtectionManager.shouldAllowD1Load();
+      if (!loadDecision.allowed) {
+        console.log(`🛑 [v9.6.52 PM] loadProductionData() BLOQUÉ - ${loadDecision.reason}`);
+        return;
+      }
+    } else {
+      // Fallback legacy
+      if (window.ROLLBACK_IN_PROGRESS) {
+        console.log('🛑 [v9.6.44] loadProductionData() BLOQUÉ - ROLLBACK en cours');
+        console.log('   📦 Cellule protégée:', window.ROLLBACK_PROTECTED_CELL);
+        return;
+      }
     }
     
     // 🔍 v9.5.1: LOG DIAGNOSTIC AVANT TOUTE VÉRIFICATION
@@ -4175,7 +4159,14 @@ class ProductionDashboard {
     const stateManagerDirtyCount = window.ProductionStateManager?.getDirtyCount?.() || 0;
     const syncDirtyCount = window.ProductionSync?.getDirtyRows?.()?.size || 0;
     
-    console.log(`🔄 [v9.6.29] loadProductionData() APPELÉ`);
+    console.log(`🔄 [v9.6.52] loadProductionData() APPELÉ`);
+    
+    // 🔥 v9.6.52: DÉBLOQUER toutes les protections pour permettre le chargement initial
+    // Cela garantit que les données D1 seront affichées sans être bloquées
+    if (window.ProtectionManager) {
+      window.ProtectionManager.forceUnlockAll('D1 Load - début chargement');
+      console.log(`🔓 [v9.6.52] Protections débloquées pour chargement D1`);
+    }
     console.log(`   📊 StateManager existe: ${stateManagerExists}`);
     console.log(`   📊 StateManager.dirtyCount: ${stateManagerDirtyCount}`);
     console.log(`   📊 ProductionSync.dirtyRows.size: ${syncDirtyCount}`);
