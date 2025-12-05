@@ -1,25 +1,33 @@
 /**
  * 🕐 TIME TRAVEL - Historique et Restauration Granulaire des Cellules
- * @version 9.6.45
+ * @version 9.6.47
  * 
- * 🔥 v9.6.45 CHANGELOG - CORRECTION DÉFINITIVE ROLLBACK:
- * - FIX CRITIQUE: updateTableCellSilent() utilise maintenant data-field au lieu d'indices
- * - FIX: L'input DOM EST VRAIMENT mis à jour avec la valeur restaurée
- * - NOUVEAU: rollbackTimestamp sur l'input pour bloquer autoSaveRow pendant 10s
- * - NOUVEAU: rollbackValue stocké sur l'input comme source de vérité
- * - PROTECTION MULTIPLE:
- *   1. window.ROLLBACK_IN_PROGRESS bloque tout
- *   2. input.dataset.rollbackTimestamp bloque autoSaveRow 10s
- *   3. ProductionSync.enqueueChange() vérifie ROLLBACK_IN_PROGRESS
- *   4. ProductionSync.flushBatch() vérifie ROLLBACK_IN_PROGRESS
+ * 🔥 v9.6.47 CHANGELOG - PROTECTION SERVEUR + CLIENT ÉTENDUE:
+ * - NOUVEAU: Protection SERVEUR dans /api/production/batch (vérifie audit_log)
+ * - NOUVEAU: Bloque les UPDATE 0/null si ROLLBACK < 5 minutes dans audit_log
+ * - MODIF: Protection client étendue à 60 secondes (au lieu de 10)
+ * - MODIF: rollbackTimestamp protection à 60 secondes dans autoSaveRow
+ * 
+ * 🔥 v9.6.46 CHANGELOG - VIDAGE BUFFER + RELOAD FORCÉ:
+ * - FIX CRITIQUE: Le buffer ProductionSync contenait les anciennes valeurs (0)
+ *   même après pause, et les envoyait au resume → écrasait le rollback
+ * - NOUVEAU: VIDAGE COMPLET du buffer syncBuffer AVANT pause
+ * - NOUVEAU: Annulation du batchTimer
+ * - NOUVEAU: Vidage de dirtyRows
+ * - NOUVEAU: Vidage de ProductionStateManager
+ * - NOUVEAU: Protection étendue à 60 secondes
+ * - NOUVEAU: Reload COMPLET depuis D1 après les 60 secondes
+ * - SÉQUENCE: Vider buffer → Pause → Update DOM → 60s → Resume → Reload D1
+ * 
+ * 🔥 v9.6.45 CHANGELOG:
+ * - FIX: updateTableCellSilent() utilise data-field au lieu d'indices
+ * - NOUVEAU: rollbackTimestamp sur l'input pour bloquer autoSaveRow
  * 
  * 🔥 v9.6.44 CHANGELOG:
- * - CAUSE RACINE: Après rollback, loadDataFromD1() rechargeait anciennes données
- * - NOUVEAU FLAG: window.ROLLBACK_IN_PROGRESS bloque tous les rechargements D1
+ * - NOUVEAU FLAG: window.ROLLBACK_IN_PROGRESS bloque rechargements D1
  * 
  * 🔥 v9.6.42 CHANGELOG:
  * - FIX: Deux boutons de restauration: "Restaurer AVANT" et "Restaurer APRÈS"
- * - L'utilisateur peut maintenant choisir quelle valeur restaurer
  * 
  * Permet aux superviseurs de:
  * - Voir l'historique complet d'une cellule
@@ -811,50 +819,75 @@ class TimeTravelManager {
       if (data.success) {
         this.showToast(`✅ Valeur restaurée: ${value}`);
         
-        // 🔥 v9.6.44: PROTECTION COMPLÈTE contre l'écrasement
-        // CAUSE RACINE: Le graphique D1 recharge les anciennes données pendant que
-        // ProductionSync est en pause, puis quand ProductionSync reprend, il sauvegarde 0
+        // 🔥 v9.6.46: PROTECTION COMPLÈTE contre l'écrasement
+        // PROBLÈME: Le buffer ProductionSync contenait les anciennes valeurs (0)
+        // SOLUTION: VIDER le buffer AVANT pause, puis reload forcé depuis D1
         
-        // 1️⃣ Flag global pour bloquer TOUS les rechargements D1 (graphique, polling, etc.)
+        // 1️⃣ Flag global pour bloquer TOUS les rechargements D1
         window.ROLLBACK_IN_PROGRESS = true;
         window.ROLLBACK_PROTECTED_CELL = { date, hour, team, field, value };
-        console.log('🔒 [v9.6.44 ROLLBACK] PROTECTION TOTALE ACTIVÉE - Tous les rechargements D1 bloqués');
+        console.log('🔒 [v9.6.46 ROLLBACK] PROTECTION TOTALE ACTIVÉE');
         
-        // 2️⃣ Bloquer ProductionSync
+        // 2️⃣ VIDER le buffer ProductionSync pour éliminer les anciennes valeurs
         if (window.ProductionSync) {
+          // Vider le buffer AVANT pause
+          if (window.ProductionSync.syncBuffer) {
+            const bufferSize = window.ProductionSync.syncBuffer.size;
+            window.ProductionSync.syncBuffer.clear();
+            console.log(`🗑️ [v9.6.46] Buffer ProductionSync VIDÉ (${bufferSize} entrées supprimées)`);
+          }
+          // Annuler le timer de batch
+          if (window.ProductionSync.batchTimer) {
+            clearTimeout(window.ProductionSync.batchTimer);
+            window.ProductionSync.batchTimer = null;
+            console.log('🗑️ [v9.6.46] Timer batch annulé');
+          }
+          // Vider les dirtyRows pour cette cellule
+          if (window.ProductionSync.dirtyRows) {
+            window.ProductionSync.dirtyRows.clear();
+            console.log('🗑️ [v9.6.46] DirtyRows vidé');
+          }
+          // Maintenant pause
           window.ProductionSync.pause();
         }
         
-        // 3️⃣ Mettre à jour immédiatement l'input ET AppContext
+        // 3️⃣ Vider aussi ProductionStateManager
+        if (window.ProductionStateManager) {
+          window.ProductionStateManager.clearAll?.();
+          console.log('🗑️ [v9.6.46] ProductionStateManager vidé');
+        }
+        
+        // 4️⃣ Mettre à jour immédiatement l'input ET AppContext
         this.updateTableCellSilent(date, hour, team, field, value);
         this.updateAppContextFreshData(date, hour, team, field, value);
         
-        // 4️⃣ Recharger l'historique (ne modifie pas les données de production)
+        // 5️⃣ Recharger l'historique
         await this.loadHistory(date, hour, team, field);
         
-        // 5️⃣ Après 5 secondes, débloquer ET forcer un reload propre avec la bonne valeur
+        // 6️⃣ Après 60 secondes, forcer un RELOAD COMPLET depuis D1
+        // v9.6.47: Étendu de 10s à 60s car le serveur a une protection de 5 minutes
         setTimeout(async () => {
-          console.log('🔓 [v9.6.44 ROLLBACK] Déblocage et reload forcé...');
+          console.log('🔓 [v9.6.47 ROLLBACK] Déblocage et reload forcé depuis D1...');
           
-          // Débloquer ProductionSync
+          // Désactiver le flag AVANT le reload
+          window.ROLLBACK_IN_PROGRESS = false;
+          window.ROLLBACK_PROTECTED_CELL = null;
+          
+          // Reprendre ProductionSync
           if (window.ProductionSync) {
             window.ProductionSync.resume();
           }
           
-          // Désactiver le flag
-          window.ROLLBACK_IN_PROGRESS = false;
-          window.ROLLBACK_PROTECTED_CELL = null;
+          // 🔥 FORCER UN RELOAD COMPLET depuis D1 pour synchroniser le DOM
+          if (window.dashboard?.loadProductionData) {
+            console.log('🔄 [v9.6.46] Reload complet depuis D1...');
+            await window.dashboard.loadProductionData();
+          }
           
-          // Re-mettre à jour l'input avec la valeur restaurée (au cas où le DOM aurait été écrasé)
-          this.updateTableCellSilent(date, hour, team, field, value);
-          
-          // Re-mettre à jour AppContext
-          this.updateAppContextFreshData(date, hour, team, field, value);
-          
-          console.log('✅ [v9.6.44 ROLLBACK] Protection désactivée, valeur préservée:', value);
-        }, 5000);
+          console.log('✅ [v9.6.47 ROLLBACK] Protection terminée, D1 synchronisé');
+        }, 60000);  // v9.6.47: 60 secondes au lieu de 10
         
-        // Déclencher un événement pour notification (mais pas reload)
+        // Déclencher un événement pour notification (mais pas reload immédiat)
         window.dispatchEvent(new CustomEvent('time-travel-rollback', {
           detail: { date, hour, team, field, value, preventReload: true }
         }));

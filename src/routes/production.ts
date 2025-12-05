@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 type Bindings = {
   DB: D1Database
+  D2?: D1Database  // 🔥 v9.6.47: D2 pour audit_trail (optionnel - peut ne pas exister en local)
 }
 
 type Variables = {
@@ -330,6 +331,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
 // 🚀 v9.6.3: BATCH SAVE + TRUST API RESPONSE
 // Payload: { batch_id, timestamp, changes: [{ id, hour, team, data: {...}, local_truth_timestamp }] }
 // Optimisation critique: réduit 16 requêtes en 1 seule + élimine Read-After-Write
+// 🔥 v9.6.47: PROTECTION SERVEUR contre écrasement post-ROLLBACK
 productionRoutes.post('/batch', async (c) => {
   const startTime = Date.now()
   
@@ -352,7 +354,7 @@ productionRoutes.post('/batch', async (c) => {
       return c.json({ success: false, error: 'No changes to save' }, 400)
     }
     
-    console.log(`🚀 [v9.6.1 BATCH] ID: ${batchId.substring(0, 8)}... | ${changes.length} ligne(s)`)
+    console.log(`🚀 [v9.6.47 BATCH] ID: ${batchId.substring(0, 8)}... | ${changes.length} ligne(s)`)
     
     // 🔥 Créer session D1 si supporté
     let session: any = DB
@@ -412,6 +414,39 @@ productionRoutes.post('/batch', async (c) => {
         continue; // Skip cette entrée, NE PAS créer de statements UPDATE
       }
       
+      // 🔥 v9.6.47: PROTECTION SERVEUR contre écrasement post-ROLLBACK
+      // Si une valeur 0 ou NULL arrive pour quantity_produced,
+      // vérifier si un ROLLBACK récent (< 5 minutes) existe pour cette cellule
+      const isZeroOrEmpty = produced === 0 || produced === '0' || produced === '00' || produced === null || produced === '';
+      
+      if (isZeroOrEmpty && c.env.D2) {
+        try {
+          // 🔥 v9.6.47b: Vérifier dans D2.audit_trail (pas D1.audit_log)
+          const recentRollback = await c.env.D2.prepare(`
+            SELECT id, new_value, timestamp 
+            FROM audit_trail 
+            WHERE production_date = ? 
+              AND hour = ? 
+              AND team_number = ? 
+              AND field_name = 'quantity_produced' 
+              AND action_type = 'ROLLBACK'
+              AND datetime(timestamp) > datetime('now', '-5 minutes')
+            ORDER BY timestamp DESC 
+            LIMIT 1
+          `).bind(date, hour, team).first();
+          
+          if (recentRollback) {
+            console.warn(`🚫 [v9.6.47 ROLLBACK PROTECTION] BLOQUÉ: ${hour} T${team} - Tentative d'écraser ${recentRollback.new_value} avec 0/null`);
+            console.warn(`   └─ ROLLBACK récent: id=${recentRollback.id}, value=${recentRollback.new_value}, at=${recentRollback.timestamp}`);
+            skippedCount++;
+            continue; // Skip cette entrée - protéger la valeur du ROLLBACK
+          }
+        } catch (auditError) {
+          // Si D2 n'existe pas ou erreur, continuer normalement
+          console.warn(`⚠️ [v9.6.47] Erreur vérification audit D2:`, auditError);
+        }
+      }
+      
       // INSERT OR IGNORE
       statements.push(
         session.prepare(`
@@ -449,7 +484,28 @@ productionRoutes.post('/batch', async (c) => {
       }
     }
     
-    console.log(`📊 [v9.6.1] Exécution batch: ${statements.length} statements`)
+    console.log(`📊 [v9.6.47] Exécution batch: ${statements.length} statements`)
+    
+    // 🔥 v9.6.47: Si tous les statements ont été skippés (protection ROLLBACK),
+    // retourner un succès avec message explicatif au lieu d'erreur
+    if (statements.length === 0) {
+      const duration = Date.now() - startTime
+      console.log(`✅ [v9.6.47 ROLLBACK PROTECTION] Toutes les lignes protégées - aucune mise à jour effectuée`)
+      return c.json({
+        success: true,
+        batch_id: batchId,
+        message: `Batch protégé: ${skippedCount} ligne(s) protégée(s) par ROLLBACK récent`,
+        count: 0,
+        total_received: changes.length,
+        skipped_count: skippedCount,
+        rollback_protected: true,  // v9.6.47: Flag pour indiquer protection active
+        duration: duration,
+        bookmark: null,
+        sessionSupported: false,
+        processedIds: [],
+        verified_data: {}
+      }, 200)
+    }
     
     // 🚀 Exécuter toutes les requêtes en une seule transaction batch
     const results = await session.batch(statements)

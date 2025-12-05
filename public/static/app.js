@@ -1,17 +1,22 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.45 - CORRECTION DÉFINITIVE ROLLBACK
+// VERSION: v9.6.47 - PROTECTION SERVEUR + CLIENT ÉTENDUE
 // MISE À JOUR: 2025-12-05
 // 
+// 🔥 v9.6.47 PROTECTION DÉFINITIVE ROLLBACK:
+//    - NOUVEAU: Protection SERVEUR dans /api/production/batch
+//    - VÉRIFIE: audit_log pour détecter ROLLBACK < 5 minutes
+//    - BLOQUE: UPDATE 0/null si ROLLBACK récent existe
+//    - ÉTENDU: Protection client de 10s à 60s (rollbackTimestamp)
+//    - PROTECTION QUADRUPLE:
+//      1. window.ROLLBACK_IN_PROGRESS bloque côté client
+//      2. input.dataset.rollbackTimestamp bloque autoSaveRow 60s
+//      3. ProductionSync.enqueueChange() ET flushBatch() vérifient flag
+//      4. SERVEUR vérifie audit_log et bloque UPDATE 0 si ROLLBACK < 5min
+//
 // 🔥 v9.6.45 CORRECTION DÉFINITIVE ROLLBACK:
 //    - FIX CRITIQUE: updateTableCellSilent() utilise data-field (pas indices)
 //    - FIX CRITIQUE: autoSaveRow() vérifie ROLLBACK_IN_PROGRESS ET rollbackTimestamp
-//    - PROTECTION TRIPLE:
-//      1. window.ROLLBACK_IN_PROGRESS bloque TOUT pendant 5s
-//      2. input.dataset.rollbackTimestamp bloque autoSaveRow pendant 10s
-//      3. ProductionSync.enqueueChange() ET flushBatch() vérifient le flag
-//    - PROBLÈME RÉSOLU: Après rollback 462, ProductionSync envoyait 0 depuis le DOM
-//    - CAUSE: updateTableCellSilent utilisait indices incorrects → input pas mis à jour
 //
 // 🔥 v9.6.44 CAUSE RACINE IDENTIFIÉE:
 //    - CAUSE: Après rollback, loadDataFromD1() rechargeait anciennes données
@@ -9143,7 +9148,7 @@ class ProductionDashboard {
     const producedInput = row.querySelector('[data-field="quantity_produced"]');
     if (producedInput?.dataset.rollbackTimestamp) {
       const rollbackAge = Date.now() - parseInt(producedInput.dataset.rollbackTimestamp);
-      if (rollbackAge < 10000) { // Protection 10 secondes
+      if (rollbackAge < 60000) { // v9.6.47: Protection 60 secondes (serveur a 5 min)
         console.log(`🚫 [v9.6.45] autoSaveRow BLOQUÉ - Ligne ${id} protégée par rollback récent (${Math.round(rollbackAge/1000)}s ago)`);
         return;
       }
@@ -9162,7 +9167,7 @@ class ProductionDashboard {
       if (producedInput) {
         if (producedInput.dataset.rollbackValue !== undefined && producedInput.dataset.rollbackTimestamp) {
           const rollbackAge = Date.now() - parseInt(producedInput.dataset.rollbackTimestamp);
-          if (rollbackAge < 10000) {
+          if (rollbackAge < 60000) { // v9.6.47
             producedValue = parseInt(producedInput.dataset.rollbackValue, 10);
             console.log(`🔒 [v9.6.45] Utilisation valeur ROLLBACK: ${producedValue}`);
           }
