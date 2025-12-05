@@ -1,15 +1,23 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.39 - FIX CRITIQUE: Date UTC → Date locale (décalage minuit)
+// VERSION: v9.6.40 - FIX CRITIQUE: FORCE_HISTORY_MODE + displayProductionData(0)
 // MISE À JOUR: 2025-12-05
 // 
+// 🔥 v9.6.40 FIX CRITIQUE #1: FORCE_HISTORY_MODE reste à true pour aujourd'hui
+//    - ROOT CAUSE: Quand on sélectionne aujourd'hui dans Time Travel, FORCE_HISTORY_MODE
+//      n'était pas désactivé, forçant le chargement depuis D2 (historique) au lieu de D1
+//    - SYMPTÔME: "MODE HISTORIQUE ACTIVÉ" affiché pour la date d'aujourd'hui
+//    - CONSÉQUENCE: Tableau affiche données vides de D2 au lieu de données de D1
+//    - SOLUTION: Désactiver FORCE_HISTORY_MODE si date = aujourd'hui
+//    - LIGNES CORRIGÉES: date-navigation.js:selectDate(), app.js:loadProductionData()
+//
+// 🔥 v9.6.40 FIX CRITIQUE #2: displayProductionData(0) vide le tableau
+//    - ROOT CAUSE: Appel parasite avec 0 lignes pendant/après affichage de données valides
+//    - SYMPTÔME: "displayProductionData appelé avec 6 lignes" puis "0 lignes"
+//    - CONSÉQUENCE: Tableau vidé, données perdues
+//    - SOLUTION: Bloquer tout appel avec 0 lignes si _lastValidDataLength > 0
+//
 // 🔥 v9.6.39 FIX CRITIQUE: Date UTC au lieu de locale dans "Retour Aujourd'hui"
-//    - ROOT CAUSE: toISOString().split('T')[0] retourne UTC, pas timezone locale
-//    - SYMPTÔME: À 00h45 en France (05/12), today = 04/12 (UTC encore en 04/12)
-//    - CONSÉQUENCE: Données du 04/12 chargées alors qu'on est le 05/12
-//    - SOLUTION: Remplacer toISOString() par getLocalDateString() partout
-//    - LIGNES CORRIGÉES: 4756 (btn-return-today), 4247 (loadProductionData), 
-//      4588 (showHistoryModeIndicator), 17250 (performDailyBackup)
 // 
 // 🔥 v9.6.38 FIX CRITIQUE: displayProductionData rappelé avec 0 lignes
 //    - ROOT CAUSE: Pendant updateTableRowData, displayProductionData était rappelé
@@ -4252,7 +4260,16 @@ class ProductionDashboard {
       // - FORCE_HISTORY_MODE → D2 même pour aujourd'hui (opérateur a cliqué sur Historique)
       // 🔥 v9.6.39: Utiliser getLocalDateString() au lieu de toISOString() pour éviter décalage UTC
       const today = window.getLocalDateString();
-      const isDateInPast = this.currentDate !== today;
+      const isDateInPast = this.currentDate < today; // 🔥 v9.6.40: Strictement dans le passé
+      const isToday = this.currentDate === today;
+      
+      // 🔥 v9.6.40 FIX CRITIQUE: Si la date est AUJOURD'HUI, désactiver FORCE_HISTORY_MODE
+      // pour charger depuis D1 (production) et non D2 (historique)
+      if (isToday && window.FORCE_HISTORY_MODE === true) {
+        console.log(`🔥🔥🔥 [v9.6.40] Date = AUJOURD'HUI (${today}) → Désactivation FORCE_HISTORY_MODE`);
+        window.FORCE_HISTORY_MODE = false;
+      }
+      
       const forceHistory = window.FORCE_HISTORY_MODE === true;
       const isHistoryMode = isDateInPast || forceHistory;
       
@@ -4827,17 +4844,26 @@ class ProductionDashboard {
       data = [];
     }
     
-    // 🔒 v9.6.38: PROTECTION MUTEX - Si exécution déjà en cours avec données valides
-    // et nouvel appel avec 0 lignes → BLOQUER (appel récursif parasite)
-    if (this._displayDataInProgress && data.length === 0 && this._lastValidDataLength > 0) {
-      console.warn(`🚫 [v9.6.38] displayProductionData(0) BLOQUÉ - exécution en cours avec ${this._lastValidDataLength} lignes`);
-      return;
-    }
-    
-    // Initialiser le mutex si non défini
+    // Initialiser le mutex si non défini (AVANT les checks)
     if (typeof this._displayDataInProgress === 'undefined') {
       this._displayDataInProgress = false;
       this._lastValidDataLength = 0;
+    }
+    
+    // 🔥 v9.6.40 FIX CRITIQUE: BLOQUER appels avec 0 lignes si des données valides ont été affichées récemment
+    // PROBLÈME: displayProductionData(0) appelé pendant/après displayProductionData(6) → table vidée
+    // SOLUTION: Ignorer tout appel avec 0 lignes si _lastValidDataLength > 0 (tableau non vide affiché)
+    if (data.length === 0 && this._lastValidDataLength > 0) {
+      console.warn(`🚫 [v9.6.40] displayProductionData(0) BLOQUÉ - dernier affichage valide: ${this._lastValidDataLength} lignes`);
+      console.warn(`   → _displayDataInProgress: ${this._displayDataInProgress}`);
+      console.warn(`   → Appel ignoré pour éviter de vider le tableau`);
+      return;
+    }
+    
+    // 🔒 v9.6.38: PROTECTION MUTEX - Si exécution déjà en cours → BLOQUER
+    if (this._displayDataInProgress) {
+      console.warn(`🚫 [v9.6.40] displayProductionData(${data.length}) BLOQUÉ - exécution déjà en cours`);
+      return;
     }
     
     // Marquer début d'exécution

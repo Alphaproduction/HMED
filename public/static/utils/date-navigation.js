@@ -1421,21 +1421,29 @@ class DateNavigationManager {
    * 🔒 v9.6.20: BASCULEMENT IMMÉDIAT - Affiche l'historique INSTANTANÉMENT
    */
   selectDate(dateString) {
-    console.log('📅📅📅 [v9.6.20 selectDate] ========================================');
-    console.log('📅📅📅 [v9.6.22 selectDate] Date cliquée:', dateString);
+    console.log('📅📅📅 [v9.6.40 selectDate] ========================================');
+    console.log('📅📅📅 [v9.6.40 selectDate] Date cliquée:', dateString);
     
-    const today = new Date().toISOString().split('T')[0];
-    const isDateInPast = dateString !== today;
+    // 🔥 v9.6.40: Utiliser getLocalDateString() pour éviter décalage UTC
+    const today = window.getLocalDateString ? window.getLocalDateString() : new Date().toISOString().split('T')[0];
+    const isDateInPast = dateString < today; // Strictement dans le passé
+    const isToday = dateString === today;
     
-    // 🆕 v9.6.22: FORCE_HISTORY_MODE permet l'historique MÊME POUR AUJOURD'HUI
-    // Quand l'opérateur clique sur Historique, il VEUT voir l'historique D2
+    // 🔥 v9.6.40 FIX CRITIQUE: Si l'utilisateur sélectionne AUJOURD'HUI, désactiver FORCE_HISTORY_MODE
+    // Car il veut voir les données actuelles de production (D1), pas l'historique (D2)
+    if (isToday) {
+      console.log('🔥🔥🔥 [v9.6.40] Date sélectionnée = AUJOURD\'HUI → Désactivation FORCE_HISTORY_MODE');
+      window.FORCE_HISTORY_MODE = false;
+    }
+    
     const forceHistory = window.FORCE_HISTORY_MODE === true;
     const isHistoryDate = isDateInPast || forceHistory;
     
-    console.log('📅📅📅 [v9.6.22 selectDate] today:', today);
-    console.log('📅📅📅 [v9.6.22 selectDate] isDateInPast:', isDateInPast);
-    console.log('📅📅📅 [v9.6.22 selectDate] FORCE_HISTORY_MODE:', forceHistory);
-    console.log('📅📅📅 [v9.6.22 selectDate] isHistoryDate (final):', isHistoryDate);
+    console.log('📅📅📅 [v9.6.40 selectDate] today:', today);
+    console.log('📅📅📅 [v9.6.40 selectDate] isDateInPast:', isDateInPast);
+    console.log('📅📅📅 [v9.6.40 selectDate] isToday:', isToday);
+    console.log('📅📅📅 [v9.6.40 selectDate] FORCE_HISTORY_MODE (après correction):', forceHistory);
+    console.log('📅📅📅 [v9.6.40 selectDate] isHistoryDate (final):', isHistoryDate);
     
     // 🔒 v9.6.22: BASCULEMENT IMMÉDIAT pour historique (date passée OU forcé)
     if (isHistoryDate) {
