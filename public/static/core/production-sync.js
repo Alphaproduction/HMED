@@ -1,5 +1,12 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.50 - TRAÇABILITÉ OUTIL SOURCE COMPLET
+ * 🔄 PRODUCTION SYNC v9.6.54 - PROTECTION ÉCRASEMENT D1 PAR DOM VIDE
+ * 
+ * CHANGELOG v9.6.54:
+ * - FIX CRITIQUE: flushBatch() bloque envoi de 0 si D1 a valeur > 0
+ * - PROBLÈME: autoSaveRow lisait 0 du DOM vide et écrasait 462 dans D1
+ * - SOLUTION: Vérifier AppContext.freshData avant envoi de valeurs vides
+ * 
+ * v9.6.50 - TRAÇABILITÉ OUTIL SOURCE COMPLET
  * 
  * 🚨 v9.6.50 CHANGELOG:
  * - NOUVEAU: source_tool et source_trigger dans toutes les données d'audit
@@ -545,6 +552,32 @@ class ProductionSync {
         }
         this.dirtyRows.delete(String(rowIds[i]));
         continue;
+      }
+      
+      // 🔥 v9.6.54 FIX CRITIQUE: BLOQUER écrasement de D1 par 0
+      // PROBLÈME: DOM vide (0) envoyé vers D1 → écrase vraie valeur (462)
+      // SOLUTION: Vérifier AppContext.freshData avant envoi de 0
+      const isZeroOrEmpty = (produced === 0 || produced === null || produced === '');
+      if (isZeroOrEmpty && window.AppContext?.freshData) {
+        // Chercher la vraie valeur D1 dans le cache
+        const hour = row.hour;
+        const team = row.team_number || row.team;
+        const d1Row = window.AppContext.freshData.find(r => 
+          r.hour === hour && r.team_number === parseInt(team)
+        );
+        const d1HasValue = d1Row && d1Row.quantity_produced !== null && 
+                          d1Row.quantity_produced !== '' && d1Row.quantity_produced > 0;
+        
+        if (d1HasValue) {
+          Logger.warn(`🚫 [v9.6.54 PROTECTION D1] ${rowIds[i]}: BLOQUÉ - DOM=0 mais D1=${d1Row.quantity_produced}`);
+          Logger.warn(`   → Ne pas écraser D1 avec une valeur vide!`);
+          // Déverrouiller mais NE PAS ENVOYER
+          if (window.ProductionStateManager) {
+            window.ProductionStateManager.confirmAndClean(String(rowIds[i]));
+          }
+          this.dirtyRows.delete(String(rowIds[i]));
+          continue;
+        }
       }
       
       filteredPayload.push(row);

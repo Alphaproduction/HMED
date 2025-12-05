@@ -9201,8 +9201,26 @@ class ProductionDashboard {
         comment: commentInput ? commentInput.value : ''
       };
       
-      // Utiliser l'ID numérique ou la clé heure-équipe
+      // 🔥 v9.6.54 FIX CRITIQUE: BLOQUER sauvegarde de 0/null si D1 a une valeur > 0
+      // PROBLÈME: autoSaveRow lit 0 du DOM vide et écrase 462 dans D1
+      // SOLUTION: Vérifier AppContext.freshData avant de sauvegarder des valeurs nulles
       const rowKey = id || `${hour}-${team}`;
+      const domIsEmpty = (values.produced === null || values.produced === 0 || values.produced === '' || isNaN(values.produced));
+      
+      if (domIsEmpty && window.AppContext?.freshData) {
+        // Chercher la vraie valeur dans D1 cache
+        const d1Row = window.AppContext.freshData.find(r => 
+          (r.hour === hour && r.team_number === parseInt(team)) || r.id === parseInt(id)
+        );
+        const d1HasValue = d1Row && d1Row.quantity_produced !== null && 
+                          d1Row.quantity_produced !== '' && d1Row.quantity_produced > 0;
+        
+        if (d1HasValue) {
+          console.log(`🚫 [v9.6.54 PROTECTION D1] autoSaveRow BLOQUÉ - DOM vide mais D1=${d1Row.quantity_produced}`);
+          console.log(`   → Ligne ${hour} T${team}: Ne pas écraser D1 avec 0!`);
+          return; // NE PAS SAUVEGARDER
+        }
+      }
       
       // Marquer dirty et programmer sauvegarde
       if (window.ProductionStateManager) {

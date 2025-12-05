@@ -1,9 +1,10 @@
 {
-  "version": "9.6.53",
-  "build": "2025-12-05T23:00:00Z",
+  "version": "9.6.54",
+  "build": "2025-12-05T23:30:00Z",
   "features": [
-    "ProtectionManager v9.6.53 - FIX dirty rows résiduelle",
-    "D1 Priority Fix - D1 > DOM quand D1 a valeur et DOM vide",
+    "FIX CRITIQUE: autoSaveRow et flushBatch bloquent écrasement D1 par DOM vide",
+    "Protection D1: Ne pas envoyer 0 si D1 contient valeur > 0",
+    "ProtectionManager v9.6.53",
     "Source Tool Display v9.6.50",
     "Triple Protection v9.6.51"
   ]
