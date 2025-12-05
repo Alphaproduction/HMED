@@ -1,18 +1,20 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.47 - PROTECTION SERVEUR + CLIENT ÉTENDUE
+// VERSION: v9.6.48 - MODE MANAGER INTELLIGENT
 // MISE À JOUR: 2025-12-05
 // 
+// 🔥 v9.6.48 MODE MANAGER - BASCULEMENT INTELLIGENT:
+//    - NOUVEAU: ModeManager.js - Source UNIQUE de vérité pour le mode
+//    - SUPPRIME: Flags éparpillés IS_HISTORY_MODE/FORCE_HISTORY_MODE
+//    - FLUIDE: Transition automatique Production/Historique selon date
+//    - STRICTEMENT INDÉPENDANT: Modes isolés, pas de mélange
+//    - API: ModeManager.setDate(), switchToProduction(), switchToHistory()
+//    - COMPATIBLE: Synchronise les anciens flags pour legacy
+//
 // 🔥 v9.6.47 PROTECTION DÉFINITIVE ROLLBACK:
 //    - NOUVEAU: Protection SERVEUR dans /api/production/batch
-//    - VÉRIFIE: audit_log pour détecter ROLLBACK < 5 minutes
+//    - VÉRIFIE: D2.audit_trail pour détecter ROLLBACK < 5 minutes
 //    - BLOQUE: UPDATE 0/null si ROLLBACK récent existe
-//    - ÉTENDU: Protection client de 10s à 60s (rollbackTimestamp)
-//    - PROTECTION QUADRUPLE:
-//      1. window.ROLLBACK_IN_PROGRESS bloque côté client
-//      2. input.dataset.rollbackTimestamp bloque autoSaveRow 60s
-//      3. ProductionSync.enqueueChange() ET flushBatch() vérifient flag
-//      4. SERVEUR vérifie audit_log et bloque UPDATE 0 si ROLLBACK < 5min
 //
 // 🔥 v9.6.45 CORRECTION DÉFINITIVE ROLLBACK:
 //    - FIX CRITIQUE: updateTableCellSilent() utilise data-field (pas indices)
@@ -2867,29 +2869,45 @@ class ProductionDashboard {
     if (dateInput) {
       dateInput.value = this.currentDate;
       logger.info(`✅ [v4.0.47] Champ date initialisé automatiquement: ${this.currentDate}`);
-      dateInput.addEventListener('change', (e) => {
-        this.currentDate = e.target.value;
+      dateInput.addEventListener('change', async (e) => {
+        const newDate = e.target.value;
         
-        // 🔥 v4.0.38: Synchroniser tableDateFilter avec la nouvelle date
-        const tableDateFilter = document.getElementById('tableDateFilter');
-        if (tableDateFilter) {
-          tableDateFilter.value = this.currentDate;
-          logger.debug('[productionDate change] Synchronisation tableDateFilter:', this.currentDate);
-        }
-        
-        // 🔥 v9.6.20: En mode HISTORIQUE, TOUJOURS charger (pas de dirty rows en lecture seule)
-        if (window.IS_HISTORY_MODE) {
-          logger.info(`📖 [v9.6.20 dateChange] MODE HISTORIQUE → Chargement IMMÉDIAT (D2 lecture seule)`);
-          this.loadProductionData();
-        } else {
-          // 🔥 v9.3.76: Protection DIRTY avant reload (mode production uniquement)
-          const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
-          if (dirtyRows.size > 0) {
-            logger.warn(`🛡️ [v9.3.76 dateChange] ${dirtyRows.size} dirty rows → SKIP reload (attente saves)`);
-            // TODO: Afficher message utilisateur "Sauvegarde en cours, veuillez patienter"
-          } else {
-            this.loadProductionData();
+        // 🔥 v9.6.48: Utiliser ModeManager pour le basculement intelligent
+        if (window.ModeManager) {
+          const result = await window.ModeManager.setDate(newDate);
+          
+          if (!result.success) {
+            console.warn(`⚠️ [v9.6.48] Changement de date refusé: ${result.reason}`);
+            // Restaurer l'ancienne date dans l'input
+            dateInput.value = this.currentDate;
+            return;
           }
+          
+          this.currentDate = newDate;
+          
+          // Synchroniser tableDateFilter
+          const tableDateFilter = document.getElementById('tableDateFilter');
+          if (tableDateFilter) {
+            tableDateFilter.value = this.currentDate;
+          }
+          
+          // 🔥 v9.6.48: Charger selon le mode déterminé par ModeManager
+          if (result.mode === 'HISTORY') {
+            logger.info(`📖 [v9.6.48 dateChange] MODE HISTORIQUE → Chargement depuis D2`);
+            this.loadProductionData();
+          } else {
+            // Mode PRODUCTION - vérifier dirty rows avant reload
+            const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
+            if (dirtyRows.size > 0) {
+              logger.warn(`🛡️ [v9.6.48 dateChange] ${dirtyRows.size} dirty rows → SKIP reload`);
+            } else {
+              this.loadProductionData();
+            }
+          }
+        } else {
+          // Fallback si ModeManager pas encore chargé
+          this.currentDate = newDate;
+          this.loadProductionData();
         }
       });
     }
@@ -4288,58 +4306,52 @@ class ProductionDashboard {
         console.warn(`⚠️ [v9.4.9] Aucun bookmark D1 disponible - première requête ou mode local`);
       }
       
-      // 🔒 v9.6.22: BASCULEMENT D1/D2 selon la date ET FORCE_HISTORY_MODE
-      // - Aujourd'hui → D1 (production) = lecture/écriture (SAUF si FORCE_HISTORY_MODE)
-      // - Historique → D2 (history) = LECTURE SEULE
-      // - FORCE_HISTORY_MODE → D2 même pour aujourd'hui (opérateur a cliqué sur Historique)
-      // 🔥 v9.6.39: Utiliser getLocalDateString() au lieu de toISOString() pour éviter décalage UTC
-      const today = window.getLocalDateString();
-      const isDateInPast = this.currentDate < today; // 🔥 v9.6.40: Strictement dans le passé
-      const isToday = this.currentDate === today;
+      // 🔥 v9.6.48: BASCULEMENT INTELLIGENT via ModeManager
+      // ModeManager est la source UNIQUE de vérité pour le mode courant
+      // Plus de flags éparpillés (IS_HISTORY_MODE, FORCE_HISTORY_MODE)
       
-      // 🔥 v9.6.40 FIX CRITIQUE: Si la date est AUJOURD'HUI, désactiver FORCE_HISTORY_MODE
-      // pour charger depuis D1 (production) et non D2 (historique)
-      if (isToday && window.FORCE_HISTORY_MODE === true) {
-        console.log(`🔥🔥🔥 [v9.6.40] Date = AUJOURD'HUI (${today}) → Désactivation FORCE_HISTORY_MODE`);
+      let apiInfo;
+      let isHistoryMode;
+      
+      if (window.ModeManager) {
+        // 🔀 Utiliser ModeManager (méthode préférée)
+        // S'assurer que la date est synchronisée
+        await window.ModeManager.setDate(this.currentDate, { silent: true });
+        
+        apiInfo = window.ModeManager.getApiEndpoint(this.currentTeam);
+        isHistoryMode = window.ModeManager.isHistory;
+        
+        console.log(`🔀 [v9.6.48 ModeManager] Mode: ${apiInfo.mode} | Source: ${apiInfo.source} | Readonly: ${apiInfo.readonly}`);
+      } else {
+        // Fallback: calcul legacy
+        const today = window.getLocalDateString();
+        isHistoryMode = this.currentDate < today;
+        
+        apiInfo = {
+          endpoint: isHistoryMode 
+            ? `/api/history/${this.currentDate}?team=${this.currentTeam}`
+            : `/api/production/${this.currentDate}?team=${this.currentTeam}`,
+          source: isHistoryMode ? 'D2' : 'D1',
+          readonly: isHistoryMode,
+          mode: isHistoryMode ? 'HISTORY' : 'PRODUCTION'
+        };
+        
+        // Synchroniser les flags legacy
+        window.IS_HISTORY_MODE = isHistoryMode;
         window.FORCE_HISTORY_MODE = false;
       }
       
-      const forceHistory = window.FORCE_HISTORY_MODE === true;
-      const isHistoryMode = isDateInPast || forceHistory;
+      const apiEndpoint = apiInfo.endpoint;
       
-      console.log(`🔀🔀🔀 [v9.6.22] ========================================`);
-      console.log(`🔀🔀🔀 [v9.6.22] BASCULEMENT D1/D2 CHECK`);
-      console.log(`🔀🔀🔀 [v9.6.22] today = ${today}`);
-      console.log(`🔀🔀🔀 [v9.6.22] currentDate = ${this.currentDate}`);
-      console.log(`🔀🔀🔀 [v9.6.22] isDateInPast = ${isDateInPast}`);
-      console.log(`🔀🔀🔀 [v9.6.22] FORCE_HISTORY_MODE = ${forceHistory}`);
-      console.log(`🔀🔀🔀 [v9.6.22] isHistoryMode (final) = ${isHistoryMode}`);
-      console.log(`🔀🔀🔀 [v9.6.22] ========================================`);
-      
-      // Déterminer l'endpoint API à utiliser
-      let apiEndpoint;
+      // 🔒 Gérer ProductionSync selon le mode
       if (isHistoryMode) {
-        // 📖 HISTORIQUE: Utiliser D2 (base séparée, lecture seule)
-        apiEndpoint = `/api/history/${this.currentDate}?team=${this.currentTeam}`;
-        console.log(`📖 [v9.6.14 D2] Mode HISTORIQUE activé - Base D2 (lecture seule)`);
-        
-        // 🔒 Désactiver autoSaveRow pour l'historique
-        window.IS_HISTORY_MODE = true;
         window.ProductionSync?.pause?.();
-        
-        // 🔥 v9.6.17: Afficher l'indicateur de mode historique + bouton audit
         this.showHistoryModeIndicator(true);
+        console.log(`📖 [v9.6.48] Mode HISTORIQUE - D2 (lecture seule)`);
       } else {
-        // ✏️ PRODUCTION: Utiliser D1 (base principale, lecture/écriture)
-        apiEndpoint = `/api/production/${this.currentDate}?team=${this.currentTeam}`;
-        console.log(`✏️ [v9.6.14 D1] Mode PRODUCTION activé - Base D1 (lecture/écriture)`);
-        
-        // 🔓 Réactiver autoSaveRow pour la production
-        window.IS_HISTORY_MODE = false;
         window.ProductionSync?.resume?.();
-        
-        // 🔥 v9.6.17: Masquer l'indicateur de mode historique
         this.showHistoryModeIndicator(false);
+        console.log(`✏️ [v9.6.48] Mode PRODUCTION - D1 (lecture/écriture)`);
       }
       
       // CHARGER production (D1 ou D2 selon le mode)
@@ -4789,39 +4801,43 @@ class ProductionDashboard {
           }
         });
         
-        // 🆕 v9.6.22: Lier le bouton "Mode Édition" pour quitter le mode historique
-        document.getElementById('btn-exit-history-mode')?.addEventListener('click', () => {
-          console.log('🔓🔓🔓 [v9.6.22] Bouton Mode Édition cliqué - Sortie du mode historique');
+        // 🆕 v9.6.48: Lier le bouton "Mode Édition" - utilise ModeManager
+        document.getElementById('btn-exit-history-mode')?.addEventListener('click', async () => {
+          console.log('🔓 [v9.6.48] Bouton Mode Édition cliqué');
           
-          // 1️⃣ Désactiver FORCE_HISTORY_MODE
-          window.FORCE_HISTORY_MODE = false;
-          window.IS_HISTORY_MODE = false;
+          if (window.ModeManager) {
+            // Utiliser ModeManager pour basculer proprement
+            await window.ModeManager.setDate(this.currentDate, { forceMode: 'PRODUCTION' });
+          } else {
+            // Fallback legacy
+            window.FORCE_HISTORY_MODE = false;
+            window.IS_HISTORY_MODE = false;
+            window.ProductionSync?.resume?.();
+          }
           
-          // 2️⃣ Réactiver les sauvegardes
-          window.ProductionSync?.resume?.();
-          
-          // 3️⃣ Masquer l'indicateur
           this.showHistoryModeIndicator(false);
-          
-          // 4️⃣ Recharger les données en mode production (D1)
           this.loadProductionData();
           
-          console.log('✏️✏️✏️ [v9.6.22] Mode PRODUCTION RÉACTIVÉ - Sauvegardes ACTIVES');
+          console.log('✏️ [v9.6.48] Mode PRODUCTION RÉACTIVÉ');
         });
         
-        // 🆕 v9.6.36: Lier le bouton "Retour Aujourd'hui" pour les dates passées
-        document.getElementById('btn-return-today')?.addEventListener('click', () => {
-          console.log('📅📅📅 [v9.6.36] Bouton Retour Aujourd\'hui cliqué');
+        // 🆕 v9.6.48: Lier le bouton "Retour Aujourd'hui" - utilise ModeManager
+        document.getElementById('btn-return-today')?.addEventListener('click', async () => {
+          console.log('📅 [v9.6.48] Bouton Retour Aujourd\'hui cliqué');
           
-          // 1️⃣ Obtenir la date du jour (🔥 v9.6.39: getLocalDateString au lieu de toISOString pour éviter décalage UTC)
           const today = window.getLocalDateString();
-          console.log(`📅 [v9.6.39] Date du jour (locale): ${today}`);
           
-          // 2️⃣ Désactiver les modes historiques
-          window.FORCE_HISTORY_MODE = false;
-          window.IS_HISTORY_MODE = false;
+          if (window.ModeManager) {
+            // Utiliser ModeManager pour basculer proprement vers aujourd'hui
+            await window.ModeManager.switchToProduction();
+          } else {
+            // Fallback legacy
+            window.FORCE_HISTORY_MODE = false;
+            window.IS_HISTORY_MODE = false;
+            window.ProductionSync?.resume?.();
+          }
           
-          // 3️⃣ Mettre à jour la date dans le sélecteur et le dashboard
+          // Mettre à jour la date dans l'UI
           const dateInput = document.getElementById('productionDate');
           if (dateInput) {
             dateInput.value = today;
@@ -4829,16 +4845,10 @@ class ProductionDashboard {
           this.currentDate = today;
           window.AppContext.currentDate = today;
           
-          // 4️⃣ Réactiver les sauvegardes
-          window.ProductionSync?.resume?.();
-          
-          // 5️⃣ Masquer l'indicateur
           this.showHistoryModeIndicator(false);
-          
-          // 6️⃣ Recharger les données en mode production (D1)
           this.loadProductionData();
           
-          console.log('📅✅ [v9.6.36] RETOUR À AUJOURD\'HUI - Mode PRODUCTION RÉACTIVÉ');
+          console.log('📅✅ [v9.6.48] RETOUR À AUJOURD\'HUI - Mode PRODUCTION');
         });
       }
       

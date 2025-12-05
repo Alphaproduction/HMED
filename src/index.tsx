@@ -3197,6 +3197,8 @@ app.get('/', (c) => {
         <script src={`/static/utils/DatabaseManager.js?${cacheBuster}`}></script>
         {/* 🔐 v9.5.0: PRODUCTION STATE MANAGER - SINGLETON GLOBAL - LOCAL TRUTH FIRST */}
         <script src={`/static/core/production-state-manager.js?${cacheBuster}`}></script>
+        {/* 🔀 v9.6.48: MODE MANAGER - Basculement intelligent Production/Historique */}
+        <script src={`/static/core/mode-manager.js?${cacheBuster}`}></script>
         {/* 🔥 v9.5.0: Système de sauvegarde avec DEBOUNCE 2s + NO DOM READ */}
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
         {/* 📋 v9.6.17: JOURNAL D'AUDIT IMMUABLE - Interface de consultation */}
