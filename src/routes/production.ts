@@ -331,7 +331,10 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
 // 🚀 v9.6.3: BATCH SAVE + TRUST API RESPONSE
 // Payload: { batch_id, timestamp, changes: [{ id, hour, team, data: {...}, local_truth_timestamp }] }
 // Optimisation critique: réduit 16 requêtes en 1 seule + élimine Read-After-Write
-// 🔥 v9.6.47: PROTECTION SERVEUR contre écrasement post-ROLLBACK
+// 🔥 v9.6.51: PROTECTION TRIPLE contre perte de données par sessions obsolètes
+//   - Protection 1: Bloquer UPDATE 0 si D1 contient déjà valeur > 0
+//   - Protection 2: Bloquer UPDATE 0 si ROLLBACK récent (< 5 min) dans D2
+//   - Protection 3: Bloquer UPDATE 0 si valeur > 0 écrite récemment (< 10 min) dans D2
 productionRoutes.post('/batch', async (c) => {
   const startTime = Date.now()
   
@@ -414,36 +417,101 @@ productionRoutes.post('/batch', async (c) => {
         continue; // Skip cette entrée, NE PAS créer de statements UPDATE
       }
       
-      // 🔥 v9.6.47: PROTECTION SERVEUR contre écrasement post-ROLLBACK
-      // Si une valeur 0 ou NULL arrive pour quantity_produced,
-      // vérifier si un ROLLBACK récent (< 5 minutes) existe pour cette cellule
+      // 🔥 v9.6.51: PROTECTION SERVEUR TRIPLE contre écrasement données
+      // Vérifie 3 conditions AVANT d'accepter un UPDATE vers 0/null
       const isZeroOrEmpty = produced === 0 || produced === '0' || produced === '00' || produced === null || produced === '';
       
-      if (isZeroOrEmpty && c.env.D2) {
+      if (isZeroOrEmpty) {
+        let shouldBlock = false;
+        let blockReason = '';
+        
+        // 🛡️ PROTECTION 1: Vérifier si une valeur > 0 existe ACTUELLEMENT dans D1
         try {
-          // 🔥 v9.6.47b: Vérifier dans D2.audit_trail (pas D1.audit_log)
-          const recentRollback = await c.env.D2.prepare(`
-            SELECT id, new_value, timestamp 
-            FROM audit_trail 
-            WHERE production_date = ? 
-              AND hour = ? 
-              AND team_number = ? 
-              AND field_name = 'quantity_produced' 
-              AND action_type = 'ROLLBACK'
-              AND datetime(timestamp) > datetime('now', '-5 minutes')
-            ORDER BY timestamp DESC 
-            LIMIT 1
-          `).bind(date, hour, team).first();
+          const currentValue = await session.prepare(`
+            SELECT quantity_produced, updated_at 
+            FROM production_data 
+            WHERE production_date = ? AND hour = ? AND team_number = ?
+          `).bind(date, hour, team).first() as any;
           
-          if (recentRollback) {
-            console.warn(`🚫 [v9.6.47 ROLLBACK PROTECTION] BLOQUÉ: ${hour} T${team} - Tentative d'écraser ${recentRollback.new_value} avec 0/null`);
-            console.warn(`   └─ ROLLBACK récent: id=${recentRollback.id}, value=${recentRollback.new_value}, at=${recentRollback.timestamp}`);
-            skippedCount++;
-            continue; // Skip cette entrée - protéger la valeur du ROLLBACK
+          if (currentValue && currentValue.quantity_produced !== null) {
+            const existingValue = parseInt(String(currentValue.quantity_produced), 10);
+            if (existingValue > 0) {
+              // 🔥 v9.6.51: Bloquer si valeur > 0 existe - session obsolète essaie d'écraser
+              shouldBlock = true;
+              blockReason = `D1 contient ${existingValue} (updated: ${currentValue.updated_at}) - session obsolète bloquée`;
+            }
           }
-        } catch (auditError) {
-          // Si D2 n'existe pas ou erreur, continuer normalement
-          console.warn(`⚠️ [v9.6.47] Erreur vérification audit D2:`, auditError);
+        } catch (d1Error) {
+          console.warn(`⚠️ [v9.6.51] Erreur vérification D1:`, d1Error);
+        }
+        
+        // 🛡️ PROTECTION 2: Vérifier si un ROLLBACK récent existe dans D2 audit_trail
+        if (!shouldBlock && c.env.D2) {
+          try {
+            const recentRollback = await c.env.D2.prepare(`
+              SELECT id, new_value, timestamp 
+              FROM audit_trail 
+              WHERE production_date = ? 
+                AND hour = ? 
+                AND team_number = ? 
+                AND field_name = 'quantity_produced' 
+                AND action_type = 'ROLLBACK'
+                AND datetime(timestamp) > datetime('now', '-5 minutes')
+              ORDER BY timestamp DESC 
+              LIMIT 1
+            `).bind(date, hour, team).first() as any;
+            
+            if (recentRollback) {
+              shouldBlock = true;
+              blockReason = `ROLLBACK récent: ${recentRollback.new_value} at ${recentRollback.timestamp}`;
+            }
+          } catch (auditError) {
+            console.warn(`⚠️ [v9.6.51] Erreur vérification audit D2:`, auditError);
+          }
+        }
+        
+        // 🛡️ PROTECTION 3: Vérifier si une valeur > 0 a été écrite récemment dans D2 audit_trail
+        if (!shouldBlock && c.env.D2) {
+          try {
+            const recentPositiveValue = await c.env.D2.prepare(`
+              SELECT id, new_value, timestamp 
+              FROM audit_trail 
+              WHERE production_date = ? 
+                AND hour = ? 
+                AND team_number = ? 
+                AND (field_name = 'quantity_produced' OR field_name = 'production_entry')
+                AND action_type = 'UPDATE'
+                AND datetime(timestamp) > datetime('now', '-10 minutes')
+              ORDER BY timestamp DESC 
+              LIMIT 1
+            `).bind(date, hour, team).first() as any;
+            
+            if (recentPositiveValue) {
+              // Parser la valeur (peut être JSON ou directe)
+              let recentValue = 0;
+              try {
+                const parsed = JSON.parse(recentPositiveValue.new_value);
+                recentValue = parseInt(parsed.quantity_produced || '0', 10);
+              } catch {
+                recentValue = parseInt(String(recentPositiveValue.new_value || '0'), 10);
+              }
+              
+              if (recentValue > 0) {
+                shouldBlock = true;
+                blockReason = `Valeur ${recentValue} écrite récemment (${recentPositiveValue.timestamp}) - sync obsolète bloquée`;
+              }
+            }
+          } catch (auditError) {
+            console.warn(`⚠️ [v9.6.51] Erreur vérification valeur récente D2:`, auditError);
+          }
+        }
+        
+        // 🚫 Bloquer si une des protections s'est déclenchée
+        if (shouldBlock) {
+          console.warn(`🚫 [v9.6.51 PROTECTION] BLOQUÉ: ${hour} T${team} - Tentative d'écraser avec 0/null`);
+          console.warn(`   └─ Raison: ${blockReason}`);
+          skippedCount++;
+          continue; // Skip cette entrée - protéger les données existantes
         }
       }
       
