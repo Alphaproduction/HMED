@@ -1,0 +1,10 @@
+{
+  "version": "9.6.53",
+  "build": "2025-12-05T23:00:00Z",
+  "features": [
+    "ProtectionManager v9.6.53 - FIX dirty rows résiduelle",
+    "D1 Priority Fix - D1 > DOM quand D1 a valeur et DOM vide",
+    "Source Tool Display v9.6.50",
+    "Triple Protection v9.6.51"
+  ]
+}

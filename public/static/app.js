@@ -5093,18 +5093,31 @@ class ProductionDashboard {
         is_justified: 0
       };
       
-      // 🔥 v9.3.73: PROTECTION DIRTY STATE (priorité #1)
+      // 🔥 v9.6.53 FIX: PROTECTION DIRTY STATE avec vérification intelligente
+      // PROBLÈME: dirty rows résiduelle avec DOM vide écrase données D1 valides (462 → vide)
+      // SOLUTION: Si D1 a une valeur > 0 et DOM est vide, prioriser D1 TOUJOURS
       if (isDirty && window.ProductionSync?.readRowDataFromDOM) {
         try {
           const domData = window.ProductionSync.readRowDataFromDOM(rowId);
           if (domData) {
-            dataToUse = {
-              ...dataToUse,
-              quantity_produced: domData.quantity_produced,
-              quantity_compliant: domData.quantity_compliant,
-              operator_comment: domData.operator_comment || dataToUse.operator_comment
-            };
-            logger.warn(`🛡️ [v9.3.73 createTableRow] ${rowId}: DIRTY - Lecture DOM (save en attente)`);
+            // 🔥 v9.6.53: VÉRIFICATION CRITIQUE - D1 vs DOM
+            const d1HasValue = existing && (existing.quantity_produced !== null && existing.quantity_produced !== '' && existing.quantity_produced > 0);
+            const domIsEmpty = !domData.quantity_produced || domData.quantity_produced === '' || domData.quantity_produced === '0' || domData.quantity_produced === 0 || domData.quantity_produced === null;
+            
+            if (d1HasValue && domIsEmpty) {
+              // 🟢 D1 a une valeur valide, DOM vide → IGNORER DOM, utiliser D1
+              logger.warn(`🛡️ [v9.6.53 D1>DOM] ${rowId}: D1=${existing.quantity_produced}, DOM vide → PRIORITÉ D1`);
+              // dataToUse reste inchangé (garde valeur D1)
+            } else {
+              // 🔴 Comportement normal: utiliser DOM si non vide
+              dataToUse = {
+                ...dataToUse,
+                quantity_produced: domData.quantity_produced,
+                quantity_compliant: domData.quantity_compliant,
+                operator_comment: domData.operator_comment || dataToUse.operator_comment
+              };
+              logger.warn(`🛡️ [v9.3.73 createTableRow] ${rowId}: DIRTY - Lecture DOM (save en attente)`);
+            }
           }
         } catch (err) {
           logger.error(`❌ [v9.3.73] Erreur lecture DOM pour ${rowId}:`, err);

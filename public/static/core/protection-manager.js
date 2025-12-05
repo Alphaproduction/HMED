@@ -1,5 +1,10 @@
 /**
- * 🛡️ PROTECTION MANAGER v9.6.52 - Gestionnaire Intelligent de Protections
+ * 🛡️ PROTECTION MANAGER v9.6.53 - Gestionnaire Intelligent de Protections
+ * 
+ * CHANGELOG v9.6.53:
+ * - FIX CRITIQUE: Dirty rows résiduelles bloquaient l'affichage des données D1
+ * - forceUnlockAll() nettoie maintenant TOUTES les protections en détail
+ * - Meilleurs logs de diagnostic lors du nettoyage
  * 
  * PROBLÈME RÉSOLU:
  * - Trop de protections indépendantes qui se bloquent mutuellement
@@ -25,7 +30,7 @@
 
 class ProtectionManager {
   constructor() {
-    this.VERSION = '9.6.52';
+    this.VERSION = '9.6.53';
     this.protections = new Map();
     this.bypassReasons = new Map();
     this.stats = {
@@ -325,25 +330,62 @@ class ProtectionManager {
   
   /**
    * 🔓 Débloquer TOUT pour permettre un rechargement complet
+   * v9.6.53: Nettoyage complet de TOUTES les protections pour garantir l'affichage D1
    */
   forceUnlockAll(reason = 'Force reload') {
-    console.log(`🔓🔓🔓 [PM FORCE UNLOCK ALL] ${reason}`);
+    console.log(`🔓🔓🔓 [PM v9.6.53 FORCE UNLOCK ALL] ${reason}`);
     
-    window._instantDirtyLock?.clear();
-    window.recentlyModifiedCells?.clear();
+    // 1. Instant locks
+    if (window._instantDirtyLock) {
+      const count1 = window._instantDirtyLock.size;
+      window._instantDirtyLock.clear();
+      console.log(`   🧹 instantDirtyLock: ${count1} → 0`);
+    }
+    if (window._instantDirtyLockTimestamps) {
+      window._instantDirtyLockTimestamps.clear();
+    }
     
+    // 2. Recently modified cells
+    if (window.recentlyModifiedCells) {
+      const count2 = window.recentlyModifiedCells.size;
+      window.recentlyModifiedCells.clear();
+      console.log(`   🧹 recentlyModifiedCells: ${count2} → 0`);
+    }
+    
+    // 3. ProductionStateManager
     if (window.ProductionStateManager) {
+      const count3 = window.ProductionStateManager.getDirtyCount?.() || 0;
       window.ProductionStateManager.clearAll?.();
+      window.ProductionStateManager.clearAllDirty?.();
+      console.log(`   🧹 ProductionStateManager: ${count3} → 0`);
     }
     
+    // 4. ProductionSync - NETTOYAGE COMPLET
     if (window.ProductionSync) {
-      window.ProductionSync.dirtyRows?.clear();
-      window.ProductionSync.syncBuffer?.clear();
+      const count4 = window.ProductionSync.getDirtyRows?.()?.size || 0;
+      
+      // Nettoyer dirtyRows (via méthode ou directement)
+      if (window.ProductionSync.clearDirtyRows) {
+        window.ProductionSync.clearDirtyRows();
+      } else if (window.ProductionSync.dirtyRows) {
+        window.ProductionSync.dirtyRows.clear();
+      }
+      
+      // Nettoyer syncBuffer
+      if (window.ProductionSync.syncBuffer) {
+        window.ProductionSync.syncBuffer.clear();
+      }
+      
+      console.log(`   🧹 ProductionSync.dirtyRows: ${count4} → 0`);
     }
     
+    // 5. Flags globaux
     window.ROLLBACK_IN_PROGRESS = false;
     window._displayDataInProgress = false;
     window._loadProductionDataInProgress = false;
+    window.isInputActive = false;
+    
+    console.log(`   ✅ Toutes protections désactivées pour: ${reason}`);
   }
   
   // ═══════════════════════════════════════════════════════════════
