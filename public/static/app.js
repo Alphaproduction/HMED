@@ -1,13 +1,17 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.42 - TIME TRAVEL ROLLBACK FIX
+// VERSION: v9.6.43 - ROLLBACK PROTECTION COMPLÈTE
 // MISE À JOUR: 2025-12-05
 // 
+// 🔥 v9.6.43 ROLLBACK PROTECTION COMPLÈTE:
+//    - FIX CRITIQUE: Après ROLLBACK, ProductionSync écrasait immédiatement la valeur
+//    - CAUSE: Input DOM = 0, freshData = 462 → sauvegarde automatique remettait 0
+//    - SOLUTION 1: Bloquer ProductionSync 3 secondes après rollback
+//    - SOLUTION 2: updateTableCellSilent() sans déclencher d'événement
+//    - SOLUTION 3: updateAppContextFreshData() pour dirty check
+//
 // 🔥 v9.6.42 TIME TRAVEL FIX:
 //    - FIX: Deux boutons de restauration "AVANT" et "APRÈS"
-//    - L'utilisateur choisit quelle valeur restaurer
-//    - PROBLÈME RÉSOLU: "valeur identique" lors de restauration de 462
-//    - Bouton orange = restaurer AVANT, Bouton bleu = restaurer APRÈS
 //
 // 🔥 v9.6.41 DIRTY CHECK INTELLIGENT:
 //    - INTÉGRATION: isDirtyRow() utilisé dans ProductionSync.enqueueChange()

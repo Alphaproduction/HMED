@@ -1,13 +1,17 @@
 /**
  * 🕐 TIME TRAVEL - Historique et Restauration Granulaire des Cellules
- * @version 9.6.42
+ * @version 9.6.43
+ * 
+ * 🔥 v9.6.43 CHANGELOG CRITIQUE:
+ * - FIX: Après ROLLBACK, la valeur n'était pas conservée car ProductionSync l'écrasait
+ * - CAUSE: Le frontend gardait 0 dans l'input, déclenchait une sauvegarde automatique
+ * - SOLUTION 1: Bloquer ProductionSync pendant 3 secondes après un rollback
+ * - SOLUTION 2: Mise à jour SILENCIEUSE de l'input (sans déclencher d'événement)
+ * - SOLUTION 3: Mise à jour de AppContext.freshData pour le dirty check
  * 
  * 🔥 v9.6.42 CHANGELOG:
  * - FIX: Deux boutons de restauration: "Restaurer AVANT" et "Restaurer APRÈS"
  * - L'utilisateur peut maintenant choisir quelle valeur restaurer
- * - Bouton AVANT (orange): restaure la valeur avant la modification
- * - Bouton APRÈS (bleu): restaure la valeur après la modification
- * - PROBLÈME RÉSOLU: "valeur identique" quand on voulait restaurer l'autre valeur
  * 
  * Permet aux superviseurs de:
  * - Voir l'historique complet d'une cellule
@@ -799,11 +803,24 @@ class TimeTravelManager {
       if (data.success) {
         this.showToast(`✅ Valeur restaurée: ${value}`);
         
+        // 🔥 v9.6.43: BLOQUER ProductionSync pendant 3 secondes pour éviter l'écrasement
+        console.log('🔒 [v9.6.43 ROLLBACK] Blocage ProductionSync pendant 3 secondes...');
+        if (window.ProductionSync) {
+          window.ProductionSync.pause();
+          setTimeout(() => {
+            window.ProductionSync.resume();
+            console.log('🔓 [v9.6.43 ROLLBACK] ProductionSync débloqué');
+          }, 3000);
+        }
+        
+        // 🔥 v9.6.43: Mettre à jour la cellule SANS déclencher de sauvegarde
+        this.updateTableCellSilent(date, hour, team, field, value);
+        
+        // 🔥 v9.6.43: Mettre à jour AppContext.freshData pour que le dirty check voit la bonne valeur
+        this.updateAppContextFreshData(date, hour, team, field, value);
+        
         // Recharger l'historique
         await this.loadHistory(date, hour, team, field);
-        
-        // Mettre à jour la cellule dans le tableau si visible
-        this.updateTableCell(date, hour, team, field, value);
         
         // Déclencher un événement pour que l'app recharge les données
         window.dispatchEvent(new CustomEvent('time-travel-rollback', {
@@ -821,7 +838,82 @@ class TimeTravelManager {
   }
   
   /**
-   * Mettre à jour la cellule dans le tableau
+   * 🔥 v9.6.43: Mettre à jour la cellule SANS déclencher de sauvegarde automatique
+   * Évite que ProductionSync écrase immédiatement la valeur restaurée
+   */
+  updateTableCellSilent(date, hour, team, field, value) {
+    console.log(`🔇 [v9.6.43] Mise à jour SILENCIEUSE: ${hour} T${team} ${field} = ${value}`);
+    
+    const rows = document.querySelectorAll('#productionTableBody tr');
+    
+    for (const row of rows) {
+      const hourCell = row.querySelector('td:first-child');
+      const teamCell = row.querySelector('td:nth-child(2)');
+      
+      if (!hourCell || !teamCell) continue;
+      
+      const rowHour = hourCell.textContent?.trim();
+      const rowTeam = teamCell.textContent?.trim();
+      
+      if (rowHour === hour && rowTeam === `Équipe ${team}`) {
+        const fieldMap = {
+          'quantity_produced': 2,
+          'quantity_compliant': 3,
+          'downtime_minutes': 5,
+          'operator_comment': 7
+        };
+        
+        const cellIndex = fieldMap[field];
+        if (cellIndex) {
+          const cell = row.querySelector(`td:nth-child(${cellIndex + 1})`);
+          const input = cell?.querySelector('input, textarea');
+          if (input) {
+            // 🔥 v9.6.43: NE PAS déclencher d'événement - mise à jour silencieuse
+            input.value = value;
+            console.log(`✅ [v9.6.43] Input mis à jour: ${input.value}`);
+            
+            // Mettre à jour les attributs de données pour que le dirty check voie la bonne valeur
+            input.dataset.lastSavedValue = value;
+          }
+        }
+        break;
+      }
+    }
+  }
+  
+  /**
+   * 🔥 v9.6.43: Mettre à jour AppContext.freshData pour que le dirty check voie la bonne valeur
+   */
+  updateAppContextFreshData(date, hour, team, field, value) {
+    if (!window.AppContext?.freshData) {
+      console.warn('⚠️ [v9.6.43] AppContext.freshData non disponible');
+      return;
+    }
+    
+    // Trouver la ligne correspondante dans freshData
+    const row = window.AppContext.freshData.find(r => 
+      r.production_date === date && 
+      r.hour === hour && 
+      String(r.team_number) === String(team)
+    );
+    
+    if (row) {
+      const oldValue = row[field];
+      row[field] = value;
+      console.log(`✅ [v9.6.43] AppContext.freshData mis à jour: ${field} ${oldValue} → ${value}`);
+      
+      // Émettre un événement pour notifier les autres composants
+      window.dispatchEvent(new CustomEvent('appcontext-updated', {
+        detail: { source: 'time-travel-rollback', field, value }
+      }));
+    } else {
+      console.warn(`⚠️ [v9.6.43] Ligne non trouvée dans freshData: ${date} ${hour} T${team}`);
+    }
+  }
+  
+  /**
+   * Mettre à jour la cellule dans le tableau (méthode legacy)
+   * @deprecated Utiliser updateTableCellSilent à la place
    */
   updateTableCell(date, hour, team, field, value) {
     // Trouver la ligne correspondante
@@ -851,7 +943,8 @@ class TimeTravelManager {
           const input = cell?.querySelector('input, textarea');
           if (input) {
             input.value = value;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
+            // 🔥 v9.6.43: Ne plus déclencher d'événement ici
+            // input.dispatchEvent(new Event('change', { bubbles: true }));
           }
         }
         break;
