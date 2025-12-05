@@ -1,18 +1,22 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.44 - CAUSE RACINE ROLLBACK IDENTIFIÉE
+// VERSION: v9.6.45 - CORRECTION DÉFINITIVE ROLLBACK
 // MISE À JOUR: 2025-12-05
 // 
-// 🔥 v9.6.44 CAUSE RACINE IDENTIFIÉE:
-//    - CAUSE: Après rollback, loadDataFromD1() (graphique) rechargeait anciennes données
-//    - PROBLÈME: D1 replica pas sync → anciennes valeurs → DOM écrasé → ProductionSync renvoie 0
-//    - NOUVEAU: window.ROLLBACK_IN_PROGRESS flag global
-//    - NOUVEAU: loadProductionData() vérifie le flag et bloque si rollback
-//    - NOUVEAU: loadDataFromD1() (production-chart.js) vérifie aussi
-//    - PROTECTION: 5 secondes de blocage total après rollback
+// 🔥 v9.6.45 CORRECTION DÉFINITIVE ROLLBACK:
+//    - FIX CRITIQUE: updateTableCellSilent() utilise data-field (pas indices)
+//    - FIX CRITIQUE: autoSaveRow() vérifie ROLLBACK_IN_PROGRESS ET rollbackTimestamp
+//    - PROTECTION TRIPLE:
+//      1. window.ROLLBACK_IN_PROGRESS bloque TOUT pendant 5s
+//      2. input.dataset.rollbackTimestamp bloque autoSaveRow pendant 10s
+//      3. ProductionSync.enqueueChange() ET flushBatch() vérifient le flag
+//    - PROBLÈME RÉSOLU: Après rollback 462, ProductionSync envoyait 0 depuis le DOM
+//    - CAUSE: updateTableCellSilent utilisait indices incorrects → input pas mis à jour
 //
-// 🔥 v9.6.43 ROLLBACK PROTECTION (remplacé):
-//    - ProductionSync pause mais pas les autres loaders
+// 🔥 v9.6.44 CAUSE RACINE IDENTIFIÉE:
+//    - CAUSE: Après rollback, loadDataFromD1() rechargeait anciennes données
+//    - NOUVEAU: window.ROLLBACK_IN_PROGRESS flag global
+//    - PROTECTION: 5 secondes de blocage total après rollback
 //
 // 🔥 v9.6.42 TIME TRAVEL FIX:
 //    - FIX: Deux boutons de restauration "AVANT" et "APRÈS"
@@ -20,9 +24,6 @@
 // 🔥 v9.6.41 DIRTY CHECK INTELLIGENT:
 //    - INTÉGRATION: isDirtyRow() utilisé dans ProductionSync.enqueueChange()
 //    - BLOQUE: Sauvegardes fantômes AVANT ajout au buffer
-//    - LOGIQUE: null/0/"" → 0 pour nombres, "" pour texte après trim()
-//    - DÉTECTION: "  Panne  " === "Panne" (espaces invisibles éliminés)
-//    - LOG: Message "[v9.6.41 DIRTY CHECK] BLOQUÉ - aucun changement réel"
 //
 // 🔥 v9.6.40 FIX CRITIQUE #1: FORCE_HISTORY_MODE reste à true pour aujourd'hui
 //    - ROOT CAUSE: Quand on sélectionne aujourd'hui dans Time Travel, FORCE_HISTORY_MODE
@@ -9117,6 +9118,7 @@ class ProductionDashboard {
   // 🔥 v9.5.7: REDIRIGE vers ProductionSync.enqueueRow()
   // L'ancien système direct est remplacé par une architecture queue-based
   // 🔒 v9.6.30: BLOQUER en mode historique (D2 est lecture seule!)
+  // 🔒 v9.6.45: BLOQUER si rollback en cours pour éviter écrasement
   async autoSaveRow(row, options = {}) {
     // 🔒 v9.6.30 FIX CRITIQUE: NE PAS SAUVEGARDER EN MODE HISTORIQUE
     // L'historique est en LECTURE SEULE (base D2)
@@ -9126,21 +9128,52 @@ class ProductionDashboard {
       return;
     }
     
+    // 🔒 v9.6.45 FIX CRITIQUE: NE PAS SAUVEGARDER PENDANT UN ROLLBACK
+    // Évite que ProductionSync écrase la valeur restaurée
+    if (window.ROLLBACK_IN_PROGRESS === true) {
+      console.log(`🚫 [v9.6.45] autoSaveRow BLOQUÉ - Rollback en cours (protection 5s)`);
+      return;
+    }
+    
     const id = row.dataset.id;
     const hour = row.dataset.hour;
     const team = row.dataset.team;
+    
+    // 🔒 v9.6.45: Vérifier si cette ligne est protégée par un rollback récent
+    const producedInput = row.querySelector('[data-field="quantity_produced"]');
+    if (producedInput?.dataset.rollbackTimestamp) {
+      const rollbackAge = Date.now() - parseInt(producedInput.dataset.rollbackTimestamp);
+      if (rollbackAge < 10000) { // Protection 10 secondes
+        console.log(`🚫 [v9.6.45] autoSaveRow BLOQUÉ - Ligne ${id} protégée par rollback récent (${Math.round(rollbackAge/1000)}s ago)`);
+        return;
+      }
+    }
     
     console.log(`🔄 [v9.5.7] autoSaveRow(${hour} T${team}) → Redirigé vers ProductionSync`);
     
     // 🔥 v9.5.7: DÉLÉGUER À ProductionSync (qui gère debounce + queue)
     if (window.ProductionSync) {
       // Lire les valeurs actuelles depuis le DOM
-      const producedInput = row.querySelector('[data-field="quantity_produced"]');
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
       const commentInput = row.querySelector('[data-field="operator_comment"]');
       
+      // 🔥 v9.6.45: Si valeur rollback existe, l'utiliser
+      let producedValue = null;
+      if (producedInput) {
+        if (producedInput.dataset.rollbackValue !== undefined && producedInput.dataset.rollbackTimestamp) {
+          const rollbackAge = Date.now() - parseInt(producedInput.dataset.rollbackTimestamp);
+          if (rollbackAge < 10000) {
+            producedValue = parseInt(producedInput.dataset.rollbackValue, 10);
+            console.log(`🔒 [v9.6.45] Utilisation valeur ROLLBACK: ${producedValue}`);
+          }
+        }
+        if (producedValue === null) {
+          producedValue = producedInput.value === '' ? null : parseInt(producedInput.value, 10);
+        }
+      }
+      
       const values = {
-        produced: producedInput ? (producedInput.value === '' ? null : parseInt(producedInput.value, 10)) : null,
+        produced: producedValue,
         compliant: compliantInput ? (compliantInput.value === '' ? null : parseInt(compliantInput.value, 10)) : null,
         comment: commentInput ? commentInput.value : ''
       };

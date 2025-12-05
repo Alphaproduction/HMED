@@ -1,5 +1,13 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.41 - DIRTY CHECK INTELLIGENT INTÉGRÉ
+ * 🔄 PRODUCTION SYNC v9.6.45 - PROTECTION ROLLBACK COMPLÈTE
+ * 
+ * 🚨 v9.6.45 CHANGELOG CRITIQUE:
+ * - FIX: enqueueChange() et flushBatch() BLOQUÉS si ROLLBACK_IN_PROGRESS
+ * - PROBLÈME: Après rollback (462), ProductionSync envoyait quand même 0 depuis le DOM
+ * - SOLUTION: Triple protection:
+ *   1. enqueueChange() vérifie window.ROLLBACK_IN_PROGRESS
+ *   2. flushBatch() vérifie window.ROLLBACK_IN_PROGRESS (report 3s si true)
+ *   3. autoSaveRow() bloqué par rollback timestamp sur l'input
  * 
  * 🚨 v9.6.41 CHANGELOG:
  * - INTÉGRATION: isDirtyRow() maintenant utilisé dans enqueueChange()
@@ -259,6 +267,12 @@ class ProductionSync {
    * @param {Object} rowData - Données de la ligne {id, hour, team_number, quantity_produced, ...}
    */
   enqueueChange(rowData) {
+    // 🔒 v9.6.45: Bloquer si un rollback est en cours
+    if (window.ROLLBACK_IN_PROGRESS === true) {
+      Logger.warn(`🔒 [v9.6.45] enqueueChange(${rowData.id}) BLOQUÉ - Rollback en cours (protection valeur restaurée)`);
+      return;
+    }
+    
     // 🔒 v9.6.14: Bloquer si en mode historique (D2 - lecture seule)
     if (this.isInPauseMode()) {
       Logger.warn(`🔒 [v9.6.14] enqueueChange(${rowData.id}) BLOQUÉ - Mode historique D2 (lecture seule)`);
@@ -461,6 +475,13 @@ class ProductionSync {
   // ==================================================================
   
   async flushBatch() {
+    // 🔒 v9.6.45: Bloquer si un rollback est en cours
+    if (window.ROLLBACK_IN_PROGRESS === true) {
+      Logger.warn(`🔒 [v9.6.45] flushBatch BLOQUÉ - Rollback en cours, report de 3s`);
+      this.batchTimer = setTimeout(() => this.flushBatch(), 3000);
+      return;
+    }
+    
     if (this.syncBuffer.size === 0) {
       Logger.debug('Buffer vide, rien à envoyer');
       return;

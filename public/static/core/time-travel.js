@@ -1,18 +1,21 @@
 /**
  * 🕐 TIME TRAVEL - Historique et Restauration Granulaire des Cellules
- * @version 9.6.44
+ * @version 9.6.45
  * 
- * 🔥 v9.6.44 CHANGELOG - CAUSE RACINE IDENTIFIÉE ET CORRIGÉE:
- * - CAUSE RACINE: Après rollback, loadDataFromD1() (graphique) rechargeait les anciennes données
- *   depuis D1 (replica pas encore sync), ce qui écrasait la valeur restaurée dans le DOM
- * - NOUVEAU FLAG: window.ROLLBACK_IN_PROGRESS bloque TOUS les rechargements D1
- * - NOUVEAU FLAG: window.ROLLBACK_PROTECTED_CELL contient la cellule et valeur protégées
- * - BLOCAGE: loadProductionData() et loadDataFromD1() vérifient ce flag
- * - PROTECTION 5 SECONDES: Après rollback, toutes les requêtes D1 sont bloquées
- * - SOLUTION COMPLÈTE: Flag + pause ProductionSync + mise à jour silencieuse + reload forcé
+ * 🔥 v9.6.45 CHANGELOG - CORRECTION DÉFINITIVE ROLLBACK:
+ * - FIX CRITIQUE: updateTableCellSilent() utilise maintenant data-field au lieu d'indices
+ * - FIX: L'input DOM EST VRAIMENT mis à jour avec la valeur restaurée
+ * - NOUVEAU: rollbackTimestamp sur l'input pour bloquer autoSaveRow pendant 10s
+ * - NOUVEAU: rollbackValue stocké sur l'input comme source de vérité
+ * - PROTECTION MULTIPLE:
+ *   1. window.ROLLBACK_IN_PROGRESS bloque tout
+ *   2. input.dataset.rollbackTimestamp bloque autoSaveRow 10s
+ *   3. ProductionSync.enqueueChange() vérifie ROLLBACK_IN_PROGRESS
+ *   4. ProductionSync.flushBatch() vérifie ROLLBACK_IN_PROGRESS
  * 
- * 🔥 v9.6.43 CHANGELOG (remplacé par v9.6.44):
- * - FIX partiel: ProductionSync en pause mais graphique D1 continuait de charger
+ * 🔥 v9.6.44 CHANGELOG:
+ * - CAUSE RACINE: Après rollback, loadDataFromD1() rechargeait anciennes données
+ * - NOUVEAU FLAG: window.ROLLBACK_IN_PROGRESS bloque tous les rechargements D1
  * 
  * 🔥 v9.6.42 CHANGELOG:
  * - FIX: Deux boutons de restauration: "Restaurer AVANT" et "Restaurer APRÈS"
@@ -867,13 +870,15 @@ class TimeTravelManager {
   }
   
   /**
-   * 🔥 v9.6.43: Mettre à jour la cellule SANS déclencher de sauvegarde automatique
-   * Évite que ProductionSync écrase immédiatement la valeur restaurée
+   * 🔥 v9.6.45: Mettre à jour la cellule SANS déclencher de sauvegarde automatique
+   * CORRECTION CRITIQUE: Utilise data-field au lieu d'indices de cellules
+   * + Bloque autoSaveRow pendant la mise à jour
    */
   updateTableCellSilent(date, hour, team, field, value) {
-    console.log(`🔇 [v9.6.43] Mise à jour SILENCIEUSE: ${hour} T${team} ${field} = ${value}`);
+    console.log(`🔇 [v9.6.45] Mise à jour SILENCIEUSE: ${hour} T${team} ${field} = ${value}`);
     
     const rows = document.querySelectorAll('#productionTableBody tr');
+    let found = false;
     
     for (const row of rows) {
       const hourCell = row.querySelector('td:first-child');
@@ -884,29 +889,37 @@ class TimeTravelManager {
       const rowHour = hourCell.textContent?.trim();
       const rowTeam = teamCell.textContent?.trim();
       
-      if (rowHour === hour && rowTeam === `Équipe ${team}`) {
-        const fieldMap = {
-          'quantity_produced': 2,
-          'quantity_compliant': 3,
-          'downtime_minutes': 5,
-          'operator_comment': 7
-        };
+      // Vérifier l'heure et l'équipe
+      if (rowHour === hour && (rowTeam === `Équipe ${team}` || rowTeam === `${team}`)) {
+        // 🔥 v9.6.45: Utiliser data-field au lieu d'indices de cellules
+        const input = row.querySelector(`[data-field="${field}"]`);
         
-        const cellIndex = fieldMap[field];
-        if (cellIndex) {
-          const cell = row.querySelector(`td:nth-child(${cellIndex + 1})`);
-          const input = cell?.querySelector('input, textarea');
-          if (input) {
-            // 🔥 v9.6.43: NE PAS déclencher d'événement - mise à jour silencieuse
-            input.value = value;
-            console.log(`✅ [v9.6.43] Input mis à jour: ${input.value}`);
-            
-            // Mettre à jour les attributs de données pour que le dirty check voie la bonne valeur
-            input.dataset.lastSavedValue = value;
+        if (input) {
+          // 🔥 v9.6.45: Marquer cette ligne pour ignorer l'autoSave temporairement
+          const rowId = row.dataset.id;
+          if (rowId) {
+            window.ROLLBACK_PROTECTED_ROW_ID = rowId;
           }
+          
+          // Mettre à jour l'input SANS déclencher d'événement
+          input.value = value;
+          
+          // Mettre à jour les attributs de données pour que le dirty check voie la bonne valeur
+          input.dataset.lastSavedValue = value;
+          input.dataset.rollbackValue = value;
+          input.dataset.rollbackTimestamp = Date.now();
+          
+          console.log(`✅ [v9.6.45] Input DOM mis à jour: [data-field="${field}"] = ${value}`);
+          found = true;
+        } else {
+          console.warn(`⚠️ [v9.6.45] Input non trouvé pour [data-field="${field}"]`);
         }
         break;
       }
+    }
+    
+    if (!found) {
+      console.warn(`⚠️ [v9.6.45] Ligne non trouvée: ${hour} T${team}`);
     }
   }
   
