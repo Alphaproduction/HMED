@@ -381,6 +381,13 @@ createCanvas() {
    * @returns {Promise<void>}
    */
   async loadDataFromD1() {
+    // 🔥 v9.6.44: BLOQUER pendant un ROLLBACK pour éviter d'écraser la valeur restaurée
+    if (window.ROLLBACK_IN_PROGRESS) {
+      console.log('🛑 [v9.6.44] loadDataFromD1() BLOQUÉ - ROLLBACK en cours');
+      console.log('   📦 Cellule protégée:', window.ROLLBACK_PROTECTED_CELL);
+      return; // NE PAS recharger le graphique pendant un rollback
+    }
+    
     console.log('📡 [v9.3.16] Chargement DIRECT depuis Cloudflare D1...');
     
     try {

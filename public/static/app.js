@@ -1,14 +1,18 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.43 - ROLLBACK PROTECTION COMPLÈTE
+// VERSION: v9.6.44 - CAUSE RACINE ROLLBACK IDENTIFIÉE
 // MISE À JOUR: 2025-12-05
 // 
-// 🔥 v9.6.43 ROLLBACK PROTECTION COMPLÈTE:
-//    - FIX CRITIQUE: Après ROLLBACK, ProductionSync écrasait immédiatement la valeur
-//    - CAUSE: Input DOM = 0, freshData = 462 → sauvegarde automatique remettait 0
-//    - SOLUTION 1: Bloquer ProductionSync 3 secondes après rollback
-//    - SOLUTION 2: updateTableCellSilent() sans déclencher d'événement
-//    - SOLUTION 3: updateAppContextFreshData() pour dirty check
+// 🔥 v9.6.44 CAUSE RACINE IDENTIFIÉE:
+//    - CAUSE: Après rollback, loadDataFromD1() (graphique) rechargeait anciennes données
+//    - PROBLÈME: D1 replica pas sync → anciennes valeurs → DOM écrasé → ProductionSync renvoie 0
+//    - NOUVEAU: window.ROLLBACK_IN_PROGRESS flag global
+//    - NOUVEAU: loadProductionData() vérifie le flag et bloque si rollback
+//    - NOUVEAU: loadDataFromD1() (production-chart.js) vérifie aussi
+//    - PROTECTION: 5 secondes de blocage total après rollback
+//
+// 🔥 v9.6.43 ROLLBACK PROTECTION (remplacé):
+//    - ProductionSync pause mais pas les autres loaders
 //
 // 🔥 v9.6.42 TIME TRAVEL FIX:
 //    - FIX: Deux boutons de restauration "AVANT" et "APRÈS"
@@ -4131,6 +4135,13 @@ class ProductionDashboard {
   }
 
   async loadProductionData() {
+    // 🔥 v9.6.44: BLOQUER pendant un ROLLBACK pour éviter d'écraser la valeur restaurée
+    if (window.ROLLBACK_IN_PROGRESS) {
+      console.log('🛑 [v9.6.44] loadProductionData() BLOQUÉ - ROLLBACK en cours');
+      console.log('   📦 Cellule protégée:', window.ROLLBACK_PROTECTED_CELL);
+      return; // NE PAS recharger pendant un rollback
+    }
+    
     // 🔍 v9.5.1: LOG DIAGNOSTIC AVANT TOUTE VÉRIFICATION
     const stateManagerExists = !!window.ProductionStateManager;
     const stateManagerDirtyCount = window.ProductionStateManager?.getDirtyCount?.() || 0;

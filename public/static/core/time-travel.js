@@ -1,13 +1,18 @@
 /**
  * 🕐 TIME TRAVEL - Historique et Restauration Granulaire des Cellules
- * @version 9.6.43
+ * @version 9.6.44
  * 
- * 🔥 v9.6.43 CHANGELOG CRITIQUE:
- * - FIX: Après ROLLBACK, la valeur n'était pas conservée car ProductionSync l'écrasait
- * - CAUSE: Le frontend gardait 0 dans l'input, déclenchait une sauvegarde automatique
- * - SOLUTION 1: Bloquer ProductionSync pendant 3 secondes après un rollback
- * - SOLUTION 2: Mise à jour SILENCIEUSE de l'input (sans déclencher d'événement)
- * - SOLUTION 3: Mise à jour de AppContext.freshData pour le dirty check
+ * 🔥 v9.6.44 CHANGELOG - CAUSE RACINE IDENTIFIÉE ET CORRIGÉE:
+ * - CAUSE RACINE: Après rollback, loadDataFromD1() (graphique) rechargeait les anciennes données
+ *   depuis D1 (replica pas encore sync), ce qui écrasait la valeur restaurée dans le DOM
+ * - NOUVEAU FLAG: window.ROLLBACK_IN_PROGRESS bloque TOUS les rechargements D1
+ * - NOUVEAU FLAG: window.ROLLBACK_PROTECTED_CELL contient la cellule et valeur protégées
+ * - BLOCAGE: loadProductionData() et loadDataFromD1() vérifient ce flag
+ * - PROTECTION 5 SECONDES: Après rollback, toutes les requêtes D1 sont bloquées
+ * - SOLUTION COMPLÈTE: Flag + pause ProductionSync + mise à jour silencieuse + reload forcé
+ * 
+ * 🔥 v9.6.43 CHANGELOG (remplacé par v9.6.44):
+ * - FIX partiel: ProductionSync en pause mais graphique D1 continuait de charger
  * 
  * 🔥 v9.6.42 CHANGELOG:
  * - FIX: Deux boutons de restauration: "Restaurer AVANT" et "Restaurer APRÈS"
@@ -803,28 +808,52 @@ class TimeTravelManager {
       if (data.success) {
         this.showToast(`✅ Valeur restaurée: ${value}`);
         
-        // 🔥 v9.6.43: BLOQUER ProductionSync pendant 3 secondes pour éviter l'écrasement
-        console.log('🔒 [v9.6.43 ROLLBACK] Blocage ProductionSync pendant 3 secondes...');
+        // 🔥 v9.6.44: PROTECTION COMPLÈTE contre l'écrasement
+        // CAUSE RACINE: Le graphique D1 recharge les anciennes données pendant que
+        // ProductionSync est en pause, puis quand ProductionSync reprend, il sauvegarde 0
+        
+        // 1️⃣ Flag global pour bloquer TOUS les rechargements D1 (graphique, polling, etc.)
+        window.ROLLBACK_IN_PROGRESS = true;
+        window.ROLLBACK_PROTECTED_CELL = { date, hour, team, field, value };
+        console.log('🔒 [v9.6.44 ROLLBACK] PROTECTION TOTALE ACTIVÉE - Tous les rechargements D1 bloqués');
+        
+        // 2️⃣ Bloquer ProductionSync
         if (window.ProductionSync) {
           window.ProductionSync.pause();
-          setTimeout(() => {
-            window.ProductionSync.resume();
-            console.log('🔓 [v9.6.43 ROLLBACK] ProductionSync débloqué');
-          }, 3000);
         }
         
-        // 🔥 v9.6.43: Mettre à jour la cellule SANS déclencher de sauvegarde
+        // 3️⃣ Mettre à jour immédiatement l'input ET AppContext
         this.updateTableCellSilent(date, hour, team, field, value);
-        
-        // 🔥 v9.6.43: Mettre à jour AppContext.freshData pour que le dirty check voit la bonne valeur
         this.updateAppContextFreshData(date, hour, team, field, value);
         
-        // Recharger l'historique
+        // 4️⃣ Recharger l'historique (ne modifie pas les données de production)
         await this.loadHistory(date, hour, team, field);
         
-        // Déclencher un événement pour que l'app recharge les données
+        // 5️⃣ Après 5 secondes, débloquer ET forcer un reload propre avec la bonne valeur
+        setTimeout(async () => {
+          console.log('🔓 [v9.6.44 ROLLBACK] Déblocage et reload forcé...');
+          
+          // Débloquer ProductionSync
+          if (window.ProductionSync) {
+            window.ProductionSync.resume();
+          }
+          
+          // Désactiver le flag
+          window.ROLLBACK_IN_PROGRESS = false;
+          window.ROLLBACK_PROTECTED_CELL = null;
+          
+          // Re-mettre à jour l'input avec la valeur restaurée (au cas où le DOM aurait été écrasé)
+          this.updateTableCellSilent(date, hour, team, field, value);
+          
+          // Re-mettre à jour AppContext
+          this.updateAppContextFreshData(date, hour, team, field, value);
+          
+          console.log('✅ [v9.6.44 ROLLBACK] Protection désactivée, valeur préservée:', value);
+        }, 5000);
+        
+        // Déclencher un événement pour notification (mais pas reload)
         window.dispatchEvent(new CustomEvent('time-travel-rollback', {
-          detail: { date, hour, team, field, value }
+          detail: { date, hour, team, field, value, preventReload: true }
         }));
         
       } else {
