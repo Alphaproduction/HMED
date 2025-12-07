@@ -1870,37 +1870,76 @@ class SaveStatusIndicator {
   }
   
   /**
-   * 💾 Récupérer données LocalStorage
+   * 💾 Récupérer données LocalStorage - v9.8.9: Afficher TOUTES les clés
    */
   fetchLocalStorageData(date) {
-    const cacheKey = `production_cache_${date}`;
-    const cached = localStorage.getItem(cacheKey);
+    // Collecter TOUTES les clés du localStorage
+    const allKeys = [];
+    const productionData = [];
+    const otherData = {};
     
-    let records = [];
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        records = parsed.data || parsed || [];
-      } catch (e) {
-        records = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      const value = localStorage.getItem(key);
+      
+      // Classifier les clés
+      if (key.includes('production') || key.includes('cache') || key.includes('freshData')) {
+        // Données de production
+        let parsedValue = value;
+        let dataCount = 0;
+        
+        try {
+          parsedValue = JSON.parse(value);
+          if (parsedValue?.data && Array.isArray(parsedValue.data)) {
+            dataCount = parsedValue.data.length;
+            // Ajouter les lignes de production au résultat
+            if (key.includes(date)) {
+              productionData.push(...parsedValue.data);
+            }
+          } else if (Array.isArray(parsedValue)) {
+            dataCount = parsedValue.length;
+            if (key.includes(date)) {
+              productionData.push(...parsedValue);
+            }
+          }
+        } catch (e) {
+          // Garder comme string
+        }
+        
+        allKeys.push({
+          key: key,
+          type: 'production',
+          size: value ? value.length : 0,
+          dataCount: dataCount,
+          isCurrentDate: key.includes(date)
+        });
+      } else {
+        // Autres paramètres
+        otherData[key] = value?.substring?.(0, 100) || value;
+        allKeys.push({
+          key: key,
+          type: 'config',
+          size: value ? value.length : 0,
+          value: value?.substring?.(0, 50) || value
+        });
       }
     }
     
-    // Récupérer aussi d'autres clés pertinentes
-    const otherData = {};
-    const relevantKeys = ['currentTeam', 'fabricationOrder', 'batchNumber', 'hourlyTarget'];
-    relevantKeys.forEach(key => {
-      const value = localStorage.getItem(key);
-      if (value) otherData[key] = value;
+    // Trier: clés de production en premier, puis par taille
+    allKeys.sort((a, b) => {
+      if (a.type === 'production' && b.type !== 'production') return -1;
+      if (a.type !== 'production' && b.type === 'production') return 1;
+      return b.size - a.size;
     });
     
     return {
       type: 'LocalStorage',
-      source: 'Cache Navigateur',
+      source: 'Cache Navigateur (Toutes les clés)',
       date: date,
-      cacheKey: cacheKey,
-      records: Array.isArray(records) ? records : [],
-      count: Array.isArray(records) ? records.length : 0,
+      records: productionData,
+      count: productionData.length,
+      allKeys: allKeys,
+      totalKeys: localStorage.length,
       otherData: otherData
     };
   }
@@ -2011,7 +2050,7 @@ class SaveStatusIndicator {
    * 📊 Afficher les données dans le modal
    */
   displayDatabaseData(dbKey, dbName, data, container) {
-    const { type, source, records, count, date, otherData, totalSnapshots, message } = data;
+    const { type, source, records, count, date, otherData, totalSnapshots, message, allKeys, totalKeys } = data;
     
     // Stats header
     let statsHTML = `
@@ -2035,8 +2074,8 @@ class SaveStatusIndicator {
       </div>
     `;
     
-    // Message si vide
-    if (count === 0) {
+    // Message si vide (mais pas pour LocalStorage qui affiche toutes les clés)
+    if (count === 0 && type !== 'LocalStorage') {
       // Si le message commence par ✅, afficher en vert (c'est normal), sinon en jaune (attention)
       const isPositiveMessage = message && message.startsWith('✅');
       const bgColor = isPositiveMessage ? 'green' : 'yellow';
@@ -2053,19 +2092,66 @@ class SaveStatusIndicator {
       return;
     }
     
-    // Autres données (pour LocalStorage)
+    // Pour LocalStorage sans données de production mais avec des clés
+    if (count === 0 && type === 'LocalStorage' && allKeys && allKeys.length > 0) {
+      // On continue pour afficher les clés
+    }
+    
+    // Affichage spécial pour LocalStorage - toutes les clés
     let otherDataHTML = '';
-    if (otherData && Object.keys(otherData).length > 0) {
+    if (type === 'LocalStorage' && allKeys && allKeys.length > 0) {
+      otherDataHTML = `
+        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-4">
+          <h4 class="font-semibold text-gray-700 mb-3">
+            <i class="fas fa-key mr-2"></i>Toutes les clés LocalStorage (${totalKeys || allKeys.length})
+          </h4>
+          <div class="overflow-x-auto">
+            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+              <thead>
+                <tr style="background: #E5E7EB;">
+                  <th style="padding: 8px; text-align: left; border-bottom: 2px solid #D1D5DB;">Clé</th>
+                  <th style="padding: 8px; text-align: center; border-bottom: 2px solid #D1D5DB;">Type</th>
+                  <th style="padding: 8px; text-align: right; border-bottom: 2px solid #D1D5DB;">Taille</th>
+                  <th style="padding: 8px; text-align: right; border-bottom: 2px solid #D1D5DB;">Données</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${allKeys.map((item, i) => `
+                  <tr style="background: ${i % 2 === 0 ? 'white' : '#F9FAFB'}; ${item.isCurrentDate ? 'border-left: 3px solid #10B981;' : ''}">
+                    <td style="padding: 8px; border-bottom: 1px solid #E5E7EB; font-family: monospace; font-size: 12px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${item.key}">
+                      ${item.key}
+                      ${item.isCurrentDate ? '<span style="background: #D1FAE5; color: #065F46; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 8px;">Aujourd\'hui</span>' : ''}
+                    </td>
+                    <td style="padding: 8px; border-bottom: 1px solid #E5E7EB; text-align: center;">
+                      <span style="background: ${item.type === 'production' ? '#DBEAFE' : '#F3E8FF'}; color: ${item.type === 'production' ? '#1E40AF' : '#6B21A8'}; padding: 2px 8px; border-radius: 12px; font-size: 11px;">
+                        ${item.type === 'production' ? '📊 Production' : '⚙️ Config'}
+                      </span>
+                    </td>
+                    <td style="padding: 8px; border-bottom: 1px solid #E5E7EB; text-align: right; color: #6B7280;">
+                      ${item.size > 1024 ? Math.round(item.size / 1024) + ' KB' : item.size + ' B'}
+                    </td>
+                    <td style="padding: 8px; border-bottom: 1px solid #E5E7EB; text-align: right; font-weight: ${item.dataCount > 0 ? '600' : '400'}; color: ${item.dataCount > 0 ? '#059669' : '#9CA3AF'};">
+                      ${item.dataCount > 0 ? item.dataCount + ' lignes' : (item.value ? item.value.substring(0, 20) + '...' : '-')}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } else if (otherData && Object.keys(otherData).length > 0) {
+      // Fallback pour autres types
       otherDataHTML = `
         <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-4">
           <h4 class="font-semibold text-gray-700 mb-2">
             <i class="fas fa-cog mr-2"></i>Paramètres stockés
           </h4>
           <div class="grid grid-cols-2 gap-2 text-sm">
-            ${Object.entries(otherData).map(([key, value]) => `
+            ${Object.entries(otherData).slice(0, 20).map(([key, value]) => `
               <div class="flex justify-between bg-white p-2 rounded">
                 <span class="text-gray-600">${key}:</span>
-                <span class="font-mono text-gray-800">${value}</span>
+                <span class="font-mono text-gray-800">${String(value).substring(0, 30)}</span>
               </div>
             `).join('')}
           </div>
