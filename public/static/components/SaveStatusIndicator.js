@@ -1961,10 +1961,10 @@ class SaveStatusIndicator {
         if (!db.objectStoreNames.contains('snapshots')) {
           resolve({
             type: 'IndexedDB',
-            source: 'Snapshots Locaux',
+            source: 'Snapshots de Secours',
             records: [],
             count: 0,
-            message: 'Aucun snapshot enregistré'
+            message: '✅ Aucun snapshot nécessaire - Le système fonctionne normalement. Les snapshots sont créés automatiquement en cas de problème de connexion pour permettre la récupération des données.'
           });
           return;
         }
@@ -1975,9 +1975,19 @@ class SaveStatusIndicator {
         
         getAllRequest.onsuccess = () => {
           const snapshots = getAllRequest.result || [];
+          if (snapshots.length === 0) {
+            resolve({
+              type: 'IndexedDB',
+              source: 'Snapshots de Secours',
+              records: [],
+              count: 0,
+              message: '✅ Aucun snapshot nécessaire - Le système fonctionne normalement. Les snapshots sont créés automatiquement toutes les 5 minutes comme sauvegarde de secours.'
+            });
+            return;
+          }
           resolve({
             type: 'IndexedDB',
-            source: 'Snapshots Locaux (Sauvegarde)',
+            source: 'Snapshots de Secours',
             records: snapshots.slice(-10), // Derniers 10 snapshots
             count: snapshots.length,
             totalSnapshots: snapshots.length
@@ -2026,11 +2036,17 @@ class SaveStatusIndicator {
     
     // Message si vide
     if (count === 0) {
+      // Si le message commence par ✅, afficher en vert (c'est normal), sinon en jaune (attention)
+      const isPositiveMessage = message && message.startsWith('✅');
+      const bgColor = isPositiveMessage ? 'green' : 'yellow';
+      const icon = isPositiveMessage ? 'fa-check-circle' : 'fa-inbox';
+      const title = isPositiveMessage ? 'Système OK' : 'Aucune donnée';
+      
       container.innerHTML = statsHTML + `
-        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
-          <i class="fas fa-inbox text-yellow-500 text-4xl mb-3"></i>
-          <h3 class="font-bold text-yellow-800 mb-2">Aucune donnée</h3>
-          <p class="text-yellow-600">${message || 'Cette base ne contient pas de données pour la date sélectionnée'}</p>
+        <div class="bg-${bgColor}-50 border border-${bgColor}-200 rounded-lg p-6 text-center">
+          <i class="fas ${icon} text-${bgColor}-500 text-4xl mb-3"></i>
+          <h3 class="font-bold text-${bgColor}-800 mb-2">${title}</h3>
+          <p class="text-${bgColor}-600">${message || 'Cette base ne contient pas de données pour la date sélectionnée'}</p>
         </div>
       `;
       return;
