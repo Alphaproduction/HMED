@@ -1135,17 +1135,21 @@ class SaveStatusIndicator {
           ` : ''}
           
           <div class="flex items-center gap-2">
+            <!-- 🔍 v9.8.3: Bouton Voir les données -->
+            <button onclick="window.saveStatusIndicator.showDatabaseData('${key}', '${db.name}')" 
+                    class="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+              <i class="fas fa-eye"></i>
+              Voir données
+            </button>
             ${!isOnline ? `
               <button onclick="window.saveStatusIndicator.reactivateDatabase('${key}')" 
-                      class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2">
+                      class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2">
                 <i class="fas fa-power-off"></i>
-                Réactiver
               </button>
             ` : `
               <button onclick="window.saveStatusIndicator.recheckDatabase('${key}')" 
-                      class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                      class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
                 <i class="fas fa-sync-alt"></i>
-                Re-vérifier
               </button>
             `}
             ${db.type === 'local' ? `
@@ -1682,6 +1686,430 @@ class SaveStatusIndicator {
       case 'warning': return 'fa-exclamation-circle';
       default: return 'fa-info-circle';
     }
+  }
+  
+  // ═══════════════════════════════════════════════════════════════
+  // 🔍 v9.8.3: VISUALISATION DES DONNÉES DE CHAQUE BASE
+  // ═══════════════════════════════════════════════════════════════
+  
+  /**
+   * 🔍 Afficher les données d'une base de données
+   */
+  async showDatabaseData(dbKey, dbName) {
+    console.log(`🔍 [v9.8.3] Affichage données pour: ${dbKey} (${dbName})`);
+    
+    // Créer ou récupérer le modal de données
+    let dataModal = document.getElementById('database-data-modal');
+    if (!dataModal) {
+      this.createDataViewerModal();
+      dataModal = document.getElementById('database-data-modal');
+    }
+    
+    // Afficher le modal avec loader
+    dataModal.classList.remove('hidden');
+    const contentDiv = document.getElementById('database-data-content');
+    const titleSpan = document.getElementById('database-data-title');
+    
+    titleSpan.textContent = dbName;
+    contentDiv.innerHTML = `
+      <div class="text-center py-12">
+        <i class="fas fa-spinner fa-spin text-indigo-600 text-4xl mb-4"></i>
+        <p class="text-gray-600">Chargement des données de ${dbName}...</p>
+      </div>
+    `;
+    
+    try {
+      // Charger les données selon le type de base
+      const data = await this.fetchDatabaseData(dbKey);
+      this.displayDatabaseData(dbKey, dbName, data, contentDiv);
+    } catch (error) {
+      console.error(`❌ Erreur chargement données ${dbKey}:`, error);
+      contentDiv.innerHTML = `
+        <div class="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <i class="fas fa-exclamation-triangle text-red-600 text-3xl mb-3"></i>
+          <h3 class="font-bold text-red-800 mb-2">Erreur de chargement</h3>
+          <p class="text-red-600">${error.message}</p>
+        </div>
+      `;
+    }
+  }
+  
+  /**
+   * 📦 Créer le modal de visualisation des données
+   */
+  createDataViewerModal() {
+    const modalHTML = `
+      <div id="database-data-modal" 
+           class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4"
+           style="z-index: 10001;">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[85vh] overflow-hidden">
+          <!-- Header -->
+          <div class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+              <i class="fas fa-table text-2xl"></i>
+              <div>
+                <h2 class="text-xl font-bold">Données de <span id="database-data-title">Base</span></h2>
+                <p class="text-sm text-indigo-100">Visualisation des enregistrements</p>
+              </div>
+            </div>
+            <button id="close-database-data-modal" 
+                    class="text-white hover:bg-white hover:bg-opacity-20 rounded-lg p-2 transition-colors">
+              <i class="fas fa-times text-xl"></i>
+            </button>
+          </div>
+          
+          <!-- Body -->
+          <div id="database-data-content" class="p-6 overflow-y-auto" style="max-height: calc(85vh - 140px);">
+            <!-- Contenu injecté dynamiquement -->
+          </div>
+          
+          <!-- Footer -->
+          <div class="bg-gray-50 px-6 py-3 flex items-center justify-between border-t">
+            <div class="text-sm text-gray-500">
+              <i class="fas fa-info-circle mr-1"></i>
+              Date de production: <span id="database-data-date" class="font-semibold">${this.getCurrentDateFormatted()}</span>
+            </div>
+            <button id="refresh-database-data" 
+                    class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm">
+              <i class="fas fa-sync-alt mr-2"></i>Actualiser
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+    
+    // Event listeners
+    document.getElementById('close-database-data-modal')?.addEventListener('click', () => {
+      document.getElementById('database-data-modal')?.classList.add('hidden');
+    });
+    
+    document.getElementById('database-data-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'database-data-modal') {
+        e.target.classList.add('hidden');
+      }
+    });
+  }
+  
+  /**
+   * 📅 Obtenir la date courante formatée
+   */
+  getCurrentDateFormatted() {
+    const date = window.productionDashboard?.currentDate || new Date().toISOString().split('T')[0];
+    return new Date(date).toLocaleDateString('fr-FR', { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
+  }
+  
+  /**
+   * 🔌 Récupérer les données selon le type de base
+   */
+  async fetchDatabaseData(dbKey) {
+    const currentDate = window.productionDashboard?.currentDate || new Date().toISOString().split('T')[0];
+    
+    switch (dbKey) {
+      case 'd1':
+      case 'D1':
+        return await this.fetchD1Data(currentDate);
+      
+      case 'd2':
+      case 'D2':
+        return await this.fetchD2Data(currentDate);
+      
+      case 'localStorage':
+      case 'local':
+        return this.fetchLocalStorageData(currentDate);
+      
+      case 'indexedDB':
+      case 'indexed':
+        return await this.fetchIndexedDBData();
+      
+      default:
+        throw new Error(`Base de données inconnue: ${dbKey}`);
+    }
+  }
+  
+  /**
+   * 🌐 Récupérer données D1 (Production)
+   */
+  async fetchD1Data(date) {
+    const response = await fetch(`/api/production/${date}`);
+    if (!response.ok) throw new Error(`Erreur API: ${response.status}`);
+    const result = await response.json();
+    return {
+      type: 'D1',
+      source: 'Cloudflare D1 (Production)',
+      date: date,
+      records: result.data || [],
+      count: (result.data || []).length
+    };
+  }
+  
+  /**
+   * 📚 Récupérer données D2 (Historique)
+   */
+  async fetchD2Data(date) {
+    const response = await fetch(`/api/history/${date}`);
+    if (!response.ok) throw new Error(`Erreur API: ${response.status}`);
+    const result = await response.json();
+    return {
+      type: 'D2',
+      source: 'Cloudflare D1 (Historique)',
+      date: date,
+      records: result.data || [],
+      count: (result.data || []).length
+    };
+  }
+  
+  /**
+   * 💾 Récupérer données LocalStorage
+   */
+  fetchLocalStorageData(date) {
+    const cacheKey = `production_cache_${date}`;
+    const cached = localStorage.getItem(cacheKey);
+    
+    let records = [];
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        records = parsed.data || parsed || [];
+      } catch (e) {
+        records = [];
+      }
+    }
+    
+    // Récupérer aussi d'autres clés pertinentes
+    const otherData = {};
+    const relevantKeys = ['currentTeam', 'fabricationOrder', 'batchNumber', 'hourlyTarget'];
+    relevantKeys.forEach(key => {
+      const value = localStorage.getItem(key);
+      if (value) otherData[key] = value;
+    });
+    
+    return {
+      type: 'LocalStorage',
+      source: 'Cache Navigateur',
+      date: date,
+      cacheKey: cacheKey,
+      records: Array.isArray(records) ? records : [],
+      count: Array.isArray(records) ? records.length : 0,
+      otherData: otherData
+    };
+  }
+  
+  /**
+   * 🗄️ Récupérer données IndexedDB
+   */
+  async fetchIndexedDBData() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('MES_Snapshots', 1);
+      
+      request.onerror = () => reject(new Error('Impossible d\'ouvrir IndexedDB'));
+      
+      request.onsuccess = (event) => {
+        const db = event.target.result;
+        
+        // Vérifier si le store existe
+        if (!db.objectStoreNames.contains('snapshots')) {
+          resolve({
+            type: 'IndexedDB',
+            source: 'Snapshots Locaux',
+            records: [],
+            count: 0,
+            message: 'Aucun snapshot enregistré'
+          });
+          return;
+        }
+        
+        const transaction = db.transaction(['snapshots'], 'readonly');
+        const store = transaction.objectStore('snapshots');
+        const getAllRequest = store.getAll();
+        
+        getAllRequest.onsuccess = () => {
+          const snapshots = getAllRequest.result || [];
+          resolve({
+            type: 'IndexedDB',
+            source: 'Snapshots Locaux (Sauvegarde)',
+            records: snapshots.slice(-10), // Derniers 10 snapshots
+            count: snapshots.length,
+            totalSnapshots: snapshots.length
+          });
+        };
+        
+        getAllRequest.onerror = () => reject(new Error('Erreur lecture IndexedDB'));
+      };
+      
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains('snapshots')) {
+          db.createObjectStore('snapshots', { keyPath: 'id', autoIncrement: true });
+        }
+      };
+    });
+  }
+  
+  /**
+   * 📊 Afficher les données dans le modal
+   */
+  displayDatabaseData(dbKey, dbName, data, container) {
+    const { type, source, records, count, date, otherData, totalSnapshots, message } = data;
+    
+    // Stats header
+    let statsHTML = `
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-4 text-center">
+          <div class="text-2xl font-bold text-indigo-700">${count}</div>
+          <div class="text-xs text-indigo-600">Enregistrements</div>
+        </div>
+        <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
+          <div class="text-2xl font-bold text-green-700">${type}</div>
+          <div class="text-xs text-green-600">Type</div>
+        </div>
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
+          <div class="text-lg font-bold text-blue-700">${date || 'N/A'}</div>
+          <div class="text-xs text-blue-600">Date</div>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-lg p-4 text-center">
+          <div class="text-sm font-bold text-purple-700">${source}</div>
+          <div class="text-xs text-purple-600">Source</div>
+        </div>
+      </div>
+    `;
+    
+    // Message si vide
+    if (count === 0) {
+      container.innerHTML = statsHTML + `
+        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
+          <i class="fas fa-inbox text-yellow-500 text-4xl mb-3"></i>
+          <h3 class="font-bold text-yellow-800 mb-2">Aucune donnée</h3>
+          <p class="text-yellow-600">${message || 'Cette base ne contient pas de données pour la date sélectionnée'}</p>
+        </div>
+      `;
+      return;
+    }
+    
+    // Autres données (pour LocalStorage)
+    let otherDataHTML = '';
+    if (otherData && Object.keys(otherData).length > 0) {
+      otherDataHTML = `
+        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-4">
+          <h4 class="font-semibold text-gray-700 mb-2">
+            <i class="fas fa-cog mr-2"></i>Paramètres stockés
+          </h4>
+          <div class="grid grid-cols-2 gap-2 text-sm">
+            ${Object.entries(otherData).map(([key, value]) => `
+              <div class="flex justify-between bg-white p-2 rounded">
+                <span class="text-gray-600">${key}:</span>
+                <span class="font-mono text-gray-800">${value}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    
+    // Tableau des données
+    let tableHTML = '';
+    if (type === 'IndexedDB') {
+      // Affichage spécial pour les snapshots
+      tableHTML = this.renderSnapshotsTable(records);
+    } else {
+      // Affichage standard pour D1/D2/LocalStorage
+      tableHTML = this.renderProductionTable(records);
+    }
+    
+    container.innerHTML = statsHTML + otherDataHTML + tableHTML;
+  }
+  
+  /**
+   * 📋 Rendre le tableau de production (D1/D2/LocalStorage)
+   */
+  renderProductionTable(records) {
+    if (!records || records.length === 0) return '';
+    
+    return `
+      <div class="overflow-x-auto">
+        <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-gray-100">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Heure</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Équipe</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Produit</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Conforme</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Arrêt (min)</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Commentaire</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Modifié</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            ${records.map((r, idx) => `
+              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-indigo-50 transition-colors">
+                <td class="px-4 py-3 text-sm font-medium text-gray-900">${r.hour || '-'}</td>
+                <td class="px-4 py-3 text-sm text-gray-700">
+                  <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">T${r.team_number || r.team || '-'}</span>
+                </td>
+                <td class="px-4 py-3 text-sm text-right font-semibold ${this.getQuantityColor(r.quantity_produced)}">${r.quantity_produced ?? '-'}</td>
+                <td class="px-4 py-3 text-sm text-right font-semibold ${this.getQuantityColor(r.quantity_compliant)}">${r.quantity_compliant ?? '-'}</td>
+                <td class="px-4 py-3 text-sm text-right ${r.downtime_minutes > 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}">${r.downtime_minutes ?? '-'}</td>
+                <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate" title="${r.operator_comment || ''}">${r.operator_comment || '-'}</td>
+                <td class="px-4 py-3 text-xs text-gray-400">${r.updated_at ? new Date(r.updated_at).toLocaleTimeString('fr-FR') : '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+  
+  /**
+   * 📸 Rendre le tableau des snapshots (IndexedDB)
+   */
+  renderSnapshotsTable(snapshots) {
+    if (!snapshots || snapshots.length === 0) return '';
+    
+    return `
+      <div class="space-y-4">
+        <h4 class="font-semibold text-gray-700">
+          <i class="fas fa-camera mr-2"></i>Derniers Snapshots (${snapshots.length})
+        </h4>
+        ${snapshots.map((snapshot, idx) => `
+          <div class="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center space-x-3">
+                <span class="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-sm font-medium">
+                  #${snapshot.id || idx + 1}
+                </span>
+                <span class="text-sm text-gray-600">
+                  ${snapshot.timestamp ? new Date(snapshot.timestamp).toLocaleString('fr-FR') : 'Date inconnue'}
+                </span>
+              </div>
+              <span class="text-xs text-gray-400">
+                ${snapshot.data ? `${Array.isArray(snapshot.data) ? snapshot.data.length : 0} lignes` : '-'}
+              </span>
+            </div>
+            ${snapshot.reason ? `
+              <p class="text-sm text-gray-500">
+                <i class="fas fa-tag mr-1"></i>${snapshot.reason}
+              </p>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  
+  /**
+   * 🎨 Obtenir la couleur selon la quantité
+   */
+  getQuantityColor(value) {
+    if (value === null || value === undefined || value === '') return 'text-gray-400';
+    if (value === 0) return 'text-orange-500';
+    if (value > 0) return 'text-green-600';
+    return 'text-gray-600';
   }
 }
 
