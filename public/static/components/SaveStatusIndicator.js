@@ -1946,11 +1946,12 @@ class SaveStatusIndicator {
   }
   
   /**
-   * 🗄️ Récupérer données IndexedDB
+   * 🗄️ Récupérer données IndexedDB (ProductionBackups - Layer 4 du système 4 couches)
    */
   async fetchIndexedDBData() {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open('MES_Snapshots', 1);
+      // 🔥 v9.8.6: Utiliser le bon nom de base (ProductionBackups du 4-layer-save-system)
+      const request = indexedDB.open('ProductionBackups', 1);
       
       request.onerror = () => reject(new Error('Impossible d\'ouvrir IndexedDB'));
       
@@ -1961,10 +1962,10 @@ class SaveStatusIndicator {
         if (!db.objectStoreNames.contains('snapshots')) {
           resolve({
             type: 'IndexedDB',
-            source: 'Snapshots de Secours',
+            source: 'Snapshots de Secours (Layer 4)',
             records: [],
             count: 0,
-            message: '✅ Aucun snapshot nécessaire - Le système fonctionne normalement. Les snapshots sont créés automatiquement en cas de problème de connexion pour permettre la récupération des données.'
+            message: '⚠️ Le store de snapshots n\'existe pas encore. Il sera créé lors de la première sauvegarde automatique (toutes les 5 minutes).'
           });
           return;
         }
@@ -1978,16 +1979,16 @@ class SaveStatusIndicator {
           if (snapshots.length === 0) {
             resolve({
               type: 'IndexedDB',
-              source: 'Snapshots de Secours',
+              source: 'Snapshots de Secours (Layer 4)',
               records: [],
               count: 0,
-              message: '✅ Aucun snapshot nécessaire - Le système fonctionne normalement. Les snapshots sont créés automatiquement toutes les 5 minutes comme sauvegarde de secours.'
+              message: '⚠️ Aucun snapshot créé. Les snapshots automatiques sont créés toutes les 5 minutes. Attendez quelques minutes ou effectuez une saisie pour déclencher une sauvegarde.'
             });
             return;
           }
           resolve({
             type: 'IndexedDB',
-            source: 'Snapshots de Secours',
+            source: 'Snapshots de Secours (Layer 4)',
             records: snapshots.slice(-10), // Derniers 10 snapshots
             count: snapshots.length,
             totalSnapshots: snapshots.length

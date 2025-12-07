@@ -53,7 +53,7 @@ const logger = window.logger || console;
 /**
  * Gestionnaire du système de sauvegarde en 4 couches
  */
-export class FourLayerSaveSystem {
+class FourLayerSaveSystem {
   constructor() {
     this.initLayers();
     this.setupEventListeners();
