@@ -867,14 +867,53 @@ class SaveStatusIndicator {
     const container = document.getElementById('save-states-list');
     if (!container) return;
     
+    // 📅 v9.8.2: Obtenir les stats journalières
+    const dailyStats = this.saveMonitor?.getDailyStats?.() || { successfulSaves: 0, failedSaves: 0, lastSaveTime: null };
+    const lastSaveFormatted = dailyStats.lastSaveTime 
+      ? new Date(dailyStats.lastSaveTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : '--:--:--';
+    
     if (saveStates.size === 0) {
-      container.innerHTML = `
-        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
-          <i class="fas fa-info-circle text-blue-600 text-2xl mb-2"></i>
-          <p class="text-blue-800 font-medium">Aucune sauvegarde en cours</p>
-          <p class="text-blue-600 text-sm">Les données seront sauvegardées automatiquement</p>
-        </div>
-      `;
+      // 📅 v9.8.2: Afficher le compteur journalier même si aucune sauvegarde en cours
+      const hasActivity = dailyStats.successfulSaves > 0 || dailyStats.failedSaves > 0;
+      
+      if (hasActivity) {
+        container.innerHTML = `
+          <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center">
+                <i class="fas fa-calendar-check text-green-600 text-xl mr-2"></i>
+                <span class="text-green-800 font-medium">Statistiques du jour</span>
+              </div>
+              <span class="text-xs text-green-600 bg-green-100 px-2 py-1 rounded-full">
+                <i class="fas fa-clock mr-1"></i>${lastSaveFormatted}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-white rounded-lg p-3 text-center border border-green-100">
+                <div class="text-2xl font-bold text-green-600">${dailyStats.successfulSaves}</div>
+                <div class="text-xs text-gray-600">Sauvegardes réussies</div>
+              </div>
+              <div class="bg-white rounded-lg p-3 text-center border border-${dailyStats.failedSaves > 0 ? 'red' : 'gray'}-100">
+                <div class="text-2xl font-bold text-${dailyStats.failedSaves > 0 ? 'red' : 'gray'}-600">${dailyStats.failedSaves}</div>
+                <div class="text-xs text-gray-600">Échecs</div>
+              </div>
+            </div>
+            <p class="text-green-600 text-xs mt-3 text-center">
+              <i class="fas fa-check-circle mr-1"></i>
+              Aucune sauvegarde en attente
+            </p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
+            <i class="fas fa-info-circle text-blue-600 text-2xl mb-2"></i>
+            <p class="text-blue-800 font-medium">Aucune sauvegarde aujourd'hui</p>
+            <p class="text-blue-600 text-sm">Les données seront sauvegardées automatiquement lors de vos saisies</p>
+          </div>
+        `;
+      }
       return;
     }
     

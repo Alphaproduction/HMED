@@ -32,6 +32,9 @@ class SaveMonitor {
       lastSaveTimestamp: null
     };
     
+    // 📅 v9.8.2: STATISTIQUES JOURNALIÈRES (persistées en localStorage)
+    this._loadDailyStats();
+    
     // 🧠 CIRCUIT BREAKER PATTERN
     this.circuitBreaker = {
       state: 'closed',          // 'closed' | 'open' | 'half-open'
@@ -196,6 +199,9 @@ class SaveMonitor {
         this.circuitBreaker.state = 'closed';
         this.circuitBreaker.failures = 0;
       }
+      
+      // 📅 v9.8.2: Incrémenter stats journalières
+      this.incrementDailySave(true);
     }
     
     this.updateGlobalHealth();
@@ -236,6 +242,9 @@ class SaveMonitor {
       if (this.globalHealth.status === 'critical') {
         this.triggerCriticalAlert();
       }
+      
+      // 📅 v9.8.2: Incrémenter stats journalières (échec)
+      this.incrementDailySave(false);
     }
     
     this.updateGlobalHealth();
@@ -1040,6 +1049,105 @@ class SaveMonitor {
       console.error('❌ [SaveMonitor] Erreur rafraîchissement historique:', error);
       return false;
     }
+  }
+  
+  // ═══════════════════════════════════════════════════════════════
+  // 📅 v9.8.2: STATISTIQUES JOURNALIÈRES
+  // ═══════════════════════════════════════════════════════════════
+  
+  /**
+   * 📅 Charger les stats du jour depuis localStorage
+   */
+  _loadDailyStats() {
+    const today = this._getTodayKey();
+    const stored = localStorage.getItem('saveMonitor_dailyStats');
+    
+    try {
+      const parsed = stored ? JSON.parse(stored) : null;
+      
+      // Si c'est un nouveau jour, réinitialiser
+      if (!parsed || parsed.date !== today) {
+        this.dailyStats = {
+          date: today,
+          totalSaves: 0,
+          successfulSaves: 0,
+          failedSaves: 0,
+          lastSaveTime: null,
+          firstSaveTime: null
+        };
+        this._saveDailyStats();
+        console.log(`📅 [SaveMonitor v9.8.2] Nouvelles stats journalières pour ${today}`);
+      } else {
+        this.dailyStats = parsed;
+        console.log(`📅 [SaveMonitor v9.8.2] Stats chargées: ${parsed.successfulSaves} sauvegardes aujourd'hui`);
+      }
+    } catch (e) {
+      this.dailyStats = {
+        date: today,
+        totalSaves: 0,
+        successfulSaves: 0,
+        failedSaves: 0,
+        lastSaveTime: null,
+        firstSaveTime: null
+      };
+    }
+  }
+  
+  /**
+   * 💾 Sauvegarder les stats du jour
+   */
+  _saveDailyStats() {
+    try {
+      localStorage.setItem('saveMonitor_dailyStats', JSON.stringify(this.dailyStats));
+    } catch (e) {
+      console.warn('[SaveMonitor] Impossible de sauvegarder dailyStats:', e);
+    }
+  }
+  
+  /**
+   * 📆 Obtenir la clé du jour (YYYY-MM-DD)
+   */
+  _getTodayKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+  
+  /**
+   * ✅ Incrémenter le compteur de sauvegardes réussies
+   */
+  incrementDailySave(success = true) {
+    // Vérifier si c'est toujours le même jour
+    const today = this._getTodayKey();
+    if (this.dailyStats.date !== today) {
+      this._loadDailyStats(); // Réinitialise si nouveau jour
+    }
+    
+    this.dailyStats.totalSaves++;
+    if (success) {
+      this.dailyStats.successfulSaves++;
+    } else {
+      this.dailyStats.failedSaves++;
+    }
+    
+    const now = Date.now();
+    this.dailyStats.lastSaveTime = now;
+    if (!this.dailyStats.firstSaveTime) {
+      this.dailyStats.firstSaveTime = now;
+    }
+    
+    this._saveDailyStats();
+  }
+  
+  /**
+   * 📊 Obtenir les stats journalières
+   */
+  getDailyStats() {
+    // Vérifier si c'est toujours le même jour
+    const today = this._getTodayKey();
+    if (!this.dailyStats || this.dailyStats.date !== today) {
+      this._loadDailyStats();
+    }
+    return { ...this.dailyStats };
   }
 }
 
