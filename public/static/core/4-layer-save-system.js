@@ -95,15 +95,15 @@ class FourLayerSaveSystem {
       stats: { requests: 0, successes: 0, failures: 0, avgTime: 0 }
     };
     
-    // LAYER 4: Backup Snapshot
+    // LAYER 4: Backup Snapshot - 🔥 v9.8.7: 24 snapshots pour récupération
     this.layer4 = {
       name: 'Backup Snapshot',
       icon: '💾',
       enabled: true,
       dbName: 'ProductionBackups',
       storeName: 'snapshots',
-      maxSnapshots: 10,
-      intervalMs: 5 * 60 * 1000, // 5 minutes
+      maxSnapshots: 24,              // 🔥 v9.8.7: Garder 24 snapshots (2 heures d'historique)
+      intervalMs: 5 * 60 * 1000,     // 5 minutes
       timer: null,
       stats: { snapshots: 0, lastSnapshot: null, totalSize: 0 }
     };
