@@ -2130,40 +2130,337 @@ class SaveStatusIndicator {
   }
   
   /**
-   * 📸 Rendre le tableau des snapshots (IndexedDB)
+   * 📸 Rendre le tableau des snapshots (IndexedDB) avec boutons de restauration
    */
   renderSnapshotsTable(snapshots) {
     if (!snapshots || snapshots.length === 0) return '';
     
+    // Trier par timestamp décroissant (plus récent en premier)
+    const sortedSnapshots = [...snapshots].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    
     return `
       <div class="space-y-4">
-        <h4 class="font-semibold text-gray-700">
-          <i class="fas fa-camera mr-2"></i>Derniers Snapshots (${snapshots.length})
-        </h4>
-        ${snapshots.map((snapshot, idx) => `
-          <div class="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center space-x-3">
-                <span class="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-sm font-medium">
-                  #${snapshot.id || idx + 1}
-                </span>
-                <span class="text-sm text-gray-600">
-                  ${snapshot.timestamp ? new Date(snapshot.timestamp).toLocaleString('fr-FR') : 'Date inconnue'}
-                </span>
-              </div>
-              <span class="text-xs text-gray-400">
-                ${snapshot.data ? `${Array.isArray(snapshot.data) ? snapshot.data.length : 0} lignes` : '-'}
-              </span>
-            </div>
-            ${snapshot.reason ? `
-              <p class="text-sm text-gray-500">
-                <i class="fas fa-tag mr-1"></i>${snapshot.reason}
-              </p>
-            ` : ''}
+        <div class="flex items-center justify-between">
+          <h4 class="font-semibold text-gray-700">
+            <i class="fas fa-camera mr-2"></i>Snapshots disponibles (${snapshots.length})
+          </h4>
+          <div class="text-xs text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+            <i class="fas fa-info-circle mr-1"></i>Cliquez sur "Restaurer" pour récupérer les données
           </div>
-        `).join('')}
+        </div>
+        
+        <!-- Alerte d'avertissement -->
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-start gap-3">
+          <i class="fas fa-exclamation-triangle text-amber-500 mt-0.5"></i>
+          <div class="text-sm text-amber-800">
+            <strong>Attention :</strong> La restauration remplacera toutes les données actuelles du tableau par celles du snapshot sélectionné. Cette action est irréversible.
+          </div>
+        </div>
+        
+        ${sortedSnapshots.map((snapshot, idx) => {
+          const snapshotId = snapshot.id || snapshot.timestamp || idx;
+          const dataCount = snapshot.data ? (Array.isArray(snapshot.data) ? snapshot.data.length : 0) : 0;
+          const timestamp = snapshot.timestamp ? new Date(snapshot.timestamp) : null;
+          const timeAgo = timestamp ? this.getTimeAgo(timestamp.getTime()) : 'Date inconnue';
+          const isRecent = timestamp && (Date.now() - timestamp.getTime()) < 30 * 60 * 1000; // < 30 min
+          
+          return `
+          <div class="bg-white border-2 ${isRecent ? 'border-green-200' : 'border-gray-200'} rounded-lg p-4 hover:shadow-lg transition-all">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-4">
+                <!-- Numéro du snapshot -->
+                <div class="flex flex-col items-center">
+                  <span class="bg-indigo-600 text-white w-10 h-10 rounded-full flex items-center justify-center font-bold">
+                    ${sortedSnapshots.length - idx}
+                  </span>
+                  ${isRecent ? '<span class="text-xs text-green-600 mt-1">Récent</span>' : ''}
+                </div>
+                
+                <!-- Infos du snapshot -->
+                <div>
+                  <div class="font-semibold text-gray-900">
+                    ${timestamp ? timestamp.toLocaleString('fr-FR', { 
+                      weekday: 'short', 
+                      day: '2-digit', 
+                      month: '2-digit', 
+                      hour: '2-digit', 
+                      minute: '2-digit' 
+                    }) : 'Date inconnue'}
+                  </div>
+                  <div class="text-sm text-gray-500">
+                    <i class="fas fa-clock mr-1"></i>${timeAgo}
+                    <span class="mx-2">•</span>
+                    <i class="fas fa-table mr-1"></i>${dataCount} lignes
+                  </div>
+                  ${snapshot.reason ? `
+                    <div class="text-xs text-gray-400 mt-1">
+                      <i class="fas fa-tag mr-1"></i>${snapshot.reason}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+              
+              <!-- Boutons d'action -->
+              <div class="flex items-center gap-2">
+                <button onclick="window.saveStatusIndicator.previewSnapshot(${snapshotId})"
+                        style="padding: 8px 16px; background: #3B82F6; color: white; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 14px;">
+                  <i class="fas fa-eye"></i>
+                  Aperçu
+                </button>
+                <button onclick="window.saveStatusIndicator.confirmRestoreSnapshot(${snapshotId}, '${timestamp ? timestamp.toLocaleString('fr-FR') : 'N/A'}')"
+                        style="padding: 8px 16px; background: #10B981; color: white; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600;">
+                  <i class="fas fa-undo-alt"></i>
+                  Restaurer
+                </button>
+              </div>
+            </div>
+          </div>
+        `}).join('')}
       </div>
     `;
+  }
+  
+  /**
+   * 👁️ Aperçu d'un snapshot
+   */
+  async previewSnapshot(snapshotId) {
+    console.log(`👁️ [v9.8.8] Aperçu snapshot #${snapshotId}`);
+    
+    try {
+      const snapshot = await this.getSnapshotById(snapshotId);
+      if (!snapshot || !snapshot.data) {
+        alert('❌ Snapshot introuvable ou vide');
+        return;
+      }
+      
+      // Créer un modal d'aperçu
+      const previewModal = document.createElement('div');
+      previewModal.id = 'snapshot-preview-modal';
+      previewModal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 20px;';
+      
+      const data = Array.isArray(snapshot.data) ? snapshot.data : [];
+      const timestamp = snapshot.timestamp ? new Date(snapshot.timestamp).toLocaleString('fr-FR') : 'N/A';
+      
+      previewModal.innerHTML = `
+        <div style="background: white; border-radius: 16px; max-width: 900px; width: 100%; max-height: 80vh; overflow: hidden; box-shadow: 0 25px 50px rgba(0,0,0,0.3);">
+          <div style="background: linear-gradient(135deg, #3B82F6, #8B5CF6); color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h3 style="margin: 0; font-size: 18px; font-weight: bold;">
+                <i class="fas fa-eye" style="margin-right: 10px;"></i>Aperçu du Snapshot
+              </h3>
+              <p style="margin: 5px 0 0 0; font-size: 14px; opacity: 0.9;">${timestamp} - ${data.length} lignes</p>
+            </div>
+            <button onclick="document.getElementById('snapshot-preview-modal').remove()" 
+                    style="background: rgba(255,255,255,0.2); border: none; color: white; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; font-size: 18px;">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div style="padding: 20px; max-height: 60vh; overflow-y: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+              <thead>
+                <tr style="background: #F3F4F6;">
+                  <th style="padding: 12px; text-align: left; border-bottom: 2px solid #E5E7EB;">Heure</th>
+                  <th style="padding: 12px; text-align: center; border-bottom: 2px solid #E5E7EB;">Équipe</th>
+                  <th style="padding: 12px; text-align: right; border-bottom: 2px solid #E5E7EB;">Produit</th>
+                  <th style="padding: 12px; text-align: right; border-bottom: 2px solid #E5E7EB;">Conforme</th>
+                  <th style="padding: 12px; text-align: right; border-bottom: 2px solid #E5E7EB;">Arrêt</th>
+                  <th style="padding: 12px; text-align: left; border-bottom: 2px solid #E5E7EB;">Commentaire</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.map((row, i) => `
+                  <tr style="background: ${i % 2 === 0 ? 'white' : '#F9FAFB'};">
+                    <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; font-weight: 500;">${row.hour || '-'}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center;">
+                      <span style="background: #DBEAFE; color: #1E40AF; padding: 2px 8px; border-radius: 12px; font-size: 12px;">T${row.team_number || '-'}</span>
+                    </td>
+                    <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; color: ${row.quantity_produced ? '#059669' : '#9CA3AF'};">${row.quantity_produced ?? '-'}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; color: ${row.quantity_compliant ? '#059669' : '#9CA3AF'};">${row.quantity_compliant ?? '-'}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: right; color: ${row.downtime_minutes > 0 ? '#DC2626' : '#9CA3AF'};">${row.downtime_minutes ?? '-'}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #6B7280; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${row.operator_comment || '-'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div style="padding: 16px 20px; background: #F9FAFB; border-top: 1px solid #E5E7EB; display: flex; justify-content: flex-end; gap: 12px;">
+            <button onclick="document.getElementById('snapshot-preview-modal').remove()"
+                    style="padding: 10px 20px; background: #6B7280; color: white; border: none; border-radius: 8px; cursor: pointer;">
+              Fermer
+            </button>
+            <button onclick="document.getElementById('snapshot-preview-modal').remove(); window.saveStatusIndicator.confirmRestoreSnapshot(${snapshotId}, '${timestamp}')"
+                    style="padding: 10px 20px; background: #10B981; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">
+              <i class="fas fa-undo-alt" style="margin-right: 8px;"></i>Restaurer ce snapshot
+            </button>
+          </div>
+        </div>
+      `;
+      
+      document.body.appendChild(previewModal);
+      
+      // Fermer en cliquant en dehors
+      previewModal.addEventListener('click', (e) => {
+        if (e.target === previewModal) previewModal.remove();
+      });
+      
+    } catch (error) {
+      console.error('❌ Erreur aperçu snapshot:', error);
+      alert('❌ Erreur lors de l\'aperçu: ' + error.message);
+    }
+  }
+  
+  /**
+   * ⚠️ Confirmer la restauration d'un snapshot
+   */
+  confirmRestoreSnapshot(snapshotId, timestamp) {
+    console.log(`⚠️ [v9.8.8] Demande restauration snapshot #${snapshotId}`);
+    
+    const confirmed = confirm(
+      `⚠️ RESTAURATION DE DONNÉES\n\n` +
+      `Vous allez restaurer le snapshot du:\n${timestamp}\n\n` +
+      `Cette action va:\n` +
+      `• Remplacer TOUTES les données actuelles du tableau\n` +
+      `• Sauvegarder les nouvelles données dans D1\n\n` +
+      `Cette action est IRRÉVERSIBLE.\n\n` +
+      `Êtes-vous sûr de vouloir continuer ?`
+    );
+    
+    if (confirmed) {
+      this.restoreSnapshot(snapshotId);
+    }
+  }
+  
+  /**
+   * 🔄 Restaurer un snapshot
+   */
+  async restoreSnapshot(snapshotId) {
+    console.log(`🔄 [v9.8.8] Restauration snapshot #${snapshotId}...`);
+    
+    try {
+      // Afficher un loader
+      this.showRestoreLoader();
+      
+      // Récupérer le snapshot
+      const snapshot = await this.getSnapshotById(snapshotId);
+      if (!snapshot || !snapshot.data) {
+        throw new Error('Snapshot introuvable ou vide');
+      }
+      
+      const data = Array.isArray(snapshot.data) ? snapshot.data : [];
+      console.log(`📦 [v9.8.8] Snapshot contient ${data.length} lignes`);
+      
+      // Utiliser le système de récupération du 4-layer si disponible
+      if (window.fourLayerSaveSystem?.recoverFromLayer4) {
+        await window.fourLayerSaveSystem.recoverFromLayer4(snapshotId);
+      } else {
+        // Fallback: restauration manuelle
+        await this.manualRestore(data);
+      }
+      
+      // Fermer le loader et le modal
+      this.hideRestoreLoader();
+      document.getElementById('database-data-modal')?.classList.add('hidden');
+      
+      // Notification de succès
+      this.showToast('success', `✅ Restauration réussie ! ${data.length} lignes restaurées.`);
+      
+      // Recharger les données de production
+      if (window.productionDashboard?.loadProductionData) {
+        setTimeout(() => {
+          window.productionDashboard.loadProductionData();
+        }, 1000);
+      }
+      
+    } catch (error) {
+      console.error('❌ Erreur restauration:', error);
+      this.hideRestoreLoader();
+      alert('❌ Erreur lors de la restauration: ' + error.message);
+    }
+  }
+  
+  /**
+   * 🔧 Restauration manuelle des données
+   */
+  async manualRestore(data) {
+    console.log(`🔧 [v9.8.8] Restauration manuelle de ${data.length} lignes...`);
+    
+    for (const row of data) {
+      try {
+        // Sauvegarder chaque ligne via l'API
+        const response = await fetch('/api/production/ensure', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: row.production_date || row.date,
+            hour: row.hour,
+            team_number: row.team_number,
+            quantity_produced: row.quantity_produced,
+            quantity_compliant: row.quantity_compliant,
+            downtime_minutes: row.downtime_minutes || 0,
+            operator_comment: row.operator_comment || ''
+          })
+        });
+        
+        if (!response.ok) {
+          console.warn(`⚠️ Erreur sauvegarde ligne ${row.hour}:`, await response.text());
+        }
+      } catch (err) {
+        console.error(`❌ Erreur ligne ${row.hour}:`, err);
+      }
+    }
+    
+    console.log(`✅ [v9.8.8] Restauration manuelle terminée`);
+  }
+  
+  /**
+   * 📦 Récupérer un snapshot par ID
+   */
+  async getSnapshotById(snapshotId) {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('ProductionBackups', 1);
+      
+      request.onerror = () => reject(new Error('Erreur ouverture IndexedDB'));
+      
+      request.onsuccess = (event) => {
+        const db = event.target.result;
+        
+        if (!db.objectStoreNames.contains('snapshots')) {
+          reject(new Error('Store snapshots non trouvé'));
+          return;
+        }
+        
+        const transaction = db.transaction(['snapshots'], 'readonly');
+        const store = transaction.objectStore('snapshots');
+        const getRequest = store.get(snapshotId);
+        
+        getRequest.onsuccess = () => resolve(getRequest.result);
+        getRequest.onerror = () => reject(new Error('Erreur lecture snapshot'));
+      };
+    });
+  }
+  
+  /**
+   * ⏳ Afficher le loader de restauration
+   */
+  showRestoreLoader() {
+    const loader = document.createElement('div');
+    loader.id = 'restore-loader';
+    loader.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 10003; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white;';
+    loader.innerHTML = `
+      <div style="text-align: center;">
+        <i class="fas fa-spinner fa-spin" style="font-size: 48px; margin-bottom: 20px;"></i>
+        <h3 style="font-size: 24px; margin: 0 0 10px 0;">Restauration en cours...</h3>
+        <p style="opacity: 0.8;">Veuillez patienter, ne fermez pas cette page.</p>
+      </div>
+    `;
+    document.body.appendChild(loader);
+  }
+  
+  /**
+   * ⏳ Masquer le loader de restauration
+   */
+  hideRestoreLoader() {
+    document.getElementById('restore-loader')?.remove();
   }
   
   /**
