@@ -71,7 +71,20 @@ async function initializeNewSystem() {
     return false;
   }
   
-  // 1.3: Vérifier état
+  // 1.3: 🔥 v9.6.84: Charger TransitionManager (gestion transitions de mode)
+  try {
+    if (!window.TransitionManager) {
+      await import('./transition-manager.js');
+      console.log('✅ [Bootstrap] TransitionManager chargé');
+    } else {
+      console.log('✅ [Bootstrap] TransitionManager déjà disponible');
+    }
+  } catch (error) {
+    console.error('❌ [Bootstrap] Erreur chargement TransitionManager:', error);
+    // Non bloquant - le système peut fonctionner sans
+  }
+  
+  // 1.4: Vérifier état
   if (!window.ProductionState || !window.ProductionSync) {
     console.error('❌ [Bootstrap] Système incomplet');
     return false;

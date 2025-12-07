@@ -110,14 +110,39 @@ export function calculateDowntime(quantityProduced, hour = null, theoreticalHour
 }
 
 /**
- * Calcule la performance en pourcentage
+ * 🔥 v9.6.95: CORRECTION NORME AFNOR - Performance basée sur temps de fonctionnement réel
+ * 
+ * AVANT (FAUX): Performance = Production / (Cadence × 60min)
+ * APRÈS (CORRECT): Performance = Production / (Cadence × Temps_Fonctionnement)
+ * 
+ * EXEMPLE:
+ * - Heure de 60min avec 10min d'arrêt → Temps fonctionnement = 50min
+ * - Production: 2000 pièces, Cadence: 40 pièces/min
+ * - AVANT: 2000 / 2400 = 83.3% (FAUX - pénalise injustement)
+ * - APRÈS: 2000 / 2000 = 100% (CORRECT - machine parfaite pendant fonctionnement)
+ * 
  * @param {number} quantityProduced - Quantité produite
- * @param {number} theoreticalHourlyTarget - Objectif horaire théorique
+ * @param {number} theoreticalHourlyTarget - Objectif horaire théorique (pour 60 min)
+ * @param {number} operatingMinutes - Temps de fonctionnement réel en minutes (60 - downtime)
  * @returns {number} - Performance en % (0-100+)
  */
-export function calculatePerformance(quantityProduced, theoreticalHourlyTarget = 2400) {
+export function calculatePerformance(quantityProduced, theoreticalHourlyTarget = 2400, operatingMinutes = 60) {
+  // 🛡️ Protection division par zéro
   if (quantityProduced === 0 || theoreticalHourlyTarget === 0) return 0;
-  return Math.round((quantityProduced / theoreticalHourlyTarget) * 100);
+  if (operatingMinutes <= 0) return 0; // Si aucun temps de fonctionnement, performance = 0
+  
+  // 🔥 v9.6.95 NORME AFNOR: Objectif ajusté au temps de fonctionnement RÉEL
+  // Cadence par minute
+  const ratePerMinute = theoreticalHourlyTarget / 60;
+  // Objectif pour le temps de fonctionnement réel
+  const adjustedTarget = ratePerMinute * operatingMinutes;
+  
+  // Performance = Production réelle / Objectif ajusté
+  const performance = (quantityProduced / adjustedTarget) * 100;
+  
+  console.log(`📊 [v9.6.95 PERF AFNOR] Prod=${quantityProduced}, OpMin=${operatingMinutes}, Target=${adjustedTarget.toFixed(0)} → ${performance.toFixed(1)}%`);
+  
+  return Math.round(performance);
 }
 
 /**
@@ -321,12 +346,39 @@ export function calculateTRSMetrics(tableData, hourlyTarget = 2400) {
     ? ((totalProductionMinutes - totalDowntimeTRG) / totalProductionMinutes * 100) 
     : 0;
   
-  // Calcul performance (production réelle / production théorique AJUSTÉE)
-  // 🔥 v4.0.94: Objectif théorique basé sur temps RÉEL, pas nombre de créneaux
-  const theoreticalTotal = (totalProductionMinutes / 60) * hourlyTarget;
-  const performance = theoreticalTotal > 0 
-    ? (totalProduced / theoreticalTotal * 100) 
+  // 🔥🔥🔥 v9.6.95: CORRECTION NORME AFNOR - Performance basée sur TEMPS DE FONCTIONNEMENT 🔥🔥🔥
+  // AVANT (FAUX): Performance = Production / (Cadence × Temps_Total)
+  // APRÈS (CORRECT): Performance = Production / (Cadence × (Temps_Total - Temps_Arrêt))
+  //
+  // PRINCIPE AFNOR:
+  // - Disponibilité juge si la machine TOURNE (Temps_Total vs Temps_Arrêt)
+  // - Performance juge si la machine TOURNE VITE quand elle tourne (vitesse réelle vs nominale)
+  // - Ces deux métriques sont INDÉPENDANTES
+  
+  // Temps de fonctionnement réel = Temps total - Arrêts (on utilise TRG car inclut tous arrêts)
+  const operatingMinutesTRS = Math.max(0, totalProductionMinutes - totalDowntimeTRS);
+  const operatingMinutesTRG = Math.max(0, totalProductionMinutes - totalDowntimeTRG);
+  
+  console.log(`⏱️ [v9.6.95 AFNOR] Temps total: ${totalProductionMinutes}min`);
+  console.log(`   🔵 Temps fonctionnement TRS (hors arrêts non planifiés): ${operatingMinutesTRS}min`);
+  console.log(`   🟢 Temps fonctionnement TRG (hors tous arrêts): ${operatingMinutesTRG}min`);
+  
+  // 🔥 v9.6.95 NORME AFNOR: Objectif basé sur temps de FONCTIONNEMENT, pas temps total
+  // Pour TRS: on utilise le temps de fonctionnement hors arrêts non planifiés
+  // Pour TRG: on utilise le temps de fonctionnement hors tous arrêts
+  const ratePerMinute = hourlyTarget / 60; // Cadence par minute
+  
+  // Objectif ajusté au temps de fonctionnement réel
+  // On utilise operatingMinutesTRG car la Performance doit refléter la vitesse quand la machine TOURNE
+  const theoreticalForOperatingTime = operatingMinutesTRG > 0 
+    ? ratePerMinute * operatingMinutesTRG 
     : 0;
+  
+  const performance = theoreticalForOperatingTime > 0 
+    ? (totalProduced / theoreticalForOperatingTime * 100) 
+    : 0;
+  
+  console.log(`📊 [v9.6.95 PERF AFNOR] Production=${totalProduced}, Objectif(${operatingMinutesTRG}min)=${theoreticalForOperatingTime.toFixed(0)} → Performance=${performance.toFixed(1)}%`);
   
   // Calcul qualité (conformes / produits)
   const quality = totalProduced > 0 

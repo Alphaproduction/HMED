@@ -90,6 +90,467 @@ window.showFormatChangeInReport = state.showFormatChangeInReport;
 // 🔥 v9.5.39: Initialiser la liste des changements
 window.formatChanges = state.formatChanges;
 
+// ====================================================================
+// 🔥 v9.6.68: ÉDITION QUANTITÉS PAR ÉQUIPE DANS RAPPORT AIC
+// Permet à l'opérateur de corriger les quantités si mal déclarées
+// ====================================================================
+
+/**
+ * Démarrer l'édition d'une valeur d'équipe
+ * @param {number} team - Numéro d'équipe (1 ou 2)
+ * @param {string} field - Champ à éditer ('produced' ou 'compliant')
+ * @param {number} currentValue - Valeur actuelle
+ */
+window.editTeamProduction = function(team, field, currentValue) {
+  console.log(`✏️ [v9.6.68] Édition Équipe ${team}, ${field} = ${currentValue}`);
+  
+  const elementId = `team${team}${field.charAt(0).toUpperCase() + field.slice(1)}Value`;
+  const element = document.getElementById(elementId);
+  if (!element) {
+    console.error(`❌ Élément ${elementId} non trouvé`);
+    return;
+  }
+  
+  // Créer l'input d'édition
+  const originalValue = currentValue;
+  element.innerHTML = `
+    <input type="number" 
+           id="${elementId}Input" 
+           value="${currentValue}" 
+           min="0"
+           style="width: 100px; padding: 6px 10px; font-size: 18px; font-weight: bold; text-align: center; 
+                  border: 2px solid #3b82f6; border-radius: 6px; outline: none;"
+           data-original="${originalValue}"
+           data-team="${team}"
+           data-field="${field}" />
+    <div style="display: flex; gap: 4px; justify-content: center; margin-top: 6px;">
+      <button onclick="saveTeamProduction(${team}, '${field}')" 
+              style="background: #10b981; color: white; border: none; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+        ✓ OK
+      </button>
+      <button onclick="cancelTeamEdit(${team}, '${field}', ${originalValue})" 
+              style="background: #ef4444; color: white; border: none; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+        ✕
+      </button>
+    </div>
+  `;
+  
+  // Focus sur l'input
+  const input = document.getElementById(`${elementId}Input`);
+  if (input) {
+    input.focus();
+    input.select();
+    
+    // Gestion des touches
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        saveTeamProduction(team, field);
+      } else if (e.key === 'Escape') {
+        cancelTeamEdit(team, field, originalValue);
+      }
+    });
+  }
+};
+
+/**
+ * Annuler l'édition
+ */
+window.cancelTeamEdit = function(team, field, originalValue) {
+  const elementId = `team${team}${field.charAt(0).toUpperCase() + field.slice(1)}Value`;
+  const element = document.getElementById(elementId);
+  if (element) {
+    const color = field === 'produced' ? 
+      (team === 1 ? '#1e40af' : '#9d174d') : '#10b981';
+    element.innerHTML = `
+      <span style="font-size: 22px; font-weight: bold; color: ${color};">${originalValue.toLocaleString()}</span>
+      <button onclick="editTeamProduction(${team}, '${field}', ${originalValue})" 
+              style="margin-left: 8px; background: transparent; border: 1px solid #d1d5db; padding: 2px 8px; 
+                     border-radius: 4px; cursor: pointer; font-size: 11px; color: #6b7280;"
+              title="Modifier cette valeur">
+        ✏️
+      </button>
+    `;
+  }
+};
+
+/**
+ * Sauvegarder la modification
+ */
+window.saveTeamProduction = async function(team, field) {
+  const elementId = `team${team}${field.charAt(0).toUpperCase() + field.slice(1)}Value`;
+  const input = document.getElementById(`${elementId}Input`);
+  if (!input) return;
+  
+  const newValue = parseInt(input.value) || 0;
+  const originalValue = parseInt(input.dataset.original) || 0;
+  
+  if (newValue === originalValue) {
+    cancelTeamEdit(team, field, originalValue);
+    return;
+  }
+  
+  // Demander la raison
+  const reason = prompt(
+    `📝 Correction Équipe ${team}\n\n` +
+    `${field === 'produced' ? '🏭 Produite' : '✅ Conforme'}\n` +
+    `Ancienne valeur: ${originalValue.toLocaleString()}\n` +
+    `Nouvelle valeur: ${newValue.toLocaleString()}\n\n` +
+    `Raison de la correction (optionnel):`,
+    ''
+  );
+  
+  if (reason === null) {
+    cancelTeamEdit(team, field, originalValue);
+    return;
+  }
+  
+  // Obtenir la date courante du rapport
+  const currentDate = window.dashboard?.currentDate || new Date().toISOString().split('T')[0];
+  const fieldName = field === 'produced' ? 'quantity_produced' : 'quantity_compliant';
+  
+  console.log(`💾 [v9.6.68] Sauvegarde: Équipe ${team}, ${fieldName} = ${newValue}`);
+  
+  try {
+    // Désactiver l'input
+    input.disabled = true;
+    input.style.opacity = '0.5';
+    
+    const response = await fetch('/api/production/team-correction', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: currentDate,
+        team: team,
+        field: fieldName,
+        value: newValue,
+        reason: reason || null
+      })
+    });
+    
+    const result = await response.json();
+    
+    if (!result.success) {
+      throw new Error(result.error || 'Erreur de sauvegarde');
+    }
+    
+    console.log(`✅ [v9.6.82] Correction sauvegardée:`, result);
+    
+    // 🔥 v9.6.82: Si on modifie Produite, Conforme est automatiquement mis à jour
+    if (field === 'produced' && result.correction?.autoAdjusted) {
+      showAICToast(`✅ Équipe ${team} mise à jour:\n🏭 Produite: ${originalValue.toLocaleString()} → ${newValue.toLocaleString()}\n✅ Conforme: auto-ajusté à ${newValue.toLocaleString()}`, 'success');
+      
+      // Mettre à jour aussi l'affichage de Conforme
+      const compliantElementId = `team${team}CompliantValue`;
+      const compliantElement = document.getElementById(compliantElementId);
+      if (compliantElement) {
+        compliantElement.innerHTML = `
+          <span style="font-size: 22px; font-weight: bold; color: #10b981;">${newValue.toLocaleString()}</span>
+          <button onclick="editTeamProduction(${team}, 'compliant', ${newValue})" 
+                  style="margin-left: 8px; background: transparent; border: 1px solid #d1d5db; padding: 2px 8px; 
+                         border-radius: 4px; cursor: pointer; font-size: 11px; color: #6b7280;"
+                  title="Modifier cette valeur">
+            ✏️
+          </button>
+        `;
+      }
+    } else {
+      showAICToast(`✅ Équipe ${team} mise à jour: ${originalValue.toLocaleString()} → ${newValue.toLocaleString()}`, 'success');
+    }
+    
+    // Mettre à jour l'affichage avec la nouvelle valeur
+    const color = field === 'produced' ? 
+      (team === 1 ? '#1e40af' : '#9d174d') : '#10b981';
+    const element = document.getElementById(elementId);
+    if (element) {
+      element.innerHTML = `
+        <span style="font-size: 22px; font-weight: bold; color: ${color};">${newValue.toLocaleString()}</span>
+        <button onclick="editTeamProduction(${team}, '${field}', ${newValue})" 
+                style="margin-left: 8px; background: transparent; border: 1px solid #d1d5db; padding: 2px 8px; 
+                       border-radius: 4px; cursor: pointer; font-size: 11px; color: #6b7280;"
+                title="Modifier cette valeur">
+          ✏️
+        </button>
+      `;
+    }
+    
+    // 🔥 v9.6.82: Mettre à jour aussi les rebuts (Produite - Conforme = 0 quand égaux)
+    if (field === 'produced') {
+      const rebutsElementId = `team${team}RebutsValue`;
+      const rebutsElement = document.getElementById(rebutsElementId);
+      if (rebutsElement) {
+        rebutsElement.innerHTML = `<span style="font-size: 22px; font-weight: bold; color: #dc2626;">0</span>`;
+      }
+    }
+    
+    // 🚨 v9.6.77: PROTECTION COMPLÈTE CONTRE ÉCRASEMENT
+    // CAUSE RACINE DÉFINITIVE: D1 eventual consistency + loadProductionData() + événements input
+    // SOLUTION: Flag global + Cache local avec priorité absolue
+    console.log('🚨 [v9.6.77] ACTIVATION PROTECTION CORRECTION ÉQUIPE AIC');
+    window.TEAM_CORRECTION_IN_PROGRESS = true;
+    window.TEAM_CORRECTION_TIMESTAMP = Date.now();
+    
+    // 🔥 v9.6.77: SYNCHRONISATION COMPLÈTE après correction
+    console.log('🔄 [v9.6.77] Synchronisation complète après correction équipe...');
+    
+    try {
+      // 0️⃣ CRITIQUE: Vider le buffer ProductionSync pour éviter réécriture des anciennes valeurs
+      if (window.ProductionSync) {
+        console.log('🧹 [v9.6.77] Nettoyage ProductionSync avant synchronisation...');
+        window.ProductionSync.syncBuffer?.clear();
+        window.ProductionSync.clearDirtyRows?.();
+        // Annuler tous les timers de debounce en attente
+        if (window.ProductionSync.debounceTimers) {
+          window.ProductionSync.debounceTimers.forEach((timer) => clearTimeout(timer));
+          window.ProductionSync.debounceTimers.clear();
+        }
+        if (window.ProductionSync.batchTimer) {
+          clearTimeout(window.ProductionSync.batchTimer);
+          window.ProductionSync.batchTimer = null;
+        }
+        console.log('✅ [v9.6.77] ProductionSync nettoyé - aucune sauvegarde en attente');
+      }
+      
+      // 1️⃣ Récupérer les données fraîches depuis le serveur
+      // 🔥 v9.6.77: Attendre un peu que D1 propage les données (eventual consistency)
+      console.log('⏳ [v9.6.77] Attente 500ms pour propagation D1...');
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      const freshResponse = await fetch(`/api/production/${currentDate}`);
+      const freshData = await freshResponse.json();
+      
+      if (freshData.success && freshData.data) {
+        console.log(`✅ [v9.6.77] ${freshData.data.length} lignes récupérées depuis D1`);
+        
+        // 🚨 v9.6.77: CRÉER CACHE DE CORRECTION AVEC PRIORITÉ ABSOLUE
+        // Ce cache sera utilisé par mergeDataFromD1() pour ignorer les données D1 obsolètes
+        const teamData = freshData.data.filter(r => r.team_number === team);
+        window.TEAM_CORRECTION_CACHE = {
+          timestamp: Date.now(),
+          team: team,
+          date: currentDate,
+          data: teamData,
+          correction: {
+            field: fieldName,
+            oldValue: originalValue,
+            newValue: newValue
+          }
+        };
+        console.log(`✅ [v9.6.77] Cache correction créé: équipe ${team}, ${teamData.length} lignes`);
+        
+        // 2️⃣ Mettre à jour AppContext.freshData (source de vérité)
+        if (window.AppContext) {
+          window.AppContext.freshData = freshData.data;
+          window.AppContext.lastFreshDataUpdate = Date.now();
+          console.log('✅ [v9.6.77] AppContext.freshData synchronisé');
+        }
+        
+        // 3️⃣ Mettre à jour le tableau principal avec les nouvelles valeurs
+        // Trouver les lignes de l'équipe modifiée et mettre à jour les inputs
+        const teamRows = freshData.data.filter((row) => row.team_number === team);
+        let updatedRowsCount = 0;
+        
+        for (const row of teamRows) {
+          const rowId = String(row.id);
+          const tableRow = document.querySelector(`tr[data-id="${rowId}"]`);
+          
+          if (tableRow) {
+            // Mettre à jour quantity_produced
+            const prodInput = tableRow.querySelector('[data-field="quantity_produced"]');
+            if (prodInput && row.quantity_produced !== null) {
+              const newProdValue = parseInt(row.quantity_produced) || 0;
+              if (prodInput.value !== String(newProdValue)) {
+                prodInput.value = newProdValue;
+                updatedRowsCount++;
+                console.log(`🔄 [v9.6.72] Mise à jour tableau: ligne ${rowId} (${row.hour}) produced = ${newProdValue}`);
+              }
+            }
+            
+            // Mettre à jour quantity_compliant
+            const compInput = tableRow.querySelector('[data-field="quantity_compliant"]');
+            if (compInput && row.quantity_compliant !== null) {
+              const newCompValue = parseInt(row.quantity_compliant) || 0;
+              if (compInput.value !== String(newCompValue)) {
+                compInput.value = newCompValue;
+                console.log(`🔄 [v9.6.72] Mise à jour tableau: ligne ${rowId} (${row.hour}) compliant = ${newCompValue}`);
+              }
+            }
+            
+            // 🔥 v9.6.72: Marquer la ligne comme "propre" dans ProductionStateManager
+            // pour éviter que ProductionSync ne la resauvegarde avec les anciennes valeurs
+            if (window.ProductionStateManager?.confirmAndClean) {
+              window.ProductionStateManager.confirmAndClean(rowId);
+            }
+            if (window.ProductionSync?.dirtyRows) {
+              window.ProductionSync.dirtyRows.delete(rowId);
+            }
+          }
+        }
+        
+        console.log(`✅ [v9.6.72] ${updatedRowsCount} lignes du tableau mises à jour pour équipe ${team}`);
+        
+        // 4️⃣ 🔥 v9.6.73: METTRE À JOUR LE RAPPORT AIC avec les nouvelles données
+        // Recalculer les totaux depuis freshData
+        const team1Data = freshData.data.filter((r) => r.team_number === 1);
+        const team2Data = freshData.data.filter((r) => r.team_number === 2);
+        
+        const newTeam1Produced = team1Data.reduce((sum, r) => sum + (parseInt(r.quantity_produced) || 0), 0);
+        const newTeam1Compliant = team1Data.reduce((sum, r) => sum + (parseInt(r.quantity_compliant) || 0), 0);
+        const newTeam2Produced = team2Data.reduce((sum, r) => sum + (parseInt(r.quantity_produced) || 0), 0);
+        const newTeam2Compliant = team2Data.reduce((sum, r) => sum + (parseInt(r.quantity_compliant) || 0), 0);
+        
+        const totalProduced = newTeam1Produced + newTeam2Produced;
+        const totalCompliant = newTeam1Compliant + newTeam2Compliant;
+        const totalRebuts = totalProduced - totalCompliant;
+        
+        console.log(`📊 [v9.6.73] Nouveaux totaux: Team1=${newTeam1Produced}, Team2=${newTeam2Produced}, Total=${totalProduced}`);
+        
+        // Mettre à jour l'affichage du rapport AIC
+        // Team 1 Produit
+        const team1ProdEl = document.getElementById('team1ProducedValue');
+        if (team1ProdEl) {
+          const span = team1ProdEl.querySelector('span');
+          if (span) span.textContent = newTeam1Produced.toLocaleString();
+        }
+        
+        // Team 2 Produit  
+        const team2ProdEl = document.getElementById('team2ProducedValue');
+        if (team2ProdEl) {
+          const span = team2ProdEl.querySelector('span');
+          if (span) span.textContent = newTeam2Produced.toLocaleString();
+        }
+        
+        // Total Produit - Chercher dans TOUT le document les stats du rapport AIC
+        // Structure: div avec style "font-size: 28px" précédé d'un label avec "Produite Total" etc.
+        const reportContainer = document.querySelector('#aicReportModal, .aic-report-modal, [class*="modal"]');
+        const searchContainer = reportContainer || document;
+        
+        // Parcourir tous les divs pour trouver les stats
+        const allDivs = searchContainer.querySelectorAll('div');
+        allDivs.forEach(div => {
+          const text = div.textContent || '';
+          const style = div.getAttribute('style') || '';
+          
+          // Chercher les éléments avec font-size: 28px (les valeurs des stats)
+          if (style.includes('font-size: 28px') || style.includes('font-size:28px')) {
+            const parent = div.parentElement;
+            const parentText = parent?.textContent || '';
+            
+            if (parentText.includes('Produite Total') && !parentText.includes('Équipe')) {
+              div.textContent = totalProduced.toLocaleString();
+              console.log(`✅ [v9.6.73] Produite Total mis à jour: ${totalProduced}`);
+            }
+            else if (parentText.includes('Conforme') && !parentText.includes('Équipe')) {
+              div.textContent = totalCompliant.toLocaleString();
+              console.log(`✅ [v9.6.73] Conforme mis à jour: ${totalCompliant}`);
+            }
+            else if (parentText.includes('Rebuts')) {
+              div.textContent = totalRebuts.toLocaleString();
+              console.log(`✅ [v9.6.73] Rebuts mis à jour: ${totalRebuts}`);
+            }
+          }
+        });
+        
+        // Performance équipes
+        const team1Obj = 2400 * team1Data.length; // approximatif
+        const team2Obj = 2400 * team2Data.length;
+        const team1Perf = team1Obj > 0 ? ((newTeam1Produced / team1Obj) * 100).toFixed(1) : 0;
+        const team2Perf = team2Obj > 0 ? ((newTeam2Produced / team2Obj) * 100).toFixed(1) : 0;
+        const globalPerf = (team1Obj + team2Obj) > 0 ? ((totalProduced / (team1Obj + team2Obj)) * 100).toFixed(1) : 0;
+        
+        console.log(`📊 [v9.6.73] Performance: Team1=${team1Perf}%, Team2=${team2Perf}%, Global=${globalPerf}%`);
+        
+        // 5️⃣ Recalculer les KPIs du dashboard
+        if (window.KPIManager?.recalculate) {
+          window.KPIManager.recalculate('team-correction');
+          console.log('✅ [v9.6.73] KPIs recalculés');
+        } else if (window.dashboard?.updateTRSGauges) {
+          window.dashboard.updateTRSGauges(window.dashboard.getTableData());
+          console.log('✅ [v9.6.73] TRS/TRG recalculés');
+        }
+        
+        // 6️⃣ Rafraîchir le graphique
+        if (window.dashboard?.updateChart) {
+          window.dashboard.updateChart();
+          console.log('✅ [v9.6.73] Graphique mis à jour');
+        }
+        
+        // 7️⃣ Émettre un événement pour que les autres composants se mettent à jour
+        document.dispatchEvent(new CustomEvent('appcontext-updated', { 
+          detail: { source: 'team-correction', team, field } 
+        }));
+        
+        console.log('✅ [v9.6.77] Synchronisation complète terminée');
+        
+        // 8️⃣ 🚨 v9.6.77: Désactiver la protection après un délai étendu
+        // Le délai doit être PLUS LONG que la durée de consistance éventuelle D1 (5-10s)
+        // Le cache reste actif pendant 30s pour protéger contre les écrasements
+        setTimeout(() => {
+          console.log('🔓 [v9.6.77] DÉSACTIVATION PROTECTION CORRECTION ÉQUIPE AIC');
+          window.TEAM_CORRECTION_IN_PROGRESS = false;
+          window.TEAM_CORRECTION_TIMESTAMP = null;
+          // Note: Le cache TEAM_CORRECTION_CACHE reste actif pendant 30s
+          // et sera nettoyé automatiquement par mergeDataFromD1()
+        }, 10000); // 10 secondes de protection (augmenté de 3s)
+      }
+    } catch (syncError) {
+      console.error('⚠️ [v9.6.77] Erreur lors de la synchronisation:', syncError);
+      // Fallback: forcer le rechargement lors du prochain cycle
+      if (window.AppContext) {
+        window.AppContext.forceRefreshOnNextLoad = true;
+      }
+      // 🚨 v9.6.77: Désactiver la protection même en cas d'erreur
+      setTimeout(() => {
+        window.TEAM_CORRECTION_IN_PROGRESS = false;
+        window.TEAM_CORRECTION_TIMESTAMP = null;
+      }, 10000);
+    }
+    
+  } catch (error) {
+    console.error('❌ [v9.6.77] Erreur sauvegarde:', error);
+    showAICToast(`❌ Erreur: ${error.message}`, 'error');
+    cancelTeamEdit(team, field, originalValue);
+    // 🚨 v9.6.77: Désactiver la protection même en cas d'erreur (délai plus court pour erreurs)
+    setTimeout(() => {
+      window.TEAM_CORRECTION_IN_PROGRESS = false;
+      window.TEAM_CORRECTION_TIMESTAMP = null;
+    }, 5000);
+  }
+};
+
+/**
+ * Afficher un toast dans le rapport AIC
+ */
+window.showAICToast = function(message, type = 'info') {
+  // Vérifier si un conteneur de toast existe déjà
+  let toastContainer = document.getElementById('aicToastContainer');
+  if (!toastContainer) {
+    toastContainer = document.createElement('div');
+    toastContainer.id = 'aicToastContainer';
+    toastContainer.style.cssText = 'position: fixed; bottom: 20px; right: 20px; z-index: 10000;';
+    document.body.appendChild(toastContainer);
+  }
+  
+  const toast = document.createElement('div');
+  toast.style.cssText = `
+    padding: 12px 20px;
+    margin-top: 8px;
+    border-radius: 8px;
+    color: white;
+    font-size: 14px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    animation: slideIn 0.3s ease;
+    background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
+  `;
+  toast.innerHTML = message;
+  toastContainer.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+};
+
   // ====================================================================
   // PARTIE 2: GESTION SÉCURITÉ DYNAMIQUE
   // ====================================================================
@@ -1593,6 +2054,27 @@ window.formatChanges = state.formatChanges;
       const key = `${hour}_${team}`;
       const justification = this.justifiedDowntimes?.get(key);
       
+      // 🔥 v9.7.4 FIX COMPLET: Inclure impactTRS depuis justifiedDowntimes pour calcul TRS correct
+      // DIAGNOSTIC: Vérifier que justifiedDowntimes contient bien impactTRS
+      let impactTRS = 1; // Défaut: arrêt non planifié
+      
+      if (justification) {
+        // Chercher impactTRS dans différentes sources possibles
+        if (justification.impactTRS !== undefined) {
+          impactTRS = justification.impactTRS;
+        } else if (justification.justifications && justification.justifications.length > 0) {
+          // Multi-justification: prendre le max (si une seule est non-planifiée, impacte TRS)
+          impactTRS = Math.max(...justification.justifications.map(j => 
+            j.impactTRS !== undefined ? j.impactTRS : 1
+          ));
+        }
+        
+        // 🔍 DEBUG v9.7.4
+        if (downtime > 0) {
+          console.log(`🔍 [v9.7.4 AIC DEBUG] ${key}: downtime=${downtime}min, impactTRS=${impactTRS}, justif.impactTRS=${justification.impactTRS}`);
+        }
+      }
+      
       data.push({
         hour,
         team,
@@ -1601,7 +2083,8 @@ window.formatChanges = state.formatChanges;
         rejects,
         downtime,
         comment,
-        justification
+        justification,
+        impactTRS  // 🔥 v9.7.3: CRITIQUE - Ajouter impactTRS pour TRS rapport = TRS jauges
       });
     });
     
@@ -1661,38 +2144,33 @@ window.formatChanges = state.formatChanges;
       }
     });
     
-    // 🔥 v9.5.7 FIX: FORMULES UNIFIÉES (identiques à production-calculations.js)
-    // TRS = Disponibilité TRS × Performance × Qualité / 10000
-    // TRG = Disponibilité TRG × Performance × Qualité / 10000
+    // 🔥 v9.7.6 FIX DÉFINITIF: COPIER DIRECTEMENT les valeurs des jauges principales
+    // Plus de recalcul - le rapport AIC affiche EXACTEMENT les mêmes valeurs que les jauges
     
-    const totalMinutes = productionData.length * 60;
+    // 📊 Lire TRS et TRG directement depuis les jauges de la page principale
+    const mainTRS = parseFloat(document.getElementById('trsValue')?.textContent) || 0;
+    const mainTRG = parseFloat(document.getElementById('trgValue')?.textContent) || 0;
     
-    // Calculer downtime TRS (exclut arrêts planifiés) et TRG (tous arrêts)
-    let downtimeTRS = 0;
-    let downtimeTRG = totalDowntime;
-    productionData.forEach(row => {
-      const impactTRS = row.impactTRS !== undefined ? row.impactTRS : 1;
-      if (impactTRS === 1) {
-        downtimeTRS += (row.downtime || 0);
-      }
-    });
+    // 📊 Lire les autres métriques depuis les jauges si disponibles
+    const mainAvailability = parseFloat(document.getElementById('availabilityValue')?.textContent) || 0;
+    const mainPerformance = parseFloat(document.getElementById('performanceValue')?.textContent) || 0;
+    const mainQuality = parseFloat(document.getElementById('qualityValue')?.textContent) || 0;
     
-    // Disponibilités
-    const availabilityTRS = totalMinutes > 0 ? ((totalMinutes - downtimeTRS) / totalMinutes * 100) : 0;
-    const availabilityTRG = totalMinutes > 0 ? ((totalMinutes - downtimeTRG) / totalMinutes * 100) : 0;
+    console.log(`📊 [v9.7.6 COPIE JAUGES] TRS=${mainTRS}%, TRG=${mainTRG}%`);
+    console.log(`📊 [v9.7.6 COPIE JAUGES] Dispo=${mainAvailability}%, Perf=${mainPerformance}%, Qual=${mainQuality}%`);
     
-    // Performance = Production réelle / Production théorique
-    const performance = totalObjective > 0 ? (totalProduced / totalObjective * 100) : 0;
+    // Utiliser directement les valeurs des jauges
+    const trs = mainTRS.toFixed(1);
+    const trg = mainTRG.toFixed(1);
     
-    // Qualité = Conformes / Produits
-    const quality = totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0;
+    // Calcul TRQ (Taux Rendement Qualité) depuis la qualité des jauges ou depuis les données
+    const trq = mainQuality > 0 ? mainQuality.toFixed(1) : 
+                (totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) : 0);
     
-    // Calcul final TRS et TRG
-    const trs = ((availabilityTRS * performance * quality) / 10000).toFixed(1);
-    const trg = ((availabilityTRG * performance * quality) / 10000).toFixed(1);
-    
-    // Calcul TRQ (Taux Rendement Qualité)
-    const trq = totalProduced > 0 ? ((totalCompliant / totalProduced) * 100).toFixed(1) : 0;
+    // Valeurs de disponibilité/performance/qualité pour le rapport détaillé
+    const availability = mainAvailability || 100;
+    const performance = mainPerformance || (totalObjective > 0 ? (totalProduced / totalObjective * 100) : 0);
+    const quality = mainQuality || (totalProduced > 0 ? (totalCompliant / totalProduced * 100) : 0);
     
     return {
       totalProduced,
@@ -2004,13 +2482,16 @@ window.formatChanges = state.formatChanges;
           </div>
         </div>
 
-        <!-- RÉSUMÉ PRODUCTION - v9.5.15 avec détail par équipe -->
+        <!-- RÉSUMÉ PRODUCTION - v9.6.68 avec édition par équipe -->
         <div class="report-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 24px;">
-          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 16px 0;">
+          <h2 style="font-size: 20px; font-weight: bold; color: #374151; margin: 0 0 4px 0;">
             <i class="fas fa-calculator"></i> Résumé Production
           </h2>
+          <p style="font-size: 12px; color: #6b7280; margin: 0 0 16px 0;">
+            💡 Cliquez sur ✏️ pour corriger une valeur si mal déclarée
+          </p>
           
-          <!-- 🔥 v9.5.15: Production par équipe -->
+          <!-- 🔥 v9.6.68: Production par équipe avec édition -->
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
             <!-- Équipe 1 -->
             <div style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); padding: 16px; border-radius: 12px; border: 2px solid #3b82f6;">
@@ -2024,7 +2505,15 @@ window.formatChanges = state.formatChanges;
                 </div>
                 <div style="background: white; padding: 12px; border-radius: 8px; text-align: center;">
                   <div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;">🏭 Produite</div>
-                  <div style="font-size: 22px; font-weight: bold; color: ${kpis.team1Produced >= kpis.team1Objective ? '#10b981' : '#f59e0b'};">${kpis.team1Produced.toLocaleString()}</div>
+                  <div id="team1ProducedValue" style="display: flex; align-items: center; justify-content: center; gap: 4px;">
+                    <span style="font-size: 22px; font-weight: bold; color: ${kpis.team1Produced >= kpis.team1Objective ? '#10b981' : '#f59e0b'};">${kpis.team1Produced.toLocaleString()}</span>
+                    <button onclick="editTeamProduction(1, 'produced', ${kpis.team1Produced})" 
+                            style="background: transparent; border: 1px solid #d1d5db; padding: 2px 8px; 
+                                   border-radius: 4px; cursor: pointer; font-size: 11px; color: #6b7280;"
+                            title="Modifier cette valeur">
+                      ✏️
+                    </button>
+                  </div>
                 </div>
               </div>
               <div style="margin-top: 8px; text-align: center; font-size: 13px; color: #1e40af;">
@@ -2044,7 +2533,15 @@ window.formatChanges = state.formatChanges;
                 </div>
                 <div style="background: white; padding: 12px; border-radius: 8px; text-align: center;">
                   <div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;">🏭 Produite</div>
-                  <div style="font-size: 22px; font-weight: bold; color: ${kpis.team2Produced >= kpis.team2Objective ? '#10b981' : '#f59e0b'};">${kpis.team2Produced.toLocaleString()}</div>
+                  <div id="team2ProducedValue" style="display: flex; align-items: center; justify-content: center; gap: 4px;">
+                    <span style="font-size: 22px; font-weight: bold; color: ${kpis.team2Produced >= kpis.team2Objective ? '#10b981' : '#f59e0b'};">${kpis.team2Produced.toLocaleString()}</span>
+                    <button onclick="editTeamProduction(2, 'produced', ${kpis.team2Produced})" 
+                            style="background: transparent; border: 1px solid #d1d5db; padding: 2px 8px; 
+                                   border-radius: 4px; cursor: pointer; font-size: 11px; color: #6b7280;"
+                            title="Modifier cette valeur">
+                      ✏️
+                    </button>
+                  </div>
                 </div>
               </div>
               <div style="margin-top: 8px; text-align: center; font-size: 13px; color: #9d174d;">
@@ -2053,7 +2550,7 @@ window.formatChanges = state.formatChanges;
             </div>
           </div>
           
-          <!-- Totaux globaux -->
+          <!-- Totaux globaux avec édition Conforme -->
           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
             <div style="text-align: center; padding: 16px; background: #f9fafb; border-radius: 8px;">
               <div style="font-size: 14px; color: #6b7280; margin-bottom: 8px;">🎯 Objectif Total</div>

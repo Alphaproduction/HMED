@@ -1,5 +1,28 @@
 /**
- * 🔄 PRODUCTION SYNC v9.6.54 - PROTECTION ÉCRASEMENT D1 PAR DOM VIDE
+ * 🔄 PRODUCTION SYNC v9.6.92 - DEEP DIRTY CHECK PRE-LOCK
+ * 
+ * 🚨 CHANGELOG v9.6.92 - DEEP DIRTY CHECK PRE-LOCK (FIX LOCK STORMS):
+ * - NOUVEAU: Deep Dirty Check dans enqueueRow() AVANT création du timer/lock
+ * - NOUVEAU: Comparaison avec AppContext.freshData (source de vérité)
+ * - NOUVEAU: Normalisation stricte: null, "", 0 traités comme équivalents
+ * - FIX: Lock Storms - 17 verrous simultanés bloqués si aucun changement réel
+ * - FIX: enqueueRow() return immédiat si valeur DOM === valeur cache
+ * - RÉSULTAT: 0 lock, 0 requête réseau si données identiques
+ * 
+ * CHANGELOG v9.6.74 - FIX CRITIQUE ÉCRASEMENT APRÈS CORRECTION AIC:
+ * - FIX: Nouveau flag window.TEAM_CORRECTION_IN_PROGRESS
+ * - FIX: enqueueChange() et enqueueRow() BLOQUÉS pendant correction équipe
+ * - FIX: Protection 10 secondes après chaque correction AIC
+ * - CAUSE RACINE: Mise à jour inputs tableau déclenchait enqueueRow()
+ * - CAUSE RACINE: Debounce 2s permettait à d'autres lignes d'être ajoutées
+ * - SOLUTION: Bloquer TOTALEMENT ProductionSync pendant sync AIC
+ * 
+ * CHANGELOG v9.6.71 - CAUSES RACINES:
+ * - FIX #1: normalizeValueForSave() convertit "00" en 0 (number) AVANT envoi
+ * - FIX #2: Protection TRIPLE contre écrasement (DOM vide, AppContext, D1)
+ * - FIX #3: Validation stricte des formats de données (string "00" vs number 0)
+ * - FIX #4: Blocage des valeurs incohérentes (null->0, "00"->0, ""->null)
+ * - FIX #5: Audit enrichi avec détection de valeurs suspectes
  * 
  * CHANGELOG v9.6.54:
  * - FIX CRITIQUE: flushBatch() bloque envoi de 0 si D1 a valeur > 0
@@ -133,6 +156,8 @@ function normalizeValue(value, type) {
   if (type === 'number') {
     // Transforme "", null, undefined en 0 pour la comparaison
     if (value === "" || value === null || value === undefined) return 0;
+    // 🔥 v9.6.71: "00" et "000" sont aussi traités comme 0
+    if (value === "00" || value === "000") return 0;
     // Transforme "730" (string) en 730 (number)
     return Number(value);
   }
@@ -144,6 +169,173 @@ function normalizeValue(value, type) {
   // .trim() est CRUCIAL : il enlève les espaces avant/après
   // "  Panne  " devient "Panne"
   return String(value).trim();
+}
+
+/**
+ * 🔥 v9.6.71: Normalise une valeur POUR SAUVEGARDE (pas juste comparaison)
+ * Convertit les formats invalides en valeurs propres AVANT envoi au serveur
+ * @param {any} value - La valeur brute
+ * @returns {number|null} Valeur normalisée pour DB
+ */
+function normalizeValueForSave(value) {
+  // Cas 1: Valeurs vides = NULL (pas 0!)
+  if (value === "" || value === null || value === undefined) return null;
+  
+  // Cas 2: Strings "0", "00", "000" = 0 (number)
+  if (value === "0" || value === "00" || value === "000") return 0;
+  
+  // Cas 3: Strings numériques = conversion en number
+  if (typeof value === 'string') {
+    const parsed = parseInt(value, 10);
+    if (isNaN(parsed)) return null; // NaN = null
+    return parsed;
+  }
+  
+  // Cas 4: Nombre = tel quel
+  if (typeof value === 'number') {
+    if (isNaN(value)) return null;
+    return Math.max(0, value); // Pas de négatifs
+  }
+  
+  return null;
+}
+
+/**
+ * 🔥 v9.6.71: Détecte si une valeur est suspecte (potentielle corruption)
+ * @param {any} value - La valeur à vérifier
+ * @returns {boolean} true si la valeur est suspecte
+ */
+function isSuspiciousValue(value) {
+  // "00" au lieu de 0 = bug d'affichage DOM
+  if (value === "00" || value === "000") return true;
+  // Chaîne vide alors qu'on attend un nombre
+  if (value === "") return true;
+  // NaN
+  if (typeof value === 'number' && isNaN(value)) return true;
+  // String non numérique
+  if (typeof value === 'string' && value !== '' && isNaN(parseInt(value, 10))) return true;
+  return false;
+}
+
+/**
+ * 🔥 v9.6.92: Normalisation STRICTE pour comparaison Deep Dirty Check
+ * Traite null, "", undefined, 0 comme ÉQUIVALENTS pour éviter faux positifs
+ * @param {any} value - Valeur à normaliser
+ * @returns {number|string} Valeur normalisée pour comparaison stricte
+ */
+function normalizeForComparison(value) {
+  // null, undefined, "" = tous traités comme 0 pour les nombres
+  if (value === null || value === undefined || value === '') return 0;
+  
+  // "00", "000" = 0
+  if (value === "00" || value === "000") return 0;
+  
+  // String numérique = conversion
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed === '') return 0;
+    const parsed = parseInt(trimmed, 10);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+  
+  // Nombre = tel quel (0 si NaN)
+  if (typeof value === 'number') {
+    return isNaN(value) ? 0 : value;
+  }
+  
+  return 0;
+}
+
+/**
+ * 🔥 v9.6.92: Deep Dirty Check PRE-LOCK
+ * Compare les valeurs DOM avec le cache AppContext.freshData
+ * @param {string} rowId - ID de la ligne (format: "05h-06h-1" ou numérique)
+ * @param {Object} domValues - Valeurs lues depuis le DOM
+ * @returns {Object} { isDirty: boolean, reason: string, cacheValues: Object }
+ */
+function deepDirtyCheck(rowId, domValues) {
+  // Récupérer la source de vérité depuis AppContext.freshData
+  const freshData = window.AppContext?.freshData || [];
+  
+  if (freshData.length === 0) {
+    // Pas de cache = on ne peut pas comparer, considérer comme dirty
+    return { isDirty: true, reason: 'NO_CACHE', cacheValues: null };
+  }
+  
+  // Trouver la ligne correspondante dans le cache
+  // Supporter les deux formats de rowId: "05h-06h" ou numérique
+  let cacheRow = null;
+  
+  // Format 1: ID numérique direct
+  if (/^\d+$/.test(rowId)) {
+    cacheRow = freshData.find(r => String(r.id) === String(rowId));
+  }
+  
+  // Format 2: "HHh-HHh-team" ou "HHh-HHh_team"
+  if (!cacheRow) {
+    const match = rowId.match(/^(\d{2}h-\d{2}h)[_-]?(\d)?$/);
+    if (match) {
+      const hour = match[1];
+      const team = match[2] ? parseInt(match[2]) : null;
+      cacheRow = freshData.find(r => {
+        const hourMatch = r.hour === hour;
+        const teamMatch = team === null || r.team_number === team;
+        return hourMatch && teamMatch;
+      });
+    }
+  }
+  
+  // Format 3: Chercher par hour et team depuis le DOM element
+  if (!cacheRow) {
+    const rowElement = document.querySelector(`tr[data-id="${rowId}"]`);
+    if (rowElement) {
+      const hour = rowElement.dataset.hour;
+      const team = parseInt(rowElement.dataset.team);
+      cacheRow = freshData.find(r => r.hour === hour && r.team_number === team);
+    }
+  }
+  
+  if (!cacheRow) {
+    // Ligne non trouvée dans le cache = nouvelle ligne ou erreur
+    return { isDirty: true, reason: 'NOT_IN_CACHE', cacheValues: null };
+  }
+  
+  // Normaliser les valeurs pour comparaison stricte
+  const domProduced = normalizeForComparison(domValues.quantity_produced ?? domValues.produced);
+  const domCompliant = normalizeForComparison(domValues.quantity_compliant ?? domValues.compliant);
+  const domComment = (domValues.operator_comment ?? domValues.comment ?? '').trim();
+  
+  const cacheProduced = normalizeForComparison(cacheRow.quantity_produced);
+  const cacheCompliant = normalizeForComparison(cacheRow.quantity_compliant);
+  const cacheComment = (cacheRow.operator_comment || '').trim();
+  
+  // Comparer
+  const producedChanged = domProduced !== cacheProduced;
+  const compliantChanged = domCompliant !== cacheCompliant;
+  const commentChanged = domComment !== cacheComment;
+  
+  const isDirty = producedChanged || compliantChanged || commentChanged;
+  
+  if (!isDirty) {
+    Logger.debug(`🛡️ [v9.6.92 DEEP DIRTY CHECK] ${rowId}: IDENTIQUE au cache → SKIP`);
+    Logger.debug(`   DOM: produced=${domProduced}, compliant=${domCompliant}, comment="${domComment}"`);
+    Logger.debug(`   CACHE: produced=${cacheProduced}, compliant=${cacheCompliant}, comment="${cacheComment}"`);
+  }
+  
+  return {
+    isDirty,
+    reason: isDirty ? 'VALUES_CHANGED' : 'NO_CHANGE',
+    changes: isDirty ? {
+      produced: producedChanged ? `${cacheProduced} → ${domProduced}` : null,
+      compliant: compliantChanged ? `${cacheCompliant} → ${domCompliant}` : null,
+      comment: commentChanged ? `"${cacheComment}" → "${domComment}"` : null
+    } : null,
+    cacheValues: {
+      produced: cacheProduced,
+      compliant: cacheCompliant,
+      comment: cacheComment
+    }
+  };
 }
 
 /**
@@ -236,8 +428,8 @@ class ProductionSync {
     // Initialiser IndexedDB
     this.initIndexedDB();
     
-    console.log('%c🔄 PRODUCTION SYNC v9.6.2 - BATCH OPTIMISÉ', 
-      'background: #059669; color: #fff; font-size: 16px; padding: 8px;');
+    console.log('%c🔄 PRODUCTION SYNC v9.6.71 - FIX CAUSES RACINES ÉCRASEMENT', 
+      'background: #DC2626; color: #fff; font-size: 16px; padding: 8px;');
     Logger.info('✅ Batch Manager Initialisé');
     Logger.info(`   - Debounce: ${this.BATCH_DELAY}ms`);
     Logger.info(`   - Max batch size: ${this.MAX_BATCH_SIZE}`);
@@ -285,45 +477,103 @@ class ProductionSync {
   /**
    * Ajoute une modification au buffer de synchronisation
    * @param {Object} rowData - Données de la ligne {id, hour, team_number, quantity_produced, ...}
+   * 🛡️ v9.6.86: Utilise ProtectionManager.shouldAllowSave() centralisé
    */
   enqueueChange(rowData) {
-    // 🔒 v9.6.45: Bloquer si un rollback est en cours
-    if (window.ROLLBACK_IN_PROGRESS === true) {
-      Logger.warn(`🔒 [v9.6.45] enqueueChange(${rowData.id}) BLOQUÉ - Rollback en cours (protection valeur restaurée)`);
-      return;
+    const rowId = String(rowData.id);
+    
+    // 🛡️ v9.6.86 FIX: Utiliser ProtectionManager centralisé pour TOUTES les protections
+    // Remplace les 5+ vérifications de flags séparées par UN SEUL point de contrôle
+    if (window.ProtectionManager) {
+      const decision = window.ProtectionManager.shouldAllowSave({
+        source: 'ProductionSync.enqueueChange',
+        rowId: rowId,
+        context: { 
+          hour: rowData.hour, 
+          team: rowData.team_number 
+        }
+      });
+      
+      if (!decision.allowed) {
+        Logger.warn(`🛡️ [v9.6.86 PM] enqueueChange(${rowId}) BLOQUÉ - ${decision.reason} (code: ${decision.code})`);
+        return;
+      }
+    } else {
+      // Fallback si ProtectionManager pas encore chargé
+      Logger.warn('⚠️ [v9.6.86] ProtectionManager non disponible - fallback anciennes protections');
+      
+      // 🚫 LEGACY: Anciennes vérifications comme fallback
+      if (window.MODE_TRANSITION_IN_PROGRESS === true) {
+        Logger.warn(`🚫 [v9.6.86 LEGACY] enqueueChange(${rowId}) BLOQUÉ - Transition de mode en cours`);
+        return;
+      }
+      if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+        const elapsed = window.TEAM_CORRECTION_TIMESTAMP ? Date.now() - window.TEAM_CORRECTION_TIMESTAMP : 0;
+        Logger.warn(`🚨 [v9.6.86 LEGACY] enqueueChange(${rowId}) BLOQUÉ - Correction équipe AIC en cours (${Math.round(elapsed/1000)}s)`);
+        return;
+      }
+      if (window.ROLLBACK_IN_PROGRESS === true) {
+        Logger.warn(`🔒 [v9.6.86 LEGACY] enqueueChange(${rowId}) BLOQUÉ - Rollback en cours`);
+        return;
+      }
+      if (this.isInPauseMode()) {
+        Logger.warn(`🔒 [v9.6.86 LEGACY] enqueueChange(${rowId}) BLOQUÉ - Mode historique D2`);
+        return;
+      }
+      if (window.IS_RESETTING) {
+        Logger.debug(`enqueueChange(${rowId}) BLOQUÉ - Reset en cours`);
+        return;
+      }
     }
     
-    // 🔒 v9.6.14: Bloquer si en mode historique (D2 - lecture seule)
-    if (this.isInPauseMode()) {
-      Logger.warn(`🔒 [v9.6.14] enqueueChange(${rowData.id}) BLOQUÉ - Mode historique D2 (lecture seule)`);
-      return;
+    // 🔥 v9.6.71 FIX CAUSE RACINE #1: NORMALISER les valeurs AVANT tout traitement
+    // PROBLÈME: DOM peut contenir "00" (string) au lieu de 0 (number)
+    // SOLUTION: Convertir toutes les valeurs suspectes en format propre
+    const rawProduced = rowData.quantity_produced;
+    const rawCompliant = rowData.quantity_compliant;
+    const comment = rowData.operator_comment || '';
+    
+    // 🔥 v9.6.71: Détection valeurs suspectes (debug)
+    if (isSuspiciousValue(rawProduced) || isSuspiciousValue(rawCompliant)) {
+      Logger.warn(`⚠️ [v9.6.71 SUSPICIOUS] enqueueChange(${rowData.id}) détecté:`, {
+        rawProduced: `"${rawProduced}" (${typeof rawProduced})`,
+        rawCompliant: `"${rawCompliant}" (${typeof rawCompliant})`
+      });
     }
     
-    // 🔒 Bloquer si reset en cours
-    if (window.IS_RESETTING) {
-      Logger.debug(`enqueueChange(${rowData.id}) BLOQUÉ - Reset en cours`);
-      return;
-    }
+    // 🔥 v9.6.71: Normaliser pour sauvegarde ("00" -> 0, "" -> null, etc.)
+    const produced = normalizeValueForSave(rawProduced);
+    const compliant = normalizeValueForSave(rawCompliant);
+    
+    // Mettre à jour rowData avec les valeurs normalisées
+    rowData.quantity_produced = produced;
+    rowData.quantity_compliant = compliant;
     
     // 🚨 v9.6.13 FIX CRITIQUE: BLOQUER IMMÉDIATEMENT les lignes vides
     // PROBLÈME: Lors du changement de date/historique, le DOM est vidé,
     // autoSaveRow lit les champs vides → NULL → écraserait les données D1
     // SOLUTION: Rejeter EN AMONT les lignes sans données réelles
-    const produced = rowData.quantity_produced;
-    const compliant = rowData.quantity_compliant;
-    const comment = rowData.operator_comment || '';
-    
     if (produced === null && compliant === null && comment === '') {
       Logger.warn(`🛑 [v9.6.13] enqueueChange(${rowData.id}) REJETÉ - ligne vide (produced=null, compliant=null)`);
       return; // NE PAS ajouter au buffer, NE PAS marquer dirty
     }
     
-    const rowId = String(rowData.id);
-    
-    // 🔥 v9.6.17: Récupérer l'ancienne valeur pour audit et dirty check
+    // 🔥 v9.6.71 FIX CAUSE RACINE #2: BLOQUER si tentative d'écraser une valeur existante avec 0/null
+    // PROBLÈME: Session obsolete peut envoyer 0 alors que D1 a déjà 462
+    // Note v9.6.88: rowId déjà déclaré ligne 354, ne pas redéclarer
     const oldValue = this.getOldValueForRow(rowId);
     
+    if (oldValue && (produced === 0 || produced === null)) {
+      const existingValue = normalizeValueForSave(oldValue.quantity_produced);
+      if (existingValue !== null && existingValue > 0) {
+        Logger.warn(`🚨 [v9.6.71 PROTECTION] enqueueChange(${rowId}) BLOQUÉ - tentative d'écraser ${existingValue} avec ${produced}`);
+        Logger.warn(`   └─ Source: DOM/State peut être désynchronisé, ancienne valeur préservée`);
+        return; // PROTÉGER la valeur existante
+      }
+    }
+    
     // 🔥 v9.6.41 DIRTY CHECK INTELLIGENT: Comparer OLD vs NEW avec normalisation
+    // Note: rowId et oldValue sont déjà définis plus haut (v9.6.71)
     // Évite les sauvegardes fantômes causées par:
     // - null vs 0 (pas de différence réelle)
     // - "  Panne  " vs "Panne" (espaces invisibles)
@@ -405,16 +655,73 @@ class ProductionSync {
   /**
    * 🔥 MÉTHODE LEGACY: enqueueRow (pour compatibilité avec ancien code)
    * Redirige vers enqueueChange avec construction du payload
+   * 🛡️ v9.6.86: Utilise ProtectionManager.shouldAllowSave() centralisé
+   * 🛡️ v9.6.92: DEEP DIRTY CHECK PRE-LOCK - Bloque AVANT timer si pas de changement
    */
   enqueueRow(rowId, values = null) {
-    // 🔒 v9.6.14: Bloquer si en mode historique
-    if (this.isInPauseMode()) {
-      Logger.warn(`🔒 [v9.6.14] enqueueRow(${rowId}) BLOQUÉ - Mode historique D2`);
-      return;
-    }
-    if (window.IS_RESETTING) return;
-    
     const stringRowId = String(rowId);
+    
+    // 🛡️ v9.6.86 FIX: Utiliser ProtectionManager centralisé pour TOUTES les protections
+    if (window.ProtectionManager) {
+      const decision = window.ProtectionManager.shouldAllowSave({
+        source: 'ProductionSync.enqueueRow',
+        rowId: stringRowId
+      });
+      
+      if (!decision.allowed) {
+        Logger.warn(`🛡️ [v9.6.86 PM] enqueueRow(${stringRowId}) BLOQUÉ - ${decision.reason}`);
+        return;
+      }
+    } else {
+      // Fallback si ProtectionManager pas encore chargé
+      if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+        const elapsed = window.TEAM_CORRECTION_TIMESTAMP ? Date.now() - window.TEAM_CORRECTION_TIMESTAMP : 0;
+        Logger.warn(`🚨 [v9.6.86 LEGACY] enqueueRow(${stringRowId}) BLOQUÉ - Correction équipe AIC en cours (${Math.round(elapsed/1000)}s)`);
+        return;
+      }
+      if (this.isInPauseMode()) {
+        Logger.warn(`🔒 [v9.6.86 LEGACY] enqueueRow(${stringRowId}) BLOQUÉ - Mode historique D2`);
+        return;
+      }
+      if (window.IS_RESETTING) return;
+    }
+    
+    // 🔥🔥🔥 v9.6.92: DEEP DIRTY CHECK PRE-LOCK (LE GARDIEN) 🔥🔥🔥
+    // Vérifier AVANT de créer le timer/lock si les données ont RÉELLEMENT changé
+    // Compare DOM values avec AppContext.freshData (source de vérité)
+    const rowElement = document.querySelector(`tr[data-id="${stringRowId}"]`);
+    if (rowElement) {
+      const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
+      const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
+      const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
+      
+      const domValues = {
+        produced: producedInput?.value,
+        compliant: compliantInput?.value,
+        comment: commentInput?.value || ''
+      };
+      
+      // Si values fournis, utiliser ceux-ci à la place
+      if (values) {
+        if (values.produced !== undefined) domValues.produced = values.produced;
+        if (values.compliant !== undefined) domValues.compliant = values.compliant;
+        if (values.comment !== undefined) domValues.comment = values.comment;
+      }
+      
+      const dirtyCheck = deepDirtyCheck(stringRowId, domValues);
+      
+      if (!dirtyCheck.isDirty) {
+        // 🛡️ STOP IMMÉDIAT - Pas de timer, pas de lock, pas de requête
+        Logger.info(`🛡️ [v9.6.92 PRE-LOCK] enqueueRow(${stringRowId}) SKIP - Valeurs identiques au cache`);
+        return; // RETURN IMMÉDIAT
+      }
+      
+      // Log le changement détecté
+      if (dirtyCheck.changes) {
+        Logger.info(`✅ [v9.6.92 PRE-LOCK] enqueueRow(${stringRowId}) ACCEPTÉ - Changements:`, dirtyCheck.changes);
+      }
+    }
+    // 🔥🔥🔥 FIN DEEP DIRTY CHECK 🔥🔥🔥
     
     // Annuler debounce précédent
     if (this.debounceTimers.has(stringRowId)) {
@@ -437,6 +744,7 @@ class ProductionSync {
 
   /**
    * Construit les données d'une ligne depuis DOM ou StateManager
+   * 🔥 v9.6.71: Normalise les valeurs lues pour éviter "00" ou valeurs corrompues
    */
   buildRowData(rowId, values = null) {
     const rowElement = document.querySelector(`tr[data-id="${rowId}"]`);
@@ -446,33 +754,50 @@ class ProductionSync {
     }
     
     // Priorité: valeurs fournies ou StateManager
-    let produced = null;
-    let compliant = null;
+    let rawProduced = null;
+    let rawCompliant = null;
     let comment = '';
     
     if (values) {
-      produced = values.produced;
-      compliant = values.compliant;
+      rawProduced = values.produced;
+      rawCompliant = values.compliant;
       comment = values.comment || '';
     } else if (window.ProductionStateManager) {
       const pending = window.ProductionStateManager.getPendingValues(rowId);
       if (pending) {
-        produced = pending.produced;
-        compliant = pending.compliant;
+        rawProduced = pending.produced;
+        rawCompliant = pending.compliant;
         comment = pending.comment || '';
       }
     }
     
     // Fallback: lire depuis DOM
-    if (produced === null && compliant === null) {
+    if (rawProduced === null && rawCompliant === null) {
       const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
       const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
       const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
       
-      produced = producedInput?.value !== '' ? parseInt(producedInput.value) : null;
-      compliant = compliantInput?.value !== '' ? parseInt(compliantInput.value) : null;
+      // 🔥 v9.6.71: Lire les valeurs brutes du DOM
+      const domProduced = producedInput?.value;
+      const domCompliant = compliantInput?.value;
+      
+      // 🔥 v9.6.71: Détecter valeurs suspectes dans le DOM
+      if (isSuspiciousValue(domProduced) || isSuspiciousValue(domCompliant)) {
+        Logger.warn(`⚠️ [v9.6.71 buildRowData] Valeurs suspectes dans DOM pour ${rowId}:`, {
+          produced: `"${domProduced}" (${typeof domProduced})`,
+          compliant: `"${domCompliant}" (${typeof domCompliant})`
+        });
+      }
+      
+      rawProduced = domProduced !== '' ? domProduced : null;
+      rawCompliant = domCompliant !== '' ? domCompliant : null;
       comment = commentInput?.value || '';
     }
+    
+    // 🔥 v9.6.71 FIX CAUSE RACINE: Normaliser les valeurs AVANT construction
+    // Convertit "00" -> 0, "" -> null, "1000" -> 1000
+    const produced = normalizeValueForSave(rawProduced);
+    const compliant = normalizeValueForSave(rawCompliant);
     
     // Récupérer downtime si disponible
     let downtime = 0;
@@ -487,8 +812,8 @@ class ProductionSync {
       production_date: rowElement.dataset.date || this.getCurrentProductionDate(),
       hour: rowElement.dataset.hour,
       team_number: parseInt(rowElement.dataset.team),
-      quantity_produced: produced,
-      quantity_compliant: compliant,
+      quantity_produced: produced,  // 🔥 v9.6.71: Valeur normalisée
+      quantity_compliant: compliant, // 🔥 v9.6.71: Valeur normalisée
       downtime_minutes: downtime,
       operator_comment: comment,
       // 🔥 v9.6.50: TRAÇABILITÉ OUTIL SOURCE
@@ -539,9 +864,25 @@ class ProductionSync {
     
     for (let i = 0; i < batchPayload.length; i++) {
       const row = batchPayload[i];
-      const produced = row.quantity_produced ?? row.data?.quantity_produced;
-      const compliant = row.quantity_compliant ?? row.data?.quantity_compliant;
+      
+      // 🔥 v9.6.71: Normaliser les valeurs avant vérification et envoi
+      const rawProduced = row.quantity_produced ?? row.data?.quantity_produced;
+      const rawCompliant = row.quantity_compliant ?? row.data?.quantity_compliant;
+      const produced = normalizeValueForSave(rawProduced);
+      const compliant = normalizeValueForSave(rawCompliant);
       const comment = row.operator_comment ?? row.data?.comment ?? '';
+      
+      // 🔥 v9.6.71: Détecter et loguer les valeurs suspectes
+      if (isSuspiciousValue(rawProduced) || isSuspiciousValue(rawCompliant)) {
+        Logger.warn(`⚠️ [v9.6.71 flushBatch] Valeur suspecte détectée pour ${rowIds[i]}:`, {
+          rawProduced: `"${rawProduced}" → ${produced}`,
+          rawCompliant: `"${rawCompliant}" → ${compliant}`
+        });
+      }
+      
+      // 🔥 v9.6.71: Mettre à jour row avec les valeurs normalisées AVANT envoi serveur
+      row.quantity_produced = produced;
+      row.quantity_compliant = compliant;
       
       // Si tous les champs sont vides/null, ignorer cette ligne
       if (produced === null && compliant === null && comment === '') {

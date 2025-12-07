@@ -694,8 +694,17 @@ class TimeTravelManager {
       }
       
       // Mettre à jour la valeur actuelle
+      // 🔧 v9.6.64: Formater la valeur pour enlever .0 inutile (ex: 1000.0 → 1000)
       if (data.cell?.current_value !== undefined) {
-        document.getElementById('ttCurrentValue').textContent = data.cell.current_value ?? '-';
+        let displayValue = data.cell.current_value;
+        if (displayValue !== null && displayValue !== undefined) {
+          // Si c'est un nombre avec .0, enlever la partie décimale inutile
+          const num = parseFloat(displayValue);
+          if (!isNaN(num) && Number.isInteger(num)) {
+            displayValue = num.toString();
+          }
+        }
+        document.getElementById('ttCurrentValue').textContent = displayValue ?? '-';
       }
       
       this.history = data.history || [];
@@ -873,8 +882,18 @@ class TimeTravelManager {
     const actionLabel = this.getActionLabel(entry.action);
     const timestamp = new Date(entry.timestamp).toLocaleString('fr-FR');
     
-    const oldVal = entry.old_value ?? '-';
-    const newVal = entry.new_value ?? '-';
+    // 🔧 v9.6.64: Formater les valeurs pour enlever .0 inutile
+    const formatValue = (val) => {
+      if (val === null || val === undefined) return '-';
+      const num = parseFloat(val);
+      if (!isNaN(num) && Number.isInteger(num)) {
+        return num.toString();
+      }
+      return val;
+    };
+    
+    const oldVal = formatValue(entry.old_value);
+    const newVal = formatValue(entry.new_value);
     
     // 🔥 v9.6.49: Analyser la cause racine
     const cause = this.analyzeCauseRacine(entry);

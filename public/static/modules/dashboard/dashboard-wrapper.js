@@ -67,7 +67,8 @@ export function wrapDashboardWithEvents(dashboardInstance) {
 
   // ====================================================================
   // WRAPPER: displayProductionData()
-  // 🔥 v9.6.38: FIX CRITIQUE - Async/await + protection anti-récursion
+  // 🔥 v9.6.87: FIX CRITIQUE - Protection via ProtectionManager
+  // 🔥 v9.6.38: Async/await + protection anti-récursion
   // PROBLÈME: displayProductionData rappelé avec 0 lignes PENDANT exécution
   // CAUSE: wrapper sync avec fonction async + pas de mutex
   // ====================================================================
@@ -76,26 +77,44 @@ export function wrapDashboardWithEvents(dashboardInstance) {
   let _lastDisplayDataLength = -1; // 🔍 Traçage dernier appel
   
   dashboardInstance.displayProductionData = async function(data) {
-    // 🔒 v9.6.38: Protection anti-récursion CRITIQUE
+    const dataLength = data?.length || 0;
+    
+    // 🔥 v9.6.87: PROTECTION CENTRALISÉE via ProtectionManager
+    if (window.ProtectionManager?.shouldAllowDisplayProductionData) {
+      const pmDecision = window.ProtectionManager.shouldAllowDisplayProductionData(dataLength, {
+        source: 'wrapper',
+        lastValidLength: _lastDisplayDataLength > 0 ? _lastDisplayDataLength : 0
+      });
+      
+      if (!pmDecision.allowed) {
+        console.warn(`🚫 [PM v9.6.87] displayProductionData(${dataLength}) BLOQUÉ: ${pmDecision.reason}`);
+        return; // BLOQUÉ par ProtectionManager
+      }
+    }
+    
+    // 🔒 v9.6.38: Protection anti-récursion CRITIQUE (BACKUP si PM non disponible)
     // Si un appel est déjà en cours, ignorer les appels avec data vide
     if (_displayInProgress) {
-      if (!data || data.length === 0) {
-        console.warn(`🚫 [v9.6.38 MUTEX] displayProductionData(${data?.length || 0}) BLOQUÉ - appel en cours avec ${_lastDisplayDataLength} lignes`);
+      if (!data || dataLength === 0) {
+        console.warn(`🚫 [v9.6.38 MUTEX] displayProductionData(${dataLength}) BLOQUÉ - appel en cours avec ${_lastDisplayDataLength} lignes`);
         return; // IGNORER appel récursif avec données vides
       }
       // Si données non vides, autoriser (mise à jour légitime)
-      console.log(`⚠️ [v9.6.38] displayProductionData(${data.length}) pendant exécution - autorisé car données valides`);
+      console.log(`⚠️ [v9.6.38] displayProductionData(${dataLength}) pendant exécution - autorisé car données valides`);
     }
     
     // 🔒 Verrouiller le mutex
     _displayInProgress = true;
-    _lastDisplayDataLength = data?.length || 0;
+    window._displayDataInProgress = true; // 🔥 v9.6.87: Sync avec window pour PM
+    if (dataLength > 0) {
+      _lastDisplayDataLength = dataLength;
+    }
     
-    console.log(`🔄 [v9.6.38 WRAPPER] displayProductionData DÉBUT - ${data?.length || 0} lignes`);
+    console.log(`🔄 [v9.6.38 WRAPPER] displayProductionData DÉBUT - ${dataLength} lignes`);
     
     // Émettre avant render
     eventBus.emitSync(EVENTS.TABLE.UPDATED, {
-      rowCount: data?.length || 0,
+      rowCount: dataLength,
       team: this.currentTeam
     });
 
@@ -104,18 +123,18 @@ export function wrapDashboardWithEvents(dashboardInstance) {
       const result = await originalDisplayProductionData.call(this, data);
 
       // Sauvegarder dans contexte SEULEMENT si données valides
-      if (data && data.length > 0) {
+      if (data && dataLength > 0) {
         appContext.setShared('productionData', data);
       } else {
-        console.warn(`⚠️ [v9.6.38] setShared SKIP - data vide (${data?.length || 0})`);
+        console.warn(`⚠️ [v9.6.38] setShared SKIP - data vide (${dataLength})`);
       }
 
       // Émettre après render
       eventBus.emitSync(EVENTS.TABLE.RENDERED, {
-        rowCount: data?.length || 0
+        rowCount: dataLength
       });
 
-      console.log(`✅ [v9.6.38 WRAPPER] displayProductionData FIN - ${data?.length || 0} lignes`);
+      console.log(`✅ [v9.6.38 WRAPPER] displayProductionData FIN - ${dataLength} lignes`);
       return result;
     } catch (error) {
       logger.error('[DashboardWrapper] Erreur displayProductionData:', error);
@@ -123,6 +142,7 @@ export function wrapDashboardWithEvents(dashboardInstance) {
     } finally {
       // 🔓 Déverrouiller le mutex
       _displayInProgress = false;
+      window._displayDataInProgress = false; // 🔥 v9.6.87: Sync avec window
     }
   };
 

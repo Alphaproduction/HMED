@@ -1,11 +1,13 @@
 {
-  "version": "9.6.56",
-  "build": "2025-12-06T00:15:00Z",
+  "version": "9.7.7",
+  "build": "2025-12-06T23:00:00Z",
+  "cache_bust": "1765062000000",
   "features": [
-    "FIX SYNTAXE CRITIQUE: Correction erreur else-else dans updateTableRowData",
-    "BYPASS TOTAL: D1>0 + DOM vide → ignore TOUTES protections (PM, locks, legacy)",
-    "Flow corrigé: if-else if-else au lieu de if-else-else invalide",
-    "Protection D1 maintenue dans autoSaveRow/flushBatch",
-    "Source Tool Display v9.6.50"
+    "🔥🔥 v9.7.4: FIX COMPLET RAPPORT AIC TRS/TRG",
+    "🐛 ROOT CAUSE: justifications[] dans justifiedDowntimes manquait impactTRS",
+    "✅ FIX 1: Ajout impactTRS dans chaque justification du tableau",
+    "✅ FIX 2: Calcul globalImpactTRS (max de toutes les justifications)",
+    "✅ FIX 3: Debug logs pour tracer impactTRS dans rapport AIC",
+    "📊 Rapport AIC = Jauges principales (même calcul TRS/TRG)"
   ]
 }

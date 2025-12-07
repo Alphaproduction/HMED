@@ -16,6 +16,55 @@ type Bindings = {
   D2: D1Database   // Historique (D2) - LECTURE SEULE
 }
 
+/**
+ * 🔥 v9.6.62 ROOT CAUSE FIX: Normalisation du format d'heure dans history.ts
+ * 
+ * CAUSE RACINE IDENTIFIÉE:
+ * Les routes history.ts effectuaient des INSERT dans production_data
+ * SANS normaliser le format d'heure, créant des doublons:
+ * - Entrées correctes: '05h-06h' (format HHh-HHh)
+ * - Entrées incorrectes: '05:00' (format HH:MM)
+ * 
+ * Ces doublons contournaient la contrainte UNIQUE car les formats sont différents.
+ * La solution: normaliser TOUTES les heures AVANT insertion.
+ */
+function normalizeHourFormat(hour: string): string {
+  if (!hour) return hour
+  
+  // Mapping des formats HH:00 vers HHh-HHh
+  const hourMapping: Record<string, string> = {
+    '05:00': '05h-06h', '06:00': '06h-07h', '07:00': '07h-08h',
+    '08:00': '08h-09h', '09:00': '09h-10h', '10:00': '10h-11h',
+    '11:00': '11h-12h', '12:00': '12h-13h', '13:00': '13h-14h',
+    '14:00': '14h-15h', '15:00': '15h-16h', '16:00': '16h-17h',
+    '17:00': '17h-18h', '18:00': '18h-19h', '19:00': '19h-20h',
+    '20:00': '20h-21h', '21:00': '21h-22h',
+    // Formats range HH:MM-HH:MM
+    '05:00-06:00': '05h-06h', '06:00-07:00': '06h-07h', '07:00-08:00': '07h-08h',
+    '08:00-09:00': '08h-09h', '09:00-10:00': '09h-10h', '10:00-11:00': '10h-11h',
+    '11:00-12:00': '11h-12h', '12:00-13:00': '12h-13h', '13:00-14:00': '13h-14h',
+    '14:00-15:00': '14h-15h', '15:00-16:00': '15h-16h', '16:00-17:00': '16h-17h',
+    '17:00-18:00': '17h-18h', '18:00-19:00': '18h-19h', '19:00-20:00': '19h-20h',
+    '20:00-21:00': '20h-21h', '21:00-22:00': '21h-22h'
+  }
+  
+  // Si format déjà correct (contient 'h-'), retourner tel quel
+  if (hour.includes('h-')) {
+    return hour
+  }
+  
+  // Sinon, chercher dans le mapping
+  const normalized = hourMapping[hour]
+  if (normalized) {
+    console.log(`🔄 [v9.6.62 HISTORY] Normalisation heure: '${hour}' → '${normalized}'`)
+    return normalized
+  }
+  
+  // Aucune correspondance trouvée, retourner tel quel avec avertissement
+  console.warn(`⚠️ [v9.6.62 HISTORY] Format d'heure non reconnu: '${hour}'`)
+  return hour
+}
+
 export const historyRoutes = new Hono<{ Bindings: Bindings }>()
 
 // ============================================================
@@ -1202,7 +1251,8 @@ historyRoutes.get('/:date', async (c) => {
           // 🔧 v9.6.33: Synchroniser automatiquement vers D2 pour les prochaines fois
           // (fire-and-forget pour ne pas bloquer la réponse)
           try {
-            const syncPromises = (d1Result.results as any[]).map(record => 
+            // 🔥 v9.6.62 FIX: Normaliser le format d'heure pour éviter les doublons HH:00 vs HHh-HHh
+          const syncPromises = (d1Result.results as any[]).map(record => 
               D2.prepare(`
                 INSERT OR REPLACE INTO production_data 
                 (production_date, hour, team_number, quantity_produced, quantity_compliant,
@@ -1211,7 +1261,7 @@ historyRoutes.get('/:date', async (c) => {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
               `).bind(
                 record.production_date,
-                record.hour,
+                normalizeHourFormat(record.hour),
                 record.team_number,
                 record.quantity_produced,
                 record.quantity_compliant,
@@ -1415,6 +1465,9 @@ historyRoutes.post('/sync', async (c) => {
     
     for (const record of records as any[]) {
       try {
+        // 🔥 v9.6.62 FIX: Normaliser le format d'heure
+        const normalizedHour = normalizeHourFormat(record.hour)
+        
         await D2.prepare(`
           INSERT OR REPLACE INTO production_data 
           (production_date, hour, team_number, quantity_produced, quantity_compliant,
@@ -1423,7 +1476,7 @@ historyRoutes.post('/sync', async (c) => {
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         `).bind(
           record.production_date,
-          record.hour,
+          normalizedHour,
           record.team_number,
           record.quantity_produced,
           record.quantity_compliant,
@@ -1557,6 +1610,9 @@ historyRoutes.post('/sync/auto', async (c) => {
     
     for (const record of records as any[]) {
       try {
+        // 🔥 v9.6.62 FIX: Normaliser le format d'heure
+        const normalizedHour = normalizeHourFormat(record.hour)
+        
         await D2.prepare(`
           INSERT OR REPLACE INTO production_data 
           (production_date, hour, team_number, quantity_produced, quantity_compliant,
@@ -1564,7 +1620,7 @@ historyRoutes.post('/sync/auto', async (c) => {
            batch_number, impact_trs, created_at, updated_at, synced_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         `).bind(
-          record.production_date, record.hour, record.team_number,
+          record.production_date, normalizedHour, record.team_number,
           record.quantity_produced, record.quantity_compliant,
           record.downtime_minutes || 0, record.operator_comment || '',
           record.supervisor_comment || '', record.fabrication_order || '',
@@ -1825,7 +1881,8 @@ historyRoutes.post('/backup', async (c) => {
       try {
         // Extraire les données (supporter plusieurs formats)
         const date = record.production_date || record.date
-        const hour = record.hour
+        // 🔥 v9.6.62 FIX: Normaliser le format d'heure pour éviter les doublons
+        const hour = normalizeHourFormat(record.hour)
         const team = record.team_number || record.team
         const produced = record.quantity_produced ?? record.produced
         const compliant = record.quantity_compliant ?? record.compliant
@@ -1915,7 +1972,8 @@ historyRoutes.post('/backup/batch', async (c) => {
       if (change.data) {
         // Format ProductionSync v9.6.x
         date = change.production_date
-        hour = change.hour
+        // 🔥 v9.6.62 FIX: Normaliser le format d'heure
+        hour = normalizeHourFormat(change.hour)
         team = change.team
         produced = change.data.quantity_produced
         compliant = change.data.quantity_compliant
@@ -1924,7 +1982,8 @@ historyRoutes.post('/backup/batch', async (c) => {
       } else {
         // Format legacy
         date = change.production_date || change.date
-        hour = change.hour
+        // 🔥 v9.6.62 FIX: Normaliser le format d'heure
+        hour = normalizeHourFormat(change.hour)
         team = change.team_number || change.team
         produced = change.quantity_produced
         compliant = change.quantity_compliant

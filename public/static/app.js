@@ -1,8 +1,26 @@
 // ====================================================================
 // SYSTÈME DE PRODUCTION - SOLUTIONS CONTEXTUELLES
-// VERSION: v9.6.49 - HISTORIQUE AVEC CAUSE RACINE
-// MISE À JOUR: 2025-12-05
+// VERSION: v9.6.77 - CACHE CORRECTION PRIORITÉ ABSOLUE
+// MISE À JOUR: 2025-12-06
 // 
+// 🚨 v9.6.77 CACHE CORRECTION PRIORITÉ ABSOLUE:
+//    - FIX CRITIQUE: Corrections équipe AIC JAMAIS écrasées
+//    - NOUVEAU: Cache local window.TEAM_CORRECTION_CACHE avec données corrigées
+//    - NOUVEAU: mergeDataFromD1() utilise TOUJOURS le cache si < 30 secondes
+//    - NOUVEAU: Protection étendue à 10 secondes (au lieu de 3-5s)
+//    - CAUSE RACINE DÉFINITIVE: D1 eventual consistency + loadProductionData()
+//
+// 🚨 v9.6.76 BLOCAGE TOTAL ÉVÉNEMENTS:
+//    - FIX CRITIQUE: TOUS les event listeners input bloqués si TEAM_CORRECTION_IN_PROGRESS
+//    - CAUSE RACINE: Les événements input déclenchaient enqueueRow() même avec mise à jour silencieuse
+//    - Points de blocage: document input event, createTableRow listeners, scheduleRowSave
+//    - 5 points de protection ajoutés dans app.js
+//
+// 🚨 v9.6.75 PROTECTION CORRECTION ÉQUIPE AIC:
+//    - FIX CRITIQUE: loadProductionData() bloqué si TEAM_CORRECTION_IN_PROGRESS
+//    - CAUSE RACINE: loadProductionData() après correction écrasait les nouvelles valeurs
+//    - SOLUTION: Flag global + blocage 5 secondes après correction
+//
 // 🔥 v9.6.49 HISTORIQUE CAUSE RACINE:
 //    - NOUVEAU: Analyse intelligente de la CAUSE de chaque changement
 //    - NOUVEAU: Détection automatique des PERTES DE DONNÉES (rouge)
@@ -365,14 +383,23 @@ window.scheduleKPIUpdate = function(source = 'unknown') {
         console.log(`🧮 [KPI MANAGER v9.6.4] Calcul global unique (source: ${source})`);
 
         try {
-            // A. Mise à jour des Jauges TRS/TRG via dashboard
-            if (window.dashboard) {
-                const tableData = window.dashboard.getTableData();
-                if (tableData && tableData.length > 0) {
-                    window.dashboard.updateTRSGauges(tableData);
-                }
-                // B. Mise à jour du graphique
-                window.dashboard.scheduleChartUpdate('kpi_global', 'high');
+            // 🔥🔥🔥 v9.6.97: RECALCUL GLOBAL AFNOR EN TEMPS RÉEL 🔥🔥🔥
+            // PROBLÈME: updateTRSGauges(tableData) sans metrics utilisait getTableData() 
+            // qui lit downtime depuis DOM, potentiellement incorrect
+            // SOLUTION: Toujours recalculer via calculateAllMetrics avec AppContext.freshData
+            if (window.dashboard && window.AppContext?.freshData) {
+                console.log(`🧮 [v9.6.97 AFNOR RT] Recalcul global AFNOR depuis AppContext.freshData...`);
+                
+                // Recalculer les métriques globales avec la formule AFNOR
+                const { global, hourly } = window.dashboard.calculateAllMetrics(
+                    window.AppContext.freshData,
+                    { team: window.dashboard.currentTeam }
+                );
+                
+                // Mettre à jour les jauges avec les metrics recalculées
+                window.dashboard.updateTRSGauges(window.AppContext.freshData, global);
+                
+                console.log(`✅ [v9.6.97 AFNOR RT] Jauges mises à jour: TRS=${global.trs?.toFixed(1)}%, TRG=${global.trg?.toFixed(1)}%, Perf=${global.tauxPerformance?.toFixed(1)}%`);
                 
                 // E. 🚀 v9.6.5: NE PAS appeler updatePriorityAlerts ici
                 // ReactiveAlerts gère les alertes via l'événement kpi-updated
@@ -400,6 +427,120 @@ window.scheduleKPIUpdate = function(source = 'unknown') {
 
         _kpiCalculationTimer = null;
     }, 300); // 300ms = Le temps idéal pour que l'œil humain ne voie pas de latence
+};
+
+// 🔥 v9.7.2: Fonction pour afficher la méthode de calcul TRS/TRG
+window.showTRSCalculationModal = function(type = 'TRS') {
+  console.log(`📊 [v9.7.2] Ouverture modal calcul ${type}`);
+  
+  const modal = document.getElementById('trsCalculationModal');
+  if (!modal) {
+    console.error('❌ Modal trsCalculationModal non trouvé');
+    return;
+  }
+  
+  // Récupérer les métriques actuelles
+  const metrics = window.AppContext?.metrics || {};
+  const trs = metrics.trs || parseFloat(document.getElementById('trsValue')?.textContent) || 0;
+  const trg = metrics.trg || parseFloat(document.getElementById('trgValue')?.textContent) || 0;
+  const availability = metrics.availability || parseFloat(document.getElementById('availabilityValue')?.textContent) || 0;
+  const availabilityTRG = metrics.availabilityTRG || availability;
+  const performance = metrics.tauxPerformance || parseFloat(document.getElementById('performanceValue')?.textContent) || 0;
+  const quality = metrics.tauxQualite || parseFloat(document.getElementById('qualityValue')?.textContent) || 100;
+  
+  // Mettre à jour le header selon le type
+  const header = document.getElementById('trsModalHeader');
+  const title = document.getElementById('trsModalTitle');
+  const formula = document.getElementById('trsFormula');
+  const formulaSection = document.getElementById('trsFormulaSection');
+  const availNote = document.getElementById('availabilityNote');
+  
+  if (type === 'TRS') {
+    header.className = 'p-6 border-b bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-t-2xl';
+    title.textContent = 'Méthode de Calcul TRS';
+    formula.innerHTML = `
+      <div class="text-2xl font-mono font-bold text-blue-700 bg-white p-4 rounded-lg shadow-inner">
+        TRS = Disponibilité × Performance × Qualité
+      </div>
+      <div class="text-sm text-gray-600 mt-2">
+        Taux de Rendement Synthétique - <strong>Exclut les arrêts planifiés</strong>
+      </div>
+    `;
+    formulaSection.className = 'bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-200';
+    availNote.innerHTML = `
+      <strong>Pour TRS:</strong> La disponibilité <strong>EXCLUT</strong> les arrêts planifiés :<br/>
+      <span class="text-green-600">✓ Pause opérateur</span> | 
+      <span class="text-green-600">✓ Maintenance préventive</span> | 
+      <span class="text-green-600">✓ Changement série/format</span> | 
+      <span class="text-green-600">✓ Début/Fin de poste</span>
+    `;
+  } else {
+    header.className = 'p-6 border-b bg-gradient-to-r from-emerald-500 to-green-600 text-white rounded-t-2xl';
+    title.textContent = 'Méthode de Calcul TRG';
+    formula.innerHTML = `
+      <div class="text-2xl font-mono font-bold text-emerald-700 bg-white p-4 rounded-lg shadow-inner">
+        TRG = Disponibilité × Performance × Qualité
+      </div>
+      <div class="text-sm text-gray-600 mt-2">
+        Taux de Rendement Global - <strong>Inclut TOUS les arrêts</strong>
+      </div>
+    `;
+    formulaSection.className = 'bg-gradient-to-br from-emerald-50 to-green-50 p-6 rounded-xl border border-emerald-200';
+    availNote.innerHTML = `
+      <strong>Pour TRG:</strong> La disponibilité <strong>INCLUT</strong> tous les arrêts :<br/>
+      <span class="text-red-600">✗ Arrêts planifiés</span> | 
+      <span class="text-red-600">✗ Arrêts non planifiés</span> | 
+      <span class="text-red-600">✗ Pannes</span> | 
+      <span class="text-red-600">✗ Micro-arrêts</span>
+    `;
+  }
+  
+  // Afficher les valeurs actuelles
+  const currentValuesContainer = document.getElementById('trsCurrentValues');
+  const currentAvailability = type === 'TRS' ? availability : availabilityTRG;
+  const currentResult = type === 'TRS' ? trs : trg;
+  
+  currentValuesContainer.innerHTML = `
+    <div class="bg-white p-4 rounded-lg border shadow-sm text-center">
+      <div class="text-3xl font-bold text-blue-600">${currentAvailability.toFixed(1)}%</div>
+      <div class="text-sm text-gray-500 mt-1">Disponibilité</div>
+      <div class="text-xs text-gray-400">${type === 'TRS' ? '(hors arrêts planifiés)' : '(tous arrêts inclus)'}</div>
+    </div>
+    <div class="bg-white p-4 rounded-lg border shadow-sm text-center">
+      <div class="text-3xl font-bold text-yellow-600">${performance.toFixed(1)}%</div>
+      <div class="text-sm text-gray-500 mt-1">Performance</div>
+      <div class="text-xs text-gray-400">Cadence réelle / théorique</div>
+    </div>
+    <div class="bg-white p-4 rounded-lg border shadow-sm text-center">
+      <div class="text-3xl font-bold text-green-600">${quality.toFixed(1)}%</div>
+      <div class="text-sm text-gray-500 mt-1">Qualité</div>
+      <div class="text-xs text-gray-400">Conforme / produit</div>
+    </div>
+  `;
+  
+  // Afficher le calcul
+  const resultContainer = document.getElementById('trsResultCalculation');
+  const calculatedValue = (currentAvailability * performance * quality) / 10000;
+  const colorClass = type === 'TRS' ? 'text-blue-600' : 'text-emerald-600';
+  
+  resultContainer.innerHTML = `
+    <div class="text-lg font-mono">
+      <span class="text-gray-600">${type} = </span>
+      <span class="text-blue-600">${currentAvailability.toFixed(1)}</span>
+      <span class="text-gray-400"> × </span>
+      <span class="text-yellow-600">${performance.toFixed(1)}</span>
+      <span class="text-gray-400"> × </span>
+      <span class="text-green-600">${quality.toFixed(1)}</span>
+      <span class="text-gray-400"> / 10000 = </span>
+      <span class="text-3xl font-bold ${colorClass}">${currentResult.toFixed(1)}%</span>
+    </div>
+    <div class="text-xs text-gray-500 mt-2">
+      (${currentAvailability.toFixed(2)} × ${performance.toFixed(2)} × ${quality.toFixed(2)}) / 10000 = ${calculatedValue.toFixed(2)}%
+    </div>
+  `;
+  
+  // Afficher le modal
+  modal.classList.remove('hidden');
 };
 
 // Application de Tableau de Production Cosmétique
@@ -1067,35 +1208,10 @@ class ProductionDashboard {
     }
   }
 
-  // 🆕 NOUVELLE FONCTION: Mettre à jour tous les outils du dashboard
-  async updateAllDashboardTools() {
-    console.log(`🚨🚨🚨 [v4.0.151] updateAllDashboardTools() APPELÉ (peut ÉCRASER les valeurs)`);
-    console.trace('🔍 Stack trace:');
-    logger.info('🔄 Mise à jour de tous les outils du dashboard...');
-    try {
-      // 1. Récupérer les données du tableau (y compris tableau détaché)
-      const tableData = this.getTableData();
-      
-      // 2. Mettre à jour tous les KPIs
-      this.updateKPIsFromTableData(tableData);
-      
-      // 🔥 v9.3.23: SUPPRIMÉ - updateMainDashboardCards() redondant avec updateKPIsFromTableData()
-      // Les deux fonctions écrivaient dans les MÊMES éléments DOM causant "nullnullnull"
-      // updateKPIsFromTableData() suffit car elle met à jour totalProduction, conformityRate, totalDowntime, efficiency
-      
-      // 3. Mettre à jour les compteurs TRS/TRG
-      this.updateTRSGauges(tableData);
-      
-      // 5. Mettre à jour le graphique
-      this.updateChartFromTableData(tableData);
-      
-      // 6. Mettre à jour l'état de la ligne
-      
-      logger.info('✅ Tous les outils du dashboard mis à jour');
-    } catch (error) {
-      logger.error('❌ Erreur mise à jour dashboard:', error);
-    }
-  }
+  // 🔥🔥🔥 v9.6.98: SUPPRIMÉ - ANCIENNE DÉFINITION updateAllDashboardTools()
+  // CAUSE RACINE du "Split Brain" TRS: Cette fonction utilisait l'ancienne formule
+  // La vraie fonction est définie plus bas (ligne ~10029) avec la formule AFNOR
+  // Supprimée pour garantir une seule source de vérité
   
   // 🆕 NOUVELLE FONCTION: Récupérer les données du tableau
   getTableData() {
@@ -1368,6 +1484,17 @@ class ProductionDashboard {
       isPlannedDowntime: row.isPlannedDowntime,
       justificationType: row.justificationType
     }));
+    
+    // 🔥 v9.7.0 DIAGNOSTIC: Tracer impactTRS pour chaque ligne
+    console.log(`🔍 [v9.7.0 DIAGNOSTIC impactTRS] ${aggregatedData.length} lignes:`);
+    aggregatedData.forEach(row => {
+      if (row.downtime > 0 || row.hasJustification) {
+        console.log(`   → ${row.hour} T${row.team}: downtime=${row.downtime}min, impactTRS=${row.impactTRS}, hasJustif=${row.hasJustification}, planned=${row.isPlannedDowntime}`);
+      }
+    });
+    const plannedCount = aggregatedData.filter(r => r.impactTRS === 0).length;
+    const unplannedCount = aggregatedData.filter(r => r.impactTRS === 1 && r.downtime > 0).length;
+    console.log(`   📊 RÉSUMÉ: ${plannedCount} planifiés (impactTRS=0), ${unplannedCount} non-planifiés (impactTRS=1 + downtime>0)`);
     
     // Calcul TRS via ProductionCalc sur TOUTES les données agrégées
     const globalMetrics = ProductionCalc.calculateTRSMetrics(aggregatedData, hourlyTarget);
@@ -1698,8 +1825,8 @@ class ProductionDashboard {
     if (currentProduced !== newProduced) {
       const input = row.querySelector('[data-field="quantity_produced"]');
       if (input) {
-        console.log(`🔥🔥🔥 [v9.3.77 WRITE INPUT] ÉCRASEMENT produced: "${currentProduced}" → "${newProduced}"`);
-        console.log(`   → rowId: ${rowId}, data.hour: ${data.hour}, data.team_number: ${data.team_number}`);
+        console.log(`🔥🔥🔥 [v9.6.89 WRITE INPUT] ÉCRASEMENT produced: "${currentProduced}" → "${newProduced}"`);
+        console.log(`   → rowId: ${rowIdNormalized}, data.hour: ${data.hour}, data.team_number: ${data.team_number}`);
         console.log(`   → Timestamp: ${Date.now()}`);
         input.value = newProduced;
         hasChanges = true;
@@ -1710,8 +1837,8 @@ class ProductionDashboard {
     if (currentCompliant !== newCompliant) {
       const input = row.querySelector('[data-field="quantity_compliant"]');
       if (input) {
-        console.log(`🔥🔥🔥 [v9.3.77 WRITE INPUT] ÉCRASEMENT compliant: "${currentCompliant}" → "${newCompliant}"`);
-        console.log(`   → rowId: ${rowId}, data.hour: ${data.hour}, data.team_number: ${data.team_number}`);
+        console.log(`🔥🔥🔥 [v9.6.89 WRITE INPUT] ÉCRASEMENT compliant: "${currentCompliant}" → "${newCompliant}"`);
+        console.log(`   → rowId: ${rowIdNormalized}, data.hour: ${data.hour}, data.team_number: ${data.team_number}`);
         console.log(`   → Timestamp: ${Date.now()}`);
         input.value = newCompliant;
         hasChanges = true;
@@ -1988,6 +2115,40 @@ class ProductionDashboard {
       // Vérifier que c'est un input dans le tableau de production
       if (!target.matches('input[data-field]')) return;
       
+      // 🚨 v9.6.84 FIX CRITIQUE: IGNORER les événements pendant TRANSITION DE MODE
+      // CAUSE RACINE PRINCIPALE: autoSaveRow se déclenche sur DOM vide pendant transition
+      if (window.MODE_TRANSITION_IN_PROGRESS === true) {
+        console.log(`🛑 [v9.6.84] INPUT EVENT IGNORÉ - Transition de mode en cours`);
+        return;
+      }
+      
+      // 🚨 v9.6.84: Vérifier aussi si TransitionManager est en transition
+      if (window.TransitionManager?.isTransitioning) {
+        console.log(`🛑 [v9.6.84] INPUT EVENT IGNORÉ - TransitionManager actif`);
+        return;
+      }
+      
+      // 🚨 v9.6.76 FIX CRITIQUE: IGNORER les événements pendant correction équipe AIC
+      // CAUSE RACINE: La mise à jour programmatique des inputs après correction
+      // déclenche cet event listener qui appelle enqueueRow() avec les ANCIENNES valeurs
+      // du DOM (avant la mise à jour complète), ce qui écrase la correction
+      if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+        console.log(`🛑 [v9.6.76] INPUT EVENT IGNORÉ - Correction équipe AIC en cours`);
+        return;
+      }
+      
+      // 🚨 v9.6.76: Ignorer aussi les mises à jour silencieuses
+      if (target.dataset.silentUpdate === 'true') {
+        console.log(`🛑 [v9.6.76] INPUT EVENT IGNORÉ - Mise à jour silencieuse`);
+        return;
+      }
+      
+      // 🚨 v9.6.84: Ignorer si _blockAutoSave est actif
+      if (window._blockAutoSave === true) {
+        console.log(`🛑 [v9.6.84] INPUT EVENT IGNORÉ - _blockAutoSave actif`);
+        return;
+      }
+      
       const row = target.closest('tr');
       if (!row) return;
       
@@ -2000,11 +2161,44 @@ class ProductionDashboard {
       const numericId = row.dataset.id;
       const rowIdNormalized = `${hour}-${team}`;
       
-      // 🚨🚨🚨 v9.5.6: INSTANT SYNC LOCK - PREMIÈRE INSTRUCTION 🚨🚨🚨
-      // Cette opération est PUREMENT SYNCHRONE - elle bloque AVANT tout autre code
-      // window._instantDirtyLock est un Set global, pas un state React
+      // 🔥🔥🔥 v9.6.93: CHECK-FIRST PATTERN - Dirty Check AVANT Lock 🔥🔥🔥
+      // PROBLÈME v9.5.6: instantLock() créait 17 locks même si valeurs identiques au cache
+      // SOLUTION: Vérifier si valeur a RÉELLEMENT changé AVANT de créer le lock
       if (field === 'quantity_produced' || field === 'quantity_compliant') {
-        // 🚨 LOCK INSTANTANÉ - AVANT TOUTE AUTRE OPÉRATION
+        // 🛡️ v9.6.93: DEEP DIRTY CHECK PRE-LOCK (LE GARDIEN)
+        // Comparer nouvelle valeur avec cache AppContext.freshData
+        const freshData = window.AppContext?.freshData || [];
+        let cacheRow = null;
+        
+        // Trouver la ligne correspondante dans le cache
+        if (numericId) {
+          cacheRow = freshData.find(r => String(r.id) === String(numericId));
+        }
+        if (!cacheRow && hour && team) {
+          cacheRow = freshData.find(r => r.hour === hour && r.team_number === parseInt(team));
+        }
+        
+        // Normalisation stricte pour comparaison
+        const normalizeForCompare = (v) => {
+          if (v === null || v === undefined || v === '') return 0;
+          if (v === '00' || v === '000') return 0;
+          const parsed = parseInt(v, 10);
+          return isNaN(parsed) ? 0 : parsed;
+        };
+        
+        const newValue = normalizeForCompare(value);
+        const cacheValue = cacheRow ? normalizeForCompare(
+          field === 'quantity_produced' ? cacheRow.quantity_produced : cacheRow.quantity_compliant
+        ) : null;
+        
+        // 🛡️ CHECK-FIRST: Si valeur identique au cache, SKIP le lock
+        if (cacheRow !== null && newValue === cacheValue) {
+          console.log(`🛡️ [v9.6.93 CHECK-FIRST] ${rowIdNormalized} SKIP LOCK - Valeur identique au cache (${newValue})`);
+          // Ne PAS créer de lock, ne PAS continuer le traitement
+          return;
+        }
+        
+        // ✅ Valeur a changé → Créer le lock
         if (window.ProductionStateManager) {
           window.ProductionStateManager.instantLock(rowIdNormalized);
           if (numericId) {
@@ -2017,9 +2211,9 @@ class ProductionDashboard {
           if (numericId) window._instantDirtyLock.add(numericId);
         }
         
-        console.log(`🚨 [v9.5.6 INSTANT LOCK] ${rowIdNormalized} + ${numericId || 'N/A'} VERROUILLÉS`);
-        console.log(`   ⏱️ ${Date.now()} - Polling BLOQUÉ INSTANTANÉMENT`);
+        console.log(`✅ [v9.6.93 CHECK-FIRST] ${rowIdNormalized} LOCK CRÉÉ - Changement réel: ${cacheValue} → ${newValue}`);
       }
+      // 🔥🔥🔥 FIN CHECK-FIRST PATTERN 🔥🔥🔥
       
       logger.debug(`⚡ [v9.5.6 DÉLÉGATION] Input détecté: ${field} = ${value} (row: ${rowIdNormalized})`);
       
@@ -2881,16 +3075,30 @@ class ProductionDashboard {
             tableDateFilter.value = this.currentDate;
           }
           
-          // 🔥 v9.6.48: Charger selon le mode déterminé par ModeManager
+          // 🔥 v9.6.60: FORCER rechargement lors d'un changement de MODE
+          // PROBLÈME: modeChanged=true (HISTORY→PRODUCTION) mais dirty rows bloquaient le reload
+          // RÉSULTAT: Données D2 affichées alors qu'on est en mode PRODUCTION
+          // SOLUTION: Si changement de mode, TOUJOURS vider dirty rows et forcer reload
+          
+          if (result.modeChanged) {
+            console.log(`🔄🔄🔄 [v9.6.60] CHANGEMENT DE MODE: ${result.mode} → FORCE RELOAD`);
+            // Vider tous les dirty rows car les données actuelles sont de l'AUTRE mode
+            window.ProductionStateManager?.clearAllDirty?.();
+            window.ProductionSync?.clearDirtyRows?.();
+            console.log(`🧹 [v9.6.60] Dirty rows vidés pour permettre rechargement`);
+          }
+          
           if (result.mode === 'HISTORY') {
-            logger.info(`📖 [v9.6.48 dateChange] MODE HISTORIQUE → Chargement depuis D2`);
+            logger.info(`📖 [v9.6.60 dateChange] MODE HISTORIQUE → Chargement depuis D2`);
             this.loadProductionData();
           } else {
             // Mode PRODUCTION - vérifier dirty rows avant reload
+            // 🔥 v9.6.60: SAUF si changement de mode (déjà vidé ci-dessus)
             const dirtyRows = window.ProductionSync?.getDirtyRows() || new Set();
-            if (dirtyRows.size > 0) {
-              logger.warn(`🛡️ [v9.6.48 dateChange] ${dirtyRows.size} dirty rows → SKIP reload`);
+            if (dirtyRows.size > 0 && !result.modeChanged) {
+              logger.warn(`🛡️ [v9.6.60 dateChange] ${dirtyRows.size} dirty rows → SKIP reload`);
             } else {
+              logger.info(`✏️ [v9.6.60 dateChange] MODE PRODUCTION → Chargement depuis D1`);
               this.loadProductionData();
             }
           }
@@ -3805,11 +4013,13 @@ class ProductionDashboard {
         }
       }
       
-      // 🔥 v4.0.249: Calculer impactTRS global pour cette heure
+      // 🔥 v9.7.1 FIX CRITIQUE: Calculer impactTRS global pour cette heure
       // Si TOUTES les justifications sont planifiées (impactTRS=0), alors impactTRS=0
       // Si AU MOINS UNE justification est non planifiée (impactTRS=1), alors impactTRS=1
+      // 🐛 BUG CORRIGÉ: "j.impactTRS || 1" traitait 0 comme falsy → toujours retournait 1
+      // ✅ FIX: Utiliser "!== undefined" pour gérer correctement impactTRS=0
       const impactTRS = justifications.length > 0
-        ? Math.max(...justifications.map(j => j.impactTRS || 1))
+        ? Math.max(...justifications.map(j => j.impactTRS !== undefined ? j.impactTRS : 1))
         : 1;  // Par défaut, arrêt non justifié impacte TRS
       
       // 🎯 v9.3.53: Gérer quantityRejected correctement avec NULL
@@ -3919,12 +4129,36 @@ class ProductionDashboard {
       ? ((tempsDisponibleTotal - totalDowntimeTRG) / tempsDisponibleTotal * 100)
       : 0;
     
-    // 🔥 v9.4.3: Performance = Production réelle / Production théorique
+    // 🔥🔥🔥 v9.6.96: CORRECTION NORME AFNOR - Performance basée sur TEMPS DE FONCTIONNEMENT 🔥🔥🔥
+    // AVANT (FAUX): Performance = Production / (Cadence × Temps_Total)
+    // APRÈS (CORRECT): Performance = Production / (Cadence × Temps_Fonctionnement_Réel)
+    //
+    // PRINCIPE AFNOR:
+    // - Disponibilité juge SI la machine tourne (Temps_Total vs Temps_Arrêt)
+    // - Performance juge QUELLE VITESSE quand elle tourne (Production / Objectif_Temps_Fonctionnement)
+    // - Ces deux métriques sont INDÉPENDANTES
+    //
+    // EXEMPLE: 60min avec 10min arrêt, 2000 pièces produites, cadence 40/min
+    // AVANT: 2000 / 2400 = 83.3% (FAUX - pénalise injustement)
+    // APRÈS: 2000 / (40 × 50min) = 2000 / 2000 = 100% (CORRECT - machine parfaite)
+    
     const objectifHoraire = this.theoreticalHourlyTarget || this.getCurrentHourlyTarget() || 2400;
-    const theoreticalTotal = (tempsDisponibleTotal / 60) * objectifHoraire;
-    const performance = theoreticalTotal > 0
-      ? (totalProduced / theoreticalTotal * 100)
+    const ratePerMinute = objectifHoraire / 60; // Cadence par minute
+    
+    // Temps de fonctionnement réel = Temps total - Arrêts TRG (tous arrêts)
+    const operatingMinutes = Math.max(0, tempsDisponibleTotal - totalDowntimeTRG);
+    
+    // Objectif ajusté au temps de fonctionnement RÉEL
+    const theoreticalForOperatingTime = operatingMinutes > 0 
+      ? ratePerMinute * operatingMinutes 
       : 0;
+    
+    const performance = theoreticalForOperatingTime > 0
+      ? (totalProduced / theoreticalForOperatingTime * 100)
+      : 0;
+    
+    console.log(`⏱️ [v9.6.96 AFNOR JAUGES] Temps total: ${tempsDisponibleTotal}min, Arrêts: ${totalDowntimeTRG}min → Fonctionnement: ${operatingMinutes}min`);
+    console.log(`📊 [v9.6.96 PERF AFNOR] Production=${totalProduced}, Objectif(${operatingMinutes}min)=${theoreticalForOperatingTime.toFixed(0)} → Performance=${performance.toFixed(1)}%`);
     
     // 🔥 v9.4.3: Qualité = Conformes / Produits
     const quality = totalProduced > 0
@@ -4011,6 +4245,48 @@ class ProductionDashboard {
   // Fusionne les données D1 avec l'état actuel d'AppContext
   // Préserve les quantités non sauvegardées issues de la saisie utilisateur
   mergeDataFromD1(d1Data, currentAppContextData) {
+    // 🚨 v9.6.77: CACHE CORRECTION AIC - PRIORITÉ ABSOLUE
+    // Si une correction a été faite récemment, utiliser le cache au lieu de D1
+    const correctionCache = window.TEAM_CORRECTION_CACHE;
+    const CACHE_VALIDITY_MS = 30000; // 30 secondes de validité
+    
+    if (correctionCache && correctionCache.timestamp) {
+      const cacheAge = Date.now() - correctionCache.timestamp;
+      
+      if (cacheAge < CACHE_VALIDITY_MS && correctionCache.data && correctionCache.data.length > 0) {
+        console.log(`🚨 [v9.6.77] CACHE CORRECTION AIC ACTIF (${Math.round(cacheAge/1000)}s) - PRIORITÉ sur D1`);
+        console.log(`   📦 Cache: ${correctionCache.data.length} lignes pour équipe ${correctionCache.team}`);
+        
+        // Fusionner: utiliser D1 mais REMPLACER les lignes de l'équipe corrigée par le cache
+        const mergedWithCache = d1Data.map(d1Row => {
+          if (d1Row.team_number === correctionCache.team) {
+            // Chercher cette ligne dans le cache
+            const cachedRow = correctionCache.data.find(
+              c => c.hour === d1Row.hour && c.team_number === d1Row.team_number
+            );
+            if (cachedRow) {
+              console.log(`   ✅ [v9.6.77] ${d1Row.hour} T${d1Row.team_number}: Cache=${cachedRow.quantity_produced}/${cachedRow.quantity_compliant} (D1 ignoré)`);
+              return { ...d1Row, ...cachedRow };
+            }
+          }
+          return d1Row;
+        });
+        
+        // Si pas de données AppContext, retourner directement le merge avec cache
+        if (!currentAppContextData || currentAppContextData.length === 0) {
+          logger.info('🔀 [v9.6.77] Pas de données AppContext existantes, utilisation D1+Cache');
+          return mergedWithCache;
+        }
+        
+        // Sinon continuer avec le merge normal mais sur les données du cache
+        d1Data = mergedWithCache;
+      } else if (cacheAge >= CACHE_VALIDITY_MS) {
+        // Cache expiré, le nettoyer
+        console.log(`🧹 [v9.6.77] Cache correction AIC expiré (${Math.round(cacheAge/1000)}s) - nettoyage`);
+        window.TEAM_CORRECTION_CACHE = null;
+      }
+    }
+    
     if (!currentAppContextData || currentAppContextData.length === 0) {
       // Pas de données précédentes, utiliser directement D1
       logger.info('🔀 [PAC v4.0.242] Pas de données AppContext existantes, utilisation D1 directe');
@@ -4149,6 +4425,23 @@ class ProductionDashboard {
   }
 
   async loadProductionData() {
+    // 🚨 v9.6.77: BLOQUER si correction équipe AIC en cours (protection étendue à 10s)
+    // CAUSE RACINE: D1 eventual consistency - données peuvent ne pas être à jour pendant 5-10s
+    if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+      const elapsed = window.TEAM_CORRECTION_TIMESTAMP ? Date.now() - window.TEAM_CORRECTION_TIMESTAMP : 0;
+      const PROTECTION_DURATION = 10000; // 10 secondes de protection
+      
+      if (elapsed < PROTECTION_DURATION) {
+        console.log(`🛑 [v9.6.77] loadProductionData() BLOQUÉ - Correction équipe AIC en cours (${Math.round(elapsed/1000)}s/${PROTECTION_DURATION/1000}s)`);
+        return;
+      } else {
+        // Protection expirée, désactiver le flag
+        console.log(`🔓 [v9.6.77] Protection correction expirée après ${Math.round(elapsed/1000)}s - loadProductionData() autorisé`);
+        window.TEAM_CORRECTION_IN_PROGRESS = false;
+        window.TEAM_CORRECTION_TIMESTAMP = null;
+      }
+    }
+    
     // 🔥 v9.6.52: UTILISER PROTECTION MANAGER pour décision centralisée
     if (window.ProtectionManager) {
       const loadDecision = window.ProtectionManager.shouldAllowD1Load();
@@ -4172,12 +4465,64 @@ class ProductionDashboard {
     
     console.log(`🔄 [v9.6.52] loadProductionData() APPELÉ`);
     
-    // 🔥 v9.6.52: DÉBLOQUER toutes les protections pour permettre le chargement initial
-    // Cela garantit que les données D1 seront affichées sans être bloquées
-    if (window.ProtectionManager) {
-      window.ProtectionManager.forceUnlockAll('D1 Load - début chargement');
-      console.log(`🔓 [v9.6.52] Protections débloquées pour chargement D1`);
+    // 🔥 v9.8.0 FIX OSCILLATION: Détecter si c'est un VRAI changement de date/mode
+    // PROBLÈME: Le nettoyage v9.7.7 s'exécutait à chaque polling (5s), causant forceRebuild=true
+    // SOLUTION: N'activer le "Grand Nettoyage" QUE si la date ou le mode a réellement changé
+    const previousDate = this._lastLoadedDate || null;
+    const previousMode = this._lastLoadedMode || null;
+    const targetDate = this.currentDate;
+    const targetMode = window.IS_HISTORY_MODE ? 'HISTORY' : 'PRODUCTION';
+    
+    const isDateChanged = previousDate !== null && previousDate !== targetDate;
+    const isModeChanged = previousMode !== null && previousMode !== targetMode;
+    const isFirstLoad = previousDate === null;
+    const needsFullReset = isDateChanged || isModeChanged || isFirstLoad;
+    
+    console.log(`🔍 [v9.8.0 ANTI-OSCILLATION] previousDate=${previousDate}, targetDate=${targetDate}, isDateChanged=${isDateChanged}`);
+    console.log(`🔍 [v9.8.0 ANTI-OSCILLATION] previousMode=${previousMode}, targetMode=${targetMode}, isModeChanged=${isModeChanged}`);
+    console.log(`🔍 [v9.8.0 ANTI-OSCILLATION] isFirstLoad=${isFirstLoad}, needsFullReset=${needsFullReset}`);
+    
+    // Mémoriser la date/mode actuel pour la prochaine comparaison
+    this._lastLoadedDate = targetDate;
+    this._lastLoadedMode = targetMode;
+    
+    // 🔥 v9.8.1 FIX OSCILLATION: Communiquer la décision à displayProductionData
+    // Ce flag est lu par displayProductionData pour décider forceRebuild
+    this._forceTableRebuild = needsFullReset;
+    console.log(`🔧 [v9.8.1] _forceTableRebuild = ${needsFullReset}`);
+    
+    // 🔥 v9.8.0: CONDITIONNEL - Ne faire le "Grand Nettoyage" que si nécessaire
+    if (needsFullReset) {
+      console.log(`🔥 [v9.8.0] CHANGEMENT DÉTECTÉ → Activation du Grand Nettoyage`);
+      
+      // 🔥 v9.6.52: DÉBLOQUER toutes les protections pour permettre le chargement initial
+      if (window.ProtectionManager) {
+        window.ProtectionManager.forceUnlockAll('D1 Load - changement date/mode');
+        console.log(`🔓 [v9.6.52] Protections débloquées pour chargement D1`);
+      }
+      
+      // 🔥 v9.7.7 FIX CRITIQUE: Vider le DOM du tableau AVANT de charger les nouvelles données
+      const tableBody = document.getElementById('productionTableBody');
+      if (tableBody) {
+        const inputs = tableBody.querySelectorAll('input[data-field="quantity_produced"], input[data-field="quantity_compliant"]');
+        if (inputs.length > 0) {
+          console.log(`🧹 [v9.7.7] Nettoyage préventif de ${inputs.length} inputs avant chargement D1`);
+          inputs.forEach(input => {
+            input.value = '';
+            input.dataset.cleanedForD1Load = 'true';
+          });
+        }
+      }
+    } else {
+      console.log(`✅ [v9.8.0] POLLING NORMAL → Pas de Grand Nettoyage (useTargetedUpdate sera activé)`);
+      
+      // 🔥 v9.8.1 FIX OSCILLATION: S'assurer que DATE_CHANGE n'est PAS actif pendant polling normal
+      if (window.ProtectionManager?._dateChangeInProgress && !window.ProtectionManager._modeTransitionInProgress) {
+        window.ProtectionManager._dateChangeInProgress = false;
+        console.log(`📅 [v9.8.1] DATE_CHANGE désactivé car polling normal`);
+      }
     }
+    
     console.log(`   📊 StateManager existe: ${stateManagerExists}`);
     console.log(`   📊 StateManager.dirtyCount: ${stateManagerDirtyCount}`);
     console.log(`   📊 ProductionSync.dirtyRows.size: ${syncDirtyCount}`);
@@ -4321,13 +4666,22 @@ class ProductionDashboard {
       
       if (window.ModeManager) {
         // 🔀 Utiliser ModeManager (méthode préférée)
-        // S'assurer que la date est synchronisée
-        await window.ModeManager.setDate(this.currentDate, { silent: true });
+        // 🔥 v9.6.65 FIX CRITIQUE: NE PAS appeler setDate() ici!
+        // ROOT CAUSE: L'appelant (btn-exit-history-mode, btn-return-today) a DÉJÀ défini
+        //             le mode via forceMode: 'PRODUCTION'. Appeler setDate() sans forceMode
+        //             recalcule le mode basé sur la date, écrasant le mode forcé!
+        // SOLUTION: Utiliser directement l'état actuel de ModeManager, qui est la source de vérité
+        
+        // Synchroniser seulement la date interne si différente (sans changer le mode)
+        if (window.ModeManager.currentDate !== this.currentDate) {
+          console.log(`🔄 [v9.6.65] Synchronisation date ModeManager: ${window.ModeManager.currentDate} → ${this.currentDate}`);
+          window.ModeManager._currentDate = this.currentDate; // Mise à jour directe sans recalcul mode
+        }
         
         apiInfo = window.ModeManager.getApiEndpoint(this.currentTeam);
         isHistoryMode = window.ModeManager.isHistory;
         
-        console.log(`🔀 [v9.6.48 ModeManager] Mode: ${apiInfo.mode} | Source: ${apiInfo.source} | Readonly: ${apiInfo.readonly}`);
+        console.log(`🔀 [v9.6.65 ModeManager] Mode: ${apiInfo.mode} | Source: ${apiInfo.source} | Readonly: ${apiInfo.readonly} | Date: ${this.currentDate}`);
       } else {
         // Fallback: calcul legacy
         const today = window.getLocalDateString();
@@ -4446,7 +4800,8 @@ class ProductionDashboard {
               reason: just.reason,
               duration: just.duration_minutes || 0,
               priority: just.priority || 'medium',
-              impactTRS: just.impact_trs || 1
+              // 🔥 v9.7.1 FIX: Utiliser !== undefined pour gérer impactTRS=0 correctement
+              impactTRS: just.impactTRS !== undefined ? just.impactTRS : 1
             });
           });
           
@@ -4807,54 +5162,50 @@ class ProductionDashboard {
           }
         });
         
-        // 🆕 v9.6.48: Lier le bouton "Mode Édition" - utilise ModeManager
+        // 🆕 v9.6.84: Lier le bouton "Mode Édition" - Utilise TransitionManager ATOMIQUE
         document.getElementById('btn-exit-history-mode')?.addEventListener('click', async () => {
-          console.log('🔓 [v9.6.48] Bouton Mode Édition cliqué');
+          console.log('🔓 [v9.6.84] Bouton Mode Édition cliqué');
           
-          if (window.ModeManager) {
-            // Utiliser ModeManager pour basculer proprement
-            await window.ModeManager.setDate(this.currentDate, { forceMode: 'PRODUCTION' });
+          if (window.TransitionManager) {
+            // 🔥 v9.6.84: Utiliser TransitionManager pour transition ATOMIQUE
+            const result = await window.TransitionManager.exitHistoryMode();
+            if (result.success) {
+              console.log(`✅ [v9.6.84] Transition réussie en ${result.duration}ms`);
+            } else {
+              console.error(`❌ [v9.6.84] Transition échouée: ${result.error}`);
+            }
           } else {
-            // Fallback legacy
-            window.FORCE_HISTORY_MODE = false;
+            // Fallback si TransitionManager non chargé
+            console.warn('⚠️ [v9.6.84] TransitionManager non disponible - fallback');
             window.IS_HISTORY_MODE = false;
-            window.ProductionSync?.resume?.();
+            window.FORCE_HISTORY_MODE = false;
+            this.showHistoryModeIndicator(false);
+            await this.loadProductionData();
           }
-          
-          this.showHistoryModeIndicator(false);
-          this.loadProductionData();
-          
-          console.log('✏️ [v9.6.48] Mode PRODUCTION RÉACTIVÉ');
         });
         
-        // 🆕 v9.6.48: Lier le bouton "Retour Aujourd'hui" - utilise ModeManager
+        // 🆕 v9.6.84: Lier le bouton "Retour Aujourd'hui" - Utilise TransitionManager ATOMIQUE
         document.getElementById('btn-return-today')?.addEventListener('click', async () => {
-          console.log('📅 [v9.6.48] Bouton Retour Aujourd\'hui cliqué');
+          console.log('📅 [v9.6.84] Bouton Retour Aujourd\'hui cliqué');
           
-          const today = window.getLocalDateString();
-          
-          if (window.ModeManager) {
-            // Utiliser ModeManager pour basculer proprement vers aujourd'hui
-            await window.ModeManager.switchToProduction();
+          if (window.TransitionManager) {
+            // 🔥 v9.6.84: Utiliser TransitionManager pour transition ATOMIQUE
+            const result = await window.TransitionManager.returnToToday();
+            if (result.success) {
+              console.log(`✅ [v9.6.84] Retour à aujourd'hui réussi en ${result.duration}ms`);
+            } else {
+              console.error(`❌ [v9.6.84] Retour à aujourd'hui échoué: ${result.error}`);
+            }
           } else {
-            // Fallback legacy
-            window.FORCE_HISTORY_MODE = false;
+            // Fallback si TransitionManager non chargé
+            console.warn('⚠️ [v9.6.84] TransitionManager non disponible - fallback');
+            const today = window.getLocalDateString();
             window.IS_HISTORY_MODE = false;
-            window.ProductionSync?.resume?.();
+            window.FORCE_HISTORY_MODE = false;
+            this.currentDate = today;
+            this.showHistoryModeIndicator(false);
+            await this.loadProductionData();
           }
-          
-          // Mettre à jour la date dans l'UI
-          const dateInput = document.getElementById('productionDate');
-          if (dateInput) {
-            dateInput.value = today;
-          }
-          this.currentDate = today;
-          window.AppContext.currentDate = today;
-          
-          this.showHistoryModeIndicator(false);
-          this.loadProductionData();
-          
-          console.log('📅✅ [v9.6.48] RETOUR À AUJOURD\'HUI - Mode PRODUCTION');
         });
       }
       
@@ -4883,14 +5234,16 @@ class ProductionDashboard {
   }
   
   async displayProductionData(data) {  // 🔧 v4.0.187: ASYNC pour attendre API justifications
-    // 🔥 v9.3.77: LOG TRAÇAGE displayProductionData
-    console.log(`🔥🔥🔥 [v9.3.77 DISPLAY DATA] displayProductionData appelé avec ${data?.length || 0} lignes`);
+    // 🔥 v9.6.58: LOG TRAÇAGE COMPLET displayProductionData
+    console.log(`🔥🔥🔥 [v9.6.58 DISPLAY DATA] displayProductionData appelé avec ${data?.length || 0} lignes`);
     console.log(`   → Timestamp: ${Date.now()}`);
     console.log(`   → dirtyRows.size: ${window.ProductionSync?.getDirtyRows()?.size || 0}`);
+    console.log(`   → _displayDataInProgress (avant): ${this._displayDataInProgress}`);
+    console.log(`   → _lastValidDataLength (avant): ${this._lastValidDataLength}`);
     
     // 🔒 v9.6.38: PROTECTION - data doit être un tableau
     if (!Array.isArray(data)) {
-      console.error(`❌ [v9.6.38] displayProductionData: data n'est pas un tableau!`, typeof data);
+      console.error(`❌ [v9.6.58] displayProductionData: data n'est pas un tableau!`, typeof data);
       data = [];
     }
     
@@ -4898,36 +5251,48 @@ class ProductionDashboard {
     if (typeof this._displayDataInProgress === 'undefined') {
       this._displayDataInProgress = false;
       this._lastValidDataLength = 0;
+      console.log(`   → Mutex initialisé à false`);
     }
     
     // 🔥 v9.6.40 FIX CRITIQUE: BLOQUER appels avec 0 lignes si des données valides ont été affichées récemment
-    // PROBLÈME: displayProductionData(0) appelé pendant/après displayProductionData(6) → table vidée
-    // SOLUTION: Ignorer tout appel avec 0 lignes si _lastValidDataLength > 0 (tableau non vide affiché)
     if (data.length === 0 && this._lastValidDataLength > 0) {
-      console.warn(`🚫 [v9.6.40] displayProductionData(0) BLOQUÉ - dernier affichage valide: ${this._lastValidDataLength} lignes`);
+      console.warn(`🚫 [v9.6.58] displayProductionData(0) BLOQUÉ - dernier affichage valide: ${this._lastValidDataLength} lignes`);
       console.warn(`   → _displayDataInProgress: ${this._displayDataInProgress}`);
       console.warn(`   → Appel ignoré pour éviter de vider le tableau`);
       return;
     }
     
-    // 🔒 v9.6.38: PROTECTION MUTEX - Si exécution déjà en cours → BLOQUER
+    // 🔒 v9.6.58: PROTECTION MUTEX AVEC TIMEOUT - Forcer déblocage si bloqué trop longtemps
+    // PROBLÈME: Le mutex peut rester bloqué si une erreur se produit
     if (this._displayDataInProgress) {
-      console.warn(`🚫 [v9.6.40] displayProductionData(${data.length}) BLOQUÉ - exécution déjà en cours`);
-      return;
+      // Vérifier si bloqué depuis plus de 5 secondes
+      const lockTime = this._displayDataLockTime || 0;
+      const elapsed = Date.now() - lockTime;
+      if (elapsed > 5000) {
+        console.warn(`⚠️ [v9.6.58] MUTEX FORCE UNLOCK après ${elapsed}ms - exécution précédente non terminée`);
+        this._displayDataInProgress = false;
+      } else {
+        console.warn(`🚫 [v9.6.58] displayProductionData(${data.length}) BLOQUÉ - exécution déjà en cours (${elapsed}ms)`);
+        return;
+      }
     }
     
-    // Marquer début d'exécution
+    // Marquer début d'exécution avec timestamp
     this._displayDataInProgress = true;
+    this._displayDataLockTime = Date.now();
     if (data.length > 0) {
       this._lastValidDataLength = data.length;
     }
+    console.log(`   → MUTEX LOCKÉ à ${this._displayDataLockTime}`);
     
     // Mode unifié - Tableau unique pour les deux équipes
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
+      console.error(`❌ [v9.6.58] productionTableBody NON TROUVÉ - sortie anticipée`);
       this._displayDataInProgress = false;
       return;
     }
+    console.log(`✅ [v9.6.58] tbody trouvé, continuation...`);
     
     // 🔧 v4.0.52: NORMALISER les heures au format HHh-HHh
     // Corriger les anciennes données avec format HH:MM vers HHh-HHh
@@ -4991,11 +5356,38 @@ class ProductionDashboard {
       }
     }
     
-    // 🔥 v4.0.38d: DÉSACTIVER mise à jour ciblée si désaccord heures
-    const useTargetedUpdate = existingRows.length > 0 && teamsMatch && !hourCountMismatch;
+    // 🔥 v9.6.59 FIX CRITIQUE: DÉSACTIVER mise à jour ciblée si:
+    // 1. hourCountMismatch: existingRows != expectedHourCount (vendredi vs normal)
+    // 2. dataCountMismatch: data.length != existingRows.length (D2 a moins de lignes que DOM)
+    // PROBLÈME: data.length=13, existingRows=16 → 3 lignes jamais mises à jour!
+    const dataCountMismatch = data.length > 0 && data.length !== existingRows.length;
+    
+    if (dataCountMismatch) {
+      console.log(`⚠️ [v9.6.59 FIX] dataCountMismatch: data.length=${data.length} !== existingRows.length=${existingRows.length}`);
+    }
+    
+    // 🔥 v9.8.1 FIX OSCILLATION: Utiliser UNIQUEMENT _forceTableRebuild assigné par loadProductionData
+    // NE PLUS utiliser isDateChangeInProgress() car il reste actif 5s → oscillation
+    const forceRebuildFromLoad = this._forceTableRebuild === true;
+    const forceRebuildFromPM = window.ProtectionManager?._modeTransitionInProgress === true; // Seulement si vraie transition
+    const forceRebuild = forceRebuildFromLoad || forceRebuildFromPM;
+    
+    // 🔧 v9.8.1: Réinitialiser le flag après lecture (one-shot)
+    if (this._forceTableRebuild === true) {
+      this._forceTableRebuild = false;
+      console.log(`🔧 [v9.8.1] _forceTableRebuild réinitialisé à false`);
+    }
+    
+    const useTargetedUpdate = existingRows.length > 0 && teamsMatch && !hourCountMismatch && !dataCountMismatch && !forceRebuild;
+    
+    // 🔍 v9.8.1 DIAGNOSTIC: Afficher la décision avec détails
+    console.log(`🔍 [v9.8.1 DECISION] existingRows=${existingRows.length}, teamsMatch=${teamsMatch}, hourCountMismatch=${hourCountMismatch}, dataCountMismatch=${dataCountMismatch}`);
+    console.log(`🔍 [v9.8.1 DECISION] forceRebuildFromLoad=${forceRebuildFromLoad}, forceRebuildFromPM=${forceRebuildFromPM} → forceRebuild=${forceRebuild}`);
+    console.log(`🔍 [v9.8.1 DECISION] → useTargetedUpdate = ${useTargetedUpdate}`);
+    console.log(`🔍 [v9.6.66 DECISION] data.length=${data.length}, currentDate=${this.currentDate}`)
     
     if (useTargetedUpdate) {
-      logger.info('🎯 [displayProductionData] Mise à jour ciblée des lignes existantes');
+      console.log('🎯 [displayProductionData] Mise à jour ciblée des lignes existantes');
       let updatedCount = 0;
       
       // Mettre à jour les lignes existantes
@@ -5053,9 +5445,9 @@ class ProductionDashboard {
         }
       });
       
-      logger.info(`✅ [displayProductionData] ${updatedCount} lignes mises à jour (ciblé)`);
+      console.log(`✅ [displayProductionData] ${updatedCount} lignes mises à jour (ciblé)`);
     } else {
-      logger.info('🔄 [displayProductionData] Création initiale du tableau complet');
+      console.log('🔄 [displayProductionData] Création initiale du tableau complet');
       // ✅ VIDER LE TABLEAU - Seulement lors de la création initiale
       tbody.innerHTML = '';
       
@@ -5458,7 +5850,24 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     
     if (quantityInput) {
-      quantityInput.addEventListener('input', () => {
+      quantityInput.addEventListener('input', (e) => {
+        // 🛡️ v9.6.86: UTILISER ProtectionManager.shouldAllowInputEvent() centralisé
+        if (window.ProtectionManager) {
+          const decision = window.ProtectionManager.shouldAllowInputEvent({
+            source: 'quantityInput',
+            rowId: row.dataset.id || `${data.hour}-${data.team_number}`,
+            isSilentUpdate: !e.isTrusted
+          });
+          if (!decision.allowed) {
+            console.log(`🛡️ [v9.6.86 PM] quantityInput event IGNORÉ - ${decision.reason}`);
+            return;
+          }
+        } else if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+          // Fallback legacy
+          console.log(`🛑 [v9.6.86 LEGACY] quantityInput event IGNORÉ - Correction équipe en cours`);
+          return;
+        }
+        
         // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
         
@@ -5483,7 +5892,24 @@ class ProductionDashboard {
     }
     
     if (compliantInput) {
-      compliantInput.addEventListener('input', () => {
+      compliantInput.addEventListener('input', (e) => {
+        // 🛡️ v9.6.86: UTILISER ProtectionManager.shouldAllowInputEvent() centralisé
+        if (window.ProtectionManager) {
+          const decision = window.ProtectionManager.shouldAllowInputEvent({
+            source: 'compliantInput',
+            rowId: row.dataset.id || `${data.hour}-${data.team_number}`,
+            isSilentUpdate: !e.isTrusted
+          });
+          if (!decision.allowed) {
+            console.log(`🛡️ [v9.6.86 PM] compliantInput event IGNORÉ - ${decision.reason}`);
+            return;
+          }
+        } else if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+          // Fallback legacy
+          console.log(`🛑 [v9.6.86 LEGACY] compliantInput event IGNORÉ - Correction équipe en cours`);
+          return;
+        }
+        
         // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
         
@@ -5623,7 +6049,23 @@ class ProductionDashboard {
     const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
     
     if (quantityInput) {
-      quantityInput.addEventListener('input', () => {
+      quantityInput.addEventListener('input', (e) => {
+        // 🛡️ v9.6.86: UTILISER ProtectionManager.shouldAllowInputEvent() centralisé
+        if (window.ProtectionManager) {
+          const decision = window.ProtectionManager.shouldAllowInputEvent({
+            source: 'TeamTable.quantityInput',
+            rowId: row.dataset.id || `${data.hour}-${data.team_number}`,
+            isSilentUpdate: !e.isTrusted
+          });
+          if (!decision.allowed) {
+            console.log(`🛡️ [v9.6.86 PM] TeamTable quantityInput event IGNORÉ - ${decision.reason}`);
+            return;
+          }
+        } else if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+          console.log(`🛑 [v9.6.86 LEGACY] TeamTable quantityInput IGNORÉ`);
+          return;
+        }
+        
         // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
         
@@ -5645,7 +6087,23 @@ class ProductionDashboard {
     }
     
     if (compliantInput) {
-      compliantInput.addEventListener('input', () => {
+      compliantInput.addEventListener('input', (e) => {
+        // 🛡️ v9.6.86: UTILISER ProtectionManager.shouldAllowInputEvent() centralisé
+        if (window.ProtectionManager) {
+          const decision = window.ProtectionManager.shouldAllowInputEvent({
+            source: 'TeamTable.compliantInput',
+            rowId: row.dataset.id || `${data.hour}-${data.team_number}`,
+            isSilentUpdate: !e.isTrusted
+          });
+          if (!decision.allowed) {
+            console.log(`🛡️ [v9.6.86 PM] TeamTable compliantInput event IGNORÉ - ${decision.reason}`);
+            return;
+          }
+        } else if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+          console.log(`🛑 [v9.6.86 LEGACY] TeamTable compliantInput IGNORÉ`);
+          return;
+        }
+        
         // ⚡ v4.0.178: Mise à jour visuelle immédiate (pas de debounce)
         this.updateDynamicHourCell(row, data.hour);
         
@@ -6804,6 +7262,10 @@ class ProductionDashboard {
             
             // ☕ v2.9.9: NOUVELLE STRUCTURE avec tableau justifications
             // 🎯 v4.0.117: Ajouter type, impactTRS, impactTRG depuis la première justification
+            // 🔥 v9.7.4: Calculer impactTRS global (1 si AU MOINS UNE justification est non planifiée)
+            const globalImpactTRS = Math.max(...justs.map(j => j.impactTRS !== undefined ? j.impactTRS : 1));
+            const globalImpactTRG = Math.max(...justs.map(j => j.impactTRG !== undefined ? j.impactTRG : 1));
+            
             const justificationData = {
               hour: hour,
               team: parseInt(team),
@@ -6812,13 +7274,16 @@ class ProductionDashboard {
               cause: first.reason, // Garde la compatibilité ancienne
               urgencyLevel: first.priority,
               type: first.type || 'legacy',              // 🎯 v4.0.117: Type d'arrêt (planned/unplanned/legacy)
-              impactTRS: first.impactTRS !== undefined ? first.impactTRS : 1,  // 🎯 v4.0.117: Impact TRS
-              impactTRG: first.impactTRG !== undefined ? first.impactTRG : 1,  // 🎯 v4.0.117: Impact TRG
+              impactTRS: globalImpactTRS,  // 🔥 v9.7.4: Impact TRS GLOBAL (max de toutes les justifications)
+              impactTRG: globalImpactTRG,  // 🔥 v9.7.4: Impact TRG GLOBAL
               // ☕ v2.9.9: AJOUTER le tableau justifications pour badge PAUSE
+              // 🔥 v9.7.4: INCLURE impactTRS dans chaque justification
               justifications: justs.map(j => ({
                 equipment: j.category,
                 cause: j.reason,
-                duration: j.duration
+                duration: j.duration,
+                impactTRS: j.impactTRS !== undefined ? j.impactTRS : 1,  // 🔥 v9.7.4: CRITIQUE
+                impactTRG: j.impactTRG !== undefined ? j.impactTRG : 1
               }))
             };
             
@@ -8837,6 +9302,12 @@ class ProductionDashboard {
     
     // 🔥 v9.0.8: FONCTION DÉSACTIVÉE - production-sync.js gère maintenant
     const scheduleRowSave = (triggerType = 'input') => {
+      // 🚨 v9.6.76: IGNORER pendant correction équipe AIC
+      if (window.TEAM_CORRECTION_IN_PROGRESS === true) {
+        console.log(`🛑 [v9.6.76] scheduleRowSave IGNORÉ - Correction équipe en cours`);
+        return;
+      }
+      
       // ❌ DÉSACTIVÉ: production-sync.js (v9.0.0) gère la sauvegarde multicouches
       console.log(`🔥🔥🔥 [v9.4.7 TRACE] scheduleRowSave(${triggerType}) appelé pour row ${row.dataset.id}`);
       
@@ -9163,25 +9634,53 @@ class ProductionDashboard {
   // L'ancien système direct est remplacé par une architecture queue-based
   // 🔒 v9.6.30: BLOQUER en mode historique (D2 est lecture seule!)
   // 🔒 v9.6.45: BLOQUER si rollback en cours pour éviter écrasement
+  // 🛡️ v9.6.86: UTILISE ProtectionManager.shouldAllowSave() CENTRALISÉ
   async autoSaveRow(row, options = {}) {
-    // 🔒 v9.6.30 FIX CRITIQUE: NE PAS SAUVEGARDER EN MODE HISTORIQUE
-    // L'historique est en LECTURE SEULE (base D2)
-    // Si on sauvegarde ici, on écrase D1 avec les données de D2!
-    if (window.IS_HISTORY_MODE === true || window.FORCE_HISTORY_MODE === true) {
-      console.log(`🚫 [v9.6.30] autoSaveRow BLOQUÉ - Mode historique (lecture seule)`);
-      return;
-    }
+    const rowId = row?.dataset?.id || 'unknown';
+    const hour = row?.dataset?.hour || 'unknown';
+    const team = row?.dataset?.team || 'unknown';
     
-    // 🔒 v9.6.45 FIX CRITIQUE: NE PAS SAUVEGARDER PENDANT UN ROLLBACK
-    // Évite que ProductionSync écrase la valeur restaurée
-    if (window.ROLLBACK_IN_PROGRESS === true) {
-      console.log(`🚫 [v9.6.45] autoSaveRow BLOQUÉ - Rollback en cours (protection 5s)`);
-      return;
+    // 🛡️ v9.6.86 FIX: Utiliser ProtectionManager centralisé pour TOUTES les protections
+    // Remplace les 5+ vérifications de flags séparées par UN SEUL point de contrôle
+    if (window.ProtectionManager) {
+      const decision = window.ProtectionManager.shouldAllowSave({
+        source: 'autoSaveRow',
+        rowId: rowId,
+        context: { hour, team }
+      });
+      
+      if (!decision.allowed) {
+        console.log(`🛡️ [v9.6.86 PM] autoSaveRow(${hour} T${team}) BLOQUÉ - ${decision.reason}`);
+        return;
+      }
+    } else {
+      // Fallback si ProtectionManager pas encore chargé
+      console.warn('⚠️ [v9.6.86] ProtectionManager non disponible - fallback anciennes protections');
+      
+      // 🚫 LEGACY: Anciennes vérifications comme fallback
+      if (window.MODE_TRANSITION_IN_PROGRESS === true) {
+        console.log(`🚫 [v9.6.86 LEGACY] autoSaveRow BLOQUÉ - Transition de mode en cours`);
+        return;
+      }
+      if (window.TransitionManager?.isTransitioning) {
+        console.log(`🚫 [v9.6.86 LEGACY] autoSaveRow BLOQUÉ - TransitionManager actif`);
+        return;
+      }
+      if (window._blockAutoSave === true) {
+        console.log(`🚫 [v9.6.86 LEGACY] autoSaveRow BLOQUÉ - _blockAutoSave actif`);
+        return;
+      }
+      if (window.IS_HISTORY_MODE === true || window.FORCE_HISTORY_MODE === true) {
+        console.log(`🚫 [v9.6.86 LEGACY] autoSaveRow BLOQUÉ - Mode historique (lecture seule)`);
+        return;
+      }
+      if (window.ROLLBACK_IN_PROGRESS === true) {
+        console.log(`🚫 [v9.6.86 LEGACY] autoSaveRow BLOQUÉ - Rollback en cours`);
+        return;
+      }
     }
     
     const id = row.dataset.id;
-    const hour = row.dataset.hour;
-    const team = row.dataset.team;
     
     // 🔒 v9.6.45: Vérifier si cette ligne est protégée par un rollback récent
     const producedInput = row.querySelector('[data-field="quantity_produced"]');
@@ -9243,15 +9742,60 @@ class ProductionDashboard {
         }
       }
       
-      // Marquer dirty et programmer sauvegarde
+      // 🔥🔥🔥 v9.6.94: CHECK-FIRST dans autoSaveRow (FIX LOCK STORM BOUCLE GLOBALE) 🔥🔥🔥
+      // PROBLÈME: autoSaveRow créait instantLock AVANT enqueueRow, causant 16 locks inutiles
+      // SOLUTION: Appliquer le même CHECK-FIRST que dans le listener input
+      const freshData = window.AppContext?.freshData || [];
+      let cacheRow = null;
+      
+      // Trouver la ligne dans le cache
+      if (id) {
+        cacheRow = freshData.find(r => String(r.id) === String(id));
+      }
+      if (!cacheRow && hour && team) {
+        cacheRow = freshData.find(r => r.hour === hour && r.team_number === parseInt(team));
+      }
+      
+      // Normalisation stricte pour comparaison
+      const normalizeForCompare = (v) => {
+        if (v === null || v === undefined || v === '') return 0;
+        if (v === '00' || v === '000') return 0;
+        const parsed = parseInt(v, 10);
+        return isNaN(parsed) ? 0 : parsed;
+      };
+      
+      const newProduced = normalizeForCompare(values.produced);
+      const newCompliant = normalizeForCompare(values.compliant);
+      const newComment = (values.comment || '').trim();
+      
+      const cacheProduced = cacheRow ? normalizeForCompare(cacheRow.quantity_produced) : null;
+      const cacheCompliant = cacheRow ? normalizeForCompare(cacheRow.quantity_compliant) : null;
+      const cacheComment = cacheRow ? (cacheRow.operator_comment || '').trim() : '';
+      
+      // CHECK-FIRST: Si toutes les valeurs sont identiques au cache, SKIP
+      if (cacheRow !== null) {
+        const producedSame = newProduced === cacheProduced;
+        const compliantSame = newCompliant === cacheCompliant;
+        const commentSame = newComment === cacheComment;
+        
+        if (producedSame && compliantSame && commentSame) {
+          console.log(`🛡️ [v9.6.94 CHECK-FIRST] autoSaveRow(${hour} T${team}) SKIP - Valeurs identiques au cache`);
+          console.log(`   → produced: ${newProduced}, compliant: ${newCompliant}, comment: "${newComment}"`);
+          return; // RETURN IMMÉDIAT - 0 lock, 0 dirty, 0 enqueue
+        }
+      }
+      // 🔥🔥🔥 FIN CHECK-FIRST 🔥🔥🔥
+      
+      // ✅ Valeurs ont changé → Créer lock et continuer
       if (window.ProductionStateManager) {
         window.ProductionStateManager.instantLock(rowKey);
         window.ProductionStateManager.markDirty(rowKey, values);
+        console.log(`✅ [v9.6.94] Lock créé pour ${rowKey} - Changement détecté`);
       }
       
       // Ajouter à la queue de ProductionSync
       window.ProductionSync.enqueueRow(rowKey, values);
-      console.log(`✅ [v9.5.7] Ligne ${rowKey} ajoutée à la queue ProductionSync`);
+      console.log(`✅ [v9.6.94] Ligne ${rowKey} ajoutée à la queue ProductionSync`);
     } else {
       console.error('❌ [v9.5.7] ProductionSync non disponible - sauvegarde impossible!');
     }
@@ -9668,8 +10212,18 @@ class ProductionDashboard {
       this.updateTableBottomStats(); // 🆕 STATISTIQUES EN BAS DU TABLEAU
       
       // 🏍️ PRIORITÉ 1.5: ✅ AJOUT CRITIQUE - Compteurs TRS/TRG - TEMPS RÉEL
-      this.updateTRSGauges(tableData);
-      logger.debug('✅ [updateAllDashboardTools v4.0.144] TRS/TRG/Cartes mis à jour avec MÊME source');
+      // 🔥🔥🔥 v9.6.97: UTILISER calculateAllMetrics pour AFNOR correct 🔥🔥🔥
+      // PROBLÈME: updateTRSGauges(tableData) sans metrics utilisait formule incorrecte
+      // SOLUTION: Recalculer via calculateAllMetrics avec AppContext.freshData si disponible
+      if (window.AppContext?.freshData && window.AppContext.freshData.length > 0) {
+        const { global } = this.calculateAllMetrics(window.AppContext.freshData, { team: this.currentTeam });
+        this.updateTRSGauges(window.AppContext.freshData, global);
+        logger.debug(`✅ [v9.6.97 AFNOR] Jauges mises à jour: TRS=${global.trs?.toFixed(1)}%, Perf=${global.tauxPerformance?.toFixed(1)}%`);
+      } else {
+        // Fallback si AppContext pas dispo
+        this.updateTRSGauges(tableData);
+        logger.debug('⚠️ [updateAllDashboardTools v4.0.144] Fallback getTableData (AppContext non dispo)');
+      }
       
       // 📊 PRIORITÉ 2: Graphiques temps réel - STABILISÉ MAIS RÉACTIF
       this.scheduleChartUpdate('dashboard_tools', 'ultra_high');
@@ -10303,6 +10857,9 @@ class ProductionDashboard {
           dbJustifications.set(key, []);
         }
         // 🔥 v9.5.25 FIX CAUSE RACINE: Ajouter type et impactTRS pour filtrage Top 3
+        // 🔥 v9.7.5 FIX: L'API retourne impactTRS (camelCase), pas impact_trs (snake_case)!
+        const apiImpactTRS = just.impactTRS !== undefined ? just.impactTRS : 
+                            (just.impact_trs !== undefined ? just.impact_trs : 1);
         dbJustifications.get(key).push({
           category: just.category,
           cause: just.reason,
@@ -10312,8 +10869,8 @@ class ProductionDashboard {
           aiSolution: just.ai_solution || '',
           // 🎯 v9.5.25: CHAMPS CRITIQUES pour distinguer planned/unplanned
           type: just.type || 'legacy',                    // 'planned', 'unplanned', ou 'legacy'
-          impactTRS: just.impact_trs !== undefined ? just.impact_trs : 1,  // 0=planifié, 1=non planifié
-          impact_trs: just.impact_trs !== undefined ? just.impact_trs : 1  // Alias pour compatibilité
+          impactTRS: apiImpactTRS,  // 🔥 v9.7.5: Corrigé - 0=planifié, 1=non planifié
+          impact_trs: apiImpactTRS  // Alias pour compatibilité
         });
       });
     } catch (error) {

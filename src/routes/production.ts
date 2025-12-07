@@ -406,9 +406,33 @@ productionRoutes.post('/batch', async (c) => {
         supervisor = change.supervisor_comment || ''
       }
       
+      // 🔥 v9.6.71: NORMALISATION SERVEUR - Convertir les valeurs suspectes
+      // PROBLÈME: Le client peut envoyer "00" au lieu de 0, ou des strings au lieu de numbers
+      // SOLUTION: Normaliser CÔTÉ SERVEUR pour garantir des données propres
+      const normalizeNumericValue = (val: any): number | null => {
+        if (val === null || val === undefined || val === '') return null;
+        if (val === '0' || val === '00' || val === '000' || val === 0) return 0;
+        const parsed = parseInt(String(val), 10);
+        if (isNaN(parsed)) return null;
+        return Math.max(0, parsed); // Pas de valeurs négatives
+      };
+      
+      produced = normalizeNumericValue(produced);
+      compliant = normalizeNumericValue(compliant);
+      
+      // Log si valeur suspecte détectée
+      const rawProduced = change.data?.quantity_produced ?? change.quantity_produced;
+      const rawCompliant = change.data?.quantity_compliant ?? change.quantity_compliant;
+      if (rawProduced === '00' || rawProduced === '000' || rawCompliant === '00' || rawCompliant === '000') {
+        console.warn(`⚠️ [v9.6.71 BATCH] Valeur suspecte normalisée: ${hour} T${team}`, {
+          raw: { produced: rawProduced, compliant: rawCompliant },
+          normalized: { produced, compliant }
+        });
+      }
+      
       // 🚨 v9.6.13 FIX CRITIQUE: IGNORER les lignes vides pour ne pas écraser les données existantes
-      const hasNoData = (produced === null || produced === undefined) && 
-                        (compliant === null || compliant === undefined) && 
+      const hasNoData = (produced === null) && 
+                        (compliant === null) && 
                         (!comment || comment === '');
       
       if (hasNoData) {
@@ -417,9 +441,32 @@ productionRoutes.post('/batch', async (c) => {
         continue; // Skip cette entrée, NE PAS créer de statements UPDATE
       }
       
+      // 🚨 v9.6.78: VÉRIFIER VERROU DE CORRECTION avant tout UPDATE
+      // Si une correction d'équipe a été faite récemment (< 30s), bloquer TOUTES les écritures
+      try {
+        const correctionLock = await session.prepare(`
+          SELECT locked_until, reason 
+          FROM correction_locks 
+          WHERE production_date = ? 
+            AND team_number = ? 
+            AND datetime(locked_until) > datetime('now')
+        `).bind(date, team).first() as any;
+        
+        if (correctionLock) {
+          console.warn(`🔒 [v9.6.78 LOCK] BLOQUÉ: ${hour} T${team} - Correction récente active`);
+          console.warn(`   └─ Verrou jusqu'à: ${correctionLock.locked_until}`);
+          console.warn(`   └─ Raison: ${correctionLock.reason}`);
+          skippedCount++;
+          continue; // Skip cette entrée - protéger la correction
+        }
+      } catch (lockCheckError) {
+        // Table peut ne pas exister, continuer normalement
+        console.debug(`[v9.6.78] Pas de table correction_locks ou erreur:`, lockCheckError);
+      }
+      
       // 🔥 v9.6.51: PROTECTION SERVEUR TRIPLE contre écrasement données
       // Vérifie 3 conditions AVANT d'accepter un UPDATE vers 0/null
-      const isZeroOrEmpty = produced === 0 || produced === '0' || produced === '00' || produced === null || produced === '';
+      const isZeroOrEmpty = produced === 0 || produced === null;
       
       if (isZeroOrEmpty) {
         let shouldBlock = false;
@@ -800,6 +847,9 @@ productionRoutes.get('/:date', async (c) => {
         updated_at
       FROM production_data 
       WHERE production_date = ?
+        -- 🔧 v9.6.60: Exclure les entrées avec format HH:00 (doublons incorrects)
+        -- Ne garder que les entrées avec format HHh-HHh (correct)
+        AND (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
     `
     
     const bindings = [date]
@@ -1160,6 +1210,597 @@ productionRoutes.post('/reset/:date', async (c) => {
     })
   } catch (error) {
     console.error('❌ Reset error:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500)
+  }
+})
+
+// Route: POST /api/production/normalize-all-hours
+// 🔧 v9.6.63: Normaliser TOUTES les heures au format HHh-HHh dans D1
+// CAUSE RACINE: Code initial (4 Oct 2025) utilisait format HH:00
+// STRATÉGIE: Supprimer les entrées HH:00 (doublons vides) car les vraies données sont en HHh-HHh
+productionRoutes.post('/normalize-all-hours', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      return c.json({ success: false, error: 'Database not available' }, 503)
+    }
+
+    console.log(`🔧 [v9.6.63] NETTOYAGE COMPLET DES FORMATS D'HEURE INCORRECTS...`)
+    
+    const updates: string[] = []
+    
+    // ÉTAPE 1: Compter les entrées avec mauvais format dans production_data
+    const badFormatCount = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_data 
+      WHERE hour LIKE '%:%' AND hour NOT LIKE '%h-%'
+    `).first() as any
+    
+    console.log(`🔍 [v9.6.63] ${badFormatCount?.count || 0} entrées production_data avec format HH:00`)
+    updates.push(`Entrées HH:00 trouvées: ${badFormatCount?.count || 0}`)
+    
+    // ÉTAPE 2: Supprimer TOUTES les entrées avec format HH:00 dans production_data
+    // Ces entrées sont des doublons vides créés par le code initial
+    const deleteResult = await DB.prepare(`
+      DELETE FROM production_data 
+      WHERE hour LIKE '%:%' AND hour NOT LIKE '%h-%'
+    `).run()
+    
+    const deletedProduction = deleteResult.meta?.changes || 0
+    console.log(`🗑️ [v9.6.63] ${deletedProduction} entrées production_data supprimées`)
+    updates.push(`production_data supprimées: ${deletedProduction}`)
+    
+    // ÉTAPE 3: Supprimer les entrées avec format HH:00 dans downtime_justifications
+    const deleteJustifResult = await DB.prepare(`
+      DELETE FROM downtime_justifications 
+      WHERE hour LIKE '%:%' AND hour NOT LIKE '%h-%'
+    `).run()
+    
+    const deletedJustif = deleteJustifResult.meta?.changes || 0
+    console.log(`🗑️ [v9.6.63] ${deletedJustif} entrées downtime_justifications supprimées`)
+    updates.push(`downtime_justifications supprimées: ${deletedJustif}`)
+    
+    // ÉTAPE 4: Vérifier qu'il ne reste plus d'entrées avec mauvais format
+    const remainingBad = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_data 
+      WHERE hour LIKE '%:%' AND hour NOT LIKE '%h-%'
+    `).first() as any
+    
+    const totalDeleted = deletedProduction + deletedJustif
+    
+    console.log(`✅ [v9.6.63] NETTOYAGE TERMINÉ: ${totalDeleted} entrées supprimées, ${remainingBad?.count || 0} restantes`)
+    
+    return c.json({
+      success: true,
+      message: `Nettoyage complet: ${totalDeleted} entrées avec format HH:00 supprimées`,
+      deletedProduction,
+      deletedJustifications: deletedJustif,
+      totalDeleted,
+      remainingBadFormat: remainingBad?.count || 0,
+      details: updates
+    })
+    
+  } catch (error) {
+    console.error('❌ Normalize all hours error:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500)
+  }
+})
+
+// Route: POST /api/production/cleanup-duplicates/:date
+// 🔧 v9.6.60: Nettoyer les doublons causés par le format d'heure incorrect (HH:00 vs HHh-HHh)
+productionRoutes.post('/cleanup-duplicates/:date', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      return c.json({ success: false, error: 'Database not available' }, 503)
+    }
+
+    const date = c.req.param('date')
+    console.log(`🧹 [v9.6.60] Nettoyage des doublons pour ${date}...`)
+    
+    // Identifier les entrées avec format HH:00 (incorrect)
+    // Ces entrées sont des doublons des entrées HHh-HHh (correct)
+    const duplicatesResult = await DB.prepare(`
+      SELECT id, hour, team_number, quantity_produced, quantity_compliant
+      FROM production_data 
+      WHERE production_date = ? 
+        AND hour LIKE '%:%'
+        AND hour NOT LIKE '%h-%'
+      ORDER BY hour
+    `).bind(date).all()
+    
+    const duplicates = duplicatesResult.results || []
+    console.log(`🔍 [v9.6.60] ${duplicates.length} entrées avec format HH:00 trouvées`)
+    
+    if (duplicates.length === 0) {
+      return c.json({ 
+        success: true, 
+        message: 'Aucun doublon trouvé',
+        deletedCount: 0
+      })
+    }
+    
+    // Supprimer les doublons
+    const idsToDelete = duplicates.map((d: any) => d.id)
+    console.log(`🗑️ [v9.6.60] Suppression des IDs: ${idsToDelete.join(', ')}`)
+    
+    // Construire la requête DELETE avec placeholders
+    const placeholders = idsToDelete.map(() => '?').join(',')
+    const deleteResult = await DB.prepare(`
+      DELETE FROM production_data WHERE id IN (${placeholders})
+    `).bind(...idsToDelete).run()
+    
+    const deletedCount = deleteResult.meta?.changes || 0
+    console.log(`✅ [v9.6.60] ${deletedCount} doublons supprimés`)
+    
+    return c.json({ 
+      success: true, 
+      message: `${deletedCount} doublons supprimés pour ${date}`,
+      deletedCount,
+      deletedIds: idsToDelete,
+      details: duplicates.map((d: any) => `${d.hour} T${d.team_number}`)
+    })
+  } catch (error) {
+    console.error('❌ Cleanup duplicates error:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500)
+  }
+})
+
+// ═══════════════════════════════════════════════════════════════
+// 🔥 v9.6.67: API RÉSUMÉ PRODUCTION PAR ÉQUIPE
+// Permet à l'opérateur de corriger les quantités par équipe
+// ═══════════════════════════════════════════════════════════════
+
+// GET /api/production/team-summary/:date - Obtenir le résumé par équipe
+productionRoutes.get('/team-summary/:date', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      return c.json({ success: false, error: 'Database not available' }, 503)
+    }
+
+    const date = c.req.param('date')
+    console.log(`📊 [v9.6.67] Résumé par équipe pour ${date}...`)
+    
+    // Obtenir les totaux par équipe
+    const result = await DB.prepare(`
+      SELECT 
+        team_number,
+        SUM(CAST(COALESCE(quantity_produced, '0') AS INTEGER)) as total_produced,
+        SUM(CAST(COALESCE(quantity_compliant, '0') AS INTEGER)) as total_compliant,
+        SUM(COALESCE(downtime_minutes, 0)) as total_downtime,
+        COUNT(*) as hours_count
+      FROM production_data 
+      WHERE production_date = ?
+        AND (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
+      GROUP BY team_number
+      ORDER BY team_number
+    `).bind(date).all()
+    
+    const teams = result.results || []
+    
+    // Calculer les totaux globaux
+    let globalProduced = 0
+    let globalCompliant = 0
+    let globalDowntime = 0
+    
+    const teamSummaries = teams.map((t: any) => {
+      const produced = parseInt(t.total_produced) || 0
+      const compliant = parseInt(t.total_compliant) || 0
+      const downtime = parseFloat(t.total_downtime) || 0
+      
+      globalProduced += produced
+      globalCompliant += compliant
+      globalDowntime += downtime
+      
+      return {
+        team: t.team_number,
+        produced,
+        compliant,
+        rebuts: produced - compliant,
+        downtime: Math.round(downtime),
+        hours: t.hours_count
+      }
+    })
+    
+    // Objectif théorique (16 heures * 2400/heure)
+    const hourlyTarget = 2400
+    const totalHours = teamSummaries.reduce((sum: number, t: any) => sum + t.hours, 0)
+    const objective = totalHours * hourlyTarget
+    
+    console.log(`✅ [v9.6.67] ${teamSummaries.length} équipes, total: ${globalProduced} produits`)
+    
+    return c.json({
+      success: true,
+      date,
+      objective,
+      hourlyTarget,
+      global: {
+        produced: globalProduced,
+        compliant: globalCompliant,
+        rebuts: globalProduced - globalCompliant,
+        downtime: Math.round(globalDowntime),
+        performance: objective > 0 ? ((globalProduced / objective) * 100).toFixed(1) : '0.0'
+      },
+      teams: teamSummaries
+    })
+    
+  } catch (error) {
+    console.error('❌ Team summary error:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500)
+  }
+})
+
+// POST /api/production/team-correction - Corriger les quantités d'une équipe
+productionRoutes.post('/team-correction', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      return c.json({ success: false, error: 'Database not available' }, 503)
+    }
+
+    const body = await c.req.json()
+    const { date, team, field, value, reason } = body
+    
+    if (!date || !team || !field || value === undefined) {
+      return c.json({ 
+        success: false, 
+        error: 'Paramètres manquants: date, team, field, value requis' 
+      }, 400)
+    }
+    
+    console.log(`🔧 [v9.6.67] Correction équipe ${team} pour ${date}: ${field} = ${value}`)
+    
+    // Valider le champ
+    const allowedFields = ['quantity_produced', 'quantity_compliant', 'downtime_minutes']
+    if (!allowedFields.includes(field)) {
+      return c.json({ 
+        success: false, 
+        error: `Champ non autorisé: ${field}. Champs autorisés: ${allowedFields.join(', ')}` 
+      }, 400)
+    }
+    
+    // Obtenir le total actuel pour cette équipe
+    const currentResult = await DB.prepare(`
+      SELECT 
+        SUM(CAST(COALESCE(quantity_produced, '0') AS INTEGER)) as current_produced,
+        SUM(CAST(COALESCE(quantity_compliant, '0') AS INTEGER)) as current_compliant,
+        SUM(COALESCE(downtime_minutes, 0)) as current_downtime,
+        COUNT(*) as hours_count
+      FROM production_data 
+      WHERE production_date = ? AND team_number = ?
+        AND (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
+    `).bind(date, team).first() as any
+    
+    if (!currentResult || currentResult.hours_count === 0) {
+      return c.json({ 
+        success: false, 
+        error: `Aucune donnée trouvée pour équipe ${team} le ${date}` 
+      }, 404)
+    }
+    
+    // Calculer la différence à appliquer
+    let currentValue = 0
+    if (field === 'quantity_produced') currentValue = parseInt(currentResult.current_produced) || 0
+    else if (field === 'quantity_compliant') currentValue = parseInt(currentResult.current_compliant) || 0
+    else if (field === 'downtime_minutes') currentValue = parseFloat(currentResult.current_downtime) || 0
+    
+    const newValue = Number(value)
+    const difference = newValue - currentValue
+    const hoursCount = currentResult.hours_count
+    
+    console.log(`📊 [v9.6.67] Actuel: ${currentValue}, Nouveau: ${newValue}, Différence: ${difference}, Heures: ${hoursCount}`)
+    
+    // 🔥 v9.6.69: Variables pour tracker les auto-ajustements
+    let autoAdjusted = false
+    let adjustedCompliant = 0
+    
+    // Répartir la différence sur les heures de l'équipe
+    // Stratégie: Ajouter/retrancher proportionnellement sur la dernière heure non-vide
+    // Ou uniformément si toutes les heures sont vides
+    
+    if (difference !== 0) {
+      // Trouver la dernière heure avec des données pour cette équipe
+      const lastHourResult = await DB.prepare(`
+        SELECT id, hour, quantity_produced, quantity_compliant, downtime_minutes
+        FROM production_data 
+        WHERE production_date = ? AND team_number = ?
+          AND (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
+          AND (CAST(COALESCE(quantity_produced, '0') AS INTEGER) > 0 
+               OR CAST(COALESCE(quantity_compliant, '0') AS INTEGER) > 0
+               OR downtime_minutes > 0)
+        ORDER BY hour DESC
+        LIMIT 1
+      `).bind(date, team).first() as any
+      
+      let targetId: number
+      let oldValue: number
+      
+      if (lastHourResult) {
+        targetId = lastHourResult.id
+        if (field === 'quantity_produced') oldValue = parseInt(lastHourResult.quantity_produced) || 0
+        else if (field === 'quantity_compliant') oldValue = parseInt(lastHourResult.quantity_compliant) || 0
+        else oldValue = parseFloat(lastHourResult.downtime_minutes) || 0
+      } else {
+        // Toutes les heures sont vides, prendre la première
+        const firstHourResult = await DB.prepare(`
+          SELECT id FROM production_data 
+          WHERE production_date = ? AND team_number = ?
+            AND (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
+          ORDER BY hour ASC LIMIT 1
+        `).bind(date, team).first() as any
+        
+        if (!firstHourResult) {
+          return c.json({ success: false, error: 'Aucune heure trouvée' }, 404)
+        }
+        targetId = firstHourResult.id
+        oldValue = 0
+      }
+      
+      // Appliquer la correction sur cette heure
+      const correctedValue = oldValue + difference
+      
+      let updateResult
+      if (field === 'quantity_produced') {
+        // 🔥 v9.6.82: quantity_compliant = quantity_produced automatiquement
+        // RÈGLE MÉTIER: Quand on modifie la production, le conforme suit
+        const newProduced = Math.max(0, correctedValue)
+        
+        console.log(`🔧 [v9.6.82] Mise à jour quantity_produced ET quantity_compliant = ${newProduced}`)
+        
+        // Toujours mettre quantity_compliant = quantity_produced
+        autoAdjusted = true
+        adjustedCompliant = newProduced
+        
+        updateResult = await DB.prepare(`
+          UPDATE production_data 
+          SET quantity_produced = ?, quantity_compliant = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).bind(String(newProduced), String(newProduced), targetId).run()
+      } else if (field === 'quantity_compliant') {
+        // 🔥 v9.6.69: Vérifier que quantity_compliant ne dépasse pas quantity_produced
+        const currentRow = await DB.prepare(`
+          SELECT quantity_produced, quantity_compliant FROM production_data WHERE id = ?
+        `).bind(targetId).first() as any
+        
+        const currentProduced = parseInt(currentRow?.quantity_produced) || 0
+        let newCompliant = Math.max(0, correctedValue)
+        
+        // Si la nouvelle valeur conforme dépasse produite, limiter
+        if (newCompliant > currentProduced) {
+          autoAdjusted = true
+          adjustedCompliant = currentProduced
+          newCompliant = currentProduced
+          console.log(`⚠️ [v9.6.69] Auto-ajustement: quantity_compliant limité à ${currentProduced} (ne peut pas dépasser quantity_produced)`)
+        }
+        
+        updateResult = await DB.prepare(`
+          UPDATE production_data 
+          SET quantity_compliant = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).bind(String(newCompliant), targetId).run()
+      } else {
+        updateResult = await DB.prepare(`
+          UPDATE production_data 
+          SET downtime_minutes = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).bind(Math.max(0, correctedValue), targetId).run()
+      }
+      
+      console.log(`✅ [v9.6.69] Correction appliquée: ID ${targetId}, ${field}: ${oldValue} → ${correctedValue}${autoAdjusted ? ' (avec ajustement conforme)' : ''}`)
+      
+      // Logger la correction pour audit
+      console.log(`📝 [v9.6.67] AUDIT: ${date} Équipe ${team} - ${field} corrigé de ${currentValue} à ${newValue} (Raison: ${reason || 'Non spécifiée'})`)
+      
+      // 🚨 v9.6.78: ENREGISTRER VERROU DE CORRECTION dans D1
+      // Empêche les écritures batch pour cette équipe/date pendant 30 secondes
+      // Résout le problème d'écrasement par des données obsolètes du client
+      try {
+        // Créer la table de verrous si elle n'existe pas
+        await DB.prepare(`
+          CREATE TABLE IF NOT EXISTS correction_locks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            production_date TEXT NOT NULL,
+            team_number INTEGER NOT NULL,
+            locked_until TEXT NOT NULL,
+            reason TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(production_date, team_number)
+          )
+        `).run()
+        
+        // Insérer ou mettre à jour le verrou (30 secondes)
+        await DB.prepare(`
+          INSERT INTO correction_locks (production_date, team_number, locked_until, reason)
+          VALUES (?, ?, datetime('now', '+30 seconds'), ?)
+          ON CONFLICT(production_date, team_number) 
+          DO UPDATE SET locked_until = datetime('now', '+30 seconds'), reason = excluded.reason
+        `).bind(date, team, `Correction ${field}: ${currentValue} → ${newValue}`).run()
+        
+        console.log(`🔒 [v9.6.78] VERROU CRÉÉ: équipe ${team} / ${date} - batch bloqué pendant 30s`)
+      } catch (lockError) {
+        console.warn(`⚠️ [v9.6.78] Erreur création verrou:`, lockError)
+        // Continue sans bloquer - la correction est déjà faite
+      }
+    }
+    
+    return c.json({
+      success: true,
+      message: autoAdjusted 
+        ? `Correction appliquée pour équipe ${team} (⚠️ Conforme auto-ajusté car ne peut pas dépasser Produite)`
+        : `Correction appliquée pour équipe ${team}`,
+      correction: {
+        date,
+        team,
+        field,
+        oldValue: currentValue,
+        newValue,
+        difference,
+        reason: reason || null,
+        autoAdjusted,
+        adjustedCompliant: autoAdjusted ? adjustedCompliant : undefined
+      }
+    })
+    
+  } catch (error) {
+    console.error('❌ Team correction error:', error)
+    return c.json({ 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Erreur inconnue' 
+    }, 500)
+  }
+})
+
+// POST /api/production/fix-team-assignments - Corriger les assignations d'équipe corrompues
+// 🔧 v9.6.80: SOLUTION ROBUSTE - Supprime les doublons vides avant correction
+productionRoutes.post('/fix-team-assignments', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      return c.json({ success: false, error: 'Database not available' }, 503)
+    }
+
+    const body = await c.req.json()
+    const { date } = body
+    
+    if (!date) {
+      return c.json({ success: false, error: 'Date requise' }, 400)
+    }
+
+    console.log(`🔧 [v9.6.80] Correction assignations équipes pour ${date}...`)
+
+    // Heures équipe 2 (13h à 21h)
+    const team2Hours = [
+      '13h-14h', '14h-15h', '15h-16h', '16h-17h',
+      '17h-18h', '18h-19h', '19h-20h', '20h-21h'
+    ]
+
+    // ÉTAPE 1: Trouver les lignes corrompues (équipe 1 sur heures équipe 2) AVEC données
+    const corruptedWithData = await DB.prepare(`
+      SELECT id, hour, quantity_produced, quantity_compliant, operator_comment, downtime_minutes
+      FROM production_data 
+      WHERE production_date = ? 
+        AND team_number = 1 
+        AND hour IN (${team2Hours.map(() => '?').join(',')})
+        AND (quantity_produced IS NOT NULL OR quantity_compliant IS NOT NULL)
+    `).bind(date, ...team2Hours).all() as any
+
+    // ÉTAPE 2: Trouver les lignes corrompues (équipe 1 sur heures équipe 2) SANS données
+    const corruptedEmpty = await DB.prepare(`
+      SELECT id, hour
+      FROM production_data 
+      WHERE production_date = ? 
+        AND team_number = 1 
+        AND hour IN (${team2Hours.map(() => '?').join(',')})
+        AND quantity_produced IS NULL AND quantity_compliant IS NULL
+    `).bind(date, ...team2Hours).all() as any
+
+    const rowsWithData = corruptedWithData.results || []
+    const rowsEmpty = corruptedEmpty.results || []
+
+    console.log(`🔧 [v9.6.80] ${rowsWithData.length} lignes avec données, ${rowsEmpty.length} lignes vides`)
+
+    let fixedCount = 0
+    const details: any[] = []
+
+    // ÉTAPE 3: Supprimer les lignes vides équipe 1 (elles sont inutiles)
+    for (const row of rowsEmpty) {
+      await DB.prepare(`DELETE FROM production_data WHERE id = ?`).bind(row.id).run()
+      console.log(`🗑️ [v9.6.80] ${row.hour}: Ligne vide équipe 1 supprimée (ID ${row.id})`)
+      details.push({ hour: row.hour, action: 'empty_deleted', id: row.id })
+      fixedCount++
+    }
+
+    // ÉTAPE 4: Pour les lignes avec données, gérer le doublon équipe 2
+    for (const row of rowsWithData) {
+      const { id, hour, quantity_produced, quantity_compliant, operator_comment, downtime_minutes } = row
+
+      // Vérifier si une ligne équipe 2 existe pour cette heure
+      const team2Row = await DB.prepare(`
+        SELECT id, quantity_produced, quantity_compliant FROM production_data 
+        WHERE production_date = ? AND hour = ? AND team_number = 2
+      `).bind(date, hour).first() as any
+
+      if (team2Row) {
+        // Ligne équipe 2 existe - supprimer si vide, sinon fusionner
+        if (team2Row.quantity_produced === null && team2Row.quantity_compliant === null) {
+          // La ligne équipe 2 est vide - la supprimer
+          await DB.prepare(`DELETE FROM production_data WHERE id = ?`).bind(team2Row.id).run()
+          console.log(`🗑️ [v9.6.80] ${hour}: Ligne vide équipe 2 supprimée (ID ${team2Row.id})`)
+          
+          // Maintenant corriger la ligne équipe 1 → équipe 2
+          await DB.prepare(`
+            UPDATE production_data SET team_number = 2, updated_at = CURRENT_TIMESTAMP WHERE id = ?
+          `).bind(id).run()
+          console.log(`✅ [v9.6.80] ${hour}: team_number corrigé 1 → 2 (ID ${id})`)
+          
+          details.push({ hour, action: 'swapped', deletedEmptyId: team2Row.id, updatedId: id })
+        } else {
+          // La ligne équipe 2 a des données - fusionner (prendre le max ou la somme)
+          const mergedProduced = Math.max(
+            parseInt(quantity_produced) || 0, 
+            parseInt(team2Row.quantity_produced) || 0
+          )
+          const mergedCompliant = Math.max(
+            parseInt(quantity_compliant) || 0,
+            parseInt(team2Row.quantity_compliant) || 0
+          )
+          
+          await DB.prepare(`
+            UPDATE production_data 
+            SET quantity_produced = ?, quantity_compliant = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+          `).bind(mergedProduced, mergedCompliant, team2Row.id).run()
+          
+          // Supprimer la ligne corrompue équipe 1
+          await DB.prepare(`DELETE FROM production_data WHERE id = ?`).bind(id).run()
+          console.log(`✅ [v9.6.80] ${hour}: Fusionné et ligne équipe 1 supprimée`)
+          
+          details.push({ hour, action: 'merged', deletedId: id, mergedTo: team2Row.id, mergedProduced, mergedCompliant })
+        }
+      } else {
+        // Pas de ligne équipe 2 - corriger directement le team_number
+        await DB.prepare(`
+          UPDATE production_data SET team_number = 2, updated_at = CURRENT_TIMESTAMP WHERE id = ?
+        `).bind(id).run()
+        console.log(`✅ [v9.6.80] ${hour}: team_number corrigé 1 → 2 (ID ${id})`)
+        
+        details.push({ hour, action: 'team_updated', id })
+      }
+      
+      fixedCount++
+    }
+
+    if (fixedCount === 0) {
+      return c.json({
+        success: true,
+        message: 'Aucune correction nécessaire - assignations équipes correctes',
+        fixed: 0
+      })
+    }
+
+    console.log(`✅ [v9.6.80] ${fixedCount} opérations de correction effectuées`)
+
+    return c.json({
+      success: true,
+      message: `${fixedCount} opération(s) de correction: heures 13h-21h assignées à équipe 2`,
+      fixed: fixedCount,
+      details
+    })
+
+  } catch (error) {
+    console.error('❌ Fix team assignments error:', error)
     return c.json({ 
       success: false, 
       error: error instanceof Error ? error.message : 'Erreur inconnue' 

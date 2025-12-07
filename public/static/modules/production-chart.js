@@ -724,25 +724,23 @@ createCanvas() {
   }
 
   syncGauges(trsData, trgData) {
-    if (!window.trsManager) return;
-
-    try {
-      // Recalculer depuis le tableau pour cohérence totale
-      const metrics = window.trsManager.calculateMetricsFromTable();
-      
-      if (metrics) {
-        window.trsManager.trsValue = metrics.trs;
-        window.trsManager.trgValue = metrics.trg;
-        window.trsManager.availability = metrics.availability;
-        window.trsManager.performance = metrics.performance;
-        window.trsManager.quality = metrics.quality;
-        window.trsManager.updateGauges();
-        
-        if (CONFIG.DEBUG) console.log('🔄 Jauges TRS/TRG synchronisées');
-      }
-    } catch (error) {
-      console.error('❌ Erreur sync jauges:', error);
-    }
+    // 🔥🔥🔥 v9.6.98: DÉSACTIVÉ - Cette fonction utilisait l'ancienne formule via trsManager
+    // Les jauges sont maintenant mises à jour par updateTRSGauges() avec formule AFNOR
+    // via calculateAllMetrics() qui utilise AppContext.freshData
+    console.log('🛡️ [v9.6.98] syncGauges DÉSACTIVÉ - Jauges gérées par updateTRSGauges AFNOR');
+    return;
+    
+    // ANCIEN CODE DÉSACTIVÉ:
+    // if (!window.trsManager) return;
+    // try {
+    //   const metrics = window.trsManager.calculateMetricsFromTable();
+    //   if (metrics) {
+    //     window.trsManager.trsValue = metrics.trs;
+    //     ...
+    //   }
+    // } catch (error) {
+    //   console.error('❌ Erreur sync jauges:', error);
+    // }
   }
 
 setupTableListeners() {

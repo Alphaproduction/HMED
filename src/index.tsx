@@ -1826,7 +1826,9 @@ app.get('/', (c) => {
               
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* TRS - Taux de Rendement Synthétique */}
-                <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-200">
+                <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-200 cursor-pointer hover:shadow-lg hover:border-blue-400 transition-all duration-200" 
+                     onclick="window.showTRSCalculationModal && window.showTRSCalculationModal('TRS')" 
+                     title="Cliquez pour voir la méthode de calcul TRS">
                   <div class="flex items-center justify-between mb-4">
                     <div>
                       <h4 class="text-lg font-bold text-gray-800">TRS</h4>
@@ -1865,11 +1867,17 @@ app.get('/', (c) => {
                   <div class="text-center">
                     <div class="text-2xl font-bold text-blue-600" id="trsValue">0.0%</div>
                     <div class="text-xs text-gray-500 mt-1">Disponibilité × Performance × Qualité</div>
+                    <div class="text-xs text-blue-500 mt-2 flex items-center justify-center gap-1">
+                      <i class="fas fa-info-circle"></i>
+                      <span>Cliquez pour voir le détail</span>
+                    </div>
                   </div>
                 </div>
 
                 {/* TRG - Taux de Rendement Global */}
-                <div class="bg-gradient-to-br from-emerald-50 to-green-50 p-6 rounded-xl border border-emerald-200">
+                <div class="bg-gradient-to-br from-emerald-50 to-green-50 p-6 rounded-xl border border-emerald-200 cursor-pointer hover:shadow-lg hover:border-emerald-400 transition-all duration-200" 
+                     onclick="window.showTRSCalculationModal && window.showTRSCalculationModal('TRG')" 
+                     title="Cliquez pour voir la méthode de calcul TRG">
                   <div class="flex items-center justify-between mb-4">
                     <div>
                       <h4 class="text-lg font-bold text-gray-800">TRG</h4>
@@ -1908,6 +1916,10 @@ app.get('/', (c) => {
                   <div class="text-center">
                     <div class="text-2xl font-bold text-emerald-600" id="trgValue">0.0%</div>
                     <div class="text-xs text-gray-500 mt-1">Performance globale incluant changements</div>
+                    <div class="text-xs text-emerald-500 mt-2 flex items-center justify-center gap-1">
+                      <i class="fas fa-info-circle"></i>
+                      <span>Cliquez pour voir le détail</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2556,6 +2568,157 @@ app.get('/', (c) => {
 
 
         {/* Modals supprimés - Tableau principal intégré */}
+
+        {/* 🔥 v9.7.2: Modal Méthode de Calcul TRS/TRG */}
+        <div id="trsCalculationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl">
+            {/* Header */}
+            <div id="trsModalHeader" class="p-6 border-b bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-t-2xl">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="bg-white/20 p-3 rounded-xl">
+                    <i class="fas fa-calculator text-2xl"></i>
+                  </div>
+                  <div>
+                    <h3 id="trsModalTitle" class="text-2xl font-bold">Méthode de Calcul TRS</h3>
+                    <p class="text-blue-100 text-sm mt-1">Norme AFNOR NF E60-182</p>
+                  </div>
+                </div>
+                <button onclick="document.getElementById('trsCalculationModal').classList.add('hidden')" class="text-white hover:bg-white/20 p-2 rounded-lg transition-colors">
+                  <i class="fas fa-times text-xl"></i>
+                </button>
+              </div>
+            </div>
+            
+            {/* Body */}
+            <div class="p-6 space-y-6">
+              {/* Formule principale */}
+              <div id="trsFormulaSection" class="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-200">
+                <h4 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                  <i class="fas fa-function text-blue-500"></i>
+                  Formule de Calcul
+                </h4>
+                <div id="trsFormula" class="text-center py-4">
+                  <div class="text-2xl font-mono font-bold text-blue-700 bg-white p-4 rounded-lg shadow-inner">
+                    TRS = Disponibilité × Performance × Qualité
+                  </div>
+                </div>
+              </div>
+              
+              {/* Valeurs actuelles */}
+              <div class="bg-gray-50 p-6 rounded-xl border">
+                <h4 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                  <i class="fas fa-chart-bar text-green-500"></i>
+                  Valeurs Actuelles
+                </h4>
+                <div id="trsCurrentValues" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* Rempli dynamiquement par JavaScript */}
+                </div>
+                <div id="trsResultCalculation" class="mt-4 p-4 bg-white rounded-lg border-2 border-dashed border-gray-300 text-center">
+                  {/* Résultat du calcul */}
+                </div>
+              </div>
+              
+              {/* Composants détaillés */}
+              <div class="space-y-4">
+                <h4 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                  <i class="fas fa-cubes text-purple-500"></i>
+                  Détail des Composants
+                </h4>
+                
+                {/* Disponibilité */}
+                <div class="bg-white p-4 rounded-lg border-l-4 border-blue-500 shadow-sm">
+                  <div class="flex items-center gap-2 mb-2">
+                    <i class="fas fa-clock text-blue-500"></i>
+                    <span class="font-semibold text-gray-800">Disponibilité</span>
+                  </div>
+                  <p class="text-sm text-gray-600 mb-2">Mesure le temps de fonctionnement réel par rapport au temps planifié.</p>
+                  <div class="bg-gray-50 p-2 rounded font-mono text-sm" id="availabilityFormula">
+                    Disponibilité = (Temps Requis - Arrêts) / Temps Requis × 100
+                  </div>
+                  <div class="mt-2 text-xs text-gray-500" id="availabilityNote">
+                    <strong>TRS:</strong> Exclut les arrêts planifiés (Pause, Maintenance, Changement série)
+                  </div>
+                </div>
+                
+                {/* Performance */}
+                <div class="bg-white p-4 rounded-lg border-l-4 border-yellow-500 shadow-sm">
+                  <div class="flex items-center gap-2 mb-2">
+                    <i class="fas fa-tachometer-alt text-yellow-500"></i>
+                    <span class="font-semibold text-gray-800">Performance</span>
+                  </div>
+                  <p class="text-sm text-gray-600 mb-2">Mesure la cadence réelle par rapport à la cadence théorique.</p>
+                  <div class="bg-gray-50 p-2 rounded font-mono text-sm">
+                    Performance = (Quantité Produite / Objectif Théorique) × 100
+                  </div>
+                  <div class="mt-2 text-xs text-gray-500">
+                    L'objectif théorique est calculé sur le temps de fonctionnement réel.
+                  </div>
+                </div>
+                
+                {/* Qualité */}
+                <div class="bg-white p-4 rounded-lg border-l-4 border-green-500 shadow-sm">
+                  <div class="flex items-center gap-2 mb-2">
+                    <i class="fas fa-check-circle text-green-500"></i>
+                    <span class="font-semibold text-gray-800">Qualité</span>
+                  </div>
+                  <p class="text-sm text-gray-600 mb-2">Mesure le ratio de produits conformes par rapport au total produit.</p>
+                  <div class="bg-gray-50 p-2 rounded font-mono text-sm">
+                    Qualité = (Quantité Conforme / Quantité Produite) × 100
+                  </div>
+                </div>
+              </div>
+              
+              {/* Différence TRS vs TRG */}
+              <div id="trsDifferenceSection" class="bg-gradient-to-r from-amber-50 to-orange-50 p-6 rounded-xl border border-amber-200">
+                <h4 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                  <i class="fas fa-exchange-alt text-amber-500"></i>
+                  Différence TRS vs TRG
+                </h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="bg-white p-4 rounded-lg">
+                    <div class="flex items-center gap-2 mb-2">
+                      <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
+                      <span class="font-semibold">TRS</span>
+                    </div>
+                    <p class="text-sm text-gray-600">
+                      <strong>Exclut</strong> les arrêts planifiés :<br/>
+                      ✅ Pause opérateur<br/>
+                      ✅ Maintenance préventive<br/>
+                      ✅ Changement de série/format<br/>
+                      ✅ Début/Fin de poste
+                    </p>
+                  </div>
+                  <div class="bg-white p-4 rounded-lg">
+                    <div class="flex items-center gap-2 mb-2">
+                      <div class="w-3 h-3 bg-emerald-500 rounded-full"></div>
+                      <span class="font-semibold">TRG</span>
+                    </div>
+                    <p class="text-sm text-gray-600">
+                      <strong>Inclut TOUS</strong> les arrêts :<br/>
+                      ⚠️ Arrêts planifiés<br/>
+                      ⚠️ Arrêts non planifiés<br/>
+                      ⚠️ Pannes machine<br/>
+                      ⚠️ Micro-arrêts
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            {/* Footer */}
+            <div class="p-6 border-t bg-gray-50 rounded-b-2xl flex justify-between items-center">
+              <div class="text-sm text-gray-500">
+                <i class="fas fa-info-circle mr-1"></i>
+                Calculs basés sur la norme AFNOR NF E60-182
+              </div>
+              <button onclick="document.getElementById('trsCalculationModal').classList.add('hidden')" 
+                      class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg font-medium transition-colors">
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
 
         {/* Modal Rapport AIC */}
         <div id="reportModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
@@ -6490,8 +6653,10 @@ async function scheduledHandler(
     let syncedProduction = 0
     for (const record of records as any[]) {
       try {
+        // 🔥 v9.7.7: INSERT OR IGNORE pour respecter les triggers NUCLEAR D2
+        // REPLACE est interdit car équivalent à DELETE + INSERT
         await D2.prepare(`
-          INSERT OR REPLACE INTO production_data 
+          INSERT OR IGNORE INTO production_data 
           (production_date, hour, team_number, quantity_produced, quantity_compliant,
            downtime_minutes, operator_comment, supervisor_comment, fabrication_order,
            batch_number, impact_trs, created_at, updated_at, synced_at)
@@ -6535,8 +6700,9 @@ async function scheduledHandler(
     let syncedJustif = 0
     for (const j of justifications as any[]) {
       try {
+        // 🔥 v9.7.7: INSERT OR IGNORE pour respecter les triggers NUCLEAR D2
         await D2.prepare(`
-          INSERT OR REPLACE INTO downtime_justifications
+          INSERT OR IGNORE INTO downtime_justifications
           (production_date, hour, team_number, equipment_id, equipment_name, cause,
            duration_minutes, is_planned, comment, created_at, synced_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)

@@ -3137,10 +3137,11 @@ export class ProductionDashboard {
       }
       
       // 🔥 v4.0.249: Calculer impactTRS global pour cette heure
-      // Si TOUTES les justifications sont planifiées (impactTRS=0), alors impactTRS=0
+      // 🔥 v9.7.1 FIX CRITIQUE: Si TOUTES les justifications sont planifiées (impactTRS=0), alors impactTRS=0
       // Si AU MOINS UNE justification est non planifiée (impactTRS=1), alors impactTRS=1
+      // 🐛 BUG CORRIGÉ: "j.impactTRS || 1" traitait 0 comme falsy → toujours retournait 1
       const impactTRS = justifications.length > 0
-        ? Math.max(...justifications.map(j => j.impactTRS || 1))
+        ? Math.max(...justifications.map(j => j.impactTRS !== undefined ? j.impactTRS : 1))
         : 1;  // Par défaut, arrêt non justifié impacte TRS
       
       freshData.push({
@@ -3534,7 +3535,8 @@ export class ProductionDashboard {
               reason: just.reason,
               duration: just.duration_minutes || 0,
               priority: just.priority || 'medium',
-              impactTRS: just.impact_trs || 1
+              // 🔥 v9.7.1 FIX: Utiliser !== undefined pour gérer impactTRS=0 correctement
+              impactTRS: just.impactTRS !== undefined ? just.impactTRS : 1
             });
           });
           
