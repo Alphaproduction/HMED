@@ -1134,27 +1134,27 @@ class SaveStatusIndicator {
           </div>
           ` : ''}
           
-          <div class="flex items-center gap-2">
-            <!-- 🔍 v9.8.3: Bouton Voir les données -->
+          <!-- 🔍 v9.8.4: Boutons avec styles inline pour garantir l'affichage -->
+          <div style="display: flex; gap: 8px; margin-top: 16px;">
             <button onclick="window.saveStatusIndicator.showDatabaseData('${key}', '${db.name}')" 
-                    class="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+                    style="flex: 1; padding: 10px 16px; background: #4F46E5; color: white; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500;">
               <i class="fas fa-eye"></i>
               Voir données
             </button>
             ${!isOnline ? `
               <button onclick="window.saveStatusIndicator.reactivateDatabase('${key}')" 
-                      class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2">
+                      style="padding: 10px 16px; background: #16A34A; color: white; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
                 <i class="fas fa-power-off"></i>
               </button>
             ` : `
               <button onclick="window.saveStatusIndicator.recheckDatabase('${key}')" 
-                      class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                      style="padding: 10px 16px; background: #2563EB; color: white; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
                 <i class="fas fa-sync-alt"></i>
               </button>
             `}
             ${db.type === 'local' ? `
               <button onclick="window.saveStatusIndicator.clearDatabaseCache('${key}')" 
-                      class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors">
+                      style="padding: 10px 16px; background: #EA580C; color: white; border: none; border-radius: 8px; cursor: pointer;">
                 <i class="fas fa-trash-alt"></i>
               </button>
             ` : ''}
@@ -1824,6 +1824,10 @@ class SaveStatusIndicator {
       case 'local':
         return this.fetchLocalStorageData(currentDate);
       
+      case 'sessionStorage':
+      case 'session':
+        return this.fetchSessionStorageData(currentDate);
+      
       case 'indexedDB':
       case 'indexed':
         return await this.fetchIndexedDBData();
@@ -1898,6 +1902,46 @@ class SaveStatusIndicator {
       records: Array.isArray(records) ? records : [],
       count: Array.isArray(records) ? records.length : 0,
       otherData: otherData
+    };
+  }
+  
+  /**
+   * 📦 Récupérer données SessionStorage
+   */
+  fetchSessionStorageData(date) {
+    // Collecter toutes les clés du sessionStorage
+    const allData = {};
+    const records = [];
+    
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      const value = sessionStorage.getItem(key);
+      
+      // Essayer de parser comme JSON
+      let parsedValue = value;
+      try {
+        parsedValue = JSON.parse(value);
+      } catch (e) {
+        // Garder comme string
+      }
+      
+      allData[key] = parsedValue;
+      records.push({
+        key: key,
+        value: typeof parsedValue === 'object' ? JSON.stringify(parsedValue).substring(0, 100) + '...' : parsedValue,
+        type: typeof parsedValue,
+        size: value ? value.length : 0
+      });
+    }
+    
+    return {
+      type: 'SessionStorage',
+      source: 'Stockage Session (Temporaire)',
+      date: date,
+      records: records,
+      count: records.length,
+      rawData: allData,
+      message: records.length === 0 ? 'Le SessionStorage est vide (données temporaires de session)' : null
     };
   }
   
@@ -2017,6 +2061,9 @@ class SaveStatusIndicator {
     if (type === 'IndexedDB') {
       // Affichage spécial pour les snapshots
       tableHTML = this.renderSnapshotsTable(records);
+    } else if (type === 'SessionStorage') {
+      // Affichage spécial pour SessionStorage (clé-valeur)
+      tableHTML = this.renderKeyValueTable(records);
     } else {
       // Affichage standard pour D1/D2/LocalStorage
       tableHTML = this.renderProductionTable(records);
@@ -2098,6 +2145,40 @@ class SaveStatusIndicator {
             ` : ''}
           </div>
         `).join('')}
+      </div>
+    `;
+  }
+  
+  /**
+   * 🔑 Rendre le tableau clé-valeur (SessionStorage)
+   */
+  renderKeyValueTable(records) {
+    if (!records || records.length === 0) return '';
+    
+    return `
+      <div class="overflow-x-auto">
+        <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-gray-100">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Clé</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Valeur</th>
+              <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Type</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Taille</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            ${records.map((r, idx) => `
+              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-indigo-50 transition-colors">
+                <td class="px-4 py-3 text-sm font-medium text-gray-900 font-mono">${r.key || '-'}</td>
+                <td class="px-4 py-3 text-sm text-gray-700 max-w-md truncate" title="${String(r.value || '').replace(/"/g, '&quot;')}">${r.value || '-'}</td>
+                <td class="px-4 py-3 text-sm text-center">
+                  <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">${r.type || '-'}</span>
+                </td>
+                <td class="px-4 py-3 text-sm text-right text-gray-500">${r.size ? r.size + ' chars' : '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       </div>
     `;
   }
