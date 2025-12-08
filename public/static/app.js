@@ -9772,8 +9772,13 @@ class ProductionDashboard {
       const cacheCompliant = cacheRow ? normalizeForCompare(cacheRow.quantity_compliant) : null;
       const cacheComment = cacheRow ? (cacheRow.operator_comment || '').trim() : '';
       
+      // 🔥 v9.9.1 FIX CRITIQUE: Vérifier si ligne déjà dirty (nouvelle saisie en cours)
+      // Si isDirty=true, BYPASS le CHECK-FIRST car Optimistic UI a déjà mis à jour le cache
+      const isDirtyRow = window.ProductionStateManager?.getDirtyRows()?.has(rowKey) || false;
+      
       // CHECK-FIRST: Si toutes les valeurs sont identiques au cache, SKIP
-      if (cacheRow !== null) {
+      // SAUF si la ligne est déjà dirty (nouvelle saisie non encore envoyée à D1)
+      if (cacheRow !== null && !isDirtyRow) {
         const producedSame = newProduced === cacheProduced;
         const compliantSame = newCompliant === cacheCompliant;
         const commentSame = newComment === cacheComment;
@@ -9783,6 +9788,9 @@ class ProductionDashboard {
           console.log(`   → produced: ${newProduced}, compliant: ${newCompliant}, comment: "${newComment}"`);
           return; // RETURN IMMÉDIAT - 0 lock, 0 dirty, 0 enqueue
         }
+      } else if (isDirtyRow) {
+        console.log(`✅ [v9.9.1 BYPASS] autoSaveRow(${hour} T${team}) - Ligne dirty, CHECK-FIRST bypassed`);
+        console.log(`   → Nouvelle saisie en cours → Force sauvegarde D1`);
       }
       // 🔥🔥🔥 FIN CHECK-FIRST 🔥🔥🔥
       
