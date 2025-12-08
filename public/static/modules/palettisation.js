@@ -68,7 +68,7 @@ async function loadPalettisationData() {
             isLoadedFromD1: true
           };
           
-          console.log('✅ [PALETTISATION] Données chargées depuis D1:', window.palettisationData);
+          console.log('✅ [PALETTISATION v9.9.0] Données chargées depuis D1:', window.palettisationData);
           
           // Recalculer la palette actuelle
           const calc = calculateCurrentPalette();
@@ -78,16 +78,20 @@ async function loadPalettisationData() {
           saveToLocalStorageOnly();
           updateButtonStatus();
           return;
+        } else {
+          // 🔥 v9.9.0 FIX CRITIQUE: Même si D1 retourne données par défaut, essayer localStorage
+          // Il peut contenir des données saisies qui ne sont pas encore en D1
+          console.log('⚠️ [PALETTISATION v9.9.0] D1 retourne default → Tentative fallback localStorage');
         }
       }
     }
     
-    console.log('⚠️ [PALETTISATION] Pas de données D1, fallback localStorage');
+    console.log('⚠️ [PALETTISATION v9.9.0] Pas de données D1 valides, fallback localStorage');
   } catch (e) {
-    console.warn('⚠️ [PALETTISATION] Erreur D1, fallback localStorage:', e);
+    console.warn('⚠️ [PALETTISATION v9.9.0] Erreur D1, fallback localStorage:', e);
   }
   
-  // 2. Fallback: localStorage
+  // 2. Fallback: localStorage (TOUJOURS tenté si D1 échoue ou retourne default)
   loadFromLocalStorageOnly();
 }
 

@@ -34,23 +34,62 @@ justificationRoutes.post('/', async (c) => {
 
     const { date, hour, team, justifications } = data;
 
-    // 🎯 v4.0.175: TRANSACTION ATOMIQUE avec DB.batch()
-    // Opérations: DELETE anciennes + INSERT nouvelles (plus de UPDATE downtime_justified)
-    console.log(`🔄 [v4.0.175] Transaction atomique pour ${hour}_${team}: DELETE + ${justifications.length} INSERT...`);
+    // 🎯 v9.9.0: MERGE INTELLIGENT - Charger existantes avant sauvegarde
+    // PROBLÈME v4.0.175: DELETE systématique pouvait perdre justifications si données partielles
+    // SOLUTION: Charger existantes, merger avec nouvelles, sauvegarder ensemble
+    console.log(`🔄 [v9.9.0] MERGE intelligent pour ${hour}_${team}: charger + merger + sauvegarder ${justifications.length} justifications...`);
 
-    // 1. Préparer le DELETE des anciennes justifications
+    // 1. Charger les justifications existantes depuis D1
+    const { results: existingJustifications } = await session.prepare(
+      `SELECT * FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
+    ).bind(date, hour, team).all();
+    
+    console.log(`📦 [v9.9.0] ${existingJustifications ? existingJustifications.length : 0} justifications existantes trouvées`);
+    
+    // 2. Créer un Map des nouvelles justifications pour vérifier duplicates
+    const newJustificationsMap = new Map();
+    justifications.forEach(j => {
+      const key = `${j.equipment || j.category}_${j.cause || j.reason}_${j.duration}`;
+      newJustificationsMap.set(key, j);
+    });
+    
+    // 3. Fusionner: garder existantes non remplacées + ajouter nouvelles
+    const mergedJustifications = [...justifications];
+    if (existingJustifications && existingJustifications.length > 0) {
+      existingJustifications.forEach(existing => {
+        const key = `${existing.category}_${existing.reason}_${existing.duration_minutes}`;
+        if (!newJustificationsMap.has(key)) {
+          // Cette justification existante n'est pas dans les nouvelles → la conserver
+          mergedJustifications.push({
+            equipment: existing.category,
+            cause: existing.reason,
+            duration: existing.duration_minutes,
+            priority: existing.priority,
+            status: existing.status,
+            type: existing.type,
+            impactTRS: existing.impactTRS === 1,
+            impactTRG: existing.impactTRG === 1
+          });
+          console.log(`🔄 [v9.9.0] Conservation justification existante: ${existing.reason} (${existing.duration_minutes}min)`);
+        }
+      });
+    }
+    
+    console.log(`✅ [v9.9.0] Total après merge: ${mergedJustifications.length} justifications (${justifications.length} nouvelles + ${mergedJustifications.length - justifications.length} conservées)`);
+    
+    // 4. DELETE toutes les anciennes (maintenant on va insérer le merge complet)
     const deleteStmt = session.prepare(
       `DELETE FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
     ).bind(date, hour, team);
 
-    // 2. Préparer les INSERT des nouvelles justifications
+    // 5. Préparer les INSERT des justifications mergées (nouvelles + conservées)
     const insertStmt = session.prepare(
       `INSERT INTO downtime_justifications (production_date, hour, team_number, category, reason, duration_minutes, priority, status, type, impactTRS, impactTRG)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
-    const insertBatch = justifications.map(j => {
-      console.log(`💾 [Justifications] Préparation: ${j.cause || j.reason} (${j.duration}min, type=${j.type || 'legacy'})`);
+    const insertBatch = mergedJustifications.map(j => {
+      console.log(`💾 [v9.9.0 MERGE] Préparation: ${j.cause || j.reason} (${j.duration}min, type=${j.type || 'legacy'})`);
       return insertStmt.bind(
         date,
         hour,
@@ -66,26 +105,26 @@ justificationRoutes.post('/', async (c) => {
       );
     });
 
-    // 🎯 EXÉCUTION ATOMIQUE: [DELETE, ...INSERTS]
+    // 6. EXÉCUTION ATOMIQUE: [DELETE, ...INSERTS mergés]
     // Si l'une échoue, toutes sont annulées (rollback automatique)
     if (insertBatch.length > 0) {
       const atomicBatch = [deleteStmt, ...insertBatch];
       await session.batch(atomicBatch);
-      console.log(`✅ [v4.0.175] Transaction atomique réussie: 1 DELETE + ${insertBatch.length} INSERT(s)`);
+      console.log(`✅ [v9.9.0] Transaction MERGE réussie: 1 DELETE + ${insertBatch.length} INSERT(s) (${justifications.length} nouvelles + ${insertBatch.length - justifications.length} conservées)`);
       
       // Vérification post-transaction
       const { results: verification } = await session.prepare(
         `SELECT * FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
       ).bind(date, hour, team).all();
-      console.log(`🔎 [Justifications] Vérification: ${verification ? verification.length : 0} trouvées`);
+      console.log(`🔎 [v9.9.0] Vérification finale: ${verification ? verification.length : 0} justifications en D1`);
       
       // 🔧 v4.0.175: PLUS DE UPDATE production_data.downtime_justified
       // La colonne n'existe plus (migration 0016)
       // L'état justified sera calculé via EXISTS dans les requêtes de lecture
     } else {
-      // Si aucune justification à insérer, supprimer quand même les anciennes
+      // Si aucune justification mergée, supprimer quand même les anciennes
       await deleteStmt.run();
-      console.log(`✅ [v4.0.175] Anciennes justifications supprimées (aucune nouvelle)`);
+      console.log(`✅ [v9.9.0] Anciennes justifications supprimées (aucune nouvelle après merge)`);
     }
 
     return c.json({ success: true, inserted: insertBatch.length });
