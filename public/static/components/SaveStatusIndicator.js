@@ -1839,15 +1839,20 @@ class SaveStatusIndicator {
   
   /**
    * 🌐 Récupérer données D1 (Production)
+   * 🆕 v9.9.2: Utiliser /api/production/all pour afficher TOUTES les dates
    */
   async fetchD1Data(date) {
-    const response = await fetch(`/api/production/${date}`);
+    // 🆕 v9.9.2: Récupérer TOUTES les données au lieu d'une seule date
+    const response = await fetch(`/api/production/all?limit=200`);
     if (!response.ok) throw new Error(`Erreur API: ${response.status}`);
     const result = await response.json();
+    
+    console.log(`✅ [v9.9.2 fetchD1Data] ${result.data?.length || 0} entrées récupérées (toutes dates)`);
+    
     return {
       type: 'D1',
-      source: 'Cloudflare D1 (Production)',
-      date: date,
+      source: 'Cloudflare D1 (Production) - Toutes dates',
+      date: 'Toutes', // 🆕 Indiquer que ce sont toutes les dates
       records: result.data || [],
       count: (result.data || []).length
     };
@@ -2177,6 +2182,7 @@ class SaveStatusIndicator {
   
   /**
    * 📋 Rendre le tableau de production (D1/D2/LocalStorage)
+   * 🆕 v9.9.2: Ajouter colonne Date pour voir toutes les dates
    */
   renderProductionTable(records) {
     if (!records || records.length === 0) return '';
@@ -2186,6 +2192,7 @@ class SaveStatusIndicator {
         <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
           <thead class="bg-gray-100">
             <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Date</th>
               <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Heure</th>
               <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Équipe</th>
               <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">Produit</th>
@@ -2196,8 +2203,12 @@ class SaveStatusIndicator {
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-200">
-            ${records.map((r, idx) => `
+            ${records.map((r, idx) => {
+              // 🆕 v9.9.2: Extraire la date formatée (YYYY-MM-DD ou format local)
+              const dateFormatted = r.date ? new Date(r.date).toLocaleDateString('fr-FR') : '-';
+              return `
               <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-indigo-50 transition-colors">
+                <td class="px-4 py-3 text-sm font-semibold text-gray-800">${dateFormatted}</td>
                 <td class="px-4 py-3 text-sm font-medium text-gray-900">${r.hour || '-'}</td>
                 <td class="px-4 py-3 text-sm text-gray-700">
                   <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">T${r.team_number || r.team || '-'}</span>
@@ -2208,7 +2219,8 @@ class SaveStatusIndicator {
                 <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate" title="${r.operator_comment || ''}">${r.operator_comment || '-'}</td>
                 <td class="px-4 py-3 text-xs text-gray-400">${r.updated_at ? new Date(r.updated_at).toLocaleTimeString('fr-FR') : '-'}</td>
               </tr>
-            `).join('')}
+              `;
+            }).join('')}
           </tbody>
         </table>
       </div>

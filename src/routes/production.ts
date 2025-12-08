@@ -901,6 +901,138 @@ productionRoutes.get('/:date', async (c) => {
   }
 })
 
+// 🆕 v9.9.2: Route GET /api/production/all - Récupérer TOUTES les données pour le modal
+// Utilisée par SaveStatusIndicator pour afficher TOUTES les dates disponibles en D1
+productionRoutes.get('/all', async (c) => {
+  try {
+    const { DB } = c.env
+    if (!DB) {
+      throw new Error('D1 Database non disponible');
+    }
+
+    const team = c.req.query('team') || 'all'
+    const limit = parseInt(c.req.query('limit') || '100') // Limiter à 100 lignes par défaut
+    
+    console.log(`📊 [API GET /api/production/all] Team filter: ${team}, Limit: ${limit}`)
+    
+    // Requête pour récupérer toutes les données (derniers jours)
+    let query = `
+      SELECT 
+        id, 
+        production_date as date,
+        hour, 
+        team_number, 
+        CASE 
+          WHEN quantity_produced = '00' THEN '00'
+          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN NULL
+          WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE quantity_produced
+        END AS quantity_produced,
+        CASE 
+          WHEN quantity_compliant = '00' THEN '00'
+          WHEN quantity_compliant IS NULL OR quantity_compliant = '' THEN NULL
+          WHEN quantity_compliant LIKE '%.%' OR quantity_compliant LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE quantity_compliant
+        END AS quantity_compliant,
+        CASE
+          WHEN quantity_produced = '00' THEN 60.0
+          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN 0
+          WHEN hourly_objective IS NULL OR hourly_objective <= 0 THEN 0
+          ELSE ROUND((1.0 - (
+            CAST(
+              CASE 
+                WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
+                  REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '')
+                ELSE quantity_produced
+              END AS REAL
+            ) / CAST(hourly_objective AS REAL)
+          )) * 60.0, 2)
+        END AS downtime_minutes,
+        operator_comment,
+        fabrication_order,
+        batch_number,
+        hourly_objective as hourlyTarget,
+        EXISTS (
+          SELECT 1 FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+        ) AS is_justified,
+        COALESCE((
+          SELECT impactTRS FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trs,
+        COALESCE((
+          SELECT impactTRG FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trg,
+        (
+          SELECT json_group_array(json_object(
+            'category', dj.category,
+            'reason', dj.reason,
+            'duration_minutes', dj.duration_minutes
+          ))
+          FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date 
+            AND dj.hour = production_data.hour 
+            AND dj.team_number = production_data.team_number
+        ) AS justifications_json,
+        created_at,
+        updated_at
+      FROM production_data 
+      WHERE (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
+    `
+    
+    const bindings = []
+    
+    if (team !== 'all') {
+      query += ' AND team_number = ?'
+      bindings.push(parseInt(team))
+    }
+    
+    query += ' ORDER BY production_date DESC, hour, team_number'
+    query += ` LIMIT ${limit}`
+    
+    const result = await DB.prepare(query).bind(...bindings).all()
+    
+    console.log(`✅ [API GET /api/production/all] ${result.results?.length || 0} entrées trouvées (toutes dates confondues)`)
+    
+    // Parser les justifications JSON
+    const dataWithJustifications = (result.results || []).map((row: any) => {
+      let justifications = [];
+      try {
+        if (row.justifications_json && row.justifications_json !== '[]') {
+          justifications = JSON.parse(row.justifications_json);
+        }
+      } catch (e) {
+        console.warn(`⚠️ Erreur parsing JSON justifications:`, e);
+      }
+      return {
+        ...row,
+        justifications,
+        justifications_json: undefined
+      };
+    });
+    
+    return c.json({ success: true, data: dataWithJustifications })
+  } catch (error) {
+    console.error('❌ [API GET /api/production/all] Error:', error);
+    return c.json({
+      success: false,
+      error: 'Database Unavailable',
+      message: 'Le service de base de données D1 est inaccessible.'
+    }, 503);
+  }
+})
+
 // Route: PUT /api/production/:id
 productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (c) => {
   try {
