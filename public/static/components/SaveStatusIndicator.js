@@ -1839,22 +1839,62 @@ class SaveStatusIndicator {
   
   /**
    * 🌐 Récupérer données D1 (Production)
-   * 🆕 v9.9.2: Utiliser /api/production/all pour afficher TOUTES les dates
+   * 🆕 v9.9.3: FALLBACK - Essayer /all, sinon récupérer dernières dates manuellement
    */
   async fetchD1Data(date) {
-    // 🆕 v9.9.2: Récupérer TOUTES les données au lieu d'une seule date
-    const response = await fetch(`/api/production/all?limit=200`);
-    if (!response.ok) throw new Error(`Erreur API: ${response.status}`);
-    const result = await response.json();
+    // 🆕 v9.9.2: Essayer d'abord la nouvelle route /all
+    try {
+      const response = await fetch(`/api/production/all?limit=200`);
+      if (response.ok) {
+        const result = await response.json();
+        if (result.success && result.data && result.data.length > 0) {
+          console.log(`✅ [v9.9.3] Route /all OK: ${result.data.length} entrées`);
+          return {
+            type: 'D1',
+            source: 'Cloudflare D1 (Production) - Toutes dates',
+            date: 'Toutes',
+            records: result.data,
+            count: result.data.length
+          };
+        }
+      }
+    } catch (e) {
+      console.warn(`⚠️ [v9.9.3] Route /all non disponible, fallback vers multi-dates`);
+    }
     
-    console.log(`✅ [v9.9.2 fetchD1Data] ${result.data?.length || 0} entrées récupérées (toutes dates)`);
+    // 🔄 v9.9.3: FALLBACK - Récupérer les 5 derniers jours manuellement
+    console.log(`🔄 [v9.9.3 FALLBACK] Récupération multi-dates...`);
+    const allRecords = [];
+    const today = new Date();
+    
+    // Récupérer les 5 derniers jours
+    for (let i = 0; i < 5; i++) {
+      const targetDate = new Date(today);
+      targetDate.setDate(targetDate.getDate() - i);
+      const dateStr = targetDate.toISOString().split('T')[0]; // Format YYYY-MM-DD
+      
+      try {
+        const response = await fetch(`/api/production/${dateStr}`);
+        if (response.ok) {
+          const result = await response.json();
+          if (result.success && result.data) {
+            allRecords.push(...result.data);
+            console.log(`  ✅ ${dateStr}: ${result.data.length} entrées`);
+          }
+        }
+      } catch (e) {
+        console.warn(`  ⚠️ Erreur ${dateStr}:`, e.message);
+      }
+    }
+    
+    console.log(`✅ [v9.9.3 FALLBACK] Total: ${allRecords.length} entrées (5 derniers jours)`);
     
     return {
       type: 'D1',
-      source: 'Cloudflare D1 (Production) - Toutes dates',
-      date: 'Toutes', // 🆕 Indiquer que ce sont toutes les dates
-      records: result.data || [],
-      count: (result.data || []).length
+      source: 'Cloudflare D1 (Production) - 5 derniers jours',
+      date: 'Multiples',
+      records: allRecords,
+      count: allRecords.length
     };
   }
   
