@@ -1073,9 +1073,10 @@ function mettreAJourDepuisSaisieDirecte(input, nouvelleValeur, ancienneValeur) {
   // Mettre à jour le compteur
   window.palettisationData.cartonsProduitsJour = Math.max(0, ancienTotal + differenceCartons);
   
-  // Recalculer la palette
+  // 🔥 v9.9.6 FIX: NE JAMAIS recalculer automatiquement la palette actuelle
+  // La palette actuelle est une SAISIE OPÉRATEUR, pas un calcul automatique
   const calc = calculateCurrentPalette();
-  window.palettisationData.numeroPaletteCurrent = calc.numeroPaletteCurrent;
+  // Ne pas écraser numeroPaletteCurrent (déjà défini par l'opérateur)
   
   // Détecter changement de palette
   const changementPalette = calc.numeroPaletteCurrent !== anciennePalette;
@@ -1249,13 +1250,15 @@ function synchroniserAvecTableau() {
   if (cartonsCalcules > 0 && window.palettisationData.cartonsProduitsJour === 0) {
     window.palettisationData.cartonsProduitsJour = cartonsCalcules;
     
-    const calc = calculateCurrentPalette();
-    window.palettisationData.numeroPaletteCurrent = calc.numeroPaletteCurrent;
+    // 🔥 v9.9.6 FIX: NE JAMAIS recalculer automatiquement la palette actuelle
+    // La palette actuelle est une SAISIE OPÉRATEUR, pas un calcul automatique
+    // On synchronise UNIQUEMENT cartonsProduitsJour, PAS numeroPaletteCurrent
     
     savePalettisationData();
     updateButtonStatus();
     
-    console.log(`🔄 [PALETTISATION] Synchronisé avec tableau: ${cartonsCalcules} cartons, Palette PAL-${calc.numeroPaletteCurrent}`);
+    console.log(`🔄 [PALETTISATION v9.9.6] Synchronisé avec tableau: ${cartonsCalcules} cartons`);
+    console.log(`   ✅ Palette actuelle PRÉSERVÉE (saisie opérateur): PAL-${window.palettisationData.numeroPaletteCurrent}`);
   }
 }
 
