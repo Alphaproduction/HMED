@@ -109,8 +109,11 @@ async function loadPalettisationData() {
             console.log('   ⚠️ PALETTE recalculée (pas dans localStorage):', calc.numeroPaletteCurrent);
           }
           
-          // Sync avec localStorage aussi (pour compteurs mis à jour)
-          saveToLocalStorageOnly();
+          // 🔥 v9.9.7 FIX CRITIQUE: NE PAS écraser localStorage après chargement
+          // localStorage contient les RÉGLAGES OPÉRATEUR qui doivent être PRÉSERVÉS
+          // On ne sauvegarde localStorage QUE lors d'une action opérateur (savePalettisation)
+          // ❌ SUPPRIMÉ: saveToLocalStorageOnly(); // Écrasait les réglages opérateur !
+          
           updateButtonStatus();
           return;
         } else {
