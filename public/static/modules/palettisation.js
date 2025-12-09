@@ -1249,20 +1249,21 @@ function synchroniserAvecTableau() {
   const { totalQuantite, cartonsCalcules } = recalculerCartonsDepuisTableau();
   const cartonsInitiaux = window.palettisationData.cartonsInitialPalette || 0;
   
-  // Si le tableau a des données et notre compteur est à 0, synchroniser
-  if (cartonsCalcules > 0 && window.palettisationData.cartonsProduitsJour === 0) {
-    window.palettisationData.cartonsProduitsJour = cartonsCalcules;
-    
-    // 🔥 v9.9.6 FIX: NE JAMAIS recalculer automatiquement la palette actuelle
-    // La palette actuelle est une SAISIE OPÉRATEUR, pas un calcul automatique
-    // On synchronise UNIQUEMENT cartonsProduitsJour, PAS numeroPaletteCurrent
-    
-    savePalettisationData();
-    updateButtonStatus();
-    
-    console.log(`🔄 [PALETTISATION v9.9.6] Synchronisé avec tableau: ${cartonsCalcules} cartons`);
-    console.log(`   ✅ Palette actuelle PRÉSERVÉE (saisie opérateur): PAL-${window.palettisationData.numeroPaletteCurrent}`);
-  }
+  // 🔥 v9.9.8 FIX CRITIQUE: DÉSACTIVER synchronisation automatique
+  // L'opérateur a défini cartonsProduitsJour manuellement (par ex: 0)
+  // Le système NE DOIT JAMAIS écraser cette valeur automatiquement
+  // La synchronisation se fait UNIQUEMENT via saisie directe dans le tableau
+  
+  console.log(`📊 [PALETTISATION v9.9.8] Synchronisation DÉSACTIVÉE (respect saisie opérateur)`);
+  console.log(`   → Tableau: ${cartonsCalcules} cartons calculés`);
+  console.log(`   → Opérateur: ${window.palettisationData.cartonsProduitsJour} cartons définis`);
+  console.log(`   → Palette: PAL-${window.palettisationData.numeroPaletteCurrent} (préservée)`);
+  
+  // ❌ DÉSACTIVÉ: Ne JAMAIS écraser les valeurs opérateur
+  // if (cartonsCalcules > 0 && window.palettisationData.cartonsProduitsJour === 0) {
+  //   window.palettisationData.cartonsProduitsJour = cartonsCalcules;
+  //   savePalettisationData();
+  // }
 }
 
 // ====================================================================
