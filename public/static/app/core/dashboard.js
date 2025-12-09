@@ -3876,26 +3876,23 @@ export class ProductionDashboard {
             }
           }
         } else {
-          // Aucune donnée pour cette ligne dans l'API
+          // 🔥 v9.9.9 FIX CRITIQUE: NE JAMAIS vider les inputs si rowData absent
+          // CAUSE RACINE: Si rowData undefined (problème matching hour/team), PRÉSERVER les valeurs
+          // Ancienn logique: Vider les inputs → PERTE DE DONNÉES ❌
+          // Nouvelle logique: Préserver les valeurs existantes → SÉCURITÉ MAXIMALE ✅
+          
           const producedInput = row.querySelector('[data-field="quantity_produced"]');
           const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-          const commentInput = row.querySelector('[data-field="operator_comment"]');
           
-          // 🔒 v4.0.88: PROTECTION - Ne vider QUE les quantités, JAMAIS les commentaires
-          if (producedInput && producedInput.value) {
-            producedInput.value = '';
-            updatedCount++;
-          }
-          if (compliantInput && compliantInput.value) {
-            compliantInput.value = '';
-            updatedCount++;
-          }
-          // ❌ NE JAMAIS VIDER LE COMMENTAIRE OPÉRATEUR
-          // Même si pas de données API, le commentaire local doit être préservé
-          if (commentInput && commentInput.value) {
-            logger.warn(`🔒 [displayProductionData] Commentaire préservé pour ${row.dataset.hour} (pas de données API): "${commentInput.value}"`);
-            // PAS de commentInput.value = '' ici !
-          }
+          logger.warn(`⚠️ [v9.9.9] Aucune donnée API pour ${row.dataset.hour} T${row.dataset.team}`);
+          logger.warn(`   → Valeurs PRÉSERVÉES (pas de vidage automatique)`);
+          logger.warn(`   → produced: "${producedInput?.value || ''}", compliant: "${compliantInput?.value || ''}"`);
+          
+          // ❌ DÉSACTIVÉ: Ne JAMAIS vider les inputs automatiquement
+          // La valeur actuelle dans l'input est PRIORITAIRE (saisie opérateur)
+          // if (producedInput && producedInput.value) {
+          //   producedInput.value = '';  // DANGEREUX - Perte de données
+          // }
         }
       });
       
