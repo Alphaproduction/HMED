@@ -96,9 +96,18 @@ async function loadPalettisationData() {
             dateProduction: window.palettisationData.dateProduction
           });
           
-          // Recalculer la palette actuelle
-          const calc = calculateCurrentPalette();
-          window.palettisationData.numeroPaletteCurrent = calc.numeroPaletteCurrent;
+          // 🔥 v9.9.5 FIX CRITIQUE: NE JAMAIS recalculer automatiquement si localStorage a déjà la palette
+          // La palette actuelle est une DONNÉE SAISIE par l'opérateur, pas un calcul automatique
+          if (localData?.numeroPaletteCurrent) {
+            // Utiliser la valeur localStorage (priorité opérateur)
+            window.palettisationData.numeroPaletteCurrent = localData.numeroPaletteCurrent;
+            console.log('   ✅ PALETTE depuis localStorage (opérateur):', localData.numeroPaletteCurrent);
+          } else {
+            // Fallback: recalculer UNIQUEMENT si pas dans localStorage
+            const calc = calculateCurrentPalette();
+            window.palettisationData.numeroPaletteCurrent = calc.numeroPaletteCurrent;
+            console.log('   ⚠️ PALETTE recalculée (pas dans localStorage):', calc.numeroPaletteCurrent);
+          }
           
           // Sync avec localStorage aussi (pour compteurs mis à jour)
           saveToLocalStorageOnly();
