@@ -56,32 +56,58 @@ async function loadPalettisationData() {
         
         // Si données trouvées en D1 (pas défaut)
         if (!data.isDefault) {
+          // 🔥 v9.9.4 FIX CRITIQUE: ORDRE DE PRIORITÉ CORRIGÉ
+          // RÈGLE: LocalStorage TOUJOURS prioritaire pour les RÉGLAGES opérateur
+          //        D1 prioritaire uniquement pour les COMPTEURS du jour
+          
+          // 1️⃣ D'ABORD: Charger les RÉGLAGES depuis localStorage (SACRÉ)
+          const localSettings = localStorage.getItem('palettisationData');
+          let localData = null;
+          try {
+            localData = localSettings ? JSON.parse(localSettings) : null;
+          } catch (e) {
+            console.warn('⚠️ Erreur parse localStorage:', e);
+          }
+          
+          // 2️⃣ ENSUITE: Utiliser D1 pour les COMPTEURS uniquement
           window.palettisationData = {
             ...window.palettisationData,
-            numeroPaletteBase: data.numero_palette_base,
-            produitsParCarton: data.produits_par_carton,
-            cartonsParPalette: data.cartons_par_palette,
-            cartonsInitialPalette: data.cartons_initial_palette,
+            // RÉGLAGES: LocalStorage TOUJOURS prioritaire (saisie opérateur)
+            numeroPaletteBase: localData?.numeroPaletteBase || data.numero_palette_base,
+            produitsParCarton: localData?.produitsParCarton || data.produits_par_carton,
+            cartonsParPalette: localData?.cartonsParPalette || data.cartons_par_palette,
+            cartonsInitialPalette: localData?.cartonsInitialPalette || data.cartons_initial_palette,
+            
+            // COMPTEURS: D1 prioritaire (données synchronisées du jour)
             cartonsProduitsJour: data.cartons_produits_jour,
             dateProduction: data.production_date,
             teamNumber: data.team_number,
             isLoadedFromD1: true
           };
           
-          console.log('✅ [PALETTISATION v9.9.0] Données chargées depuis D1:', window.palettisationData);
+          console.log('✅ [PALETTISATION v9.9.4] Données chargées avec PRIORITÉ CORRECTE:');
+          console.log('   → RÉGLAGES depuis localStorage (opérateur):', {
+            numeroPaletteBase: window.palettisationData.numeroPaletteBase,
+            produitsParCarton: window.palettisationData.produitsParCarton,
+            cartonsParPalette: window.palettisationData.cartonsParPalette
+          });
+          console.log('   → COMPTEURS depuis D1 (synchronisés):', {
+            cartonsProduitsJour: window.palettisationData.cartonsProduitsJour,
+            dateProduction: window.palettisationData.dateProduction
+          });
           
           // Recalculer la palette actuelle
           const calc = calculateCurrentPalette();
           window.palettisationData.numeroPaletteCurrent = calc.numeroPaletteCurrent;
           
-          // Sync avec localStorage aussi
+          // Sync avec localStorage aussi (pour compteurs mis à jour)
           saveToLocalStorageOnly();
           updateButtonStatus();
           return;
         } else {
           // 🔥 v9.9.0 FIX CRITIQUE: Même si D1 retourne données par défaut, essayer localStorage
           // Il peut contenir des données saisies qui ne sont pas encore en D1
-          console.log('⚠️ [PALETTISATION v9.9.0] D1 retourne default → Tentative fallback localStorage');
+          console.log('⚠️ [PALETTISATION v9.9.4] D1 retourne default → Tentative fallback localStorage');
         }
       }
     }
@@ -95,29 +121,57 @@ async function loadPalettisationData() {
   loadFromLocalStorageOnly();
 }
 
+// 🔥 v9.9.4 FIX CRITIQUE: JAMAIS modifier les réglages opérateur automatiquement
 // Charger uniquement depuis localStorage (sans D1)
 function loadFromLocalStorageOnly() {
   try {
     const saved = localStorage.getItem('palettisationData');
     if (saved) {
       const data = JSON.parse(saved);
-      window.palettisationData = { ...window.palettisationData, ...data };
       
-      // Vérifier si c'est un nouveau jour - reset des compteurs
+      // 🔥 RÈGLE CRITIQUE: Les RÉGLAGES de l'opérateur sont SACRÉS
+      // numeroPaletteBase, produitsParCarton, cartonsParPalette, cartonsInitialPalette
+      // → NE JAMAIS les modifier automatiquement, QUEL QUE SOIT le scénario
+      
       const today = new Date().toISOString().split('T')[0];
-      if (window.palettisationData.dateProduction !== today) {
-        console.log('📅 [PALETTISATION] Nouveau jour détecté, reset des compteurs');
-        window.palettisationData.dateProduction = today;
-        window.palettisationData.cartonsProduitsJour = 0;
-        window.palettisationData.numeroPaletteCurrent = window.palettisationData.numeroPaletteBase || 1;
-        window.palettisationData.historique = [];
-        savePalettisationData();
-      }
       
-      console.log('📦 [PALETTISATION] Données chargées depuis localStorage:', window.palettisationData);
+      // TOUJOURS charger les RÉGLAGES depuis localStorage (priorité absolue)
+      window.palettisationData.numeroPaletteBase = data.numeroPaletteBase || window.palettisationData.numeroPaletteBase;
+      window.palettisationData.produitsParCarton = data.produitsParCarton || window.palettisationData.produitsParCarton;
+      window.palettisationData.cartonsParPalette = data.cartonsParPalette || window.palettisationData.cartonsParPalette;
+      window.palettisationData.cartonsInitialPalette = data.cartonsInitialPalette || window.palettisationData.cartonsInitialPalette;
+      
+      console.log('✅ [PALETTISATION v9.9.4] RÉGLAGES opérateur chargés depuis localStorage (SACRÉ)');
+      console.log('   → numeroPaletteBase:', window.palettisationData.numeroPaletteBase);
+      console.log('   → produitsParCarton:', window.palettisationData.produitsParCarton);
+      console.log('   → cartonsParPalette:', window.palettisationData.cartonsParPalette);
+      console.log('   → cartonsInitialPalette:', window.palettisationData.cartonsInitialPalette);
+      
+      // Si les données localStorage sont pour AUJOURD'HUI, charger aussi les compteurs
+      if (data.dateProduction === today) {
+        window.palettisationData.dateProduction = today;
+        window.palettisationData.cartonsProduitsJour = data.cartonsProduitsJour || 0;
+        window.palettisationData.numeroPaletteCurrent = data.numeroPaletteCurrent || window.palettisationData.numeroPaletteBase;
+        window.palettisationData.historique = data.historique || [];
+        
+        console.log('📦 [PALETTISATION v9.9.4] Données COMPTEURS pour AUJOURD\'HUI chargées:', {
+          date: today,
+          cartonsProduitsJour: window.palettisationData.cartonsProduitsJour,
+          numeroPaletteCurrent: window.palettisationData.numeroPaletteCurrent
+        });
+      } else {
+        // Date différente: Garder RÉGLAGES, mais NE PAS charger les compteurs d'hier
+        // Attendre que D1 fournisse les compteurs d'aujourd'hui
+        console.log(`📅 [PALETTISATION v9.9.4] localStorage date ${data.dateProduction} ≠ aujourd'hui ${today}`);
+        console.log('   → RÉGLAGES conservés, COMPTEURS en attente de D1');
+        
+        window.palettisationData.dateProduction = today;
+        // NE PAS toucher aux compteurs - laisser D1 décider
+      }
     } else {
-      // Initialiser avec la date du jour
+      // Pas de localStorage: initialiser uniquement la date
       window.palettisationData.dateProduction = new Date().toISOString().split('T')[0];
+      console.log('📦 [PALETTISATION v9.9.4] Pas de localStorage, init date uniquement');
     }
   } catch (e) {
     console.warn('⚠️ [PALETTISATION] Erreur chargement localStorage:', e);
