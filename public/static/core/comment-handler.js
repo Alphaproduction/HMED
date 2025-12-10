@@ -24,16 +24,29 @@ class CommentHandler {
   }
   
   init() {
-    console.log('📝 [v10.0.8 CommentHandler] Initialisation...');
+    console.log('📝 [v10.1.3 CommentHandler] Initialisation...');
     console.log(`   → ProductionSync disponible: ${!!window.ProductionSync}`);
     console.log(`   → saveCommentOnly disponible: ${typeof window.ProductionSync?.saveCommentOnly === 'function'}`);
+    
+    // Vérifier que ProductionSync est prêt (avec retry)
+    if (!window.ProductionSync?.saveCommentOnly) {
+      console.warn('⏳ [v10.1.3] ProductionSync pas encore prêt, retry dans 500ms...');
+      setTimeout(() => this.init(), 500);
+      return;
+    }
+    
+    // Attendre que le DOM soit prêt
+    if (document.readyState === 'loading') {
+      console.log('⏳ [v10.1.3] DOM pas encore prêt, attente DOMContentLoaded...');
+      document.addEventListener('DOMContentLoaded', () => this.init());
+      return;
+    }
     
     // Délégation d'événements sur le tbody
     const tbody = document.getElementById('productionTableBody');
     if (!tbody) {
-      console.warn('📝 [CommentHandler] productionTableBody introuvable, attente...');
-      // Retry dans 2s si DOM pas encore chargé
-      setTimeout(() => this.init(), 2000);
+      console.warn('📝 [v10.1.3] productionTableBody introuvable, retry dans 1s...');
+      setTimeout(() => this.init(), 1000);
       return;
     }
     
@@ -41,7 +54,8 @@ class CommentHandler {
     tbody.addEventListener('blur', this.handleCommentBlur.bind(this), true);
     tbody.addEventListener('input', this.handleCommentInput.bind(this), true);
     
-    console.log('✅ [v10.0.8 CommentHandler] Prêt - Délégation événements active');
+    console.log('✅ [v10.1.3 CommentHandler] PRÊT - Délégation événements ACTIVE sur productionTableBody');
+    console.log('   → Tapez un commentaire et cliquez ailleurs pour déclencher la sauvegarde');
   }
   
   /**
@@ -72,10 +86,21 @@ class CommentHandler {
    */
   handleCommentBlur(event) {
     const target = event.target;
-    if (!this.isCommentField(target)) return;
+    
+    console.log('🔍 [v10.1.3] Blur détecté sur:', target.tagName, target.dataset?.field);
+    
+    if (!this.isCommentField(target)) {
+      console.log('   → Pas un champ commentaire, ignoré');
+      return;
+    }
+    
+    console.log('✅ [v10.1.3] C\'EST UN CHAMP COMMENTAIRE !');
     
     const row = target.closest('tr');
-    if (!row) return;
+    if (!row) {
+      console.warn('   → Ligne parente introuvable');
+      return;
+    }
     
     // Retirer feedback visuel
     row.classList.remove('comment-editing');
