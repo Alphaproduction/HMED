@@ -7662,12 +7662,13 @@ export class ProductionDashboard {
       // Lire les valeurs actuelles depuis le DOM
       const producedInput = row.querySelector('[data-field="quantity_produced"]');
       const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-      const commentInput = row.querySelector('[data-field="operator_comment"]');
+      // 🚨 v10.0.4 COUPER LE CORDON: Ne PLUS lire le commentaire ici
+      // Les commentaires sont gérés par CommentHandler → /api/comments uniquement
       
       const values = {
         produced: producedInput ? (producedInput.value === '' ? null : parseInt(producedInput.value, 10)) : null,
         compliant: compliantInput ? (compliantInput.value === '' ? null : parseInt(compliantInput.value, 10)) : null,
-        comment: commentInput ? commentInput.value : ''
+        // 🚨 v10.0.4: comment SUPPRIMÉ - géré par CommentHandler
       };
       
       // Utiliser l'ID numérique ou la clé heure-équipe

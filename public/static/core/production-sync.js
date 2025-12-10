@@ -1037,7 +1037,7 @@ class ProductionSync {
       const rawCompliant = row.quantity_compliant ?? row.data?.quantity_compliant;
       const produced = normalizeValueForSave(rawProduced);
       const compliant = normalizeValueForSave(rawCompliant);
-      const comment = row.operator_comment ?? row.data?.comment ?? '';
+      // 🚨 v10.0.4: Comment supprimé - géré par CommentHandler uniquement
       
       // 🔥 v9.6.71: Détecter et loguer les valeurs suspectes
       if (isSuspiciousValue(rawProduced) || isSuspiciousValue(rawCompliant)) {
@@ -1051,8 +1051,18 @@ class ProductionSync {
       row.quantity_produced = produced;
       row.quantity_compliant = compliant;
       
+      // 🚨 v10.0.4 COUPER LE CORDON: Supprimer EXPLICITEMENT operator_comment du payload
+      // Les commentaires sont gérés par CommentHandler → /api/comments uniquement
+      delete row.operator_comment;
+      delete row.comment;
+      if (row.data) {
+        delete row.data.operator_comment;
+        delete row.data.comment;
+      }
+      
       // Si tous les champs sont vides/null, ignorer cette ligne
-      if (produced === null && compliant === null && comment === '') {
+      // 🚨 v10.0.4: comment retiré de la condition (déjà géré par CommentHandler)
+      if (produced === null && compliant === null) {
         Logger.debug(`⏭️ [v9.6.9] ${rowIds[i]}: IGNORÉ (ligne vide - aucune saisie)`);
         // Déverrouiller immédiatement cette ligne
         if (window.ProductionStateManager) {
