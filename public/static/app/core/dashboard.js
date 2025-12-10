@@ -3507,7 +3507,8 @@ export class ProductionDashboard {
       console.log(`📋 [DÉCOUPLAGE Codec] Exemple ligne 1:`, {
         id: productionData[0]?.id,
         quantity_produced: productionData[0]?.quantity_produced,
-        quantity_compliant: productionData[0]?.quantity_compliant
+        quantity_compliant: productionData[0]?.quantity_compliant,
+        operator_comment: productionData[0]?.operator_comment // ✅ v10.0.5: Afficher le commentaire
       });
       
       // CHARGER justifications
