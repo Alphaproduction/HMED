@@ -13,6 +13,8 @@ import { auditRoutes } from "./routes/audit"
 import { historyRoutes } from "./routes/history"
 import { aicRoutes } from "./routes/aic"
 import { justificationRoutes } from "./routes/justification"
+// 📝 v10.0.0: MODULARISATION - Import routes comments (table indépendante)
+import { commentRoutes } from "./routes/comments"
 
 type Bindings = {
   DB: D1Database   // D1 - Production (lecture/écriture)
@@ -78,6 +80,8 @@ app.route("/api/production/history", historyRoutes)  // 📅 Routes historique (
 app.route("/api/history", historyRoutes)  // 📅 Routes D2 historique (nouveau)
 app.route("/api/improvements", aicRoutes)  // 💡 Routes amélioration continue
 app.route("/api/downtime-justifications", justificationRoutes)  // 🔧 Routes justifications
+// 📝 v10.0.0: Routes commentaires - Table indépendante (AUCUN risque d'écrasement quantités)
+app.route("/api/comments", commentRoutes)  // 💬 Routes commentaires séparés
 
 // ====================================================================
 // 📦 v9.5.40: API PALETTISATION - Persistance D1

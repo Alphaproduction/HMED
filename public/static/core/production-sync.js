@@ -1824,6 +1824,94 @@ class ProductionSync {
     }
     Logger.info('ProductionSync arrêté');
   }
+
+  // ==================================================================
+  // 📝 v10.0.0 - SAUVEGARDE COMMENTAIRE INDÉPENDANTE (TABLE SÉPARÉE)
+  // ==================================================================
+  /**
+   * Sauvegarde UNIQUEMENT le commentaire via l'API dédiée
+   * 
+   * AVANTAGES :
+   * - Aucun risque d'écrasement de quantity_produced
+   * - UPDATE chirurgical sur production_comments uniquement
+   * - Performance optimale (pas de JOIN, pas de fusion)
+   * - Indépendance totale des workflows
+   * 
+   * @param {string|number} rowId - ID de la ligne (format: production_date_hour_team)
+   * @param {string} comment - Commentaire de l'opérateur
+   * @returns {Promise<boolean>} true si succès
+   */
+  async saveCommentOnly(rowId, comment) {
+    const stringRowId = String(rowId);
+    Logger.info(`📝 [v10.0.0 COMMENT ONLY] Sauvegarde commentaire pour ${stringRowId}`);
+
+    try {
+      // 🔍 Parser le rowId pour extraire date, heure, équipe
+      // Format attendu: "2025-12-09_08h-09h_1" ou "2025-12-09_08:00_1"
+      const parts = stringRowId.split('_');
+      if (parts.length !== 3) {
+        Logger.error(`❌ [v10.0.0] Format rowId invalide: ${stringRowId}`);
+        return false;
+      }
+
+      const [production_date, hour_slot, team_str] = parts;
+      const team_number = parseInt(team_str);
+
+      if (!production_date || !hour_slot || isNaN(team_number)) {
+        Logger.error(`❌ [v10.0.0] Données incomplètes: date=${production_date}, hour=${hour_slot}, team=${team_number}`);
+        return false;
+      }
+
+      // 📤 Appel API dédié aux commentaires
+      const payload = {
+        production_date,
+        hour_slot,
+        team_number,
+        operator_comment: comment || ''
+      };
+
+      Logger.debug(`📤 [v10.0.0] POST /api/comments`, payload);
+
+      const response = await fetch('/api/comments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP ${response.status}`);
+      }
+
+      const result = await response.json();
+      Logger.info(`✅ [v10.0.0] Commentaire sauvegardé: ${result.action || 'updated'}`);
+
+      // Émettre événement pour les listeners
+      this.emit('commentSaved', {
+        rowId: stringRowId,
+        production_date,
+        hour_slot,
+        team_number,
+        comment,
+        result
+      });
+
+      return true;
+    } catch (error) {
+      Logger.error(`❌ [v10.0.0] Erreur sauvegarde commentaire pour ${stringRowId}:`, error);
+      
+      // Émettre événement d'erreur
+      this.emit('commentSaveFailed', {
+        rowId: stringRowId,
+        comment,
+        error: error.message
+      });
+
+      return false;
+    }
+  }
 }
 
 // ====================================================================
