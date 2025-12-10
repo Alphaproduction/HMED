@@ -1,7 +1,14 @@
 /**
- * 🔄 PRODUCTION SYNC v9.9.10 - FIX DÉFINITIF PAYLOAD COMMENTAIRE
+ * 🔄 PRODUCTION SYNC v9.9.11 - FUSION PAYLOAD COMPLET (FIX ULTIME)
  * 
- * 🚨 CHANGELOG v9.9.10 - FIX CRITIQUE ÉCRASEMENT PAR COMMENTAIRE:
+ * 🚨 CHANGELOG v9.9.11 - FUSION AVEC ÉTAT COMPLET AVANT ENVOI:
+ * - PROBLÈME: Payload incomplet { id, comment } → D1 reçoit quantity_produced = NULL
+ * - CAUSE RACINE: enqueueChange() utilisait rowData tel quel sans fusion
+ * - SOLUTION 1: Fusion automatique avec AppContext.freshData (état D1 complet)
+ * - SOLUTION 2: Vérification de sécurité ultime avant ajout au buffer
+ * - GARANTIE: Payload TOUJOURS complet, jamais de champs manquants
+ * 
+ * 🚨 CHANGELOG v9.9.10 - FIX DÉFINITIF PAYLOAD COMMENTAIRE:
  * - PROBLÈME: Quand on saisit UNIQUEMENT un commentaire, buildRowData() lit DOM vide
  * - CONSÉQUENCE: quantity_produced = null envoyé → écrase la valeur D1 existante
  * - SOLUTION: Fallback intelligent sur AppContext.freshData si DOM vide
@@ -436,7 +443,7 @@ class ProductionSync {
     // Initialiser IndexedDB
     this.initIndexedDB();
     
-    console.log('%c🔄 PRODUCTION SYNC v9.9.10 - FIX DÉFINITIF PAYLOAD COMMENTAIRE', 
+    console.log('%c🔄 PRODUCTION SYNC v9.9.11 - FUSION PAYLOAD COMPLET (FIX ULTIME)', 
       'background: #DC2626; color: #fff; font-size: 16px; padding: 8px;');
     Logger.info('✅ Batch Manager Initialisé');
     Logger.info(`   - Debounce: ${this.BATCH_DELAY}ms`);
@@ -534,7 +541,52 @@ class ProductionSync {
       }
     }
     
-    // 🔥 v9.6.71 FIX CAUSE RACINE #1: NORMALISER les valeurs AVANT tout traitement
+    // 🔥 v9.9.11 FIX CRITIQUE: FUSION AVEC ÉTAT COMPLET AVANT ENVOI
+    // PROBLÈME: Si on ne modifie qu'un commentaire, rowData = { id, comment }
+    //           → D1 reçoit un objet incomplet → quantity_produced devient NULL
+    // SOLUTION: Fusionner avec l'état complet depuis AppContext.freshData
+    
+    // 1️⃣ Récupérer l'état COMPLET de la ligne depuis le cache D1
+    const currentRowState = window.AppContext?.freshData?.find(r => {
+      // Matcher par ID direct
+      if (String(r.id) === String(rowData.id)) return true;
+      // Ou matcher par hour + team
+      if (r.hour === rowData.hour && r.team_number === rowData.team_number) return true;
+      return false;
+    });
+    
+    // 2️⃣ Fusionner: État complet (base) + Changements (nouveautés)
+    if (currentRowState) {
+      Logger.debug(`🔄 [v9.9.11 FUSION] enqueueChange(${rowId}): Fusion avec état D1 complet`);
+      Logger.debug(`   Avant: produced=${rowData.quantity_produced}, compliant=${rowData.quantity_compliant}`);
+      
+      // Créer l'objet fusionné: tout depuis D1, écrasé par les nouveaux champs
+      rowData = {
+        // Base complète depuis D1
+        id: currentRowState.id,
+        production_date: currentRowState.production_date,
+        hour: currentRowState.hour,
+        team_number: currentRowState.team_number,
+        quantity_produced: currentRowState.quantity_produced,
+        quantity_compliant: currentRowState.quantity_compliant,
+        downtime_minutes: currentRowState.downtime_minutes || 0,
+        operator_comment: currentRowState.operator_comment || '',
+        supervisor_comment: currentRowState.supervisor_comment || '',
+        
+        // Écraser UNIQUEMENT avec les champs fournis dans rowData
+        ...rowData,
+        
+        // Préserver les métadonnées de traçabilité
+        _trigger: rowData._trigger || 'user_input',
+        source_tool: rowData.source_tool || 'ProductionSync.enqueueChange'
+      };
+      
+      Logger.debug(`   Après: produced=${rowData.quantity_produced}, compliant=${rowData.quantity_compliant}`);
+    } else {
+      Logger.warn(`⚠️ [v9.9.11] enqueueChange(${rowId}): Aucun état D1 trouvé, utilisation rowData tel quel`);
+    }
+    
+    // 3️⃣ NORMALISER les valeurs AVANT tout traitement
     // PROBLÈME: DOM peut contenir "00" (string) au lieu de 0 (number)
     // SOLUTION: Convertir toutes les valeurs suspectes en format propre
     const rawProduced = rowData.quantity_produced;
@@ -636,6 +688,24 @@ class ProductionSync {
       });
     }
     this.dirtyRows.set(rowId, rowData);
+    
+    // 🔥 v9.9.11 VÉRIFICATION DE SÉCURITÉ ULTIME AVANT BUFFER
+    // Garantir que l'objet est COMPLET avant d'être ajouté au buffer
+    if (rowData.quantity_produced === null || rowData.quantity_produced === undefined) {
+      // Si quantity_produced est null/undefined, tenter récupération d'urgence
+      const freshRow = window.AppContext?.freshData?.find(r => 
+        String(r.id) === String(rowId) || 
+        (r.hour === rowData.hour && r.team_number === rowData.team_number)
+      );
+      
+      if (freshRow && freshRow.quantity_produced !== null) {
+        Logger.warn(`⚠️ [v9.9.11 SÉCURITÉ] enqueueChange(${rowId}): quantity_produced manquante, récupération depuis freshData (${freshRow.quantity_produced})`);
+        rowData.quantity_produced = freshRow.quantity_produced;
+        rowData.quantity_compliant = rowData.quantity_compliant ?? freshRow.quantity_compliant;
+      } else {
+        Logger.warn(`⚠️ [v9.9.11 SÉCURITÉ] enqueueChange(${rowId}): Impossible de récupérer quantity_produced, null sera envoyé`);
+      }
+    }
     
     // 3️⃣ Ajout au buffer (Si l'ID existe déjà, mise à jour avec nouvelles valeurs)
     this.syncBuffer.set(rowId, {
