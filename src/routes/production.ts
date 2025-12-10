@@ -770,64 +770,67 @@ productionRoutes.get('/:date', async (c) => {
     
     // 🔧 v4.0.127: CAST INTEGER pour retirer .0 des quantités (1503.0 → 1503)
     // 🔥 v4.0.133: Calculer downtime_minutes DYNAMIQUEMENT basé sur quantity_produced et hourly_objective
+    // 🔥 v10.0.1: LEFT JOIN avec production_comments pour récupérer commentaires de la table séparée
     let query = `
       SELECT 
-        id, 
-        production_date as date,
-        hour, 
-        team_number, 
+        pd.id, 
+        pd.production_date as date,
+        pd.hour, 
+        pd.team_number, 
         CASE 
-          WHEN quantity_produced = '00' THEN '00'
-          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN NULL
-          WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
-            CAST(CAST(REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
-          ELSE quantity_produced
+          WHEN pd.quantity_produced = '00' THEN '00'
+          WHEN pd.quantity_produced IS NULL OR pd.quantity_produced = '' THEN NULL
+          WHEN pd.quantity_produced LIKE '%.%' OR pd.quantity_produced LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(pd.quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE pd.quantity_produced
         END AS quantity_produced,
         CASE 
-          WHEN quantity_compliant = '00' THEN '00'
-          WHEN quantity_compliant IS NULL OR quantity_compliant = '' THEN NULL
-          WHEN quantity_compliant LIKE '%.%' OR quantity_compliant LIKE '%,%' THEN 
-            CAST(CAST(REPLACE(REPLACE(quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
-          ELSE quantity_compliant
+          WHEN pd.quantity_compliant = '00' THEN '00'
+          WHEN pd.quantity_compliant IS NULL OR pd.quantity_compliant = '' THEN NULL
+          WHEN pd.quantity_compliant LIKE '%.%' OR pd.quantity_compliant LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(pd.quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE pd.quantity_compliant
         END AS quantity_compliant,
         CASE
-          WHEN quantity_produced = '00' THEN 60.0
-          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN 0
-          WHEN hourly_objective IS NULL OR hourly_objective <= 0 THEN 0
+          WHEN pd.quantity_produced = '00' THEN 60.0
+          WHEN pd.quantity_produced IS NULL OR pd.quantity_produced = '' THEN 0
+          WHEN pd.hourly_objective IS NULL OR pd.hourly_objective <= 0 THEN 0
           ELSE ROUND((1.0 - (
             CAST(
               CASE 
-                WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
-                  REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '')
-                ELSE quantity_produced
+                WHEN pd.quantity_produced LIKE '%.%' OR pd.quantity_produced LIKE '%,%' THEN 
+                  REPLACE(REPLACE(pd.quantity_produced, ',', '.'), ' ', '')
+                ELSE pd.quantity_produced
               END AS REAL
-            ) / CAST(hourly_objective AS REAL)
+            ) / CAST(pd.hourly_objective AS REAL)
           )) * 60.0, 2)
         END AS downtime_minutes,
-        operator_comment,
-        fabrication_order,
-        batch_number,
-        hourly_objective as hourlyTarget,
+        -- 🔥 v10.0.1: Récupérer commentaire depuis table production_comments (prioritaire)
+        -- Fallback sur pd.operator_comment pour rétrocompatibilité
+        COALESCE(pc.operator_comment, pd.operator_comment, '') as operator_comment,
+        pd.fabrication_order,
+        pd.batch_number,
+        pd.hourly_objective as hourlyTarget,
         -- 🔧 v4.0.175: Calculer is_justified via EXISTS (migration 0016)
         EXISTS (
           SELECT 1 FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
         ) AS is_justified,
         -- 🐛 v9.3.6: Récupérer impactTRS et impactTRG pour graphique TRS/TRG correct
         COALESCE((
           SELECT impactTRS FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
           LIMIT 1
         ), 1) AS impact_trs,
         COALESCE((
           SELECT impactTRG FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
           LIMIT 1
         ), 1) AS impact_trg,
         -- 🔥 v9.5.14: Récupérer les détails des justifications (category, reason, duration_minutes)
@@ -839,27 +842,32 @@ productionRoutes.get('/:date', async (c) => {
             'duration_minutes', dj.duration_minutes
           ))
           FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
         ) AS justifications_json,
-        created_at,
-        updated_at
-      FROM production_data 
-      WHERE production_date = ?
+        pd.created_at,
+        pd.updated_at
+      FROM production_data pd
+      -- 🔥 v10.0.1: LEFT JOIN avec production_comments pour récupérer commentaires
+      LEFT JOIN production_comments pc 
+        ON pd.production_date = pc.production_date 
+        AND pd.hour = pc.hour_slot 
+        AND pd.team_number = pc.team_number
+      WHERE pd.production_date = ?
         -- 🔧 v9.6.60: Exclure les entrées avec format HH:00 (doublons incorrects)
         -- Ne garder que les entrées avec format HHh-HHh (correct)
-        AND (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
+        AND (pd.hour LIKE '%h-%' OR pd.hour NOT LIKE '%:%')
     `
     
     const bindings = [date]
     
     if (team !== 'all') {
-      query += ' AND team_number = ?'
+      query += ' AND pd.team_number = ?'
       bindings.push(parseInt(team))
     }
     
-    query += ' ORDER BY hour, team_number'
+    query += ' ORDER BY pd.hour, pd.team_number'
     
     const result = await session.prepare(query).bind(...bindings).all()
     
@@ -916,62 +924,64 @@ productionRoutes.get('/all', async (c) => {
     console.log(`📊 [API GET /api/production/all] Team filter: ${team}, Limit: ${limit}`)
     
     // Requête pour récupérer toutes les données (derniers jours)
+    // 🔥 v10.0.1: LEFT JOIN avec production_comments
     let query = `
       SELECT 
-        id, 
-        production_date as date,
-        hour, 
-        team_number, 
+        pd.id, 
+        pd.production_date as date,
+        pd.hour, 
+        pd.team_number, 
         CASE 
-          WHEN quantity_produced = '00' THEN '00'
-          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN NULL
-          WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
-            CAST(CAST(REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
-          ELSE quantity_produced
+          WHEN pd.quantity_produced = '00' THEN '00'
+          WHEN pd.quantity_produced IS NULL OR pd.quantity_produced = '' THEN NULL
+          WHEN pd.quantity_produced LIKE '%.%' OR pd.quantity_produced LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(pd.quantity_produced, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE pd.quantity_produced
         END AS quantity_produced,
         CASE 
-          WHEN quantity_compliant = '00' THEN '00'
-          WHEN quantity_compliant IS NULL OR quantity_compliant = '' THEN NULL
-          WHEN quantity_compliant LIKE '%.%' OR quantity_compliant LIKE '%,%' THEN 
-            CAST(CAST(REPLACE(REPLACE(quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
-          ELSE quantity_compliant
+          WHEN pd.quantity_compliant = '00' THEN '00'
+          WHEN pd.quantity_compliant IS NULL OR pd.quantity_compliant = '' THEN NULL
+          WHEN pd.quantity_compliant LIKE '%.%' OR pd.quantity_compliant LIKE '%,%' THEN 
+            CAST(CAST(REPLACE(REPLACE(pd.quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
+          ELSE pd.quantity_compliant
         END AS quantity_compliant,
         CASE
-          WHEN quantity_produced = '00' THEN 60.0
-          WHEN quantity_produced IS NULL OR quantity_produced = '' THEN 0
-          WHEN hourly_objective IS NULL OR hourly_objective <= 0 THEN 0
+          WHEN pd.quantity_produced = '00' THEN 60.0
+          WHEN pd.quantity_produced IS NULL OR pd.quantity_produced = '' THEN 0
+          WHEN pd.hourly_objective IS NULL OR pd.hourly_objective <= 0 THEN 0
           ELSE ROUND((1.0 - (
             CAST(
               CASE 
-                WHEN quantity_produced LIKE '%.%' OR quantity_produced LIKE '%,%' THEN 
-                  REPLACE(REPLACE(quantity_produced, ',', '.'), ' ', '')
-                ELSE quantity_produced
+                WHEN pd.quantity_produced LIKE '%.%' OR pd.quantity_produced LIKE '%,%' THEN 
+                  REPLACE(REPLACE(pd.quantity_produced, ',', '.'), ' ', '')
+                ELSE pd.quantity_produced
               END AS REAL
-            ) / CAST(hourly_objective AS REAL)
+            ) / CAST(pd.hourly_objective AS REAL)
           )) * 60.0, 2)
         END AS downtime_minutes,
-        operator_comment,
-        fabrication_order,
-        batch_number,
-        hourly_objective as hourlyTarget,
+        -- 🔥 v10.0.1: Commentaire depuis table production_comments (prioritaire)
+        COALESCE(pc.operator_comment, pd.operator_comment, '') as operator_comment,
+        pd.fabrication_order,
+        pd.batch_number,
+        pd.hourly_objective as hourlyTarget,
         EXISTS (
           SELECT 1 FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
         ) AS is_justified,
         COALESCE((
           SELECT impactTRS FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
           LIMIT 1
         ), 1) AS impact_trs,
         COALESCE((
           SELECT impactTRG FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
           LIMIT 1
         ), 1) AS impact_trg,
         (
@@ -981,24 +991,29 @@ productionRoutes.get('/all', async (c) => {
             'duration_minutes', dj.duration_minutes
           ))
           FROM downtime_justifications dj
-          WHERE dj.production_date = production_data.production_date 
-            AND dj.hour = production_data.hour 
-            AND dj.team_number = production_data.team_number
+          WHERE dj.production_date = pd.production_date 
+            AND dj.hour = pd.hour 
+            AND dj.team_number = pd.team_number
         ) AS justifications_json,
-        created_at,
-        updated_at
-      FROM production_data 
-      WHERE (hour LIKE '%h-%' OR hour NOT LIKE '%:%')
+        pd.created_at,
+        pd.updated_at
+      FROM production_data pd
+      -- 🔥 v10.0.1: LEFT JOIN avec production_comments
+      LEFT JOIN production_comments pc 
+        ON pd.production_date = pc.production_date 
+        AND pd.hour = pc.hour_slot 
+        AND pd.team_number = pc.team_number
+      WHERE (pd.hour LIKE '%h-%' OR pd.hour NOT LIKE '%:%')
     `
     
     const bindings = []
     
     if (team !== 'all') {
-      query += ' AND team_number = ?'
+      query += ' AND pd.team_number = ?'
       bindings.push(parseInt(team))
     }
     
-    query += ' ORDER BY production_date DESC, hour, team_number'
+    query += ' ORDER BY pd.production_date DESC, pd.hour, pd.team_number'
     query += ` LIMIT ${limit}`
     
     const result = await DB.prepare(query).bind(...bindings).all()
