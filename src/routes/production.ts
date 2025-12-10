@@ -786,12 +786,12 @@ productionRoutes.get('/:date', async (c) => {
     // 🔧 v4.0.127: CAST INTEGER pour retirer .0 des quantités (1503.0 → 1503)
     // 🔥 v4.0.133: Calculer downtime_minutes DYNAMIQUEMENT basé sur quantity_produced et hourly_objective
     // 🔥 v10.0.1: LEFT JOIN avec production_comments pour récupérer commentaires de la table séparée
+    // 🔥 v10.1.1: REQUÊTE SIMPLIFIÉE avec pd.* + LEFT JOIN production_comments
+    // Cette requête EXACTE garantit que les commentaires sont lus depuis production_comments
     let query = `
       SELECT 
-        pd.id, 
+        pd.*,
         pd.production_date as date,
-        pd.hour, 
-        pd.team_number, 
         CASE 
           WHEN pd.quantity_produced = '00' THEN '00'
           WHEN pd.quantity_produced IS NULL OR pd.quantity_produced = '' THEN NULL
@@ -820,20 +820,17 @@ productionRoutes.get('/:date', async (c) => {
             ) / CAST(pd.hourly_objective AS REAL)
           )) * 60.0, 2)
         END AS downtime_minutes,
-        -- 🔥 v10.1.0: LECTURE EXCLUSIVE depuis production_comments (pas de fallback)
-        -- Suppression du COALESCE pour forcer lecture depuis table séparée uniquement
-        COALESCE(pc.operator_comment, '') as operator_comment,
-        pd.fabrication_order,
-        pd.batch_number,
+        -- 🔥 v10.1.1: LECTURE depuis production_comments (pc.operator_comment)
+        pc.operator_comment as operator_comment,
         pd.hourly_objective as hourlyTarget,
-        -- 🔧 v4.0.175: Calculer is_justified via EXISTS (migration 0016)
+        -- 🔧 v4.0.175: Calculer is_justified via EXISTS
         EXISTS (
           SELECT 1 FROM downtime_justifications dj
           WHERE dj.production_date = pd.production_date 
             AND dj.hour = pd.hour 
             AND dj.team_number = pd.team_number
         ) AS is_justified,
-        -- 🐛 v9.3.6: Récupérer impactTRS et impactTRG pour graphique TRS/TRG correct
+        -- 🐛 v9.3.6: Récupérer impactTRS et impactTRG
         COALESCE((
           SELECT impactTRS FROM downtime_justifications dj
           WHERE dj.production_date = pd.production_date 
@@ -848,8 +845,7 @@ productionRoutes.get('/:date', async (c) => {
             AND dj.team_number = pd.team_number
           LIMIT 1
         ), 1) AS impact_trg,
-        -- 🔥 v9.5.14: Récupérer les détails des justifications (category, reason, duration_minutes)
-        -- Format JSON: [{"category": "...", "reason": "...", "duration_minutes": ...}, ...]
+        -- 🔥 v9.5.14: Détails des justifications (JSON)
         (
           SELECT json_group_array(json_object(
             'category', dj.category,
@@ -860,18 +856,15 @@ productionRoutes.get('/:date', async (c) => {
           WHERE dj.production_date = pd.production_date 
             AND dj.hour = pd.hour 
             AND dj.team_number = pd.team_number
-        ) AS justifications_json,
-        pd.created_at,
-        pd.updated_at
+        ) AS justifications_json
       FROM production_data pd
-      -- 🔥 v10.0.1: LEFT JOIN avec production_comments pour récupérer commentaires
+      -- 🔥 v10.1.1: LEFT JOIN avec production_comments
       LEFT JOIN production_comments pc 
         ON pd.production_date = pc.production_date 
         AND pd.hour = pc.hour_slot 
         AND pd.team_number = pc.team_number
       WHERE pd.production_date = ?
-        -- 🔧 v9.6.60: Exclure les entrées avec format HH:00 (doublons incorrects)
-        -- Ne garder que les entrées avec format HHh-HHh (correct)
+        -- 🔧 v9.6.60: Exclure doublons HH:00
         AND (pd.hour LIKE '%h-%' OR pd.hour NOT LIKE '%:%')
     `
     
@@ -1017,8 +1010,8 @@ productionRoutes.get('/all', async (c) => {
             ) / CAST(pd.hourly_objective AS REAL)
           )) * 60.0, 2)
         END AS downtime_minutes,
-        -- 🔥 v10.1.0: LECTURE EXCLUSIVE depuis production_comments (pas de fallback)
-        COALESCE(pc.operator_comment, '') as operator_comment,
+        -- 🔥 v10.1.1: LECTURE depuis production_comments (pc.operator_comment)
+        pc.operator_comment as operator_comment,
         pd.fabrication_order,
         pd.batch_number,
         pd.hourly_objective as hourlyTarget,
