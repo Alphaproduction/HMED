@@ -886,10 +886,53 @@ productionRoutes.get('/:date', async (c) => {
     
     const result = await session.prepare(query).bind(...bindings).all()
     
-    console.log(`✅ [API GET /api/production/${date}] ${result.results?.length || 0} entrées trouvées`)
+    console.log(`✅ [API GET /api/production/${date}] ${result.results?.length || 0} entrées trouvées depuis production_data`)
+    
+    // 🔥 v10.0.9: Charger AUSSI les commentaires isolés (dans production_comments mais PAS dans production_data)
+    // Ceci permet d'afficher les commentaires saisis AVANT qu'une ligne de quantité existe
+    let isolatedCommentsQuery = `
+      SELECT 
+        NULL as id,
+        pc.production_date as date,
+        pc.hour_slot as hour,
+        pc.team_number,
+        NULL as quantity_produced,
+        NULL as quantity_compliant,
+        0 as downtime_minutes,
+        pc.operator_comment,
+        NULL as fabrication_order,
+        NULL as batch_number,
+        NULL as hourlyTarget,
+        0 as is_justified,
+        1 as impact_trs,
+        1 as impact_trg,
+        '[]' as justifications_json,
+        pc.created_at,
+        pc.updated_at
+      FROM production_comments pc
+      LEFT JOIN production_data pd
+        ON pc.production_date = pd.production_date
+        AND pc.hour_slot = pd.hour
+        AND pc.team_number = pd.team_number
+      WHERE pc.production_date = ?
+        AND pd.id IS NULL  -- Seulement les commentaires SANS ligne dans production_data
+    `
+    
+    const isolatedBindings = [date]
+    if (team !== 'all') {
+      isolatedCommentsQuery += ' AND pc.team_number = ?'
+      isolatedBindings.push(parseInt(team))
+    }
+    
+    const isolatedResult = await session.prepare(isolatedCommentsQuery).bind(...isolatedBindings).all()
+    console.log(`✅ [v10.0.9] ${isolatedResult.results?.length || 0} commentaires isolés trouvés (sans ligne production_data)`)
+    
+    // Fusionner les deux résultats
+    const allResults = [...(result.results || []), ...(isolatedResult.results || [])]
+    console.log(`📊 [v10.0.9] Total: ${allResults.length} entrées (production + commentaires isolés)`)
     
     // 🔥 v9.5.14: Parser les justifications JSON avant agrégation
-    const dataWithJustifications = (result.results || []).map((row: any) => {
+    const dataWithJustifications = allResults.map((row: any) => {
       let justifications = [];
       try {
         if (row.justifications_json && row.justifications_json !== '[]') {
