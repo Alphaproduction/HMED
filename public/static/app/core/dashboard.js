@@ -3779,8 +3779,22 @@ export class ProductionDashboard {
       }
     }
     
+    // 🔥 v9.9.13 FIX CRITIQUE: Vérifier si tableau visuellement vide
+    // PROBLÈME: Le système peut penser qu'il y a des lignes (existingRows.length > 0)
+    // mais le tableau est visuellement vide ou désynchronisé
+    const visualRows = tbody.querySelectorAll('tr').length;
+    let forceRebuild = false;
+    
+    if (visualRows === 0 && data.length > 0) {
+      logger.warn(`🔧 [v9.9.13 FIX] Tableau visuellement vide (${visualRows} tr) mais ${data.length} données reçues → Force Rebuild`);
+      forceRebuild = true;
+    } else if (existingRows.length === 0 && data.length > 0) {
+      logger.warn(`🔧 [v9.9.13 FIX] Aucune ligne avec data-hour/data-team mais ${data.length} données reçues → Force Rebuild`);
+      forceRebuild = true;
+    }
+    
     // 🔥 v4.0.38d: DÉSACTIVER mise à jour ciblée si désaccord heures
-    const useTargetedUpdate = existingRows.length > 0 && teamsMatch && !hourCountMismatch;
+    const useTargetedUpdate = existingRows.length > 0 && teamsMatch && !hourCountMismatch && !forceRebuild;
     
     if (useTargetedUpdate) {
       logger.info('🎯 [displayProductionData] Mise à jour ciblée des lignes existantes');
