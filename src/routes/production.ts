@@ -359,6 +359,21 @@ productionRoutes.post('/batch', async (c) => {
     
     console.log(`🚀 [v9.6.47 BATCH] ID: ${batchId.substring(0, 8)}... | ${changes.length} ligne(s)`)
     
+    // 🚨 v10.0.4: LOG DE VÉRIFICATION - Payload ne doit JAMAIS contenir operator_comment
+    const hasComment = changes.some(ch => 
+      ch.operator_comment !== undefined || 
+      ch.comment !== undefined || 
+      (ch.data && (ch.data.operator_comment !== undefined || ch.data.comment !== undefined))
+    );
+    if (hasComment) {
+      console.error(`🚨 [v10.0.4 VIOLATION] operator_comment détecté dans payload! CORDON NON COUPÉ!`);
+      console.error(`   → Changes avec commentaire:`, changes.filter(ch => 
+        ch.operator_comment || ch.comment || ch.data?.operator_comment || ch.data?.comment
+      ));
+    } else {
+      console.log(`✅ [v10.0.4 CORDON COUPÉ] Aucun operator_comment dans payload`);
+    }
+    
     // 🔥 Créer session D1 si supporté
     let session: any = DB
     let supportsSession = false
