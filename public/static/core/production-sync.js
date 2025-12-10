@@ -1,5 +1,11 @@
 /**
- * 🔄 PRODUCTION SYNC v9.9.12 - FORCE UPDATE (Bypass CHECK-FIRST)
+ * 🔄 PRODUCTION SYNC v9.9.14 - UNIFICATION SAUVEGARDE COMMENTAIRES
+ * 
+ * 🚨 CHANGELOG v9.9.14 - UNIFICATION SAUVEGARDE COMMENTAIRES:
+ * - PROBLÈME: Race condition entre gestionnaire ad-hoc et ProductionSync
+ * - CONSÉQUENCE: Commentaires parfois écrasés ou non persistés
+ * - SOLUTION: TOUJOURS lire operator_comment depuis DOM (source de vérité unique)
+ * - GARANTIE: "Ce que je vois est ce que je sauvegarde"
  * 
  * 🚨 CHANGELOG v9.9.12 - FORCE UPDATE APRÈS JUSTIFICATION:
  * - PROBLÈME: Après justification, CHECK-FIRST détecte "pas de changement" → SKIP
@@ -450,7 +456,7 @@ class ProductionSync {
     // Initialiser IndexedDB
     this.initIndexedDB();
     
-    console.log('%c🔄 PRODUCTION SYNC v9.9.12 - FORCE UPDATE (Bypass CHECK-FIRST)', 
+    console.log('%c🔄 PRODUCTION SYNC v9.9.14 - UNIFICATION SAUVEGARDE COMMENTAIRES', 
       'background: #DC2626; color: #fff; font-size: 16px; padding: 8px;');
     Logger.info('✅ Batch Manager Initialisé');
     Logger.info(`   - Debounce: ${this.BATCH_DELAY}ms`);
@@ -918,6 +924,16 @@ class ProductionSync {
         ? domCompliant
         : fallbackCompliant;
       comment = commentInput?.value || '';
+    }
+    
+    // 🔥 v9.9.14 FIX CRITIQUE: TOUJOURS lire le commentaire depuis le DOM
+    // PROBLÈME: Race condition entre gestionnaire ad-hoc et ProductionSync
+    // SOLUTION: Le DOM est la source de vérité unique pour operator_comment
+    // "Ce que je vois est ce que je sauvegarde"
+    const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
+    if (commentInput) {
+      comment = commentInput.value || '';
+      Logger.debug(`🔒 [v9.9.14] buildRowData(${rowId}): Comment forcé depuis DOM: "${comment}"`);
     }
     
     // 🔥 v9.6.71 FIX CAUSE RACINE: Normaliser les valeurs AVANT construction
