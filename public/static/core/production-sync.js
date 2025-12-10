@@ -1,5 +1,13 @@
 /**
- * 🔄 PRODUCTION SYNC v9.9.14 - UNIFICATION SAUVEGARDE COMMENTAIRES
+ * 🔄 PRODUCTION SYNC v9.9.15 - MAPPING EXPLICITE COMMENTAIRE (Fix Codec)
+ * 
+ * 🚨 CHANGELOG v9.9.15 - MAPPING EXPLICITE comment → operator_comment:
+ * - PROBLÈME: Champ 'comment' perdu par Codec avant envoi D1
+ * - CAUSE: Mapping comment → operator_comment pas toujours respecté
+ * - SOLUTION 1: Supporter à la fois comment ET operator_comment en lecture
+ * - SOLUTION 2: Mapping explicite dans return de buildRowData()
+ * - SOLUTION 3: Log du payload final pour traçabilité
+ * - GARANTIE: operator_comment TOUJOURS présent dans payload D1
  * 
  * 🚨 CHANGELOG v9.9.14 - UNIFICATION SAUVEGARDE COMMENTAIRES:
  * - PROBLÈME: Race condition entre gestionnaire ad-hoc et ProductionSync
@@ -456,7 +464,7 @@ class ProductionSync {
     // Initialiser IndexedDB
     this.initIndexedDB();
     
-    console.log('%c🔄 PRODUCTION SYNC v9.9.14 - UNIFICATION SAUVEGARDE COMMENTAIRES', 
+    console.log('%c🔄 PRODUCTION SYNC v9.9.15 - MAPPING EXPLICITE COMMENTAIRE (Fix Codec)', 
       'background: #DC2626; color: #fff; font-size: 16px; padding: 8px;');
     Logger.info('✅ Batch Manager Initialisé');
     Logger.info(`   - Debounce: ${this.BATCH_DELAY}ms`);
@@ -868,13 +876,15 @@ class ProductionSync {
     if (values) {
       rawProduced = values.produced;
       rawCompliant = values.compliant;
-      comment = values.comment || '';
+      // 🔥 v9.9.15: Supporter à la fois comment ET operator_comment
+      comment = values.comment || values.operator_comment || '';
     } else if (window.ProductionStateManager) {
       const pending = window.ProductionStateManager.getPendingValues(rowId);
       if (pending) {
         rawProduced = pending.produced;
         rawCompliant = pending.compliant;
-        comment = pending.comment || '';
+        // 🔥 v9.9.15: Supporter à la fois comment ET operator_comment
+        comment = pending.comment || pending.operator_comment || '';
       }
     }
     
@@ -927,13 +937,19 @@ class ProductionSync {
     }
     
     // 🔥 v9.9.14 FIX CRITIQUE: TOUJOURS lire le commentaire depuis le DOM
+    // 🔥 v9.9.15 FIX MAPPING: Supporter à la fois comment et operator_comment
     // PROBLÈME: Race condition entre gestionnaire ad-hoc et ProductionSync
+    // PROBLÈME 2: Mapping comment → operator_comment peut être perdu
     // SOLUTION: Le DOM est la source de vérité unique pour operator_comment
     // "Ce que je vois est ce que je sauvegarde"
     const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
     if (commentInput) {
       comment = commentInput.value || '';
-      Logger.debug(`🔒 [v9.9.14] buildRowData(${rowId}): Comment forcé depuis DOM: "${comment}"`);
+      Logger.debug(`🔒 [v9.9.15] buildRowData(${rowId}): Comment forcé depuis DOM: "${comment}"`);
+    } else if (values && (values.operator_comment !== undefined)) {
+      // Fallback: si values contient operator_comment directement
+      comment = values.operator_comment || '';
+      Logger.debug(`🔒 [v9.9.15] buildRowData(${rowId}): Comment depuis values.operator_comment: "${comment}"`);
     }
     
     // 🔥 v9.6.71 FIX CAUSE RACINE: Normaliser les valeurs AVANT construction
@@ -949,7 +965,8 @@ class ProductionSync {
     }
     
     // 🔥 v9.6.50: Ajouter source_tool pour traçabilité complète
-    return {
+    // 🔥 v9.9.15: MAPPING EXPLICITE comment → operator_comment
+    const payload = {
       id: parseInt(rowId) || rowId,
       production_date: rowElement.dataset.date || this.getCurrentProductionDate(),
       hour: rowElement.dataset.hour,
@@ -957,11 +974,17 @@ class ProductionSync {
       quantity_produced: produced,  // 🔥 v9.6.71: Valeur normalisée
       quantity_compliant: compliant, // 🔥 v9.6.71: Valeur normalisée
       downtime_minutes: downtime,
-      operator_comment: comment,
+      // 🔥 v9.9.15 FIX CRITIQUE: Mapping explicite comment → operator_comment
+      // Garantir que le champ est TOUJOURS présent avec le bon nom
+      operator_comment: comment || '',
       // 🔥 v9.6.50: TRAÇABILITÉ OUTIL SOURCE
       _trigger: 'user_input',
       source_tool: 'ProductionSync.buildRowData'
     };
+    
+    Logger.debug(`🔒 [v9.9.15] buildRowData(${rowId}): Payload final operator_comment="${payload.operator_comment}"`);
+    
+    return payload;
   }
 
   // ==================================================================
