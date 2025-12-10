@@ -1601,12 +1601,18 @@
             if (rowId && rowId !== 'null' && rowId !== 'undefined') {
               logger.info(`✅ [v4.0.260] ID trouvé: ${rowId}, déclenchement saveRowData...`);
               
-              // Déclencher saveRowData comme si l'utilisateur avait cliqué sur 💾
+              // 🔥 v9.9.12 FIX CRITIQUE: Forcer la sauvegarde après justification
+              // PROBLÈME: CHECK-FIRST bloque l'envoi car détecte "pas de changement"
+              // SOLUTION: force: true pour bypass le Deep Dirty Check et réécrire la quantité
               if (typeof window.dashboard.saveRowData === 'function') {
                 // Utiliser autoSaveRow pour inclure options et guardrails
                 if (typeof window.dashboard.autoSaveRow === 'function') {
-                  window.dashboard.autoSaveRow(row, { triggerSource: 'justification' });
-                  logger.info('✅ [v4.0.260] autoSaveRow appelé (avec options)');
+                  // 🔥 v9.9.12: Ajouter force: true pour FORCER la réécriture
+                  window.dashboard.autoSaveRow(row, { 
+                    triggerSource: 'justification',
+                    force: true  // ← CRITIQUE: Bypass CHECK-FIRST
+                  });
+                  logger.warn('🚨 [v9.9.12] autoSaveRow appelé avec FORCE: TRUE (corriger corruption D1)');
                 } else {
                   window.dashboard.saveRowData(rowId, hour, team, false);
                   logger.info('✅ [v4.0.260] saveRowData appelé (fallback)');

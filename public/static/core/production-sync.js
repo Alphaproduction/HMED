@@ -1,5 +1,12 @@
 /**
- * 🔄 PRODUCTION SYNC v9.9.11 - FUSION PAYLOAD COMPLET (FIX ULTIME)
+ * 🔄 PRODUCTION SYNC v9.9.12 - FORCE UPDATE (Bypass CHECK-FIRST)
+ * 
+ * 🚨 CHANGELOG v9.9.12 - FORCE UPDATE APRÈS JUSTIFICATION:
+ * - PROBLÈME: Après justification, CHECK-FIRST détecte "pas de changement" → SKIP
+ * - CONSÉQUENCE: quantity_produced non réécrite, corruption D1 persiste
+ * - SOLUTION: Paramètre options.force = true pour bypass Deep Dirty Check
+ * - USAGE: autoSaveRow(row, { force: true }) après justification
+ * - GARANTIE: La quantité est TOUJOURS réécrite, même si valeurs identiques
  * 
  * 🚨 CHANGELOG v9.9.11 - FUSION AVEC ÉTAT COMPLET AVANT ENVOI:
  * - PROBLÈME: Payload incomplet { id, comment } → D1 reçoit quantity_produced = NULL
@@ -443,7 +450,7 @@ class ProductionSync {
     // Initialiser IndexedDB
     this.initIndexedDB();
     
-    console.log('%c🔄 PRODUCTION SYNC v9.9.11 - FUSION PAYLOAD COMPLET (FIX ULTIME)', 
+    console.log('%c🔄 PRODUCTION SYNC v9.9.12 - FORCE UPDATE (Bypass CHECK-FIRST)', 
       'background: #DC2626; color: #fff; font-size: 16px; padding: 8px;');
     Logger.info('✅ Batch Manager Initialisé');
     Logger.info(`   - Debounce: ${this.BATCH_DELAY}ms`);
@@ -735,9 +742,16 @@ class ProductionSync {
    * Redirige vers enqueueChange avec construction du payload
    * 🛡️ v9.6.86: Utilise ProtectionManager.shouldAllowSave() centralisé
    * 🛡️ v9.6.92: DEEP DIRTY CHECK PRE-LOCK - Bloque AVANT timer si pas de changement
+   * 🔥 v9.9.12: Paramètre options.force pour FORCER la sauvegarde (bypass CHECK-FIRST)
+   * 
+   * @param {string|number} rowId - ID de la ligne
+   * @param {Object|null} values - Valeurs à sauvegarder (optionnel)
+   * @param {Object} options - Options de sauvegarde
+   * @param {boolean} options.force - Si true, bypass le Deep Dirty Check (force update)
    */
-  enqueueRow(rowId, values = null) {
+  enqueueRow(rowId, values = null, options = {}) {
     const stringRowId = String(rowId);
+    const forceUpdate = options.force === true;
     
     // 🛡️ v9.6.86 FIX: Utiliser ProtectionManager centralisé pour TOUTES les protections
     if (window.ProtectionManager) {
@@ -765,39 +779,48 @@ class ProductionSync {
     }
     
     // 🔥🔥🔥 v9.6.92: DEEP DIRTY CHECK PRE-LOCK (LE GARDIEN) 🔥🔥🔥
+    // 🔥 v9.9.12: BYPASS si options.force = true (après justification)
     // Vérifier AVANT de créer le timer/lock si les données ont RÉELLEMENT changé
     // Compare DOM values avec AppContext.freshData (source de vérité)
-    const rowElement = document.querySelector(`tr[data-id="${stringRowId}"]`);
-    if (rowElement) {
-      const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
-      const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
-      const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
-      
-      const domValues = {
-        produced: producedInput?.value,
-        compliant: compliantInput?.value,
-        comment: commentInput?.value || ''
-      };
-      
-      // Si values fournis, utiliser ceux-ci à la place
-      if (values) {
-        if (values.produced !== undefined) domValues.produced = values.produced;
-        if (values.compliant !== undefined) domValues.compliant = values.compliant;
-        if (values.comment !== undefined) domValues.comment = values.comment;
+    
+    if (!forceUpdate) {
+      // CHECK-FIRST normal (seulement si force = false)
+      const rowElement = document.querySelector(`tr[data-id="${stringRowId}"]`);
+      if (rowElement) {
+        const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
+        const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
+        const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
+        
+        const domValues = {
+          produced: producedInput?.value,
+          compliant: compliantInput?.value,
+          comment: commentInput?.value || ''
+        };
+        
+        // Si values fournis, utiliser ceux-ci à la place
+        if (values) {
+          if (values.produced !== undefined) domValues.produced = values.produced;
+          if (values.compliant !== undefined) domValues.compliant = values.compliant;
+          if (values.comment !== undefined) domValues.comment = values.comment;
+        }
+        
+        const dirtyCheck = deepDirtyCheck(stringRowId, domValues);
+        
+        if (!dirtyCheck.isDirty) {
+          // 🛡️ STOP IMMÉDIAT - Pas de timer, pas de lock, pas de requête
+          Logger.info(`🛡️ [v9.6.92 PRE-LOCK] enqueueRow(${stringRowId}) SKIP - Valeurs identiques au cache`);
+          return; // RETURN IMMÉDIAT
+        }
+        
+        // Log le changement détecté
+        if (dirtyCheck.changes) {
+          Logger.info(`✅ [v9.6.92 PRE-LOCK] enqueueRow(${stringRowId}) ACCEPTÉ - Changements:`, dirtyCheck.changes);
+        }
       }
-      
-      const dirtyCheck = deepDirtyCheck(stringRowId, domValues);
-      
-      if (!dirtyCheck.isDirty) {
-        // 🛡️ STOP IMMÉDIAT - Pas de timer, pas de lock, pas de requête
-        Logger.info(`🛡️ [v9.6.92 PRE-LOCK] enqueueRow(${stringRowId}) SKIP - Valeurs identiques au cache`);
-        return; // RETURN IMMÉDIAT
-      }
-      
-      // Log le changement détecté
-      if (dirtyCheck.changes) {
-        Logger.info(`✅ [v9.6.92 PRE-LOCK] enqueueRow(${stringRowId}) ACCEPTÉ - Changements:`, dirtyCheck.changes);
-      }
+    } else {
+      // 🔥 v9.9.12 FORCE UPDATE - Bypass CHECK-FIRST
+      Logger.warn(`🚨 [v9.9.12 FORCE] enqueueRow(${stringRowId}) FORCE UPDATE - Bypass Deep Dirty Check`);
+      Logger.warn(`   └─ Raison: Sauvegarde forcée après justification (corriger corruption D1)`);
     }
     // 🔥🔥🔥 FIN DEEP DIRTY CHECK 🔥🔥🔥
     

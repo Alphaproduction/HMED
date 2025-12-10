@@ -7665,9 +7665,15 @@ export class ProductionDashboard {
         window.ProductionStateManager.markDirty(rowKey, values);
       }
       
+      // 🔥 v9.9.12: Passer options à enqueueRow (notamment options.force)
       // Ajouter à la queue de ProductionSync
-      window.ProductionSync.enqueueRow(rowKey, values);
-      console.log(`✅ [v9.5.7] Ligne ${rowKey} ajoutée à la queue ProductionSync`);
+      window.ProductionSync.enqueueRow(rowKey, values, options);
+      
+      if (options.force) {
+        console.log(`✅ [v9.9.12 FORCE] Ligne ${rowKey} ajoutée à la queue ProductionSync (FORCE UPDATE)`);
+      } else {
+        console.log(`✅ [v9.5.7] Ligne ${rowKey} ajoutée à la queue ProductionSync`);
+      }
     } else {
       console.error('❌ [v9.5.7] ProductionSync non disponible - sauvegarde impossible!');
     }
