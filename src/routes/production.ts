@@ -820,9 +820,9 @@ productionRoutes.get('/:date', async (c) => {
             ) / CAST(pd.hourly_objective AS REAL)
           )) * 60.0, 2)
         END AS downtime_minutes,
-        -- 🔥 v10.0.1: Récupérer commentaire depuis table production_comments (prioritaire)
-        -- Fallback sur pd.operator_comment pour rétrocompatibilité
-        COALESCE(pc.operator_comment, pd.operator_comment, '') as operator_comment,
+        -- 🔥 v10.1.0: LECTURE EXCLUSIVE depuis production_comments (pas de fallback)
+        -- Suppression du COALESCE pour forcer lecture depuis table séparée uniquement
+        COALESCE(pc.operator_comment, '') as operator_comment,
         pd.fabrication_order,
         pd.batch_number,
         pd.hourly_objective as hourlyTarget,
@@ -1017,8 +1017,8 @@ productionRoutes.get('/all', async (c) => {
             ) / CAST(pd.hourly_objective AS REAL)
           )) * 60.0, 2)
         END AS downtime_minutes,
-        -- 🔥 v10.0.1: Commentaire depuis table production_comments (prioritaire)
-        COALESCE(pc.operator_comment, pd.operator_comment, '') as operator_comment,
+        -- 🔥 v10.1.0: LECTURE EXCLUSIVE depuis production_comments (pas de fallback)
+        COALESCE(pc.operator_comment, '') as operator_comment,
         pd.fabrication_order,
         pd.batch_number,
         pd.hourly_objective as hourlyTarget,
