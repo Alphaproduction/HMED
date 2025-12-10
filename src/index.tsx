@@ -83,9 +83,57 @@ app.route("/api/downtime-justifications", justificationRoutes)  // 🔧 Routes j
 // 📝 v10.0.0: Routes commentaires - Table indépendante (AUCUN risque d'écrasement quantités)
 app.route("/api/comments", commentRoutes)  // 💬 Routes commentaires séparés
 
+// 🚨 v10.0.2: Route d'initialisation manuelle de la table production_comments
+app.post('/api/init/comments-table', async (c) => {
+  const { DB } = c.env
+  const result = await ensureProductionCommentsTables(DB)
+  
+  if (result.success) {
+    return c.json({ success: true, message: 'Table production_comments créée avec succès' })
+  } else {
+    return c.json({ success: false, error: result.error }, 500)
+  }
+})
+
 // ====================================================================
 // 📦 v9.5.40: API PALETTISATION - Persistance D1
 // ====================================================================
+
+// 🚨 v10.0.2 FIX MIGRATION: Créer table production_comments manuellement (migration API bloquée)
+async function ensureProductionCommentsTables(DB: D1Database) {
+  try {
+    // Créer la table production_comments
+    await DB.prepare(`
+      CREATE TABLE IF NOT EXISTS production_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        production_date DATE NOT NULL,
+        hour_slot TEXT NOT NULL,
+        team_number INTEGER NOT NULL,
+        operator_comment TEXT DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(production_date, hour_slot, team_number)
+      )
+    `).run()
+
+    // Index pour performances
+    await DB.prepare(`
+      CREATE INDEX IF NOT EXISTS idx_comments_date_hour_team 
+        ON production_comments(production_date, hour_slot, team_number)
+    `).run()
+
+    await DB.prepare(`
+      CREATE INDEX IF NOT EXISTS idx_comments_date 
+        ON production_comments(production_date)
+    `).run()
+
+    console.log('✅ Table production_comments initialisée avec succès')
+    return { success: true }
+  } catch (error) {
+    console.error('❌ Erreur initialisation production_comments:', error)
+    return { success: false, error: error.message }
+  }
+}
 
 // 🔥 v9.5.40: Créer les tables de palettisation si elles n'existent pas
 async function ensurePalettisationTables(DB: D1Database) {
