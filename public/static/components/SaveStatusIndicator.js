@@ -1106,6 +1106,12 @@ class SaveStatusIndicator {
               <p class="text-xs text-gray-500">Temps de réponse</p>
               <p class="text-sm font-semibold text-gray-800">${responseTimeText}</p>
             </div>
+            ${key === 'productionComments' && typeof db.count !== 'undefined' ? `
+            <div class="col-span-2">
+              <p class="text-xs text-gray-500">Nombre d'entrées</p>
+              <p class="text-sm font-semibold text-indigo-600">${db.count} commentaires</p>
+            </div>
+            ` : ''}
             ${db.failureCount > 0 ? `
             <div>
               <p class="text-xs text-gray-500">Échecs consécutifs</p>
@@ -1832,6 +1838,9 @@ class SaveStatusIndicator {
       case 'indexed':
         return await this.fetchIndexedDBData();
       
+      case 'productionComments':
+        return await this.fetchProductionCommentsData(currentDate);
+      
       default:
         throw new Error(`Base de données inconnue: ${dbKey}`);
     }
@@ -2092,6 +2101,32 @@ class SaveStatusIndicator {
   }
   
   /**
+   * 💬 Récupérer données production_comments
+   * v10.0.5: Afficher les commentaires de la table séparée
+   */
+  async fetchProductionCommentsData(date) {
+    try {
+      const response = await fetch(`/api/comments/${date}?team=all`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      return {
+        type: 'production_comments',
+        source: 'Table Commentaires Séparée (v10.0.0)',
+        records: data.comments || [],
+        count: data.count || 0,
+        date: date
+      };
+    } catch (error) {
+      console.error('❌ Erreur chargement production_comments:', error);
+      throw new Error(`Impossible de charger les commentaires: ${error.message}`);
+    }
+  }
+  
+  /**
    * 📊 Afficher les données dans le modal
    */
   displayDatabaseData(dbKey, dbName, data, container) {
@@ -2212,6 +2247,9 @@ class SaveStatusIndicator {
     } else if (type === 'SessionStorage') {
       // Affichage spécial pour SessionStorage (clé-valeur)
       tableHTML = this.renderKeyValueTable(records);
+    } else if (type === 'production_comments') {
+      // Affichage spécial pour production_comments
+      tableHTML = this.renderCommentsTable(records);
     } else {
       // Affichage standard pour D1/D2/LocalStorage
       tableHTML = this.renderProductionTable(records);
@@ -2258,6 +2296,58 @@ class SaveStatusIndicator {
                 <td class="px-4 py-3 text-sm text-right ${r.downtime_minutes > 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}">${r.downtime_minutes ?? '-'}</td>
                 <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate" title="${r.operator_comment || ''}">${r.operator_comment || '-'}</td>
                 <td class="px-4 py-3 text-xs text-gray-400">${r.updated_at ? new Date(r.updated_at).toLocaleTimeString('fr-FR') : '-'}</td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+  
+  /**
+   * 💬 Rendre le tableau des commentaires (production_comments)
+   * v10.0.5: Affichage spécifique pour la table séparée des commentaires
+   */
+  renderCommentsTable(records) {
+    if (!records || records.length === 0) {
+      return `
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-6 text-center">
+          <i class="fas fa-comment-slash text-blue-500 text-4xl mb-3"></i>
+          <h3 class="font-bold text-blue-800 mb-2">Aucun commentaire</h3>
+          <p class="text-blue-600">Aucun commentaire trouvé pour cette date</p>
+        </div>
+      `;
+    }
+    
+    return `
+      <div class="overflow-x-auto">
+        <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-gradient-to-r from-indigo-100 to-purple-100">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Date</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Créneau Horaire</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Équipe</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Commentaire</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Dernière Modification</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            ${records.map((r, idx) => {
+              const dateFormatted = r.production_date ? new Date(r.production_date).toLocaleDateString('fr-FR') : '-';
+              const updatedFormatted = r.updated_at ? new Date(r.updated_at).toLocaleString('fr-FR') : '-';
+              const commentPreview = r.operator_comment ? (r.operator_comment.length > 80 ? r.operator_comment.substring(0, 80) + '...' : r.operator_comment) : '-';
+              const commentEmpty = !r.operator_comment || r.operator_comment.trim() === '';
+              
+              return `
+              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-indigo-50 transition-colors">
+                <td class="px-4 py-3 text-sm font-semibold text-gray-800">${dateFormatted}</td>
+                <td class="px-4 py-3 text-sm font-medium text-indigo-600">${r.hour_slot || '-'}</td>
+                <td class="px-4 py-3 text-sm text-gray-700">
+                  <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">T${r.team_number || '-'}</span>
+                </td>
+                <td class="px-4 py-3 text-sm ${commentEmpty ? 'text-gray-400 italic' : 'text-gray-700'}" title="${r.operator_comment || 'Aucun commentaire'}">${commentPreview}</td>
+                <td class="px-4 py-3 text-xs text-gray-500">${updatedFormatted}</td>
               </tr>
               `;
             }).join('')}

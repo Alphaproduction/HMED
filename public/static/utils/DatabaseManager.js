@@ -59,6 +59,19 @@ class DatabaseManager {
         active: true,
         failureCount: 0,
         downtime: []
+      },
+      productionComments: {
+        name: 'production_comments (Table séparée)',
+        type: 'remote',
+        status: 'unknown',
+        lastCheck: null,
+        lastError: null,
+        responseTime: null,
+        endpoint: '/api/comments/stats',
+        active: true,
+        failureCount: 0,
+        downtime: [],
+        count: 0
       }
     };
     
@@ -105,7 +118,8 @@ class DatabaseManager {
       this.checkD1Database(),
       this.checkLocalStorage(),
       this.checkSessionStorage(),
-      this.checkIndexedDB()
+      this.checkIndexedDB(),
+      this.checkProductionComments()
     ];
     
     await Promise.all(checks);
@@ -425,6 +439,73 @@ class DatabaseManager {
       // 🔥 v4.0.7: Ne logger QUE lors du premier échec
       if (previousStatus !== 'offline') {
         console.error(`[DatabaseManager] ❌ IndexedDB offline: ${error.message}`);
+      }
+    }
+  }
+  
+  /**
+   * Vérifie la table production_comments
+   * v10.0.5: Monitoring de la table séparée pour commentaires
+   */
+  async checkProductionComments() {
+    const db = this.databases.productionComments;
+    const startTime = Date.now();
+    const previousStatus = db.status;
+    
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await fetch(db.endpoint, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json'
+        },
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      
+      const responseTime = Date.now() - startTime;
+      
+      if (response.ok) {
+        const data = await response.json();
+        db.count = data.count || 0;
+        db.status = 'online';
+        db.lastError = null;
+        db.failureCount = 0;
+        db.active = true;
+        db.responseTime = responseTime;
+        db.lastCheck = new Date().toISOString();
+        
+        if (previousStatus !== 'online') {
+          console.log(`[DatabaseManager] ✅ production_comments online (${db.count} entrées, ${responseTime}ms)`);
+        }
+      } else {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+    } catch (error) {
+      db.status = 'offline';
+      db.lastError = error.message;
+      db.failureCount++;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      db.active = false;
+      db.count = 0;
+      
+      db.downtime.push({
+        timestamp: new Date().toISOString(),
+        error: error.message,
+        duration: null
+      });
+      
+      if (db.downtime.length > 10) {
+        db.downtime = db.downtime.slice(-10);
+      }
+      
+      if (previousStatus !== 'offline') {
+        console.error(`[DatabaseManager] ❌ production_comments offline: ${error.message}`);
       }
     }
   }

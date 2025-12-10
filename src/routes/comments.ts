@@ -29,6 +29,39 @@ type Bindings = {
 const commentRoutes = new Hono<{ Bindings: Bindings }>()
 
 // ============================================================
+// 📊 GET /api/comments/stats - Obtenir statistiques de la table production_comments
+// ============================================================
+commentRoutes.get('/stats', async (c) => {
+  const { DB } = c.env
+
+  console.log(`📊 [v10.0.5 GET STATS] Récupération statistiques production_comments`)
+
+  try {
+    // Compter le nombre total d'entrées
+    const countResult = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_comments
+    `).first() as any
+
+    const count = countResult?.count || 0
+    console.log(`✅ [v10.0.5] ${count} commentaires dans production_comments`)
+
+    return c.json({
+      success: true,
+      count,
+      table: 'production_comments',
+      timestamp: new Date().toISOString()
+    })
+  } catch (error: any) {
+    console.error('❌ [v10.0.5 GET STATS ERROR]:', error)
+    return c.json({
+      success: false,
+      error: error.message || 'Erreur lors de la récupération des statistiques',
+      count: 0
+    }, 500)
+  }
+})
+
+// ============================================================
 // 🔍 GET /api/comments/:date - Charger tous les commentaires pour une date
 // ============================================================
 commentRoutes.get('/:date', async (c) => {
