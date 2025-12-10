@@ -62,6 +62,47 @@ commentRoutes.get('/stats', async (c) => {
 })
 
 // ============================================================
+// 📋 GET /api/comments/all - Charger tous les commentaires récents (limit 100)
+// v10.0.7: Pour affichage dans le diagnostic système
+// ============================================================
+commentRoutes.get('/all', async (c) => {
+  const { DB } = c.env
+  const limit = parseInt(c.req.query('limit') || '100')
+
+  console.log(`📋 [v10.0.7 GET ALL COMMENTS] limit=${limit}`)
+
+  try {
+    const result = await DB.prepare(`
+      SELECT 
+        production_date,
+        hour_slot,
+        team_number,
+        operator_comment,
+        updated_at
+      FROM production_comments
+      ORDER BY production_date DESC, hour_slot DESC
+      LIMIT ?
+    `).bind(limit).all()
+
+    console.log(`✅ [v10.0.7] ${result.results?.length || 0} commentaires chargés`)
+
+    return c.json({
+      success: true,
+      comments: result.results || [],
+      count: result.results?.length || 0
+    })
+  } catch (error: any) {
+    console.error('❌ [v10.0.7 GET ALL COMMENTS ERROR]:', error)
+    return c.json({
+      success: false,
+      error: error.message || 'Erreur lors du chargement des commentaires',
+      comments: [],
+      count: 0
+    }, 500)
+  }
+})
+
+// ============================================================
 // 🔍 GET /api/comments/:date - Charger tous les commentaires pour une date
 // ============================================================
 commentRoutes.get('/:date', async (c) => {

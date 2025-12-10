@@ -2102,11 +2102,13 @@ class SaveStatusIndicator {
   
   /**
    * 💬 Récupérer données production_comments
-   * v10.0.5: Afficher les commentaires de la table séparée
+   * v10.0.7: Afficher TOUS les commentaires récents (pas juste la date courante)
    */
   async fetchProductionCommentsData(date) {
     try {
-      const response = await fetch(`/api/comments/${date}?team=all`);
+      // 🔥 v10.0.7: Charger tous les commentaires récents au lieu de filtrer par date
+      // Ceci permet de voir les données même si la date courante n'a pas de commentaires
+      const response = await fetch(`/api/comments/all?limit=100`);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -2115,10 +2117,10 @@ class SaveStatusIndicator {
       
       return {
         type: 'production_comments',
-        source: 'Table Commentaires Séparée (v10.0.0)',
+        source: 'Table Commentaires Séparée (v10.0.0) - Derniers 100',
         records: data.comments || [],
         count: data.count || 0,
-        date: date
+        date: 'Toutes dates'
       };
     } catch (error) {
       console.error('❌ Erreur chargement production_comments:', error);
