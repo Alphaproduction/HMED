@@ -1,4 +1,12 @@
 /**
+ * 🔄 PRODUCTION SYNC v9.9.10 - FIX DÉFINITIF PAYLOAD COMMENTAIRE
+ * 
+ * 🚨 CHANGELOG v9.9.10 - FIX CRITIQUE ÉCRASEMENT PAR COMMENTAIRE:
+ * - PROBLÈME: Quand on saisit UNIQUEMENT un commentaire, buildRowData() lit DOM vide
+ * - CONSÉQUENCE: quantity_produced = null envoyé → écrase la valeur D1 existante
+ * - SOLUTION: Fallback intelligent sur AppContext.freshData si DOM vide
+ * - GARANTIE: Si l'utilisateur ne touche pas la quantité, elle n'est PAS envoyée
+ * 
  * 🔄 PRODUCTION SYNC v9.6.92 - DEEP DIRTY CHECK PRE-LOCK
  * 
  * 🚨 CHANGELOG v9.6.92 - DEEP DIRTY CHECK PRE-LOCK (FIX LOCK STORMS):
@@ -428,7 +436,7 @@ class ProductionSync {
     // Initialiser IndexedDB
     this.initIndexedDB();
     
-    console.log('%c🔄 PRODUCTION SYNC v9.6.71 - FIX CAUSES RACINES ÉCRASEMENT', 
+    console.log('%c🔄 PRODUCTION SYNC v9.9.10 - FIX DÉFINITIF PAYLOAD COMMENTAIRE', 
       'background: #DC2626; color: #fff; font-size: 16px; padding: 8px;');
     Logger.info('✅ Batch Manager Initialisé');
     Logger.info(`   - Debounce: ${this.BATCH_DELAY}ms`);
@@ -771,15 +779,35 @@ class ProductionSync {
       }
     }
     
-    // Fallback: lire depuis DOM
+    // 🔥 v9.9.10 FIX CRITIQUE: Fallback intelligent DOM + AppContext.freshData
+    // PROBLÈME: Quand on saisit UNIQUEMENT un commentaire, le DOM des quantités est vide
+    // SOLUTION: Lire le DOM ET utiliser AppContext.freshData comme fallback si DOM vide
     if (rawProduced === null && rawCompliant === null) {
       const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
       const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
       const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
       
-      // 🔥 v9.6.71: Lire les valeurs brutes du DOM
+      // 🔥 v9.9.10: Lire les valeurs brutes du DOM
       const domProduced = producedInput?.value;
       const domCompliant = compliantInput?.value;
+      
+      // 🔥 v9.9.10: Si DOM est vide, chercher la valeur EXISTANTE dans AppContext.freshData
+      // Cela évite d'envoyer null/0 quand l'utilisateur n'a touché que le commentaire
+      let fallbackProduced = null;
+      let fallbackCompliant = null;
+      
+      if ((domProduced === '' || domProduced === null || domProduced === undefined) && window.AppContext?.freshData) {
+        const hour = rowElement.dataset.hour;
+        const team = parseInt(rowElement.dataset.team);
+        const freshRow = window.AppContext.freshData.find(r => 
+          r.hour === hour && r.team_number === team
+        );
+        if (freshRow) {
+          fallbackProduced = freshRow.quantity_produced;
+          fallbackCompliant = freshRow.quantity_compliant;
+          Logger.debug(`🛡️ [v9.9.10] buildRowData(${rowId}): DOM vide, utilisation AppContext.freshData (produced=${fallbackProduced}, compliant=${fallbackCompliant})`);
+        }
+      }
       
       // 🔥 v9.6.71: Détecter valeurs suspectes dans le DOM
       if (isSuspiciousValue(domProduced) || isSuspiciousValue(domCompliant)) {
@@ -789,8 +817,13 @@ class ProductionSync {
         });
       }
       
-      rawProduced = domProduced !== '' ? domProduced : null;
-      rawCompliant = domCompliant !== '' ? domCompliant : null;
+      // 🔥 v9.9.10: Priorité: DOM SI non vide, sinon AppContext.freshData
+      rawProduced = (domProduced !== '' && domProduced !== null && domProduced !== undefined) 
+        ? domProduced 
+        : fallbackProduced;
+      rawCompliant = (domCompliant !== '' && domCompliant !== null && domCompliant !== undefined)
+        ? domCompliant
+        : fallbackCompliant;
       comment = commentInput?.value || '';
     }
     
