@@ -24,7 +24,9 @@ class CommentHandler {
   }
   
   init() {
-    console.log('📝 [v10.0.0 CommentHandler] Initialisation...');
+    console.log('📝 [v10.0.8 CommentHandler] Initialisation...');
+    console.log(`   → ProductionSync disponible: ${!!window.ProductionSync}`);
+    console.log(`   → saveCommentOnly disponible: ${typeof window.ProductionSync?.saveCommentOnly === 'function'}`);
     
     // Délégation d'événements sur le tbody
     const tbody = document.getElementById('productionTableBody');
@@ -39,7 +41,7 @@ class CommentHandler {
     tbody.addEventListener('blur', this.handleCommentBlur.bind(this), true);
     tbody.addEventListener('input', this.handleCommentInput.bind(this), true);
     
-    console.log('✅ [v10.0.0 CommentHandler] Prêt - Délégation événements active');
+    console.log('✅ [v10.0.8 CommentHandler] Prêt - Délégation événements active');
   }
   
   /**
@@ -112,9 +114,24 @@ class CommentHandler {
   async saveComment(rowId, comment) {
     console.log(`💾 [v10.0.0] Sauvegarde commentaire: ${rowId}`);
     
+    // 🔥 v10.0.8: Attendre que ProductionSync soit disponible (race condition entre modules)
+    const maxRetries = 10;
+    let retries = 0;
+    
+    while (retries < maxRetries) {
+      if (window.ProductionSync && typeof window.ProductionSync.saveCommentOnly === 'function') {
+        break; // ProductionSync prêt!
+      }
+      
+      console.warn(`⏳ [v10.0.8] Attente ProductionSync... (tentative ${retries + 1}/${maxRetries})`);
+      await new Promise(resolve => setTimeout(resolve, 100)); // Attendre 100ms
+      retries++;
+    }
+    
     // Vérifier que ProductionSync est disponible
     if (!window.ProductionSync || typeof window.ProductionSync.saveCommentOnly !== 'function') {
-      console.error('❌ [v10.0.0] ProductionSync.saveCommentOnly non disponible!');
+      console.error('❌ [v10.0.8] ProductionSync.saveCommentOnly non disponible après attente!');
+      alert('⚠️ Erreur: Le système de sauvegarde des commentaires n\'est pas prêt. Veuillez rafraîchir la page.');
       return;
     }
     
@@ -182,4 +199,4 @@ window.debugCommentHandler = () => {
   });
 };
 
-console.log('📝 [v10.0.0] comment-handler.js chargé');
+console.log('📝 [v10.0.8] comment-handler.js chargé - Fix race condition avec ProductionSync');
