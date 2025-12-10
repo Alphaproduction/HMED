@@ -339,23 +339,22 @@ function deepDirtyCheck(rowId, domValues) {
   // Normaliser les valeurs pour comparaison stricte
   const domProduced = normalizeForComparison(domValues.quantity_produced ?? domValues.produced);
   const domCompliant = normalizeForComparison(domValues.quantity_compliant ?? domValues.compliant);
-  const domComment = (domValues.operator_comment ?? domValues.comment ?? '').trim();
+  // 🚨 v10.0.3 SÉPARATION STRICTE: Commentaires ne déclenchent plus autoSaveRow
+  // Les commentaires sont maintenant gérés par CommentHandler uniquement
   
   const cacheProduced = normalizeForComparison(cacheRow.quantity_produced);
   const cacheCompliant = normalizeForComparison(cacheRow.quantity_compliant);
-  const cacheComment = (cacheRow.operator_comment || '').trim();
   
-  // Comparer
+  // Comparer UNIQUEMENT les quantités (pas les commentaires)
   const producedChanged = domProduced !== cacheProduced;
   const compliantChanged = domCompliant !== cacheCompliant;
-  const commentChanged = domComment !== cacheComment;
   
-  const isDirty = producedChanged || compliantChanged || commentChanged;
+  const isDirty = producedChanged || compliantChanged; // ❌ commentChanged retiré
   
   if (!isDirty) {
-    Logger.debug(`🛡️ [v9.6.92 DEEP DIRTY CHECK] ${rowId}: IDENTIQUE au cache → SKIP`);
-    Logger.debug(`   DOM: produced=${domProduced}, compliant=${domCompliant}, comment="${domComment}"`);
-    Logger.debug(`   CACHE: produced=${cacheProduced}, compliant=${cacheCompliant}, comment="${cacheComment}"`);
+    Logger.debug(`🛡️ [v10.0.3 DEEP DIRTY CHECK] ${rowId}: IDENTIQUE au cache → SKIP`);
+    Logger.debug(`   DOM: produced=${domProduced}, compliant=${domCompliant}`);
+    Logger.debug(`   CACHE: produced=${cacheProduced}, compliant=${cacheCompliant}`);
   }
   
   return {
@@ -364,12 +363,12 @@ function deepDirtyCheck(rowId, domValues) {
     changes: isDirty ? {
       produced: producedChanged ? `${cacheProduced} → ${domProduced}` : null,
       compliant: compliantChanged ? `${cacheCompliant} → ${domCompliant}` : null,
-      comment: commentChanged ? `"${cacheComment}" → "${domComment}"` : null
+      // 🚨 v10.0.3: comment retiré (géré par CommentHandler)
     } : null,
     cacheValues: {
       produced: cacheProduced,
       compliant: cacheCompliant,
-      comment: cacheComment
+      // 🚨 v10.0.3: comment retiré
     }
   };
 }
@@ -398,13 +397,14 @@ function isDirtyRow(newData, oldData) {
   
   const producedChanged = hasValueChanged(oldData.quantity_produced, newData.quantity_produced, 'number');
   const compliantChanged = hasValueChanged(oldData.quantity_compliant, newData.quantity_compliant, 'number');
-  const commentChanged = hasValueChanged(oldData.operator_comment, newData.operator_comment, 'text');
+  // 🚨 v10.0.3 SÉPARATION STRICTE: Commentaires ne déclenchent plus autoSaveRow
+  // const commentChanged = hasValueChanged(oldData.operator_comment, newData.operator_comment, 'text');
   
-  if (producedChanged || compliantChanged || commentChanged) {
-    Logger.debug(`[v9.6.40 DIRTY CHECK] Changement détecté:`, {
+  if (producedChanged || compliantChanged) { // ❌ commentChanged retiré
+    Logger.debug(`[v10.0.3 DIRTY CHECK] Changement détecté (quantités uniquement):`, {
       produced: producedChanged ? `${oldData.quantity_produced} → ${newData.quantity_produced}` : 'inchangé',
       compliant: compliantChanged ? `${oldData.quantity_compliant} → ${newData.quantity_compliant}` : 'inchangé',
-      comment: commentChanged ? `"${oldData.operator_comment}" → "${newData.operator_comment}"` : 'inchangé'
+      // 🚨 v10.0.3: comment géré par CommentHandler
     });
     return true;
   }
@@ -634,8 +634,9 @@ class ProductionSync {
     // PROBLÈME: Lors du changement de date/historique, le DOM est vidé,
     // autoSaveRow lit les champs vides → NULL → écraserait les données D1
     // SOLUTION: Rejeter EN AMONT les lignes sans données réelles
-    if (produced === null && compliant === null && comment === '') {
-      Logger.warn(`🛑 [v9.6.13] enqueueChange(${rowData.id}) REJETÉ - ligne vide (produced=null, compliant=null)`);
+    // 🚨 v10.0.3: Comment retiré de la condition (géré par CommentHandler)
+    if (produced === null && compliant === null) {
+      Logger.warn(`🛑 [v10.0.3] enqueueChange(${rowData.id}) REJETÉ - ligne vide (produced=null, compliant=null)`);
       return; // NE PAS ajouter au buffer, NE PAS marquer dirty
     }
     
@@ -659,10 +660,11 @@ class ProductionSync {
     // - null vs 0 (pas de différence réelle)
     // - "  Panne  " vs "Panne" (espaces invisibles)
     // - "" vs null (chaînes vides)
+    // 🚨 v10.0.3: operator_comment retiré (géré par CommentHandler)
     const newData = {
       quantity_produced: rowData.quantity_produced,
       quantity_compliant: rowData.quantity_compliant,
-      operator_comment: rowData.operator_comment || ''
+      // operator_comment géré par CommentHandler → /api/comments
     };
     
     if (oldValue && !isDirtyRow(newData, oldValue)) {
@@ -964,8 +966,9 @@ class ProductionSync {
       downtime = parseInt(downtimeEl.textContent) || 0;
     }
     
-    // 🔥 v9.6.50: Ajouter source_tool pour traçabilité complète
-    // 🔥 v9.9.15: MAPPING EXPLICITE comment → operator_comment
+    // 🔥 v10.0.3 SÉPARATION STRICTE: Commentaires gérés par comment-handler.js
+    // ❌ NE PLUS INCLURE operator_comment dans payload production
+    // ✅ Commentaires envoyés uniquement via POST /api/comments
     const payload = {
       id: parseInt(rowId) || rowId,
       production_date: rowElement.dataset.date || this.getCurrentProductionDate(),
@@ -974,15 +977,14 @@ class ProductionSync {
       quantity_produced: produced,  // 🔥 v9.6.71: Valeur normalisée
       quantity_compliant: compliant, // 🔥 v9.6.71: Valeur normalisée
       downtime_minutes: downtime,
-      // 🔥 v9.9.15 FIX CRITIQUE: Mapping explicite comment → operator_comment
-      // Garantir que le champ est TOUJOURS présent avec le bon nom
-      operator_comment: comment || '',
+      // 🚨 v10.0.3: operator_comment RETIRÉ (table production_comments séparée)
+      // Les commentaires sont maintenant gérés par CommentHandler → /api/comments
       // 🔥 v9.6.50: TRAÇABILITÉ OUTIL SOURCE
       _trigger: 'user_input',
       source_tool: 'ProductionSync.buildRowData'
     };
     
-    Logger.debug(`🔒 [v9.9.15] buildRowData(${rowId}): Payload final operator_comment="${payload.operator_comment}"`);
+    Logger.debug(`🔒 [v10.0.3] buildRowData(${rowId}): Payload SANS operator_comment (séparation stricte)`);
     
     return payload;
   }

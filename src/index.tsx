@@ -3418,6 +3418,8 @@ app.get('/', (c) => {
         <script src={`/static/core/mode-manager.js?${cacheBuster}`}></script>
         {/* 🔥 v9.5.0: Système de sauvegarde avec DEBOUNCE 2s + NO DOM READ */}
         <script type="module" src={`/static/core/production-sync.js?${cacheBuster}`}></script>
+        {/* 📝 v10.0.3: COMMENT HANDLER - Gestion séparée des commentaires (table production_comments) */}
+        <script type="module" src={`/static/core/comment-handler.js?${cacheBuster}`}></script>
         {/* 📋 v9.6.17: JOURNAL D'AUDIT IMMUABLE - Interface de consultation */}
         <script type="module" src={`/static/core/audit-viewer.js?${cacheBuster}`}></script>
         {/* 🕐 v9.6.26: TIME TRAVEL - Historique et restauration granulaire des cellules */}
