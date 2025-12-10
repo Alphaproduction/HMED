@@ -7464,6 +7464,12 @@ export class ProductionDashboard {
       
       // 🔥 v4.0.22: EVENT 'blur' - Sauvegarde immédiate
       input.addEventListener('blur', (e) => {
+        // 🚨 v10.1.6 FIX CRITIQUE: EXCLURE operator_comment (géré par comment-handler.js)
+        if (input.dataset.field === 'operator_comment') {
+          console.log('🔄 [v10.1.6] blur sur operator_comment - IGNORÉ (comment-handler.js prend le relais)');
+          return; // Ne PAS sauvegarder via ProductionSync
+        }
+        
         // Validation spéciale pour quantity_compliant
         if (input.dataset.field === 'quantity_compliant') {
           this.validateCompliantQuantity(row);
