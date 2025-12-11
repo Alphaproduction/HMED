@@ -72,6 +72,20 @@ class DatabaseManager {
         failureCount: 0,
         downtime: [],
         count: 0
+      },
+      d2History: {
+        name: 'D2 - webapp-history (Audit/Backup)',
+        type: 'remote',
+        status: 'unknown',
+        lastCheck: null,
+        lastError: null,
+        responseTime: null,
+        endpoint: '/api/diagnostic/databases',
+        active: true,
+        failureCount: 0,
+        downtime: [],
+        auditCount: 0,
+        backupCount: 0
       }
     };
     
@@ -119,7 +133,8 @@ class DatabaseManager {
       this.checkLocalStorage(),
       this.checkSessionStorage(),
       this.checkIndexedDB(),
-      this.checkProductionComments()
+      this.checkProductionComments(),
+      this.checkD2History()
     ];
     
     await Promise.all(checks);
@@ -511,6 +526,81 @@ class DatabaseManager {
   }
   
   /**
+   * Vérifie D2 (webapp-history) - Base historique/audit
+   * v10.2.7: Ajout monitoring D2 pour audit trail et backup
+   */
+  async checkD2History() {
+    const db = this.databases.d2History;
+    const startTime = Date.now();
+    const previousStatus = db.status;
+    
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await fetch(db.endpoint, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json'
+        },
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      
+      const responseTime = Date.now() - startTime;
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        // Vérifier que D2 est connecté
+        if (data.databases?.d2?.status === 'connected') {
+          db.auditCount = data.databases.d2.tables?.audit_trail || 0;
+          db.backupCount = data.databases.d2.tables?.production_data_backup || 0;
+          db.status = 'online';
+          db.lastError = null;
+          db.failureCount = 0;
+          db.active = true;
+          db.responseTime = responseTime;
+          db.lastCheck = new Date().toISOString();
+          
+          if (previousStatus !== 'online') {
+            console.log(`[DatabaseManager] ✅ D2 History online (${db.auditCount} audits, ${db.backupCount} backups, ${responseTime}ms)`);
+          }
+        } else {
+          throw new Error(data.databases?.d2?.error || 'D2 not connected');
+        }
+      } else {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+    } catch (error) {
+      db.status = 'offline';
+      db.lastError = error.message;
+      db.failureCount++;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      db.active = false;
+      db.auditCount = 0;
+      db.backupCount = 0;
+      
+      db.downtime.push({
+        timestamp: new Date().toISOString(),
+        error: error.message,
+        duration: null
+      });
+      
+      if (db.downtime.length > 10) {
+        db.downtime = db.downtime.slice(-10);
+      }
+      
+      if (previousStatus !== 'offline') {
+        console.error(`[DatabaseManager] ❌ D2 History offline: ${error.message}`);
+      }
+    }
+  }
+  
+  /**
    * Réactive une base de données spécifique
    */
   async reactivateDatabase(dbKey) {
@@ -539,6 +629,12 @@ class DatabaseManager {
         break;
       case 'indexedDB':
         await this.checkIndexedDB();
+        break;
+      case 'productionComments':
+        await this.checkProductionComments();
+        break;
+      case 'd2History':
+        await this.checkD2History();
         break;
     }
     
