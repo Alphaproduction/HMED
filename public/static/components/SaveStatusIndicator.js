@@ -2959,20 +2959,62 @@ class SaveStatusIndicator {
         existingModal.remove();
       }
       
-      // Afficher un loader avec z-index ultra-élevé
+      // ⚡ SOLUTION ULTIME: Créer un portail au niveau racine avec z-index MAXIMUM
       const modalOverlay = document.createElement('div');
       modalOverlay.id = 'auditDetailsModal';
-      modalOverlay.style.cssText = 'position: fixed; inset: 0; z-index: 9999 !important;';
-      modalOverlay.className = 'bg-black bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4';
+      
+      // 🔥 FORCE MAXIMALE: z-index 2147483647 (valeur max CSS) avec !important
+      modalOverlay.style.cssText = `
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        z-index: 2147483647 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background-color: rgba(0, 0, 0, 0.75) !important;
+        backdrop-filter: blur(4px) !important;
+        padding: 1rem !important;
+      `;
+      
       modalOverlay.innerHTML = `
-        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" style="position: relative; z-index: 10000 !important;">
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" 
+             style="position: relative !important; z-index: 2147483647 !important;">
           <div class="p-6 text-center">
             <i class="fas fa-spinner fa-spin text-4xl text-blue-500 mb-4"></i>
             <p class="text-gray-600">Chargement des détails de l'audit #${auditId}...</p>
           </div>
         </div>
       `;
+      
+      // 📌 IMPORTANT: Ajouter DIRECTEMENT au body (niveau racine absolu)
       document.body.appendChild(modalOverlay);
+      
+      // 🔒 Bloquer le scroll du body pendant que le modal est ouvert
+      document.body.style.overflow = 'hidden';
+      
+      // 🎯 Forcer le modal au premier plan après ajout
+      setTimeout(() => {
+        modalOverlay.style.zIndex = '2147483647';
+      }, 0);
+      
+      // 🧹 Fonction de fermeture propre (débloquer scroll + supprimer modal)
+      window.closeAuditDetailsModal = () => {
+        const modal = document.getElementById('auditDetailsModal');
+        if (modal) {
+          modal.remove();
+        }
+        document.body.style.overflow = '';
+      };
+      
+      // 🖱️ Fermer le modal si on clique sur le backdrop (pas sur le contenu)
+      modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) {
+          window.closeAuditDetailsModal();
+        }
+      });
       
       // Charger les détails complets depuis l'API
       const response = await fetch(`/api/history/audit/entry/${auditId}`);
@@ -3018,9 +3060,10 @@ class SaveStatusIndicator {
                           entry.action_type === 'CRON_SYNC' ? 'bg-green-100 text-green-800' :
                           'bg-gray-100 text-gray-800';
       
-      // Afficher le contenu détaillé avec animation et z-index ultra-élevé (inline style)
+      // Afficher le contenu détaillé avec animation et z-index MAXIMUM absolu
       modalOverlay.innerHTML = `
-        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-100 opacity-100" style="position: relative; z-index: 10000 !important;">
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-100 opacity-100" 
+             style="position: relative !important; z-index: 2147483647 !important; pointer-events: auto !important;">
           <!-- Header -->
           <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 sticky top-0 z-10 rounded-t-lg">
             <div class="flex justify-between items-start">
@@ -3038,7 +3081,7 @@ class SaveStatusIndicator {
                   </span>
                 </div>
               </div>
-              <button onclick="document.getElementById('auditDetailsModal').remove()" 
+              <button onclick="window.closeAuditDetailsModal()" 
                       class="text-white hover:bg-white hover:bg-opacity-20 rounded-full w-10 h-10 flex items-center justify-center transition-all">
                 <i class="fas fa-times text-xl"></i>
               </button>
@@ -3165,7 +3208,7 @@ class SaveStatusIndicator {
             
             <!-- Bouton fermer -->
             <div class="flex justify-end pt-4 border-t">
-              <button onclick="document.getElementById('auditDetailsModal').remove()" 
+              <button onclick="window.closeAuditDetailsModal()" 
                       class="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-all">
                 <i class="fas fa-times mr-2"></i>
                 Fermer
@@ -3181,12 +3224,12 @@ class SaveStatusIndicator {
       const modalOverlay = document.getElementById('auditDetailsModal');
       if (modalOverlay) {
         modalOverlay.innerHTML = `
-          <div class="bg-white rounded-lg shadow-2xl max-w-md w-full p-6" style="position: relative; z-index: 10000 !important;">
+          <div class="bg-white rounded-lg shadow-2xl max-w-md w-full p-6" style="position: relative !important; z-index: 2147483647 !important; pointer-events: auto !important;">
             <div class="text-center">
               <i class="fas fa-exclamation-triangle text-5xl text-red-500 mb-4"></i>
               <h3 class="text-xl font-bold text-gray-800 mb-2">Erreur</h3>
               <p class="text-gray-600 mb-4">${error.message}</p>
-              <button onclick="document.getElementById('auditDetailsModal').remove()" 
+              <button onclick="window.closeAuditDetailsModal()" 
                       class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600">
                 Fermer
               </button>
