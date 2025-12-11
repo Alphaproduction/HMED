@@ -131,10 +131,14 @@
     </div>
 
     <script>
+        console.log('🚀 [DIAGNOSTIC] Script chargé');
         let diagnosticData = null;
 
         // Fonction de log
         function log(message, type = 'info') {
+            // Log to browser console for debugging
+            console.log(`[${type.toUpperCase()}] ${message}`);
+            
             const logs = document.getElementById('consoleLogs');
             const timestamp = new Date().toLocaleTimeString('fr-FR');
             const colors = {
