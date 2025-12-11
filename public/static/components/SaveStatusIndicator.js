@@ -2953,12 +2953,19 @@ class SaveStatusIndicator {
    */
   async showAuditDetails(auditId) {
     try {
-      // Afficher un loader
+      // Supprimer tout modal existant pour éviter les conflits
+      const existingModal = document.getElementById('auditDetailsModal');
+      if (existingModal) {
+        existingModal.remove();
+      }
+      
+      // Afficher un loader avec z-index ultra-élevé
       const modalOverlay = document.createElement('div');
       modalOverlay.id = 'auditDetailsModal';
-      modalOverlay.className = 'fixed inset-0 bg-black bg-opacity-75 backdrop-blur-sm z-[100] flex items-center justify-center p-4';
+      modalOverlay.style.cssText = 'position: fixed; inset: 0; z-index: 9999 !important;';
+      modalOverlay.className = 'bg-black bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4';
       modalOverlay.innerHTML = `
-        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" style="position: relative; z-index: 10000 !important;">
           <div class="p-6 text-center">
             <i class="fas fa-spinner fa-spin text-4xl text-blue-500 mb-4"></i>
             <p class="text-gray-600">Chargement des détails de l'audit #${auditId}...</p>
@@ -3011,9 +3018,9 @@ class SaveStatusIndicator {
                           entry.action_type === 'CRON_SYNC' ? 'bg-green-100 text-green-800' :
                           'bg-gray-100 text-gray-800';
       
-      // Afficher le contenu détaillé avec animation et z-index élevé
+      // Afficher le contenu détaillé avec animation et z-index ultra-élevé (inline style)
       modalOverlay.innerHTML = `
-        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto relative z-[101] transform transition-all duration-300 scale-100 opacity-100">
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-100 opacity-100" style="position: relative; z-index: 10000 !important;">
           <!-- Header -->
           <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 sticky top-0 z-10 rounded-t-lg">
             <div class="flex justify-between items-start">
@@ -3174,7 +3181,7 @@ class SaveStatusIndicator {
       const modalOverlay = document.getElementById('auditDetailsModal');
       if (modalOverlay) {
         modalOverlay.innerHTML = `
-          <div class="bg-white rounded-lg shadow-2xl max-w-md w-full p-6">
+          <div class="bg-white rounded-lg shadow-2xl max-w-md w-full p-6" style="position: relative; z-index: 10000 !important;">
             <div class="text-center">
               <i class="fas fa-exclamation-triangle text-5xl text-red-500 mb-4"></i>
               <h3 class="text-xl font-bold text-gray-800 mb-2">Erreur</h3>
