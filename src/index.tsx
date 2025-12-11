@@ -828,6 +828,15 @@ app.use(renderer)
 // 🚨 v2.3.17: Routes de diagnostic
 app.route('/', diagnosticRoutes)
 
+// 🏥 v10.2.4: Route page diagnostic D1/D2
+app.get('/diagnostic-databases', (c) => {
+  return c.redirect('/static/diagnostic-databases.html')
+})
+
+app.get('/diagnostic-databases.html', (c) => {
+  return c.redirect('/static/diagnostic-databases.html')
+})
+
 // Redirection favicon (pour compatibilité navigateur)
 app.get('/favicon.ico', (c) => c.redirect('/static/favicon.ico'))
 
