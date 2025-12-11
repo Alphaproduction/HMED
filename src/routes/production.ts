@@ -806,6 +806,9 @@ productionRoutes.get('/:date', async (c) => {
             CAST(CAST(REPLACE(REPLACE(pd.quantity_compliant, ',', '.'), ' ', '') AS REAL) AS INTEGER)
           ELSE pd.quantity_compliant
         END AS quantity_compliant,
+        -- 🔥 v10.1.9: AJOUT ALIASES pour compatibilité frontend
+        pd.quantity_produced as produced,
+        pd.quantity_compliant as compliant,
         CASE
           WHEN pd.quantity_produced = '00' THEN 60.0
           WHEN pd.quantity_produced IS NULL OR pd.quantity_produced = '' THEN 0
