@@ -289,7 +289,8 @@ window.APP_STATE = {
   isReady: false,       // Application complètement initialisée
   isD1Online: false,    // Base de données D1 accessible
   isDashboardLoaded: false,  // Dashboard UI chargé
-  isInitialDataLoad: true  // 🛡️ v4.0.63: Flag chargement initial (AUTO-FIX silencieux)
+  isInitialDataLoad: true,  // 🛡️ v4.0.63: Flag chargement initial (AUTO-FIX silencieux)
+  appState: 'LOADING'  // 🔥 v10.2.0: État de l'application (LOADING → READY)
 };
 
 logger.info('🚀 [app.js v2.1.1] CHARGÉ - Architecture modulaire étendue');
