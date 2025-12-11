@@ -1841,6 +1841,9 @@ class SaveStatusIndicator {
       case 'productionComments':
         return await this.fetchProductionCommentsData(currentDate);
       
+      case 'd2History':
+        return await this.fetchD2HistoryData();
+      
       default:
         throw new Error(`Base de données inconnue: ${dbKey}`);
     }
@@ -2129,10 +2132,129 @@ class SaveStatusIndicator {
   }
   
   /**
+   * 🔄 Récupérer données D2 History (webapp-history - Audit/Backup)
+   * v10.2.8: Affichage des stats D2 et derniers audits
+   */
+  async fetchD2HistoryData() {
+    try {
+      const response = await fetch('/api/diagnostic/databases');
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const data = await response.json();
+      const d2Data = data.databases?.d2;
+      
+      if (!d2Data || d2Data.status !== 'connected') {
+        throw new Error(d2Data?.error || 'D2 non connecté');
+      }
+      
+      // Récupérer les derniers audits pour affichage détaillé
+      let auditRecords = [];
+      try {
+        const syncResponse = await fetch('/api/diagnostic/sync-status');
+        if (syncResponse.ok) {
+          const syncData = await syncResponse.json();
+          if (syncData.last_records) {
+            auditRecords = [syncData.last_records.audit].filter(Boolean);
+          }
+        }
+      } catch (e) {
+        console.warn('Impossible de charger les derniers audits:', e);
+      }
+      
+      return {
+        type: 'D2 History',
+        source: 'webapp-history (Audit Trail & Backup)',
+        records: auditRecords,
+        count: d2Data.tables?.audit_trail || 0,
+        date: new Date().toISOString().split('T')[0],
+        d2Stats: {
+          audit_trail: d2Data.tables?.audit_trail || 0,
+          production_data_backup: d2Data.tables?.production_data_backup || 0,
+          last_audit: d2Data.stats?.last_audit || 'N/A',
+          audits_today: d2Data.stats?.audits_today || 0,
+          action_types_today: d2Data.stats?.action_types_today || []
+        }
+      };
+    } catch (error) {
+      console.error('❌ Erreur chargement D2 History:', error);
+      throw new Error(`Impossible de charger D2 History: ${error.message}`);
+    }
+  }
+  
+  /**
    * 📊 Afficher les données dans le modal
    */
   displayDatabaseData(dbKey, dbName, data, container) {
-    const { type, source, records, count, date, otherData, totalSnapshots, message, allKeys, totalKeys } = data;
+    const { type, source, records, count, date, otherData, totalSnapshots, message, allKeys, totalKeys, d2Stats } = data;
+    
+    // 🔄 v10.2.8: Stats spéciales pour D2 History
+    if (dbKey === 'd2History' && d2Stats) {
+      const actionTypesHTML = d2Stats.action_types_today?.map(action => `
+        <div class="flex justify-between items-center py-2 border-b border-gray-200 last:border-0">
+          <span class="font-medium text-gray-700">${action.action_type}</span>
+          <span class="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm font-bold">${action.count}</span>
+        </div>
+      `).join('') || '<p class="text-gray-500 text-sm">Aucune action aujourd\'hui</p>';
+      
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- Stats principales -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-purple-50 border border-purple-200 rounded-lg p-4 text-center">
+              <div class="text-3xl font-bold text-purple-700">${d2Stats.audit_trail.toLocaleString()}</div>
+              <div class="text-xs text-purple-600">Entrées Audit Trail</div>
+            </div>
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
+              <div class="text-3xl font-bold text-blue-700">${d2Stats.production_data_backup.toLocaleString()}</div>
+              <div class="text-xs text-blue-600">Lignes Backup</div>
+            </div>
+            <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
+              <div class="text-2xl font-bold text-green-700">${d2Stats.audits_today}</div>
+              <div class="text-xs text-green-600">Audits Aujourd'hui</div>
+            </div>
+            <div class="bg-orange-50 border border-orange-200 rounded-lg p-4 text-center">
+              <div class="text-sm font-bold text-orange-700">${source}</div>
+              <div class="text-xs text-orange-600">Base D2</div>
+            </div>
+          </div>
+          
+          <!-- Dernière entrée audit -->
+          <div class="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <i class="fas fa-clock text-gray-600"></i>
+              Dernière Entrée Audit
+            </h4>
+            <div class="text-sm text-gray-600 font-mono bg-gray-50 p-3 rounded">
+              ${d2Stats.last_audit}
+            </div>
+          </div>
+          
+          <!-- Types d'actions aujourd'hui -->
+          <div class="bg-white border border-gray-200 rounded-lg p-4">
+            <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <i class="fas fa-list text-gray-600"></i>
+              Types d'Actions (Aujourd'hui)
+            </h4>
+            <div class="space-y-2">
+              ${actionTypesHTML}
+            </div>
+          </div>
+          
+          <!-- Info sync -->
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm">
+            <p class="text-blue-800">
+              <i class="fas fa-info-circle mr-2"></i>
+              <strong>D2 (webapp-history)</strong> est la base de données d'historique et d'audit. 
+              Elle contient une copie de sauvegarde des données de production (D1) et un journal complet 
+              de toutes les modifications (audit trail).
+            </p>
+          </div>
+        </div>
+      `;
+      return;
+    }
     
     // Stats header
     let statsHTML = `
