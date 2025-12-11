@@ -36,9 +36,9 @@ app.get('/:date', async (c) => {
         quantity_compliant,
         downtime_minutes,
         hourly_objective,
-        is_justified,
-        impact_trs,
-        impact_trg,
+        downtime_justified as is_justified,
+        impactTRS as impact_trs,
+        impactTRG as impact_trg,
         updated_at
       FROM production_data
       WHERE production_date = ?
@@ -118,9 +118,9 @@ app.get('/', async (c) => {
         quantity_compliant,
         downtime_minutes,
         hourly_objective,
-        is_justified,
-        impact_trs,
-        impact_trg,
+        downtime_justified as is_justified,
+        impactTRS as impact_trs,
+        impactTRG as impact_trg,
         updated_at
       FROM production_data
       ORDER BY production_date DESC, hour, team_number
