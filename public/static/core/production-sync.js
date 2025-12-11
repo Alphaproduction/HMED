@@ -591,7 +591,8 @@ class ProductionSync {
         quantity_produced: currentRowState.quantity_produced,
         quantity_compliant: currentRowState.quantity_compliant,
         downtime_minutes: currentRowState.downtime_minutes || 0,
-        operator_comment: currentRowState.operator_comment || '',
+        // 🚨 v10.2.1 SUPPRIMÉ: operator_comment (géré par CommentHandler uniquement)
+        // operator_comment: currentRowState.operator_comment || '',
         supervisor_comment: currentRowState.supervisor_comment || '',
         
         // Écraser UNIQUEMENT avec les champs fournis dans rowData
@@ -612,7 +613,7 @@ class ProductionSync {
     // SOLUTION: Convertir toutes les valeurs suspectes en format propre
     const rawProduced = rowData.quantity_produced;
     const rawCompliant = rowData.quantity_compliant;
-    const comment = rowData.operator_comment || '';
+    // 🚨 v10.2.1 SUPPRIMÉ: const comment = rowData.operator_comment || '';
     
     // 🔥 v9.6.71: Détection valeurs suspectes (debug)
     if (isSuspiciousValue(rawProduced) || isSuspiciousValue(rawCompliant)) {
@@ -660,11 +661,10 @@ class ProductionSync {
     // - null vs 0 (pas de différence réelle)
     // - "  Panne  " vs "Panne" (espaces invisibles)
     // - "" vs null (chaînes vides)
-    // 🚨 v10.0.3: operator_comment retiré (géré par CommentHandler)
+    // 🚨 v10.2.1: operator_comment COMPLÈTEMENT retiré (géré par CommentHandler → /api/comments)
     const newData = {
       quantity_produced: rowData.quantity_produced,
-      quantity_compliant: rowData.quantity_compliant,
-      // operator_comment géré par CommentHandler → /api/comments
+      quantity_compliant: rowData.quantity_compliant
     };
     
     if (oldValue && !isDirtyRow(newData, oldValue)) {
@@ -673,8 +673,8 @@ class ProductionSync {
         new: newData,
         normalized: {
           produced: `${normalizeValue(oldValue.quantity_produced, 'number')} === ${normalizeValue(newData.quantity_produced, 'number')}`,
-          compliant: `${normalizeValue(oldValue.quantity_compliant, 'number')} === ${normalizeValue(newData.quantity_compliant, 'number')}`,
-          comment: `"${normalizeValue(oldValue.operator_comment, 'text')}" === "${normalizeValue(newData.operator_comment, 'text')}"`
+          compliant: `${normalizeValue(oldValue.quantity_compliant, 'number')} === ${normalizeValue(newData.quantity_compliant, 'number')}`
+          // 🚨 v10.2.1 SUPPRIMÉ: comment (géré par CommentHandler uniquement)
         }
       });
       return; // 🛡️ NE PAS sauvegarder si aucun changement réel
@@ -706,8 +706,8 @@ class ProductionSync {
     if (window.ProductionStateManager) {
       window.ProductionStateManager.markDirty(rowId, {
         produced: rowData.quantity_produced,
-        compliant: rowData.quantity_compliant,
-        comment: rowData.operator_comment || ''
+        compliant: rowData.quantity_compliant
+        // 🚨 v10.2.1 SUPPRIMÉ: comment (géré par CommentHandler uniquement)
       });
     }
     this.dirtyRows.set(rowId, rowData);
@@ -805,19 +805,20 @@ class ProductionSync {
       if (rowElement) {
         const producedInput = rowElement.querySelector('[data-field="quantity_produced"]');
         const compliantInput = rowElement.querySelector('[data-field="quantity_compliant"]');
-        const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
+        // 🚨 v10.2.1 CORDON COUPÉ: NE PLUS lire operator_comment (géré par CommentHandler)
+        // const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
         
         const domValues = {
           produced: producedInput?.value,
-          compliant: compliantInput?.value,
-          comment: commentInput?.value || ''
+          compliant: compliantInput?.value
+          // comment: commentInput?.value || '' // 🚨 v10.2.1 SUPPRIMÉ
         };
         
         // Si values fournis, utiliser ceux-ci à la place
         if (values) {
           if (values.produced !== undefined) domValues.produced = values.produced;
           if (values.compliant !== undefined) domValues.compliant = values.compliant;
-          if (values.comment !== undefined) domValues.comment = values.comment;
+          // if (values.comment !== undefined) domValues.comment = values.comment; // 🚨 v10.2.1 SUPPRIMÉ
         }
         
         const dirtyCheck = deepDirtyCheck(stringRowId, domValues);
@@ -873,20 +874,19 @@ class ProductionSync {
     // Priorité: valeurs fournies ou StateManager
     let rawProduced = null;
     let rawCompliant = null;
-    let comment = '';
+    // 🚨 v10.2.1 CORDON COUPÉ: NE PLUS lire operator_comment
+    // let comment = '';
     
     if (values) {
       rawProduced = values.produced;
       rawCompliant = values.compliant;
-      // 🔥 v9.9.15: Supporter à la fois comment ET operator_comment
-      comment = values.comment || values.operator_comment || '';
+      // 🚨 v10.2.1 SUPPRIMÉ: comment = values.comment || values.operator_comment || '';
     } else if (window.ProductionStateManager) {
       const pending = window.ProductionStateManager.getPendingValues(rowId);
       if (pending) {
         rawProduced = pending.produced;
         rawCompliant = pending.compliant;
-        // 🔥 v9.9.15: Supporter à la fois comment ET operator_comment
-        comment = pending.comment || pending.operator_comment || '';
+        // 🚨 v10.2.1 SUPPRIMÉ: comment = pending.comment || pending.operator_comment || '';
       }
     }
     
@@ -935,24 +935,16 @@ class ProductionSync {
       rawCompliant = (domCompliant !== '' && domCompliant !== null && domCompliant !== undefined)
         ? domCompliant
         : fallbackCompliant;
-      comment = commentInput?.value || '';
+      // 🚨 v10.2.1 SUPPRIMÉ: comment = commentInput?.value || '';
     }
     
-    // 🔥 v9.9.14 FIX CRITIQUE: TOUJOURS lire le commentaire depuis le DOM
-    // 🔥 v9.9.15 FIX MAPPING: Supporter à la fois comment et operator_comment
-    // PROBLÈME: Race condition entre gestionnaire ad-hoc et ProductionSync
-    // PROBLÈME 2: Mapping comment → operator_comment peut être perdu
-    // SOLUTION: Le DOM est la source de vérité unique pour operator_comment
-    // "Ce que je vois est ce que je sauvegarde"
-    const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
-    if (commentInput) {
-      comment = commentInput.value || '';
-      Logger.debug(`🔒 [v9.9.15] buildRowData(${rowId}): Comment forcé depuis DOM: "${comment}"`);
-    } else if (values && (values.operator_comment !== undefined)) {
-      // Fallback: si values contient operator_comment directement
-      comment = values.operator_comment || '';
-      Logger.debug(`🔒 [v9.9.15] buildRowData(${rowId}): Comment depuis values.operator_comment: "${comment}"`);
-    }
+    // 🚨 v10.2.1 CORDON COUPÉ: NE PLUS lire operator_comment depuis le DOM
+    // Les commentaires sont gérés EXCLUSIVEMENT par CommentHandler → /api/comments
+    // SUPPRIMÉ v9.9.14/v9.9.15: Lecture operator_comment depuis DOM
+    // const commentInput = rowElement.querySelector('[data-field="operator_comment"]');
+    // if (commentInput) {
+    //   comment = commentInput.value || '';
+    // }
     
     // 🔥 v9.6.71 FIX CAUSE RACINE: Normaliser les valeurs AVANT construction
     // Convertit "00" -> 0, "" -> null, "1000" -> 1000
