@@ -2207,19 +2207,28 @@ class SaveStatusIndicator {
         </div>
       `).join('') || '<p class="text-gray-500 text-sm">Aucune action aujourd\'hui</p>';
       
-      // Générer les lignes de la table d'audit
-      const auditTableRows = (records || []).map(log => `
+      // Générer les lignes de la table d'audit avec actions cliquables
+      const auditTableRows = (records || []).map((log, index) => {
+        // Stocker l'objet log complet dans un attribut data pour récupération
+        const logJson = JSON.stringify(log).replace(/"/g, '&quot;');
+        
+        return `
         <tr class="border-b border-gray-100 hover:bg-gray-50">
           <td class="px-4 py-3 text-xs text-gray-600">#${log.id}</td>
           <td class="px-4 py-3 text-xs text-gray-600">${log.sequence}</td>
           <td class="px-4 py-3 text-xs text-gray-600 font-mono">${log.timestamp}</td>
           <td class="px-4 py-3">
-            <span class="px-2 py-1 rounded-full text-xs font-semibold 
-              ${log.action === 'UPDATE' ? 'bg-blue-100 text-blue-800' : ''}
-              ${log.action === 'JUSTIFICATION' ? 'bg-yellow-100 text-yellow-800' : ''}
-              ${log.action === 'ROLLBACK' ? 'bg-red-100 text-red-800' : ''}
-              ${log.action === 'CRON_SYNC' ? 'bg-green-100 text-green-800' : ''}
-            ">${log.action}</span>
+            <button 
+              onclick="window.saveStatusIndicator.showAuditDetails(${log.id})" 
+              data-log="${logJson}"
+              class="px-2 py-1 rounded-full text-xs font-semibold cursor-pointer hover:shadow-lg transition-all
+              ${log.action === 'UPDATE' ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' : ''}
+              ${log.action === 'JUSTIFICATION' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200' : ''}
+              ${log.action === 'ROLLBACK' ? 'bg-red-100 text-red-800 hover:bg-red-200' : ''}
+              ${log.action === 'CRON_SYNC' ? 'bg-green-100 text-green-800 hover:bg-green-200' : ''}
+            ">
+              <i class="fas fa-search-plus mr-1"></i>${log.action}
+            </button>
           </td>
           <td class="px-4 py-3 text-xs text-gray-700">${log.date}</td>
           <td class="px-4 py-3 text-xs text-gray-700">${log.hour}</td>
@@ -2230,7 +2239,7 @@ class SaveStatusIndicator {
           <td class="px-4 py-3 text-xs text-gray-600">${log.operator}</td>
           <td class="px-4 py-3 text-xs text-gray-400 font-mono">${log.hash}</td>
         </tr>
-      `).join('');
+      `}).join('');
       
       const pagination = data.total ? `
         <div class="flex justify-between items-center mt-4 text-sm text-gray-600">
@@ -2936,6 +2945,249 @@ class SaveStatusIndicator {
     if (value === 0) return 'text-orange-500';
     if (value > 0) return 'text-green-600';
     return 'text-gray-600';
+  }
+  
+  /**
+   * 🔍 v10.2.10 DRILL-DOWN: Afficher les détails complets d'une entrée d'audit
+   * Charge les métadonnées complètes depuis /api/history/audit/entry/:id
+   */
+  async showAuditDetails(auditId) {
+    try {
+      // Afficher un loader
+      const modalOverlay = document.createElement('div');
+      modalOverlay.id = 'auditDetailsModal';
+      modalOverlay.className = 'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4';
+      modalOverlay.innerHTML = `
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <div class="p-6 text-center">
+            <i class="fas fa-spinner fa-spin text-4xl text-blue-500 mb-4"></i>
+            <p class="text-gray-600">Chargement des détails de l'audit #${auditId}...</p>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modalOverlay);
+      
+      // Charger les détails complets depuis l'API
+      const response = await fetch(`/api/history/audit/entry/${auditId}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const data = await response.json();
+      if (!data.success) {
+        throw new Error('Erreur chargement détails audit');
+      }
+      
+      const entry = data.entry;
+      const integrity = data.integrity;
+      const debug = data.debug;
+      
+      // Parser old_value et new_value si c'est du JSON
+      let oldValueDisplay = entry.old_value || '<em class="text-gray-400">vide</em>';
+      let newValueDisplay = entry.new_value || '<em class="text-gray-400">vide</em>';
+      
+      try {
+        const oldObj = entry.old_value ? JSON.parse(entry.old_value) : null;
+        if (oldObj) {
+          oldValueDisplay = `<pre class="text-xs bg-gray-50 p-2 rounded overflow-x-auto">${JSON.stringify(oldObj, null, 2)}</pre>`;
+        }
+      } catch (e) {
+        // Garder le texte brut
+      }
+      
+      try {
+        const newObj = entry.new_value ? JSON.parse(entry.new_value) : null;
+        if (newObj) {
+          newValueDisplay = `<pre class="text-xs bg-gray-50 p-2 rounded overflow-x-auto">${JSON.stringify(newObj, null, 2)}</pre>`;
+        }
+      } catch (e) {
+        // Garder le texte brut
+      }
+      
+      // Badge couleur selon action
+      const actionBadge = entry.action_type === 'UPDATE' ? 'bg-blue-100 text-blue-800' :
+                          entry.action_type === 'JUSTIFICATION' ? 'bg-yellow-100 text-yellow-800' :
+                          entry.action_type === 'ROLLBACK' ? 'bg-red-100 text-red-800' :
+                          entry.action_type === 'CRON_SYNC' ? 'bg-green-100 text-green-800' :
+                          'bg-gray-100 text-gray-800';
+      
+      // Afficher le contenu détaillé
+      modalOverlay.innerHTML = `
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <!-- Header -->
+          <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 sticky top-0 z-10 rounded-t-lg">
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="text-2xl font-bold mb-2">
+                  <i class="fas fa-file-alt mr-2"></i>
+                  Détails Audit #${entry.id}
+                </h3>
+                <div class="flex gap-2 items-center">
+                  <span class="${actionBadge} px-3 py-1 rounded-full text-sm font-semibold">
+                    ${entry.action_type}
+                  </span>
+                  <span class="bg-white bg-opacity-20 px-3 py-1 rounded-full text-sm">
+                    Séquence #${entry.sequence_number}
+                  </span>
+                </div>
+              </div>
+              <button onclick="document.getElementById('auditDetailsModal').remove()" 
+                      class="text-white hover:bg-white hover:bg-opacity-20 rounded-full w-10 h-10 flex items-center justify-center transition-all">
+                <i class="fas fa-times text-xl"></i>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Corps du modal -->
+          <div class="p-6 space-y-6">
+            <!-- Informations principales -->
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div class="text-xs text-blue-600 mb-1">📅 Date Production</div>
+                <div class="font-bold text-blue-800">${entry.production_date || 'N/A'}</div>
+              </div>
+              <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                <div class="text-xs text-green-600 mb-1">🕐 Heure</div>
+                <div class="font-bold text-green-800">${entry.hour || 'N/A'}</div>
+              </div>
+              <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                <div class="text-xs text-purple-600 mb-1">👥 Équipe</div>
+                <div class="font-bold text-purple-800">T${entry.team_number}</div>
+              </div>
+              <div class="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                <div class="text-xs text-orange-600 mb-1">📝 Champ Modifié</div>
+                <div class="font-bold text-orange-800">${entry.field_name || 'N/A'}</div>
+              </div>
+              <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-4">
+                <div class="text-xs text-indigo-600 mb-1">👤 Opérateur</div>
+                <div class="font-bold text-indigo-800 text-sm">${entry.operator_id || entry.operator_name || 'Inconnu'}</div>
+              </div>
+              <div class="bg-pink-50 border border-pink-200 rounded-lg p-4">
+                <div class="text-xs text-pink-600 mb-1">🕒 Timestamp</div>
+                <div class="font-bold text-pink-800 text-xs">${entry.timestamp}</div>
+              </div>
+            </div>
+            
+            <!-- Valeurs Avant/Après -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="border border-red-200 rounded-lg p-4 bg-red-50">
+                <h4 class="font-bold text-red-800 mb-2 flex items-center gap-2">
+                  <i class="fas fa-arrow-left"></i>
+                  Ancienne Valeur
+                </h4>
+                <div class="text-sm text-gray-700">
+                  ${oldValueDisplay}
+                </div>
+              </div>
+              <div class="border border-green-200 rounded-lg p-4 bg-green-50">
+                <h4 class="font-bold text-green-800 mb-2 flex items-center gap-2">
+                  <i class="fas fa-arrow-right"></i>
+                  Nouvelle Valeur
+                </h4>
+                <div class="text-sm text-gray-700">
+                  ${newValueDisplay}
+                </div>
+              </div>
+            </div>
+            
+            <!-- Métadonnées Techniques -->
+            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+              <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+                <i class="fas fa-cogs"></i>
+                Métadonnées Techniques
+              </h4>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                <div>
+                  <span class="text-gray-600">Session ID:</span>
+                  <span class="font-mono text-gray-800 ml-2">${entry.session_id || 'N/A'}</span>
+                </div>
+                <div>
+                  <span class="text-gray-600">IP Address:</span>
+                  <span class="font-mono text-gray-800 ml-2">${entry.ip_address || 'N/A'}</span>
+                </div>
+                <div class="md:col-span-2">
+                  <span class="text-gray-600">User Agent:</span>
+                  <span class="font-mono text-xs text-gray-800 ml-2 block mt-1">${entry.user_agent || 'N/A'}</span>
+                </div>
+                <div>
+                  <span class="text-gray-600">Workstation:</span>
+                  <span class="font-mono text-gray-800 ml-2">${entry.workstation || 'N/A'}</span>
+                </div>
+                <div>
+                  <span class="text-gray-600">Client Timestamp:</span>
+                  <span class="font-mono text-gray-800 ml-2">${entry.client_timestamp || 'N/A'}</span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Intégrité Blockchain -->
+            <div class="bg-purple-50 border border-purple-300 rounded-lg p-4">
+              <h4 class="font-bold text-purple-800 mb-3 flex items-center gap-2">
+                <i class="fas fa-lock"></i>
+                Intégrité Blockchain
+              </h4>
+              <div class="space-y-2 text-sm">
+                <div class="flex items-center gap-2">
+                  <span class="text-purple-600">Hash d'entrée:</span>
+                  <code class="bg-purple-100 px-2 py-1 rounded text-xs font-mono flex-1">${entry.entry_hash}</code>
+                  ${debug.hash_matches ? 
+                    '<span class="text-green-600"><i class="fas fa-check-circle"></i> Vérifié</span>' : 
+                    '<span class="text-red-600"><i class="fas fa-exclamation-triangle"></i> Corrompu</span>'}
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-purple-600">Hash précédent:</span>
+                  <code class="bg-purple-100 px-2 py-1 rounded text-xs font-mono flex-1">${entry.previous_hash}</code>
+                </div>
+                <div class="text-xs text-purple-700 mt-2 bg-purple-100 p-2 rounded">
+                  <i class="fas fa-info-circle mr-1"></i>
+                  Cette entrée fait partie d'une chaîne immuable et vérifiable (Blockchain-like)
+                </div>
+              </div>
+            </div>
+            
+            <!-- Raison du changement -->
+            ${entry.change_reason ? `
+              <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <h4 class="font-bold text-yellow-800 mb-2 flex items-center gap-2">
+                  <i class="fas fa-comment"></i>
+                  Raison du Changement
+                </h4>
+                <p class="text-sm text-gray-700">${entry.change_reason}</p>
+              </div>
+            ` : ''}
+            
+            <!-- Bouton fermer -->
+            <div class="flex justify-end pt-4 border-t">
+              <button onclick="document.getElementById('auditDetailsModal').remove()" 
+                      class="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-all">
+                <i class="fas fa-times mr-2"></i>
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      
+    } catch (error) {
+      console.error('❌ Erreur chargement détails audit:', error);
+      
+      const modalOverlay = document.getElementById('auditDetailsModal');
+      if (modalOverlay) {
+        modalOverlay.innerHTML = `
+          <div class="bg-white rounded-lg shadow-2xl max-w-md w-full p-6">
+            <div class="text-center">
+              <i class="fas fa-exclamation-triangle text-5xl text-red-500 mb-4"></i>
+              <h3 class="text-xl font-bold text-gray-800 mb-2">Erreur</h3>
+              <p class="text-gray-600 mb-4">${error.message}</p>
+              <button onclick="document.getElementById('auditDetailsModal').remove()" 
+                      class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600">
+                Fermer
+              </button>
+            </div>
+          </div>
+        `;
+      }
+    }
   }
 }
 
