@@ -225,22 +225,21 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     }
     
     // 1️⃣ Créer la ligne si elle n'existe pas (INSERT OR IGNORE)
+    // 🔥 v10.2.1: NE PLUS CRÉER operator_comment dans production_data
     const insertResult = await session.prepare(`
       INSERT OR IGNORE INTO production_data 
-      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment)
-      VALUES (?, ?, ?, NULL, NULL, '', '')
+      (production_date, hour, team_number, quantity_produced, quantity_compliant)
+      VALUES (?, ?, ?, NULL, NULL)
     `).bind(date, hour, team_number).run()
     
     console.log(`✅ [v9.4.6] INSERT OR IGNORE exécuté`)
     
     // 2️⃣ Mettre à jour avec les valeurs fournies (UPDATE)
-    // 🔥 v9.4.6: Ajout supervisor_comment
+    // 🔥 v10.2.1: NE PLUS ÉCRIRE operator_comment dans production_data
     const updateSQL = `
       UPDATE production_data 
       SET quantity_produced = ?, 
           quantity_compliant = ?, 
-          operator_comment = ?,
-          supervisor_comment = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `;
@@ -248,8 +247,6 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     const bindings = [
       quantity_produced ?? null, 
       quantity_compliant ?? null, 
-      operator_comment || '', 
-      supervisor_comment || '',
       date, 
       hour, 
       team_number
@@ -578,29 +575,28 @@ productionRoutes.post('/batch', async (c) => {
       }
       
       // INSERT OR IGNORE
+      // 🔥 v10.2.1: NE PLUS CRÉER operator_comment dans production_data
       statements.push(
         session.prepare(`
           INSERT OR IGNORE INTO production_data 
-          (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment)
-          VALUES (?, ?, ?, NULL, NULL, '', '')
+          (production_date, hour, team_number, quantity_produced, quantity_compliant)
+          VALUES (?, ?, ?, NULL, NULL)
         `).bind(date, hour, team)
       )
       
       // UPDATE
+      // 🔥 v10.2.1: NE PLUS ÉCRIRE operator_comment dans production_data
+      // Les commentaires vont UNIQUEMENT dans production_comments via /api/comments
       statements.push(
         session.prepare(`
           UPDATE production_data 
           SET quantity_produced = ?, 
               quantity_compliant = ?, 
-              operator_comment = ?,
-              supervisor_comment = ?,
               updated_at = CURRENT_TIMESTAMP
           WHERE production_date = ? AND hour = ? AND team_number = ?
         `).bind(
           produced ?? null,
           compliant ?? null,
-          comment,
-          supervisor,
           date,
           hour,
           team
@@ -1230,10 +1226,12 @@ productionRoutes.put('/:id', zValidator('json', updateProductionSchema), async (
       bindings.push(downtime)
     }
   
-    if (operator_comment !== undefined) {
-      updates.push('operator_comment = ?')
-      bindings.push(operator_comment)
-    }
+    // 🔥 v10.2.1: NE PLUS ÉCRIRE operator_comment dans production_data
+    // Les commentaires vont UNIQUEMENT dans production_comments via /api/comments
+    // if (operator_comment !== undefined) {
+    //   updates.push('operator_comment = ?')
+    //   bindings.push(operator_comment)
+    // }
   
     if (fabrication_order !== undefined) {
       updates.push('fabrication_order = ?')
@@ -1334,18 +1332,18 @@ productionRoutes.post('/emergency-save', zValidator('json', emergencySaveSchema)
     
     console.log(`🧹 [v5.1.0] Données nettoyées: produced=${quantity_produced}→${safeQuantityProduced}, compliant=${quantity_compliant}→${safeQuantityCompliant}`);
     
+    // 🔥 v10.2.1: NE PLUS ÉCRIRE operator_comment dans production_data
     await session.prepare(`
       UPDATE production_data 
       SET quantity_produced = ?, 
           quantity_compliant = ?, 
           downtime_minutes = ?,
-          operator_comment = ?,
           fabrication_order = ?,
           batch_number = ?,
           hourly_objective = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(safeQuantityProduced, safeQuantityCompliant, downtime, operator_comment || '', fabrication_order || '', batch_number || '', safeHourlyTarget, id).run()
+    `).bind(safeQuantityProduced, safeQuantityCompliant, downtime, fabrication_order || '', batch_number || '', safeHourlyTarget, id).run()
     
     return c.json({ success: true })
   } catch (error) {

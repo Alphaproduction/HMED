@@ -4120,11 +4120,11 @@ app.post('/api/production/sync/push', async (c) => {
         // PROBLÈME: Frontend ne connaît pas ces colonnes, les laisser inchangées
         // SOLUTION: UPDATE partiel - omettre impactTRS/impactTRG du SET
         // Ils sont gérés UNIQUEMENT par /api/downtime-justifications
+        // 🔥 v10.2.1: NE PLUS ÉCRIRE operator_comment dans production_data
         await db.prepare(`
           UPDATE production_data
           SET quantity_produced = ?,
               quantity_compliant = ?,
-              operator_comment = ?,
               fabrication_order = ?,
               batch_number = ?,
               downtime_justified = ?,
@@ -4133,7 +4133,6 @@ app.post('/api/production/sync/push', async (c) => {
         `).bind(
           data.produced ?? data.quantity_produced ?? null,
           data.compliant ?? data.quantity_compliant ?? null,
-          data.comment ?? data.operator_comment ?? '',
           data.fabrication_order ?? '',
           data.batch_number ?? '',
           data.downtime_justified ?? 0,
@@ -4390,20 +4389,19 @@ app.post('/api/emergency/recover-data', async (c) => {
       }
 
       // Restaurer données correctes
+      // 🔥 v10.2.1: NE PLUS ÉCRIRE operator_comment dans production_data
       await session.prepare(`
         UPDATE production_data
         SET 
           quantity_produced = ?,
           quantity_compliant = ?,
           downtime_minutes = ?,
-          operator_comment = ?,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).bind(
         correctData.quantity_produced,
         correctData.quantity_compliant,
         correctData.downtime_minutes,
-        '', // Effacer operator_comment corrompu
         currentRow.id
       ).run();
 
