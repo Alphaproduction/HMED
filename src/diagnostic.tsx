@@ -1,7 +1,147 @@
 // Endpoint de diagnostic v2.3.17
 import { Hono } from 'hono'
 
-export const diagnosticRoutes = new Hono()
+type Bindings = {
+  DB: D1Database   // D1 - Production (lecture/écriture)
+  D2: D1Database   // D2 - Historique (lecture seule)
+}
+
+export const diagnosticRoutes = new Hono<{ Bindings: Bindings }>()
+
+// 🏥 v10.2.2: API Health Check - Bases de Données D1 & D2
+diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
+  const { DB, D2 } = c.env
+  
+  const results = {
+    timestamp: new Date().toISOString(),
+    d1: {
+      name: 'aic-760-production',
+      status: 'unknown',
+      tables: {},
+      stats: {},
+      error: null
+    },
+    d2: {
+      name: 'webapp-history',
+      status: 'unknown',
+      tables: {},
+      stats: {},
+      error: null
+    }
+  }
+  
+  // ====================================================================
+  // TEST D1 (Production Database)
+  // ====================================================================
+  try {
+    // Test connexion basique
+    const d1Test = await DB.prepare('SELECT 1 as test').first()
+    results.d1.status = d1Test?.test === 1 ? 'connected' : 'error'
+    
+    // Compter lignes production_data
+    const prodData = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_data
+    `).first()
+    results.d1.tables.production_data = prodData?.count || 0
+    
+    // Compter lignes production_comments
+    const prodComments = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_comments
+    `).first()
+    results.d1.tables.production_comments = prodComments?.count || 0
+    
+    // Compter lignes downtime_justifications
+    const justifications = await DB.prepare(`
+      SELECT COUNT(*) as count FROM downtime_justifications
+    `).first()
+    results.d1.tables.downtime_justifications = justifications?.count || 0
+    
+    // Dernière modification production_data
+    const lastUpdate = await DB.prepare(`
+      SELECT MAX(updated_at) as last_update FROM production_data
+    `).first()
+    results.d1.stats.last_update = lastUpdate?.last_update || null
+    
+    // Lignes modifiées aujourd'hui
+    const today = new Date().toISOString().split('T')[0]
+    const todayCount = await DB.prepare(`
+      SELECT COUNT(*) as count FROM production_data 
+      WHERE DATE(updated_at) = ?
+    `).bind(today).first()
+    results.d1.stats.updated_today = todayCount?.count || 0
+    
+  } catch (error: any) {
+    results.d1.status = 'error'
+    results.d1.error = error.message || String(error)
+  }
+  
+  // ====================================================================
+  // TEST D2 (History/Audit Database)
+  // ====================================================================
+  try {
+    // Test connexion basique
+    const d2Test = await D2.prepare('SELECT 1 as test').first()
+    results.d2.status = d2Test?.test === 1 ? 'connected' : 'error'
+    
+    // Compter lignes audit_trail
+    const auditTrail = await D2.prepare(`
+      SELECT COUNT(*) as count FROM audit_trail
+    `).first()
+    results.d2.tables.audit_trail = auditTrail?.count || 0
+    
+    // Compter lignes production_data (backup)
+    const prodDataBackup = await D2.prepare(`
+      SELECT COUNT(*) as count FROM production_data
+    `).first()
+    results.d2.tables.production_data_backup = prodDataBackup?.count || 0
+    
+    // Dernière entrée audit_trail
+    const lastAudit = await D2.prepare(`
+      SELECT MAX(timestamp) as last_audit FROM audit_trail
+    `).first()
+    results.d2.stats.last_audit = lastAudit?.last_audit || null
+    
+    // Nombre d'audits aujourd'hui
+    const todayAudits = await D2.prepare(`
+      SELECT COUNT(*) as count FROM audit_trail 
+      WHERE DATE(timestamp) = ?
+    `).bind(today).first()
+    results.d2.stats.audits_today = todayAudits?.count || 0
+    
+    // Types d'actions audit aujourd'hui
+    const actionTypes = await D2.prepare(`
+      SELECT action_type, COUNT(*) as count 
+      FROM audit_trail 
+      WHERE DATE(timestamp) = ?
+      GROUP BY action_type
+      ORDER BY count DESC
+    `).bind(today).all()
+    results.d2.stats.action_types_today = actionTypes.results || []
+    
+  } catch (error: any) {
+    results.d2.status = 'error'
+    results.d2.error = error.message || String(error)
+  }
+  
+  // Status global
+  const globalStatus = 
+    results.d1.status === 'connected' && results.d2.status === 'connected' 
+      ? 'healthy' 
+      : results.d1.status === 'error' || results.d2.status === 'error'
+      ? 'critical'
+      : 'degraded'
+  
+  return c.json({
+    status: globalStatus,
+    databases: results,
+    summary: {
+      d1_ok: results.d1.status === 'connected',
+      d2_ok: results.d2.status === 'connected',
+      total_production_records: results.d1.tables.production_data || 0,
+      total_audit_records: results.d2.tables.audit_trail || 0
+    }
+  })
+})
 
 diagnosticRoutes.get('/api/diagnostic/version', async (c) => {
   try {
@@ -49,6 +189,63 @@ diagnosticRoutes.get('/api/diagnostic/version', async (c) => {
     return c.json({
       error: String(error),
       message: 'Erreur lecture fichier'
+    }, 500)
+  }
+})
+
+// 🔍 v10.2.2: Diagnostic de sauvegarde D1→D2 (dernière sync)
+diagnosticRoutes.get('/api/diagnostic/sync-status', async (c) => {
+  const { DB, D2 } = c.env
+  
+  try {
+    // Dernière ligne de production_data dans D1
+    const d1Last = await DB.prepare(`
+      SELECT id, production_date, hour, team_number, updated_at 
+      FROM production_data 
+      ORDER BY updated_at DESC 
+      LIMIT 1
+    `).first()
+    
+    // Dernière ligne de production_data dans D2 (backup)
+    const d2Last = await D2.prepare(`
+      SELECT id, production_date, hour, team_number, updated_at 
+      FROM production_data 
+      ORDER BY updated_at DESC 
+      LIMIT 1
+    `).first()
+    
+    // Dernière entrée audit_trail
+    const auditLast = await D2.prepare(`
+      SELECT timestamp, action_type, field_name 
+      FROM audit_trail 
+      ORDER BY timestamp DESC 
+      LIMIT 1
+    `).first()
+    
+    // Calcul du retard
+    const d1Time = d1Last?.updated_at ? new Date(d1Last.updated_at).getTime() : 0
+    const d2Time = d2Last?.updated_at ? new Date(d2Last.updated_at).getTime() : 0
+    const lagMinutes = Math.round((d1Time - d2Time) / 1000 / 60)
+    
+    return c.json({
+      status: 'ok',
+      sync: {
+        d1_last_update: d1Last?.updated_at || null,
+        d2_last_backup: d2Last?.updated_at || null,
+        audit_last_entry: auditLast?.timestamp || null,
+        lag_minutes: lagMinutes,
+        sync_status: lagMinutes <= 60 ? 'up_to_date' : lagMinutes <= 1440 ? 'delayed' : 'critical'
+      },
+      last_records: {
+        d1: d1Last,
+        d2: d2Last,
+        audit: auditLast
+      }
+    })
+  } catch (error: any) {
+    return c.json({
+      status: 'error',
+      error: error.message || String(error)
     }, 500)
   }
 })
