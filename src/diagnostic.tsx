@@ -79,6 +79,9 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
   // TEST D2 (History/Audit Database)
   // ====================================================================
   try {
+    // Variable today pour D2 (définir ici pour scope local)
+    const today = new Date().toISOString().split('T')[0]
+    
     // Test connexion basique
     const d2Test = await D2.prepare('SELECT 1 as test').first()
     results.d2.status = d2Test?.test === 1 ? 'connected' : 'error'
