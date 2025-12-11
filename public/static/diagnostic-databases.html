@@ -21,6 +21,13 @@
 </head>
 <body class="bg-gray-900 text-gray-100 min-h-screen">
     <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- 🚨 ALERTE DEBUG v10.2.6 -->
+        <div class="mb-4 bg-yellow-900 border-2 border-yellow-500 rounded-lg p-4">
+            <p class="text-yellow-200 font-bold text-lg">⚠️ VERSION DEBUG v10.2.6</p>
+            <p class="text-yellow-100 text-sm">Si vous ne voyez QUE D1 (pas D2), votre écran est trop petit. Agrandissez la fenêtre ou scrollez vers le bas.</p>
+            <p class="text-yellow-100 text-sm mt-1">Cards présentes: <span id="cardCount" class="font-bold">Calcul...</span></p>
+        </div>
+        
         <!-- Header -->
         <div class="mb-8">
             <h1 class="text-4xl font-bold mb-2 flex items-center gap-3">
@@ -131,8 +138,35 @@
     </div>
 
     <script>
-        console.log('🚀 [DIAGNOSTIC] Script chargé');
+        console.log('🚀 [DIAGNOSTIC] Script chargé v10.2.6');
         let diagnosticData = null;
+        
+        // 🚨 DEBUG v10.2.6: Compter cards au chargement
+        window.addEventListener('DOMContentLoaded', () => {
+            const d1Card = document.getElementById('d1Status');
+            const d2Card = document.getElementById('d2Status');
+            const cardCountEl = document.getElementById('cardCount');
+            
+            let count = 0;
+            let status = [];
+            
+            if (d1Card) {
+                count++;
+                status.push('D1 ✓');
+            } else {
+                status.push('D1 ✗');
+            }
+            
+            if (d2Card) {
+                count++;
+                status.push('D2 ✓');
+            } else {
+                status.push('D2 ✗');
+            }
+            
+            cardCountEl.textContent = `${count}/2 cards - ${status.join(' | ')}`;
+            console.log(`[DEBUG] Cards détectées: ${count}/2`, status);
+        });
 
         // Fonction de log
         function log(message, type = 'info') {

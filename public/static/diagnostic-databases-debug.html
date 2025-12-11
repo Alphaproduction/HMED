@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagnostic Système - Bases de Données D1 & D2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .status-healthy { color: #10b981; }
+        .status-warning { color: #f59e0b; }
+        .status-critical { color: #ef4444; }
+        .pulse-animation {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <div class="mb-8">
+            <h1 class="text-4xl font-bold mb-2 flex items-center gap-3">
+                <i class="fas fa-database text-blue-500"></i>
+                Diagnostic Système
+            </h1>
+            <p class="text-gray-400">Surveillance en temps réel - Bases de Données & Sauvegarde</p>
+        </div>
+
+        <!-- Boutons Actions -->
+        <div class="mb-6 flex gap-3 flex-wrap">
+            <button onclick="loadDatabaseStatus()" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
+                <i class="fas fa-sync-alt"></i>
+                Actualiser
+            </button>
+            <button onclick="loadSyncStatus()" class="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
+                <i class="fas fa-arrow-right-arrow-left"></i>
+                Vérifier Sync D1→D2
+            </button>
+            <button onclick="exportDiagnostic()" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
+                <i class="fas fa-download"></i>
+                Exporter JSON
+            </button>
+            <button onclick="window.location.href='/'" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
+                <i class="fas fa-arrow-left"></i>
+                Retour Dashboard
+            </button>
+        </div>
+
+        <!-- Status Global -->
+        <div id="globalStatus" class="bg-gray-800 rounded-lg p-6 mb-6 border-l-4 border-gray-700">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-circle-notch fa-spin text-gray-500 text-xl"></i>
+                <span class="text-lg">Chargement du diagnostic...</span>
+            </div>
+        </div>
+
+        <!-- Grille D1 & D2 - FORCÉ 2 COLONNES POUR DEBUG -->
+        <div class="grid grid-cols-2 gap-6 mb-6">
+            <!-- D1 Card -->
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-database text-blue-500 text-2xl"></i>
+                        <div>
+                            <h2 class="text-xl font-bold">D1 - Production</h2>
+                            <p class="text-sm text-gray-400">aic-760-production</p>
+                        </div>
+                    </div>
+                    <div id="d1Status" class="text-2xl">
+                        <i class="fas fa-spinner fa-spin text-gray-500"></i>
+                    </div>
+                </div>
+                
+                <div id="d1Details" class="space-y-3">
+                    <p class="text-gray-400">En attente...</p>
+                </div>
+            </div>
+
+            <!-- D2 Card -->
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-database text-purple-500 text-2xl"></i>
+                        <div>
+                            <h2 class="text-xl font-bold">D2 - Historique/Audit</h2>
+                            <p class="text-sm text-gray-400">webapp-history</p>
+                        </div>
+                    </div>
+                    <div id="d2Status" class="text-2xl">
+                        <i class="fas fa-spinner fa-spin text-gray-500"></i>
+                    </div>
+                </div>
+                
+                <div id="d2Details" class="space-y-3">
+                    <p class="text-gray-400">En attente...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Synchronisation D1→D2 -->
+        <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+            <div class="flex items-center gap-3 mb-4">
+                <i class="fas fa-arrows-rotate text-green-500 text-2xl"></i>
+                <h2 class="text-xl font-bold">Synchronisation D1 → D2</h2>
+            </div>
+            
+            <div id="syncDetails" class="space-y-3">
+                <p class="text-gray-400">Cliquez sur "Vérifier Sync D1→D2" pour analyser...</p>
+            </div>
+        </div>
+
+        <!-- Logs Console -->
+        <div class="mt-6 bg-gray-800 rounded-lg p-6 border border-gray-700">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i class="fas fa-terminal text-gray-400"></i>
+                    Logs Console
+                </h3>
+                <button onclick="clearLogs()" class="text-sm text-gray-400 hover:text-white transition-colors">
+                    <i class="fas fa-trash"></i> Effacer
+                </button>
+            </div>
+            <div id="consoleLogs" class="bg-black rounded p-4 font-mono text-sm max-h-96 overflow-y-auto text-green-400">
+                <p class="text-gray-500">[Système] Prêt pour diagnostic...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        console.log('🚀 [DIAGNOSTIC] Script chargé');
+        let diagnosticData = null;
+
+        // Fonction de log
+        function log(message, type = 'info') {
+            // Log to browser console for debugging
+            console.log(`[${type.toUpperCase()}] ${message}`);
+            
+            const logs = document.getElementById('consoleLogs');
+            const timestamp = new Date().toLocaleTimeString('fr-FR');
+            const colors = {
+                info: 'text-green-400',
+                warn: 'text-yellow-400',
+                error: 'text-red-400',
+                success: 'text-blue-400'
+            };
+            const color = colors[type] || colors.info;
+            
+            const line = document.createElement('p');
+            line.className = color;
+            line.textContent = `[${timestamp}] ${message}`;
+            logs.appendChild(line);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('consoleLogs').innerHTML = '<p class="text-gray-500">[Système] Logs effacés</p>';
+        }
+
+        // Chargement status databases
+        async function loadDatabaseStatus() {
+            log('🔍 Chargement diagnostic bases de données...', 'info');
+            
+            try {
+                const response = await fetch('/api/diagnostic/databases');
+                const data = await response.json();
+                diagnosticData = data;
+                
+                log(`✅ Diagnostic reçu - Status: ${data.status}`, 'success');
+                
+                // Update global status
+                updateGlobalStatus(data);
+                
+                // Update D1 details
+                updateD1Details(data.databases.d1);
+                
+                // Update D2 details
+                updateD2Details(data.databases.d2);
+                
+            } catch (error) {
+                log(`❌ Erreur: ${error.message}`, 'error');
+                updateGlobalStatus({ status: 'critical', error: error.message });
+            }
+        }
+
+        // Update global status banner
+        function updateGlobalStatus(data) {
+            const banner = document.getElementById('globalStatus');
+            const status = data.status;
+            
+            let icon, color, borderColor, message;
+            
+            if (status === 'healthy') {
+                icon = 'fa-check-circle';
+                color = 'status-healthy';
+                borderColor = 'border-green-500';
+                message = 'Système opérationnel - Toutes les bases de données fonctionnent correctement';
+            } else if (status === 'degraded') {
+                icon = 'fa-exclamation-triangle';
+                color = 'status-warning';
+                borderColor = 'border-yellow-500';
+                message = 'Système dégradé - Certaines bases rencontrent des problèmes';
+            } else {
+                icon = 'fa-times-circle';
+                color = 'status-critical';
+                borderColor = 'border-red-500';
+                message = 'Système critique - Bases de données indisponibles';
+            }
+            
+            banner.className = `bg-gray-800 rounded-lg p-6 mb-6 border-l-4 ${borderColor}`;
+            banner.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <i class="fas ${icon} ${color} text-2xl"></i>
+                    <div>
+                        <p class="text-lg font-semibold">${message}</p>
+                        <p class="text-sm text-gray-400 mt-1">${data.databases.timestamp}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Update D1 details
+        function updateD1Details(d1) {
+            const statusIcon = document.getElementById('d1Status');
+            const details = document.getElementById('d1Details');
+            
+            if (d1.status === 'connected') {
+                statusIcon.innerHTML = '<i class="fas fa-check-circle status-healthy"></i>';
+                details.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex justify-between py-2 border-b border-gray-700">
+                            <span class="text-gray-400">production_data</span>
+                            <span class="font-mono font-bold">${d1.tables.production_data?.toLocaleString()} lignes</span>
+                        </div>
+                        <div class="flex justify-between py-2 border-b border-gray-700">
+                            <span class="text-gray-400">production_comments</span>
+                            <span class="font-mono font-bold">${d1.tables.production_comments?.toLocaleString()} lignes</span>
+                        </div>
+                        <div class="flex justify-between py-2 border-b border-gray-700">
+                            <span class="text-gray-400">downtime_justifications</span>
+                            <span class="font-mono font-bold">${d1.tables.downtime_justifications?.toLocaleString()} lignes</span>
+                        </div>
+                        <div class="mt-4 p-3 bg-gray-900 rounded">
+                            <p class="text-sm text-gray-400 mb-1">Dernière modification</p>
+                            <p class="font-mono text-sm">${d1.stats.last_update || 'N/A'}</p>
+                        </div>
+                        <div class="p-3 bg-gray-900 rounded">
+                            <p class="text-sm text-gray-400 mb-1">Modifications aujourd'hui</p>
+                            <p class="font-mono text-sm font-bold text-green-400">${d1.stats.updated_today} lignes</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                statusIcon.innerHTML = '<i class="fas fa-times-circle status-critical"></i>';
+                details.innerHTML = `
+                    <div class="bg-red-900/20 border border-red-500 rounded p-3">
+                        <p class="text-red-400 font-bold">Erreur de connexion</p>
+                        <p class="text-sm text-gray-400 mt-2">${d1.error || 'Erreur inconnue'}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Update D2 details
+        function updateD2Details(d2) {
+            const statusIcon = document.getElementById('d2Status');
+            const details = document.getElementById('d2Details');
+            
+            if (d2.status === 'connected') {
+                statusIcon.innerHTML = '<i class="fas fa-check-circle status-healthy"></i>';
+                
+                let actionTypesHTML = '';
+                if (d2.stats.action_types_today && d2.stats.action_types_today.length > 0) {
+                    actionTypesHTML = d2.stats.action_types_today
+                        .map(action => `
+                            <div class="flex justify-between py-1 text-sm">
+                                <span class="text-gray-400">${action.action_type}</span>
+                                <span class="font-mono">${action.count}</span>
+                            </div>
+                        `)
+                        .join('');
+                }
+                
+                details.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex justify-between py-2 border-b border-gray-700">
+                            <span class="text-gray-400">audit_trail</span>
+                            <span class="font-mono font-bold">${d2.tables.audit_trail?.toLocaleString()} lignes</span>
+                        </div>
+                        <div class="flex justify-between py-2 border-b border-gray-700">
+                            <span class="text-gray-400">production_data (backup)</span>
+                            <span class="font-mono font-bold">${d2.tables.production_data_backup?.toLocaleString()} lignes</span>
+                        </div>
+                        <div class="mt-4 p-3 bg-gray-900 rounded">
+                            <p class="text-sm text-gray-400 mb-1">Dernière entrée audit</p>
+                            <p class="font-mono text-sm">${d2.stats.last_audit || 'N/A'}</p>
+                        </div>
+                        <div class="p-3 bg-gray-900 rounded">
+                            <p class="text-sm text-gray-400 mb-1">Audits aujourd'hui</p>
+                            <p class="font-mono text-sm font-bold text-purple-400">${d2.stats.audits_today} entrées</p>
+                        </div>
+                        ${actionTypesHTML ? `
+                            <div class="p-3 bg-gray-900 rounded">
+                                <p class="text-sm text-gray-400 mb-2">Types d'actions (aujourd'hui)</p>
+                                ${actionTypesHTML}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            } else {
+                statusIcon.innerHTML = '<i class="fas fa-times-circle status-critical"></i>';
+                details.innerHTML = `
+                    <div class="bg-red-900/20 border border-red-500 rounded p-3">
+                        <p class="text-red-400 font-bold">Erreur de connexion</p>
+                        <p class="text-sm text-gray-400 mt-2">${d2.error || 'Erreur inconnue'}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Load sync status
+        async function loadSyncStatus() {
+            log('🔄 Vérification synchronisation D1→D2...', 'info');
+            
+            try {
+                const response = await fetch('/api/diagnostic/sync-status');
+                const data = await response.json();
+                
+                log(`✅ Sync status reçu - Décalage: ${data.sync.lag_minutes} minutes`, 'success');
+                
+                updateSyncDetails(data);
+                
+            } catch (error) {
+                log(`❌ Erreur sync: ${error.message}`, 'error');
+            }
+        }
+
+        // Update sync details
+        function updateSyncDetails(data) {
+            const details = document.getElementById('syncDetails');
+            
+            const lagMinutes = data.sync.lag_minutes;
+            let syncStatusIcon, syncStatusText, syncStatusColor;
+            
+            if (data.sync.sync_status === 'up_to_date') {
+                syncStatusIcon = 'fa-check-circle';
+                syncStatusText = 'À jour';
+                syncStatusColor = 'text-green-400';
+            } else if (data.sync.sync_status === 'delayed') {
+                syncStatusIcon = 'fa-clock';
+                syncStatusText = 'En retard';
+                syncStatusColor = 'text-yellow-400';
+            } else {
+                syncStatusIcon = 'fa-exclamation-triangle';
+                syncStatusText = 'Critique';
+                syncStatusColor = 'text-red-400';
+            }
+            
+            details.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-gray-900 rounded p-4">
+                        <p class="text-sm text-gray-400 mb-2">Status Synchronisation</p>
+                        <div class="flex items-center gap-2">
+                            <i class="fas ${syncStatusIcon} ${syncStatusColor} text-xl"></i>
+                            <span class="font-bold ${syncStatusColor}">${syncStatusText}</span>
+                        </div>
+                        <p class="text-sm text-gray-500 mt-2">Décalage: ${lagMinutes} min</p>
+                    </div>
+                    
+                    <div class="bg-gray-900 rounded p-4">
+                        <p class="text-sm text-gray-400 mb-2">D1 (Production)</p>
+                        <p class="text-xs font-mono text-gray-300">${data.sync.d1_last_update || 'N/A'}</p>
+                        ${data.last_records.d1 ? `
+                            <p class="text-xs text-gray-500 mt-2">${data.last_records.d1.production_date} ${data.last_records.d1.hour} T${data.last_records.d1.team_number}</p>
+                        ` : ''}
+                    </div>
+                    
+                    <div class="bg-gray-900 rounded p-4">
+                        <p class="text-sm text-gray-400 mb-2">D2 (Backup)</p>
+                        <p class="text-xs font-mono text-gray-300">${data.sync.d2_last_backup || 'N/A'}</p>
+                        ${data.last_records.d2 ? `
+                            <p class="text-xs text-gray-500 mt-2">${data.last_records.d2.production_date} ${data.last_records.d2.hour} T${data.last_records.d2.team_number}</p>
+                        ` : ''}
+                    </div>
+                </div>
+                
+                ${data.last_records.audit ? `
+                    <div class="mt-4 bg-gray-900 rounded p-4">
+                        <p class="text-sm text-gray-400 mb-2">Dernière entrée audit_trail</p>
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-xs font-mono text-purple-400">${data.last_records.audit.action_type}</p>
+                                <p class="text-xs text-gray-500 mt-1">${data.last_records.audit.field_name || 'N/A'}</p>
+                            </div>
+                            <p class="text-xs text-gray-400">${data.last_records.audit.timestamp}</p>
+                        </div>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        // Export diagnostic
+        function exportDiagnostic() {
+            if (!diagnosticData) {
+                log('⚠️ Aucune donnée à exporter. Lancez d\'abord un diagnostic.', 'warn');
+                return;
+            }
+            
+            const json = JSON.stringify(diagnosticData, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `diagnostic-databases-${Date.now()}.json`;
+            a.click();
+            
+            URL.revokeObjectURL(url);
+            log('✅ Diagnostic exporté en JSON', 'success');
+        }
+
+        // Auto-load on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            log('🚀 Page de diagnostic chargée', 'info');
+            loadDatabaseStatus();
+        });
+
+        // Auto-refresh every 30 seconds
+        setInterval(() => {
+            log('🔄 Actualisation automatique...', 'info');
+            loadDatabaseStatus();
+        }, 30000);
+    </script>
+</body>
+</html>
