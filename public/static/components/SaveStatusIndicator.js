@@ -2956,7 +2956,7 @@ class SaveStatusIndicator {
       // Afficher un loader
       const modalOverlay = document.createElement('div');
       modalOverlay.id = 'auditDetailsModal';
-      modalOverlay.className = 'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4';
+      modalOverlay.className = 'fixed inset-0 bg-black bg-opacity-75 backdrop-blur-sm z-[100] flex items-center justify-center p-4';
       modalOverlay.innerHTML = `
         <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
           <div class="p-6 text-center">
@@ -3011,9 +3011,9 @@ class SaveStatusIndicator {
                           entry.action_type === 'CRON_SYNC' ? 'bg-green-100 text-green-800' :
                           'bg-gray-100 text-gray-800';
       
-      // Afficher le contenu détaillé
+      // Afficher le contenu détaillé avec animation et z-index élevé
       modalOverlay.innerHTML = `
-        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto relative z-[101] transform transition-all duration-300 scale-100 opacity-100">
           <!-- Header -->
           <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 sticky top-0 z-10 rounded-t-lg">
             <div class="flex justify-between items-start">
