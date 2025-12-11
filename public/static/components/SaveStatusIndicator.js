@@ -2133,48 +2133,57 @@ class SaveStatusIndicator {
   
   /**
    * 🔄 Récupérer données D2 History (webapp-history - Audit/Backup)
-   * v10.2.8: Affichage des stats D2 et derniers audits
+   * v10.2.9: Affichage COMPLET des lignes d'audit avec pagination
    */
-  async fetchD2HistoryData() {
+  async fetchD2HistoryData(limit = 100, offset = 0) {
     try {
-      const response = await fetch('/api/diagnostic/databases');
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+      // Requête 1: Charger les vraies lignes d'audit depuis /api/history/audit/logs
+      const auditResponse = await fetch(`/api/history/audit/logs?limit=${limit}&offset=${offset}`);
+      if (!auditResponse.ok) {
+        throw new Error(`HTTP ${auditResponse.status}`);
       }
       
-      const data = await response.json();
-      const d2Data = data.databases?.d2;
-      
-      if (!d2Data || d2Data.status !== 'connected') {
-        throw new Error(d2Data?.error || 'D2 non connecté');
+      const auditData = await auditResponse.json();
+      if (!auditData.success) {
+        throw new Error('Erreur chargement audit logs');
       }
       
-      // Récupérer les derniers audits pour affichage détaillé
-      let auditRecords = [];
-      try {
-        const syncResponse = await fetch('/api/diagnostic/sync-status');
-        if (syncResponse.ok) {
-          const syncData = await syncResponse.json();
-          if (syncData.last_records) {
-            auditRecords = [syncData.last_records.audit].filter(Boolean);
-          }
-        }
-      } catch (e) {
-        console.warn('Impossible de charger les derniers audits:', e);
-      }
+      // Requête 2: Charger les stats globales depuis /api/diagnostic/databases
+      const diagResponse = await fetch('/api/diagnostic/databases');
+      const diagData = await diagResponse.json();
+      const d2Data = diagData.databases?.d2;
+      
+      // Transformer les logs en format "records" pour affichage
+      const auditRecords = (auditData.logs || []).map(log => ({
+        id: log.id,
+        timestamp: log.timestamp,
+        action: log.action_type,
+        date: log.production_date,
+        hour: log.hour,
+        team: log.team_number,
+        field: log.field_name,
+        old_value: log.old_value,
+        new_value: log.new_value,
+        operator: log.operator_id || log.operator_name || 'Inconnu',
+        sequence: log.sequence_number,
+        hash: log.entry_hash?.substring(0, 12) || ''
+      }));
       
       return {
         type: 'D2 History',
         source: 'webapp-history (Audit Trail & Backup)',
         records: auditRecords,
-        count: d2Data.tables?.audit_trail || 0,
+        count: auditData.count || 0,
+        total: auditData.total || 0,
+        offset: auditData.offset || 0,
+        limit: auditData.limit || 100,
         date: new Date().toISOString().split('T')[0],
         d2Stats: {
-          audit_trail: d2Data.tables?.audit_trail || 0,
-          production_data_backup: d2Data.tables?.production_data_backup || 0,
-          last_audit: d2Data.stats?.last_audit || 'N/A',
-          audits_today: d2Data.stats?.audits_today || 0,
-          action_types_today: d2Data.stats?.action_types_today || []
+          audit_trail: d2Data?.tables?.audit_trail || 0,
+          production_data_backup: d2Data?.tables?.production_data_backup || 0,
+          last_audit: d2Data?.stats?.last_audit_entry || 'N/A',
+          audits_today: d2Data?.stats?.audits_today || 0,
+          action_types_today: d2Data?.stats?.action_types_today || []
         }
       };
     } catch (error) {
@@ -2189,7 +2198,7 @@ class SaveStatusIndicator {
   displayDatabaseData(dbKey, dbName, data, container) {
     const { type, source, records, count, date, otherData, totalSnapshots, message, allKeys, totalKeys, d2Stats } = data;
     
-    // 🔄 v10.2.8: Stats spéciales pour D2 History
+    // 🔄 v10.2.9: Affichage COMPLET des lignes d'audit D2 avec table détaillée
     if (dbKey === 'd2History' && d2Stats) {
       const actionTypesHTML = d2Stats.action_types_today?.map(action => `
         <div class="flex justify-between items-center py-2 border-b border-gray-200 last:border-0">
@@ -2198,9 +2207,56 @@ class SaveStatusIndicator {
         </div>
       `).join('') || '<p class="text-gray-500 text-sm">Aucune action aujourd\'hui</p>';
       
+      // Générer les lignes de la table d'audit
+      const auditTableRows = (records || []).map(log => `
+        <tr class="border-b border-gray-100 hover:bg-gray-50">
+          <td class="px-4 py-3 text-xs text-gray-600">#${log.id}</td>
+          <td class="px-4 py-3 text-xs text-gray-600">${log.sequence}</td>
+          <td class="px-4 py-3 text-xs text-gray-600 font-mono">${log.timestamp}</td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-1 rounded-full text-xs font-semibold 
+              ${log.action === 'UPDATE' ? 'bg-blue-100 text-blue-800' : ''}
+              ${log.action === 'JUSTIFICATION' ? 'bg-yellow-100 text-yellow-800' : ''}
+              ${log.action === 'ROLLBACK' ? 'bg-red-100 text-red-800' : ''}
+              ${log.action === 'CRON_SYNC' ? 'bg-green-100 text-green-800' : ''}
+            ">${log.action}</span>
+          </td>
+          <td class="px-4 py-3 text-xs text-gray-700">${log.date}</td>
+          <td class="px-4 py-3 text-xs text-gray-700">${log.hour}</td>
+          <td class="px-4 py-3 text-xs text-center text-gray-700">T${log.team}</td>
+          <td class="px-4 py-3 text-xs text-gray-700">${log.field}</td>
+          <td class="px-4 py-3 text-xs text-gray-600">${log.old_value || '<em class="text-gray-400">vide</em>'}</td>
+          <td class="px-4 py-3 text-xs text-gray-700 font-semibold">${log.new_value || '<em class="text-gray-400">vide</em>'}</td>
+          <td class="px-4 py-3 text-xs text-gray-600">${log.operator}</td>
+          <td class="px-4 py-3 text-xs text-gray-400 font-mono">${log.hash}</td>
+        </tr>
+      `).join('');
+      
+      const pagination = data.total ? `
+        <div class="flex justify-between items-center mt-4 text-sm text-gray-600">
+          <div>
+            Affichage ${data.offset + 1} à ${Math.min(data.offset + data.limit, data.total)} sur ${data.total.toLocaleString()} entrées
+          </div>
+          <div class="flex gap-2">
+            ${data.offset > 0 ? `
+              <button class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600" 
+                      onclick="loadD2Page(${data.offset - data.limit})">
+                ← Précédent
+              </button>
+            ` : ''}
+            ${data.offset + data.limit < data.total ? `
+              <button class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600" 
+                      onclick="loadD2Page(${data.offset + data.limit})">
+                Suivant →
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      ` : '';
+      
       container.innerHTML = `
         <div class="space-y-6">
-          <!-- Stats principales -->
+          <!-- Stats principales (résumé) -->
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="bg-purple-50 border border-purple-200 rounded-lg p-4 text-center">
               <div class="text-3xl font-bold text-purple-700">${d2Stats.audit_trail.toLocaleString()}</div>
@@ -2220,18 +2276,41 @@ class SaveStatusIndicator {
             </div>
           </div>
           
-          <!-- Dernière entrée audit -->
-          <div class="bg-white border border-gray-200 rounded-lg p-4">
-            <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-              <i class="fas fa-clock text-gray-600"></i>
-              Dernière Entrée Audit
-            </h4>
-            <div class="text-sm text-gray-600 font-mono bg-gray-50 p-3 rounded">
-              ${d2Stats.last_audit}
+          <!-- Table des lignes d'audit (TOUTES LES DONNÉES) -->
+          <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <div class="bg-gray-100 px-4 py-3 border-b border-gray-300">
+              <h4 class="font-bold text-gray-800 flex items-center gap-2">
+                <i class="fas fa-table text-gray-600"></i>
+                Lignes d'Audit Détaillées (${count} sur ${data.total} affichées)
+              </h4>
             </div>
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead class="bg-gray-50 text-xs text-gray-600 uppercase">
+                  <tr>
+                    <th class="px-4 py-3 text-left">ID</th>
+                    <th class="px-4 py-3 text-left">Seq</th>
+                    <th class="px-4 py-3 text-left">Timestamp</th>
+                    <th class="px-4 py-3 text-left">Action</th>
+                    <th class="px-4 py-3 text-left">Date</th>
+                    <th class="px-4 py-3 text-left">Heure</th>
+                    <th class="px-4 py-3 text-center">Équipe</th>
+                    <th class="px-4 py-3 text-left">Champ</th>
+                    <th class="px-4 py-3 text-left">Ancienne Valeur</th>
+                    <th class="px-4 py-3 text-left">Nouvelle Valeur</th>
+                    <th class="px-4 py-3 text-left">Opérateur</th>
+                    <th class="px-4 py-3 text-left">Hash</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${auditTableRows || '<tr><td colspan="12" class="px-4 py-8 text-center text-gray-500">Aucune donnée d\'audit</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+            ${pagination}
           </div>
           
-          <!-- Types d'actions aujourd'hui -->
+          <!-- Types d'actions aujourd'hui (résumé) -->
           <div class="bg-white border border-gray-200 rounded-lg p-4">
             <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
               <i class="fas fa-list text-gray-600"></i>
