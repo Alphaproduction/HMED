@@ -1,28 +1,29 @@
 /**
  * ============================================================
- * 📝 v10.1.5 - COMMENT HANDLER - GESTION INDÉPENDANTE COMMENTAIRES
+ * 📝 v10.2.0 - D3 ARCHITECTURE - ISOLATION TOTALE COMMENTAIRES
  * ============================================================
  * 
  * OBJECTIF: Intercepter les modifications de commentaires et les router
- * vers l'API dédiée /api/comments au lieu de l'API production
+ * vers l'API dédiée /api/comments-store (table comments_store séparée)
  * 
- * ARCHITECTURE:
- * - Les commentaires sont stockés dans production_comments (table séparée)
+ * ARCHITECTURE D3:
+ * - Les commentaires sont stockés dans comments_store (table isolée)
  * - Les quantités restent dans production_data (table principale)
- * - AUCUN risque d'écrasement croisé
+ * - Protection 403: /api/comments-store rejette tout champ de quantité
+ * - AUCUN risque d'écrasement croisé (isolation physique)
  * 
  * ACTIVATION:
  * Ce module s'active automatiquement via la délégation d'événements sur <tbody>
  * 
- * ⚠️ v10.1.4 FIX: Initialisation robuste avec MAX_RETRIES et logs détaillés
+ * ⚠️ v10.2.0 MIGRATION D3: Route /api/comments → /api/comments-store
  * ⚠️ v10.1.5 FIX CRITIQUE: Utilisation data-hour et data-team du <tr> pour construire ID composite
  */
 
-console.log('📦 [v10.1.5] Chargement comment-handler.js...');
+console.log('📦 [v10.2.0 - D3 Architecture] Chargement comment-handler.js...');
 
 class CommentHandler {
   constructor() {
-    console.log('🏗️ [v10.1.5] Constructor CommentHandler démarré');
+    console.log('🏗️ [v10.2.0 - D3] Constructor CommentHandler démarré');
     
     this.debounceTimers = new Map();
     this.DEBOUNCE_DELAY = 1000; // 1 seconde
@@ -33,7 +34,7 @@ class CommentHandler {
     // Démarrer l'initialisation après un délai pour laisser les autres modules charger
     setTimeout(() => this.tryInit(), 500);
     
-    console.log('✅ [v10.1.5] Constructor CommentHandler terminé');
+    console.log('✅ [v10.2.0 - D3] Constructor CommentHandler terminé');
   }
   
   /**
@@ -42,11 +43,11 @@ class CommentHandler {
   tryInit() {
     this.initAttempts++;
     
-    console.log(`🔄 [v10.1.5] Tentative d'initialisation #${this.initAttempts}/${this.MAX_INIT_ATTEMPTS}`);
+    console.log(`🔄 [v10.2.0] Tentative d'initialisation #${this.initAttempts}/${this.MAX_INIT_ATTEMPTS}`);
     
     // Vérifier limite d'essais
     if (this.initAttempts > this.MAX_INIT_ATTEMPTS) {
-      console.error('❌ [v10.1.5] ÉCHEC INITIALISATION après 30 tentatives!');
+      console.error('❌ [v10.2.0] ÉCHEC INITIALISATION après 30 tentatives!');
       console.error('   → ProductionSync disponible:', !!window.ProductionSync);
       console.error('   → saveCommentOnly disponible:', typeof window.ProductionSync?.saveCommentOnly);
       console.error('   → DOM état:', document.readyState);
@@ -57,15 +58,15 @@ class CommentHandler {
     
     // 1. Vérifier DOM
     if (document.readyState === 'loading') {
-      console.log('⏳ [v10.1.5] DOM en cours de chargement, attente...');
+      console.log('⏳ [v10.2.0] DOM en cours de chargement, attente...');
       document.addEventListener('DOMContentLoaded', () => this.tryInit(), { once: true });
       return;
     }
-    console.log('✅ [v10.1.5] DOM prêt');
+    console.log('✅ [v10.2.0] DOM prêt');
     
     // 2. Vérifier ProductionSync
     if (!window.ProductionSync) {
-      console.log('⏳ [v10.1.5] ProductionSync introuvable, retry dans 1s...');
+      console.log('⏳ [v10.2.0] ProductionSync introuvable, retry dans 1s...');
       setTimeout(() => this.tryInit(), 1000);
       return;
     }
@@ -109,8 +110,9 @@ class CommentHandler {
     
     this.isInitialized = true;
     
-    console.log('✅✅✅ [v10.1.5 CommentHandler] PLEINEMENT OPÉRATIONNEL ✅✅✅');
+    console.log('✅✅✅ [v10.2.0 - D3 CommentHandler] PLEINEMENT OPÉRATIONNEL ✅✅✅');
     console.log('   → Délégation événements ACTIVE sur productionTableBody');
+    console.log('   → API D3: /api/comments-store (isolation totale)');
     console.log('   → Tapez un commentaire et cliquez ailleurs pour sauvegarder');
     console.log('   → Tentatives: ' + this.initAttempts);
   }

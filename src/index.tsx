@@ -15,6 +15,10 @@ import { aicRoutes } from "./routes/aic"
 import { justificationRoutes } from "./routes/justification"
 // 📝 v10.0.0: MODULARISATION - Import routes comments (table indépendante)
 import { commentRoutes } from "./routes/comments"
+// 🔒 v10.3.1: MODULARISATION - Import routes comments-store (isolation totale D3)
+import commentsStoreRoutes from "./routes/commentsStoreRoutes"
+// 🔄 v10.3.1: MODULARISATION - Import routes production-fusion (lecture combinée D1)
+import productionFusionRoutes from "./routes/productionFusionRoutes"
 
 type Bindings = {
   DB: D1Database   // D1 - Production (lecture/écriture)
@@ -82,6 +86,10 @@ app.route("/api/improvements", aicRoutes)  // 💡 Routes amélioration continue
 app.route("/api/downtime-justifications", justificationRoutes)  // 🔧 Routes justifications
 // 📝 v10.0.0: Routes commentaires - Table indépendante (AUCUN risque d'écrasement quantités)
 app.route("/api/comments", commentRoutes)  // 💬 Routes commentaires séparés
+// 🔒 v10.3.1: Routes comments-store - ISOLATION TOTALE D3 (table comments_store)
+app.route("/api/comments-store", commentsStoreRoutes)  // 🛡️ API D3 - Aucun accès production_data
+// 🔄 v10.3.1: Routes production-fusion - LECTURE COMBINÉE (production_data + comments_store)
+app.route("/api/production-fusion", productionFusionRoutes)  // 📊 Fusion applicative JavaScript
 
 // 🚨 v10.0.2: Route d'initialisation manuelle de la table production_comments
 app.post('/api/init/comments-table', async (c) => {

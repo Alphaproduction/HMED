@@ -1874,9 +1874,9 @@ class ProductionSync {
         operator_comment: comment || ''
       };
 
-      Logger.debug(`📤 [v10.0.0] POST /api/comments`, payload);
+      Logger.debug(`📤 [v10.2.0 - D3] POST /api/comments-store`, payload);
 
-      const response = await fetch('/api/comments', {
+      const response = await fetch('/api/comments-store', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -1890,7 +1890,7 @@ class ProductionSync {
       }
 
       const result = await response.json();
-      Logger.info(`✅ [v10.0.0] Commentaire sauvegardé: ${result.action || 'updated'}`);
+      Logger.info(`✅ [v10.2.0 - D3] Commentaire sauvegardé dans comments_store: ${result.action || 'updated'}`);
 
       // Émettre événement pour les listeners
       this.emit('commentSaved', {
@@ -1904,7 +1904,7 @@ class ProductionSync {
 
       return true;
     } catch (error) {
-      Logger.error(`❌ [v10.0.0] Erreur sauvegarde commentaire pour ${stringRowId}:`, error);
+      Logger.error(`❌ [v10.2.0 - D3] Erreur sauvegarde commentaire pour ${stringRowId}:`, error);
       
       // Émettre événement d'erreur
       this.emit('commentSaveFailed', {
