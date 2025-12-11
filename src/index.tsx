@@ -78,6 +78,45 @@ app.use('/api/*', async (c, next) => {
 // 🔗 v4.0.83: Monter les routes modulaires (APRÈS middlewares)
 // Note: Routes production migrées vers src/routes/production.ts
 // 🔧 CRITICAL FIX: Monter sur /api/production (pas -NEW) pour compatibilité frontend
+
+// 🔄 v10.4.0: REDIRECTION GET /api/production/:date → /api/production-fusion/:date (D3 Architecture)
+// Cette route capture GET /api/production/:date AVANT productionRoutes
+// et redirige vers l'API Fusion pour éviter les erreurs 503 avec production_comments (table supprimée)
+app.get("/api/production/:date", async (c) => {
+  const date = c.req.param('date')
+  const team = c.req.query('team') || 'all'
+  
+  console.log(`🔄 [v10.4.0] REDIRECTION: GET /api/production/${date}?team=${team} → /api/production-fusion/${date}`)
+  
+  try {
+    // Récupérer les données depuis l'API Fusion
+    const fusionRequest = new Request(`https://dummy.com/api/production-fusion/${date}`, {
+      method: 'GET',
+      headers: c.req.raw.headers
+    })
+    
+    // Appeler l'app Hono interne
+    const fusionResponse = await app.fetch(fusionRequest, c.env)
+    const fusionData = await fusionResponse.json() as any
+    
+    // Si filtre par équipe, appliquer côté serveur
+    if (team !== 'all' && fusionData.success && fusionData.data) {
+      const teamNumber = parseInt(team)
+      fusionData.data = fusionData.data.filter((row: any) => row.team_number === teamNumber)
+      fusionData.count = fusionData.data.length
+    }
+    
+    return c.json(fusionData, fusionResponse.status)
+  } catch (error) {
+    console.error(`❌ [v10.4.0] Erreur redirection:`, error)
+    return c.json({ 
+      success: false, 
+      error: 'Redirection Failed',
+      message: 'Impossible de charger les données via API Fusion' 
+    }, 500)
+  }
+})
+
 app.route("/api/production", productionRoutes)
 app.route("/api/audit", auditRoutes)  // 📜 v4.0.84: Routes audit BPF/GMP
 // 🔗 v4.0.173: Monter les routes modulaires supplémentaires

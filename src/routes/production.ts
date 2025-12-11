@@ -745,16 +745,32 @@ productionRoutes.post('/ensure', async (c) => {
 
 // Route: GET /api/production/:date
 // 🔥 v9.3.80: D1 SESSION API - CORRECT - Utiliser withSession(bookmark)
+/**
+ * 🔄 v10.4.0: REDIRECTION vers API FUSION (D3 Architecture)
+ * 
+ * Cette route redirige GET /api/production/:date vers /api/production-fusion/:date
+ * pour utiliser la nouvelle architecture D3 avec isolation totale des commentaires.
+ * 
+ * Ancienne architecture:
+ * - production_data avec LEFT JOIN production_comments
+ * - Risque d'écrasement des commentaires
+ * 
+ * Nouvelle architecture (D3):
+ * - production_data (quantités) + comments_store (commentaires) SÉPARÉS
+ * - Fusion applicative JavaScript dans /api/production-fusion
+ * - Isolation totale, aucun risque d'écrasement
+ */
 productionRoutes.get('/:date', async (c) => {
+  const date = c.req.param('date')
+  const team = c.req.query('team') || 'all'
+  
+  console.log(`🔄 [v10.4.0] REDIRECTION: /api/production/${date} → /api/production-fusion/${date}`)
+  
   try {
-    // 🔧 FIX: Support DB direct (local) ET session (production)
-    let session = c.get('session') || c.env.DB
-    if (!session) {
-      throw new Error('D1 Database non disponible');
-    }
-
-    const date = c.req.param('date')
-    const team = c.req.query('team') || 'all'
+    // Appeler l'API Fusion interne
+    const fusionUrl = `/api/production-fusion/${date}`
+    
+    // Fetch interne (même worker)
     
     // 🔥 v9.3.80: RÉCUPÉRER LE BOOKMARK DEPUIS LE HEADER
     const bookmark = c.req.header('x-d1-bookmark');
