@@ -19,6 +19,8 @@ import { commentRoutes } from "./routes/comments"
 import commentsStoreRoutes from "./routes/commentsStoreRoutes"
 // 🔄 v10.3.1: MODULARISATION - Import routes production-fusion (lecture combinée D1)
 import productionFusionRoutes from "./routes/productionFusionRoutes"
+// 🔄 MIGRATION: Import routes migration temporaires
+import migrationRoutes from "./routes/migrationRoutes"
 
 type Bindings = {
   DB: D1Database   // D1 - Production (lecture/écriture)
@@ -90,6 +92,8 @@ app.route("/api/comments", commentRoutes)  // 💬 Routes commentaires séparés
 app.route("/api/comments-store", commentsStoreRoutes)  // 🛡️ API D3 - Aucun accès production_data
 // 🔄 v10.3.1: Routes production-fusion - LECTURE COMBINÉE (production_data + comments_store)
 app.route("/api/production-fusion", productionFusionRoutes)  // 📊 Fusion applicative JavaScript
+// 🔄 MIGRATION: Routes migration temporaires (à supprimer après migration réussie)
+app.route("/api/migration", migrationRoutes)  // 📦 Migration production_comments → comments_store
 
 // 🚨 v10.0.2: Route d'initialisation manuelle de la table production_comments
 app.post('/api/init/comments-table', async (c) => {
