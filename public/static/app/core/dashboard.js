@@ -3113,20 +3113,27 @@ export class ProductionDashboard {
       // BUG ROOT CAUSE: is_justified manquait dans AppContext → fonctions lisaient 0 par défaut
       const is_justified = justifications.length > 0 ? 1 : 0;
       
-      // 🚨 v4.0.230 NIVEAU 1: FIX FUSION (Garantie de Lecture)
-      // PROBLÈME: downtime_minutes calculé localement écrase la valeur persistée en BDD
-      // SOLUTION: Si justifications existent, utiliser downtime_minutes de prodRow (source D1)
-      // Sinon calculer dynamiquement
+      // 🚨 v10.3.2 FIX CRITIQUE: PRIORITÉ aux justifications pour downtime_minutes
+      // PROBLÈME: Après validation, downtime tombait à 0 car calculé depuis production au lieu de justifications
+      // SOLUTION: 
+      //   1. Si justifications existent → ADDITIONNER duration_minutes
+      //   2. Sinon rapatrier prodRow.downtime_minutes (D1)
+      //   3. Sinon calculer depuis production
       let finalDowntimeMinutes = downtime;
       let finalQuantityProduced = quantityProduced;
       let finalQuantityCompliant = quantityCompliant;
       
+      if (justifications.length > 0) {
+        // ✅ v10.3.2: PRIORITÉ 1 - Additionner les durées des justifications
+        finalDowntimeMinutes = justifications.reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+        console.log(`🚨 [v10.3.2 FIX] ${justifKey}: downtime_minutes=${finalDowntimeMinutes} depuis ${justifications.length} justifications`);
+      } else if (prodRow && prodRow.downtime_minutes !== null && prodRow.downtime_minutes !== undefined) {
+        // ✅ v4.0.230: PRIORITÉ 2 - Rapatrier depuis D1 si pas de justifications
+        finalDowntimeMinutes = prodRow.downtime_minutes;
+        console.log(`🔀 [FUSION v4.0.230] ${justifKey}: Rapatriement downtime_minutes=${finalDowntimeMinutes} depuis D1`);
+      }
+      
       if (justifications.length > 0 && prodRow) {
-        // ✅ RAPATRIER depuis D1 les valeurs persistées lors de la justification
-        if (prodRow.downtime_minutes !== null && prodRow.downtime_minutes !== undefined) {
-          finalDowntimeMinutes = prodRow.downtime_minutes;
-          console.log(`🔀 [FUSION v4.0.230] ${justifKey}: Rapatriement downtime_minutes=${finalDowntimeMinutes} depuis D1`);
-        }
         
         // ✅ RAPATRIER quantités si présentes dans D1 (protection contre écrasement)
         if (prodRow.quantity_produced !== null && prodRow.quantity_produced !== undefined) {
