@@ -581,6 +581,7 @@ createCanvas() {
         compliant: compliant,
         downtime: downtimeDisplay,
         downtimeBrut: downtime,
+        downtimeJustified: 0,  // 🚨 v10.3.2: Initialisé à 0, sera enrichi par justifications
         impactTRS: impactTRS,
         impactTRG: impactTRG,
         trs: Math.max(0, Math.min(100, trs)),
@@ -733,7 +734,10 @@ createCanvas() {
     const producedData = data.map(d => d.produced);
     const compliantData = data.map(d => d.compliant);
     const objectiveData = data.map(() => currentTarget);
-    const downtimeData = data.map(d => d.downtime);
+    // 🚨 v10.3.2 FIX CRITIQUE: Utiliser downtimeJustified si présent, sinon downtime
+    // PROBLÈME: d.downtime contient le calcul théorique (avec impactTRS), pas les justifications
+    // SOLUTION: Priorité à downtimeJustified (durée réelle des justifications)
+    const downtimeData = data.map(d => d.downtimeJustified ?? d.downtime);
     const trsData = data.map(d => d.trs);
     const trgData = data.map(d => d.trg);
     
