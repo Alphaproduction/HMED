@@ -198,13 +198,19 @@ justificationRoutes.get('/:date', async (c) => {
     
     const { results } = await session.prepare(query).bind(...bindings).all();
     
-    console.log(`✅ [Justifications] ${results ? results.length : 0} chargées pour ${date}`);
+    const count = results ? results.length : 0;
+    console.log(`✅ [Justifications] ${count} chargées pour ${date}`);
     
     if (results && results.length > 0) {
       console.log(`📋 [Justifications] Première:`, results[0]);
     }
     
-    return c.json({ success: true, justifications: results || [] });
+    return c.json({ 
+      success: true, 
+      justifications: results || [],
+      count: count,
+      date: date
+    });
 
   } catch (error) {
     const err = error as Error;
