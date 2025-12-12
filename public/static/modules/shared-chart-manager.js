@@ -218,7 +218,38 @@ export function getProductionPlugins(options = {}) {
       bodyFont: { size: 13 },
       padding: 12,
       cornerRadius: 8,
-      displayColors: true
+      displayColors: true,
+      // 🚨 v10.3.2: Callbacks personnalisés pour afficher justifications d'arrêts
+      callbacks: {
+        afterBody: function(context) {
+          // Récupérer l'index du point survolé
+          const dataIndex = context[0].dataIndex;
+          const chart = context[0].chart;
+          
+          // Récupérer les justifications depuis chart.data
+          if (chart._justificationsData && chart._justificationsData[dataIndex]) {
+            const justifications = chart._justificationsData[dataIndex];
+            
+            if (justifications && justifications.length > 0) {
+              const lines = ['\n🚨 ARRÊTS JUSTIFIÉS:'];
+              
+              justifications.forEach(j => {
+                const icon = j.type === 'planned' ? '✅' : '⚠️';
+                const category = j.category || 'N/A';
+                const reason = j.reason || 'N/A';
+                const duration = j.duration_minutes || 0;
+                
+                lines.push(`${icon} ${category}`);
+                lines.push(`   ${reason} (${duration} min)`);
+              });
+              
+              return lines;
+            }
+          }
+          
+          return [];
+        }
+      }
     }
   };
 }
