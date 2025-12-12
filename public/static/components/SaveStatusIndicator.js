@@ -2497,6 +2497,9 @@ class SaveStatusIndicator {
     } else if (type === 'production_comments') {
       // Affichage spécial pour production_comments
       tableHTML = this.renderCommentsTable(records);
+    } else if (type === 'downtime_justifications') {
+      // 🔧 v10.3.2: Affichage spécial pour downtime_justifications
+      tableHTML = this.renderDowntimeJustificationsTable(records);
     } else {
       // Affichage standard pour D1/D2/LocalStorage
       tableHTML = this.renderProductionTable(records);
@@ -2543,6 +2546,73 @@ class SaveStatusIndicator {
                 <td class="px-4 py-3 text-sm text-right ${r.downtime_minutes > 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}">${r.downtime_minutes ?? '-'}</td>
                 <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate" title="${r.operator_comment || ''}">${r.operator_comment || '-'}</td>
                 <td class="px-4 py-3 text-xs text-gray-400">${r.updated_at ? new Date(r.updated_at).toLocaleTimeString('fr-FR') : '-'}</td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+  
+  /**
+   * 🚨 Rendre le tableau des justifications d'arrêts
+   * 🔧 v10.3.2: Table downtime_justifications
+   */
+  renderDowntimeJustificationsTable(records) {
+    if (!records || records.length === 0) {
+      return `
+        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
+          <i class="fas fa-stop-circle text-yellow-500 text-4xl mb-3"></i>
+          <h3 class="font-bold text-yellow-800 mb-2">Aucun arrêt justifié</h3>
+          <p class="text-yellow-600">Aucune justification d'arrêt trouvée pour cette date</p>
+        </div>
+      `;
+    }
+    
+    return `
+      <div class="overflow-x-auto">
+        <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <thead class="bg-gradient-to-r from-red-100 to-orange-100">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Date</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Créneau Horaire</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Équipe</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Durée</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Type</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">Justifications</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            ${records.map((r, idx) => {
+              const dateFormatted = r.production_date ? new Date(r.production_date).toLocaleDateString('fr-FR') : '-';
+              const justifications = r.justifications || [];
+              const totalMinutes = justifications.reduce((sum, j) => sum + (j.durationMinutes || 0), 0);
+              const isPlanned = justifications.some(j => j.type === 'planned');
+              const typeLabel = isPlanned ? 'Planifié' : 'Non planifié';
+              const typeColor = isPlanned ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+              
+              return `
+              <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-orange-50 transition-colors">
+                <td class="px-4 py-3 text-sm font-semibold text-gray-800">${dateFormatted}</td>
+                <td class="px-4 py-3 text-sm font-medium text-orange-600">${r.hour || '-'}</td>
+                <td class="px-4 py-3 text-sm text-gray-700">
+                  <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">T${r.team_number || '-'}</span>
+                </td>
+                <td class="px-4 py-3 text-sm font-bold text-gray-900">${totalMinutes} min</td>
+                <td class="px-4 py-3 text-sm">
+                  <span class="px-2 py-1 ${typeColor} rounded-full text-xs font-semibold">${typeLabel}</span>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-700">
+                  <div class="space-y-1">
+                    ${justifications.map(j => `
+                      <div class="flex items-center gap-2">
+                        <i class="fas ${j.type === 'planned' ? 'fa-calendar-check' : 'fa-exclamation-circle'} text-${j.type === 'planned' ? 'green' : 'red'}-500 text-xs"></i>
+                        <span class="text-xs">${j.reason || 'N/A'} (${j.durationMinutes || 0} min)</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </td>
               </tr>
               `;
             }).join('')}
