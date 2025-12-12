@@ -9219,50 +9219,52 @@ class ProductionDashboard {
     `).join('');
   }
   
-  // 🔥 v9.4.6: SAUVEGARDE IMMÉDIATE DES COMMENTAIRES (sans debounce)
-  // Bypass ProductionSync pour les champs operator_comment et supervisor_comment
+  // 🔥 v10.3.2: SAUVEGARDE IMMÉDIATE DES COMMENTAIRES dans D3 (comments_store)
+  // Architecture D3: Commentaires isolés dans table dédiée
   async saveCommentImmediately(row, commentValue, fieldName = 'operator_comment') {
     const rowId = row.dataset.id;
     const hour = row.dataset.hour;
     const team = parseInt(row.dataset.team, 10);
     
     if (!hour || !team) {
-      console.error(`❌ [v9.4.6] Données manquantes: hour=${hour}, team=${team}`);
+      console.error(`❌ [v10.3.2] Données manquantes: hour=${hour}, team=${team}`);
       return;
     }
     
-    console.log(`💾 [v9.4.6] Sauvegarde IMMÉDIATE commentaire: ${hour}_T${team} - "${commentValue}"`);
+    console.log(`💾 [v10.3.2] Sauvegarde IMMÉDIATE commentaire D3: ${hour}_T${team} - "${commentValue}"`);
     
     try {
+      // 🔒 v10.3.2: Envoyer vers API D3 (comments_store)
       const payload = {
         production_date: this.currentDate,
-        hour: hour,
+        hour_slot: hour,  // Note: hour_slot pour D3 (pas "hour")
         team_number: team,
-        [fieldName]: commentValue,
-        _immediate: true  // Flag pour indiquer sauvegarde immédiate
+        operator_comment: commentValue || ''  // Toujours envoyer operator_comment
       };
       
-      const response = await fetch('/api/production', {
+      // 🔒 API D3: Isolation totale des commentaires
+      const response = await fetch('/api/comments-store', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'X-Immediate-Save': 'true'  // Header pour traçabilité
+          'X-Architecture': 'D3'  // Header pour identification
         },
         body: JSON.stringify(payload)
       });
       
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(`HTTP ${response.status}: ${errorData.error || response.statusText}`);
       }
       
       const result = await response.json();
-      console.log(`✅ [v9.4.6] Commentaire sauvegardé en D1: ${hour}_T${team}`, result);
+      console.log(`✅ [v10.3.2] Commentaire sauvegardé en D3 (comments_store): ${hour}_T${team}`, result);
       
       // Mettre à jour l'indicateur visuel
       this.showSaveIndicator(row, 'saved');
       
     } catch (error) {
-      console.error(`❌ [v9.4.6] Erreur sauvegarde commentaire ${hour}_T${team}:`, error);
+      console.error(`❌ [v10.3.2] Erreur sauvegarde commentaire D3 ${hour}_T${team}:`, error);
       this.showSaveIndicator(row, 'error');
       this.showError(`Erreur sauvegarde commentaire: ${error.message}`);
     }
