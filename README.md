@@ -5,8 +5,8 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://d7623342.ch09.pages.dev
-- **API Health** : https://d7623342.ch09.pages.dev/api/health
+- **URL principale** : https://42e393ee.ch09.pages.dev
+- **API Health** : https://42e393ee.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 
 ---
@@ -68,13 +68,33 @@
   Total: 75 minutes
   ```
 
-**Test complet** : https://d7623342.ch09.pages.dev
+#### ✅ PROBLÈME #3 RÉSOLU : Courbe arrêts affiche 0 malgré justifications chargées
+
+**Symptômes** :
+- Les justifications étaient bien chargées (logs montrent "8 justifications chargées")
+- **MAIS** la courbe arrêts affichait tous les points à 0
+- Graphique montrait points orange à 0 au lieu des barres rouges
+
+**Cause racine** :
+- Ligne 736 : `downtimeData = data.map(d => d.downtime)`
+- **MAIS** `d.downtime` = calcul théorique avec `impactTRS`
+- Si `impactTRS=0` (arrêt planifié) → `downtime=0`
+- `d.downtimeJustified` contenait les **vraies durées** des justifications
+- `updateChartFromData()` créait `chartData` sans le champ `downtimeJustified`
+
+**Solution appliquée** :
+- Ajouter `downtimeJustified: 0` dans le `return` de `updateChartFromData()`
+- Ligne 736 : `downtimeData = data.map(d => d.downtimeJustified ?? d.downtime)`
+- Priorité à `downtimeJustified` (durées réelles), fallback sur `downtime` (calcul théorique)
+
+**Test complet** : https://42e393ee.ch09.pages.dev
 1. Sélectionner date : **2025-12-12**
-2. Attendre chargement du graphique → Courbe arrêts visible ✅
+2. Attendre chargement du graphique → **Courbe arrêts visible avec barres rouges** ✅
 3. Survoler les points → Tooltips avec justifications détaillées ✅
-4. Modifier une cellule (ex: quantity_produced)
-5. Cliquer **"Sauvegarder Tout"**
-6. **VÉRIFICATION CRITIQUE** : La courbe arrêts doit **RESTER VISIBLE** (ne PAS tomber à zéro) ✅
+4. Vérifier valeurs : **05h-06h: 75min, 06h-07h: 55min, 07h-08h: 28min, 08h-09h: 35min, 09h-10h: 48min** ✅
+5. Modifier une cellule (ex: quantity_produced)
+6. Cliquer **"Sauvegarder Tout"**
+7. **VÉRIFICATION CRITIQUE** : La courbe arrêts doit **RESTER VISIBLE** avec les mêmes valeurs ✅
 
 ---
 
