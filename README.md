@@ -5,17 +5,17 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://b638106a.ch09.pages.dev
-- **API Health** : https://b638106a.ch09.pages.dev/api/health
+- **URL principale** : https://d7623342.ch09.pages.dev
+- **API Health** : https://d7623342.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 
 ---
 
 ## 🔥 DERNIÈRE VERSION - v10.3.2 (2025-12-12) - JUSTIFICATIONS D'ARRÊTS COMPLÈTES
 
-### 🚨 Corrections Critiques v10.3.2 - Affichage des Justifications d'Arrêts
+### 🚨 Corrections Critiques v10.3.2 - Courbe Arrêts Persistante
 
-#### ✅ PROBLÈME RÉSOLU : Justifications manquantes dans les graphiques
+#### ✅ PROBLÈME #1 RÉSOLU : Justifications manquantes dans les tooltips
 
 **Symptômes** :
 - Les tooltips des graphiques n'affichaient PAS les justifications d'arrêts
@@ -34,16 +34,47 @@
 - Enrichissement de `chartData` avec `point.justifications` AVANT `updateChartData()`
 - Synchronisation complète des deux paths (freshData ET D1)
 
-**Résultat** :
-- ✅ Tooltips affichent maintenant les justifications détaillées
-- ✅ Icônes : ✅ Planifié / ⚠️ Non planifié
-- ✅ Exemple : **05h-06h T1** : `🚨 ARRÊTS JUSTIFIÉS: ⚠️ Presse Fût/Disque/Pompe - Pression insuffisante (30 min)`
-- ✅ 100% synchronisé avec `downtime_justifications`
+#### ✅ PROBLÈME #2 RÉSOLU : Courbe arrêts tombe à zéro après validation
 
-**Test** : https://b638106a.ch09.pages.dev
-- Date : **2025-12-12**
-- Attendre chargement du graphique
-- Survoler les points → Justifications détaillées apparaissent
+**Symptômes** :
+- La courbe des arrêts s'affichait correctement au chargement initial
+- **MAIS** tombait à zéro après validation (clic "Sauvegarder Tout")
+- Log console : `downtimeData: [0, 0, 0...]` malgré 9 justifications chargées
+
+**Cause racine** :
+- `freshData.downtime_minutes` était recalculé depuis la production théorique
+- Formule : `calculateDowntime()` = `(objectif - production) / taux`
+- Cette formule **ignorait complètement** les justifications de `downtime_justifications`
+- Après validation, `downtime_minutes` était écrasé par ce calcul erroné
+
+**Solution appliquée** :
+- **Nouvelle priorité** pour `freshData.downtime_minutes` dans `dashboard.js` :
+  1. **Si justifications existent** → ADDITIONNER `duration_minutes` ✅
+  2. Sinon rapatrier `prodRow.downtime_minutes` (D1)
+  3. Sinon calculer depuis production (formule théorique)
+- Code : `finalDowntimeMinutes = justifications.reduce((sum, j) => sum + (j.duration_minutes || 0), 0)`
+
+**Résultat final** :
+- ✅ Tooltips affichent les justifications détaillées avec icônes et durées
+- ✅ Courbe arrêts **PERSISTE** après validation (ne tombe plus à zéro)
+- ✅ `downtimeData` affiche les vraies valeurs : `[75, 55, 28, 35, 48, 10]`
+- ✅ 100% synchronisé avec `downtime_justifications`
+- ✅ Exemple tooltip : **05h-06h T1** : 
+  ```
+  🚨 ARRÊTS JUSTIFIÉS:
+  ⚠️ Presse Fût/Disque/Pompe - Pression insuffisante (30 min)
+  ⚠️ Remplisseuse (Trémie) - Niveau produit bas (35 min)
+  ✅ Début de Poste - Prise de poste équipe (10 min)
+  Total: 75 minutes
+  ```
+
+**Test complet** : https://d7623342.ch09.pages.dev
+1. Sélectionner date : **2025-12-12**
+2. Attendre chargement du graphique → Courbe arrêts visible ✅
+3. Survoler les points → Tooltips avec justifications détaillées ✅
+4. Modifier une cellule (ex: quantity_produced)
+5. Cliquer **"Sauvegarder Tout"**
+6. **VÉRIFICATION CRITIQUE** : La courbe arrêts doit **RESTER VISIBLE** (ne PAS tomber à zéro) ✅
 
 ---
 
