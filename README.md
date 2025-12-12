@@ -1,17 +1,64 @@
-# 📊 Tableau de Bord Production Cosmétique - v9.6.26
+# 📊 Tableau de Bord Production Cosmétique - v10.3.2
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://ch09.pages.dev
-- **API Health** : https://ch09.pages.dev/api/health
+- **URL principale** : https://b638106a.ch09.pages.dev
+- **API Health** : https://b638106a.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v9.6.26 (2025-12-04) - TIME TRAVEL (ROLLBACK)
+## 🔥 DERNIÈRE VERSION - v10.3.2 (2025-12-12) - JUSTIFICATIONS D'ARRÊTS COMPLÈTES
+
+### 🚨 Corrections Critiques v10.3.2 - Affichage des Justifications d'Arrêts
+
+#### ✅ PROBLÈME RÉSOLU : Justifications manquantes dans les graphiques
+
+**Symptômes** :
+- Les tooltips des graphiques n'affichaient PAS les justifications d'arrêts
+- Malgré 7 justifications en base pour 2025-12-12, les infobulles restaient vides
+- Les logs console montraient `downtimeData: [0,0,0...]` alors que la base contenait les données
+
+**Cause racine** :
+- Deux chemins de chargement des données :
+  1. `loadDataFromD1()` → Chargeait les justifications ✅
+  2. `updateChartFromData(freshData)` → **N'en chargeait PAS** ❌
+- `AppContext.freshData` avait la priorité, donc path #2 était toujours utilisé
+- Résultat : justifications jamais enrichies dans `chartData`
+
+**Solution appliquée** :
+- Ajout du chargement des justifications dans `updateChartFromData()`
+- Enrichissement de `chartData` avec `point.justifications` AVANT `updateChartData()`
+- Synchronisation complète des deux paths (freshData ET D1)
+
+**Résultat** :
+- ✅ Tooltips affichent maintenant les justifications détaillées
+- ✅ Icônes : ✅ Planifié / ⚠️ Non planifié
+- ✅ Exemple : **05h-06h T1** : `🚨 ARRÊTS JUSTIFIÉS: ⚠️ Presse Fût/Disque/Pompe - Pression insuffisante (30 min)`
+- ✅ 100% synchronisé avec `downtime_justifications`
+
+**Test** : https://b638106a.ch09.pages.dev
+- Date : **2025-12-12**
+- Attendre chargement du graphique
+- Survoler les points → Justifications détaillées apparaissent
+
+---
+
+## 📋 Historique v10.3.2 - Migration des Justifications d'Arrêts
+
+### Version v10.3.2 (2025-12-12)
+1. ✅ **Interface de consultation** : Table `downtime_justifications` visible dans Diagnostic Système
+2. ✅ **Correction API** : Structure API plate (non imbriquée) alignée avec le frontend
+3. ✅ **Connexion graphiques** : Chargement automatique via `/api/downtime-justifications/:date`
+4. ✅ **Tooltips enrichis** : Affichage détaillé des justifications au survol
+5. ✅ **Synchronisation freshData** : Justifications chargées même via `AppContext.freshData`
+
+---
+
+## 🔥 VERSION PRÉCÉDENTE - v9.6.26 (2025-12-04) - TIME TRAVEL (ROLLBACK)
 
 ### 🆕 Nouveautés v9.6.26 - Time Travel (Restauration Granulaire)
 
