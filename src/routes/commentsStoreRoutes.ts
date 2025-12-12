@@ -86,6 +86,36 @@ app.post('/', async (c) => {
 })
 
 /**
+ * GET /api/comments-store/stats
+ * Statistiques de la table comments_store (D3)
+ */
+app.get('/stats', async (c) => {
+  const { DB } = c.env
+
+  try {
+    const countResult = await DB.prepare(`
+      SELECT COUNT(*) as count FROM comments_store
+    `).first() as any
+
+    const count = countResult?.count || 0
+
+    return c.json({
+      success: true,
+      count,
+      table: 'comments_store',
+      architecture: 'D3',
+      timestamp: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('[comments-store] Erreur stats:', error)
+    return c.json({ 
+      error: 'Erreur récupération statistiques',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, 500)
+  }
+})
+
+/**
  * GET /api/comments-store/:date
  * Récupérer UNIQUEMENT les commentaires pour une date
  */

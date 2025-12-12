@@ -29,30 +29,32 @@ type Bindings = {
 const commentRoutes = new Hono<{ Bindings: Bindings }>()
 
 // ============================================================
-// 📊 GET /api/comments/stats - Obtenir statistiques de la table production_comments
+// 📊 GET /api/comments/stats - Obtenir statistiques de la table comments_store (D3)
+// v10.3.2: Migré vers comments_store après suppression production_comments
 // ============================================================
 commentRoutes.get('/stats', async (c) => {
   const { DB } = c.env
 
-  console.log(`📊 [v10.0.5 GET STATS] Récupération statistiques production_comments`)
+  console.log(`📊 [v10.3.2 GET STATS] Récupération statistiques comments_store (D3)`)
 
   try {
-    // Compter le nombre total d'entrées
+    // Compter le nombre total d'entrées dans comments_store (D3)
     const countResult = await DB.prepare(`
-      SELECT COUNT(*) as count FROM production_comments
+      SELECT COUNT(*) as count FROM comments_store
     `).first() as any
 
     const count = countResult?.count || 0
-    console.log(`✅ [v10.0.5] ${count} commentaires dans production_comments`)
+    console.log(`✅ [v10.3.2] ${count} commentaires dans comments_store (D3)`)
 
     return c.json({
       success: true,
       count,
-      table: 'production_comments',
+      table: 'comments_store',
+      architecture: 'D3',
       timestamp: new Date().toISOString()
     })
   } catch (error: any) {
-    console.error('❌ [v10.0.5 GET STATS ERROR]:', error)
+    console.error('❌ [v10.3.2 GET STATS ERROR]:', error)
     return c.json({
       success: false,
       error: error.message || 'Erreur lors de la récupération des statistiques',

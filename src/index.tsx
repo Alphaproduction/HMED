@@ -125,8 +125,19 @@ app.route("/api/production/history", historyRoutes)  // 📅 Routes historique (
 app.route("/api/history", historyRoutes)  // 📅 Routes D2 historique (nouveau)
 app.route("/api/improvements", aicRoutes)  // 💡 Routes amélioration continue
 app.route("/api/downtime-justifications", justificationRoutes)  // 🔧 Routes justifications
-// 📝 v10.0.0: Routes commentaires - Table indépendante (AUCUN risque d'écrasement quantités)
-app.route("/api/comments", commentRoutes)  // 💬 Routes commentaires séparés
+// 📝 v10.3.2: REDIRECTION - /api/comments → /api/comments-store (production_comments supprimée)
+// Ancienne route obsolète : app.route("/api/comments", commentRoutes)
+// Redirection automatique vers D3 pour compatibilité frontend
+app.get("/api/comments/stats", async (c) => {
+  // Redirection transparente vers comments-store (D3)
+  return c.redirect("/api/comments-store/stats", 307)
+})
+app.get("/api/comments/:date", async (c) => {
+  const date = c.req.param('date')
+  const team = c.req.query('team')
+  const url = team ? `/api/comments-store/${date}?team=${team}` : `/api/comments-store/${date}`
+  return c.redirect(url, 307)
+})
 // 🔒 v10.3.1: Routes comments-store - ISOLATION TOTALE D3 (table comments_store)
 app.route("/api/comments-store", commentsStoreRoutes)  // 🛡️ API D3 - Aucun accès production_data
 // 🔄 v10.3.1: Routes production-fusion - LECTURE COMBINÉE (production_data + comments_store)
