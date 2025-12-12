@@ -614,6 +614,41 @@ createCanvas() {
       trg: r.trg.toFixed(1)
     }))));
     
+    // 🚨 v10.3.2: CHARGER LES JUSTIFICATIONS D'ARRÊTS depuis downtime_justifications
+    try {
+      // Obtenir la date courante depuis le date selector
+      const dateInput = document.getElementById('productionDate');
+      const currentDate = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
+      
+      console.log('🔄 [v10.3.2] Chargement justifications arrêts...');
+      const justificationsResponse = await fetch(`/api/downtime-justifications/${currentDate}`);
+      
+      if (justificationsResponse.ok) {
+        const justificationsData = await justificationsResponse.json();
+        const justifications = justificationsData.justifications || [];
+        console.log(`✅ [v10.3.2] ${justifications.length} justifications chargées`);
+        
+        // 📊 ENRICHIR chartData avec les justifications par heure/équipe
+        chartData.forEach(point => {
+          // Trouver toutes les justifications pour cette heure et équipe
+          const hourJustifications = justifications.filter(j => 
+            j.hour === point.hour && j.team_number === point.team
+          );
+          
+          if (hourJustifications.length > 0) {
+            point.justifications = hourJustifications;
+            point.downtimeJustified = hourJustifications.reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+            console.log(`📋 [v10.3.2] ${point.hour} T${point.team}: ${hourJustifications.length} justifications (${point.downtimeJustified} min)`);
+          }
+        });
+      } else {
+        console.warn(`⚠️ [v10.3.2] Impossible de charger justifications: ${justificationsResponse.status}`);
+      }
+    } catch (justError) {
+      console.error('❌ [v10.3.2] Erreur chargement justifications:', justError);
+      // Ne pas bloquer l'affichage du graphique si les justifications échouent
+    }
+    
     // 📊 Mettre à jour le graphique
     if (chartData.length > 0) {
       this.updateChartData(chartData);
