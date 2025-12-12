@@ -5,9 +5,10 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://42e393ee.ch09.pages.dev
-- **API Health** : https://42e393ee.ch09.pages.dev/api/health
+- **URL principale** : https://e9691fb0.ch09.pages.dev
+- **API Health** : https://e9691fb0.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
+- **Conformité** : ✅ AFNOR NF E60-182
 
 ---
 
@@ -87,7 +88,64 @@
 - Ligne 736 : `downtimeData = data.map(d => d.downtimeJustified ?? d.downtime)`
 - Priorité à `downtimeJustified` (durées réelles), fallback sur `downtime` (calcul théorique)
 
-**Test complet** : https://42e393ee.ch09.pages.dev
+#### ✅ PROBLÈME #4 RÉSOLU : Calculs TRS/TRG conformes à la norme AFNOR NF E60-182
+
+**Exigence** :
+- Les calculs TRS/TRG doivent respecter la norme **AFNOR NF E60-182**
+- Distinguer arrêts planifiés (n'impactent pas TRS) des non planifiés
+- Performance basée sur le **temps de fonctionnement réel**, pas sur l'objectif horaire total
+
+**Problème identifié** :
+```javascript
+// ❌ AVANT (FAUX):
+const performance = (produced / objective) * 100;
+// Exemple: 2000 produits / 2400 objectif = 83.3%
+// PROBLÈME: Pénalise la performance alors que la machine était parfaite pendant son fonctionnement
+```
+
+**Norme AFNOR NF E60-182** :
+```
+1. Disponibilité = Temps de fonctionnement / Temps d'ouverture
+2. Performance = Production / (Temps de fonctionnement × Cadence théorique)
+3. Qualité = Pièces conformes / Pièces produites
+
+TRS = Disponibilité (sans arrêts planifiés) × Performance × Qualité
+TRG = Disponibilité (avec TOUS les arrêts) × Performance × Qualité
+```
+
+**Solution appliquée** :
+```javascript
+// ✅ APRÈS (AFNOR):
+const operatingTime = 60 - downtime;  // Temps de fonctionnement réel
+const performance = calculatePerformance(produced, objective, operatingTime);
+// Exemple: 2000 produits / (50 min × 40 u/min) = 2000/2000 = 100%
+// CORRECT: La machine était parfaite pendant ses 50 minutes de fonctionnement
+```
+
+**Exemple concret** :
+- **Heure** : 60 minutes avec 10 minutes d'arrêt
+- **Temps fonctionnement** : 50 minutes
+- **Production** : 2000 unités
+- **Cadence théorique** : 40 unités/min
+- **Objectif 60 min** : 2400 unités
+
+**Calcul AVANT (FAUX)** :
+- Performance = 2000 / 2400 = **83.3%** ❌
+- TRS = 83.3% × Dispo × Qualité (pénalisé injustement)
+
+**Calcul APRÈS (AFNOR)** :
+- Performance = 2000 / (50 × 40) = 2000 / 2000 = **100%** ✅
+- TRS = 100% × Dispo × Qualité (reflète la vraie efficacité)
+
+**Différence TRS vs TRG** :
+- **TRS** (Taux de Rendement Synthétique) : Exclut les arrêts **planifiés** (impactTRS=0)
+  - Exemple : Pause déjeuner, maintenance préventive, changement de produit planifié
+  - Mesure l'efficacité de la machine hors arrêts maîtrisés
+  
+- **TRG** (Taux de Rendement Global) : Inclut **TOUS** les arrêts
+  - Mesure l'efficacité globale incluant tous les temps d'arrêt
+
+**Test complet** : https://e9691fb0.ch09.pages.dev
 1. Sélectionner date : **2025-12-12**
 2. Attendre chargement du graphique → **Courbe arrêts visible avec barres rouges** ✅
 3. Survoler les points → Tooltips avec justifications détaillées ✅
