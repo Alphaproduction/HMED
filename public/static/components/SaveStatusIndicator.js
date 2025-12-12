@@ -1106,7 +1106,7 @@ class SaveStatusIndicator {
               <p class="text-xs text-gray-500">Temps de réponse</p>
               <p class="text-sm font-semibold text-gray-800">${responseTimeText}</p>
             </div>
-            ${key === 'productionComments' && typeof db.count !== 'undefined' ? `
+            ${key === 'commentsStore' && typeof db.count !== 'undefined' ? `
             <div class="col-span-2">
               <p class="text-xs text-gray-500">Nombre d'entrées</p>
               <p class="text-sm font-semibold text-indigo-600">${db.count} commentaires</p>
@@ -1838,8 +1838,8 @@ class SaveStatusIndicator {
       case 'indexed':
         return await this.fetchIndexedDBData();
       
-      case 'productionComments':
-        return await this.fetchProductionCommentsData(currentDate);
+      case 'commentsStore':
+        return await this.fetchCommentsStoreData(currentDate);
       
       case 'd2History':
         return await this.fetchD2HistoryData();
@@ -2107,11 +2107,10 @@ class SaveStatusIndicator {
    * 💬 Récupérer données production_comments
    * v10.0.7: Afficher TOUS les commentaires récents (pas juste la date courante)
    */
-  async fetchProductionCommentsData(date) {
+  async fetchCommentsStoreData(date) {
     try {
-      // 🔥 v10.0.7: Charger tous les commentaires récents au lieu de filtrer par date
-      // Ceci permet de voir les données même si la date courante n'a pas de commentaires
-      const response = await fetch(`/api/comments/all?limit=100`);
+      // 🔒 v10.3.2: Charger commentaires depuis l'API D3
+      const response = await fetch(`/api/comments-store/${date}`);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -2119,15 +2118,15 @@ class SaveStatusIndicator {
       const data = await response.json();
       
       return {
-        type: 'production_comments',
-        source: 'Table Commentaires Séparée (v10.0.0) - Derniers 100',
+        type: 'comments_store',
+        source: 'Table D3 - Commentaires Isolés (v10.3.2)',
         records: data.comments || [],
         count: data.count || 0,
-        date: 'Toutes dates'
+        date: date
       };
     } catch (error) {
-      console.error('❌ Erreur chargement production_comments:', error);
-      throw new Error(`Impossible de charger les commentaires: ${error.message}`);
+      console.error('❌ Erreur chargement comments_store (D3):', error);
+      throw new Error(`Impossible de charger les commentaires D3: ${error.message}`);
     }
   }
   

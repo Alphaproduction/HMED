@@ -60,14 +60,14 @@ class DatabaseManager {
         failureCount: 0,
         downtime: []
       },
-      productionComments: {
-        name: 'production_comments (Table séparée)',
+      commentsStore: {
+        name: 'comments_store - D3 (Commentaires isolés)',
         type: 'remote',
         status: 'unknown',
         lastCheck: null,
         lastError: null,
         responseTime: null,
-        endpoint: '/api/comments/stats',
+        endpoint: '/api/comments-store/stats',
         active: true,
         failureCount: 0,
         downtime: [],
@@ -133,7 +133,7 @@ class DatabaseManager {
       this.checkLocalStorage(),
       this.checkSessionStorage(),
       this.checkIndexedDB(),
-      this.checkProductionComments(),
+      this.checkCommentsStore(),
       this.checkD2History()
     ];
     
@@ -459,11 +459,11 @@ class DatabaseManager {
   }
   
   /**
-   * Vérifie la table production_comments
-   * v10.0.5: Monitoring de la table séparée pour commentaires
+   * Vérifie la table comments_store (D3)
+   * v10.3.2: Monitoring de la table D3 pour commentaires isolés
    */
-  async checkProductionComments() {
-    const db = this.databases.productionComments;
+  async checkCommentsStore() {
+    const db = this.databases.commentsStore;
     const startTime = Date.now();
     const previousStatus = db.status;
     
@@ -494,7 +494,7 @@ class DatabaseManager {
         db.lastCheck = new Date().toISOString();
         
         if (previousStatus !== 'online') {
-          console.log(`[DatabaseManager] ✅ production_comments online (${db.count} entrées, ${responseTime}ms)`);
+          console.log(`[DatabaseManager] ✅ comments_store (D3) online (${db.count} commentaires, ${responseTime}ms)`);
         }
       } else {
         throw new Error(`HTTP ${response.status}`);
@@ -520,7 +520,7 @@ class DatabaseManager {
       }
       
       if (previousStatus !== 'offline') {
-        console.error(`[DatabaseManager] ❌ production_comments offline: ${error.message}`);
+        console.error(`[DatabaseManager] ❌ comments_store (D3) offline: ${error.message}`);
       }
     }
   }
@@ -630,8 +630,8 @@ class DatabaseManager {
       case 'indexedDB':
         await this.checkIndexedDB();
         break;
-      case 'productionComments':
-        await this.checkProductionComments();
+      case 'commentsStore':
+        await this.checkCommentsStore();
         break;
       case 'd2History':
         await this.checkD2History();
