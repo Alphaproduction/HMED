@@ -2586,11 +2586,15 @@ class SaveStatusIndicator {
           <tbody class="divide-y divide-gray-200">
             ${records.map((r, idx) => {
               const dateFormatted = r.production_date ? new Date(r.production_date).toLocaleDateString('fr-FR') : '-';
-              const justifications = r.justifications || [];
-              const totalMinutes = justifications.reduce((sum, j) => sum + (j.durationMinutes || 0), 0);
-              const isPlanned = justifications.some(j => j.type === 'planned');
+              // 🔧 v10.3.2: Structure API PLATE (pas de tableau justifications imbriqué)
+              const durationMinutes = r.duration_minutes || 0;
+              const reason = r.reason || 'N/A';
+              const category = r.category || '';
+              const isPlanned = r.type === 'planned';
               const typeLabel = isPlanned ? 'Planifié' : 'Non planifié';
               const typeColor = isPlanned ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+              const typeIcon = isPlanned ? 'fa-calendar-check' : 'fa-exclamation-circle';
+              const typeIconColor = isPlanned ? 'green' : 'red';
               
               return `
               <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-orange-50 transition-colors">
@@ -2599,18 +2603,17 @@ class SaveStatusIndicator {
                 <td class="px-4 py-3 text-sm text-gray-700">
                   <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">T${r.team_number || '-'}</span>
                 </td>
-                <td class="px-4 py-3 text-sm font-bold text-gray-900">${totalMinutes} min</td>
+                <td class="px-4 py-3 text-sm font-bold text-gray-900">${durationMinutes} min</td>
                 <td class="px-4 py-3 text-sm">
                   <span class="px-2 py-1 ${typeColor} rounded-full text-xs font-semibold">${typeLabel}</span>
                 </td>
                 <td class="px-4 py-3 text-sm text-gray-700">
-                  <div class="space-y-1">
-                    ${justifications.map(j => `
-                      <div class="flex items-center gap-2">
-                        <i class="fas ${j.type === 'planned' ? 'fa-calendar-check' : 'fa-exclamation-circle'} text-${j.type === 'planned' ? 'green' : 'red'}-500 text-xs"></i>
-                        <span class="text-xs">${j.reason || 'N/A'} (${j.durationMinutes || 0} min)</span>
-                      </div>
-                    `).join('')}
+                  <div class="flex items-start gap-2">
+                    <i class="fas ${typeIcon} text-${typeIconColor}-500 text-xs mt-1"></i>
+                    <div class="flex-1">
+                      <div class="font-semibold text-gray-800">${category}</div>
+                      <div class="text-xs text-gray-600">${reason}</div>
+                    </div>
                   </div>
                 </td>
               </tr>
