@@ -9,6 +9,38 @@ export const justificationRoutes = new Hono<{ Bindings: Bindings; Variables: Var
 // 📋 ROUTES JUSTIFICATIONS D'ARRÊTS
 // ==========================================
 
+// GET /api/downtime-justifications/stats - Statistiques de la table
+justificationRoutes.get('/stats', async (c) => {
+  const session = c.get('session') || c.env.DB;
+  if (!session) {
+    console.error('❌ [GET /api/downtime-justifications/stats] D1 session non disponible');
+    return c.json({ success: false, error: 'Database Unavailable' }, 503);
+  }
+
+  try {
+    const countResult = await session.prepare(`
+      SELECT COUNT(*) as count FROM downtime_justifications
+    `).first() as any;
+
+    const count = countResult?.count || 0;
+    console.log(`✅ [v10.3.2] ${count} justifications dans downtime_justifications`);
+
+    return c.json({
+      success: true,
+      count,
+      table: 'downtime_justifications',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error: any) {
+    console.error('❌ [GET /api/downtime-justifications/stats]:', error);
+    return c.json({
+      success: false,
+      error: error.message || 'Erreur lors de la récupération des statistiques',
+      count: 0
+    }, 500);
+  }
+})
+
 // POST /api/downtime-justifications - Créer/Mettre à jour justifications
 justificationRoutes.post('/', async (c) => {
   const session = c.get('session') || c.env.DB;

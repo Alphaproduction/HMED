@@ -1112,6 +1112,12 @@ class SaveStatusIndicator {
               <p class="text-sm font-semibold text-indigo-600">${db.count} commentaires</p>
             </div>
             ` : ''}
+            ${key === 'downtimeJustifications' && typeof db.count !== 'undefined' ? `
+            <div class="col-span-2">
+              <p class="text-xs text-gray-500">Nombre d'entrées</p>
+              <p class="text-sm font-semibold text-orange-600">${db.count} arrêts justifiés</p>
+            </div>
+            ` : ''}
             ${db.failureCount > 0 ? `
             <div>
               <p class="text-xs text-gray-500">Échecs consécutifs</p>
@@ -1841,6 +1847,9 @@ class SaveStatusIndicator {
       case 'commentsStore':
         return await this.fetchCommentsStoreData(currentDate);
       
+      case 'downtimeJustifications':
+        return await this.fetchDowntimeJustificationsData(currentDate);
+      
       case 'd2History':
         return await this.fetchD2HistoryData();
       
@@ -2127,6 +2136,33 @@ class SaveStatusIndicator {
     } catch (error) {
       console.error('❌ Erreur chargement comments_store (D3):', error);
       throw new Error(`Impossible de charger les commentaires D3: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 📋 Récupérer données downtime_justifications (Arrêts & Justifications)
+   * v10.3.2: Afficher les justifications d'arrêts pour une date
+   */
+  async fetchDowntimeJustificationsData(date) {
+    try {
+      // 🔧 v10.3.2: Charger justifications depuis l'API
+      const response = await fetch(`/api/downtime-justifications/${date}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      return {
+        type: 'downtime_justifications',
+        source: 'Table Arrêts & Justifications (v10.3.2)',
+        records: data.justifications || [],
+        count: data.count || 0,
+        date: date
+      };
+    } catch (error) {
+      console.error('❌ Erreur chargement downtime_justifications:', error);
+      throw new Error(`Impossible de charger les justifications: ${error.message}`);
     }
   }
   

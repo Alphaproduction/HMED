@@ -73,6 +73,19 @@ class DatabaseManager {
         downtime: [],
         count: 0
       },
+      downtimeJustifications: {
+        name: 'downtime_justifications (Arrêts & Justifications)',
+        type: 'remote',
+        status: 'unknown',
+        lastCheck: null,
+        lastError: null,
+        responseTime: null,
+        endpoint: '/api/downtime-justifications/stats',
+        active: true,
+        failureCount: 0,
+        downtime: [],
+        count: 0
+      },
       d2History: {
         name: 'D2 - webapp-history (Audit/Backup)',
         type: 'remote',
@@ -134,6 +147,7 @@ class DatabaseManager {
       this.checkSessionStorage(),
       this.checkIndexedDB(),
       this.checkCommentsStore(),
+      this.checkDowntimeJustifications(),
       this.checkD2History()
     ];
     
@@ -526,6 +540,73 @@ class DatabaseManager {
   }
   
   /**
+   * Vérifie la table downtime_justifications (Arrêts & Justifications)
+   * v10.3.2: Monitoring de la table des justifications d'arrêts
+   */
+  async checkDowntimeJustifications() {
+    const db = this.databases.downtimeJustifications;
+    const startTime = Date.now();
+    const previousStatus = db.status;
+    
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await fetch(db.endpoint, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json'
+        },
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      
+      const responseTime = Date.now() - startTime;
+      
+      if (response.ok) {
+        const data = await response.json();
+        db.count = data.count || 0;
+        db.status = 'online';
+        db.lastError = null;
+        db.failureCount = 0;
+        db.active = true;
+        db.responseTime = responseTime;
+        db.lastCheck = new Date().toISOString();
+        
+        if (previousStatus !== 'online') {
+          console.log(`[DatabaseManager] ✅ downtime_justifications online (${db.count} arrêts, ${responseTime}ms)`);
+        }
+      } else {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      
+    } catch (error) {
+      db.status = 'offline';
+      db.lastError = error.message;
+      db.failureCount++;
+      db.responseTime = Date.now() - startTime;
+      db.lastCheck = new Date().toISOString();
+      db.active = false;
+      db.count = 0;
+      
+      db.downtime.push({
+        timestamp: new Date().toISOString(),
+        error: error.message,
+        duration: null
+      });
+      
+      if (db.downtime.length > 10) {
+        db.downtime = db.downtime.slice(-10);
+      }
+      
+      if (previousStatus !== 'offline') {
+        console.error(`[DatabaseManager] ❌ downtime_justifications offline: ${error.message}`);
+      }
+    }
+  }
+  
+  /**
    * Vérifie D2 (webapp-history) - Base historique/audit
    * v10.2.7: Ajout monitoring D2 pour audit trail et backup
    */
@@ -632,6 +713,9 @@ class DatabaseManager {
         break;
       case 'commentsStore':
         await this.checkCommentsStore();
+        break;
+      case 'downtimeJustifications':
+        await this.checkDowntimeJustifications();
         break;
       case 'd2History':
         await this.checkD2History();
