@@ -5,8 +5,8 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://72ccdbeb.ch09.pages.dev
-- **API Health** : https://72ccdbeb.ch09.pages.dev/api/health
+- **URL principale** : https://e70c81cb.ch09.pages.dev
+- **API Health** : https://e70c81cb.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
 
