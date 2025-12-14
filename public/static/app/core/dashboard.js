@@ -940,7 +940,7 @@ export class ProductionDashboard {
     const aggregatedData = filteredData.map(row => ({
       quantityProduced: row.quantityProduced,
       quantityCompliant: row.quantityCompliant,
-      downtime: row.downtime,
+      downtime: row.downtimeJustified || row.downtime,  // 🔥 v10.3.2: PRIORITÉ aux justifications réelles
       hour: row.hour,
       team: row.team,
       hasJustification: row.hasJustification,
