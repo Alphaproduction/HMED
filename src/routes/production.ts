@@ -706,11 +706,12 @@ productionRoutes.post('/ensure', async (c) => {
     // Migration 0016 a éliminé la redondance architecturale
     // is_justified est maintenant calculé dynamiquement via EXISTS
     
+    // 🔥 v10.3.2: Retrait operator_comment (colonne supprimée par migration 0029)
     // Tente d'insérer, ignore si existe déjà (contrainte UNIQUE)
     await DB.prepare(`
       INSERT OR IGNORE INTO production_data 
-      (production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, fabrication_order, batch_number)
-      VALUES (?, ?, ?, NULL, NULL, '', '', '')
+      (production_date, hour, team_number, quantity_produced, quantity_compliant, fabrication_order, batch_number)
+      VALUES (?, ?, ?, NULL, NULL, '', '')
     `).bind(date, hour, team_number).run()
     
     // Récupérer l'ID + calculer is_justified dynamiquement via EXISTS
