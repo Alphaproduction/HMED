@@ -5,14 +5,14 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://796652d3.ch09.pages.dev
-- **API Health** : https://796652d3.ch09.pages.dev/api/health
+- **URL principale** : https://6894cc67.ch09.pages.dev
+- **API Health** : https://6894cc67.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v10.3.2 (2025-12-12) - JUSTIFICATIONS D'ARRÊTS COMPLÈTES
+## 🔥 DERNIÈRE VERSION - v10.3.2 (2025-12-14) - JUSTIFICATIONS D'ARRÊTS COMPLÈTES
 
 ### 🚨 Corrections Critiques v10.3.2 - Courbe Arrêts Persistante
 
@@ -145,25 +145,33 @@ const performance = calculatePerformance(produced, objective, operatingTime);
 - **TRG** (Taux de Rendement Global) : Inclut **TOUS** les arrêts
   - Mesure l'efficacité globale incluant tous les temps d'arrêt
 
-**Test complet** : https://e9691fb0.ch09.pages.dev
-1. Sélectionner date : **2025-12-12**
+**Test complet** : https://6894cc67.ch09.pages.dev
+1. Sélectionner date : **2025-12-14** (date courante)
 2. Attendre chargement du graphique → **Courbe arrêts visible avec barres rouges** ✅
 3. Survoler les points → Tooltips avec justifications détaillées ✅
-4. Vérifier valeurs : **05h-06h: 75min, 06h-07h: 55min, 07h-08h: 28min, 08h-09h: 35min, 09h-10h: 48min** ✅
+4. Vérifier valeurs selon les justifications entrées ✅
 5. Modifier une cellule (ex: quantity_produced)
 6. Cliquer **"Sauvegarder Tout"**
 7. **VÉRIFICATION CRITIQUE** : La courbe arrêts doit **RESTER VISIBLE** avec les mêmes valeurs ✅
+
+**Migration complète** :
+- ✅ Migrations D1 appliquées (0001-0030)
+- ✅ API fonctionnelle pour date courante (2025-12-14)
+- ✅ Base de données synchronisée avec schéma actuel
 
 ---
 
 ## 📋 Historique v10.3.2 - Migration des Justifications d'Arrêts
 
-### Version v10.3.2 (2025-12-12)
+### Version v10.3.2 (2025-12-14)
 1. ✅ **Interface de consultation** : Table `downtime_justifications` visible dans Diagnostic Système
 2. ✅ **Correction API** : Structure API plate (non imbriquée) alignée avec le frontend
 3. ✅ **Connexion graphiques** : Chargement automatique via `/api/downtime-justifications/:date`
 4. ✅ **Tooltips enrichis** : Affichage détaillé des justifications au survol
 5. ✅ **Synchronisation freshData** : Justifications chargées même via `AppContext.freshData`
+6. ✅ **Fix API /production/ensure** : Retrait `operator_comment` (migration 0029)
+7. ✅ **Migrations D1 complètes** : 0001-0030 appliquées en production
+8. ✅ **Conformité AFNOR NF E60-182** : Calculs TRS/TRG normalisés
 
 ---
 
