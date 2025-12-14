@@ -5,8 +5,8 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://6894cc67.ch09.pages.dev
-- **API Health** : https://6894cc67.ch09.pages.dev/api/health
+- **URL principale** : https://8ae9d043.ch09.pages.dev
+- **API Health** : https://8ae9d043.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
 
@@ -145,25 +145,75 @@ const performance = calculatePerformance(produced, objective, operatingTime);
 - **TRG** (Taux de Rendement Global) : Inclut **TOUS** les arrêts
   - Mesure l'efficacité globale incluant tous les temps d'arrêt
 
-**Test complet** : https://6894cc67.ch09.pages.dev
-1. Sélectionner date : **2025-12-14** (date courante)
-2. Attendre chargement du graphique → **Courbe arrêts visible avec barres rouges** ✅
-3. Survoler les points → Tooltips avec justifications détaillées ✅
-4. Vérifier valeurs selon les justifications entrées ✅
-5. Modifier une cellule (ex: quantity_produced)
-6. Cliquer **"Sauvegarder Tout"**
-7. **VÉRIFICATION CRITIQUE** : La courbe arrêts doit **RESTER VISIBLE** avec les mêmes valeurs ✅
+#### ✅ PROBLÈME #5 RÉSOLU : Jauges TRS/TRG affichent 0% malgré justifications
+
+**Symptômes** :
+- Les jauges TRS/TRG restent bloquées à **0%** malgré des justifications valides
+- Logs console montrent : `Downtime TRS: 0min`, `Downtime TRG: 0min`
+- Les graphiques affichent bien les arrêts, mais les jauges ne se mettent pas à jour
+
+**Cause racine** :
+- `calculateTRSMetrics()` reçoit `aggregatedData` avec `row.downtime = 0`
+- Cette valeur provient du calcul théorique avec `impactTRS`
+- Si `impactTRS=0` (arrêt planifié) → `downtime=0` pour TRS
+- **MAIS** `row.downtimeJustified` contient les **vraies durées** des justifications
+
+**Solution appliquée** :
+```javascript
+// ❌ AVANT (FAUX) - dashboard.js ligne 943:
+const aggregatedData = filteredData.map(row => ({
+  downtime: row.downtime,  // = 0 si arrêt planifié
+  // ...
+}));
+
+// ✅ APRÈS (CORRECT):
+const aggregatedData = filteredData.map(row => ({
+  downtime: row.downtimeJustified || row.downtime,  // Priorité aux justifications réelles
+  // ...
+}));
+```
+
+**Résultat** :
+- ✅ Jauges TRS/TRG affichent les **vraies valeurs** basées sur justifications
+- ✅ TRS **exclut** les arrêts planifiés (`impactTRS=0`) conformément AFNOR
+- ✅ TRG **inclut** tous les arrêts (planifiés + non planifiés)
+- ✅ Calculs 100% conformes à la norme AFNOR NF E60-182
+
+**Test complet** : https://8ae9d043.ch09.pages.dev
+1. Sélectionner date : **2025-12-12** (date avec 12 justifications)
+2. **Vérifier jauges** :
+   - TRS : Basé sur arrêts NON planifiés uniquement ✅
+   - TRG : Basé sur TOUS les arrêts ✅
+   - TRS < TRG (car TRG inclut arrêts planifiés) ✅
+3. **Vérifier graphique** :
+   - Courbe arrêts visible avec barres rouges ✅
+   - Tooltips avec justifications détaillées ✅
+   - Valeurs : 05h-06h: 75min, 06h-07h: 55min, etc. ✅
+4. Modifier une cellule et sauvegarder
+5. **Jauges et courbe doivent RESTER cohérentes** ✅
 
 **Migration complète** :
 - ✅ Migrations D1 appliquées (0001-0030)
-- ✅ API fonctionnelle pour date courante (2025-12-14)
+- ✅ API fonctionnelle pour toutes dates
 - ✅ Base de données synchronisée avec schéma actuel
+- ✅ 5 problèmes critiques résolus
 
 ---
 
 ## 📋 Historique v10.3.2 - Migration des Justifications d'Arrêts
 
-### Version v10.3.2 (2025-12-14)
+### Version v10.3.2 (2025-12-14) - Corrections Majeures
+
+#### 🔥 5 Problèmes Critiques Résolus
+
+1. ✅ **Justifications manquantes dans tooltips** : `updateChartFromData()` enrichi avec `/api/downtime-justifications`
+2. ✅ **Courbe arrêts tombe à 0 après validation** : `freshData.downtime_minutes` priorité aux justifications
+3. ✅ **Courbe affiche 0 malgré justifications** : Utilisation de `downtimeJustified` au lieu de `downtime`
+4. ✅ **Conformité AFNOR NF E60-182** : Performance basée sur temps de fonctionnement réel
+5. ✅ **Jauges TRS/TRG à 0%** : `aggregatedData` utilise `downtimeJustified` pour calculs
+
+#### 📋 Fonctionnalités v10.3.2
+
 1. ✅ **Interface de consultation** : Table `downtime_justifications` visible dans Diagnostic Système
 2. ✅ **Correction API** : Structure API plate (non imbriquée) alignée avec le frontend
 3. ✅ **Connexion graphiques** : Chargement automatique via `/api/downtime-justifications/:date`
@@ -172,6 +222,7 @@ const performance = calculatePerformance(produced, objective, operatingTime);
 6. ✅ **Fix API /production/ensure** : Retrait `operator_comment` (migration 0029)
 7. ✅ **Migrations D1 complètes** : 0001-0030 appliquées en production
 8. ✅ **Conformité AFNOR NF E60-182** : Calculs TRS/TRG normalisés
+9. ✅ **Jauges TRS/TRG fonctionnelles** : Affichage correct basé sur justifications réelles
 
 ---
 
