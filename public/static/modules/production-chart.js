@@ -461,7 +461,9 @@ createCanvas() {
         // 🔥 TRG (Taux de Rendement Global) - AFNOR NF E60-182
         // TRG = Disponibilité (avec TOUS les arrêts) × Performance × Qualité / 10000
         const availabilityTRG = availability; // Tous les arrêts comptés
-        const trg = (availabilityTRG * performance * quality) / 10000;
+        const operatingTimeTRG = 60 - downtime;
+        const performanceTRG = calculatePerformance(produced, objective, operatingTimeTRG);
+        const trg = (availabilityTRG * performanceTRG * quality) / 10000;
         
         // 🎯 Appliquer impactTRS pour downtime affiché
         const impactTRS = row.impact_trs !== undefined ? row.impact_trs : 1;
@@ -574,19 +576,24 @@ createCanvas() {
       // 3. QUALITÉ = Pièces conformes / Pièces produites
       const quality = produced > 0 ? Math.min(100, (compliant / produced) * 100) : 100;
       
+      // 🔥 v10.3.2 TRS/TRG: Utiliser downtimeTRS et downtimeTRG de freshData si disponibles
+      // freshData contient les downtimes séparés calculés depuis les justifications
+      const downtimeTRSValue = row.downtimeTRS ?? (row.impactTRS === 0 ? 0 : downtime);
+      const downtimeTRGValue = row.downtimeTRG ?? downtime;
+      
       // 🔥 TRS (Taux de Rendement Synthétique) - AFNOR NF E60-182
       // TRS = Disponibilité (sans arrêts planifiés) × Performance × Qualité / 10000
-      const impactTRSValue = row.impact_trs ?? row.impactTRS ?? 1;
-      const downtimeTRS = impactTRSValue === 0 ? 0 : downtime; // Exclure arrêts planifiés
-      const availabilityTRS = Math.max(0, Math.min(100, ((60 - downtimeTRS) / 60) * 100));
-      const operatingTimeTRS = 60 - downtimeTRS;
+      const availabilityTRS = Math.max(0, Math.min(100, ((60 - downtimeTRSValue) / 60) * 100));
+      const operatingTimeTRS = 60 - downtimeTRSValue;
       const performanceTRS = calculatePerformance(produced, objective, operatingTimeTRS);
       const trs = (availabilityTRS * performanceTRS * quality) / 10000;
       
       // 🔥 TRG (Taux de Rendement Global) - AFNOR NF E60-182
       // TRG = Disponibilité (avec TOUS les arrêts) × Performance × Qualité / 10000
-      const availabilityTRG = availability; // Tous les arrêts comptés
-      const trg = (availabilityTRG * performance * quality) / 10000;
+      const availabilityTRG = Math.max(0, Math.min(100, ((60 - downtimeTRGValue) / 60) * 100));
+      const operatingTimeTRG = 60 - downtimeTRGValue;
+      const performanceTRG = calculatePerformance(produced, objective, operatingTimeTRG);
+      const trg = (availabilityTRG * performanceTRG * quality) / 10000;
       
       const impactTRS = row.impact_trs ?? row.impactTRS ?? 1;
       const impactTRG = row.impact_trg ?? row.impactTRG ?? 1;

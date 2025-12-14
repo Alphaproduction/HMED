@@ -3143,6 +3143,16 @@ export class ProductionDashboard {
         }
       }
       
+      // 🔥 v10.3.2 FIX TRS/TRG: Calculer downtimes séparés pour TRS et TRG
+      // TRS exclut arrêts planifiés (impactTRS=0)
+      // TRG inclut TOUS les arrêts (planifiés + non planifiés)
+      const downtimeTRS = justifications
+        .filter(j => j.impactTRS !== 0)  // Seulement arrêts NON planifiés
+        .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+      
+      const downtimeTRG = justifications
+        .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);  // TOUS les arrêts
+      
       // 🔥 v4.0.249: Calculer impactTRS global pour cette heure
       // 🔥 v9.7.1 FIX CRITIQUE: Si TOUTES les justifications sont planifiées (impactTRS=0), alors impactTRS=0
       // Si AU MOINS UNE justification est non planifiée (impactTRS=1), alors impactTRS=1
@@ -3161,6 +3171,8 @@ export class ProductionDashboard {
         quantityRejected: finalQuantityProduced - finalQuantityCompliant,
         downtime,
         downtimeJustified: justifications.reduce((sum, j) => sum + (j.duration || 0), 0),
+        downtimeTRS,  // 🔥 v10.3.2: Downtime pour TRS (seulement arrêts NON planifiés)
+        downtimeTRG,  // 🔥 v10.3.2: Downtime pour TRG (TOUS les arrêts)
         hasJustification: justifications.length > 0,
         is_justified,  // 🔥 v4.0.190: SOURCE DE VÉRITÉ pour is_justified
         justifications,
