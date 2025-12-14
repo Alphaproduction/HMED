@@ -510,7 +510,31 @@ createCanvas() {
             if (hourJustifications.length > 0) {
               point.justifications = hourJustifications;
               point.downtimeJustified = hourJustifications.reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
-              console.log(`📋 [v10.3.2] ${point.hour} T${point.team}: ${hourJustifications.length} justifications (${point.downtimeJustified} min)`);
+              
+              // 🔥 v10.3.2 FIX: RECALCULER TRS/TRG avec justifications détaillées
+              // Calculer downtimeTRS (seulement arrêts NON planifiés)
+              const downtimeTRS = hourJustifications
+                .filter(j => j.impactTRS !== 0)
+                .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+              
+              // Calculer downtimeTRG (TOUS les arrêts)
+              const downtimeTRG = hourJustifications
+                .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+              
+              // Recalculer TRS avec downtimeTRS
+              const availabilityTRS = Math.max(0, Math.min(100, ((60 - downtimeTRS) / 60) * 100));
+              const operatingTimeTRS = Math.max(0, 60 - downtimeTRS);
+              const performanceTRS = calculatePerformance(point.produced, point.objective || 2400, operatingTimeTRS);
+              const quality = point.produced > 0 ? Math.min(100, (point.compliant / point.produced) * 100) : 100;
+              point.trs = Math.max(0, Math.min(100, (availabilityTRS * performanceTRS * quality) / 10000));
+              
+              // Recalculer TRG avec downtimeTRG
+              const availabilityTRG = Math.max(0, Math.min(100, ((60 - downtimeTRG) / 60) * 100));
+              const operatingTimeTRG = Math.max(0, 60 - downtimeTRG);
+              const performanceTRG = calculatePerformance(point.produced, point.objective || 2400, operatingTimeTRG);
+              point.trg = Math.max(0, Math.min(100, (availabilityTRG * performanceTRG * quality) / 10000));
+              
+              console.log(`📋 [v10.3.2] ${point.hour} T${point.team}: ${hourJustifications.length} justifications (${point.downtimeJustified} min) → TRS=${point.trs.toFixed(1)}% TRG=${point.trg.toFixed(1)}%`);
             }
           });
         } else {
@@ -664,7 +688,32 @@ createCanvas() {
           if (hourJustifications.length > 0) {
             point.justifications = hourJustifications;
             point.downtimeJustified = hourJustifications.reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
-            console.log(`📋 [v10.3.2] ${point.hour} T${point.team}: ${hourJustifications.length} justifications (${point.downtimeJustified} min)`);
+            
+            // 🔥 v10.3.2 FIX: RECALCULER TRS/TRG avec justifications détaillées
+            // Calculer downtimeTRS (seulement arrêts NON planifiés)
+            const downtimeTRS = hourJustifications
+              .filter(j => j.impactTRS !== 0)
+              .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+            
+            // Calculer downtimeTRG (TOUS les arrêts)
+            const downtimeTRG = hourJustifications
+              .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+            
+            // Recalculer TRS avec downtimeTRS
+            const availabilityTRS = Math.max(0, Math.min(100, ((60 - downtimeTRS) / 60) * 100));
+            const operatingTimeTRS = Math.max(0, 60 - downtimeTRS);
+            const objective = point.objective || 2400;
+            const performanceTRS = calculatePerformance(point.produced, objective, operatingTimeTRS);
+            const quality = point.produced > 0 ? Math.min(100, (point.compliant / point.produced) * 100) : 100;
+            point.trs = Math.max(0, Math.min(100, (availabilityTRS * performanceTRS * quality) / 10000));
+            
+            // Recalculer TRG avec downtimeTRG
+            const availabilityTRG = Math.max(0, Math.min(100, ((60 - downtimeTRG) / 60) * 100));
+            const operatingTimeTRG = Math.max(0, 60 - downtimeTRG);
+            const performanceTRG = calculatePerformance(point.produced, objective, operatingTimeTRG);
+            point.trg = Math.max(0, Math.min(100, (availabilityTRG * performanceTRG * quality) / 10000));
+            
+            console.log(`📋 [v10.3.2] ${point.hour} T${point.team}: ${hourJustifications.length} justifications (${point.downtimeJustified} min) → TRS=${point.trs.toFixed(1)}% TRG=${point.trg.toFixed(1)}%`);
           }
         });
       } else {
