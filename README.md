@@ -5,8 +5,8 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://8ae9d043.ch09.pages.dev
-- **API Health** : https://8ae9d043.ch09.pages.dev/api/health
+- **URL principale** : https://72ccdbeb.ch09.pages.dev
+- **API Health** : https://72ccdbeb.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
 
@@ -179,24 +179,103 @@ const aggregatedData = filteredData.map(row => ({
 - ✅ TRG **inclut** tous les arrêts (planifiés + non planifiés)
 - ✅ Calculs 100% conformes à la norme AFNOR NF E60-182
 
-**Test complet** : https://8ae9d043.ch09.pages.dev
-1. Sélectionner date : **2025-12-12** (date avec 12 justifications)
-2. **Vérifier jauges** :
-   - TRS : Basé sur arrêts NON planifiés uniquement ✅
-   - TRG : Basé sur TOUS les arrêts ✅
-   - TRS < TRG (car TRG inclut arrêts planifiés) ✅
-3. **Vérifier graphique** :
-   - Courbe arrêts visible avec barres rouges ✅
-   - Tooltips avec justifications détaillées ✅
-   - Valeurs : 05h-06h: 75min, 06h-07h: 55min, etc. ✅
-4. Modifier une cellule et sauvegarder
-5. **Jauges et courbe doivent RESTER cohérentes** ✅
+#### ✅ PROBLÈME #6 RÉSOLU : Courbes TRS/TRG identiques au lieu d'être différentes
+
+**Symptômes** :
+- Les courbes TRS et TRG affichent **exactement les mêmes valeurs**
+- Pas de différence visible entre TRS et TRG sur le graphique
+- Pourtant, la norme AFNOR exige que TRS ≥ TRG (car TRS exclut arrêts planifiés)
+
+**Cause racine** :
+- Les calculs TRS et TRG utilisaient la **même valeur `downtime`**
+- Ligne 580 `production-chart.js` : `downtimeTRS = impactTRSValue === 0 ? 0 : downtime`
+- **MAIS** cette logique ne fonctionnait pas avec plusieurs justifications mélangées (planifiées + non planifiées)
+- Si une heure a **2 arrêts non planifiés (65min) + 1 arrêt planifié (10min)** :
+  - `impactTRS` global = `Math.max(1, 1, 0)` = **1** (une seule valeur pour toute l'heure)
+  - `downtimeTRS` = **75min** (tout inclus car impactTRS=1)
+  - `downtimeTRG` = **75min** (tout inclus)
+  - **RÉSULTAT** : TRS = TRG ❌ (FAUX)
+
+**Solution appliquée** :
+```javascript
+// ❌ AVANT (FAUX) - dashboard.js:
+const impactTRS = justifications.length > 0
+  ? Math.max(...justifications.map(j => j.impactTRS))  // UNE seule valeur pour l'heure
+  : 1;
+
+// ✅ APRÈS (CORRECT) - dashboard.js lignes 3146-3155:
+const downtimeTRS = justifications
+  .filter(j => j.impactTRS !== 0)  // Filtrer SEULEMENT arrêts NON planifiés
+  .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);
+
+const downtimeTRG = justifications
+  .reduce((sum, j) => sum + (j.duration_minutes || 0), 0);  // TOUS les arrêts
+
+freshData.push({
+  downtimeTRS,  // Ex: 65min (30+35, exclut 10min planifié)
+  downtimeTRG,  // Ex: 75min (30+35+10, inclut tout)
+  // ...
+});
+```
+
+```javascript
+// production-chart.js lignes 577-593:
+const downtimeTRSValue = row.downtimeTRS ?? (row.impactTRS === 0 ? 0 : downtime);
+const downtimeTRGValue = row.downtimeTRG ?? downtime;
+
+// TRS avec downtimeTRS
+const availabilityTRS = ((60 - downtimeTRSValue) / 60) * 100;
+const trs = (availabilityTRS * performanceTRS * quality) / 10000;
+
+// TRG avec downtimeTRG
+const availabilityTRG = ((60 - downtimeTRGValue) / 60) * 100;
+const trg = (availabilityTRG * performanceTRG * quality) / 10000;
+```
+
+**Exemple concret (05h-06h T1, date 2025-12-12)** :
+- **Arrêts** :
+  - Pression insuffisante : 30min (`impactTRS=1`) ⚠️
+  - Niveau produit bas : 35min (`impactTRS=1`) ⚠️
+  - Début de Poste : 10min (`impactTRS=0`) ✅ PLANIFIÉ
+- **Calculs AVANT (FAUX)** :
+  - `impactTRS` global = 1 (car au moins un arrêt non planifié)
+  - `downtimeTRS` = 75min ❌
+  - `downtimeTRG` = 75min ❌
+  - **TRS = TRG** ❌ (identiques)
+- **Calculs APRÈS (CORRECT)** :
+  - `downtimeTRS` = 30+35 = **65min** ✅ (exclut les 10min planifiés)
+  - `downtimeTRG` = 30+35+10 = **75min** ✅ (inclut tout)
+  - **TRS > TRG** ✅ (différents, conforme AFNOR)
+
+**Résultat** :
+- ✅ TRS exclut **réellement** les arrêts planifiés (impactTRS=0)
+- ✅ TRG inclut **TOUS** les arrêts (planifiés + non planifiés)
+- ✅ **TRS ≥ TRG** toujours vérifié (car downtimeTRS ≤ downtimeTRG)
+- ✅ Courbes TRS et TRG **visuellement différentes** sur le graphique
+- ✅ Conformité 100% à la norme AFNOR NF E60-182
+
+**Test complet** : https://72ccdbeb.ch09.pages.dev
+1. Sélectionner date : **2025-12-12** (date avec 3 arrêts planifiés, 9 non planifiés)
+2. **Vérifier courbes graphique** :
+   - Courbe TRS (bleue) : Plus élevée ✅
+   - Courbe TRG (verte) : Plus basse ✅
+   - TRS > TRG visible sur le graphique ✅
+3. **Vérifier jauges** :
+   - Jauge TRS : Basée sur arrêts NON planifiés ✅
+   - Jauge TRG : Basée sur TOUS les arrêts ✅
+   - TRS > TRG (différence visible) ✅
+4. **Vérifier tooltips** :
+   - Survol 05h-06h : 3 justifications (2 ⚠️ + 1 ✅) ✅
+   - Total 75min affiché ✅
+   - Détails complets (catégorie, raison, durée, type) ✅
+5. Modifier une cellule et sauvegarder
+6. **Courbes TRS/TRG doivent RESTER différentes** ✅
 
 **Migration complète** :
 - ✅ Migrations D1 appliquées (0001-0030)
 - ✅ API fonctionnelle pour toutes dates
 - ✅ Base de données synchronisée avec schéma actuel
-- ✅ 5 problèmes critiques résolus
+- ✅ 6 problèmes critiques résolus
 
 ---
 
@@ -204,13 +283,14 @@ const aggregatedData = filteredData.map(row => ({
 
 ### Version v10.3.2 (2025-12-14) - Corrections Majeures
 
-#### 🔥 5 Problèmes Critiques Résolus
+#### 🔥 6 Problèmes Critiques Résolus
 
 1. ✅ **Justifications manquantes dans tooltips** : `updateChartFromData()` enrichi avec `/api/downtime-justifications`
 2. ✅ **Courbe arrêts tombe à 0 après validation** : `freshData.downtime_minutes` priorité aux justifications
 3. ✅ **Courbe affiche 0 malgré justifications** : Utilisation de `downtimeJustified` au lieu de `downtime`
 4. ✅ **Conformité AFNOR NF E60-182** : Performance basée sur temps de fonctionnement réel
 5. ✅ **Jauges TRS/TRG à 0%** : `aggregatedData` utilise `downtimeJustified` pour calculs
+6. ✅ **Courbes TRS/TRG identiques** : Séparation `downtimeTRS` (non planifiés) et `downtimeTRG` (tous arrêts)
 
 #### 📋 Fonctionnalités v10.3.2
 
@@ -223,6 +303,7 @@ const aggregatedData = filteredData.map(row => ({
 7. ✅ **Migrations D1 complètes** : 0001-0030 appliquées en production
 8. ✅ **Conformité AFNOR NF E60-182** : Calculs TRS/TRG normalisés
 9. ✅ **Jauges TRS/TRG fonctionnelles** : Affichage correct basé sur justifications réelles
+10. ✅ **Courbes TRS/TRG différenciées** : TRS exclut arrêts planifiés, TRG inclut tous arrêts
 
 ---
 
