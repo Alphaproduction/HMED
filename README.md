@@ -5,13 +5,14 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://77a4b8ec.ch09.pages.dev
-- **API Health** : https://77a4b8ec.ch09.pages.dev/api/health
+- **URL principale** : https://4dc630b8.ch09.pages.dev
+- **API Health** : https://4dc630b8.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
-- **Version** : ✅ v10.3.3 (avec logs de debug)
-- **Fonctionnalité #7** : ✅ Menu contextuel reset (clic droit sur TOUTE la cellule)
+- **Version** : ✅ v10.3.3 FINAL (menu contextuel dans app.js)
+- **Fonctionnalité #7** : ✅ Menu contextuel reset (clic droit sur cellule)
 - **Cache** : ✅ Cache-busting activé - APP_VERSION: 10.3.3
+- **Debug** : ✅ Logs console actifs (F12 pour voir)
 
 ---
 
