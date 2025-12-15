@@ -2332,30 +2332,42 @@ class ProductionDashboard {
       
       let target = e.target;
       
-      // 🔧 v10.3.3: Accepter clic droit sur INPUT OU sur la cellule TD contenant l'input
-      let input = null;
+      // 🔧 v10.3.4: Accepter clic droit sur INPUT, TD contenant input, OU TD avec data-field (pour downtime)
+      let element = null;
+      let isInputElement = false;
       const supportedFields = ['quantity_produced', 'quantity_compliant', 'downtime_minutes'];
       
       // Cas 1: Clic direct sur input
       if (target.tagName === 'INPUT' && target.dataset.field) {
         console.log('📝 [MENU CONTEXTUEL] Cas 1: Clic direct sur INPUT', target.dataset.field);
         if (supportedFields.includes(target.dataset.field)) {
-          input = target;
-          console.log('✅ [MENU CONTEXTUEL] Input trouvé (direct):', input.dataset.field);
+          element = target;
+          isInputElement = true;
+          console.log('✅ [MENU CONTEXTUEL] Input trouvé (direct):', element.dataset.field);
         }
       } 
-      // Cas 2: Clic sur TD, chercher input dedans
+      // Cas 2: Clic sur TD avec data-field directement (downtime_minutes)
+      else if (target.tagName === 'TD' && target.dataset.field) {
+        console.log('📦 [MENU CONTEXTUEL] Cas 2: Clic sur TD avec data-field', target.dataset.field);
+        if (supportedFields.includes(target.dataset.field)) {
+          element = target;
+          isInputElement = false;
+          console.log('✅ [MENU CONTEXTUEL] TD trouvé (avec data-field):', target.dataset.field);
+        }
+      }
+      // Cas 3: Clic sur TD, chercher input dedans
       else if (target.tagName === 'TD') {
-        console.log('📦 [MENU CONTEXTUEL] Cas 2: Clic sur TD, recherche input...');
+        console.log('📦 [MENU CONTEXTUEL] Cas 3: Clic sur TD, recherche input...');
         for (const field of supportedFields) {
           const foundInput = target.querySelector(`input[data-field="${field}"]`);
           if (foundInput) {
-            input = foundInput;
+            element = foundInput;
+            isInputElement = true;
             console.log('✅ [MENU CONTEXTUEL] Input trouvé (dans TD):', field);
             break;
           }
         }
-        if (!input) {
+        if (!element) {
           console.log('❌ [MENU CONTEXTUEL] Aucun input trouvé dans TD');
         }
       } else {
@@ -2363,26 +2375,27 @@ class ProductionDashboard {
       }
       
       // Si pas trouvé, sortir
-      if (!input) {
-        console.log('⚠️ [MENU CONTEXTUEL] Pas d\'input trouvé, sortie');
+      if (!element) {
+        console.log('⚠️ [MENU CONTEXTUEL] Pas d\'élément trouvé, sortie');
         return;
       }
       
-      console.log('🎯 [MENU CONTEXTUEL] Input validé, création du menu...', {
-        field: input.dataset.field,
-        value: input.value
+      console.log('🎯 [MENU CONTEXTUEL] Élément validé, création du menu...', {
+        field: element.dataset.field,
+        value: isInputElement ? element.value : 'N/A (TD)',
+        isInput: isInputElement
       });
       
       e.preventDefault(); // Empêcher le menu contextuel par défaut
       
-      const row = input.closest('tr');
+      const row = element.closest('tr');
       if (!row) return;
       
-      const id = input.dataset.id;
-      const field = input.dataset.field;
+      const id = element.dataset.id;
+      const field = element.dataset.field;
       const hour = row.dataset.hour;
       const team = row.dataset.team;
-      const currentValue = input.value;
+      const currentValue = isInputElement ? element.value : row.querySelector('td[data-field="' + field + '"]')?.textContent?.trim() || '';
       
       // Nom du champ en français
       const fieldNames = {
@@ -2475,22 +2488,27 @@ class ProductionDashboard {
             const result = await response.json();
             console.log('✅ [RESET CELL] Cellule réinitialisée:', result);
             
-            // Mettre à jour l'interface (utiliser input au lieu de target)
-            input.value = '';
-            input.dataset.previousValue = '';
-            input.classList.add('show-zero-placeholder');
-            
-            // Si on reset quantity_produced, reset aussi quantity_compliant automatiquement
-            if (field === 'quantity_produced') {
-              const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-              if (compliantInput) {
-                compliantInput.value = '';
-                compliantInput.dataset.previousValue = '';
-                compliantInput.classList.add('show-zero-placeholder');
+            // Mettre à jour l'interface selon le type d'élément
+            if (isInputElement) {
+              element.value = '';
+              element.dataset.previousValue = '';
+              element.classList.add('show-zero-placeholder');
+              
+              // Si on reset quantity_produced, reset aussi quantity_compliant automatiquement
+              if (field === 'quantity_produced') {
+                const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+                if (compliantInput) {
+                  compliantInput.value = '';
+                  compliantInput.dataset.previousValue = '';
+                  compliantInput.classList.add('show-zero-placeholder');
+                }
               }
+            } else if (field === 'downtime_minutes') {
+              // Pour downtime_minutes (TD sans input), recalculer immédiatement
+              console.log('🔄 [RESET CELL] Cellule downtime réinitialisée, recalcul...');
             }
             
-            // Recalculer le downtime
+            // Recalculer le downtime (important pour tous les cas)
             self.updateDowntimeCell(row);
             
             // Notifier l'utilisateur
@@ -6006,7 +6024,7 @@ class ProductionDashboard {
         ${overtimeBadge}
         <span class="modern-rejects">${rejects}</span>
       </td>
-      <td ${overtimeTdStyle}>
+      <td ${overtimeTdStyle} data-field="downtime_minutes" data-id="${data.id || ''}">
         ${overtimeBadge}
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.is_justified || 0)}
       </td>
@@ -6208,7 +6226,7 @@ class ProductionDashboard {
         ${overtimeBadge}
         <span class="modern-rejects">${rejects}</span>
       </td>
-      <td>
+      <td data-field="downtime_minutes" data-id="${data.id || ''}">
         ${this.getSmartDowntimeDisplay(downtime, data.operator_comment, isBreakTime, data.hour, data.team_number, quantityProduced, data.is_justified || 0)}
       </td>
       <td>
