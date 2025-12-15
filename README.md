@@ -5,20 +5,20 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://ed139e94.ch09.pages.dev
-- **API Health** : https://ed139e94.ch09.pages.dev/api/health
+- **URL principale** : https://c6fefcdd.ch09.pages.dev
+- **API Health** : https://c6fefcdd.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
-- **Version** : ✅ v10.3.5 FINAL (menu contextuel clic SPAN/enfants)
-- **Fonctionnalité #7** : ✅ COMPLÈTE - Menu contextuel reset cellule (support SPAN)
+- **Version** : ✅ v10.3.6 FINAL (cellules vidées visuellement après reset)
+- **Fonctionnalité #7** : ✅ COMPLÈTE - Menu contextuel reset cellule + mise à jour UI
 - **Cache** : ✅ Cache-busting activé - APP_VERSION: 10.3.3
-- **Debug** : ✅ Logs console actifs v10.3.5 (F12 pour voir)
+- **Debug** : ✅ Logs console actifs v10.3.6 (F12 pour voir)
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v10.3.5 (2025-12-15) - MENU CONTEXTUEL SPAN/ENFANTS
+## 🔥 DERNIÈRE VERSION - v10.3.6 (2025-12-15) - CELLULES VIDÉES VISUELLEMENT
 
-### ✅ FIX FINAL : Clic droit sur SPAN dans cellule downtime maintenant détecté
+### ✅ FIX CRITIQUE : Les cellules se vident maintenant dans l'interface après reset
 
 **Symptômes** :
 - Le menu contextuel ne s'affichait pas lors d'un clic sur le **texte** de la cellule "Temps d'Arrêt"
@@ -756,4 +756,6 @@ Cliquez pour voir toutes les modifications et **restaurer** une version antérie
 ### 🔄 Synchronisation Automatique
 
 La synchronisation D1→D2 s'exécute automatiquement à **03h00 UTC** via cron-job.org.
+Pour vérifier : `curl https://ch09.pages.dev/api/history/sync/status`
+tiquement à **03h00 UTC** via cron-job.org.
 Pour vérifier : `curl https://ch09.pages.dev/api/history/sync/status`
