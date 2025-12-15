@@ -2484,13 +2484,24 @@ class ProductionDashboard {
         }
         
         try {
+          // 🔥 v10.3.8: Récupérer la date depuis le DOM (plus fiable que self.currentDate)
+          const dateInput = document.getElementById('productionDate');
+          const currentDate = dateInput ? dateInput.value : (self.currentDate || window.getLocalDateString());
+          
+          console.log('🔄 [RESET v10.3.8] Paramètres:', {
+            date: currentDate,
+            hour: hour,
+            team_number: parseInt(team),
+            field: field
+          });
+          
           // Appeler l'API pour reset la cellule dans D1
           const response = await fetch('/api/production/reset-cell', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               id: id,
-              date: self.currentDate,
+              date: currentDate,
               hour: hour,
               team_number: parseInt(team),
               field: field
