@@ -2053,8 +2053,32 @@ productionRoutes.post('/reset-cell', async (c) => {
     // Normaliser le format de l'heure
     const normalizedHour = normalizeHourFormat(hour)
     
+    // 🔥 v10.3.7: Cas spécial pour downtime_minutes
+    if (field === 'downtime_minutes') {
+      // Les arrêts sont dans downtime_justifications, pas dans production_data
+      // On doit SUPPRIMER toutes les justifications pour cette heure/équipe
+      const deleteResult = await DB.prepare(`
+        DELETE FROM downtime_justifications
+        WHERE production_date = ? 
+          AND hour = ? 
+          AND team_number = ?
+      `).bind(date, normalizedHour, team_number).run()
+      
+      console.log(`✅ [v10.3.7 RESET DOWNTIME] ${deleteResult.meta.changes} justification(s) supprimée(s) pour ${date} ${normalizedHour} T${team_number}`)
+      
+      // Mettre aussi downtime_minutes à NULL dans production_data (si présent)
+      await DB.prepare(`
+        UPDATE production_data 
+        SET downtime_minutes = NULL,
+            updated_at = datetime('now')
+        WHERE production_date = ? 
+          AND hour = ? 
+          AND team_number = ?
+      `).bind(date, normalizedHour, team_number).run()
+      
+    } 
     // Si quantity_produced est réinitialisé, réinitialiser aussi quantity_compliant
-    if (field === 'quantity_produced') {
+    else if (field === 'quantity_produced') {
       await DB.prepare(`
         UPDATE production_data 
         SET quantity_produced = NULL, 
