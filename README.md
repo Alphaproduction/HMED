@@ -5,11 +5,11 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://5b18f8f1.ch09.pages.dev
-- **API Health** : https://5b18f8f1.ch09.pages.dev/api/health
+- **URL principale** : https://be7cd1d3.ch09.pages.dev
+- **API Health** : https://be7cd1d3.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
-- **Fonctionnalité #7** : ✅ Menu contextuel reset (clic droit sur Qté Produite)
+- **Fonctionnalité #7** : ✅ Menu contextuel reset (clic droit sur TOUTE la cellule - pas juste l'input)
 - **Cache** : ✅ Cache-busting activé (toutes corrections visibles)
 
 ---
