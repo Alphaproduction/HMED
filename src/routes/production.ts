@@ -2023,3 +2023,83 @@ productionRoutes.post('/fix-team-assignments', async (c) => {
     }, 500)
   }
 })
+
+// 🆕 v10.3.2: RESET CELL - Réinitialiser une cellule spécifique dans D1
+productionRoutes.post('/reset-cell', async (c) => {
+  try {
+    const { DB } = c.env
+    const body = await c.req.json()
+    const { id, date, hour, team_number, field } = body
+    
+    console.log(`🔄 [v10.3.2 RESET CELL] Reset demandé:`, { id, date, hour, team_number, field })
+    
+    // Validation
+    if (!date || !hour || !team_number || !field) {
+      return c.json({
+        success: false,
+        error: 'Paramètres manquants: date, hour, team_number et field sont requis'
+      }, 400)
+    }
+    
+    // Champs autorisés pour reset
+    const allowedFields = ['quantity_produced', 'quantity_compliant', 'downtime_minutes']
+    if (!allowedFields.includes(field)) {
+      return c.json({
+        success: false,
+        error: `Champ non autorisé: ${field}. Champs autorisés: ${allowedFields.join(', ')}`
+      }, 400)
+    }
+    
+    // Normaliser le format de l'heure
+    const normalizedHour = normalizeHourFormat(hour)
+    
+    // Si quantity_produced est réinitialisé, réinitialiser aussi quantity_compliant
+    if (field === 'quantity_produced') {
+      await DB.prepare(`
+        UPDATE production_data 
+        SET quantity_produced = NULL, 
+            quantity_compliant = NULL,
+            updated_at = datetime('now')
+        WHERE production_date = ? 
+          AND hour = ? 
+          AND team_number = ?
+      `).bind(date, normalizedHour, team_number).run()
+      
+      console.log(`✅ [v10.3.2 RESET CELL] quantity_produced et quantity_compliant réinitialisés pour ${date} ${normalizedHour} T${team_number}`)
+      
+    } else {
+      // Réinitialiser le champ spécifique
+      await DB.prepare(`
+        UPDATE production_data 
+        SET ${field} = NULL,
+            updated_at = datetime('now')
+        WHERE production_date = ? 
+          AND hour = ? 
+          AND team_number = ?
+      `).bind(date, normalizedHour, team_number).run()
+      
+      console.log(`✅ [v10.3.2 RESET CELL] ${field} réinitialisé pour ${date} ${normalizedHour} T${team_number}`)
+    }
+    
+    // Récupérer l'entrée mise à jour
+    const updatedEntry = await DB.prepare(`
+      SELECT * FROM production_data
+      WHERE production_date = ? 
+        AND hour = ? 
+        AND team_number = ?
+    `).bind(date, normalizedHour, team_number).first()
+    
+    return c.json({
+      success: true,
+      message: `Cellule ${field} réinitialisée avec succès`,
+      data: updatedEntry
+    })
+    
+  } catch (error) {
+    console.error('❌ [v10.3.2 RESET CELL] Erreur:', error)
+    return c.json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur inconnue'
+    }, 500)
+  }
+})

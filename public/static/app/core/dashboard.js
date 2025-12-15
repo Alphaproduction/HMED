@@ -1485,6 +1485,142 @@ export class ProductionDashboard {
       }
     });
     
+    // 🆕 v10.3.2: MENU CONTEXTUEL (CLIC DROIT) pour reset cellule quantity_produced
+    document.addEventListener('contextmenu', async (e) => {
+      const target = e.target;
+      
+      // Vérifier que c'est un input de quantity_produced
+      if (!target.matches('input[data-field="quantity_produced"]')) return;
+      
+      e.preventDefault(); // Empêcher le menu contextuel par défaut
+      
+      const row = target.closest('tr');
+      if (!row) return;
+      
+      const id = target.dataset.id;
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      const currentValue = target.value;
+      
+      // Capturer le contexte this pour l'utiliser dans les callbacks
+      const self = this;
+      
+      // Créer le menu contextuel personnalisé
+      const menu = document.createElement('div');
+      menu.className = 'custom-context-menu';
+      menu.style.cssText = `
+        position: fixed;
+        top: ${e.clientY}px;
+        left: ${e.clientX}px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 10000;
+        min-width: 200px;
+        padding: 8px 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      `;
+      
+      menu.innerHTML = `
+        <div style="padding: 8px 16px; font-size: 12px; color: #666; font-weight: 600; border-bottom: 1px solid #eee;">
+          ${hour} - Équipe ${team}
+        </div>
+        <div class="reset-cell-option" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s;">
+          <span style="font-size: 18px;">🔄</span>
+          <div>
+            <div style="font-weight: 500; color: #333;">Réinitialiser la cellule</div>
+            <div style="font-size: 11px; color: #666;">Supprimer la valeur dans D1</div>
+          </div>
+        </div>
+        ${currentValue ? `
+        <div style="padding: 8px 16px; font-size: 11px; color: #999; border-top: 1px solid #eee;">
+          Valeur actuelle: ${currentValue}
+        </div>
+        ` : ''}
+      `;
+      
+      document.body.appendChild(menu);
+      
+      // Effet hover
+      const resetOption = menu.querySelector('.reset-cell-option');
+      resetOption.addEventListener('mouseenter', () => {
+        resetOption.style.background = '#f5f5f5';
+      });
+      resetOption.addEventListener('mouseleave', () => {
+        resetOption.style.background = 'transparent';
+      });
+      
+      // Gérer le clic sur "Réinitialiser"
+      resetOption.addEventListener('click', async () => {
+        menu.remove();
+        
+        if (!confirm(`Voulez-vous vraiment réinitialiser la quantité produite pour ${hour} Équipe ${team} ?\n\nCette action supprimera la valeur de la base de données D1.`)) {
+          return;
+        }
+        
+        try {
+          // Appeler l'API pour reset la cellule dans D1
+          const response = await fetch('/api/production/reset-cell', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: id,
+              date: self.currentDate,
+              hour: hour,
+              team_number: parseInt(team),
+              field: 'quantity_produced'
+            })
+          });
+          
+          if (response.ok) {
+            const result = await response.json();
+            console.log('✅ [RESET CELL] Cellule réinitialisée:', result);
+            
+            // Mettre à jour l'interface
+            target.value = '';
+            target.dataset.previousValue = '';
+            target.classList.add('show-zero-placeholder');
+            
+            // Mettre à jour quantity_compliant aussi
+            const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+            if (compliantInput) {
+              compliantInput.value = '';
+              compliantInput.dataset.previousValue = '';
+              compliantInput.classList.add('show-zero-placeholder');
+            }
+            
+            // Recalculer le downtime
+            self.updateDowntimeCell(row);
+            
+            // Notifier l'utilisateur
+            alert('✅ Cellule réinitialisée avec succès dans D1');
+            
+            // Recharger les données pour synchroniser
+            self.loadProductionData();
+            
+          } else {
+            const error = await response.json();
+            console.error('❌ [RESET CELL] Erreur:', error);
+            alert('❌ Erreur lors de la réinitialisation: ' + (error.message || 'Erreur inconnue'));
+          }
+          
+        } catch (error) {
+          console.error('❌ [RESET CELL] Erreur réseau:', error);
+          alert('❌ Erreur réseau lors de la réinitialisation');
+        }
+      });
+      
+      // Fermer le menu si on clique ailleurs
+      const closeMenu = (event) => {
+        if (!menu.contains(event.target)) {
+          menu.remove();
+          document.removeEventListener('click', closeMenu);
+        }
+      };
+      setTimeout(() => document.addEventListener('click', closeMenu), 0);
+    });
+    
     // 🆕 DÉLÉGATION D'ÉVÉNEMENTS: AUTO-COPIE ET CALCULS TEMPS RÉEL
     document.addEventListener('input', (e) => {
       const target = e.target;
