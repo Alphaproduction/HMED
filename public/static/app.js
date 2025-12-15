@@ -2319,6 +2319,208 @@ class ProductionDashboard {
         });
       }
     });
+    
+    // 🆕 v10.3.3: MENU CONTEXTUEL (CLIC DROIT) pour reset cellule (quantity_produced, quantity_compliant, downtime_minutes)
+    console.log('🚀 [DEBUG v10.3.3] Attachement event listener contextmenu...');
+    document.addEventListener('contextmenu', async (e) => {
+      console.log('🖱️ [MENU CONTEXTUEL v10.3.3] Clic droit détecté!', {
+        target: e.target,
+        tagName: e.target.tagName,
+        classList: e.target.classList ? Array.from(e.target.classList) : [],
+        dataset: e.target.dataset
+      });
+      
+      let target = e.target;
+      
+      // 🔧 v10.3.3: Accepter clic droit sur INPUT OU sur la cellule TD contenant l'input
+      let input = null;
+      const supportedFields = ['quantity_produced', 'quantity_compliant', 'downtime_minutes'];
+      
+      // Cas 1: Clic direct sur input
+      if (target.tagName === 'INPUT' && target.dataset.field) {
+        console.log('📝 [MENU CONTEXTUEL] Cas 1: Clic direct sur INPUT', target.dataset.field);
+        if (supportedFields.includes(target.dataset.field)) {
+          input = target;
+          console.log('✅ [MENU CONTEXTUEL] Input trouvé (direct):', input.dataset.field);
+        }
+      } 
+      // Cas 2: Clic sur TD, chercher input dedans
+      else if (target.tagName === 'TD') {
+        console.log('📦 [MENU CONTEXTUEL] Cas 2: Clic sur TD, recherche input...');
+        for (const field of supportedFields) {
+          const foundInput = target.querySelector(`input[data-field="${field}"]`);
+          if (foundInput) {
+            input = foundInput;
+            console.log('✅ [MENU CONTEXTUEL] Input trouvé (dans TD):', field);
+            break;
+          }
+        }
+        if (!input) {
+          console.log('❌ [MENU CONTEXTUEL] Aucun input trouvé dans TD');
+        }
+      } else {
+        console.log('❌ [MENU CONTEXTUEL] Ni INPUT ni TD, tagName:', target.tagName);
+      }
+      
+      // Si pas trouvé, sortir
+      if (!input) {
+        console.log('⚠️ [MENU CONTEXTUEL] Pas d\'input trouvé, sortie');
+        return;
+      }
+      
+      console.log('🎯 [MENU CONTEXTUEL] Input validé, création du menu...', {
+        field: input.dataset.field,
+        value: input.value
+      });
+      
+      e.preventDefault(); // Empêcher le menu contextuel par défaut
+      
+      const row = input.closest('tr');
+      if (!row) return;
+      
+      const id = input.dataset.id;
+      const field = input.dataset.field;
+      const hour = row.dataset.hour;
+      const team = row.dataset.team;
+      const currentValue = input.value;
+      
+      // Nom du champ en français
+      const fieldNames = {
+        'quantity_produced': 'Quantité Produite',
+        'quantity_compliant': 'Quantité Conforme',
+        'downtime_minutes': 'Temps d\'Arrêt'
+      };
+      const fieldDisplayName = fieldNames[field] || field;
+      
+      // Capturer le contexte this pour l'utiliser dans les callbacks
+      const self = this;
+      
+      // Créer le menu contextuel personnalisé
+      const menu = document.createElement('div');
+      menu.className = 'custom-context-menu';
+      menu.style.cssText = `
+        position: fixed;
+        top: ${e.clientY}px;
+        left: ${e.clientX}px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 10000;
+        min-width: 220px;
+        padding: 8px 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      `;
+      
+      menu.innerHTML = `
+        <div style="padding: 8px 16px; font-size: 12px; color: #666; font-weight: 600; border-bottom: 1px solid #eee;">
+          ${hour} - Équipe ${team}
+        </div>
+        <div style="padding: 4px 16px; font-size: 11px; color: #999;">
+          Champ: ${fieldDisplayName}
+        </div>
+        <div class="reset-cell-option" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s;">
+          <span style="font-size: 18px;">🔄</span>
+          <div>
+            <div style="font-weight: 500; color: #333;">Réinitialiser la cellule</div>
+            <div style="font-size: 11px; color: #666;">Supprimer la valeur dans D1</div>
+          </div>
+        </div>
+        ${currentValue ? `
+        <div style="padding: 8px 16px; font-size: 11px; color: #999; border-top: 1px solid #eee;">
+          Valeur actuelle: ${currentValue}
+        </div>
+        ` : ''}
+      `;
+      
+      document.body.appendChild(menu);
+      console.log('✅ [MENU CONTEXTUEL] Menu ajouté au DOM!', {
+        position: `${e.clientX}px, ${e.clientY}px`,
+        zIndex: menu.style.zIndex,
+        menuElement: menu
+      });
+      
+      // Effet hover
+      const resetOption = menu.querySelector('.reset-cell-option');
+      resetOption.addEventListener('mouseenter', () => {
+        resetOption.style.background = '#f5f5f5';
+      });
+      resetOption.addEventListener('mouseleave', () => {
+        resetOption.style.background = 'transparent';
+      });
+      
+      // Gérer le clic sur "Réinitialiser"
+      resetOption.addEventListener('click', async () => {
+        menu.remove();
+        
+        if (!confirm(`Voulez-vous vraiment réinitialiser "${fieldDisplayName}" pour ${hour} Équipe ${team} ?\n\nCette action supprimera la valeur de la base de données D1.`)) {
+          return;
+        }
+        
+        try {
+          // Appeler l'API pour reset la cellule dans D1
+          const response = await fetch('/api/production/reset-cell', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: id,
+              date: self.currentDate,
+              hour: hour,
+              team_number: parseInt(team),
+              field: field
+            })
+          });
+          
+          if (response.ok) {
+            const result = await response.json();
+            console.log('✅ [RESET CELL] Cellule réinitialisée:', result);
+            
+            // Mettre à jour l'interface (utiliser input au lieu de target)
+            input.value = '';
+            input.dataset.previousValue = '';
+            input.classList.add('show-zero-placeholder');
+            
+            // Si on reset quantity_produced, reset aussi quantity_compliant automatiquement
+            if (field === 'quantity_produced') {
+              const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+              if (compliantInput) {
+                compliantInput.value = '';
+                compliantInput.dataset.previousValue = '';
+                compliantInput.classList.add('show-zero-placeholder');
+              }
+            }
+            
+            // Recalculer le downtime
+            self.updateDowntimeCell(row);
+            
+            // Notifier l'utilisateur
+            alert('✅ Cellule réinitialisée avec succès dans D1');
+            
+            // Recharger les données pour synchroniser
+            self.loadProductionData();
+            
+          } else {
+            const error = await response.json();
+            console.error('❌ [RESET CELL] Erreur:', error);
+            alert('❌ Erreur lors de la réinitialisation: ' + (error.message || 'Erreur inconnue'));
+          }
+          
+        } catch (error) {
+          console.error('❌ [RESET CELL] Erreur réseau:', error);
+          alert('❌ Erreur réseau lors de la réinitialisation');
+        }
+      });
+      
+      // Fermer le menu si on clique ailleurs
+      const closeMenu = (event) => {
+        if (!menu.contains(event.target)) {
+          menu.remove();
+          document.removeEventListener('click', closeMenu);
+        }
+      };
+      setTimeout(() => document.addEventListener('click', closeMenu), 0);
+    });
+    console.log('✅ [DEBUG v10.3.3] Event listener contextmenu attaché!');
   }
   
   // 🆕 NOUVELLE FONCTION: Gestion de la modification de "Qté Produite"
