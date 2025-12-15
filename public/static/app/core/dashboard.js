@@ -1485,22 +1485,52 @@ export class ProductionDashboard {
       }
     });
     
-    // 🆕 v10.3.2: MENU CONTEXTUEL (CLIC DROIT) pour reset cellule quantity_produced
+    // 🆕 v10.3.2: MENU CONTEXTUEL (CLIC DROIT) pour reset cellule (quantity_produced, quantity_compliant, downtime_minutes)
     document.addEventListener('contextmenu', async (e) => {
-      const target = e.target;
+      let target = e.target;
       
-      // Vérifier que c'est un input de quantity_produced
-      if (!target.matches('input[data-field="quantity_produced"]')) return;
+      // 🔧 v10.3.3: Accepter clic droit sur INPUT OU sur la cellule TD contenant l'input
+      let input = null;
+      const supportedFields = ['quantity_produced', 'quantity_compliant', 'downtime_minutes'];
+      
+      // Cas 1: Clic direct sur input
+      if (target.tagName === 'INPUT' && target.dataset.field) {
+        if (supportedFields.includes(target.dataset.field)) {
+          input = target;
+        }
+      } 
+      // Cas 2: Clic sur TD, chercher input dedans
+      else if (target.tagName === 'TD') {
+        for (const field of supportedFields) {
+          const foundInput = target.querySelector(`input[data-field="${field}"]`);
+          if (foundInput) {
+            input = foundInput;
+            break;
+          }
+        }
+      }
+      
+      // Si pas trouvé, sortir
+      if (!input) return;
       
       e.preventDefault(); // Empêcher le menu contextuel par défaut
       
-      const row = target.closest('tr');
+      const row = input.closest('tr');
       if (!row) return;
       
-      const id = target.dataset.id;
+      const id = input.dataset.id;
+      const field = input.dataset.field;
       const hour = row.dataset.hour;
       const team = row.dataset.team;
-      const currentValue = target.value;
+      const currentValue = input.value;
+      
+      // Nom du champ en français
+      const fieldNames = {
+        'quantity_produced': 'Quantité Produite',
+        'quantity_compliant': 'Quantité Conforme',
+        'downtime_minutes': 'Temps d\'Arrêt'
+      };
+      const fieldDisplayName = fieldNames[field] || field;
       
       // Capturer le contexte this pour l'utiliser dans les callbacks
       const self = this;
@@ -1517,7 +1547,7 @@ export class ProductionDashboard {
         border-radius: 8px;
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         z-index: 10000;
-        min-width: 200px;
+        min-width: 220px;
         padding: 8px 0;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       `;
@@ -1525,6 +1555,9 @@ export class ProductionDashboard {
       menu.innerHTML = `
         <div style="padding: 8px 16px; font-size: 12px; color: #666; font-weight: 600; border-bottom: 1px solid #eee;">
           ${hour} - Équipe ${team}
+        </div>
+        <div style="padding: 4px 16px; font-size: 11px; color: #999;">
+          Champ: ${fieldDisplayName}
         </div>
         <div class="reset-cell-option" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s;">
           <span style="font-size: 18px;">🔄</span>
@@ -1555,7 +1588,7 @@ export class ProductionDashboard {
       resetOption.addEventListener('click', async () => {
         menu.remove();
         
-        if (!confirm(`Voulez-vous vraiment réinitialiser la quantité produite pour ${hour} Équipe ${team} ?\n\nCette action supprimera la valeur de la base de données D1.`)) {
+        if (!confirm(`Voulez-vous vraiment réinitialiser "${fieldDisplayName}" pour ${hour} Équipe ${team} ?\n\nCette action supprimera la valeur de la base de données D1.`)) {
           return;
         }
         
@@ -1569,7 +1602,7 @@ export class ProductionDashboard {
               date: self.currentDate,
               hour: hour,
               team_number: parseInt(team),
-              field: 'quantity_produced'
+              field: field
             })
           });
           
@@ -1577,17 +1610,19 @@ export class ProductionDashboard {
             const result = await response.json();
             console.log('✅ [RESET CELL] Cellule réinitialisée:', result);
             
-            // Mettre à jour l'interface
-            target.value = '';
-            target.dataset.previousValue = '';
-            target.classList.add('show-zero-placeholder');
+            // Mettre à jour l'interface (utiliser input au lieu de target)
+            input.value = '';
+            input.dataset.previousValue = '';
+            input.classList.add('show-zero-placeholder');
             
-            // Mettre à jour quantity_compliant aussi
-            const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
-            if (compliantInput) {
-              compliantInput.value = '';
-              compliantInput.dataset.previousValue = '';
-              compliantInput.classList.add('show-zero-placeholder');
+            // Si on reset quantity_produced, reset aussi quantity_compliant automatiquement
+            if (field === 'quantity_produced') {
+              const compliantInput = row.querySelector('[data-field="quantity_compliant"]');
+              if (compliantInput) {
+                compliantInput.value = '';
+                compliantInput.dataset.previousValue = '';
+                compliantInput.classList.add('show-zero-placeholder');
+              }
             }
             
             // Recalculer le downtime
