@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Menu Contextuel - v10.3.2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .test-cell {
+            border: 2px solid #ddd;
+            padding: 8px;
+            background: white;
+            width: 200px;
+        }
+        .test-cell input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        .test-cell input:focus {
+            outline: 2px solid #4F46E5;
+            border-color: #4F46E5;
+        }
+        .status-box {
+            padding: 16px;
+            border-radius: 8px;
+            margin: 16px 0;
+            font-weight: 500;
+        }
+        .status-success {
+            background: #D1FAE5;
+            color: #065F46;
+            border: 2px solid #10B981;
+        }
+        .status-error {
+            background: #FEE2E2;
+            color: #991B1B;
+            border: 2px solid #EF4444;
+        }
+        .status-info {
+            background: #DBEAFE;
+            color: #1E40AF;
+            border: 2px solid #3B82F6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto bg-white rounded-lg shadow-lg p-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">
+            <i class="fas fa-mouse-pointer text-indigo-600"></i>
+            Test Menu Contextuel Reset Cellule
+        </h1>
+        <p class="text-gray-600 mb-6">Version 10.3.2 - Diagnostic fonctionnalité clic droit</p>
+        
+        <div class="status-box status-info">
+            <div class="flex items-center gap-2 mb-2">
+                <i class="fas fa-info-circle"></i>
+                <strong>Instructions:</strong>
+            </div>
+            <ol class="list-decimal ml-6 space-y-1">
+                <li>Faites un <strong>CLIC DROIT</strong> sur le champ "Quantité Produite" ci-dessous</li>
+                <li>Un menu contextuel personnalisé devrait apparaître</li>
+                <li>Vérifiez que l'option "🔄 Réinitialiser la cellule" est visible</li>
+            </ol>
+        </div>
+
+        <div class="my-8">
+            <h2 class="text-xl font-semibold mb-4">Cellule de test:</h2>
+            <table class="w-full border-collapse">
+                <thead>
+                    <tr class="bg-gray-200">
+                        <th class="border p-2">Heure</th>
+                        <th class="border p-2">Équipe</th>
+                        <th class="border p-2">Quantité Produite</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr data-hour="05h-06h" data-team="1">
+                        <td class="border p-2">05h-06h</td>
+                        <td class="border p-2">Équipe 1</td>
+                        <td class="border p-2">
+                            <input 
+                                type="number" 
+                                data-field="quantity_produced" 
+                                data-id="test-123"
+                                value="1200"
+                                placeholder="Entrez une quantité"
+                                class="w-full px-2 py-1 border rounded"
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="test-results" class="space-y-4">
+            <div class="status-box status-info">
+                <strong>📋 Statut:</strong> En attente du test...
+            </div>
+        </div>
+
+        <div class="mt-8 p-4 bg-gray-50 rounded-lg">
+            <h3 class="font-semibold mb-2">🔍 Diagnostic technique:</h3>
+            <div id="diagnostic" class="space-y-2 text-sm">
+                <div>⏳ Chargement du diagnostic...</div>
+            </div>
+        </div>
+
+        <div class="mt-6 p-4 bg-blue-50 rounded-lg">
+            <h3 class="font-semibold mb-2">💡 Si le menu contextuel n'apparaît pas:</h3>
+            <ul class="list-disc ml-6 space-y-1 text-sm">
+                <li>Videz le cache de votre navigateur: <kbd>Ctrl+Shift+R</kbd> (Windows) ou <kbd>Cmd+Shift+R</kbd> (Mac)</li>
+                <li>Ouvrez en mode navigation privée: <kbd>Ctrl+Shift+N</kbd></li>
+                <li>Vérifiez la console développeur (F12) pour d'éventuelles erreurs</li>
+                <li>Assurez-vous d'utiliser la dernière URL: <a href="https://5b18f8f1.ch09.pages.dev" class="text-blue-600 underline">https://5b18f8f1.ch09.pages.dev</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <script type="module">
+        // Simuler le contexte du dashboard
+        const mockDashboard = {
+            currentDate: '2025-12-14',
+            loadProductionData: () => {
+                console.log('✅ [Mock] loadProductionData appelé');
+                document.getElementById('test-results').innerHTML = `
+                    <div class="status-box status-success">
+                        <strong>✅ Succès!</strong> Le menu contextuel fonctionne correctement.
+                        <div class="mt-2 text-sm">
+                            L'API de reset aurait été appelée avec les paramètres suivants:
+                            <pre class="mt-2 p-2 bg-white rounded">
+{
+  "date": "2025-12-14",
+  "hour": "05h-06h",
+  "team_number": 1,
+  "field": "quantity_produced"
+}</pre>
+                        </div>
+                    </div>
+                `;
+            },
+            updateDowntimeCell: (row) => {
+                console.log('✅ [Mock] updateDowntimeCell appelé', row);
+            }
+        };
+
+        // Diagnostic: Vérifier le chargement du code
+        setTimeout(() => {
+            const diagnosticDiv = document.getElementById('diagnostic');
+            const checks = [];
+            
+            // Vérifier que l'input existe
+            const input = document.querySelector('input[data-field="quantity_produced"]');
+            checks.push({
+                name: 'Input quantity_produced trouvé',
+                status: !!input,
+                detail: input ? `ID: ${input.dataset.id}, Valeur: ${input.value}` : 'Non trouvé'
+            });
+
+            // Vérifier que la row a les data attributes
+            const row = document.querySelector('tr[data-hour]');
+            checks.push({
+                name: 'Row avec data-hour trouvé',
+                status: !!row,
+                detail: row ? `hour: ${row.dataset.hour}, team: ${row.dataset.team}` : 'Non trouvé'
+            });
+
+            // Afficher les résultats
+            diagnosticDiv.innerHTML = checks.map(check => `
+                <div class="flex items-center gap-2">
+                    <span class="${check.status ? 'text-green-600' : 'text-red-600'}">
+                        ${check.status ? '✅' : '❌'}
+                    </span>
+                    <strong>${check.name}:</strong>
+                    <span class="text-gray-600">${check.detail}</span>
+                </div>
+            `).join('');
+        }, 100);
+
+        // 🆕 COPIE EXACTE DU CODE DU MENU CONTEXTUEL DE dashboard.js (ligne 1489)
+        document.addEventListener('contextmenu', async (e) => {
+            const target = e.target;
+            
+            // Vérifier que c'est un input de quantity_produced
+            if (!target.matches('input[data-field="quantity_produced"]')) return;
+            
+            e.preventDefault(); // Empêcher le menu contextuel par défaut
+            
+            const row = target.closest('tr');
+            if (!row) return;
+            
+            const id = target.dataset.id;
+            const hour = row.dataset.hour;
+            const team = row.dataset.team;
+            const currentValue = target.value;
+            
+            console.log('✅ [MENU CONTEXTUEL] Clic droit détecté!', { id, hour, team, currentValue });
+            
+            // Capturer le contexte pour l'utiliser dans les callbacks
+            const self = mockDashboard;
+            
+            // Créer le menu contextuel personnalisé
+            const menu = document.createElement('div');
+            menu.className = 'custom-context-menu';
+            menu.style.cssText = `
+                position: fixed;
+                top: ${e.clientY}px;
+                left: ${e.clientX}px;
+                background: white;
+                border: 1px solid #ddd;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                z-index: 10000;
+                min-width: 200px;
+                padding: 8px 0;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            `;
+            
+            menu.innerHTML = `
+                <div style="padding: 8px 16px; font-size: 12px; color: #666; font-weight: 600; border-bottom: 1px solid #eee;">
+                    ${hour} - Équipe ${team}
+                </div>
+                <div class="reset-cell-option" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s;">
+                    <span style="font-size: 18px;">🔄</span>
+                    <div>
+                        <div style="font-weight: 500; color: #333;">Réinitialiser la cellule</div>
+                        <div style="font-size: 11px; color: #666;">Supprimer la valeur dans D1</div>
+                    </div>
+                </div>
+                ${currentValue ? `
+                <div style="padding: 8px 16px; font-size: 11px; color: #999; border-top: 1px solid #eee;">
+                    Valeur actuelle: ${currentValue}
+                </div>
+                ` : ''}
+            `;
+            
+            document.body.appendChild(menu);
+            console.log('✅ [MENU CONTEXTUEL] Menu affiché');
+            
+            // Effet hover
+            const resetOption = menu.querySelector('.reset-cell-option');
+            resetOption.addEventListener('mouseenter', () => {
+                resetOption.style.background = '#f5f5f5';
+            });
+            resetOption.addEventListener('mouseleave', () => {
+                resetOption.style.background = 'transparent';
+            });
+            
+            // Gérer le clic sur "Réinitialiser"
+            resetOption.addEventListener('click', async () => {
+                menu.remove();
+                
+                if (!confirm(`Voulez-vous vraiment réinitialiser la quantité produite pour ${hour} Équipe ${team} ?\n\nCette action supprimera la valeur de la base de données D1.`)) {
+                    return;
+                }
+                
+                console.log('✅ [MOCK] Appel API /api/production/reset-cell', {
+                    id, 
+                    date: self.currentDate,
+                    hour,
+                    team_number: parseInt(team),
+                    field: 'quantity_produced'
+                });
+                
+                // Mettre à jour l'interface (simulation)
+                target.value = '';
+                target.classList.add('bg-yellow-100');
+                
+                // Notifier l'utilisateur
+                alert('✅ [MODE TEST] Cellule réinitialisée avec succès!\n\nEn production, cela supprimerait la valeur dans D1.');
+                
+                // Recharger les données (simulation)
+                self.loadProductionData();
+            });
+            
+            // Fermer le menu si on clique ailleurs
+            const closeMenu = (event) => {
+                if (!menu.contains(event.target)) {
+                    menu.remove();
+                    document.removeEventListener('click', closeMenu);
+                }
+            };
+            setTimeout(() => document.addEventListener('click', closeMenu), 0);
+        });
+
+        console.log('✅ [TEST] Event listener contextmenu attaché');
+    </script>
+</body>
+</html>
