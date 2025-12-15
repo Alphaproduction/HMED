@@ -2332,10 +2332,23 @@ class ProductionDashboard {
       
       let target = e.target;
       
-      // 🔧 v10.3.4: Accepter clic droit sur INPUT, TD contenant input, OU TD avec data-field (pour downtime)
+      // 🔧 v10.3.5: Remonter au parent TD si clic sur élément enfant (SPAN, DIV, etc.)
+      let tdElement = null;
+      if (target.tagName === 'TD') {
+        tdElement = target;
+      } else if (target.closest) {
+        tdElement = target.closest('td');
+      }
+      
       let element = null;
       let isInputElement = false;
       const supportedFields = ['quantity_produced', 'quantity_compliant', 'downtime_minutes'];
+      
+      console.log('🖱️ [MENU CONTEXTUEL v10.3.5] Clic détecté:', {
+        target: target.tagName,
+        tdFound: tdElement ? 'OUI' : 'NON',
+        tdDataField: tdElement?.dataset?.field || 'aucun'
+      });
       
       // Cas 1: Clic direct sur input
       if (target.tagName === 'INPUT' && target.dataset.field) {
@@ -2346,20 +2359,20 @@ class ProductionDashboard {
           console.log('✅ [MENU CONTEXTUEL] Input trouvé (direct):', element.dataset.field);
         }
       } 
-      // Cas 2: Clic sur TD avec data-field directement (downtime_minutes)
-      else if (target.tagName === 'TD' && target.dataset.field) {
-        console.log('📦 [MENU CONTEXTUEL] Cas 2: Clic sur TD avec data-field', target.dataset.field);
-        if (supportedFields.includes(target.dataset.field)) {
-          element = target;
+      // Cas 2: TD avec data-field directement (downtime_minutes)
+      else if (tdElement && tdElement.dataset.field) {
+        console.log('📦 [MENU CONTEXTUEL] Cas 2: TD avec data-field trouvé', tdElement.dataset.field);
+        if (supportedFields.includes(tdElement.dataset.field)) {
+          element = tdElement;
           isInputElement = false;
-          console.log('✅ [MENU CONTEXTUEL] TD trouvé (avec data-field):', target.dataset.field);
+          console.log('✅ [MENU CONTEXTUEL] TD validé (data-field):', tdElement.dataset.field);
         }
       }
-      // Cas 3: Clic sur TD, chercher input dedans
-      else if (target.tagName === 'TD') {
-        console.log('📦 [MENU CONTEXTUEL] Cas 3: Clic sur TD, recherche input...');
+      // Cas 3: TD contenant un input
+      else if (tdElement) {
+        console.log('📦 [MENU CONTEXTUEL] Cas 3: TD trouvé, recherche input...');
         for (const field of supportedFields) {
-          const foundInput = target.querySelector(`input[data-field="${field}"]`);
+          const foundInput = tdElement.querySelector(`input[data-field="${field}"]`);
           if (foundInput) {
             element = foundInput;
             isInputElement = true;
@@ -2371,7 +2384,7 @@ class ProductionDashboard {
           console.log('❌ [MENU CONTEXTUEL] Aucun input trouvé dans TD');
         }
       } else {
-        console.log('❌ [MENU CONTEXTUEL] Ni INPUT ni TD, tagName:', target.tagName);
+        console.log('❌ [MENU CONTEXTUEL] Aucun TD trouvé, tagName:', target.tagName);
       }
       
       // Si pas trouvé, sortir
