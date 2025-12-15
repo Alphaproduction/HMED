@@ -1,22 +1,77 @@
-# 📊 Tableau de Bord Production Cosmétique - v10.3.2
+# 📊 Tableau de Bord Production Cosmétique - v10.3.4
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://4dc630b8.ch09.pages.dev
-- **API Health** : https://4dc630b8.ch09.pages.dev/api/health
+- **URL principale** : https://33c7953e.ch09.pages.dev
+- **API Health** : https://33c7953e.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
-- **Version** : ✅ v10.3.3 FINAL (menu contextuel dans app.js)
-- **Fonctionnalité #7** : ✅ Menu contextuel reset (clic droit sur cellule)
+- **Version** : ✅ v10.3.4 FINAL (reset downtime 100% fonctionnel)
+- **Fonctionnalité #7** : ✅ COMPLÈTE - Menu contextuel reset cellule (TD + INPUT)
 - **Cache** : ✅ Cache-busting activé - APP_VERSION: 10.3.3
 - **Debug** : ✅ Logs console actifs (F12 pour voir)
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v10.3.2 (2025-12-14) - JUSTIFICATIONS D'ARRÊTS COMPLÈTES
+## 🔥 DERNIÈRE VERSION - v10.3.4 (2025-12-15) - RESET CELLULE DOWNTIME 100% FONCTIONNEL
+
+### ✅ CORRECTION FINALE : Reset cellule "Temps d'Arrêt" maintenant opérationnel
+
+**Symptômes** :
+- Le menu contextuel fonctionnait pour "Quantité Produite" et "Quantité Conforme" ✅
+- **MAIS** ne fonctionnait PAS pour la cellule "Temps d'Arrêt" ❌
+- Clic droit sur la cellule downtime n'affichait aucun menu contextuel
+
+**Cause racine** :
+- Le code du menu contextuel cherchait un élément `<input data-field="downtime_minutes">`
+- **MAIS** la cellule "Temps d'Arrêt" est une `<td>` sans `<input>` (affichage HTML uniquement)
+- La cellule TD n'avait pas l'attribut `data-field="downtime_minutes"` requis
+- Résultat : le menu contextuel ne détectait pas la cellule
+
+**Solution appliquée** :
+1. ✅ Ajout de `data-field="downtime_minutes"` sur les cellules TD arrêts (lignes 6009 et 6211)
+2. ✅ Adaptation du menu contextuel pour supporter 3 types d'éléments :
+   - `<input data-field="...">` (cas quantity_produced, quantity_compliant)
+   - `<td data-field="...">` (cas downtime_minutes - NOUVEAU)
+   - `<td>` contenant un `<input data-field="...">` (cas général)
+3. ✅ Gestion intelligente selon le type d'élément :
+   - Si INPUT → réinitialise `input.value`
+   - Si TD → recalcule automatiquement le downtime
+4. ✅ API `/api/production/reset-cell` déjà compatible avec `downtime_minutes`
+
+**Résultat final** :
+- ✅ Clic droit sur n'importe quelle cellule "Temps d'Arrêt" = menu contextuel
+- ✅ Option "Réinitialiser la cellule" fonctionnelle
+- ✅ Reset dans D1 + recalcul automatique
+- ✅ Interface mise à jour instantanément après reset
+- ✅ Support complet 3 champs : quantity_produced, quantity_compliant, **downtime_minutes**
+
+**Test** :
+1. Aller sur https://33c7953e.ch09.pages.dev
+2. Ouvrir le tableau de production
+3. **Clic droit sur n'importe quelle cellule "Temps d'Arrêt"**
+4. Menu contextuel apparaît avec "Réinitialiser la cellule"
+5. Confirmer → cellule réinitialisée dans D1
+
+---
+
+## 📚 Historique des versions v10.3.x
+
+### v10.3.4 (2025-12-15) - RESET DOWNTIME FINALISÉ
+- ✅ FIX FINAL : Reset cellule "Temps d'Arrêt" maintenant fonctionnel
+- ✅ Ajout `data-field="downtime_minutes"` sur TD arrêts
+- ✅ Menu contextuel adapté pour TD sans input
+- ✅ Support 3 types d'éléments : INPUT, TD avec data-field, TD contenant input
+
+### v10.3.3 (2025-12-15) - MENU CONTEXTUEL VISIBLE
+- ✅ FIX CRITIQUE : Menu contextuel maintenant visible (code déplacé dans app.js)
+- ✅ APP_VERSION mis à jour de 9.6.40 → 10.3.3 pour forcer refresh cache
+- ✅ Debug logs activés pour diagnostic
+
+### v10.3.2 (2025-12-14) - JUSTIFICATIONS D'ARRÊTS COMPLÈTES
 
 ### 🚨 Corrections Critiques v10.3.2 - Courbe Arrêts Persistante
 
