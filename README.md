@@ -5,60 +5,64 @@
 ## 🌐 URLs de Déploiement
 
 ### 🚀 Production (Cloudflare Pages)
-- **URL principale** : https://33c7953e.ch09.pages.dev
-- **API Health** : https://33c7953e.ch09.pages.dev/api/health
+- **URL principale** : https://ed139e94.ch09.pages.dev
+- **API Health** : https://ed139e94.ch09.pages.dev/api/health
 - **Status** : ✅ En ligne et fonctionnel
 - **Conformité** : ✅ AFNOR NF E60-182
-- **Version** : ✅ v10.3.4 FINAL (reset downtime 100% fonctionnel)
-- **Fonctionnalité #7** : ✅ COMPLÈTE - Menu contextuel reset cellule (TD + INPUT)
+- **Version** : ✅ v10.3.5 FINAL (menu contextuel clic SPAN/enfants)
+- **Fonctionnalité #7** : ✅ COMPLÈTE - Menu contextuel reset cellule (support SPAN)
 - **Cache** : ✅ Cache-busting activé - APP_VERSION: 10.3.3
-- **Debug** : ✅ Logs console actifs (F12 pour voir)
+- **Debug** : ✅ Logs console actifs v10.3.5 (F12 pour voir)
 
 ---
 
-## 🔥 DERNIÈRE VERSION - v10.3.4 (2025-12-15) - RESET CELLULE DOWNTIME 100% FONCTIONNEL
+## 🔥 DERNIÈRE VERSION - v10.3.5 (2025-12-15) - MENU CONTEXTUEL SPAN/ENFANTS
 
-### ✅ CORRECTION FINALE : Reset cellule "Temps d'Arrêt" maintenant opérationnel
+### ✅ FIX FINAL : Clic droit sur SPAN dans cellule downtime maintenant détecté
 
 **Symptômes** :
-- Le menu contextuel fonctionnait pour "Quantité Produite" et "Quantité Conforme" ✅
-- **MAIS** ne fonctionnait PAS pour la cellule "Temps d'Arrêt" ❌
-- Clic droit sur la cellule downtime n'affichait aucun menu contextuel
+- Le menu contextuel ne s'affichait pas lors d'un clic sur le **texte** de la cellule "Temps d'Arrêt"
+- Log console : `❌ [MENU CONTEXTUEL] Ni INPUT ni TD, tagName: SPAN`
+- Le menu fonctionnait uniquement si on cliquait sur le bord exact de la cellule TD
 
 **Cause racine** :
-- Le code du menu contextuel cherchait un élément `<input data-field="downtime_minutes">`
-- **MAIS** la cellule "Temps d'Arrêt" est une `<td>` sans `<input>` (affichage HTML uniquement)
-- La cellule TD n'avait pas l'attribut `data-field="downtime_minutes"` requis
-- Résultat : le menu contextuel ne détectait pas la cellule
+- La cellule downtime contient des éléments HTML enfants (`<span>`, `<div>`, boutons, etc.)
+- Clic sur le texte → `e.target` = `<span>`, pas `<td>`
+- Le code vérifiait `target.tagName === 'TD'` uniquement
+- Résultat : clic sur 90% de la cellule = **aucun menu** ❌
 
 **Solution appliquée** :
-1. ✅ Ajout de `data-field="downtime_minutes"` sur les cellules TD arrêts (lignes 6009 et 6211)
-2. ✅ Adaptation du menu contextuel pour supporter 3 types d'éléments :
-   - `<input data-field="...">` (cas quantity_produced, quantity_compliant)
-   - `<td data-field="...">` (cas downtime_minutes - NOUVEAU)
-   - `<td>` contenant un `<input data-field="...">` (cas général)
-3. ✅ Gestion intelligente selon le type d'élément :
-   - Si INPUT → réinitialise `input.value`
-   - Si TD → recalcule automatiquement le downtime
-4. ✅ API `/api/production/reset-cell` déjà compatible avec `downtime_minutes`
+- ✅ Ajout `target.closest('td')` pour remonter au parent TD (ligne 2340)
+- ✅ Détection automatique du TD parent peu importe l'élément cliqué (SPAN, DIV, BUTTON, etc.)
+- ✅ Logs debug v10.3.5 pour tracer :
+  - `target.tagName` (élément cliqué)
+  - `tdFound` (TD parent trouvé ou non)
+  - `tdDataField` (champ détecté)
 
 **Résultat final** :
-- ✅ Clic droit sur n'importe quelle cellule "Temps d'Arrêt" = menu contextuel
-- ✅ Option "Réinitialiser la cellule" fonctionnelle
-- ✅ Reset dans D1 + recalcul automatique
-- ✅ Interface mise à jour instantanément après reset
-- ✅ Support complet 3 champs : quantity_produced, quantity_compliant, **downtime_minutes**
+- ✅ Clic droit **N'IMPORTE OÙ** dans la cellule = menu contextuel
+- ✅ Fonctionne sur le texte, les icônes, les boutons, les badges
+- ✅ Plus besoin de viser le bord exact de la cellule
+- ✅ UX grandement améliorée
 
 **Test** :
-1. Aller sur https://33c7953e.ch09.pages.dev
+1. Aller sur https://ed139e94.ch09.pages.dev (navigation privée)
 2. Ouvrir le tableau de production
-3. **Clic droit sur n'importe quelle cellule "Temps d'Arrêt"**
-4. Menu contextuel apparaît avec "Réinitialiser la cellule"
-5. Confirmer → cellule réinitialisée dans D1
+3. **Clic droit N'IMPORTE OÙ dans une cellule "Temps d'Arrêt"** (sur le texte, l'icône, etc.)
+4. Menu contextuel apparaît instantanément ✅
+5. Option "Réinitialiser la cellule" disponible
+6. Confirmer → cellule réinitialisée dans D1
 
 ---
 
 ## 📚 Historique des versions v10.3.x
+
+### v10.3.5 (2025-12-15) - MENU CONTEXTUEL SPAN/ENFANTS ⭐
+- ✅ **FIX FINAL** : Clic droit détecté sur SPAN/DIV/éléments enfants
+- ✅ Ajout `target.closest('td')` pour remonter au parent TD
+- ✅ Menu fonctionne n'importe où dans la cellule (pas besoin de viser le bord)
+- ✅ Logs debug v10.3.5 : affiche target, TD trouvé, data-field
+- ✅ **UX grandement améliorée** : clic naturel sur le texte/icônes
 
 ### v10.3.4 (2025-12-15) - RESET DOWNTIME FINALISÉ
 - ✅ FIX FINAL : Reset cellule "Temps d'Arrêt" maintenant fonctionnel
