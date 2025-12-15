@@ -1411,6 +1411,8 @@ export class ProductionDashboard {
   }
   
   setupEventDelegation() {
+    console.log('🚀 [DEBUG v10.3.3] setupEventDelegation() appelé - Menu contextuel sera attaché');
+    
     // 🎯 Délégation d'événements pour les boutons IA obligatoires
     document.addEventListener('click', (e) => {
       // Boutons IA unifiés - Ouvrir les notifications contextuelles
@@ -1487,6 +1489,13 @@ export class ProductionDashboard {
     
     // 🆕 v10.3.2: MENU CONTEXTUEL (CLIC DROIT) pour reset cellule (quantity_produced, quantity_compliant, downtime_minutes)
     document.addEventListener('contextmenu', async (e) => {
+      console.log('🖱️ [MENU CONTEXTUEL v10.3.3] Clic droit détecté!', {
+        target: e.target,
+        tagName: e.target.tagName,
+        classList: e.target.classList ? Array.from(e.target.classList) : [],
+        dataset: e.target.dataset
+      });
+      
       let target = e.target;
       
       // 🔧 v10.3.3: Accepter clic droit sur INPUT OU sur la cellule TD contenant l'input
@@ -1495,23 +1504,40 @@ export class ProductionDashboard {
       
       // Cas 1: Clic direct sur input
       if (target.tagName === 'INPUT' && target.dataset.field) {
+        console.log('📝 [MENU CONTEXTUEL] Cas 1: Clic direct sur INPUT', target.dataset.field);
         if (supportedFields.includes(target.dataset.field)) {
           input = target;
+          console.log('✅ [MENU CONTEXTUEL] Input trouvé (direct):', input.dataset.field);
         }
       } 
       // Cas 2: Clic sur TD, chercher input dedans
       else if (target.tagName === 'TD') {
+        console.log('📦 [MENU CONTEXTUEL] Cas 2: Clic sur TD, recherche input...');
         for (const field of supportedFields) {
           const foundInput = target.querySelector(`input[data-field="${field}"]`);
           if (foundInput) {
             input = foundInput;
+            console.log('✅ [MENU CONTEXTUEL] Input trouvé (dans TD):', field);
             break;
           }
         }
+        if (!input) {
+          console.log('❌ [MENU CONTEXTUEL] Aucun input trouvé dans TD');
+        }
+      } else {
+        console.log('❌ [MENU CONTEXTUEL] Ni INPUT ni TD, tagName:', target.tagName);
       }
       
       // Si pas trouvé, sortir
-      if (!input) return;
+      if (!input) {
+        console.log('⚠️ [MENU CONTEXTUEL] Pas d\'input trouvé, sortie');
+        return;
+      }
+      
+      console.log('🎯 [MENU CONTEXTUEL] Input validé, création du menu...', {
+        field: input.dataset.field,
+        value: input.value
+      });
       
       e.preventDefault(); // Empêcher le menu contextuel par défaut
       
@@ -1574,6 +1600,11 @@ export class ProductionDashboard {
       `;
       
       document.body.appendChild(menu);
+      console.log('✅ [MENU CONTEXTUEL] Menu ajouté au DOM!', {
+        position: `${e.clientX}px, ${e.clientY}px`,
+        zIndex: menu.style.zIndex,
+        menuElement: menu
+      });
       
       // Effet hover
       const resetOption = menu.querySelector('.reset-cell-option');
