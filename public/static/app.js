@@ -2501,8 +2501,9 @@ class ProductionDashboard {
             const result = await response.json();
             console.log('✅ [RESET CELL] Cellule réinitialisée:', result);
             
-            // Mettre à jour l'interface selon le type d'élément
+            // 🔥 v10.3.6: Mise à jour IMMÉDIATE de l'UI (pas de rechargement complet)
             if (isInputElement) {
+              // Vider les inputs
               element.value = '';
               element.dataset.previousValue = '';
               element.classList.add('show-zero-placeholder');
@@ -2516,19 +2517,36 @@ class ProductionDashboard {
                   compliantInput.classList.add('show-zero-placeholder');
                 }
               }
+              
+              // 🔥 FORCER la mise à jour visuelle immédiate
+              console.log('🔄 [RESET v10.3.6] Input vidé visuellement:', field);
+              
             } else if (field === 'downtime_minutes') {
-              // Pour downtime_minutes (TD sans input), recalculer immédiatement
-              console.log('🔄 [RESET CELL] Cellule downtime réinitialisée, recalcul...');
+              // Pour downtime_minutes (TD sans input)
+              const downtimeCell = row.querySelector('td[data-field="downtime_minutes"]');
+              if (downtimeCell) {
+                // Vider le contenu de la cellule
+                downtimeCell.innerHTML = '<span class="text-gray-400">-</span>';
+                console.log('🔄 [RESET v10.3.6] Cellule downtime vidée visuellement');
+              }
             }
             
-            // Recalculer le downtime (important pour tous les cas)
-            self.updateDowntimeCell(row);
+            // Recalculer le downtime si c'est quantity_produced qui a été reset
+            if (field === 'quantity_produced' || field === 'quantity_compliant') {
+              self.updateDowntimeCell(row);
+            }
+            
+            // 🔥 v10.3.6: Forcer la mise à jour des KPIs globaux
+            if (typeof self.calculateAllMetrics === 'function') {
+              self.calculateAllMetrics();
+            }
             
             // Notifier l'utilisateur
             alert('✅ Cellule réinitialisée avec succès dans D1');
             
-            // Recharger les données pour synchroniser
-            self.loadProductionData();
+            // 🔥 v10.3.6: NE PAS recharger loadProductionData() car ça peut restaurer l'ancienne valeur
+            // à cause des protections anti-écrasement. L'UI est déjà à jour ci-dessus.
+            console.log('✅ [RESET v10.3.6] Mise à jour UI complète sans rechargement');
             
           } else {
             const error = await response.json();
