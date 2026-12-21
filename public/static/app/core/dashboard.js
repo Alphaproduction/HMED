@@ -10124,7 +10124,7 @@ export class ProductionDashboard {
       <html>
       <head>
         <title>Rapport AIC - ${this.currentDate}</title>
-        <script src="https://cdn.tailwindcss.com"></script>
+        <link rel="stylesheet" href="/static/tailwind-output.css">
         <style>
           @media print {
             body { margin: 0; }

@@ -1,5 +1,4 @@
 import { Hono } from 'hono'
-import { cors } from 'hono/cors'
 // 🔥 v9.3.81: serveStatic désactivé - wrangler pages dev gère les fichiers statiques
 // import { serveStatic } from 'hono/cloudflare-workers'
 import { renderer } from './renderer'
@@ -7,6 +6,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
 import { requireAuth, requireRole, getAuthUser, clearSessionCookie } from './middleware/auth'
+import { apiCors, securityHeaders } from './middleware/security'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
 import { productionRoutes } from "./routes/production"
 import { auditRoutes } from "./routes/audit"
@@ -41,9 +41,12 @@ type Variables = {
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
+// 🛡️ v2026-12: En-têtes de sécurité sur toutes les réponses du worker
+app.use('*', securityHeaders)
+
 // 🚨 v9.6.32 FIX CRITIQUE: Middleware AVANT routes pour que c.get('session') fonctionne
-// CORS d'abord (permet les requêtes cross-origin)
-app.use('/api/*', cors())
+// CORS restreint à une allowlist (ALLOWED_ORIGINS, sinon même origine)
+app.use('/api/*', apiCors())
 
 // 🚨 v9.6.32: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
 // Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
@@ -1525,9 +1528,9 @@ app.get('/', (c) => {
         <title>Tableau de Production Cosmétique</title>
         <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
         <link href="/static/tailwind-output.css" rel="stylesheet" />
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-        <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+        <script src="/static/vendor/chart.umd.min.js"></script>
+        <script src="/static/vendor/html2pdf.bundle.min.js"></script>
+        <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet" />
         <link href="/static/style.css" rel="stylesheet" />
         <style>{`
           @keyframes fadeIn {
@@ -5417,8 +5420,8 @@ app.get('/test-gauges', (c) => {
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>🧪 Test Diagnostic - Jauges TRS/TRG</title>
-      <script src="https://cdn.tailwindcss.com"></script>
-      <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+      <link rel="stylesheet" href="/static/tailwind-output.css">
+      <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
       <link href="/static/style.css?v=${Date.now()}" rel="stylesheet">
       <style>
         body { 
