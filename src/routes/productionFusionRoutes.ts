@@ -9,6 +9,7 @@
  */
 
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 
 type Bindings = {
   DB: D1Database;
@@ -92,11 +93,7 @@ app.get('/:date', async (c) => {
     })
   } catch (error) {
     console.error('[production-fusion] Erreur:', error)
-    return c.json({ 
-      error: 'Erreur lecture données fusionnées',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -173,11 +170,7 @@ app.get('/', async (c) => {
     })
   } catch (error) {
     console.error('[production-fusion] Erreur:', error)
-    return c.json({ 
-      error: 'Erreur lecture toutes données fusionnées',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 export default app

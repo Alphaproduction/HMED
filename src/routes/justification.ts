@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 
 type Bindings = { DB: D1Database }
 type Variables = { session: D1DatabaseSession }
@@ -33,11 +34,7 @@ justificationRoutes.get('/stats', async (c) => {
     });
   } catch (error: any) {
     console.error('❌ [GET /api/downtime-justifications/stats]:', error);
-    return c.json({
-      success: false,
-      error: error.message || 'Erreur lors de la récupération des statistiques',
-      count: 0
-    }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -164,7 +161,7 @@ justificationRoutes.post('/', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/downtime-justifications] Erreur:', err.message, err.stack);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -215,7 +212,7 @@ justificationRoutes.get('/:date', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [GET /api/downtime-justifications] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -254,6 +251,6 @@ justificationRoutes.delete('/:date/:hour/:team', async (c) => {
   } catch (err) {
     const error = err as Error;
     console.error('❌ [DELETE /api/downtime-justifications] Erreur:', error.message);
-    return c.json({ success: false, error: 'Database Error', message: error.message }, 500);
+    return serverError(c, error, 500);
   }
 })

@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { serverError, onError } from './middleware/errors'
 // 🔥 v9.3.81: serveStatic désactivé - wrangler pages dev gère les fichiers statiques
 // import { serveStatic } from 'hono/cloudflare-workers'
 import { renderer } from './renderer'
@@ -40,6 +41,9 @@ type Variables = {
 }
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
+
+// Erreurs non capturées : détail dans les logs serveur uniquement
+app.onError(onError)
 
 // 🛡️ v2026-12: En-têtes de sécurité sur toutes les réponses du worker
 app.use('*', securityHeaders)
@@ -108,6 +112,15 @@ app.use('/api/production/team-correction', requireRole('admin'))
 app.use('/api/production/fix-team-assignments', requireRole('admin'))
 app.use('/api/history/audit/rollback', requireRole('admin'))
 app.use('/api/production/history/audit/rollback', requireRole('admin'))
+
+// 🛠️ Pages de debug / sauvegarde : administrateur uniquement
+app.use('/backup', requireRole('admin'))
+app.use('/backups', requireRole('admin'))
+app.use('/test-gauges', requireRole('admin'))
+app.use('/diagnostic-databases', requireRole('admin'))
+app.use('/diagnostic-databases.html', requireRole('admin'))
+app.use('/diagnostic-pause', requireRole('admin'))
+app.use('/static/backups.html', requireRole('admin'))
 
 // 🔑 ENDPOINTS DE SESSION (aucune identité ni mot de passe codé en dur)
 app.get('/api/auth/me', async (c) => {
@@ -250,7 +263,7 @@ async function ensureProductionCommentsTables(DB: D1Database) {
     return { success: true }
   } catch (error) {
     console.error('❌ Erreur initialisation production_comments:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: 'Erreur initialisation table commentaires' }
   }
 }
 
@@ -342,8 +355,7 @@ app.get('/api/palettisation/:date', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API] Erreur GET palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/palettisation - Sauvegarder/mettre à jour les données de palettisation
@@ -404,8 +416,7 @@ app.post('/api/palettisation', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API] Erreur POST palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/palettisation/historique - Ajouter une entrée à l'historique
@@ -438,8 +449,7 @@ app.post('/api/palettisation/historique', async (c) => {
     return c.json({ success: true, message: 'Historique ajouté' })
   } catch (error) {
     console.error('❌ [API] Erreur historique palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // GET /api/palettisation/historique/:date - Récupérer l'historique
@@ -458,8 +468,7 @@ app.get('/api/palettisation/historique/:date', async (c) => {
     return c.json({ success: true, data: results.results || [] })
   } catch (error) {
     console.error('❌ [API] Erreur GET historique palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ====================================================================
@@ -3754,11 +3763,7 @@ app.post('/api/db-init', async (c) => {
     })
   } catch (error) {
     console.error('❌ DB Init Error:', error)
-    return c.json({ 
-      success: false, 
-      error: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🚨 v2.5.11: Endpoint de migration pour ajouter tables/colonnes manquantes
@@ -3829,11 +3834,7 @@ app.post('/api/db-migrate', async (c) => {
     })
   } catch (error) {
     console.error('❌ Migration Error:', error)
-    return c.json({ 
-      success: false, 
-      error: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 // MIGRÉ vers routes/production.ts: 
 // MIGRÉ vers routes/production.ts: // Créer une entrée de production si elle n'existe pas
@@ -3974,12 +3975,7 @@ app.post('/api/db-init', async (c) => {
 
   } catch (error) {
     console.error('❌ [db-init] Erreur:', error)
-    return c.json({ 
-      success: false, 
-      error: 'Erreur initialisation DB', 
-      message: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route 2: Migration des colonnes manquantes (ALTER TABLE ADD COLUMN)
@@ -4046,12 +4042,7 @@ app.post('/api/db-migrate', async (c) => {
 
   } catch (error) {
     console.error('❌ [db-migrate] Erreur:', error)
-    return c.json({ 
-      success: false, 
-      error: 'Erreur migration DB', 
-      message: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🔥 v4.0.10: Health check endpoint pour DatabaseManager
@@ -4155,12 +4146,7 @@ app.get('/api/health', async (c) => {
       }, 503)
     }
   } catch (error) {
-    return c.json({ 
-      status: 'error', 
-      database: 'offline',
-      message: error instanceof Error ? error.message : 'Unknown error' 
-    }, 503)
-  }
+    return serverError(c, error, 503);}
 })
 
 // 🌐 v2.9.18: Cross-Device Sync API
@@ -4182,11 +4168,7 @@ app.post('/api/production/sync/status', async (c) => {
     })
   } catch (error) {
     console.error('[API] Erreur sync/status:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Vérifie s'il y a des changements depuis la dernière sync
@@ -4210,11 +4192,7 @@ app.post('/api/production/sync/check', async (c) => {
     })
   } catch (error) {
     console.error('[API] Erreur sync/check:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Envoie les changements locaux au cloud
@@ -4281,11 +4259,7 @@ app.post('/api/production/sync/push', async (c) => {
     })
   } catch (error) {
     console.error('[API] Erreur sync/push:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🔥 v4.0.49c: Routes alias avec query parameters pour compatibilité
@@ -4564,7 +4538,7 @@ app.post('/api/emergency/recover-data', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/emergency/recover-data] Erreur:', err.message);
-    return c.json({ success: false, error: 'Recovery Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -4664,7 +4638,7 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/emergency/cleanup-double-zero] Erreur:', err.message);
-    return c.json({ success: false, error: 'Cleanup Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -4772,7 +4746,7 @@ app.post('/api/downtime-justifications', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/downtime-justifications v4.0.92] Erreur:', err.message, err.stack);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4807,7 +4781,7 @@ app.get('/api/debug/justifications/:date', async (c) => {
     });
   } catch (error: any) {
     console.error('❌ [API DEBUG] Erreur:', error.message);
-    return c.json({ success: false, error: error.message }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -4853,7 +4827,7 @@ app.get('/api/downtime-justifications/:date', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [GET /api/downtime-justifications v4.0.92] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4889,7 +4863,7 @@ app.delete('/api/downtime-justifications/:date/:hour/:team', async (c) => {
   } catch (err) {
     const error = err as Error;
     console.error('❌ [DELETE /api/downtime-justifications v4.0.92] Erreur:', error.message);
-    return c.json({ success: false, error: 'Database Error', message: error.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4957,7 +4931,7 @@ app.post('/api/downtime-state', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/downtime-state] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4995,7 +4969,7 @@ app.get('/api/downtime-state/:date', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [GET /api/downtime-state] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -5069,10 +5043,7 @@ app.post('/api/production/reset/:date', async (c) => {
 
   } catch (error) {
     console.error('❌ [API Reset v4.0.92] Erreur lors de la réinitialisation:', error);
-    return c.json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue'
-    }, 500);
+    return serverError(c, error, 500);
   }
 })
 */
@@ -5170,10 +5141,7 @@ app.get('/api/production/repair/check-hour-formats', async (c) => {
 
   } catch (error) {
     console.error('❌ [API Repair v4.0.93] Erreur diagnostic:', error);
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -5249,10 +5217,7 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
 
   } catch (error) {
     console.error('❌ [API Repair v4.0.93] Erreur normalisation:', error);
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -5349,8 +5314,7 @@ app.post('/api/custom-downtime-causes', async (c) => {
     })
   } catch (error) {
     console.error('❌ Erreur sauvegarde cause personnalisée:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 app.get('/api/custom-downtime-causes', async (c) => {
@@ -5376,8 +5340,7 @@ app.get('/api/custom-downtime-causes', async (c) => {
     })
   } catch (error) {
     console.error('❌ Erreur chargement causes personnalisées:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 app.delete('/api/custom-downtime-causes/:id', async (c) => {
@@ -5395,8 +5358,7 @@ app.delete('/api/custom-downtime-causes/:id', async (c) => {
     return c.json({ success: true, message: 'Cause supprimée' })
   } catch (error) {
     console.error('❌ Erreur suppression cause:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 
@@ -5921,12 +5883,7 @@ app.get('/api/production/history/days', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération historique jours:', error)
-    return c.json({
-      success: false,
-      error: 'Database Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6020,12 +5977,7 @@ app.get('/api/production/history/day/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération détails jour:', error)
-    return c.json({
-      success: false,
-      error: 'Database Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6056,8 +6008,7 @@ app.get('/api/production/diagnostics/hour-formats', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Diagnostics] Erreur vérification formats:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🔧 v4.0.64: API DIAGNOSTICS - Vérifier objectifs manquants
@@ -6080,8 +6031,7 @@ app.get('/api/production/diagnostics/missing-objectives', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Diagnostics] Erreur vérification objectifs:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🛠️ v4.0.66: API REPAIR - Normaliser formats d'heures (suppression contrainte temporaire)
@@ -6213,8 +6163,7 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Repair] Erreur normalisation:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🛠️ v4.0.64: API REPAIR - Appliquer objectifs par défaut
@@ -6243,8 +6192,7 @@ app.post('/api/production/repair/apply-default-objectives', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Repair] Erreur application objectifs:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🛡️ Fonction utilitaire: Calcul de hash simple pour intégrité
@@ -6324,12 +6272,7 @@ app.post('/api/data/preservation/backup', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur backup préservation:', error)
-    return c.json({
-      success: false,
-      error: 'Backup Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 📊 API: Statistiques du système de préservation
@@ -6376,12 +6319,7 @@ app.get('/api/data/preservation/stats', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur stats préservation:', error)
-    return c.json({
-      success: false,
-      error: 'Stats Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================
@@ -6453,12 +6391,7 @@ app.post('/api/improvements', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur création amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6484,12 +6417,7 @@ app.get('/api/improvements', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération améliorations:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6515,12 +6443,7 @@ app.get('/api/improvements/pending-count', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur comptage améliorations en attente:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6561,12 +6484,7 @@ app.get('/api/improvements/stats', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération stats améliorations:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6596,12 +6514,7 @@ app.get('/api/improvements/:id', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6644,12 +6557,7 @@ app.put('/api/improvements/:id', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur mise à jour amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6698,12 +6606,7 @@ app.put('/api/improvements/:id/validate', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur validation amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6733,12 +6636,7 @@ app.delete('/api/improvements/:id', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur suppression amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6768,12 +6666,7 @@ app.get('/api/improvements/stats/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur stats amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ====================================================================

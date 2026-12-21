@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 
@@ -321,8 +322,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     
   } catch (error) {
     console.error('❌ [v9.3.78] Erreur POST /api/production:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🚀 v9.6.3: BATCH SAVE + TRUST API RESPONSE
@@ -669,8 +669,7 @@ productionRoutes.post('/batch', async (c) => {
   } catch (error) {
     const duration = Date.now() - startTime
     console.error(`❌ [v9.6.0] Erreur BATCH après ${duration}ms:`, error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/ensure
@@ -1365,8 +1364,7 @@ productionRoutes.post('/emergency-save', zValidator('json', emergencySaveSchema)
     return c.json({ success: true })
   } catch (error) {
     console.error('Emergency save error:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/reset/:date
@@ -1426,11 +1424,7 @@ productionRoutes.post('/reset/:date', async (c) => {
     })
   } catch (error) {
     console.error('❌ Reset error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/normalize-all-hours
@@ -1500,11 +1494,7 @@ productionRoutes.post('/normalize-all-hours', async (c) => {
     
   } catch (error) {
     console.error('❌ Normalize all hours error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/cleanup-duplicates/:date
@@ -1563,11 +1553,7 @@ productionRoutes.post('/cleanup-duplicates/:date', async (c) => {
     })
   } catch (error) {
     console.error('❌ Cleanup duplicates error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ═══════════════════════════════════════════════════════════════
@@ -1651,11 +1637,7 @@ productionRoutes.get('/team-summary/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ Team summary error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/production/team-correction - Corriger les quantités d'une équipe
@@ -1871,11 +1853,7 @@ productionRoutes.post('/team-correction', async (c) => {
     
   } catch (error) {
     console.error('❌ Team correction error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/production/fix-team-assignments - Corriger les assignations d'équipe corrompues
@@ -2017,11 +1995,7 @@ productionRoutes.post('/fix-team-assignments', async (c) => {
 
   } catch (error) {
     console.error('❌ Fix team assignments error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🆕 v10.3.2: RESET CELL - Réinitialiser une cellule spécifique dans D1
@@ -2121,9 +2095,5 @@ productionRoutes.post('/reset-cell', async (c) => {
     
   } catch (error) {
     console.error('❌ [v10.3.2 RESET CELL] Erreur:', error)
-    return c.json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })

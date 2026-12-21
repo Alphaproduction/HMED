@@ -1,9 +1,11 @@
 // Endpoint de diagnostic v2.3.17
 import { Hono } from 'hono'
+import { serverError } from './middleware/errors'
 
 type Bindings = {
   DB: D1Database   // D1 - Production (lecture/écriture)
   D2: D1Database   // D2 - Historique (lecture seule)
+  SELF_URL?: string // URL publique de l'application (ex. https://ch09.pages.dev)
 }
 
 export const diagnosticRoutes = new Hono<{ Bindings: Bindings }>()
@@ -71,8 +73,9 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     results.d1.stats.updated_today = todayCount?.count || 0
     
   } catch (error: any) {
+    console.error('[diagnostic] Erreur D1:', error)
     results.d1.status = 'error'
-    results.d1.error = error.message || String(error)
+    results.d1.error = 'Erreur de connexion D1'
   }
   
   // ====================================================================
@@ -122,8 +125,9 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     results.d2.stats.action_types_today = actionTypes.results || []
     
   } catch (error: any) {
+    console.error('[diagnostic] Erreur D2:', error)
     results.d2.status = 'error'
-    results.d2.error = error.message || String(error)
+    results.d2.error = 'Erreur de connexion D2'
   }
   
   // Status global
@@ -148,8 +152,15 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
 
 diagnosticRoutes.get('/api/diagnostic/version', async (c) => {
   try {
-    // Récupérer le fichier d1-session.js via fetch
-    const response = await fetch('http://localhost:3000/static/utils/d1-session.js')
+    // Récupérer le fichier d1-session.js via l'URL publique configurée (jamais localhost en production)
+    const selfUrl = c.env.SELF_URL
+    if (!selfUrl) {
+      return c.json({ success: false, error: 'SELF_URL non configuré' }, 503)
+    }
+    const response = await fetch(`${selfUrl.replace(/\/+$/, '')}/static/utils/d1-session.js`)
+    if (!response.ok) {
+      return c.json({ success: false, error: 'Fichier de diagnostic introuvable' }, 502)
+    }
     const content = await response.text()
     
     // Vérifier arrow function
@@ -189,10 +200,7 @@ diagnosticRoutes.get('/api/diagnostic/version', async (c) => {
       }
     })
   } catch (error) {
-    return c.json({
-      error: String(error),
-      message: 'Erreur lecture fichier'
-    }, 500)
+    return serverError(c, error, 500)
   }
 })
 
@@ -245,10 +253,7 @@ diagnosticRoutes.get('/api/diagnostic/sync-status', async (c) => {
         audit: auditLast
       }
     })
-  } catch (error: any) {
-    return c.json({
-      status: 'error',
-      error: error.message || String(error)
-    }, 500)
+  } catch (error) {
+    return serverError(c, error, 500)
   }
 })

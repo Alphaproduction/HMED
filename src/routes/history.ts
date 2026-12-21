@@ -10,6 +10,7 @@
  */
 
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 import { timingSafeEqualString } from '../middleware/auth'
 
 type Bindings = {
@@ -197,8 +198,7 @@ historyRoutes.post('/init', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 INIT] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -467,8 +467,7 @@ historyRoutes.get('/audit/logs', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT LOGS] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -612,8 +611,7 @@ historyRoutes.get('/audit/verify', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT VERIFY] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -688,8 +686,7 @@ historyRoutes.get('/audit/timeline', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT TIMELINE] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -731,8 +728,7 @@ historyRoutes.get('/audit/summary', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT SUMMARY] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -756,8 +752,7 @@ historyRoutes.get('/audit/chain', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -873,8 +868,7 @@ historyRoutes.get('/audit/cell/:date/:hour/:team/:field', async (c) => {
     
   } catch (error) {
     console.error('❌ [TIME TRAVEL] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -1033,8 +1027,7 @@ historyRoutes.post('/audit/rollback', async (c) => {
     
   } catch (error) {
     console.error('❌ [ROLLBACK] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -1073,8 +1066,7 @@ historyRoutes.get('/audit/cell-summary/:date/:hour/:team', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -1129,8 +1121,7 @@ historyRoutes.post('/audit/reset', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT RESET] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -1191,8 +1182,7 @@ historyRoutes.get('/audit/entry/:id', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1322,8 +1312,7 @@ historyRoutes.get('/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 READ] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1414,8 +1403,7 @@ historyRoutes.get('/:date/justifications', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 JUSTIF READ] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1557,8 +1545,7 @@ historyRoutes.post('/sync', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC D1→D2] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1774,8 +1761,7 @@ historyRoutes.post('/sync/auto', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC AUTO] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1853,8 +1839,7 @@ historyRoutes.get('/sync/status', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC STATUS] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1941,8 +1926,7 @@ historyRoutes.post('/backup', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 BACKUP] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -2031,8 +2015,7 @@ historyRoutes.post('/backup/batch', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 BATCH BACKUP] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -2065,8 +2048,7 @@ historyRoutes.get('/sync/status', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC STATUS] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -2122,8 +2104,7 @@ historyRoutes.get('/dates/available', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 export default historyRoutes
