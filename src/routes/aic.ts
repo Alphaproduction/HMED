@@ -49,7 +49,7 @@ aicRoutes.post('/', async (c) => {
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_date ON continuous_improvements(date)`).run()
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_status ON continuous_improvements(status)`).run()
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_team ON continuous_improvements(team)`).run()
-    } catch (tableError) {
+    } catch (tableError: any) {
       console.warn('⚠️ [API] Table déjà existante ou erreur création:', tableError.message)
       // Continue même si erreur (table existe déjà)
     }

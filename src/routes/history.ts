@@ -1700,13 +1700,13 @@ historyRoutes.post('/sync/auto', async (c) => {
         timestamp: timestamp,
         action: 'CRON_SYNC',
         date: targetDate || null,
-        hour: 'AUTO' || null,
+        hour: 'AUTO',
         team: 0 || null,
         field: 'system_sync',
         oldVal: null,
         newVal: auditData || null,
-        operator: 'SYSTEM_CRON' || null,
-        reason: 'Sync automatique' || null
+        operator: 'SYSTEM_CRON',
+        reason: 'Sync automatique'
       })
       
       const encoder = new TextEncoder()

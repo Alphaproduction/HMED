@@ -77,7 +77,7 @@ justificationRoutes.post('/', async (c) => {
     
     // 2. Créer un Map des nouvelles justifications pour vérifier duplicates
     const newJustificationsMap = new Map();
-    justifications.forEach(j => {
+    justifications.forEach((j: any) => {
       const key = `${j.equipment || j.category}_${j.cause || j.reason}_${j.duration}`;
       newJustificationsMap.set(key, j);
     });

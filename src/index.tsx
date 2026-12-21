@@ -206,7 +206,7 @@ app.get("/api/production/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}", async (c) => {
       fusionData.count = fusionData.data.length
     }
     
-    return c.json(fusionData, fusionResponse.status)
+    return c.json(fusionData, fusionResponse.status as any)
   } catch (error) {
     console.error(`❌ [v10.4.0] Erreur redirection:`, error)
     return c.json({ 
@@ -336,7 +336,7 @@ async function ensurePalettisationTables(DB: D1Database) {
     await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_palettisation_hist_date ON palettisation_historique(production_date, team_number)`).run();
     
     console.log('✅ [API] Tables palettisation vérifiées/créées');
-  } catch (e) {
+  } catch (e: any) {
     console.log('📦 [API] Tables palettisation déjà existantes ou erreur:', e);
   }
 }
@@ -1703,7 +1703,7 @@ app.get('/', (c) => {
                   </div>
                   <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">N° OF</label>
-                    <input type="text" id="fabricationOrder" placeholder="Ex: OF-2024-001" maxlength="20"
+                    <input type="text" id="fabricationOrder" placeholder="Ex: OF-2024-001" maxlength={20}
                            class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none placeholder-gray-400" />
                   </div>
                 </div>
@@ -1715,7 +1715,7 @@ app.get('/', (c) => {
                   </div>
                   <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">N° Lot</label>
-                    <input type="text" id="batchNumber" placeholder="Ex: LOT241006-001" maxlength="20"
+                    <input type="text" id="batchNumber" placeholder="Ex: LOT241006-001" maxlength={20}
                            class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none placeholder-gray-400" />
                   </div>
                 </div>
@@ -2414,7 +2414,7 @@ app.get('/', (c) => {
                 </div>
                 <div class="mb-4">
                   <label class="block text-sm font-medium mb-2">Commentaire</label>
-                  <textarea id="editComment" class="w-full border rounded px-3 py-2" rows="3"></textarea>
+                  <textarea id="editComment" class="w-full border rounded px-3 py-2" rows={3}></textarea>
                 </div>
                 <div class="flex gap-2 justify-end">
                   <button type="button" id="cancelEdit" class="px-4 py-2 text-gray-600 border rounded hover:bg-gray-50">
@@ -2737,7 +2737,7 @@ app.get('/', (c) => {
                              id="chatInput" 
                              class="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" 
                              placeholder="Décrivez ce qui se passe exactement..."
-                             maxlength="200" />
+                             maxlength={200} />
                       <button id="sendChatMessage" 
                               class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600">
                         <i class="fas fa-paper-plane"></i>
@@ -3068,7 +3068,7 @@ app.get('/', (c) => {
                       Description de l'amélioration <span class="text-red-500">*</span>
                     </label>
                     <textarea id="improvementDescription" 
-                              rows="4"
+                              rows={4}
                               class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
                               placeholder="Décrivez en détail l'amélioration proposée..."
                               required></textarea>
@@ -3237,7 +3237,7 @@ app.get('/', (c) => {
                 
                 <div>
                   <label class="block text-sm font-semibold text-gray-700 mb-2">Description *</label>
-                  <textarea id="editDescription" rows="4" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required></textarea>
+                  <textarea id="editDescription" rows={4} class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required></textarea>
                 </div>
                 
                 <div>
@@ -3811,7 +3811,7 @@ app.post('/api/db-migrate', async (c) => {
     try {
       await DB.prepare(`ALTER TABLE production_data ADD COLUMN rework_quantity INTEGER DEFAULT NULL`).run()
       results.push('✅ Colonne rework_quantity ajoutée')
-    } catch (e) {
+    } catch (e: any) {
       if (e.message.includes('duplicate column')) {
         results.push('ℹ️ Colonne rework_quantity existe déjà')
       } else {
@@ -3844,7 +3844,7 @@ app.post('/api/db-migrate', async (c) => {
         )
       `).run()
       results.push('✅ Table downtime_column_state créée')
-    } catch (e) {
+    } catch (e: any) {
       results.push(`⚠️ downtime_column_state: ${e.message}`)
     }
     
@@ -3853,7 +3853,7 @@ app.post('/api/db-migrate', async (c) => {
       await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_downtime_column_state_date_hour_team ON downtime_column_state(production_date, hour, team_number)`).run()
       await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_production_rework ON production_data(rework_quantity)`).run()
       results.push('✅ Index créés')
-    } catch (e) {
+    } catch (e: any) {
       results.push(`⚠️ Index: ${e.message}`)
     }
     
@@ -4050,7 +4050,7 @@ app.post('/api/db-migrate', async (c) => {
           
           migrations.push(`Ajouté: ${col.name}`)
           console.log(`✅ [db-migrate] Colonne ${col.name} ajoutée`)
-        } catch (e) {
+        } catch (e: any) {
           // Colonne existe déjà ou erreur SQL
           console.warn(`⚠️ [db-migrate] Impossible d'ajouter ${col.name}:`, e.message)
         }
@@ -4742,7 +4742,7 @@ app.post('/api/downtime-justifications', async (c) => {
     );
 
     // Créer un batch de requêtes
-    const batch = justifications.map(j => {
+    const batch = justifications.map((j: any) => {
       console.log(`💾 [API v4.0.117] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min, type=${j.type || 'legacy'})`);
       return stmt.bind(
         date,
@@ -4776,9 +4776,9 @@ app.post('/api/downtime-justifications', async (c) => {
       
       // Calculer les valeurs agrégées de impactTRS/impactTRG depuis les justifications
       // Si TOUTES les justifications ont impactTRS=0, alors production_data.impactTRS=0
-      const allImpactsZero = justifications.every(j => !j.impactTRS);
+      const allImpactsZero = justifications.every((j: any) => !j.impactTRS);
       const finalImpactTRS = allImpactsZero ? 0 : 1;
-      const finalImpactTRG = justifications.some(j => j.impactTRG) ? 1 : 0;
+      const finalImpactTRG = justifications.some((j: any) => j.impactTRG) ? 1 : 0;
       
       console.log(`🔧 [v4.1.4] Mise à jour production_data pour ${hour}_${team}:`);
       console.log(`   - downtime_justified=1`);
@@ -6276,7 +6276,7 @@ app.post('/api/data/preservation/backup', async (c) => {
     console.log(`🛡️ [API] Création backup préservation pour ${date || 'toutes les dates'}...`)
     
     // Créer un snapshot complet de TOUTES les données
-    const snapshot = {
+    const snapshot: any = {
       timestamp: Date.now(),
       date: date || new Date().toISOString().split('T')[0],
       version: '1.0.0'
@@ -6352,15 +6352,15 @@ app.get('/api/data/preservation/stats', async (c) => {
       FROM production_data
     `
     
-    const counts = await env.DB.prepare(countQuery).first()
+    const counts = await env.DB.prepare(countQuery).first() as any
     
     const justCountQuery = `SELECT COUNT(*) as total FROM downtime_justifications`
-    const justCounts = await env.DB.prepare(justCountQuery).first()
+    const justCounts = await env.DB.prepare(justCountQuery).first() as any
     
     // Calculer durée de rétention
     const oldestDate = new Date(counts.oldest_date)
     const newestDate = new Date(counts.newest_date)
-    const retentionDays = Math.floor((newestDate - oldestDate) / (1000 * 60 * 60 * 24))
+    const retentionDays = Math.floor((newestDate.getTime() - oldestDate.getTime()) / (1000 * 60 * 60 * 24))
     
     return c.json({
       success: true,
@@ -6532,8 +6532,8 @@ app.get('/api/improvements/stats', async (c) => {
     }
     
     results.results.forEach(row => {
-      if (row.status === 'pending') stats.pending = row.count
-      if (row.status === 'validated') stats.validated = row.count
+      if (row.status === 'pending') stats.pending = Number(row.count) || 0
+      if (row.status === 'validated') stats.validated = Number(row.count) || 0
     })
     
     return c.json({
@@ -6936,13 +6936,13 @@ async function scheduledHandler(
         timestamp: timestamp,
         action: 'CRON_SYNC',
         date: targetDate || null,
-        hour: '03h-04h' || null,
+        hour: '03h-04h',
         team: 0 || null,
         field: 'system_sync',
         oldVal: null,
         newVal: auditEntry.newVal || null,
-        operator: 'SYSTEM_CRON' || null,
-        reason: 'Synchronisation automatique nocturne' || null
+        operator: 'SYSTEM_CRON',
+        reason: 'Synchronisation automatique nocturne'
       })
       
       const encoder = new TextEncoder()

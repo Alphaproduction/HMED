@@ -8,13 +8,21 @@ type Bindings = {
   SELF_URL?: string // URL publique de l'application (ex. https://ch09.pages.dev)
 }
 
+type DiagnosticDb = {
+  name: string
+  status: string
+  tables: Record<string, any>
+  stats: Record<string, any>
+  error: string | null
+}
+
 export const diagnosticRoutes = new Hono<{ Bindings: Bindings }>()
 
 // 🏥 v10.2.2: API Health Check - Bases de Données D1 & D2
 diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
   const { DB, D2 } = c.env
   
-  const results = {
+  const results: { timestamp: string; d1: DiagnosticDb; d2: DiagnosticDb } = {
     timestamp: new Date().toISOString(),
     d1: {
       name: 'aic-760-production',
@@ -234,8 +242,8 @@ diagnosticRoutes.get('/api/diagnostic/sync-status', async (c) => {
     `).first()
     
     // Calcul du retard
-    const d1Time = d1Last?.updated_at ? new Date(d1Last.updated_at).getTime() : 0
-    const d2Time = d2Last?.updated_at ? new Date(d2Last.updated_at).getTime() : 0
+    const d1Time = d1Last?.updated_at ? new Date(String(d1Last.updated_at)).getTime() : 0
+    const d2Time = d2Last?.updated_at ? new Date(String(d2Last.updated_at)).getTime() : 0
     const lagMinutes = Math.round((d1Time - d2Time) / 1000 / 60)
     
     return c.json({

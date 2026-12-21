@@ -120,7 +120,7 @@ app.get('/status', async (c) => {
       FROM production_comments
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first() as any
 
     // Compter dans comments_store
     const newCount = await DB.prepare(`
@@ -128,7 +128,7 @@ app.get('/status', async (c) => {
       FROM comments_store
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first() as any
 
     return c.json({
       success: true,
@@ -164,14 +164,14 @@ app.delete('/old-table', async (c) => {
       FROM production_comments
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first() as any
 
     const newCount = await DB.prepare(`
       SELECT COUNT(*) as count
       FROM comments_store
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first() as any
 
     if ((oldCount?.count || 0) > (newCount?.count || 0)) {
       return c.json({

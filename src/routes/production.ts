@@ -140,6 +140,7 @@ const multiLayerSaveSchema = z.object({
   supervisor_comment: z.string().optional(),  // v9.4.6
   fabrication_order: z.string().optional(),
   batch_number: z.string().optional(),
+  _immediate: z.boolean().optional(),
   justifications: z.array(z.any()).optional()
 })
 
@@ -885,7 +886,7 @@ productionRoutes.get('/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}', async (c) => {
         AND (pd.hour LIKE '%h-%' OR pd.hour NOT LIKE '%:%')
     `
     
-    const bindings = [date]
+    const bindings: (string | number)[] = [date]
     
     if (team !== 'all') {
       query += ' AND pd.team_number = ?'
@@ -928,7 +929,7 @@ productionRoutes.get('/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}', async (c) => {
         AND pd.id IS NULL  -- Seulement les commentaires SANS ligne dans production_data
     `
     
-    const isolatedBindings = [date]
+    const isolatedBindings: (string | number)[] = [date]
     if (team !== 'all') {
       isolatedCommentsQuery += ' AND pc.team_number = ?'
       isolatedBindings.push(parseInt(team))
