@@ -759,7 +759,7 @@ productionRoutes.post('/ensure', async (c) => {
  * - Fusion applicative JavaScript dans /api/production-fusion
  * - Isolation totale, aucun risque d'écrasement
  */
-productionRoutes.get('/:date', async (c) => {
+productionRoutes.get('/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}', async (c) => {
   const date = c.req.param('date')
   const team = c.req.query('team') || 'all'
   
@@ -776,6 +776,9 @@ productionRoutes.get('/:date', async (c) => {
     
     console.log(`📊 [API GET /api/production/${date}] Team filter: ${team}`)
     console.log(`🔖 [v9.3.80] x-d1-bookmark reçu: ${bookmark || 'none'}`)
+    
+    // C4: session D1 toujours définie (DB direct par défaut, withSession si bookmark)
+    let session: any = c.env.DB
     
     // 🔥 v9.3.80: SI BOOKMARK FOURNI, créer une session D1 avec withSession(bookmark)
     // ❌ v9.3.79 ERREUR: On utilisait withBookmark() → méthode inexistante
@@ -984,7 +987,12 @@ productionRoutes.get('/all', async (c) => {
     }
 
     const team = c.req.query('team') || 'all'
-    const limit = parseInt(c.req.query('limit') || '100') // Limiter à 100 lignes par défaut
+    // C4: borne stricte 1..1000 (LIMIT -1 supprimerait la limite en SQLite)
+    const rawLimit = c.req.query('limit')
+    const limit = rawLimit === undefined ? 100 : Number(rawLimit)
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      return c.json({ success: false, error: 'limit doit être un entier compris entre 1 et 1000' }, 400)
+    }
     
     console.log(`📊 [API GET /api/production/all] Team filter: ${team}, Limit: ${limit}`)
     

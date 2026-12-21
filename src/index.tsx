@@ -182,7 +182,7 @@ app.all('/api/auth/login', (c) => {
 // 🔄 v10.4.0: REDIRECTION GET /api/production/:date → /api/production-fusion/:date (D3 Architecture)
 // Cette route capture GET /api/production/:date AVANT productionRoutes
 // et redirige vers l'API Fusion pour éviter les erreurs 503 avec production_comments (table supprimée)
-app.get("/api/production/:date", async (c) => {
+app.get("/api/production/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}", async (c) => {
   const date = c.req.param('date')
   const team = c.req.query('team') || 'all'
   

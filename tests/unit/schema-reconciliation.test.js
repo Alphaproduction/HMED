@@ -157,3 +157,39 @@ describe('Routes legacy D1 derriere flag (C1)', () => {
     expect(DB.calls.length).toBeGreaterThan(0);
   });
 });
+
+describe('Borne de limit sur GET /api/production/all (C4)', () => {
+  test.each(['-1', '0', '1001', 'abc', '10.5', ''])('limit=%j est refuse avec 400 sans requete SQL', async (value) => {
+    const DB = createFakeD1({ allResults: [{ results: [] }] });
+    const response = await worker.fetch(
+      await req(`/api/production/all?limit=${encodeURIComponent(value)}`, { role: 'operator' }),
+      { DB, SESSION_SECRET: TEST_SESSION_SECRET },
+      executionCtx
+    );
+    expect(response.status).toBe(400);
+    expect(DB.calls.length).toBe(0);
+  });
+
+  test.each(['1', '100', '1000'])('limit=%s est accepte et borne le SQL', async (value) => {
+    const DB = createFakeD1({ allResults: [{ results: [] }] });
+    const response = await worker.fetch(
+      await req(`/api/production/all?limit=${value}`, { role: 'operator' }),
+      { DB, SESSION_SECRET: TEST_SESSION_SECRET },
+      executionCtx
+    );
+    expect(response.status).toBe(200);
+    const sql = DB.calls.map((call) => call.sql).join('\n');
+    expect(sql).toContain(`LIMIT ${value}`);
+  });
+
+  test('sans parametre limit, la valeur par defaut 100 est appliquee', async () => {
+    const DB = createFakeD1({ allResults: [{ results: [] }] });
+    const response = await worker.fetch(
+      await req('/api/production/all', { role: 'operator' }),
+      { DB, SESSION_SECRET: TEST_SESSION_SECRET },
+      executionCtx
+    );
+    expect(response.status).toBe(200);
+    expect(DB.calls.map((call) => call.sql).join('\n')).toContain('LIMIT 100');
+  });
+});
