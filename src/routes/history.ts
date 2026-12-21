@@ -904,12 +904,11 @@ historyRoutes.post('/audit/rollback', async (c) => {
       'quantity_produced': 'quantity_produced',
       'quantity_compliant': 'quantity_compliant',
       'downtime_minutes': 'downtime_minutes',
-      'operator_comment': 'operator_comment',
       'supervisor_comment': 'supervisor_comment',
       'produced': 'quantity_produced',
       'compliant': 'quantity_compliant',
-      'downtime': 'downtime_minutes',
-      'comment': 'operator_comment'
+      'downtime': 'downtime_minutes'
+      // 'operator_comment' / 'comment' retirés : colonne supprimée de production_data par la migration 0029 (D3: comments_store)
     }
     
     if (typeof field !== 'string' || !Object.prototype.hasOwnProperty.call(fieldMap, field)) {

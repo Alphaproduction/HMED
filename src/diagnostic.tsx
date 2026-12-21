@@ -46,11 +46,11 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     `).first()
     results.d1.tables.production_data = prodData?.count || 0
     
-    // Compter lignes production_comments
-    const prodComments = await DB.prepare(`
-      SELECT COUNT(*) as count FROM production_comments
+    // Compter lignes comments_store (architecture D3)
+    const commentsStore = await DB.prepare(`
+      SELECT COUNT(*) as count FROM comments_store
     `).first()
-    results.d1.tables.production_comments = prodComments?.count || 0
+    results.d1.tables.comments_store = commentsStore?.count || 0
     
     // Compter lignes downtime_justifications
     const justifications = await DB.prepare(`

@@ -38,6 +38,7 @@ function createFakeD1(options = {}) {
       async raw() {
         return statement.all();
       },
+      __record: record,
     };
     return statement;
   }
@@ -47,7 +48,14 @@ function createFakeD1(options = {}) {
       return makeStatement(sql);
     },
     async batch(statements) {
-      return statements.map(() => ({ meta: { changes: 1 }, success: true }));
+      return statements.map((statement) => {
+        if (statement && statement.__record) {
+          statement.__record.ran = true;
+          statement.__record.mode = 'batch';
+          calls.push(statement.__record);
+        }
+        return { meta: { changes: 1 }, success: true };
+      });
     },
     async exec(sql) {
       calls.push({ sql, bindings: [], ran: true, mode: 'exec' });

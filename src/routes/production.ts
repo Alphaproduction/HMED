@@ -281,7 +281,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     // 🔥 v9.3.78: Vérification immédiate après sauvegarde
     // 🔥 v9.4.6: Ajout supervisor_comment
     const verification = await session.prepare(`
-      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment
+      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, supervisor_comment
       FROM production_data 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
@@ -290,8 +290,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     console.log(`   → id: ${verification?.id}`)
     console.log(`   → quantity_produced: ${JSON.stringify(verification?.quantity_produced)} (type: ${typeof verification?.quantity_produced})`)
     console.log(`   → quantity_compliant: ${JSON.stringify(verification?.quantity_compliant)} (type: ${typeof verification?.quantity_compliant})`)
-    console.log(`   → operator_comment: ${JSON.stringify(verification?.operator_comment)}`)
-    console.log(`   → supervisor_comment: ${JSON.stringify(verification?.supervisor_comment)}`)
+        console.log(`   → supervisor_comment: ${JSON.stringify(verification?.supervisor_comment)}`)
     console.log(`   → verification complète:`, JSON.stringify(verification))
     
     // 🚨 v9.3.78: ALERTE si mismatch entre ce qu'on a envoyé et ce qu'on lit
@@ -874,7 +873,7 @@ productionRoutes.get('/:date', async (c) => {
         ) AS justifications_json
       FROM production_data pd
       -- 🔥 v10.1.1: LEFT JOIN avec production_comments
-      LEFT JOIN production_comments pc 
+      LEFT JOIN comments_store pc 
         ON pd.production_date = pc.production_date 
         AND pd.hour = pc.hour_slot 
         AND pd.team_number = pc.team_number
@@ -915,9 +914,9 @@ productionRoutes.get('/:date', async (c) => {
         1 as impact_trs,
         1 as impact_trg,
         '[]' as justifications_json,
-        pc.created_at,
+        pc.updated_at as created_at,
         pc.updated_at
-      FROM production_comments pc
+      FROM comments_store pc
       LEFT JOIN production_data pd
         ON pc.production_date = pd.production_date
         AND pc.hour_slot = pd.hour
@@ -1065,7 +1064,7 @@ productionRoutes.get('/all', async (c) => {
         pd.updated_at
       FROM production_data pd
       -- 🔥 v10.0.1: LEFT JOIN avec production_comments
-      LEFT JOIN production_comments pc 
+      LEFT JOIN comments_store pc 
         ON pd.production_date = pc.production_date 
         AND pd.hour = pc.hour_slot 
         AND pd.team_number = pc.team_number
@@ -1395,7 +1394,6 @@ productionRoutes.post('/reset/:date', async (c) => {
         quantity_produced = NULL,
         quantity_compliant = NULL,
         downtime_minutes = 0,
-        operator_comment = '',
         fabrication_order = '',
         batch_number = '',
         rework_quantity = 0,
@@ -1409,10 +1407,16 @@ productionRoutes.post('/reset/:date', async (c) => {
     
     // 🎯 EXÉCUTION ATOMIQUE: [UPDATE, DELETE]
     // Si l'une échoue, toutes sont annulées (rollback automatique)
-    const [updateResult, deleteResult] = await DB.batch([updateStmt, deleteStmt]);
+    const deleteCommentsStmt = DB.prepare(`
+      DELETE FROM comments_store WHERE production_date = ?
+    `).bind(date);
+    
+    // EXECUTION ATOMIQUE : [UPDATE production_data, DELETE justifications, DELETE comments_store]
+    const [updateResult, deleteResult, commentsResult] = await DB.batch([updateStmt, deleteStmt, deleteCommentsStmt]);
     
     const rowsAffected = updateResult.meta?.changes || 0;
     const justificationsCleared = deleteResult.meta?.changes || 0;
+    const commentsCleared = commentsResult?.meta?.changes || 0;
     
     console.log(`✅ [v4.0.175] Transaction atomique réussie: ${rowsAffected} lignes réinitialisées, ${justificationsCleared} justifications supprimées`)
     
@@ -1420,6 +1424,7 @@ productionRoutes.post('/reset/:date', async (c) => {
       success: true, 
       rowsAffected,
       justificationsCleared,
+      commentsCleared,
       message: `${rowsAffected} enregistrements réinitialisés pour le ${date} (Transaction atomique)`
     })
   } catch (error) {
@@ -1882,7 +1887,7 @@ productionRoutes.post('/fix-team-assignments', async (c) => {
 
     // ÉTAPE 1: Trouver les lignes corrompues (équipe 1 sur heures équipe 2) AVEC données
     const corruptedWithData = await DB.prepare(`
-      SELECT id, hour, quantity_produced, quantity_compliant, operator_comment, downtime_minutes
+      SELECT id, hour, quantity_produced, quantity_compliant, downtime_minutes
       FROM production_data 
       WHERE production_date = ? 
         AND team_number = 1 
@@ -1918,7 +1923,7 @@ productionRoutes.post('/fix-team-assignments', async (c) => {
 
     // ÉTAPE 4: Pour les lignes avec données, gérer le doublon équipe 2
     for (const row of rowsWithData) {
-      const { id, hour, quantity_produced, quantity_compliant, operator_comment, downtime_minutes } = row
+      const { id, hour, quantity_produced, quantity_compliant, downtime_minutes } = row
 
       // Vérifier si une ligne équipe 2 existe pour cette heure
       const team2Row = await DB.prepare(`

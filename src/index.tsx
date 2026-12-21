@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type MiddlewareHandler } from 'hono'
 import { serverError, onError } from './middleware/errors'
 // 🔥 v9.3.81: serveStatic désactivé - wrangler pages dev gère les fichiers statiques
 // import { serveStatic } from 'hono/cloudflare-workers'
@@ -26,8 +26,20 @@ import productionFusionRoutes from "./routes/productionFusionRoutes"
 import migrationRoutes from "./routes/migrationRoutes"
 
 type Bindings = {
-  DB: D1Database   // D1 - Production (lecture/écriture)
-  D2: D1Database   // D2 - Historique (lecture seule)
+  DB: D1Database
+  D2: D1Database
+  ENABLE_LEGACY_D1_ROUTES?: string
+  ALLOWED_ORIGINS?: string
+  SESSION_SECRET?: string
+  CRON_SECRET?: string
+  SELF_URL?: string
+  ACCESS_TEAM_DOMAIN?: string
+  ACCESS_AUD?: string
+  ACCESS_JWKS_URL?: string
+  ACCESS_ADMIN_EMAILS?: string
+  ACCESS_DEFAULT_ROLE?: string
+  RATE_LIMIT_MAX_REQUESTS?: string
+  RATE_LIMIT_WINDOW_SECONDS?: string
 }
 
 // 🔥 v9.6.25: Types pour Cron Triggers
@@ -116,6 +128,20 @@ app.use('/api/production/team-correction', requireRole('admin'))
 app.use('/api/production/fix-team-assignments', requireRole('admin'))
 app.use('/api/history/audit/rollback', requireRole('admin'))
 app.use('/api/production/history/audit/rollback', requireRole('admin'))
+
+// 🚫 Routes legacy D1 (schéma pré-D3 : production_comments / production_data.operator_comment supprimés par 0028/0029).
+// Désactivées par défaut ; activables uniquement avec ENABLE_LEGACY_D1_ROUTES="true" (rôle admin déjà exigé ci-dessus).
+const legacyD1Only: MiddlewareHandler<{ Bindings: Bindings; Variables: Variables }> = async (c, next) => {
+  if (c.env.ENABLE_LEGACY_D1_ROUTES !== 'true') {
+    return c.json({ success: false, error: 'Route legacy désactivée', deprecated: true }, 410)
+  }
+  await next()
+}
+app.use('/api/emergency/recover-data', legacyD1Only)
+app.use('/api/migration/*', legacyD1Only)
+app.use('/api/init/*', legacyD1Only)
+app.use('/api/db-init', legacyD1Only)
+app.use('/api/db-migrate', legacyD1Only)
 
 // 🛠️ Pages de debug / sauvegarde : administrateur uniquement
 app.use('/backup', requireRole('admin'))
@@ -4580,10 +4606,17 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
     let countQuery = `
       SELECT COUNT(*) as count FROM production_data 
       WHERE quantity_produced = '00' 
-        AND (operator_comment IS NULL OR operator_comment = '')
+        AND NOT EXISTS (
+      SELECT 1 FROM comments_store cs
+      WHERE cs.production_date = production_data.production_date
+        AND cs.hour_slot = production_data.hour
+        AND cs.team_number = production_data.team_number
+        AND cs.operator_comment IS NOT NULL
+        AND cs.operator_comment != ''
+    )
     `;
     if (date) {
-      countQuery += ` AND production_date = ?`;
+      countQuery += ` AND production_data.production_date = ?`;
       dateBindings.push(date);
     }
     
@@ -4605,10 +4638,17 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
       UPDATE production_data
       SET quantity_produced = NULL
       WHERE quantity_produced = '00'
-        AND (operator_comment IS NULL OR operator_comment = '')
+        AND NOT EXISTS (
+      SELECT 1 FROM comments_store cs
+      WHERE cs.production_date = production_data.production_date
+        AND cs.hour_slot = production_data.hour
+        AND cs.team_number = production_data.team_number
+        AND cs.operator_comment IS NOT NULL
+        AND cs.operator_comment != ''
+    )
     `;
     if (date) {
-      updateQuery1 += ` AND production_date = ?`;
+      updateQuery1 += ` AND production_data.production_date = ?`;
     }
     await session.prepare(updateQuery1).bind(...dateBindings).run();
     
@@ -4617,10 +4657,17 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
       UPDATE production_data
       SET quantity_compliant = NULL
       WHERE quantity_compliant = '00'
-        AND (operator_comment IS NULL OR operator_comment = '')
+        AND NOT EXISTS (
+      SELECT 1 FROM comments_store cs
+      WHERE cs.production_date = production_data.production_date
+        AND cs.hour_slot = production_data.hour
+        AND cs.team_number = production_data.team_number
+        AND cs.operator_comment IS NOT NULL
+        AND cs.operator_comment != ''
+    )
     `;
     if (date) {
-      updateQuery2 += ` AND production_date = ?`;
+      updateQuery2 += ` AND production_data.production_date = ?`;
     }
     await session.prepare(updateQuery2).bind(...dateBindings).run();
 
@@ -4984,13 +5031,17 @@ app.get('/api/top-downtimes/:date', async (c) => {
   
   const result = await DB.prepare(`
     SELECT 
-      hour,
-      team_number,
-      downtime_minutes,
-      operator_comment
-    FROM production_data 
-    WHERE production_date = ? AND downtime_minutes > 0
-    ORDER BY downtime_minutes DESC
+      pd.hour,
+      pd.team_number,
+      pd.downtime_minutes,
+      cs.operator_comment as operator_comment
+    FROM production_data pd
+    LEFT JOIN comments_store cs
+      ON cs.production_date = pd.production_date
+      AND cs.hour_slot = pd.hour
+      AND cs.team_number = pd.team_number
+    WHERE pd.production_date = ? AND pd.downtime_minutes > 0
+    ORDER BY pd.downtime_minutes DESC
     LIMIT 3
   `).bind(date).all()
   

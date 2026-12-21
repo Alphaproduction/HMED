@@ -4,6 +4,9 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 
 /**
+ * @deprecated 2026-12 - Route NON MONTÉE dans src/index.tsx. Legacy production_comments supprimée par la migration 0028.
+ * Les commentaires actifs passent par /api/comments-store (comments_store). Ne pas remonter sans validation.
+ *
  * ============================================================
  * 📝 v10.0.0 - API COMMENTAIRES - TABLE INDÉPENDANTE
  * ============================================================
