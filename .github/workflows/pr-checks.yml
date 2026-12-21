@@ -23,8 +23,7 @@ jobs:
         run: npm ci
       
       - name: 🔍 Check TypeScript
-        run: npx tsc --noEmit || echo "⚠️ TypeScript errors found"
-        continue-on-error: true
+        run: npx tsc --noEmit
       
       - name: 📊 Code Statistics
         run: |
