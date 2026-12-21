@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
 import { requireAuth, requireRole, getAuthUser, clearSessionCookie } from './middleware/auth'
 import { apiCors, securityHeaders } from './middleware/security'
+import { apiRateLimit } from './middleware/rateLimit'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
 import { productionRoutes } from "./routes/production"
 import { auditRoutes } from "./routes/audit"
@@ -51,6 +52,9 @@ app.use('*', securityHeaders)
 // 🚨 v9.6.32 FIX CRITIQUE: Middleware AVANT routes pour que c.get('session') fonctionne
 // CORS restreint à une allowlist (ALLOWED_ORIGINS, sinon même origine)
 app.use('/api/*', apiCors())
+
+// ⏱️ Rate limiting par IP (mémoire d'isolate) : 300 requêtes / 60 s par défaut, configurable via c.env
+app.use('/api/*', apiRateLimit())
 
 // 🚨 v9.6.32: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
 // Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
