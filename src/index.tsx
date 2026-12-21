@@ -4540,16 +4540,19 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
     console.log(`🔥 [v9.6.10 CLEANUP] Début nettoyage "00" → NULL pour ${date || 'toutes les dates'}`);
 
     // 1. Compter les lignes à nettoyer
+    // Le filtre de date est toujours lié via un placeholder (jamais concaténé).
+    const dateBindings: string[] = [];
     let countQuery = `
       SELECT COUNT(*) as count FROM production_data 
       WHERE quantity_produced = '00' 
         AND (operator_comment IS NULL OR operator_comment = '')
     `;
     if (date) {
-      countQuery += ` AND production_date = '${date}'`;
+      countQuery += ` AND production_date = ?`;
+      dateBindings.push(date);
     }
     
-    const countResult = await session.prepare(countQuery).first();
+    const countResult = await session.prepare(countQuery).bind(...dateBindings).first();
     const beforeCount = (countResult as any)?.count || 0;
     
     console.log(`📊 [v9.6.10] ${beforeCount} lignes à nettoyer`);
@@ -4570,9 +4573,9 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
         AND (operator_comment IS NULL OR operator_comment = '')
     `;
     if (date) {
-      updateQuery1 += ` AND production_date = '${date}'`;
+      updateQuery1 += ` AND production_date = ?`;
     }
-    await session.prepare(updateQuery1).run();
+    await session.prepare(updateQuery1).bind(...dateBindings).run();
     
     // 3. Nettoyer quantity_compliant = '00' → NULL
     let updateQuery2 = `
@@ -4582,12 +4585,12 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
         AND (operator_comment IS NULL OR operator_comment = '')
     `;
     if (date) {
-      updateQuery2 += ` AND production_date = '${date}'`;
+      updateQuery2 += ` AND production_date = ?`;
     }
-    await session.prepare(updateQuery2).run();
+    await session.prepare(updateQuery2).bind(...dateBindings).run();
 
     // 4. Vérifier le résultat
-    const afterResult = await session.prepare(countQuery).first();
+    const afterResult = await session.prepare(countQuery).bind(...dateBindings).first();
     const afterCount = (afterResult as any)?.count || 0;
     
     const cleaned = beforeCount - afterCount;

@@ -903,25 +903,7 @@ historyRoutes.post('/audit/rollback', async (c) => {
       return c.json({ success: false, error: 'Missing required parameters' }, 400)
     }
     
-    console.log(`⏪ [ROLLBACK] ${production_date} ${hour} T${team_number} - ${field} → ${restore_value}`)
-    
-    // 1. Récupérer la valeur actuelle (avant rollback)
-    const currentData = await DB.prepare(`
-      SELECT * FROM production_data
-      WHERE production_date = ? AND hour = ? AND team_number = ?
-    `).bind(production_date, hour, team_number).first() as any
-    
-    const oldValue = currentData ? currentData[field] : null
-    
-    // 2. Vérifier que la valeur est différente
-    if (String(oldValue) === String(restore_value)) {
-      return c.json({ 
-        success: false, 
-        error: 'La valeur est déjà identique, pas de rollback nécessaire' 
-      }, 400)
-    }
-    
-    // 3. Mapper le field au bon nom de colonne
+    // Whitelist stricte : le nom de colonne SQL ne provient jamais de l'entrée brute.
     const fieldMap: Record<string, string> = {
       'quantity_produced': 'quantity_produced',
       'quantity_compliant': 'quantity_compliant',
@@ -934,7 +916,29 @@ historyRoutes.post('/audit/rollback', async (c) => {
       'comment': 'operator_comment'
     }
     
-    const columnName = fieldMap[field] || field
+    if (typeof field !== 'string' || !Object.prototype.hasOwnProperty.call(fieldMap, field)) {
+      return c.json({ success: false, error: 'Champ de rollback non autorisé' }, 400)
+    }
+    
+    const columnName = fieldMap[field]
+    
+    console.log(`⏪ [ROLLBACK] ${production_date} ${hour} T${team_number} - ${columnName} → ${restore_value}`)
+    
+    // 1. Récupérer la valeur actuelle (avant rollback)
+    const currentData = await DB.prepare(`
+      SELECT * FROM production_data
+      WHERE production_date = ? AND hour = ? AND team_number = ?
+    `).bind(production_date, hour, team_number).first() as any
+    
+    const oldValue = currentData ? currentData[columnName] : null
+    
+    // 2. Vérifier que la valeur est différente
+    if (String(oldValue) === String(restore_value)) {
+      return c.json({ 
+        success: false, 
+        error: 'La valeur est déjà identique, pas de rollback nécessaire' 
+      }, 400)
+    }
     
     // 4. Mettre à jour D1 (production)
     await DB.prepare(`
