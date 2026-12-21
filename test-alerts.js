@@ -32,9 +32,9 @@ import puppeteer from 'puppeteer';
     });
 
     // 2. Remplir le formulaire de connexion
-    console.log('2️⃣ Connexion avec CH09production...');
-    await page.type('#username', 'CH09production');
-    await page.type('#password', 'ChArTrEs28000@+');
+    console.log('2️⃣ Connexion avec utilisateur de test...');
+    await page.type('#username', process.env.HMED_TEST_USERNAME || '');
+    await page.type('#password', process.env.HMED_TEST_PASSWORD || '');
     await page.click('button[type="submit"]');
 
     // 3. Attendre le chargement du dashboard

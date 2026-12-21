@@ -457,7 +457,7 @@ Cloudflare Pages ne supporte pas les Cron Triggers natifs. La synchronisation au
    - **Headers** :
      ```
      Content-Type: application/json
-     X-Cron-Secret: SYNC_AUTO_2025
+     X-Cron-Secret: <CRON_SECRET>
      ```
    - **Body** : `{}`
    - **Schedule** : `0 3 * * *` (tous les jours à 03h00 UTC)
@@ -694,7 +694,7 @@ curl -X POST https://ch09.pages.dev/api/history/sync \
 
 # Sync automatique CRON (requiert secret)
 curl -X POST https://ch09.pages.dev/api/history/sync/auto \
-  -H "X-Cron-Secret: SYNC_AUTO_2025" \
+  -H "X-Cron-Secret: <CRON_SECRET>" \
   -H "Content-Type: application/json"
 
 # Vérifier le statut

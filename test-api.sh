@@ -8,7 +8,7 @@ echo ""
 echo "1️⃣ Connexion..."
 COOKIE=$(curl -s -c - -X POST 'http://localhost:3000/api/login' \
   -H 'Content-Type: application/json' \
-  -d '{"username":"CH09production","password":"ChArTrEs28000@+"}' \
+  -d "{\"username\":\"${HMED_TEST_USERNAME:-}\",\"password\":\"${HMED_TEST_PASSWORD:-}\"}" \
   | grep session | awk '{print $7}')
 
 if [ -z "$COOKIE" ]; then
