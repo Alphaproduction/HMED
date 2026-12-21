@@ -9,7 +9,15 @@ const { loadTsModule } = require('../helpers/ts-loader.cjs');
 const { createFakeD1 } = require('../helpers/fake-d1.cjs');
 
 const worker = loadTsModule('src/index.tsx').default;
+const { createSessionToken, SESSION_COOKIE_NAME } = loadTsModule('src/middleware/auth.ts');
 const executionCtx = { waitUntil() {}, passThroughOnException() {} };
+
+// Valeur de test uniquement (jamais un secret de production).
+const TEST_SESSION_SECRET = 'test-session-secret-only';
+async function adminCookie() {
+  const token = await createSessionToken({ sub: 'test-admin', role: 'admin' }, TEST_SESSION_SECRET);
+  return `${SESSION_COOKIE_NAME}=${token}`;
+}
 
 const SQL_PAYLOADS = ["x' OR '1'='1", "2025-01-01'; DROP TABLE production_data; --"];
 
@@ -22,11 +30,11 @@ describe('Securite SQL - cleanup-double-zero (CRIT-4)', () => {
       });
       const request = new Request('http://localhost/api/emergency/cleanup-double-zero', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', cookie: await adminCookie() },
         body: JSON.stringify({ date: payload, confirm: true }),
       });
 
-      const response = await worker.fetch(request, { DB }, executionCtx);
+      const response = await worker.fetch(request, { DB, SESSION_SECRET: TEST_SESSION_SECRET }, executionCtx);
 
       expect(response.status).toBe(200);
       const dateQueries = DB.calls.filter((call) => /production_date/.test(call.sql));
@@ -53,7 +61,7 @@ describe('Securite SQL - audit/rollback (CRIT-5)', () => {
       const D2 = createFakeD1();
       const request = new Request('http://localhost/api/history/audit/rollback', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', cookie: await adminCookie() },
         body: JSON.stringify({
           production_date: '2025-12-01',
           hour: '05h-06h',
@@ -65,7 +73,7 @@ describe('Securite SQL - audit/rollback (CRIT-5)', () => {
         }),
       });
 
-      const response = await worker.fetch(request, { DB, D2 }, executionCtx);
+      const response = await worker.fetch(request, { DB, D2, SESSION_SECRET: TEST_SESSION_SECRET }, executionCtx);
       const body = await response.json();
 
       expect(response.status).toBe(400);

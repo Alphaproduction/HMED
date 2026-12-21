@@ -6,6 +6,7 @@ import { renderer } from './renderer'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
+import { requireAuth, requireRole, getAuthUser, clearSessionCookie } from './middleware/auth'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
 import { productionRoutes } from "./routes/production"
 import { auditRoutes } from "./routes/audit"
@@ -48,31 +49,84 @@ app.use('/api/*', cors())
 // Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
 // DOIT être AVANT les routes pour que c.get('session') retourne la session
 app.use('/api/*', async (c, next) => {
-  const { DB } = c.env
-  
+  const DB = c.env?.DB
+
   // Récupérer le bookmark depuis le header (si client l'envoie)
   const clientBookmark = c.req.header('x-d1-bookmark')
-  
+
   // Créer une session D1 avec cohérence séquentielle
   // - Si bookmark fourni : garantit que la session voit au moins cet état
   // - Sinon 'first-unconstrained' : première requête peut aller vers n'importe quel replica
   const bookmark = clientBookmark || 'first-unconstrained'
-  
-  // @ts-ignore - D1 Sessions API (disponible en production)
-  const session = DB.withSession ? DB.withSession(bookmark) : DB
-  
+
+  // D1 Sessions API (disponible en production) ; tolère l'absence de binding DB
+  // pour les routes qui n'en dépendent pas (ex. /api/auth/*).
+  const session = DB && typeof (DB as any).withSession === 'function'
+    ? (DB as any).withSession(bookmark)
+    : DB
+
   // Stocker la session dans le contexte pour les routes
-  c.set('session', session as D1DatabaseSession)
-  
+  if (session) {
+    c.set('session', session as D1DatabaseSession)
+  }
+
   await next()
-  
+
   // Après traitement, retourner le bookmark au client
   // Le client peut l'inclure dans la prochaine requête pour garantir la cohérence
-  // @ts-ignore
-  if (session.getBookmark) {
-    // @ts-ignore
-    c.res.headers.set('x-d1-bookmark', session.getBookmark())
+  if (session && typeof (session as any).getBookmark === 'function') {
+    c.res.headers.set('x-d1-bookmark', (session as any).getBookmark())
   }
+})
+
+// 🔐 v2026-12: AUTHENTIFICATION SERVEUR OBLIGATOIRE SUR /api/*
+// Exemptions gérées dans requireAuth : /api/health, /api/auth/*, preflight CORS,
+// et /api/history/sync/auto (authentifié par CRON_SECRET dans la route).
+app.use('/api/*', requireAuth)
+
+// 👮 RÔLES ADMIN - routes destructives / administration / debug
+app.use('/api/emergency/*', requireRole('admin'))
+app.use('/api/migration/*', requireRole('admin'))
+app.use('/api/init/*', requireRole('admin'))
+app.use('/api/debug/*', requireRole('admin'))
+app.use('/api/backups', requireRole('admin'))
+app.use('/api/diagnostic/*', requireRole('admin'))
+app.use('/api/db-init', requireRole('admin'))
+app.use('/api/db-migrate', requireRole('admin'))
+app.use('/api/data/preservation/backup', requireRole('admin'))
+app.use('/api/data/preservation/stats', requireRole('admin'))
+app.use('/api/production/reset/*', requireRole('admin'))
+app.use('/api/production/reset-cell', requireRole('admin'))
+app.use('/api/production/cleanup-duplicates/*', requireRole('admin'))
+app.use('/api/production/normalize-all-hours', requireRole('admin'))
+app.use('/api/production/repair/*', requireRole('admin'))
+app.use('/api/production/sync/push', requireRole('admin'))
+app.use('/api/production/team-correction', requireRole('admin'))
+app.use('/api/production/fix-team-assignments', requireRole('admin'))
+app.use('/api/history/audit/rollback', requireRole('admin'))
+app.use('/api/production/history/audit/rollback', requireRole('admin'))
+
+// 🔑 ENDPOINTS DE SESSION (aucune identité ni mot de passe codé en dur)
+app.get('/api/auth/me', async (c) => {
+  const user = await getAuthUser(c as any)
+  if (!user) {
+    return c.json({ success: false, authenticated: false }, 401)
+  }
+  return c.json({
+    success: true,
+    authenticated: true,
+    user: { sub: user.sub, role: user.role, email: user.email, via: user.via }
+  })
+})
+
+app.post('/api/auth/logout', (c) => {
+  clearSessionCookie(c)
+  return c.json({ success: true })
+})
+
+// Le login est volontairement non implémenté tant que l'identité cible n'est pas arbitrée.
+app.all('/api/auth/login', (c) => {
+  return c.json({ success: false, error: 'Connexion serveur non configurée' }, 501)
 })
 
 // 🔗 v4.0.83: Monter les routes modulaires (APRÈS middlewares)
