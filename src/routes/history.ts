@@ -10,10 +10,12 @@
  */
 
 import { Hono } from 'hono'
+import { timingSafeEqualString } from '../middleware/auth'
 
 type Bindings = {
   DB: D1Database   // Production (D1)
   D2: D1Database   // Historique (D2) - LECTURE SEULE
+  CRON_SECRET?: string // Secret de synchronisation planifiee (secret Wrangler)
 }
 
 /**
@@ -1574,15 +1576,15 @@ historyRoutes.post('/sync/auto', async (c) => {
       return c.json({ success: false, error: 'Databases not available' }, 503)
     }
     
-    // Vérifier le secret (optionnel mais recommandé)
+    // Authentification par secret dédié (secret Wrangler CRON_SECRET).
+    // Fail-closed : aucun secret attendu configuré => refus.
     const authHeader = c.req.header('X-Cron-Secret')
     const body = await c.req.json().catch(() => ({}))
-    
-    // Accepter soit le header, soit le body
-    const secret = authHeader || body.secret
-    // Note: En production, définir CRON_SECRET comme variable d'environnement
-    // Pour l'instant, accepter "SYNC_AUTO_2025" comme secret simple
-    if (secret !== 'SYNC_AUTO_2025') {
+    const providedSecret = authHeader || (typeof body?.secret === 'string' ? body.secret : '')
+    const expectedSecret = c.env.CRON_SECRET
+    const secretMatches = Boolean(expectedSecret && providedSecret)
+      && await timingSafeEqualString(providedSecret, expectedSecret as string)
+    if (!secretMatches) {
       console.warn('⚠️ [SYNC AUTO] Tentative non autorisée')
       return c.json({ success: false, error: 'Unauthorized' }, 401)
     }
