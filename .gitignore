@@ -33,3 +33,12 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+# Sensitive / generated artifacts (remediation 2026-12) - never commit
+core
+*.db
+*.sqlite
+*.sqlite3
+coverage/
+backups/
+*.har
+logs-*.txt
