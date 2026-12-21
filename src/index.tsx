@@ -3931,6 +3931,7 @@ app.post('/api/db-migrate', async (c) => {
 // Ces routes permettent au serveur de créer/réparer automatiquement les tables
 
 // Route 1: Initialisation complète des tables (CREATE TABLE IF NOT EXISTS)
+/* DOUBLON MORT (C2) : seconde définition de POST /api/db-init jamais atteinte — Hono retient la première définition (~L3656, complète). Conservé en commentaire historique, ne pas réactiver.
 app.post('/api/db-init', async (c) => {
   try {
     const session = c.get('session')
@@ -4007,8 +4008,10 @@ app.post('/api/db-init', async (c) => {
     console.error('❌ [db-init] Erreur:', error)
     return serverError(c, error, 500);}
 })
+*/
 
 // Route 2: Migration des colonnes manquantes (ALTER TABLE ADD COLUMN)
+/* DOUBLON MORT (C2) : seconde définition de POST /api/db-migrate jamais atteinte — Hono retient la première définition (~L3800). Conservé en commentaire historique, ne pas réactiver.
 app.post('/api/db-migrate', async (c) => {
   try {
     const session = c.get('session')
@@ -4074,6 +4077,7 @@ app.post('/api/db-migrate', async (c) => {
     console.error('❌ [db-migrate] Erreur:', error)
     return serverError(c, error, 500);}
 })
+*/
 
 // 🔥 v4.0.10: Health check endpoint pour DatabaseManager
 // 🎁 v4.0.84: Route pour obtenir les liens de backup
@@ -6090,6 +6094,7 @@ app.get('/api/production/diagnostics/missing-objectives', async (c) => {
 })
 
 // 🛠️ v4.0.66: API REPAIR - Normaliser formats d'heures (suppression contrainte temporaire)
+/* DOUBLON MORT (C2) : seconde définition de POST /api/production/repair/normalize-hour-formats jamais atteinte — Hono retient la première définition (~L5204, v4.0.93). Conservé en commentaire historique, ne pas réactiver.
 app.post('/api/production/repair/normalize-hour-formats', async (c) => {
   try {
     const { env } = c
@@ -6220,6 +6225,7 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
     console.error('❌ [API Repair] Erreur normalisation:', error)
     return serverError(c, error, 500);}
 })
+*/
 
 // 🛠️ v4.0.64: API REPAIR - Appliquer objectifs par défaut
 app.post('/api/production/repair/apply-default-objectives', async (c) => {
