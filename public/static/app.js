@@ -19831,7 +19831,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (videoContainer && video) {
     // 🔥 v9.0.6: VÉRIFIER AUTHENTIFICATION AVANT DE JOUER LA VIDÉO
-    const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
+    const isAuthenticated = true; // session serveur geree par auth-check.js
     
     if (isAuthenticated) {
       // Utilisateur déjà connecté → Skip intro, afficher dashboard directement
@@ -19876,7 +19876,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // 🔥 v9.0.5: Redirection vers la page de connexion
         logger.info('🔄 Redirection vers la page de connexion...');
-        window.location.href = '/static/login.html';
+        // Redirection login geree par le serveur (auth-check.js)
       }, 500); // Attend la fin de la transition d'opacité
     };
 
@@ -19977,10 +19977,10 @@ document.addEventListener('DOMContentLoaded', () => {
     logger.warn('⚠️ Éléments vidéo d\'introduction non trouvés, fonctionnalité optionnelle désactivée');
     
     // 🔥 v9.0.6: Si pas de vidéo intro, vérifier quand même l'authentification
-    const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
+    const isAuthenticated = true; // session serveur geree par auth-check.js
     if (!isAuthenticated) {
       logger.warn('❌ Utilisateur non authentifié → Redirection vers login');
-      window.location.href = '/static/login.html';
+      // Redirection login geree par le serveur (auth-check.js)
     }
   }
 });

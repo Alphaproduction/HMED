@@ -29,7 +29,7 @@ export async function checkAuthentication() {
   state.isAuthenticated = Boolean(user);
   state.user = user;
   if (!user) {
-    window.location.replace('/static/login.html');
+    window.location.replace('/static/login');
     return false;
   }
   logger.info('[AuthManager] Session serveur valide:', user.role);
@@ -42,7 +42,7 @@ export function logout() {
     .finally(() => {
       state.isAuthenticated = false;
       state.user = null;
-      window.location.href = '/static/login.html';
+      window.location.href = '/static/login';
     });
 }
 

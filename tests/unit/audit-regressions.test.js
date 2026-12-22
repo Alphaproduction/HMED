@@ -40,6 +40,14 @@ describe('Audit deploye - acces et page de connexion', () => {
     expect(html).toContain('/static/auth-check.js');
   });
 
+  test('app.js ne redirige plus vers login depuis un ancien drapeau sessionStorage', () => {
+    const appJs = fs.readFileSync(path.resolve(__dirname, '..', '..', 'public', 'static', 'app.js'), 'utf8');
+    expect(appJs).not.toContain("sessionStorage.getItem('authenticated')");
+    expect(appJs).not.toContain("window.location.href = '/static/login.html'");
+    const authManager = fs.readFileSync(path.resolve(__dirname, '..', '..', 'public', 'static', 'modules', 'auth-manager.js'), 'utf8');
+    expect(authManager).not.toContain('/static/login.html');
+  });
+
   test('login.html ne contacte plus /api/auth/me automatiquement et auth-check pointe vers /static/login', () => {
     const html = fs.readFileSync(path.resolve(__dirname, '..', '..', 'public', 'static', 'login.html'), 'utf8');
     expect(html).not.toContain("fetch('/api/auth/me'");
