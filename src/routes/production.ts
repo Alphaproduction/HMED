@@ -779,15 +779,15 @@ productionRoutes.get('/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}', async (c) => {
     console.log(`🔖 [v9.3.80] x-d1-bookmark reçu: ${bookmark || 'none'}`)
     
     // C4: session D1 toujours définie (DB direct par défaut, withSession si bookmark)
-    let session: any = c.env.DB
+    let session: D1Database | D1DatabaseSession = c.env.DB
     
     // 🔥 v9.3.80: SI BOOKMARK FOURNI, créer une session D1 avec withSession(bookmark)
     // ❌ v9.3.79 ERREUR: On utilisait withBookmark() → méthode inexistante
     // ✅ v9.3.80 CORRECT: Utiliser withSession(bookmark)
     if (bookmark && c.env.DB) {
       try {
-        if (typeof (c.env.DB as any).withSession === 'function') {
-          session = (c.env.DB as any).withSession(bookmark);
+        if (typeof c.env.DB.withSession === 'function') {
+          session = c.env.DB.withSession(bookmark);
           console.log(`✅ [v9.3.80] Session D1 créée avec withSession(bookmark) pour read-after-write consistency`);
         } else {
           console.warn(`⚠️ [v9.3.80] withSession() non supporté (mode local?) - Utilisation DB directement`);

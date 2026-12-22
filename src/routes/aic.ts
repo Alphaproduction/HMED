@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { serverError } from '../middleware/errors'
+import { serverError, getErrorMessage } from '../middleware/errors'
 
 type Bindings = { DB: D1Database }
 type Variables = { session: D1DatabaseSession }
@@ -49,8 +49,8 @@ aicRoutes.post('/', async (c) => {
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_date ON continuous_improvements(date)`).run()
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_status ON continuous_improvements(status)`).run()
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_team ON continuous_improvements(team)`).run()
-    } catch (tableError: any) {
-      console.warn('⚠️ [API] Table déjà existante ou erreur création:', tableError.message)
+    } catch (tableError) {
+      console.warn('⚠️ [API] Table déjà existante ou erreur création:', getErrorMessage(tableError))
       // Continue même si erreur (table existe déjà)
     }
     

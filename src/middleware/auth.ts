@@ -250,7 +250,9 @@ async function verifyAccessAssertion(
  * Retourne l'utilisateur authentifie pour la requete, ou null.
  * Un en-tete Access present mais invalide n'est jamais contourne par un cookie.
  */
-export async function getAuthUser(c: Context<AuthEnv>): Promise<AuthUser | null> {
+export async function getAuthUser<E extends { Bindings: AuthBindings; Variables?: AuthVariables }>(
+  c: Context<E>
+): Promise<AuthUser | null> {
   const assertion = c.req.header('CF-Access-Jwt-Assertion')
   if (assertion) return verifyAccessAssertion(assertion, c.env)
 

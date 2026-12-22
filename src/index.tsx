@@ -1,12 +1,14 @@
 import { Hono, type MiddlewareHandler } from 'hono'
-import { serverError, onError } from './middleware/errors'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { serverError, onError, getErrorMessage } from './middleware/errors'
+import type { JustificationInput } from './types/justification'
 // 🔥 v9.3.81: serveStatic désactivé - wrangler pages dev gère les fichiers statiques
 // import { serveStatic } from 'hono/cloudflare-workers'
 import { renderer } from './renderer'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
-import { requireAuth, requireRole, getAuthUser, clearSessionCookie } from './middleware/auth'
+import { requireAuth, requireRole, getAuthUser, clearSessionCookie, type AuthUser } from './middleware/auth'
 import { apiCors, securityHeaders } from './middleware/security'
 import { apiRateLimit } from './middleware/rateLimit'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
@@ -50,7 +52,26 @@ interface ScheduledEvent {
 
 // 🚨 v2.3.11: Ajout type pour D1 Session (sequential consistency)
 type Variables = {
-  session: D1DatabaseSession // Session D1 avec bookmarks
+  session: D1DatabaseSession | D1Database
+  user?: AuthUser
+}
+
+interface PreservationSnapshot {
+  timestamp: number
+  date: string
+  version: string
+  production: Record<string, unknown>[]
+  justifications: Record<string, unknown>[]
+  columnState: Record<string, unknown>[]
+  integrity_hash?: string
+}
+
+interface PreservationCountsRow {
+  unique_days: number
+  total_lines: number
+  oldest_date: string | null
+  newest_date: string | null
+  total_production: number | null
 }
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
@@ -84,21 +105,22 @@ app.use('/api/*', async (c, next) => {
 
   // D1 Sessions API (disponible en production) ; tolère l'absence de binding DB
   // pour les routes qui n'en dépendent pas (ex. /api/auth/*).
-  const session = DB && typeof (DB as any).withSession === 'function'
-    ? (DB as any).withSession(bookmark)
-    : DB
+  const session: D1DatabaseSession | D1Database | undefined = DB
+    ? (typeof DB.withSession === 'function' ? DB.withSession(bookmark) : DB)
+    : undefined
 
   // Stocker la session dans le contexte pour les routes
   if (session) {
-    c.set('session', session as D1DatabaseSession)
+    c.set('session', session)
   }
 
   await next()
 
   // Après traitement, retourner le bookmark au client
   // Le client peut l'inclure dans la prochaine requête pour garantir la cohérence
-  if (session && typeof (session as any).getBookmark === 'function') {
-    c.res.headers.set('x-d1-bookmark', (session as any).getBookmark())
+  if (session && 'getBookmark' in session && typeof session.getBookmark === 'function') {
+    const returnedBookmark = session.getBookmark()
+    if (returnedBookmark) c.res.headers.set('x-d1-bookmark', returnedBookmark)
   }
 })
 
@@ -154,7 +176,7 @@ app.use('/static/backups.html', requireRole('admin'))
 
 // 🔑 ENDPOINTS DE SESSION (aucune identité ni mot de passe codé en dur)
 app.get('/api/auth/me', async (c) => {
-  const user = await getAuthUser(c as any)
+  const user = await getAuthUser(c)
   if (!user) {
     return c.json({ success: false, authenticated: false }, 401)
   }
@@ -206,7 +228,8 @@ app.get("/api/production/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}", async (c) => {
       fusionData.count = fusionData.data.length
     }
     
-    return c.json(fusionData, fusionResponse.status as any)
+    const fusionStatus = fusionResponse.status as ContentfulStatusCode
+    return c.json(fusionData, fusionStatus)
   } catch (error) {
     console.error(`❌ [v10.4.0] Erreur redirection:`, error)
     return c.json({ 
@@ -336,7 +359,7 @@ async function ensurePalettisationTables(DB: D1Database) {
     await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_palettisation_hist_date ON palettisation_historique(production_date, team_number)`).run();
     
     console.log('✅ [API] Tables palettisation vérifiées/créées');
-  } catch (e: any) {
+  } catch (e) {
     console.log('📦 [API] Tables palettisation déjà existantes ou erreur:', e);
   }
 }
@@ -3811,11 +3834,11 @@ app.post('/api/db-migrate', async (c) => {
     try {
       await DB.prepare(`ALTER TABLE production_data ADD COLUMN rework_quantity INTEGER DEFAULT NULL`).run()
       results.push('✅ Colonne rework_quantity ajoutée')
-    } catch (e: any) {
-      if (e.message.includes('duplicate column')) {
+    } catch (e) {
+      if (getErrorMessage(e).includes('duplicate column')) {
         results.push('ℹ️ Colonne rework_quantity existe déjà')
       } else {
-        results.push(`⚠️ rework_quantity: ${e.message}`)
+        results.push(`⚠️ rework_quantity: ${getErrorMessage(e)}`)
       }
     }
     
@@ -3844,8 +3867,8 @@ app.post('/api/db-migrate', async (c) => {
         )
       `).run()
       results.push('✅ Table downtime_column_state créée')
-    } catch (e: any) {
-      results.push(`⚠️ downtime_column_state: ${e.message}`)
+    } catch (e) {
+      results.push(`⚠️ downtime_column_state: ${getErrorMessage(e)}`)
     }
     
     // 3. Créer index manquants
@@ -3853,8 +3876,8 @@ app.post('/api/db-migrate', async (c) => {
       await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_downtime_column_state_date_hour_team ON downtime_column_state(production_date, hour, team_number)`).run()
       await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_production_rework ON production_data(rework_quantity)`).run()
       results.push('✅ Index créés')
-    } catch (e: any) {
-      results.push(`⚠️ Index: ${e.message}`)
+    } catch (e) {
+      results.push(`⚠️ Index: ${getErrorMessage(e)}`)
     }
     
     return c.json({ 
@@ -4050,9 +4073,9 @@ app.post('/api/db-migrate', async (c) => {
           
           migrations.push(`Ajouté: ${col.name}`)
           console.log(`✅ [db-migrate] Colonne ${col.name} ajoutée`)
-        } catch (e: any) {
+        } catch (e) {
           // Colonne existe déjà ou erreur SQL
-          console.warn(`⚠️ [db-migrate] Impossible d'ajouter ${col.name}:`, e.message)
+          console.warn(`⚠️ [db-migrate] Impossible d'ajouter ${col.name}:`, getErrorMessage(e))
         }
       } else {
         console.log(`✓ [db-migrate] Colonne ${col.name} existe déjà`)
@@ -4726,7 +4749,8 @@ app.post('/api/downtime-justifications', async (c) => {
       return c.json({ success: true, inserted: 0, message: 'No justifications provided' }, 200);
     }
 
-    const { date, hour, team, justifications } = data;
+    const { date, hour, team } = data;
+    const justifications: JustificationInput[] = data.justifications;
 
     // 🗑️ v4.0.92: SUPPRIMER LES ANCIENNES JUSTIFICATIONS AVANT D'INSÉRER LES NOUVELLES
     console.log(`🗑️ [v4.0.92] Suppression des anciennes justifications pour ${hour}_${team}...`);
@@ -4742,7 +4766,7 @@ app.post('/api/downtime-justifications', async (c) => {
     );
 
     // Créer un batch de requêtes
-    const batch = justifications.map((j: any) => {
+    const batch = justifications.map((j) => {
       console.log(`💾 [API v4.0.117] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min, type=${j.type || 'legacy'})`);
       return stmt.bind(
         date,
@@ -4776,9 +4800,9 @@ app.post('/api/downtime-justifications', async (c) => {
       
       // Calculer les valeurs agrégées de impactTRS/impactTRG depuis les justifications
       // Si TOUTES les justifications ont impactTRS=0, alors production_data.impactTRS=0
-      const allImpactsZero = justifications.every((j: any) => !j.impactTRS);
+      const allImpactsZero = justifications.every((j) => !j.impactTRS);
       const finalImpactTRS = allImpactsZero ? 0 : 1;
-      const finalImpactTRG = justifications.some((j: any) => j.impactTRG) ? 1 : 0;
+      const finalImpactTRG = justifications.some((j) => j.impactTRG) ? 1 : 0;
       
       console.log(`🔧 [v4.1.4] Mise à jour production_data pour ${hour}_${team}:`);
       console.log(`   - downtime_justified=1`);
@@ -6276,10 +6300,13 @@ app.post('/api/data/preservation/backup', async (c) => {
     console.log(`🛡️ [API] Création backup préservation pour ${date || 'toutes les dates'}...`)
     
     // Créer un snapshot complet de TOUTES les données
-    const snapshot: any = {
+    const snapshot: PreservationSnapshot = {
       timestamp: Date.now(),
       date: date || new Date().toISOString().split('T')[0],
-      version: '1.0.0'
+      version: '1.0.0',
+      production: [],
+      justifications: [],
+      columnState: []
     }
     
     // 1. Production data
@@ -6352,27 +6379,27 @@ app.get('/api/data/preservation/stats', async (c) => {
       FROM production_data
     `
     
-    const counts = await env.DB.prepare(countQuery).first() as any
+    const counts = await env.DB.prepare(countQuery).first<PreservationCountsRow>()
     
     const justCountQuery = `SELECT COUNT(*) as total FROM downtime_justifications`
-    const justCounts = await env.DB.prepare(justCountQuery).first() as any
+    const justCounts = await env.DB.prepare(justCountQuery).first<{ total: number }>()
     
     // Calculer durée de rétention
-    const oldestDate = new Date(counts.oldest_date)
-    const newestDate = new Date(counts.newest_date)
+    const oldestDate = new Date(counts?.oldest_date ?? 0)
+    const newestDate = new Date(counts?.newest_date ?? 0)
     const retentionDays = Math.floor((newestDate.getTime() - oldestDate.getTime()) / (1000 * 60 * 60 * 24))
     
     return c.json({
       success: true,
       preservation_stats: {
-        unique_days: counts.unique_days || 0,
-        total_production_lines: counts.total_lines || 0,
-        total_justifications: justCounts.total || 0,
-        oldest_data_date: counts.oldest_date,
-        newest_data_date: counts.newest_date,
+        unique_days: counts?.unique_days ?? 0,
+        total_production_lines: counts?.total_lines ?? 0,
+        total_justifications: justCounts?.total ?? 0,
+        oldest_data_date: counts?.oldest_date ?? null,
+        newest_data_date: counts?.newest_date ?? null,
         retention_days: retentionDays,
         retention_status: retentionDays <= 365 ? 'within_policy' : 'exceeds_policy',
-        total_production: counts.total_production || 0,
+        total_production: counts?.total_production ?? 0,
         data_health: 'healthy',
         last_check: new Date().toISOString()
       }

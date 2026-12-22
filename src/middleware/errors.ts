@@ -5,6 +5,10 @@
  */
 import type { Context, ErrorHandler } from 'hono'
 
+export function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 export function logServerError(c: Context, error: unknown): void {
   const detail = error instanceof Error ? (error.stack || error.message) : String(error)
   console.error(`[ERREUR SERVEUR] ${c.req.method} ${c.req.path}: ${detail}`)

@@ -11,8 +11,8 @@ type Bindings = {
 type DiagnosticDb = {
   name: string
   status: string
-  tables: Record<string, any>
-  stats: Record<string, any>
+  tables: Record<string, number>
+  stats: Record<string, unknown>
   error: string | null
 }
 
@@ -45,31 +45,31 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
   // ====================================================================
   try {
     // Test connexion basique
-    const d1Test = await DB.prepare('SELECT 1 as test').first()
+    const d1Test = await DB.prepare('SELECT 1 as test').first<{ test: number }>()
     results.d1.status = d1Test?.test === 1 ? 'connected' : 'error'
     
     // Compter lignes production_data
     const prodData = await DB.prepare(`
       SELECT COUNT(*) as count FROM production_data
-    `).first()
+    `).first<{ count: number }>()
     results.d1.tables.production_data = prodData?.count || 0
     
     // Compter lignes comments_store (architecture D3)
     const commentsStore = await DB.prepare(`
       SELECT COUNT(*) as count FROM comments_store
-    `).first()
+    `).first<{ count: number }>()
     results.d1.tables.comments_store = commentsStore?.count || 0
     
     // Compter lignes downtime_justifications
     const justifications = await DB.prepare(`
       SELECT COUNT(*) as count FROM downtime_justifications
-    `).first()
+    `).first<{ count: number }>()
     results.d1.tables.downtime_justifications = justifications?.count || 0
     
     // Dernière modification production_data
     const lastUpdate = await DB.prepare(`
       SELECT MAX(updated_at) as last_update FROM production_data
-    `).first()
+    `).first<{ last_update: string | null }>()
     results.d1.stats.last_update = lastUpdate?.last_update || null
     
     // Lignes modifiées aujourd'hui
@@ -77,7 +77,7 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     const todayCount = await DB.prepare(`
       SELECT COUNT(*) as count FROM production_data 
       WHERE DATE(updated_at) = ?
-    `).bind(today).first()
+    `).bind(today).first<{ count: number }>()
     results.d1.stats.updated_today = todayCount?.count || 0
     
   } catch (error: any) {
@@ -94,32 +94,32 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     const today = new Date().toISOString().split('T')[0]
     
     // Test connexion basique
-    const d2Test = await D2.prepare('SELECT 1 as test').first()
+    const d2Test = await D2.prepare('SELECT 1 as test').first<{ test: number }>()
     results.d2.status = d2Test?.test === 1 ? 'connected' : 'error'
     
     // Compter lignes audit_trail
     const auditTrail = await D2.prepare(`
       SELECT COUNT(*) as count FROM audit_trail
-    `).first()
+    `).first<{ count: number }>()
     results.d2.tables.audit_trail = auditTrail?.count || 0
     
     // Compter lignes production_data (backup)
     const prodDataBackup = await D2.prepare(`
       SELECT COUNT(*) as count FROM production_data
-    `).first()
+    `).first<{ count: number }>()
     results.d2.tables.production_data_backup = prodDataBackup?.count || 0
     
     // Dernière entrée audit_trail
     const lastAudit = await D2.prepare(`
       SELECT MAX(timestamp) as last_audit FROM audit_trail
-    `).first()
+    `).first<{ last_audit: string | null }>()
     results.d2.stats.last_audit = lastAudit?.last_audit || null
     
     // Nombre d'audits aujourd'hui
     const todayAudits = await D2.prepare(`
       SELECT COUNT(*) as count FROM audit_trail 
       WHERE DATE(timestamp) = ?
-    `).bind(today).first()
+    `).bind(today).first<{ count: number }>()
     results.d2.stats.audits_today = todayAudits?.count || 0
     
     // Types d'actions audit aujourd'hui
