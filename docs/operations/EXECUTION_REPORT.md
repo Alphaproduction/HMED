@@ -107,3 +107,14 @@ Surveillance 24 h : à faire par un humain après le déploiement effectif.
 - **Dossier d'origine `webapp` :** strictement intact — branche `main`, HEAD `b7faa64`, 32 entrées modifiées non commitées, aucune écriture, aucun push vers ce dossier.
 - **Secrets :** aucune valeur secrète dans ce rapport, les commits, les logs ou la réponse ; seuls les noms des secrets et des variables sont cités. Les anciennes valeurs retirées ont 0 occurrence dans `HEAD` (contrôle ciblé).
 - **Actions irréversibles :** fusion locale et réécriture d'historique locale exécutées après bundles de sauvegarde ; aucun push, aucun force-push, aucun déploiement, aucune migration D1/D2. Rotation partielle effectuée sur `CRON_SECRET` et `SESSION_SECRET` du projet `h-med` (valeurs non affichées). Le dossier d'origine et le dépôt GitHub distant restent inchangés.
+
+## 8. Addendum — jeton Cloudflare fourni après le rapport initial
+
+Un jeton API Cloudflare a été fourni après la rédaction initiale. Vérification sans affichage de la valeur :
+
+- `GET https://api.cloudflare.com/client/v4/user/tokens/verify` → `success=True`, `status=active` : le jeton est **valide**.
+- `npx wrangler whoami` avec ce jeton en `CLOUDFLARE_API_TOKEN` → compte **`dee4ea7ed77b6d5c7f3fd404a440d8ef`** (User API Token), différent du compte cible **`0eedbfbc2523f2468e2b530cb96b3764`**.
+- `npx wrangler d1 list` avec ce jeton → `Authentication error [code: 10000]` sur `/accounts/0eedbfbc2523f2468e2b530cb96b3764/d1/database` (exit 1).
+- `npx wrangler d1 migrations list DB --remote` et `D2 --remote` avec ce jeton → `The given account is not valid or is not authorized to access this service [code: 7403]` (exit 1).
+
+Conclusion : le jeton fourni ne donne pas accès au compte Cloudflare cible `0eedbfbc2523f2468e2b530cb96b3764`. Il ne débloque ni les migrations D1/D2, ni l'identité/Access, ni le déploiement `h-med.pages.dev` ; il n'a été utilisé que pour ces contrôles en lecture seule. Aucun jeton n'a été enregistré dans le dépôt, les fichiers de rapport ou les logs Wrangler (contrôle : 0 occurrence dans les logs). Le jeton ayant été exposé dans la conversation, il est recommandé de le révoquer ou de le régénérer. Les statuts des étapes 2, 3, 4, 8 et 9 restent inchangés : bloqués.
