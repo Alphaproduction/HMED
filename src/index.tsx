@@ -8,9 +8,10 @@ import { renderer } from './renderer'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
-import { requireAuth, requireRole, getAuthUser, clearSessionCookie, type AuthUser } from './middleware/auth'
+import { requireAuth, requireRole, getAuthUser, clearSessionCookie, setSessionCookie, createSessionToken, verifyAdminPassword, isAdminPasswordHashFormatValid, DEFAULT_SESSION_TTL_SECONDS, type AuthUser } from './middleware/auth'
 import { apiCors, securityHeaders } from './middleware/security'
 import { apiRateLimit } from './middleware/rateLimit'
+import { loginRateLimit } from './middleware/loginRateLimit'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
 import { productionRoutes } from "./routes/production"
 import { auditRoutes } from "./routes/audit"
@@ -33,15 +34,13 @@ type Bindings = {
   ENABLE_LEGACY_D1_ROUTES?: string
   ALLOWED_ORIGINS?: string
   SESSION_SECRET?: string
+  ADMIN_PASSWORD_HASH?: string
   CRON_SECRET?: string
   SELF_URL?: string
-  ACCESS_TEAM_DOMAIN?: string
-  ACCESS_AUD?: string
-  ACCESS_JWKS_URL?: string
-  ACCESS_ADMIN_EMAILS?: string
-  ACCESS_DEFAULT_ROLE?: string
   RATE_LIMIT_MAX_REQUESTS?: string
   RATE_LIMIT_WINDOW_SECONDS?: string
+  LOGIN_RATE_LIMIT_MAX_ATTEMPTS?: string
+  LOGIN_RATE_LIMIT_WINDOW_SECONDS?: string
 }
 
 // 🔥 v9.6.25: Types pour Cron Triggers
@@ -192,9 +191,65 @@ app.post('/api/auth/logout', (c) => {
   return c.json({ success: true })
 })
 
-// Le login est volontairement non implémenté tant que l'identité cible n'est pas arbitrée.
+// Connexion administrateur native : mot de passe verifie contre ADMIN_PASSWORD_HASH
+// (PBKDF2-SHA256 sale), puis session HMAC hmed_session HttpOnly/Secure/SameSite=Lax.
+const adminLoginSchema = z.object({ password: z.string().min(1).max(1024) }).strict()
+
+function expectedLoginOrigin(c: { env?: Bindings; req: { url: string } }): string {
+  const selfUrl = c.env?.SELF_URL?.trim()
+  if (selfUrl) {
+    try {
+      return new URL(selfUrl).origin
+    } catch {
+      // SELF_URL malformee : repli sur l'origine de la requete.
+    }
+  }
+  return new URL(c.req.url).origin
+}
+
+app.post('/api/auth/login', loginRateLimit(), async (c) => {
+  const env = c.env
+  if (c.req.header('Origin') !== expectedLoginOrigin(c)) {
+    return c.json({ success: false, error: 'Requête refusée' }, 403)
+  }
+  if (!env?.SESSION_SECRET || !isAdminPasswordHashFormatValid(env?.ADMIN_PASSWORD_HASH)) {
+    console.warn('[AUTH] Configuration de connexion incomplète')
+    return c.json({ success: false, error: 'Connexion indisponible' }, 503)
+  }
+
+  let rawBody: unknown
+  try {
+    rawBody = await c.req.json()
+  } catch {
+    return c.json({ success: false, error: 'Requête invalide' }, 400)
+  }
+  const parsed = adminLoginSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return c.json({ success: false, error: 'Requête invalide' }, 400)
+  }
+
+  let passwordValid = false
+  try {
+    passwordValid = await verifyAdminPassword(parsed.data.password, env.ADMIN_PASSWORD_HASH)
+  } catch {
+    passwordValid = false
+  }
+  if (!passwordValid) {
+    return c.json({ success: false, error: 'Échec de la connexion' }, 401)
+  }
+
+  try {
+    const token = await createSessionToken({ sub: 'admin', role: 'admin' }, env.SESSION_SECRET, DEFAULT_SESSION_TTL_SECONDS)
+    setSessionCookie(c, token, DEFAULT_SESSION_TTL_SECONDS)
+  } catch {
+    console.warn('[AUTH] Émission de session impossible')
+    return c.json({ success: false, error: 'Connexion indisponible' }, 503)
+  }
+  return c.json({ success: true, user: { sub: 'admin', role: 'admin', via: 'session' } })
+})
+
 app.all('/api/auth/login', (c) => {
-  return c.json({ success: false, error: 'Connexion serveur non configurée' }, 501)
+  return c.json({ success: false, error: 'Méthode non autorisée' }, 405)
 })
 
 // 🔗 v4.0.83: Monter les routes modulaires (APRÈS middlewares)

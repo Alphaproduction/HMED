@@ -9,7 +9,6 @@ import { logger } from './logger.js';
 const LOGIN_PATH = '/static/login.html';
 
 function redirectToLogin() {
-  sessionStorage.setItem('returnUrl', window.location.href);
   window.location.replace(LOGIN_PATH);
 }
 
@@ -98,7 +97,6 @@ function renderUserIndicator(user) {
     } catch (error) {
       logger.error('[Auth Check] Deconnexion serveur impossible:', error);
     }
-    sessionStorage.removeItem('returnUrl');
     window.location.href = LOGIN_PATH;
   };
 })();

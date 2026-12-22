@@ -7,6 +7,7 @@
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
     <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
     <style>
+        * { box-sizing: border-box; }
         body {
             margin: 0;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -20,7 +21,7 @@
             background: #fff;
             border-radius: 16px;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-            max-width: 480px;
+            max-width: 440px;
             width: calc(100% - 32px);
             overflow: hidden;
         }
@@ -34,24 +35,35 @@
         .card-header h1 { font-size: 22px; margin: 0 0 6px; }
         .card-header p { margin: 0; opacity: 0.9; font-size: 14px; }
         .card-body { padding: 28px 24px; color: #1f2937; }
-        .notice {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-radius: 10px;
-            padding: 16px;
-            font-size: 15px;
-            line-height: 1.55;
+        .field { margin-bottom: 18px; }
+        label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+        input[type="password"] {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
         }
-        .notice strong { display: block; margin-bottom: 6px; color: #1e3a8a; }
-        .actions { margin-top: 20px; display: flex; justify-content: center; }
+        input[type="password"]:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
         .btn {
+            width: 100%;
             background: linear-gradient(135deg, #4f46e5, #7c3aed);
             color: #fff;
             border: none;
             border-radius: 8px;
-            padding: 10px 22px;
-            font-size: 15px;
+            padding: 12px 22px;
+            font-size: 16px;
+            font-weight: 600;
             cursor: pointer;
+        }
+        .btn:disabled { opacity: 0.65; cursor: wait; }
+        .message {
+            min-height: 22px;
+            margin: 14px 0 0;
+            font-size: 14px;
+            color: #b91c1c;
+            text-align: center;
         }
         .footer {
             margin-top: 22px;
@@ -71,38 +83,76 @@
             <p>Système MES de Gestion de Production</p>
         </header>
         <section class="card-body">
-            <div class="notice" role="status">
-                <strong><i class="fas fa-shield-alt"></i> Authentification gérée par le serveur</strong>
-                L'accès à l'application est protégé côté serveur (Cloudflare Access ou session
-                signée émise par l'administrateur). Aucun identifiant n'est stocké dans cette page.
-                Contactez votre administrateur pour obtenir un accès nominatif.
-            </div>
-            <div class="actions">
-                <button type="button" class="btn" id="retryAccess">
-                    <i class="fas fa-redo"></i> Réessayer l'accès
+            <form id="loginForm" method="post" action="/api/auth/login" novalidate>
+                <div class="field">
+                    <label for="adminPassword">Mot de passe administrateur</label>
+                    <input type="password" id="adminPassword" name="password" autocomplete="off" required autofocus>
+                </div>
+                <button type="submit" class="btn" id="loginButton">
+                    <i class="fas fa-sign-in-alt"></i> Se connecter
                 </button>
-            </div>
+                <p class="message" id="loginMessage" role="alert" aria-live="assertive"></p>
+            </form>
             <div class="footer">H-MED Industrial Production &copy; 2025</div>
         </section>
     </main>
     <script>
         (function () {
             'use strict';
-            async function checkSession() {
+            var form = document.getElementById('loginForm');
+            var input = document.getElementById('adminPassword');
+            var button = document.getElementById('loginButton');
+            var message = document.getElementById('loginMessage');
+
+            function showMessage(text) {
+                message.textContent = text;
+            }
+
+            fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+                .then(function (response) {
+                    if (response.ok) window.location.replace('/');
+                })
+                .catch(function () { /* session inconnue : rester sur le formulaire */ });
+
+            form.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                showMessage('');
+                var password = input.value;
+                if (!password) {
+                    showMessage('Veuillez saisir le mot de passe administrateur.');
+                    input.focus();
+                    return;
+                }
+                button.disabled = true;
                 try {
-                    const response = await fetch('/api/auth/me', {
+                    var response = await fetch('/api/auth/login', {
+                        method: 'POST',
                         credentials: 'same-origin',
-                        cache: 'no-store'
+                        cache: 'no-store',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password: password })
                     });
+                    input.value = '';
                     if (response.ok) {
                         window.location.replace('/');
+                        return;
+                    }
+                    if (response.status === 429) {
+                        showMessage('Trop de tentatives. Réessayez plus tard.');
+                    } else if (response.status === 503) {
+                        showMessage('Connexion indisponible. Contactez l\'administrateur.');
+                    } else if (response.status === 403) {
+                        showMessage('Requête refusée.');
+                    } else {
+                        showMessage('Échec de la connexion.');
                     }
                 } catch (error) {
-                    // Serveur indisponible : rester sur la page d'information.
+                    input.value = '';
+                    showMessage('Connexion impossible. Réessayez.');
+                } finally {
+                    button.disabled = false;
                 }
-            }
-            document.getElementById('retryAccess').addEventListener('click', checkSession);
-            checkSession();
+            });
         })();
     </script>
 </body>
