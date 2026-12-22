@@ -1,4 +1,17 @@
 import { Hono } from 'hono'
+import type { JustificationInput } from '../types/justification'
+
+interface ExistingJustificationRow {
+  category?: string
+  reason?: string
+  duration_minutes?: number
+  priority?: string
+  status?: string
+  type?: string
+  impactTRS?: number
+  impactTRG?: number
+}
+import { serverError } from '../middleware/errors'
 
 type Bindings = { DB: D1Database }
 type Variables = { session: D1DatabaseSession }
@@ -33,11 +46,7 @@ justificationRoutes.get('/stats', async (c) => {
     });
   } catch (error: any) {
     console.error('❌ [GET /api/downtime-justifications/stats]:', error);
-    return c.json({
-      success: false,
-      error: error.message || 'Erreur lors de la récupération des statistiques',
-      count: 0
-    }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -64,7 +73,8 @@ justificationRoutes.post('/', async (c) => {
       return c.json({ success: true, inserted: 0, message: 'No justifications provided' }, 200);
     }
 
-    const { date, hour, team, justifications } = data;
+    const { date, hour, team } = data;
+    const justifications: JustificationInput[] = data.justifications;
 
     // 🎯 v9.9.0: MERGE INTELLIGENT - Charger existantes avant sauvegarde
     // PROBLÈME v4.0.175: DELETE systématique pouvait perdre justifications si données partielles
@@ -74,13 +84,13 @@ justificationRoutes.post('/', async (c) => {
     // 1. Charger les justifications existantes depuis D1
     const { results: existingJustifications } = await session.prepare(
       `SELECT * FROM downtime_justifications WHERE production_date = ? AND hour = ? AND team_number = ?`
-    ).bind(date, hour, team).all();
+    ).bind(date, hour, team).all<ExistingJustificationRow>();
     
     console.log(`📦 [v9.9.0] ${existingJustifications ? existingJustifications.length : 0} justifications existantes trouvées`);
     
     // 2. Créer un Map des nouvelles justifications pour vérifier duplicates
-    const newJustificationsMap = new Map();
-    justifications.forEach(j => {
+    const newJustificationsMap = new Map<string, JustificationInput>();
+    justifications.forEach((j) => {
       const key = `${j.equipment || j.category}_${j.cause || j.reason}_${j.duration}`;
       newJustificationsMap.set(key, j);
     });
@@ -164,7 +174,7 @@ justificationRoutes.post('/', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/downtime-justifications] Erreur:', err.message, err.stack);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -215,7 +225,7 @@ justificationRoutes.get('/:date', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [GET /api/downtime-justifications] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -254,6 +264,6 @@ justificationRoutes.delete('/:date/:hour/:team', async (c) => {
   } catch (err) {
     const error = err as Error;
     console.error('❌ [DELETE /api/downtime-justifications] Erreur:', error.message);
-    return c.json({ success: false, error: 'Database Error', message: error.message }, 500);
+    return serverError(c, error, 500);
   }
 })

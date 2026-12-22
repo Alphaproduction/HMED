@@ -10,10 +10,13 @@
  */
 
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
+import { timingSafeEqualString } from '../middleware/auth'
 
 type Bindings = {
   DB: D1Database   // Production (D1)
   D2: D1Database   // Historique (D2) - LECTURE SEULE
+  CRON_SECRET?: string // Secret de synchronisation planifiee (secret Wrangler)
 }
 
 /**
@@ -195,8 +198,7 @@ historyRoutes.post('/init', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 INIT] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -465,8 +467,7 @@ historyRoutes.get('/audit/logs', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT LOGS] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -610,8 +611,7 @@ historyRoutes.get('/audit/verify', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT VERIFY] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -686,8 +686,7 @@ historyRoutes.get('/audit/timeline', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT TIMELINE] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -729,8 +728,7 @@ historyRoutes.get('/audit/summary', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT SUMMARY] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -754,8 +752,7 @@ historyRoutes.get('/audit/chain', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -871,8 +868,7 @@ historyRoutes.get('/audit/cell/:date/:hour/:team/:field', async (c) => {
     
   } catch (error) {
     console.error('❌ [TIME TRAVEL] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -903,7 +899,25 @@ historyRoutes.post('/audit/rollback', async (c) => {
       return c.json({ success: false, error: 'Missing required parameters' }, 400)
     }
     
-    console.log(`⏪ [ROLLBACK] ${production_date} ${hour} T${team_number} - ${field} → ${restore_value}`)
+    // Whitelist stricte : le nom de colonne SQL ne provient jamais de l'entrée brute.
+    const fieldMap: Record<string, string> = {
+      'quantity_produced': 'quantity_produced',
+      'quantity_compliant': 'quantity_compliant',
+      'downtime_minutes': 'downtime_minutes',
+      'supervisor_comment': 'supervisor_comment',
+      'produced': 'quantity_produced',
+      'compliant': 'quantity_compliant',
+      'downtime': 'downtime_minutes'
+      // 'operator_comment' / 'comment' retirés : colonne supprimée de production_data par la migration 0029 (D3: comments_store)
+    }
+    
+    if (typeof field !== 'string' || !Object.prototype.hasOwnProperty.call(fieldMap, field)) {
+      return c.json({ success: false, error: 'Champ de rollback non autorisé' }, 400)
+    }
+    
+    const columnName = fieldMap[field]
+    
+    console.log(`⏪ [ROLLBACK] ${production_date} ${hour} T${team_number} - ${columnName} → ${restore_value}`)
     
     // 1. Récupérer la valeur actuelle (avant rollback)
     const currentData = await DB.prepare(`
@@ -911,7 +925,7 @@ historyRoutes.post('/audit/rollback', async (c) => {
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(production_date, hour, team_number).first() as any
     
-    const oldValue = currentData ? currentData[field] : null
+    const oldValue = currentData ? currentData[columnName] : null
     
     // 2. Vérifier que la valeur est différente
     if (String(oldValue) === String(restore_value)) {
@@ -920,21 +934,6 @@ historyRoutes.post('/audit/rollback', async (c) => {
         error: 'La valeur est déjà identique, pas de rollback nécessaire' 
       }, 400)
     }
-    
-    // 3. Mapper le field au bon nom de colonne
-    const fieldMap: Record<string, string> = {
-      'quantity_produced': 'quantity_produced',
-      'quantity_compliant': 'quantity_compliant',
-      'downtime_minutes': 'downtime_minutes',
-      'operator_comment': 'operator_comment',
-      'supervisor_comment': 'supervisor_comment',
-      'produced': 'quantity_produced',
-      'compliant': 'quantity_compliant',
-      'downtime': 'downtime_minutes',
-      'comment': 'operator_comment'
-    }
-    
-    const columnName = fieldMap[field] || field
     
     // 4. Mettre à jour D1 (production)
     await DB.prepare(`
@@ -1027,8 +1026,7 @@ historyRoutes.post('/audit/rollback', async (c) => {
     
   } catch (error) {
     console.error('❌ [ROLLBACK] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -1067,8 +1065,7 @@ historyRoutes.get('/audit/cell-summary/:date/:hour/:team', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -1123,8 +1120,7 @@ historyRoutes.post('/audit/reset', async (c) => {
     
   } catch (error) {
     console.error('❌ [AUDIT RESET] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -1185,8 +1181,7 @@ historyRoutes.get('/audit/entry/:id', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1316,8 +1311,7 @@ historyRoutes.get('/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 READ] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1408,8 +1402,7 @@ historyRoutes.get('/:date/justifications', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 JUSTIF READ] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1551,8 +1544,7 @@ historyRoutes.post('/sync', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC D1→D2] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1570,15 +1562,15 @@ historyRoutes.post('/sync/auto', async (c) => {
       return c.json({ success: false, error: 'Databases not available' }, 503)
     }
     
-    // Vérifier le secret (optionnel mais recommandé)
+    // Authentification par secret dédié (secret Wrangler CRON_SECRET).
+    // Fail-closed : aucun secret attendu configuré => refus.
     const authHeader = c.req.header('X-Cron-Secret')
     const body = await c.req.json().catch(() => ({}))
-    
-    // Accepter soit le header, soit le body
-    const secret = authHeader || body.secret
-    // Note: En production, définir CRON_SECRET comme variable d'environnement
-    // Pour l'instant, accepter "SYNC_AUTO_2025" comme secret simple
-    if (secret !== 'SYNC_AUTO_2025') {
+    const providedSecret = authHeader || (typeof body?.secret === 'string' ? body.secret : '')
+    const expectedSecret = c.env.CRON_SECRET
+    const secretMatches = Boolean(expectedSecret && providedSecret)
+      && await timingSafeEqualString(providedSecret, expectedSecret as string)
+    if (!secretMatches) {
       console.warn('⚠️ [SYNC AUTO] Tentative non autorisée')
       return c.json({ success: false, error: 'Unauthorized' }, 401)
     }
@@ -1708,13 +1700,13 @@ historyRoutes.post('/sync/auto', async (c) => {
         timestamp: timestamp,
         action: 'CRON_SYNC',
         date: targetDate || null,
-        hour: 'AUTO' || null,
+        hour: 'AUTO',
         team: 0 || null,
         field: 'system_sync',
         oldVal: null,
         newVal: auditData || null,
-        operator: 'SYSTEM_CRON' || null,
-        reason: 'Sync automatique' || null
+        operator: 'SYSTEM_CRON',
+        reason: 'Sync automatique'
       })
       
       const encoder = new TextEncoder()
@@ -1768,8 +1760,7 @@ historyRoutes.post('/sync/auto', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC AUTO] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1847,8 +1838,7 @@ historyRoutes.get('/sync/status', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC STATUS] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -1935,8 +1925,7 @@ historyRoutes.post('/backup', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 BACKUP] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -2025,8 +2014,7 @@ historyRoutes.post('/backup/batch', async (c) => {
     
   } catch (error) {
     console.error('❌ [D2 BATCH BACKUP] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -2059,8 +2047,7 @@ historyRoutes.get('/sync/status', async (c) => {
     
   } catch (error) {
     console.error('❌ [SYNC STATUS] Erreur:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -2116,8 +2103,7 @@ historyRoutes.get('/dates/available', async (c) => {
     })
     
   } catch (error) {
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 export default historyRoutes

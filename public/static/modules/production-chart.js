@@ -1339,8 +1339,8 @@ function buildDetachedWindow(popup) {
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>📊 Graphique Production - Vue Détachée</title>
-      <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-      <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+      <script src="/static/vendor/chart.umd.min.js"></script>
+      <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {

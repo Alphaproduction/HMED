@@ -1,8 +1,12 @@
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 
 /**
+ * @deprecated 2026-12 - Route NON MONTÉE dans src/index.tsx. Legacy production_comments supprimée par la migration 0028.
+ * Les commentaires actifs passent par /api/comments-store (comments_store). Ne pas remonter sans validation.
+ *
  * ============================================================
  * 📝 v10.0.0 - API COMMENTAIRES - TABLE INDÉPENDANTE
  * ============================================================
@@ -55,12 +59,7 @@ commentRoutes.get('/stats', async (c) => {
     })
   } catch (error: any) {
     console.error('❌ [v10.3.2 GET STATS ERROR]:', error)
-    return c.json({
-      success: false,
-      error: error.message || 'Erreur lors de la récupération des statistiques',
-      count: 0
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -95,13 +94,7 @@ commentRoutes.get('/all', async (c) => {
     })
   } catch (error: any) {
     console.error('❌ [v10.0.7 GET ALL COMMENTS ERROR]:', error)
-    return c.json({
-      success: false,
-      error: error.message || 'Erreur lors du chargement des commentaires',
-      comments: [],
-      count: 0
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -148,11 +141,7 @@ commentRoutes.get('/:date', async (c) => {
     })
   } catch (error: any) {
     console.error('❌ [v10.0.0 GET COMMENTS ERROR]:', error)
-    return c.json({
-      success: false,
-      error: error.message || 'Erreur lors du chargement des commentaires'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -215,11 +204,7 @@ commentRoutes.post('/', zValidator('json', commentSchema), async (c) => {
     })
   } catch (error: any) {
     console.error('❌ [v10.0.0 SAVE COMMENT ERROR]:', error)
-    return c.json({
-      success: false,
-      error: error.message || 'Erreur lors de la sauvegarde du commentaire'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================================
@@ -257,11 +242,7 @@ commentRoutes.delete('/', zValidator('json', deleteSchema), async (c) => {
     })
   } catch (error: any) {
     console.error('❌ [v10.0.0 DELETE COMMENT ERROR]:', error)
-    return c.json({
-      success: false,
-      error: error.message || 'Erreur lors de la suppression du commentaire'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 export { commentRoutes }

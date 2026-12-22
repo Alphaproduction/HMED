@@ -86,13 +86,12 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=webapp
-        continue-on-error: true  # Ne pas échouer si déploiement échoue
+          command: pages deploy dist --project-name=h-med
       
       - name: 📝 Deployment Summary
         run: |
           echo "✅ Déploiement terminé"
-          echo "🔗 URL: https://webapp.pages.dev"
+          echo "🔗 URL: https://h-med.pages.dev"
 
   # Job optionnel: Tests
   test:
@@ -112,10 +111,8 @@ jobs:
       - name: 🔧 Install Dependencies
         run: npm ci
       
+      # C5: Jest est bloquant. La couverture reste mesurable localement via `npm run test:coverage`,
+      # mais les seuils historiques de 80 % ne sont pas atteints (dette de tests préexistante) :
+      # sa réactivation en gate CI est une décision humaine documentée dans REMEDIATION_REPORT.md.
       - name: 🧪 Run Unit Tests
-        run: npm run test:unit || echo "⚠️ Tests non configurés"
-        continue-on-error: true
-      
-      - name: 📊 Test Coverage
-        run: npm run test:coverage || echo "⚠️ Coverage non configuré"
-        continue-on-error: true
+        run: npm run test:unit

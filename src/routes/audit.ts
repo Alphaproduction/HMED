@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 
 type Bindings = {
   DB: D1Database
@@ -63,11 +64,7 @@ auditRoutes.get('/:record_id', async (c) => {
     })
   } catch (error) {
     console.error('Audit query error:', error)
-    return c.json({ 
-      success: false, 
-      error: String(error) 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 📊 Route: GET /api/audit/stats - Statistiques globales d'audit
@@ -105,11 +102,7 @@ auditRoutes.get('/stats/global', async (c) => {
     })
   } catch (error) {
     console.error('Audit stats error:', error)
-    return c.json({ 
-      success: false, 
-      error: String(error) 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🔍 Route: GET /api/audit/recent - Derniers événements d'audit
@@ -144,9 +137,5 @@ auditRoutes.get('/recent/:limit?', async (c) => {
     })
   } catch (error) {
     console.error('Audit recent error:', error)
-    return c.json({ 
-      success: false, 
-      error: String(error) 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })

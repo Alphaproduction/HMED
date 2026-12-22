@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 
@@ -139,6 +140,7 @@ const multiLayerSaveSchema = z.object({
   supervisor_comment: z.string().optional(),  // v9.4.6
   fabrication_order: z.string().optional(),
   batch_number: z.string().optional(),
+  _immediate: z.boolean().optional(),
   justifications: z.array(z.any()).optional()
 })
 
@@ -280,7 +282,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     // 🔥 v9.3.78: Vérification immédiate après sauvegarde
     // 🔥 v9.4.6: Ajout supervisor_comment
     const verification = await session.prepare(`
-      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, operator_comment, supervisor_comment
+      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, supervisor_comment
       FROM production_data 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()
@@ -289,8 +291,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     console.log(`   → id: ${verification?.id}`)
     console.log(`   → quantity_produced: ${JSON.stringify(verification?.quantity_produced)} (type: ${typeof verification?.quantity_produced})`)
     console.log(`   → quantity_compliant: ${JSON.stringify(verification?.quantity_compliant)} (type: ${typeof verification?.quantity_compliant})`)
-    console.log(`   → operator_comment: ${JSON.stringify(verification?.operator_comment)}`)
-    console.log(`   → supervisor_comment: ${JSON.stringify(verification?.supervisor_comment)}`)
+        console.log(`   → supervisor_comment: ${JSON.stringify(verification?.supervisor_comment)}`)
     console.log(`   → verification complète:`, JSON.stringify(verification))
     
     // 🚨 v9.3.78: ALERTE si mismatch entre ce qu'on a envoyé et ce qu'on lit
@@ -321,8 +322,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     
   } catch (error) {
     console.error('❌ [v9.3.78] Erreur POST /api/production:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🚀 v9.6.3: BATCH SAVE + TRUST API RESPONSE
@@ -669,8 +669,7 @@ productionRoutes.post('/batch', async (c) => {
   } catch (error) {
     const duration = Date.now() - startTime
     console.error(`❌ [v9.6.0] Erreur BATCH après ${duration}ms:`, error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/ensure
@@ -761,7 +760,7 @@ productionRoutes.post('/ensure', async (c) => {
  * - Fusion applicative JavaScript dans /api/production-fusion
  * - Isolation totale, aucun risque d'écrasement
  */
-productionRoutes.get('/:date', async (c) => {
+productionRoutes.get('/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}', async (c) => {
   const date = c.req.param('date')
   const team = c.req.query('team') || 'all'
   
@@ -779,13 +778,16 @@ productionRoutes.get('/:date', async (c) => {
     console.log(`📊 [API GET /api/production/${date}] Team filter: ${team}`)
     console.log(`🔖 [v9.3.80] x-d1-bookmark reçu: ${bookmark || 'none'}`)
     
+    // C4: session D1 toujours définie (DB direct par défaut, withSession si bookmark)
+    let session: D1Database | D1DatabaseSession = c.env.DB
+    
     // 🔥 v9.3.80: SI BOOKMARK FOURNI, créer une session D1 avec withSession(bookmark)
     // ❌ v9.3.79 ERREUR: On utilisait withBookmark() → méthode inexistante
     // ✅ v9.3.80 CORRECT: Utiliser withSession(bookmark)
     if (bookmark && c.env.DB) {
       try {
-        if (typeof (c.env.DB as any).withSession === 'function') {
-          session = (c.env.DB as any).withSession(bookmark);
+        if (typeof c.env.DB.withSession === 'function') {
+          session = c.env.DB.withSession(bookmark);
           console.log(`✅ [v9.3.80] Session D1 créée avec withSession(bookmark) pour read-after-write consistency`);
         } else {
           console.warn(`⚠️ [v9.3.80] withSession() non supporté (mode local?) - Utilisation DB directement`);
@@ -875,7 +877,7 @@ productionRoutes.get('/:date', async (c) => {
         ) AS justifications_json
       FROM production_data pd
       -- 🔥 v10.1.1: LEFT JOIN avec production_comments
-      LEFT JOIN production_comments pc 
+      LEFT JOIN comments_store pc 
         ON pd.production_date = pc.production_date 
         AND pd.hour = pc.hour_slot 
         AND pd.team_number = pc.team_number
@@ -884,7 +886,7 @@ productionRoutes.get('/:date', async (c) => {
         AND (pd.hour LIKE '%h-%' OR pd.hour NOT LIKE '%:%')
     `
     
-    const bindings = [date]
+    const bindings: (string | number)[] = [date]
     
     if (team !== 'all') {
       query += ' AND pd.team_number = ?'
@@ -916,9 +918,9 @@ productionRoutes.get('/:date', async (c) => {
         1 as impact_trs,
         1 as impact_trg,
         '[]' as justifications_json,
-        pc.created_at,
+        pc.updated_at as created_at,
         pc.updated_at
-      FROM production_comments pc
+      FROM comments_store pc
       LEFT JOIN production_data pd
         ON pc.production_date = pd.production_date
         AND pc.hour_slot = pd.hour
@@ -927,7 +929,7 @@ productionRoutes.get('/:date', async (c) => {
         AND pd.id IS NULL  -- Seulement les commentaires SANS ligne dans production_data
     `
     
-    const isolatedBindings = [date]
+    const isolatedBindings: (string | number)[] = [date]
     if (team !== 'all') {
       isolatedCommentsQuery += ' AND pc.team_number = ?'
       isolatedBindings.push(parseInt(team))
@@ -986,7 +988,12 @@ productionRoutes.get('/all', async (c) => {
     }
 
     const team = c.req.query('team') || 'all'
-    const limit = parseInt(c.req.query('limit') || '100') // Limiter à 100 lignes par défaut
+    // C4: borne stricte 1..1000 (LIMIT -1 supprimerait la limite en SQLite)
+    const rawLimit = c.req.query('limit')
+    const limit = rawLimit === undefined ? 100 : Number(rawLimit)
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      return c.json({ success: false, error: 'limit doit être un entier compris entre 1 et 1000' }, 400)
+    }
     
     console.log(`📊 [API GET /api/production/all] Team filter: ${team}, Limit: ${limit}`)
     
@@ -1066,7 +1073,7 @@ productionRoutes.get('/all', async (c) => {
         pd.updated_at
       FROM production_data pd
       -- 🔥 v10.0.1: LEFT JOIN avec production_comments
-      LEFT JOIN production_comments pc 
+      LEFT JOIN comments_store pc 
         ON pd.production_date = pc.production_date 
         AND pd.hour = pc.hour_slot 
         AND pd.team_number = pc.team_number
@@ -1365,8 +1372,7 @@ productionRoutes.post('/emergency-save', zValidator('json', emergencySaveSchema)
     return c.json({ success: true })
   } catch (error) {
     console.error('Emergency save error:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/reset/:date
@@ -1397,7 +1403,6 @@ productionRoutes.post('/reset/:date', async (c) => {
         quantity_produced = NULL,
         quantity_compliant = NULL,
         downtime_minutes = 0,
-        operator_comment = '',
         fabrication_order = '',
         batch_number = '',
         rework_quantity = 0,
@@ -1411,10 +1416,16 @@ productionRoutes.post('/reset/:date', async (c) => {
     
     // 🎯 EXÉCUTION ATOMIQUE: [UPDATE, DELETE]
     // Si l'une échoue, toutes sont annulées (rollback automatique)
-    const [updateResult, deleteResult] = await DB.batch([updateStmt, deleteStmt]);
+    const deleteCommentsStmt = DB.prepare(`
+      DELETE FROM comments_store WHERE production_date = ?
+    `).bind(date);
+    
+    // EXECUTION ATOMIQUE : [UPDATE production_data, DELETE justifications, DELETE comments_store]
+    const [updateResult, deleteResult, commentsResult] = await DB.batch([updateStmt, deleteStmt, deleteCommentsStmt]);
     
     const rowsAffected = updateResult.meta?.changes || 0;
     const justificationsCleared = deleteResult.meta?.changes || 0;
+    const commentsCleared = commentsResult?.meta?.changes || 0;
     
     console.log(`✅ [v4.0.175] Transaction atomique réussie: ${rowsAffected} lignes réinitialisées, ${justificationsCleared} justifications supprimées`)
     
@@ -1422,15 +1433,12 @@ productionRoutes.post('/reset/:date', async (c) => {
       success: true, 
       rowsAffected,
       justificationsCleared,
+      commentsCleared,
       message: `${rowsAffected} enregistrements réinitialisés pour le ${date} (Transaction atomique)`
     })
   } catch (error) {
     console.error('❌ Reset error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/normalize-all-hours
@@ -1500,11 +1508,7 @@ productionRoutes.post('/normalize-all-hours', async (c) => {
     
   } catch (error) {
     console.error('❌ Normalize all hours error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Route: POST /api/production/cleanup-duplicates/:date
@@ -1563,11 +1567,7 @@ productionRoutes.post('/cleanup-duplicates/:date', async (c) => {
     })
   } catch (error) {
     console.error('❌ Cleanup duplicates error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ═══════════════════════════════════════════════════════════════
@@ -1651,11 +1651,7 @@ productionRoutes.get('/team-summary/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ Team summary error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/production/team-correction - Corriger les quantités d'une équipe
@@ -1871,11 +1867,7 @@ productionRoutes.post('/team-correction', async (c) => {
     
   } catch (error) {
     console.error('❌ Team correction error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/production/fix-team-assignments - Corriger les assignations d'équipe corrompues
@@ -1904,7 +1896,7 @@ productionRoutes.post('/fix-team-assignments', async (c) => {
 
     // ÉTAPE 1: Trouver les lignes corrompues (équipe 1 sur heures équipe 2) AVEC données
     const corruptedWithData = await DB.prepare(`
-      SELECT id, hour, quantity_produced, quantity_compliant, operator_comment, downtime_minutes
+      SELECT id, hour, quantity_produced, quantity_compliant, downtime_minutes
       FROM production_data 
       WHERE production_date = ? 
         AND team_number = 1 
@@ -1940,7 +1932,7 @@ productionRoutes.post('/fix-team-assignments', async (c) => {
 
     // ÉTAPE 4: Pour les lignes avec données, gérer le doublon équipe 2
     for (const row of rowsWithData) {
-      const { id, hour, quantity_produced, quantity_compliant, operator_comment, downtime_minutes } = row
+      const { id, hour, quantity_produced, quantity_compliant, downtime_minutes } = row
 
       // Vérifier si une ligne équipe 2 existe pour cette heure
       const team2Row = await DB.prepare(`
@@ -2017,11 +2009,7 @@ productionRoutes.post('/fix-team-assignments', async (c) => {
 
   } catch (error) {
     console.error('❌ Fix team assignments error:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🆕 v10.3.2: RESET CELL - Réinitialiser une cellule spécifique dans D1
@@ -2121,9 +2109,5 @@ productionRoutes.post('/reset-cell', async (c) => {
     
   } catch (error) {
     console.error('❌ [v10.3.2 RESET CELL] Erreur:', error)
-    return c.json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })

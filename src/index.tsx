@@ -1,11 +1,16 @@
-import { Hono } from 'hono'
-import { cors } from 'hono/cors'
+import { Hono, type MiddlewareHandler } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { serverError, onError, getErrorMessage } from './middleware/errors'
+import type { JustificationInput } from './types/justification'
 // 🔥 v9.3.81: serveStatic désactivé - wrangler pages dev gère les fichiers statiques
 // import { serveStatic } from 'hono/cloudflare-workers'
 import { renderer } from './renderer'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { diagnosticRoutes } from './diagnostic'
+import { requireAuth, requireRole, getAuthUser, clearSessionCookie, type AuthUser } from './middleware/auth'
+import { apiCors, securityHeaders } from './middleware/security'
+import { apiRateLimit } from './middleware/rateLimit'
 // 🎯 v4.0.83: MODULARISATION - Import routes production
 import { productionRoutes } from "./routes/production"
 import { auditRoutes } from "./routes/audit"
@@ -23,8 +28,20 @@ import productionFusionRoutes from "./routes/productionFusionRoutes"
 import migrationRoutes from "./routes/migrationRoutes"
 
 type Bindings = {
-  DB: D1Database   // D1 - Production (lecture/écriture)
-  D2: D1Database   // D2 - Historique (lecture seule)
+  DB: D1Database
+  D2: D1Database
+  ENABLE_LEGACY_D1_ROUTES?: string
+  ALLOWED_ORIGINS?: string
+  SESSION_SECRET?: string
+  CRON_SECRET?: string
+  SELF_URL?: string
+  ACCESS_TEAM_DOMAIN?: string
+  ACCESS_AUD?: string
+  ACCESS_JWKS_URL?: string
+  ACCESS_ADMIN_EMAILS?: string
+  ACCESS_DEFAULT_ROLE?: string
+  RATE_LIMIT_MAX_REQUESTS?: string
+  RATE_LIMIT_WINDOW_SECONDS?: string
 }
 
 // 🔥 v9.6.25: Types pour Cron Triggers
@@ -35,44 +52,149 @@ interface ScheduledEvent {
 
 // 🚨 v2.3.11: Ajout type pour D1 Session (sequential consistency)
 type Variables = {
-  session: D1DatabaseSession // Session D1 avec bookmarks
+  session: D1DatabaseSession | D1Database
+  user?: AuthUser
+}
+
+interface PreservationSnapshot {
+  timestamp: number
+  date: string
+  version: string
+  production: Record<string, unknown>[]
+  justifications: Record<string, unknown>[]
+  columnState: Record<string, unknown>[]
+  integrity_hash?: string
+}
+
+interface PreservationCountsRow {
+  unique_days: number
+  total_lines: number
+  oldest_date: string | null
+  newest_date: string | null
+  total_production: number | null
 }
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
+// Erreurs non capturées : détail dans les logs serveur uniquement
+app.onError(onError)
+
+// 🛡️ v2026-12: En-têtes de sécurité sur toutes les réponses du worker
+app.use('*', securityHeaders)
+
 // 🚨 v9.6.32 FIX CRITIQUE: Middleware AVANT routes pour que c.get('session') fonctionne
-// CORS d'abord (permet les requêtes cross-origin)
-app.use('/api/*', cors())
+// CORS restreint à une allowlist (ALLOWED_ORIGINS, sinon même origine)
+app.use('/api/*', apiCors())
+
+// ⏱️ Rate limiting par IP (mémoire d'isolate) : 300 requêtes / 60 s par défaut, configurable via c.env
+app.use('/api/*', apiRateLimit())
 
 // 🚨 v9.6.32: MIDDLEWARE D1 SESSION - Cohérence Forte Garantie
 // Implémente la Sessions API de Cloudflare D1 pour read-after-write garanti
 // DOIT être AVANT les routes pour que c.get('session') retourne la session
 app.use('/api/*', async (c, next) => {
-  const { DB } = c.env
-  
+  const DB = c.env?.DB
+
   // Récupérer le bookmark depuis le header (si client l'envoie)
   const clientBookmark = c.req.header('x-d1-bookmark')
-  
+
   // Créer une session D1 avec cohérence séquentielle
   // - Si bookmark fourni : garantit que la session voit au moins cet état
   // - Sinon 'first-unconstrained' : première requête peut aller vers n'importe quel replica
   const bookmark = clientBookmark || 'first-unconstrained'
-  
-  // @ts-ignore - D1 Sessions API (disponible en production)
-  const session = DB.withSession ? DB.withSession(bookmark) : DB
-  
+
+  // D1 Sessions API (disponible en production) ; tolère l'absence de binding DB
+  // pour les routes qui n'en dépendent pas (ex. /api/auth/*).
+  const session: D1DatabaseSession | D1Database | undefined = DB
+    ? (typeof DB.withSession === 'function' ? DB.withSession(bookmark) : DB)
+    : undefined
+
   // Stocker la session dans le contexte pour les routes
-  c.set('session', session as D1DatabaseSession)
-  
+  if (session) {
+    c.set('session', session)
+  }
+
   await next()
-  
+
   // Après traitement, retourner le bookmark au client
   // Le client peut l'inclure dans la prochaine requête pour garantir la cohérence
-  // @ts-ignore
-  if (session.getBookmark) {
-    // @ts-ignore
-    c.res.headers.set('x-d1-bookmark', session.getBookmark())
+  if (session && 'getBookmark' in session && typeof session.getBookmark === 'function') {
+    const returnedBookmark = session.getBookmark()
+    if (returnedBookmark) c.res.headers.set('x-d1-bookmark', returnedBookmark)
   }
+})
+
+// 🔐 v2026-12: AUTHENTIFICATION SERVEUR OBLIGATOIRE SUR /api/*
+// Exemptions gérées dans requireAuth : /api/health, /api/auth/*, preflight CORS,
+// et /api/history/sync/auto (authentifié par CRON_SECRET dans la route).
+app.use('/api/*', requireAuth)
+
+// 👮 RÔLES ADMIN - routes destructives / administration / debug
+app.use('/api/emergency/*', requireRole('admin'))
+app.use('/api/migration/*', requireRole('admin'))
+app.use('/api/init/*', requireRole('admin'))
+app.use('/api/debug/*', requireRole('admin'))
+app.use('/api/backups', requireRole('admin'))
+app.use('/api/diagnostic/*', requireRole('admin'))
+app.use('/api/db-init', requireRole('admin'))
+app.use('/api/db-migrate', requireRole('admin'))
+app.use('/api/data/preservation/backup', requireRole('admin'))
+app.use('/api/data/preservation/stats', requireRole('admin'))
+app.use('/api/production/reset/*', requireRole('admin'))
+app.use('/api/production/reset-cell', requireRole('admin'))
+app.use('/api/production/cleanup-duplicates/*', requireRole('admin'))
+app.use('/api/production/normalize-all-hours', requireRole('admin'))
+app.use('/api/production/repair/*', requireRole('admin'))
+app.use('/api/production/sync/push', requireRole('admin'))
+app.use('/api/production/team-correction', requireRole('admin'))
+app.use('/api/production/fix-team-assignments', requireRole('admin'))
+app.use('/api/history/audit/rollback', requireRole('admin'))
+app.use('/api/production/history/audit/rollback', requireRole('admin'))
+
+// 🚫 Routes legacy D1 (schéma pré-D3 : production_comments / production_data.operator_comment supprimés par 0028/0029).
+// Désactivées par défaut ; activables uniquement avec ENABLE_LEGACY_D1_ROUTES="true" (rôle admin déjà exigé ci-dessus).
+const legacyD1Only: MiddlewareHandler<{ Bindings: Bindings; Variables: Variables }> = async (c, next) => {
+  if (c.env.ENABLE_LEGACY_D1_ROUTES !== 'true') {
+    return c.json({ success: false, error: 'Route legacy désactivée', deprecated: true }, 410)
+  }
+  await next()
+}
+app.use('/api/emergency/recover-data', legacyD1Only)
+app.use('/api/migration/*', legacyD1Only)
+app.use('/api/init/*', legacyD1Only)
+app.use('/api/db-init', legacyD1Only)
+app.use('/api/db-migrate', legacyD1Only)
+
+// 🛠️ Pages de debug / sauvegarde : administrateur uniquement
+app.use('/backup', requireRole('admin'))
+app.use('/backups', requireRole('admin'))
+app.use('/test-gauges', requireRole('admin'))
+app.use('/diagnostic-databases', requireRole('admin'))
+app.use('/diagnostic-databases.html', requireRole('admin'))
+app.use('/diagnostic-pause', requireRole('admin'))
+app.use('/static/backups.html', requireRole('admin'))
+
+// 🔑 ENDPOINTS DE SESSION (aucune identité ni mot de passe codé en dur)
+app.get('/api/auth/me', async (c) => {
+  const user = await getAuthUser(c)
+  if (!user) {
+    return c.json({ success: false, authenticated: false }, 401)
+  }
+  return c.json({
+    success: true,
+    authenticated: true,
+    user: { sub: user.sub, role: user.role, email: user.email, via: user.via }
+  })
+})
+
+app.post('/api/auth/logout', (c) => {
+  clearSessionCookie(c)
+  return c.json({ success: true })
+})
+
+// Le login est volontairement non implémenté tant que l'identité cible n'est pas arbitrée.
+app.all('/api/auth/login', (c) => {
+  return c.json({ success: false, error: 'Connexion serveur non configurée' }, 501)
 })
 
 // 🔗 v4.0.83: Monter les routes modulaires (APRÈS middlewares)
@@ -82,7 +204,7 @@ app.use('/api/*', async (c, next) => {
 // 🔄 v10.4.0: REDIRECTION GET /api/production/:date → /api/production-fusion/:date (D3 Architecture)
 // Cette route capture GET /api/production/:date AVANT productionRoutes
 // et redirige vers l'API Fusion pour éviter les erreurs 503 avec production_comments (table supprimée)
-app.get("/api/production/:date", async (c) => {
+app.get("/api/production/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}", async (c) => {
   const date = c.req.param('date')
   const team = c.req.query('team') || 'all'
   
@@ -106,7 +228,8 @@ app.get("/api/production/:date", async (c) => {
       fusionData.count = fusionData.data.length
     }
     
-    return c.json(fusionData, fusionResponse.status)
+    const fusionStatus = fusionResponse.status as ContentfulStatusCode
+    return c.json(fusionData, fusionStatus)
   } catch (error) {
     console.error(`❌ [v10.4.0] Erreur redirection:`, error)
     return c.json({ 
@@ -193,7 +316,7 @@ async function ensureProductionCommentsTables(DB: D1Database) {
     return { success: true }
   } catch (error) {
     console.error('❌ Erreur initialisation production_comments:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: 'Erreur initialisation table commentaires' }
   }
 }
 
@@ -285,8 +408,7 @@ app.get('/api/palettisation/:date', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API] Erreur GET palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/palettisation - Sauvegarder/mettre à jour les données de palettisation
@@ -347,8 +469,7 @@ app.post('/api/palettisation', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API] Erreur POST palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // POST /api/palettisation/historique - Ajouter une entrée à l'historique
@@ -381,8 +502,7 @@ app.post('/api/palettisation/historique', async (c) => {
     return c.json({ success: true, message: 'Historique ajouté' })
   } catch (error) {
     console.error('❌ [API] Erreur historique palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // GET /api/palettisation/historique/:date - Récupérer l'historique
@@ -401,8 +521,7 @@ app.get('/api/palettisation/historique/:date', async (c) => {
     return c.json({ success: true, data: results.results || [] })
   } catch (error) {
     console.error('❌ [API] Erreur GET historique palettisation:', error)
-    return c.json({ success: false, error: String(error) }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ====================================================================
@@ -1471,9 +1590,9 @@ app.get('/', (c) => {
         <title>Tableau de Production Cosmétique</title>
         <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
         <link href="/static/tailwind-output.css" rel="stylesheet" />
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-        <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet" />
+        <script src="/static/vendor/chart.umd.min.js"></script>
+        <script src="/static/vendor/html2pdf.bundle.min.js"></script>
+        <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet" />
         <link href="/static/style.css" rel="stylesheet" />
         <style>{`
           @keyframes fadeIn {
@@ -1607,7 +1726,7 @@ app.get('/', (c) => {
                   </div>
                   <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">N° OF</label>
-                    <input type="text" id="fabricationOrder" placeholder="Ex: OF-2024-001" maxlength="20"
+                    <input type="text" id="fabricationOrder" placeholder="Ex: OF-2024-001" maxlength={20}
                            class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none placeholder-gray-400" />
                   </div>
                 </div>
@@ -1619,7 +1738,7 @@ app.get('/', (c) => {
                   </div>
                   <div class="min-w-0 flex-1">
                     <label class="text-xs font-medium text-gray-600 uppercase tracking-wide">N° Lot</label>
-                    <input type="text" id="batchNumber" placeholder="Ex: LOT241006-001" maxlength="20"
+                    <input type="text" id="batchNumber" placeholder="Ex: LOT241006-001" maxlength={20}
                            class="block mt-1 w-full border-none bg-transparent font-semibold text-gray-800 focus:outline-none placeholder-gray-400" />
                   </div>
                 </div>
@@ -2318,7 +2437,7 @@ app.get('/', (c) => {
                 </div>
                 <div class="mb-4">
                   <label class="block text-sm font-medium mb-2">Commentaire</label>
-                  <textarea id="editComment" class="w-full border rounded px-3 py-2" rows="3"></textarea>
+                  <textarea id="editComment" class="w-full border rounded px-3 py-2" rows={3}></textarea>
                 </div>
                 <div class="flex gap-2 justify-end">
                   <button type="button" id="cancelEdit" class="px-4 py-2 text-gray-600 border rounded hover:bg-gray-50">
@@ -2641,7 +2760,7 @@ app.get('/', (c) => {
                              id="chatInput" 
                              class="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" 
                              placeholder="Décrivez ce qui se passe exactement..."
-                             maxlength="200" />
+                             maxlength={200} />
                       <button id="sendChatMessage" 
                               class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600">
                         <i class="fas fa-paper-plane"></i>
@@ -2972,7 +3091,7 @@ app.get('/', (c) => {
                       Description de l'amélioration <span class="text-red-500">*</span>
                     </label>
                     <textarea id="improvementDescription" 
-                              rows="4"
+                              rows={4}
                               class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent" 
                               placeholder="Décrivez en détail l'amélioration proposée..."
                               required></textarea>
@@ -3141,7 +3260,7 @@ app.get('/', (c) => {
                 
                 <div>
                   <label class="block text-sm font-semibold text-gray-700 mb-2">Description *</label>
-                  <textarea id="editDescription" rows="4" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required></textarea>
+                  <textarea id="editDescription" rows={4} class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500" required></textarea>
                 </div>
                 
                 <div>
@@ -3697,11 +3816,7 @@ app.post('/api/db-init', async (c) => {
     })
   } catch (error) {
     console.error('❌ DB Init Error:', error)
-    return c.json({ 
-      success: false, 
-      error: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🚨 v2.5.11: Endpoint de migration pour ajouter tables/colonnes manquantes
@@ -3720,10 +3835,10 @@ app.post('/api/db-migrate', async (c) => {
       await DB.prepare(`ALTER TABLE production_data ADD COLUMN rework_quantity INTEGER DEFAULT NULL`).run()
       results.push('✅ Colonne rework_quantity ajoutée')
     } catch (e) {
-      if (e.message.includes('duplicate column')) {
+      if (getErrorMessage(e).includes('duplicate column')) {
         results.push('ℹ️ Colonne rework_quantity existe déjà')
       } else {
-        results.push(`⚠️ rework_quantity: ${e.message}`)
+        results.push(`⚠️ rework_quantity: ${getErrorMessage(e)}`)
       }
     }
     
@@ -3753,7 +3868,7 @@ app.post('/api/db-migrate', async (c) => {
       `).run()
       results.push('✅ Table downtime_column_state créée')
     } catch (e) {
-      results.push(`⚠️ downtime_column_state: ${e.message}`)
+      results.push(`⚠️ downtime_column_state: ${getErrorMessage(e)}`)
     }
     
     // 3. Créer index manquants
@@ -3762,7 +3877,7 @@ app.post('/api/db-migrate', async (c) => {
       await DB.prepare(`CREATE INDEX IF NOT EXISTS idx_production_rework ON production_data(rework_quantity)`).run()
       results.push('✅ Index créés')
     } catch (e) {
-      results.push(`⚠️ Index: ${e.message}`)
+      results.push(`⚠️ Index: ${getErrorMessage(e)}`)
     }
     
     return c.json({ 
@@ -3772,11 +3887,7 @@ app.post('/api/db-migrate', async (c) => {
     })
   } catch (error) {
     console.error('❌ Migration Error:', error)
-    return c.json({ 
-      success: false, 
-      error: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 // MIGRÉ vers routes/production.ts: 
 // MIGRÉ vers routes/production.ts: // Créer une entrée de production si elle n'existe pas
@@ -3843,6 +3954,7 @@ app.post('/api/db-migrate', async (c) => {
 // Ces routes permettent au serveur de créer/réparer automatiquement les tables
 
 // Route 1: Initialisation complète des tables (CREATE TABLE IF NOT EXISTS)
+/* DOUBLON MORT (C2) : seconde définition de POST /api/db-init jamais atteinte — Hono retient la première définition (~L3656, complète). Conservé en commentaire historique, ne pas réactiver.
 app.post('/api/db-init', async (c) => {
   try {
     const session = c.get('session')
@@ -3917,15 +4029,12 @@ app.post('/api/db-init', async (c) => {
 
   } catch (error) {
     console.error('❌ [db-init] Erreur:', error)
-    return c.json({ 
-      success: false, 
-      error: 'Erreur initialisation DB', 
-      message: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
+*/
 
 // Route 2: Migration des colonnes manquantes (ALTER TABLE ADD COLUMN)
+/* DOUBLON MORT (C2) : seconde définition de POST /api/db-migrate jamais atteinte — Hono retient la première définition (~L3800). Conservé en commentaire historique, ne pas réactiver.
 app.post('/api/db-migrate', async (c) => {
   try {
     const session = c.get('session')
@@ -3966,7 +4075,7 @@ app.post('/api/db-migrate', async (c) => {
           console.log(`✅ [db-migrate] Colonne ${col.name} ajoutée`)
         } catch (e) {
           // Colonne existe déjà ou erreur SQL
-          console.warn(`⚠️ [db-migrate] Impossible d'ajouter ${col.name}:`, e.message)
+          console.warn(`⚠️ [db-migrate] Impossible d'ajouter ${col.name}:`, getErrorMessage(e))
         }
       } else {
         console.log(`✓ [db-migrate] Colonne ${col.name} existe déjà`)
@@ -3989,13 +4098,9 @@ app.post('/api/db-migrate', async (c) => {
 
   } catch (error) {
     console.error('❌ [db-migrate] Erreur:', error)
-    return c.json({ 
-      success: false, 
-      error: 'Erreur migration DB', 
-      message: error.message 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
+*/
 
 // 🔥 v4.0.10: Health check endpoint pour DatabaseManager
 // 🎁 v4.0.84: Route pour obtenir les liens de backup
@@ -4098,12 +4203,7 @@ app.get('/api/health', async (c) => {
       }, 503)
     }
   } catch (error) {
-    return c.json({ 
-      status: 'error', 
-      database: 'offline',
-      message: error instanceof Error ? error.message : 'Unknown error' 
-    }, 503)
-  }
+    return serverError(c, error, 503);}
 })
 
 // 🌐 v2.9.18: Cross-Device Sync API
@@ -4125,11 +4225,7 @@ app.post('/api/production/sync/status', async (c) => {
     })
   } catch (error) {
     console.error('[API] Erreur sync/status:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Vérifie s'il y a des changements depuis la dernière sync
@@ -4153,11 +4249,7 @@ app.post('/api/production/sync/check', async (c) => {
     })
   } catch (error) {
     console.error('[API] Erreur sync/check:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // Envoie les changements locaux au cloud
@@ -4224,11 +4316,7 @@ app.post('/api/production/sync/push', async (c) => {
     })
   } catch (error) {
     console.error('[API] Erreur sync/push:', error)
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🔥 v4.0.49c: Routes alias avec query parameters pour compatibilité
@@ -4507,7 +4595,7 @@ app.post('/api/emergency/recover-data', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/emergency/recover-data] Erreur:', err.message);
-    return c.json({ success: false, error: 'Recovery Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -4540,16 +4628,26 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
     console.log(`🔥 [v9.6.10 CLEANUP] Début nettoyage "00" → NULL pour ${date || 'toutes les dates'}`);
 
     // 1. Compter les lignes à nettoyer
+    // Le filtre de date est toujours lié via un placeholder (jamais concaténé).
+    const dateBindings: string[] = [];
     let countQuery = `
       SELECT COUNT(*) as count FROM production_data 
       WHERE quantity_produced = '00' 
-        AND (operator_comment IS NULL OR operator_comment = '')
+        AND NOT EXISTS (
+      SELECT 1 FROM comments_store cs
+      WHERE cs.production_date = production_data.production_date
+        AND cs.hour_slot = production_data.hour
+        AND cs.team_number = production_data.team_number
+        AND cs.operator_comment IS NOT NULL
+        AND cs.operator_comment != ''
+    )
     `;
     if (date) {
-      countQuery += ` AND production_date = '${date}'`;
+      countQuery += ` AND production_data.production_date = ?`;
+      dateBindings.push(date);
     }
     
-    const countResult = await session.prepare(countQuery).first();
+    const countResult = await session.prepare(countQuery).bind(...dateBindings).first();
     const beforeCount = (countResult as any)?.count || 0;
     
     console.log(`📊 [v9.6.10] ${beforeCount} lignes à nettoyer`);
@@ -4567,27 +4665,41 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
       UPDATE production_data
       SET quantity_produced = NULL
       WHERE quantity_produced = '00'
-        AND (operator_comment IS NULL OR operator_comment = '')
+        AND NOT EXISTS (
+      SELECT 1 FROM comments_store cs
+      WHERE cs.production_date = production_data.production_date
+        AND cs.hour_slot = production_data.hour
+        AND cs.team_number = production_data.team_number
+        AND cs.operator_comment IS NOT NULL
+        AND cs.operator_comment != ''
+    )
     `;
     if (date) {
-      updateQuery1 += ` AND production_date = '${date}'`;
+      updateQuery1 += ` AND production_data.production_date = ?`;
     }
-    await session.prepare(updateQuery1).run();
+    await session.prepare(updateQuery1).bind(...dateBindings).run();
     
     // 3. Nettoyer quantity_compliant = '00' → NULL
     let updateQuery2 = `
       UPDATE production_data
       SET quantity_compliant = NULL
       WHERE quantity_compliant = '00'
-        AND (operator_comment IS NULL OR operator_comment = '')
+        AND NOT EXISTS (
+      SELECT 1 FROM comments_store cs
+      WHERE cs.production_date = production_data.production_date
+        AND cs.hour_slot = production_data.hour
+        AND cs.team_number = production_data.team_number
+        AND cs.operator_comment IS NOT NULL
+        AND cs.operator_comment != ''
+    )
     `;
     if (date) {
-      updateQuery2 += ` AND production_date = '${date}'`;
+      updateQuery2 += ` AND production_data.production_date = ?`;
     }
-    await session.prepare(updateQuery2).run();
+    await session.prepare(updateQuery2).bind(...dateBindings).run();
 
     // 4. Vérifier le résultat
-    const afterResult = await session.prepare(countQuery).first();
+    const afterResult = await session.prepare(countQuery).bind(...dateBindings).first();
     const afterCount = (afterResult as any)?.count || 0;
     
     const cleaned = beforeCount - afterCount;
@@ -4604,7 +4716,7 @@ app.post('/api/emergency/cleanup-double-zero', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/emergency/cleanup-double-zero] Erreur:', err.message);
-    return c.json({ success: false, error: 'Cleanup Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -4637,7 +4749,8 @@ app.post('/api/downtime-justifications', async (c) => {
       return c.json({ success: true, inserted: 0, message: 'No justifications provided' }, 200);
     }
 
-    const { date, hour, team, justifications } = data;
+    const { date, hour, team } = data;
+    const justifications: JustificationInput[] = data.justifications;
 
     // 🗑️ v4.0.92: SUPPRIMER LES ANCIENNES JUSTIFICATIONS AVANT D'INSÉRER LES NOUVELLES
     console.log(`🗑️ [v4.0.92] Suppression des anciennes justifications pour ${hour}_${team}...`);
@@ -4653,7 +4766,7 @@ app.post('/api/downtime-justifications', async (c) => {
     );
 
     // Créer un batch de requêtes
-    const batch = justifications.map(j => {
+    const batch = justifications.map((j) => {
       console.log(`💾 [API v4.0.117] Préparation sauvegarde pour ${hour}_${team}: ${j.cause || j.reason} (${j.duration}min, type=${j.type || 'legacy'})`);
       return stmt.bind(
         date,
@@ -4687,9 +4800,9 @@ app.post('/api/downtime-justifications', async (c) => {
       
       // Calculer les valeurs agrégées de impactTRS/impactTRG depuis les justifications
       // Si TOUTES les justifications ont impactTRS=0, alors production_data.impactTRS=0
-      const allImpactsZero = justifications.every(j => !j.impactTRS);
+      const allImpactsZero = justifications.every((j) => !j.impactTRS);
       const finalImpactTRS = allImpactsZero ? 0 : 1;
-      const finalImpactTRG = justifications.some(j => j.impactTRG) ? 1 : 0;
+      const finalImpactTRG = justifications.some((j) => j.impactTRG) ? 1 : 0;
       
       console.log(`🔧 [v4.1.4] Mise à jour production_data pour ${hour}_${team}:`);
       console.log(`   - downtime_justified=1`);
@@ -4712,7 +4825,7 @@ app.post('/api/downtime-justifications', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/downtime-justifications v4.0.92] Erreur:', err.message, err.stack);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4747,7 +4860,7 @@ app.get('/api/debug/justifications/:date', async (c) => {
     });
   } catch (error: any) {
     console.error('❌ [API DEBUG] Erreur:', error.message);
-    return c.json({ success: false, error: error.message }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -4793,7 +4906,7 @@ app.get('/api/downtime-justifications/:date', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [GET /api/downtime-justifications v4.0.92] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4829,7 +4942,7 @@ app.delete('/api/downtime-justifications/:date/:hour/:team', async (c) => {
   } catch (err) {
     const error = err as Error;
     console.error('❌ [DELETE /api/downtime-justifications v4.0.92] Erreur:', error.message);
-    return c.json({ success: false, error: 'Database Error', message: error.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4897,7 +5010,7 @@ app.post('/api/downtime-state', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [POST /api/downtime-state] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4935,7 +5048,7 @@ app.get('/api/downtime-state/:date', async (c) => {
   } catch (error) {
     const err = error as Error;
     console.error('❌ [GET /api/downtime-state] Erreur:', err.message);
-    return c.json({ success: false, error: 'Database Error', message: err.message }, 500);
+    return serverError(c, error, 500);
   }
 })
 
@@ -4946,13 +5059,17 @@ app.get('/api/top-downtimes/:date', async (c) => {
   
   const result = await DB.prepare(`
     SELECT 
-      hour,
-      team_number,
-      downtime_minutes,
-      operator_comment
-    FROM production_data 
-    WHERE production_date = ? AND downtime_minutes > 0
-    ORDER BY downtime_minutes DESC
+      pd.hour,
+      pd.team_number,
+      pd.downtime_minutes,
+      cs.operator_comment as operator_comment
+    FROM production_data pd
+    LEFT JOIN comments_store cs
+      ON cs.production_date = pd.production_date
+      AND cs.hour_slot = pd.hour
+      AND cs.team_number = pd.team_number
+    WHERE pd.production_date = ? AND pd.downtime_minutes > 0
+    ORDER BY pd.downtime_minutes DESC
     LIMIT 3
   `).bind(date).all()
   
@@ -5009,10 +5126,7 @@ app.post('/api/production/reset/:date', async (c) => {
 
   } catch (error) {
     console.error('❌ [API Reset v4.0.92] Erreur lors de la réinitialisation:', error);
-    return c.json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue'
-    }, 500);
+    return serverError(c, error, 500);
   }
 })
 */
@@ -5110,10 +5224,7 @@ app.get('/api/production/repair/check-hour-formats', async (c) => {
 
   } catch (error) {
     console.error('❌ [API Repair v4.0.93] Erreur diagnostic:', error);
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -5189,10 +5300,7 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
 
   } catch (error) {
     console.error('❌ [API Repair v4.0.93] Erreur normalisation:', error);
-    return c.json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Erreur inconnue' 
-    }, 500);
+    return serverError(c, error, 500);
   }
 });
 
@@ -5289,8 +5397,7 @@ app.post('/api/custom-downtime-causes', async (c) => {
     })
   } catch (error) {
     console.error('❌ Erreur sauvegarde cause personnalisée:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 app.get('/api/custom-downtime-causes', async (c) => {
@@ -5316,8 +5423,7 @@ app.get('/api/custom-downtime-causes', async (c) => {
     })
   } catch (error) {
     console.error('❌ Erreur chargement causes personnalisées:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 app.delete('/api/custom-downtime-causes/:id', async (c) => {
@@ -5335,8 +5441,7 @@ app.delete('/api/custom-downtime-causes/:id', async (c) => {
     return c.json({ success: true, message: 'Cause supprimée' })
   } catch (error) {
     console.error('❌ Erreur suppression cause:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 
@@ -5360,8 +5465,8 @@ app.get('/test-gauges', (c) => {
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>🧪 Test Diagnostic - Jauges TRS/TRG</title>
-      <script src="https://cdn.tailwindcss.com"></script>
-      <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+      <link rel="stylesheet" href="/static/tailwind-output.css">
+      <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
       <link href="/static/style.css?v=${Date.now()}" rel="stylesheet">
       <style>
         body { 
@@ -5861,12 +5966,7 @@ app.get('/api/production/history/days', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération historique jours:', error)
-    return c.json({
-      success: false,
-      error: 'Database Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -5960,12 +6060,7 @@ app.get('/api/production/history/day/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération détails jour:', error)
-    return c.json({
-      success: false,
-      error: 'Database Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -5996,8 +6091,7 @@ app.get('/api/production/diagnostics/hour-formats', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Diagnostics] Erreur vérification formats:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🔧 v4.0.64: API DIAGNOSTICS - Vérifier objectifs manquants
@@ -6020,11 +6114,11 @@ app.get('/api/production/diagnostics/missing-objectives', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Diagnostics] Erreur vérification objectifs:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🛠️ v4.0.66: API REPAIR - Normaliser formats d'heures (suppression contrainte temporaire)
+/* DOUBLON MORT (C2) : seconde définition de POST /api/production/repair/normalize-hour-formats jamais atteinte — Hono retient la première définition (~L5204, v4.0.93). Conservé en commentaire historique, ne pas réactiver.
 app.post('/api/production/repair/normalize-hour-formats', async (c) => {
   try {
     const { env } = c
@@ -6153,9 +6247,9 @@ app.post('/api/production/repair/normalize-hour-formats', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Repair] Erreur normalisation:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
+*/
 
 // 🛠️ v4.0.64: API REPAIR - Appliquer objectifs par défaut
 app.post('/api/production/repair/apply-default-objectives', async (c) => {
@@ -6183,8 +6277,7 @@ app.post('/api/production/repair/apply-default-objectives', async (c) => {
     })
   } catch (error) {
     console.error('❌ [API Repair] Erreur application objectifs:', error)
-    return c.json({ success: false, error: error.message }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 🛡️ Fonction utilitaire: Calcul de hash simple pour intégrité
@@ -6207,10 +6300,13 @@ app.post('/api/data/preservation/backup', async (c) => {
     console.log(`🛡️ [API] Création backup préservation pour ${date || 'toutes les dates'}...`)
     
     // Créer un snapshot complet de TOUTES les données
-    const snapshot = {
+    const snapshot: PreservationSnapshot = {
       timestamp: Date.now(),
       date: date || new Date().toISOString().split('T')[0],
-      version: '1.0.0'
+      version: '1.0.0',
+      production: [],
+      justifications: [],
+      columnState: []
     }
     
     // 1. Production data
@@ -6264,12 +6360,7 @@ app.post('/api/data/preservation/backup', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur backup préservation:', error)
-    return c.json({
-      success: false,
-      error: 'Backup Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // 📊 API: Statistiques du système de préservation
@@ -6288,27 +6379,27 @@ app.get('/api/data/preservation/stats', async (c) => {
       FROM production_data
     `
     
-    const counts = await env.DB.prepare(countQuery).first()
+    const counts = await env.DB.prepare(countQuery).first<PreservationCountsRow>()
     
     const justCountQuery = `SELECT COUNT(*) as total FROM downtime_justifications`
-    const justCounts = await env.DB.prepare(justCountQuery).first()
+    const justCounts = await env.DB.prepare(justCountQuery).first<{ total: number }>()
     
     // Calculer durée de rétention
-    const oldestDate = new Date(counts.oldest_date)
-    const newestDate = new Date(counts.newest_date)
-    const retentionDays = Math.floor((newestDate - oldestDate) / (1000 * 60 * 60 * 24))
+    const oldestDate = new Date(counts?.oldest_date ?? 0)
+    const newestDate = new Date(counts?.newest_date ?? 0)
+    const retentionDays = Math.floor((newestDate.getTime() - oldestDate.getTime()) / (1000 * 60 * 60 * 24))
     
     return c.json({
       success: true,
       preservation_stats: {
-        unique_days: counts.unique_days || 0,
-        total_production_lines: counts.total_lines || 0,
-        total_justifications: justCounts.total || 0,
-        oldest_data_date: counts.oldest_date,
-        newest_data_date: counts.newest_date,
+        unique_days: counts?.unique_days ?? 0,
+        total_production_lines: counts?.total_lines ?? 0,
+        total_justifications: justCounts?.total ?? 0,
+        oldest_data_date: counts?.oldest_date ?? null,
+        newest_data_date: counts?.newest_date ?? null,
         retention_days: retentionDays,
         retention_status: retentionDays <= 365 ? 'within_policy' : 'exceeds_policy',
-        total_production: counts.total_production || 0,
+        total_production: counts?.total_production ?? 0,
         data_health: 'healthy',
         last_check: new Date().toISOString()
       }
@@ -6316,12 +6407,7 @@ app.get('/api/data/preservation/stats', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur stats préservation:', error)
-    return c.json({
-      success: false,
-      error: 'Stats Error',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ============================================
@@ -6393,12 +6479,7 @@ app.post('/api/improvements', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur création amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6424,12 +6505,7 @@ app.get('/api/improvements', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération améliorations:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6455,12 +6531,7 @@ app.get('/api/improvements/pending-count', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur comptage améliorations en attente:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 */
 
@@ -6488,8 +6559,8 @@ app.get('/api/improvements/stats', async (c) => {
     }
     
     results.results.forEach(row => {
-      if (row.status === 'pending') stats.pending = row.count
-      if (row.status === 'validated') stats.validated = row.count
+      if (row.status === 'pending') stats.pending = Number(row.count) || 0
+      if (row.status === 'validated') stats.validated = Number(row.count) || 0
     })
     
     return c.json({
@@ -6501,12 +6572,7 @@ app.get('/api/improvements/stats', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération stats améliorations:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6536,12 +6602,7 @@ app.get('/api/improvements/:id', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6584,12 +6645,7 @@ app.put('/api/improvements/:id', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur mise à jour amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6638,12 +6694,7 @@ app.put('/api/improvements/:id/validate', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur validation amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6673,12 +6724,7 @@ app.delete('/api/improvements/:id', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur suppression amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -6708,12 +6754,7 @@ app.get('/api/improvements/stats/:date', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur stats amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // ====================================================================
@@ -6922,13 +6963,13 @@ async function scheduledHandler(
         timestamp: timestamp,
         action: 'CRON_SYNC',
         date: targetDate || null,
-        hour: '03h-04h' || null,
+        hour: '03h-04h',
         team: 0 || null,
         field: 'system_sync',
         oldVal: null,
         newVal: auditEntry.newVal || null,
-        operator: 'SYSTEM_CRON' || null,
-        reason: 'Synchronisation automatique nocturne' || null
+        operator: 'SYSTEM_CRON',
+        reason: 'Synchronisation automatique nocturne'
       })
       
       const encoder = new TextEncoder()

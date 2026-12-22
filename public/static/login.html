@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>H-MED Industrial Production - Connexion</title>
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
     <style>
         body {
+            margin: 0;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             display: flex;
@@ -16,283 +16,94 @@
             justify-content: center;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
-        
-        .login-container {
-            animation: slideIn 0.5s ease-out;
+        .card {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+            max-width: 480px;
+            width: calc(100% - 32px);
+            overflow: hidden;
         }
-        
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateY(-30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        .card-header {
+            background: linear-gradient(90deg, #4f46e5, #2563eb, #0891b2);
+            color: #fff;
+            padding: 28px 24px;
+            text-align: center;
         }
-        
-        .input-icon {
-            position: absolute;
-            left: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #9ca3af;
+        .card-header img { height: 72px; margin-bottom: 12px; }
+        .card-header h1 { font-size: 22px; margin: 0 0 6px; }
+        .card-header p { margin: 0; opacity: 0.9; font-size: 14px; }
+        .card-body { padding: 28px 24px; color: #1f2937; }
+        .notice {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            padding: 16px;
+            font-size: 15px;
+            line-height: 1.55;
         }
-        
-        .password-toggle {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
+        .notice strong { display: block; margin-bottom: 6px; color: #1e3a8a; }
+        .actions { margin-top: 20px; display: flex; justify-content: center; }
+        .btn {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 22px;
+            font-size: 15px;
             cursor: pointer;
-            color: #9ca3af;
-            transition: color 0.2s;
         }
-        
-        .password-toggle:hover {
-            color: #4b5563;
-        }
-        
-        .login-btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        
-        .login-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
-        }
-        
-        .error-message {
-            animation: shake 0.5s;
-        }
-        
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-10px); }
-            75% { transform: translateX(10px); }
+        .footer {
+            margin-top: 22px;
+            padding-top: 16px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 12px;
+            color: #6b7280;
+            text-align: center;
         }
     </style>
 </head>
 <body>
-    <div class="login-container w-full max-w-md mx-4">
-        <!-- Card de Connexion -->
-        <div class="bg-white rounded-2xl shadow-2xl overflow-hidden">
-            <!-- Header avec Logo -->
-            <div class="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 p-8 text-center">
-                <img src="/static/hmed-logo-main.png" alt="H-MED Logo" class="h-20 mx-auto mb-4 drop-shadow-lg">
-                <h1 class="text-2xl font-bold text-white mb-2">H-MED Industrial Production</h1>
-                <p class="text-blue-100 text-sm">Système MES de Gestion de Production</p>
+    <main class="card">
+        <header class="card-header">
+            <img src="/static/hmed-logo-main.png" alt="H-MED">
+            <h1>H-MED Industrial Production</h1>
+            <p>Système MES de Gestion de Production</p>
+        </header>
+        <section class="card-body">
+            <div class="notice" role="status">
+                <strong><i class="fas fa-shield-alt"></i> Authentification gérée par le serveur</strong>
+                L'accès à l'application est protégé côté serveur (Cloudflare Access ou session
+                signée émise par l'administrateur). Aucun identifiant n'est stocké dans cette page.
+                Contactez votre administrateur pour obtenir un accès nominatif.
             </div>
-            
-            <!-- Formulaire de Connexion -->
-            <div class="p-8">
-                <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">
-                    <i class="fas fa-lock mr-2 text-indigo-600"></i>
-                    Connexion Sécurisée
-                </h2>
-                
-                <form id="loginForm" class="space-y-6">
-                    <!-- Champ Identifiant -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">
-                            Identifiant
-                        </label>
-                        <div class="relative">
-                            <i class="fas fa-user input-icon"></i>
-                            <input 
-                                type="text" 
-                                id="username" 
-                                class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-                                placeholder="Entrez votre identifiant"
-                                required
-                            >
-                        </div>
-                    </div>
-                    
-                    <!-- Champ Mot de Passe -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">
-                            Mot de passe
-                        </label>
-                        <div class="relative">
-                            <i class="fas fa-lock input-icon"></i>
-                            <input 
-                                type="password" 
-                                id="password" 
-                                class="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-                                placeholder="Entrez votre mot de passe"
-                                required
-                            >
-                            <i class="fas fa-eye password-toggle" id="togglePassword"></i>
-                        </div>
-                    </div>
-                    
-                    <!-- Message d'Erreur -->
-                    <div id="errorMessage" class="hidden error-message bg-red-50 border border-red-200 rounded-lg p-4">
-                        <div class="flex items-center">
-                            <i class="fas fa-exclamation-circle text-red-500 mr-2"></i>
-                            <span class="text-red-700 text-sm" id="errorText"></span>
-                        </div>
-                    </div>
-                    
-                    <!-- Options -->
-                    <div class="flex items-center justify-between">
-                        <label class="flex items-center cursor-pointer">
-                            <input type="checkbox" id="rememberMe" class="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-                            <span class="ml-2 text-sm text-gray-700">Se souvenir de moi</span>
-                        </label>
-                        <a href="#" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
-                            Mot de passe oublié ?
-                        </a>
-                    </div>
-                    
-                    <!-- Bouton Connexion -->
-                    <button 
-                        type="submit" 
-                        class="login-btn w-full text-white font-semibold py-3 rounded-lg shadow-lg"
-                    >
-                        <i class="fas fa-sign-in-alt mr-2"></i>
-                        Se connecter
-                    </button>
-                </form>
-                
-                <!-- Footer -->
-                <div class="mt-8 pt-6 border-t border-gray-200">
-                    <div class="text-center text-sm text-gray-600">
-                        <i class="fas fa-shield-alt text-green-500 mr-1"></i>
-                        Connexion sécurisée SSL/TLS
-                    </div>
-                    <div class="text-center text-xs text-gray-500 mt-2">
-                        © 2025 H-MED Industrial Production. Tous droits réservés.
-                    </div>
-                </div>
+            <div class="actions">
+                <button type="button" class="btn" id="retryAccess">
+                    <i class="fas fa-redo"></i> Réessayer l'accès
+                </button>
             </div>
-        </div>
-        
-        <!-- Informations Système -->
-        <div class="mt-6 text-center text-white text-sm">
-            <div class="bg-white/10 backdrop-blur-sm rounded-lg p-4 space-y-2">
-                <div class="flex items-center justify-center gap-2">
-                    <i class="fas fa-circle text-green-400 animate-pulse"></i>
-                    <span>Système opérationnel</span>
-                </div>
-                <div class="text-xs text-white/80">
-                    Version 1.4.44 | Base de données: <span class="text-green-300">Connectée</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
+            <div class="footer">H-MED Industrial Production &copy; 2025</div>
+        </section>
+    </main>
     <script>
-        // Configuration des identifiants - H-MED Industrial Production
-        const VALID_CREDENTIALS = [
-            { username: 'CH09production', password: 'ChArTrEs28000@+', role: 'Production H-MED' }
-        ];
-
-        // Toggle Password Visibility
-        const togglePassword = document.getElementById('togglePassword');
-        const passwordInput = document.getElementById('password');
-        
-        togglePassword.addEventListener('click', () => {
-            const type = passwordInput.type === 'password' ? 'text' : 'password';
-            passwordInput.type = type;
-            togglePassword.classList.toggle('fa-eye');
-            togglePassword.classList.toggle('fa-eye-slash');
-        });
-
-        // Form Submission
-        const loginForm = document.getElementById('loginForm');
-        const errorMessage = document.getElementById('errorMessage');
-        const errorText = document.getElementById('errorText');
-        
-        loginForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            
-            const username = document.getElementById('username').value.trim();
-            const password = document.getElementById('password').value;
-            const rememberMe = document.getElementById('rememberMe').checked;
-            
-            console.log('🔐 Tentative de connexion:', { username });
-            
-            // Vérifier les identifiants
-            const user = VALID_CREDENTIALS.find(
-                u => u.username === username && u.password === password
-            );
-            
-            if (user) {
-                console.log('✅ Connexion réussie:', user.username, '-', user.role);
-                
-                // Sauvegarder la session
-                sessionStorage.setItem('authenticated', 'true');
-                sessionStorage.setItem('username', user.username);
-                sessionStorage.setItem('role', user.role);
-                
-                if (rememberMe) {
-                    localStorage.setItem('rememberedUser', user.username);
+        (function () {
+            'use strict';
+            async function checkSession() {
+                try {
+                    const response = await fetch('/api/auth/me', {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    if (response.ok) {
+                        window.location.replace('/');
+                    }
+                } catch (error) {
+                    // Serveur indisponible : rester sur la page d'information.
                 }
-                
-                // Animation de succès
-                errorMessage.classList.add('hidden');
-                loginForm.classList.add('opacity-50');
-                
-                // Message de succès
-                const successDiv = document.createElement('div');
-                successDiv.className = 'bg-green-50 border border-green-200 rounded-lg p-4 text-center';
-                successDiv.innerHTML = `
-                    <i class="fas fa-check-circle text-green-500 text-2xl mb-2"></i>
-                    <p class="text-green-700 font-semibold">Connexion réussie !</p>
-                    <p class="text-green-600 text-sm mt-1">Bienvenue ${user.username}</p>
-                `;
-                loginForm.parentElement.insertBefore(successDiv, loginForm);
-                
-                // Redirection après 1.5 secondes
-                setTimeout(() => {
-                    window.location.href = '/';
-                }, 1500);
-                
-            } else {
-                console.error('❌ Identifiants incorrects');
-                
-                // Afficher l'erreur
-                errorText.textContent = 'Identifiant ou mot de passe incorrect';
-                errorMessage.classList.remove('hidden');
-                
-                // Faire vibrer les champs
-                document.getElementById('username').classList.add('border-red-500');
-                document.getElementById('password').classList.add('border-red-500');
-                
-                setTimeout(() => {
-                    document.getElementById('username').classList.remove('border-red-500');
-                    document.getElementById('password').classList.remove('border-red-500');
-                }, 3000);
             }
-        });
-
-        // Pré-remplir si "Se souvenir de moi" était coché
-        window.addEventListener('load', () => {
-            // 🔥 v9.0.6: Rediriger si déjà authentifié
-            const isAuthenticated = sessionStorage.getItem('authenticated') === 'true';
-            if (isAuthenticated) {
-                console.log('✅ Utilisateur déjà authentifié → Redirection vers dashboard');
-                window.location.href = '/';
-                return;
-            }
-            
-            const rememberedUser = localStorage.getItem('rememberedUser');
-            if (rememberedUser) {
-                document.getElementById('username').value = rememberedUser;
-                document.getElementById('rememberMe').checked = true;
-                document.getElementById('password').focus();
-            } else {
-                document.getElementById('username').focus();
-            }
-        });
-
-        // Système d'authentification H-MED Industrial Production
-        console.log('🔐 H-MED Industrial Production - Système d\'authentification actif');
-        console.log('📋 Version: 1.4.45 | Protection: Session persistante');
+            document.getElementById('retryAccess').addEventListener('click', checkSession);
+            checkSession();
+        })();
     </script>
 </body>
 </html>

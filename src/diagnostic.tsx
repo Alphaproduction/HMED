@@ -1,9 +1,19 @@
 // Endpoint de diagnostic v2.3.17
 import { Hono } from 'hono'
+import { serverError } from './middleware/errors'
 
 type Bindings = {
   DB: D1Database   // D1 - Production (lecture/écriture)
   D2: D1Database   // D2 - Historique (lecture seule)
+  SELF_URL?: string // URL publique de l'application (ex. https://h-med.pages.dev)
+}
+
+type DiagnosticDb = {
+  name: string
+  status: string
+  tables: Record<string, number>
+  stats: Record<string, unknown>
+  error: string | null
 }
 
 export const diagnosticRoutes = new Hono<{ Bindings: Bindings }>()
@@ -12,7 +22,7 @@ export const diagnosticRoutes = new Hono<{ Bindings: Bindings }>()
 diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
   const { DB, D2 } = c.env
   
-  const results = {
+  const results: { timestamp: string; d1: DiagnosticDb; d2: DiagnosticDb } = {
     timestamp: new Date().toISOString(),
     d1: {
       name: 'aic-760-production',
@@ -35,31 +45,31 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
   // ====================================================================
   try {
     // Test connexion basique
-    const d1Test = await DB.prepare('SELECT 1 as test').first()
+    const d1Test = await DB.prepare('SELECT 1 as test').first<{ test: number }>()
     results.d1.status = d1Test?.test === 1 ? 'connected' : 'error'
     
     // Compter lignes production_data
     const prodData = await DB.prepare(`
       SELECT COUNT(*) as count FROM production_data
-    `).first()
+    `).first<{ count: number }>()
     results.d1.tables.production_data = prodData?.count || 0
     
-    // Compter lignes production_comments
-    const prodComments = await DB.prepare(`
-      SELECT COUNT(*) as count FROM production_comments
-    `).first()
-    results.d1.tables.production_comments = prodComments?.count || 0
+    // Compter lignes comments_store (architecture D3)
+    const commentsStore = await DB.prepare(`
+      SELECT COUNT(*) as count FROM comments_store
+    `).first<{ count: number }>()
+    results.d1.tables.comments_store = commentsStore?.count || 0
     
     // Compter lignes downtime_justifications
     const justifications = await DB.prepare(`
       SELECT COUNT(*) as count FROM downtime_justifications
-    `).first()
+    `).first<{ count: number }>()
     results.d1.tables.downtime_justifications = justifications?.count || 0
     
     // Dernière modification production_data
     const lastUpdate = await DB.prepare(`
       SELECT MAX(updated_at) as last_update FROM production_data
-    `).first()
+    `).first<{ last_update: string | null }>()
     results.d1.stats.last_update = lastUpdate?.last_update || null
     
     // Lignes modifiées aujourd'hui
@@ -67,12 +77,13 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     const todayCount = await DB.prepare(`
       SELECT COUNT(*) as count FROM production_data 
       WHERE DATE(updated_at) = ?
-    `).bind(today).first()
+    `).bind(today).first<{ count: number }>()
     results.d1.stats.updated_today = todayCount?.count || 0
     
   } catch (error: any) {
+    console.error('[diagnostic] Erreur D1:', error)
     results.d1.status = 'error'
-    results.d1.error = error.message || String(error)
+    results.d1.error = 'Erreur de connexion D1'
   }
   
   // ====================================================================
@@ -83,32 +94,32 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     const today = new Date().toISOString().split('T')[0]
     
     // Test connexion basique
-    const d2Test = await D2.prepare('SELECT 1 as test').first()
+    const d2Test = await D2.prepare('SELECT 1 as test').first<{ test: number }>()
     results.d2.status = d2Test?.test === 1 ? 'connected' : 'error'
     
     // Compter lignes audit_trail
     const auditTrail = await D2.prepare(`
       SELECT COUNT(*) as count FROM audit_trail
-    `).first()
+    `).first<{ count: number }>()
     results.d2.tables.audit_trail = auditTrail?.count || 0
     
     // Compter lignes production_data (backup)
     const prodDataBackup = await D2.prepare(`
       SELECT COUNT(*) as count FROM production_data
-    `).first()
+    `).first<{ count: number }>()
     results.d2.tables.production_data_backup = prodDataBackup?.count || 0
     
     // Dernière entrée audit_trail
     const lastAudit = await D2.prepare(`
       SELECT MAX(timestamp) as last_audit FROM audit_trail
-    `).first()
+    `).first<{ last_audit: string | null }>()
     results.d2.stats.last_audit = lastAudit?.last_audit || null
     
     // Nombre d'audits aujourd'hui
     const todayAudits = await D2.prepare(`
       SELECT COUNT(*) as count FROM audit_trail 
       WHERE DATE(timestamp) = ?
-    `).bind(today).first()
+    `).bind(today).first<{ count: number }>()
     results.d2.stats.audits_today = todayAudits?.count || 0
     
     // Types d'actions audit aujourd'hui
@@ -122,8 +133,9 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
     results.d2.stats.action_types_today = actionTypes.results || []
     
   } catch (error: any) {
+    console.error('[diagnostic] Erreur D2:', error)
     results.d2.status = 'error'
-    results.d2.error = error.message || String(error)
+    results.d2.error = 'Erreur de connexion D2'
   }
   
   // Status global
@@ -148,8 +160,15 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
 
 diagnosticRoutes.get('/api/diagnostic/version', async (c) => {
   try {
-    // Récupérer le fichier d1-session.js via fetch
-    const response = await fetch('http://localhost:3000/static/utils/d1-session.js')
+    // Récupérer le fichier d1-session.js via l'URL publique configurée (jamais localhost en production)
+    const selfUrl = c.env.SELF_URL
+    if (!selfUrl) {
+      return c.json({ success: false, error: 'SELF_URL non configuré' }, 503)
+    }
+    const response = await fetch(`${selfUrl.replace(/\/+$/, '')}/static/utils/d1-session.js`)
+    if (!response.ok) {
+      return c.json({ success: false, error: 'Fichier de diagnostic introuvable' }, 502)
+    }
     const content = await response.text()
     
     // Vérifier arrow function
@@ -189,10 +208,7 @@ diagnosticRoutes.get('/api/diagnostic/version', async (c) => {
       }
     })
   } catch (error) {
-    return c.json({
-      error: String(error),
-      message: 'Erreur lecture fichier'
-    }, 500)
+    return serverError(c, error, 500)
   }
 })
 
@@ -226,8 +242,8 @@ diagnosticRoutes.get('/api/diagnostic/sync-status', async (c) => {
     `).first()
     
     // Calcul du retard
-    const d1Time = d1Last?.updated_at ? new Date(d1Last.updated_at).getTime() : 0
-    const d2Time = d2Last?.updated_at ? new Date(d2Last.updated_at).getTime() : 0
+    const d1Time = d1Last?.updated_at ? new Date(String(d1Last.updated_at)).getTime() : 0
+    const d2Time = d2Last?.updated_at ? new Date(String(d2Last.updated_at)).getTime() : 0
     const lagMinutes = Math.round((d1Time - d2Time) / 1000 / 60)
     
     return c.json({
@@ -245,10 +261,7 @@ diagnosticRoutes.get('/api/diagnostic/sync-status', async (c) => {
         audit: auditLast
       }
     })
-  } catch (error: any) {
-    return c.json({
-      status: 'error',
-      error: error.message || String(error)
-    }, 500)
+  } catch (error) {
+    return serverError(c, error, 500)
   }
 })

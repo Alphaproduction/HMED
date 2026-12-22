@@ -8,6 +8,7 @@
  */
 
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 
 type Bindings = {
   DB: D1Database;
@@ -78,11 +79,7 @@ app.post('/', async (c) => {
     })
   } catch (error) {
     console.error('[comments-store] Erreur:', error)
-    return c.json({ 
-      error: 'Erreur sauvegarde commentaire',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -108,11 +105,7 @@ app.get('/stats', async (c) => {
     })
   } catch (error) {
     console.error('[comments-store] Erreur stats:', error)
-    return c.json({ 
-      error: 'Erreur récupération statistiques',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -152,11 +145,7 @@ app.get('/:date', async (c) => {
     })
   } catch (error) {
     console.error('[comments-store] Erreur lecture:', error)
-    return c.json({ 
-      error: 'Erreur lecture commentaires',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 export default app

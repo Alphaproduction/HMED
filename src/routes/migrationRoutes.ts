@@ -6,6 +6,7 @@
  */
 
 import { Hono } from 'hono'
+import { serverError } from '../middleware/errors'
 
 type Bindings = {
   DB: D1Database;
@@ -102,11 +103,7 @@ app.post('/comments', async (c) => {
     })
   } catch (error) {
     console.error('[Migration] Erreur:', error)
-    return c.json({ 
-      error: 'Erreur migration commentaires',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -123,7 +120,7 @@ app.get('/status', async (c) => {
       FROM production_comments
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first<{ count: number }>()
 
     // Compter dans comments_store
     const newCount = await DB.prepare(`
@@ -131,7 +128,7 @@ app.get('/status', async (c) => {
       FROM comments_store
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first<{ count: number }>()
 
     return c.json({
       success: true,
@@ -147,11 +144,7 @@ app.get('/status', async (c) => {
     })
   } catch (error) {
     console.error('[Migration] Erreur status:', error)
-    return c.json({ 
-      error: 'Erreur vérification status',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 /**
@@ -171,14 +164,14 @@ app.delete('/old-table', async (c) => {
       FROM production_comments
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first<{ count: number }>()
 
     const newCount = await DB.prepare(`
       SELECT COUNT(*) as count
       FROM comments_store
       WHERE operator_comment IS NOT NULL 
         AND operator_comment != ''
-    `).first()
+    `).first<{ count: number }>()
 
     if ((oldCount?.count || 0) > (newCount?.count || 0)) {
       return c.json({
@@ -208,11 +201,7 @@ app.delete('/old-table', async (c) => {
     })
   } catch (error) {
     console.error('[Migration] Erreur suppression:', error)
-    return c.json({ 
-      error: 'Erreur suppression table',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 export default app

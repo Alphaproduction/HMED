@@ -252,7 +252,7 @@ URL: https://ch09.pages.dev/api/history/sync/auto
 Méthode: POST
 Headers:
   - Content-Type: application/json
-  - X-Cron-Secret: SYNC_AUTO_2025
+  - X-Cron-Secret: <CRON_SECRET>
 Schedule: 0 3 * * *
 ```
 

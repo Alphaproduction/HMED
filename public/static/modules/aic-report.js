@@ -3015,7 +3015,7 @@ window.showAICToast = function(message, type = 'info') {
           <title>Rapport AIC - ${this.currentDate || 'Production'}</title>
           
           <!-- FontAwesome pour les icônes -->
-          <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+          <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
           
           <style>
             /* ===== STYLES GÉNÉRAUX ===== */
@@ -3409,7 +3409,7 @@ Ce rapport a été généré automatiquement.
       <head>
         <meta charset="UTF-8">
         <title>Rapport AIC - ${this.currentDate}</title>
-        <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+        <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: Arial, sans-serif; padding: 20px; }

@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { serverError, getErrorMessage } from '../middleware/errors'
 
 type Bindings = { DB: D1Database }
 type Variables = { session: D1DatabaseSession }
@@ -49,7 +50,7 @@ aicRoutes.post('/', async (c) => {
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_status ON continuous_improvements(status)`).run()
       await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_improvements_team ON continuous_improvements(team)`).run()
     } catch (tableError) {
-      console.warn('⚠️ [API] Table déjà existante ou erreur création:', tableError.message)
+      console.warn('⚠️ [API] Table déjà existante ou erreur création:', getErrorMessage(tableError))
       // Continue même si erreur (table existe déjà)
     }
     
@@ -67,12 +68,7 @@ aicRoutes.post('/', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur création amélioration:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // GET /api/improvements - Récupérer toutes les améliorations
@@ -92,12 +88,7 @@ aicRoutes.get('/', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur récupération améliorations:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
 
 // GET /api/improvements/pending-count - Compter les améliorations en attente
@@ -117,10 +108,5 @@ aicRoutes.get('/pending-count', async (c) => {
     
   } catch (error) {
     console.error('❌ [API] Erreur comptage améliorations:', error)
-    return c.json({
-      success: false,
-      error: 'Erreur serveur',
-      message: error.message
-    }, 500)
-  }
+    return serverError(c, error, 500);}
 })
