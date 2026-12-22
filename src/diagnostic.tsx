@@ -5,7 +5,7 @@ import { serverError } from './middleware/errors'
 type Bindings = {
   DB: D1Database   // D1 - Production (lecture/écriture)
   D2: D1Database   // D2 - Historique (lecture seule)
-  SELF_URL?: string // URL publique de l'application (ex. https://ch09.pages.dev)
+  SELF_URL?: string // URL publique de l'application (ex. https://h-med.pages.dev)
 }
 
 type DiagnosticDb = {

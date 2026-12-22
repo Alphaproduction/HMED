@@ -21,7 +21,7 @@ Document opérationnel pour un humain. **Aucune commande de ce runbook n'a été
 ### Prérequis (tous obligatoires, à cocher avec l'équipe)
 
 - [ ] **Rotation des secrets effectuée** conformément à `docs/security/SECRET_ROTATION_PLAYBOOK.md`. Ordre recommandé : secrets exposés dans le core dump (jeton API Cloudflare, clés privées, jetons/cookies) → `CRON_SECRET` → `SESSION_SECRET` → mot de passe partagé et suppression du compte partagé. La rotation n'attend pas la purge d'historique git.
-- [ ] **Décision d'identité tranchée** et documentée dans `docs/security/AUTH_DECISION.md` (Option A Cloudflare Access recommandée, ou Option B IdP interne OIDC/SAML). La configuration retenue est appliquée (par exemple application Cloudflare Access activée sur le projet Pages `ch09`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_ADMIN_EMAILS`, `ACCESS_DEFAULT_ROLE`, `SELF_URL` définis). Sans identité configurée, toutes les routes `/api/*` protégées répondent 401 et l'application n'est pas exploitable par les opérateurs.
+- [ ] **Décision d'identité tranchée** et documentée dans `docs/security/AUTH_DECISION.md` (Option A Cloudflare Access recommandée, ou Option B IdP interne OIDC/SAML). La configuration retenue est appliquée (par exemple application Cloudflare Access activée sur le projet Pages `h-med`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_ADMIN_EMAILS`, `ACCESS_DEFAULT_ROLE`, `SELF_URL` définis). Sans identité configurée, toutes les routes `/api/*` protégées répondent 401 et l'application n'est pas exploitable par les opérateurs.
 - [ ] **Revue de code de la branche effectuée** : `fix/security-remediation-2026-12`, 26 commits de remédiation jusqu'à `dd9dd0a`, avec attention particulière à `cfda881` (remplacement des `any`, types D1, `ContentfulStatusCode`, `JustificationInput`), aux middlewares `auth.ts`/`security.ts`/`errors.ts`/`rateLimit.ts` et aux tests de sécurité. Revue approuvée par au moins un relecteur autre que l'auteur.
 - [ ] **Migrations D1/D2 vérifiées** : état réel des migrations 0028/0029 sur `aic-760-production` (lecture seule) ; sauvegarde D1/D2 disponible ; aucune migration exécutée sans validation (voir P1-MIGR-08 dans `REMEDIATION_REPORT.md`).
 - [ ] **Secrets Wrangler définis** : `CRON_SECRET`, `SESSION_SECRET` et, si le login applicatif est retenu, les secrets IdP ; `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` valides pour le déploiement.
@@ -34,7 +34,7 @@ cd "$REPO"
 git status --porcelain
 git branch --show-current
 npx wrangler whoami
-npx wrangler pages secret list --project-name ch09
+npx wrangler pages secret list --project-name h-med
 npx wrangler d1 migrations list aic-760-production --remote
 ```
 
@@ -263,19 +263,19 @@ cd "$REPO"
 git branch --show-current
 git status --porcelain
 grep -n '"name"\|pages_build_output_dir\|"binding"\|"database_name"' wrangler.jsonc
-# Attendu : "name": "ch09", "pages_build_output_dir": "./dist", bindings DB et D2.
+# Attendu : "name": "h-med", "pages_build_output_dir": "./dist", bindings DB et D2.
 npm ci
 npx tsc --noEmit
 npm test -- --runInBand
 npx vite build
 test -f dist/_worker.js && test -f dist/_routes.json && test -f dist/_headers
-npx wrangler pages deploy dist --project-name ch09
+npx wrangler pages deploy dist --project-name h-med
 ```
 
 Pour les vérifications HTTP, définir le domaine cible (adapter si domaine personnalisé) :
 
 ```bash
-DOMAIN="https://ch09.pages.dev"
+DOMAIN="https://h-med.pages.dev"
 curl -sS "$DOMAIN/api/health"
 curl -sSI "$DOMAIN/api/health"
 curl -sSI "$DOMAIN/"
@@ -302,7 +302,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$DOMAIN/api/diagnostic/databases"
 
 ### Vérification post-déploiement
 
-- `wrangler.jsonc` confirme `name: "ch09"`, `pages_build_output_dir: "./dist"`, les bindings `DB` (production) et `D2` (historique).
+- `wrangler.jsonc` confirme `name: "h-med"`, `pages_build_output_dir: "./dist"`, les bindings `DB` (production) et `D2` (historique).
 - `GET /api/health` retourne `status: "ok"`, `database: "online"`.
 - `curl -sSI` sur `/api/health`, `/` et `/static/login.html` montre les en-têtes de sécurité : `Content-Security-Policy` (celle de `public/_headers`/`src/middleware/security.ts`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `Permissions-Policy` minimale.
 - `/api/auth/login` répond **501** « Connexion serveur non configurée » lorsqu'il atteint le Worker (ou redirection Access si Access protège le domaine) : comportement attendu tant que le login applicatif n'est pas implémenté.
@@ -311,7 +311,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$DOMAIN/api/diagnostic/databases"
 
 ### Rollback
 
-- **Rollback code (Cloudflare Pages)** : ouvrir le tableau de bord Cloudflare → Workers & Pages → projet `ch09` → Deployments → sélectionner le dernier déploiement sain antérieur → « Rollback to this deployment ». Alternative : depuis un checkout du commit de release précédent, reconstruire (`npm ci`, `npx vite build`) puis redéployer avec `npx wrangler pages deploy dist --project-name ch09`. Lister les déploiements avec `npx wrangler pages deployment list --project-name ch09` (selon version Wrangler).
+- **Rollback code (Cloudflare Pages)** : ouvrir le tableau de bord Cloudflare → Workers & Pages → projet `h-med` → Deployments → sélectionner le dernier déploiement sain antérieur → « Rollback to this deployment ». Alternative : depuis un checkout du commit de release précédent, reconstruire (`npm ci`, `npx vite build`) puis redéployer avec `npx wrangler pages deploy dist --project-name h-med`. Lister les déploiements avec `npx wrangler pages deployment list --project-name h-med` (selon version Wrangler).
 - **Rollback configuration Access** : en cas d'erreur de politique Access, corriger la politique dans Zero Trust sans désactiver la protection ; si nécessaire revenir à la politique précédente exportée/documentée.
 - **Rollback secrets** : suivre uniquement la section Rollback de `SECRET_ROTATION_PLAYBOOK.md` ; ne jamais restaurer un secret compromis. Les sessions peuvent être invalidées par rotation de `SESSION_SECRET` si nécessaire.
 - Après rollback : vérifier `/api/health`, les en-têtes et les contrôles d'accès, puis consigner l'incident.
@@ -326,7 +326,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$DOMAIN/api/diagnostic/databases"
 
 ### Commandes et contrôles
 
-Surveillance des logs pendant 24 h (tableau de bord Cloudflare → Workers & Pages → `ch09` → Logs / Real-time logs, ou selon la version Wrangler `npx wrangler pages deployment tail --project-name ch09`) :
+Surveillance des logs pendant 24 h (tableau de bord Cloudflare → Workers & Pages → `h-med` → Logs / Real-time logs, ou selon la version Wrangler `npx wrangler pages deployment tail --project-name h-med`) :
 
 ```bash
 # Exemples de filtres à surveiller dans les logs (adapter l'outil de logs) :
@@ -340,7 +340,7 @@ Surveillance des logs pendant 24 h (tableau de bord Cloudflare → Workers & Pag
 Vérifier que les routes debug sont admin-only :
 
 ```bash
-DOMAIN="https://ch09.pages.dev"
+DOMAIN="https://h-med.pages.dev"
 for p in /api/backups /api/debug/justifications/2025-12-01 /api/diagnostic/databases /backups /test-gauges; do
   code=$(curl -sS -o /dev/null -w '%{http_code}' "$DOMAIN$p")
   echo "$p -> $code"

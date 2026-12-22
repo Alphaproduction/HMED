@@ -74,7 +74,7 @@ Statuts : Traité = corrigé et vérifié dans l'arbre ; Traité partiellement =
 - **C2 doublons** : les secondes définitions de `POST /api/db-init`, `POST /api/db-migrate` et `POST /api/production/repair/normalize-hour-formats` sont inatteignables (Hono retient la première) ; elles sont conservées en commentaires bloqués avec renvoi vers la définition active. Les tests prouvent que la première implémentation répond.
 - **C3 code mort** : inventaire `docs/security/FRONTEND_DEAD_CODE_INVENTORY.md` : 89 fichiers JS analysés (hors vendor), 50 non référencés directement par le template (2 094,3 Ko), dont 23 jamais mentionnés ailleurs (1 154,7 Ko). Aucune suppression.
 - **C4 `limit`** : `GET /api/production/all` exige un entier 1..1000 (défaut 100), sinon 400 avant toute requête SQL. Les redirections `/api/production/:date` (index et `productionRoutes`) ne matchent plus que les dates ISO `YYYY-MM-DD`, sinon `/api/production/all` était capturé comme une date et n'atteignait jamais le handler borné ; `session` est aussi initialisée dans `productionRoutes /:date`.
-- **C5 CI** : `pr-checks.yml` exécute `npx tsc --noEmit` sans `continue-on-error` ni `|| echo` ; `build.yml` exécute `npm run test:unit` de façon bloquante, le déploiement n'a plus `continue-on-error` et cible `--project-name=ch09` (URL de résumé `https://ch09.pages.dev`). L'étape de couverture a été retirée du gate CI car les seuils historiques de 80 % sont inatteignables (0 % mesuré, erreurs Babel sur fichiers legacy) : sa réactivation est une décision humaine. Aucun workflow n'a été poussé.
+- **C5 CI** : `pr-checks.yml` exécute `npx tsc --noEmit` sans `continue-on-error` ni `|| echo` ; `build.yml` exécute `npm run test:unit` de façon bloquante, le déploiement n'a plus `continue-on-error` et cible `--project-name=h-med` (URL de résumé `https://h-med.pages.dev`). L'étape de couverture a été retirée du gate CI car les seuils historiques de 80 % sont inatteignables (0 % mesuré, erreurs Babel sur fichiers legacy) : sa réactivation est une décision humaine. Aucun workflow n'a été poussé.
 
 ### C1 — Réconciliation schéma ↔ code (détail)
 
@@ -167,8 +167,8 @@ Rotation et configuration des secrets (nécessite `wrangler login` et les droits
 
 ```bash
 cd "/c/Users/blakh/OneDrive/Bureau/H-MED DEVELOPPEMENT/H-MED/H-MED-v9.7.7-nuclear-security Version Stable (Golden Master)/webapp-remediation-2026-12"
-npx wrangler pages secret put CRON_SECRET --project-name ch09
-npx wrangler pages secret put SESSION_SECRET --project-name ch09
+npx wrangler pages secret put CRON_SECRET --project-name h-med
+npx wrangler pages secret put SESSION_SECRET --project-name h-med
 # Même chose pour un Worker: npx wrangler secret put CRON_SECRET
 # Variables non secrètes à définir dans le tableau de bord Pages ou wrangler.jsonc (env) :
 #   ALLOWED_ORIGINS=https://<domaine>   ACCESS_TEAM_DOMAIN=<equipe>.cloudflareaccess.com
@@ -178,7 +178,7 @@ npx wrangler pages secret put SESSION_SECRET --project-name ch09
 #   ENABLE_LEGACY_D1_ROUTES reste absent/false par défaut
 ```
 
-Rotation du jeton API Cloudflare et du compte partagé : révoquer l'ancien jeton dans le tableau de bord Cloudflare, en créer un nouveau avec le minimum de droits, stocker via `npx wrangler pages secret put CLOUDFLARE_API_TOKEN --project-name ch09` (ou secret GitHub `CLOUDFLARE_API_TOKEN`), puis supprimer/désactiver le compte partagé retiré et créer les comptes nominatifs dans l'IdP. Ne pas réutiliser l'ancien mot de passe.
+Rotation du jeton API Cloudflare et du compte partagé : révoquer l'ancien jeton dans le tableau de bord Cloudflare, en créer un nouveau avec le minimum de droits, stocker via `npx wrangler pages secret put CLOUDFLARE_API_TOKEN --project-name h-med` (ou secret GitHub `CLOUDFLARE_API_TOKEN`), puis supprimer/désactiver le compte partagé retiré et créer les comptes nominatifs dans l'IdP. Ne pas réutiliser l'ancien mot de passe.
 
 Purge de l'historique (après revue du script ; irréversible pour les hashes, sauvegarde bundle incluse) :
 
@@ -200,7 +200,7 @@ npm ci
 npx tsc --noEmit
 npm test
 npx vite build
-npx wrangler pages deploy dist --project-name ch09
+npx wrangler pages deploy dist --project-name h-med
 ```
 
 ## 10. Limites de la remédiation
@@ -303,11 +303,11 @@ Cette phrase est intégrée à la section B5 ; pour une protection distribuée, 
 
 | Action | Référence | Commande / geste |
 |---|---|---|
-| Rotation des secrets exposés (core dump d'abord, puis `CRON_SECRET`, `SESSION_SECRET`, mot de passe partagé) | `docs/security/SECRET_ROTATION_PLAYBOOK.md` | `npx wrangler pages secret put CRON_SECRET --project-name ch09` ; `npx wrangler pages secret put SESSION_SECRET --project-name ch09` ; révocation jeton API Cloudflare et clés privées ; aucun secret n'attend la purge git |
+| Rotation des secrets exposés (core dump d'abord, puis `CRON_SECRET`, `SESSION_SECRET`, mot de passe partagé) | `docs/security/SECRET_ROTATION_PLAYBOOK.md` | `npx wrangler pages secret put CRON_SECRET --project-name h-med` ; `npx wrangler pages secret put SESSION_SECRET --project-name h-med` ; révocation jeton API Cloudflare et clés privées ; aucun secret n'attend la purge git |
 | Décision identité cible (Option A Cloudflare Access recommandée vs Option B IdP interne OIDC/SAML) | `docs/security/AUTH_DECISION.md` | Réunion d'arbitrage ; `/api/auth/login` reste 501 tant que la décision et le branchement ne sont pas faits |
 | Purge d'historique git | `scripts/purge-history.sh` (testé `bash -n` exit 0, mode 100755) | Procédure en 4 étapes ci-dessous ; non exécutée |
 | Revue et réapplication éventuelle du patch v10.3.9 | `docs/patches/patch-v10.3.9.patch` extrait et vérifié applicable | `git apply --check docs/patches/patch-v10.3.9.patch` puis `git apply docs/patches/patch-v10.3.9.patch` après revue ; non appliqué dans cette mission |
-| Validation de l'état réel des migrations D1 et déploiement | `REMEDIATION_REPORT.md` section 9 | `npm ci`, `npx tsc --noEmit`, `npm test`, `npx vite build`, `npx wrangler pages deploy dist --project-name ch09` après configuration des secrets/variables |
+| Validation de l'état réel des migrations D1 et déploiement | `REMEDIATION_REPORT.md` section 9 | `npm ci`, `npx tsc --noEmit`, `npm test`, `npx vite build`, `npx wrangler pages deploy dist --project-name h-med` après configuration des secrets/variables |
 
 Procédure de purge d'historique en 4 étapes (à exécuter par un humain, non exécutée) :
 
@@ -406,9 +406,9 @@ Justification de l’ordre : les tickets 1–3 bloquent ou conditionnent la mise
   3. **Fusion (étape 3)** : merge commit `--no-ff` recommandé pour préserver les hashes ; vérification post-fusion.
   4. **Patch v10.3.9 (étape 4)** : branche `feat/v10.3.9-trs-gauges`, `git apply docs/patches/patch-v10.3.9.patch`, vérifications (3 hunks, 17 ajouts / 6 suppressions, 5 marqueurs v10.3.9), tests + build, retrait recommandé de l'archive dans un commit séparé après validation.
   5. **Purge d'historique (étape 5, optionnelle et indépendante du déploiement)** : sauvegarde bundle → `bash scripts/purge-history.sh` → vérification `git log --all -- core` vide → force-push coordonné ; non exécutée.
-  6. **Déploiement (étape 6)** : vérifier `wrangler.jsonc` (`ch09`), `npx wrangler pages deploy dist --project-name ch09`, contrôles `/api/health`, en-têtes de sécurité, `/api/auth/login` 501 (ou redirection Access), routes destructives/debug 401/403 sans session ; rollback via déploiement Cloudflare Pages précédent.
+  6. **Déploiement (étape 6)** : vérifier `wrangler.jsonc` (`h-med`), `npx wrangler pages deploy dist --project-name h-med`, contrôles `/api/health`, en-têtes de sécurité, `/api/auth/login` 501 (ou redirection Access), routes destructives/debug 401/403 sans session ; rollback via déploiement Cloudflare Pages précédent.
   7. **Post-déploiement (étape 7)** : surveillance des logs 24 h, vérification que les routes debug sont admin-only et que les erreurs ne fuient plus de `error.message`.
 
 ## 19. Runbook de fusion et de déploiement
 
-Le runbook opérationnel complet est [docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md](docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md) (créé par le commit `3bbf8bf`). Il couvre les 7 étapes séquentielles — prérequis avant fusion, revue finale de la branche, fusion (merge commit `--no-ff` recommandé), application du patch v10.3.9 sur `feat/v10.3.9-trs-gauges`, purge d'historique optionnelle et indépendante, déploiement Cloudflare Pages `ch09` avec contrôles de sécurité et rollback, puis surveillance post-déploiement 24 h — avec pour chaque étape prérequis, commandes exactes, vérification et rollback. Aucune commande du runbook n'a été exécutée dans cette mission.
+Le runbook opérationnel complet est [docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md](docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md) (créé par le commit `3bbf8bf`). Il couvre les 7 étapes séquentielles — prérequis avant fusion, revue finale de la branche, fusion (merge commit `--no-ff` recommandé), application du patch v10.3.9 sur `feat/v10.3.9-trs-gauges`, purge d'historique optionnelle et indépendante, déploiement Cloudflare Pages `h-med` avec contrôles de sécurité et rollback, puis surveillance post-déploiement 24 h — avec pour chaque étape prérequis, commandes exactes, vérification et rollback. Aucune commande du runbook n'a été exécutée dans cette mission.

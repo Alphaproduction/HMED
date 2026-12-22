@@ -86,12 +86,12 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=ch09
+          command: pages deploy dist --project-name=h-med
       
       - name: 📝 Deployment Summary
         run: |
           echo "✅ Déploiement terminé"
-          echo "🔗 URL: https://ch09.pages.dev"
+          echo "🔗 URL: https://h-med.pages.dev"
 
   # Job optionnel: Tests
   test:

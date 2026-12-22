@@ -15,7 +15,7 @@ Statut : **à arbitrer par l'équipe**. Ce document ne tranche pas et ne met en 
 L'application reste derrière Cloudflare Pages ; une application Access protège le domaine et injecte l'en-tête `CF-Access-Jwt-Assertion` sur chaque requête authentifiée. Le middleware JWT déjà livré vérifie la signature RS256 contre les clés JWKS de l'équipe, l'audience, l'émetteur et l'expiration, puis attribue le rôle `admin` si l'email figure dans `ACCESS_ADMIN_EMAILS`, sinon `ACCESS_DEFAULT_ROLE` (par défaut `operator`).
 
 ### Prérequis
-- Le domaine de l'application est servi par Cloudflare (Pages `ch09` ou domaine personnalisé) et l'équipe dispose d'un compte Cloudflare Zero Trust.
+- Le domaine de l'application est servi par Cloudflare (Pages `h-med` ou domaine personnalisé) et l'équipe dispose d'un compte Cloudflare Zero Trust.
 - Créer une application Access (Self-hosted) pour le domaine, une politique d'accès nominative (emails/groupes ou fédération IdP existante), récupérer l'`AUD` (Application Audience) et le domaine d'équipe (`<equipe>.cloudflareaccess.com`).
 - Définir `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_ADMIN_EMAILS`, `ACCESS_DEFAULT_ROLE` et `SELF_URL` dans l'environnement Pages ; définir `SESSION_SECRET` et `CRON_SECRET` via `wrangler pages secret put`.
 - Vérifier que le proxy Access ajoute bien l'en-tête au Worker et que `/api/health` reste joignable pour la supervision (politique Access dédiée ou Bypass contrôlé pour ce seul chemin).
@@ -78,7 +78,7 @@ L'option A (Cloudflare Access) est recommandée pour minimiser le code, le déla
 
 ## Questions à trancher en réunion
 
-1. Cloudflare Zero Trust est-il disponible et acceptable pour héberger l'authentification de l'application `ch09` ?
+1. Cloudflare Zero Trust est-il disponible et acceptable pour héberger l'authentification de l'application `h-med` ?
 2. Qui administre les comptes nominatifs et la liste des administrateurs (`ACCESS_ADMIN_EMAILS`) ?
 3. Quel IdP existe déjà dans l'organisation (fédération possible avec Access ou cible OIDC/SAML interne) ?
 4. Faut-il conserver `/api/auth/login` (501 ou redirection) ou le retirer lors d'une PR ultérieure ?

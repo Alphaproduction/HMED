@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "ch09",
+  "name": "h-med",
   "compatibility_date": "2025-10-04",
   "pages_build_output_dir": "./dist",
   "compatibility_flags": [
@@ -21,12 +21,12 @@
   
   // ⚠️ NOTE v9.6.25: Cloudflare Pages ne supporte pas les Cron Triggers natifs
   // La synchronisation automatique D1 → D2 est déclenchée via:
-  //   POST https://ch09.pages.dev/api/history/sync/auto
+  //   POST https://h-med.pages.dev/api/history/sync/auto
   //   Header: X-Cron-Secret: <CRON_SECRET>
   //   (secret a definir via `wrangler secret put CRON_SECRET`, jamais dans ce fichier)
   // 
   // Configurer cron-job.org pour appeler cette route:
-  // - URL: https://ch09.pages.dev/api/history/sync/auto
+  // - URL: https://h-med.pages.dev/api/history/sync/auto
   // - Méthode: POST
   // - Headers: X-Cron-Secret: <CRON_SECRET>, Content-Type: application/json
   // - Schedule: 0 3 * * * (03h00 UTC quotidiennement)

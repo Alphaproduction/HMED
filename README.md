@@ -400,7 +400,7 @@ Les superviseurs peuvent désormais **restaurer des versions antérieures** de n
 
 ```bash
 # Restaurer une valeur
-curl -X POST https://ch09.pages.dev/api/history/audit/rollback \
+curl -X POST https://h-med.pages.dev/api/history/audit/rollback \
   -H "Content-Type: application/json" \
   -d '{
     "production_date": "2025-12-04",
@@ -452,7 +452,7 @@ Cloudflare Pages ne supporte pas les Cron Triggers natifs. La synchronisation au
 
 1. **Créer un compte** sur https://cron-job.org
 2. **Ajouter un nouveau cron job** :
-   - **URL** : `https://ch09.pages.dev/api/history/sync/auto`
+   - **URL** : `https://h-med.pages.dev/api/history/sync/auto`
    - **Méthode** : `POST`
    - **Headers** :
      ```
@@ -482,7 +482,7 @@ Cloudflare Pages ne supporte pas les Cron Triggers natifs. La synchronisation au
 ##### Vérifier le statut
 
 ```bash
-curl https://ch09.pages.dev/api/history/sync/status
+curl https://h-med.pages.dev/api/history/sync/status
 ```
 
 Réponse :
@@ -525,7 +525,7 @@ Transformer l'historique en un **journal immuable des modifications manuelles** 
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    APPLICATION (ch09.pages.dev)              │
+│                    APPLICATION (h-med.pages.dev)              │
 ├─────────────────────────────────────────────────────────────┤
 │                                                              │
 │  📅 DATE = AUJOURD'HUI          📅 DATE ≠ AUJOURD'HUI       │
@@ -603,7 +603,7 @@ Chaque entrée d'audit contient :
 
 **Vérification d'intégrité** :
 ```bash
-curl https://ch09.pages.dev/api/history/audit/verify
+curl https://h-med.pages.dev/api/history/audit/verify
 # Réponse: { "chain_valid": true, "total_entries": 42 }
 ```
 
@@ -685,20 +685,20 @@ CREATE TABLE audit_chain_metadata (
 
 ```bash
 # Sync manuelle (toutes les dates passées)
-curl -X POST https://ch09.pages.dev/api/history/sync
+curl -X POST https://h-med.pages.dev/api/history/sync
 
 # Sync manuelle (une date spécifique)
-curl -X POST https://ch09.pages.dev/api/history/sync \
+curl -X POST https://h-med.pages.dev/api/history/sync \
   -H "Content-Type: application/json" \
   -d '{"date": "2025-12-03"}'
 
 # Sync automatique CRON (requiert secret)
-curl -X POST https://ch09.pages.dev/api/history/sync/auto \
+curl -X POST https://h-med.pages.dev/api/history/sync/auto \
   -H "X-Cron-Secret: <CRON_SECRET>" \
   -H "Content-Type: application/json"
 
 # Vérifier le statut
-curl https://ch09.pages.dev/api/history/sync/status
+curl https://h-med.pages.dev/api/history/sync/status
 ```
 
 ### Mode Développement Local
@@ -736,17 +736,17 @@ pm2 logs --nostream
 npm run build
 
 # Deploy Cloudflare Pages
-npx wrangler pages deploy dist --project-name ch09
+npx wrangler pages deploy dist --project-name h-med
 
 # Initialiser D2 après deploy
-curl -X POST https://ch09.pages.dev/api/history/init
+curl -X POST https://h-med.pages.dev/api/history/init
 ```
 
 ---
 
 **Version actuelle** : v9.6.26  
 **Date** : 2025-12-04  
-**URL** : https://ch09.pages.dev  
+**URL** : https://h-med.pages.dev  
 
 ### 🕐 Time Travel (Rollback)
 
@@ -756,6 +756,6 @@ Cliquez pour voir toutes les modifications et **restaurer** une version antérie
 ### 🔄 Synchronisation Automatique
 
 La synchronisation D1→D2 s'exécute automatiquement à **03h00 UTC** via cron-job.org.
-Pour vérifier : `curl https://ch09.pages.dev/api/history/sync/status`
+Pour vérifier : `curl https://h-med.pages.dev/api/history/sync/status`
 tiquement à **03h00 UTC** via cron-job.org.
-Pour vérifier : `curl https://ch09.pages.dev/api/history/sync/status`
+Pour vérifier : `curl https://h-med.pages.dev/api/history/sync/status`

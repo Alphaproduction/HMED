@@ -32,13 +32,13 @@ Le core dump contient des traces mémoire d'un processus d'outillage Cloudflare 
 3. Mettre à jour les porteurs du jeton : secret GitHub `CLOUDFLARE_API_TOKEN` (et `CLOUDFLARE_ACCOUNT_ID` si changé), secrets Pages/Worker via la commande ci-dessous. Ne jamais commiter la valeur.
 4. Remplacer `CLOUDFLARE_API_TOKEN` dans le tableau de bord Pages (Settings → Environment variables) ou via :
    ```bash
-   npx wrangler pages secret put CLOUDFLARE_API_TOKEN --project-name ch09
+   npx wrangler pages secret put CLOUDFLARE_API_TOKEN --project-name h-med
    ```
 5. Identifier l'émetteur du bloc `EC PRIVATE KEY` (certificat TLS du domaine, clé de service, clé SSH de déploiement ou clé interne d'un outil). Révoquer/révoquer le certificat auprès de l'émetteur, générer une nouvelle paire de clés dans un HSM/coffre, redéployer le certificat ou le service consommateur. Ne jamais réutiliser l'ancienne clé.
 6. Invalider les sessions et jetons présents en mémoire : rotation de `SESSION_SECRET` (section 3), révocation des sessions Cloudflare Access/IdP actives, rotation des jetons applicatifs concernés.
 
 ### Vérification post-rotation
-- `npx wrangler whoami` et `npx wrangler pages deployment list --project-name ch09` réussissent avec le nouveau jeton ; l'ancien jeton retourne `Authentication error` / 401 sur l'API Cloudflare.
+- `npx wrangler whoami` et `npx wrangler pages deployment list --project-name h-med` réussissent avec le nouveau jeton ; l'ancien jeton retourne `Authentication error` / 401 sur l'API Cloudflare.
 - Le certificat/service utilisant la nouvelle clé présente la nouvelle empreinte ; l'ancien certificat est listé comme révoqué.
 - Les anciennes sessions/cookies ne sont plus acceptés (`/api/auth/me` retourne 401).
 
@@ -53,9 +53,9 @@ Protège `POST /api/history/sync/auto` (et `/api/production/history/sync/auto`) 
 
 ### Procédure de rotation
 1. Générer une valeur aléatoire robuste (≥ 32 octets) dans un coffre-fort, par exemple `openssl rand -base64 48` (ne pas l'afficher dans un terminal partagé ni la coller dans un ticket).
-2. Définir le secret côté Cloudflare Pages (projet `ch09`) — commande exacte, la valeur est demandée interactivement et n'apparaît pas dans l'historique :
+2. Définir le secret côté Cloudflare Pages (projet `h-med`) — commande exacte, la valeur est demandée interactivement et n'apparaît pas dans l'historique :
    ```bash
-   npx wrangler pages secret put CRON_SECRET --project-name ch09
+   npx wrangler pages secret put CRON_SECRET --project-name h-med
    ```
    Pour un Worker classique : `npx wrangler secret put CRON_SECRET`.
 3. Mettre à jour l'en-tête `X-Cron-Secret` du planificateur externe (cron-job.org ou équivalent) avec la nouvelle valeur, sans changer l'URL ni la planification.
@@ -67,7 +67,7 @@ Protège `POST /api/history/sync/auto` (et `/api/production/history/sync/auto`) 
 - Le test automatisé `tests/unit/security-cron-secret.test.js` couvre le comportement fail-closed et la comparaison à temps constant.
 
 ### Rollback
-- En cas d'échec du planificateur après changement, remettre l'ancienne valeur dans le coffre puis `npx wrangler pages secret put CRON_SECRET --project-name ch09` et restaurer l'en-tête du planificateur. Si l'ancienne valeur est compromise, ne pas la restaurer : utiliser une nouvelle valeur et corriger le planificateur.
+- En cas d'échec du planificateur après changement, remettre l'ancienne valeur dans le coffre puis `npx wrangler pages secret put CRON_SECRET --project-name h-med` et restaurer l'en-tête du planificateur. Si l'ancienne valeur est compromise, ne pas la restaurer : utiliser une nouvelle valeur et corriger le planificateur.
 
 ## 3. `SESSION_SECRET`
 
@@ -78,7 +78,7 @@ Signe les cookies de session `hmed_session` (HMAC-SHA256, `HttpOnly; Secure; Sam
 1. Générer une valeur aléatoire robuste (≥ 32 octets) dans le coffre-fort.
 2. Définir le secret :
    ```bash
-   npx wrangler pages secret put SESSION_SECRET --project-name ch09
+   npx wrangler pages secret put SESSION_SECRET --project-name h-med
    ```
    Pour un Worker classique : `npx wrangler secret put SESSION_SECRET`.
 3. Prévenir les utilisateurs : les sessions existantes seront invalidées (déconnexion de fait).
