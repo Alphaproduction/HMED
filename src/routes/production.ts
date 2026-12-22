@@ -282,7 +282,7 @@ productionRoutes.post('/', zValidator('json', multiLayerSaveSchema), async (c) =
     // 🔥 v9.3.78: Vérification immédiate après sauvegarde
     // 🔥 v9.4.6: Ajout supervisor_comment
     const verification = await session.prepare(`
-      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant, supervisor_comment
+      SELECT id, production_date, hour, team_number, quantity_produced, quantity_compliant
       FROM production_data 
       WHERE production_date = ? AND hour = ? AND team_number = ?
     `).bind(date, hour, team_number).first()

@@ -1516,7 +1516,9 @@ pm2 start ecosystem.config.cjs</div>
 })
 
 // Page principale
-app.get('/', (c) => {
+app.get('/', async (c) => {
+  const user = await getAuthUser(c)
+  if (!user) return c.redirect('/static/login', 302)
   // 🚨 v3.3.3: FIX CRITIQUE UTF-8 - Utiliser c.header() AVANT c.render()
   // CRITICAL: This MUST be the first header to prevent encoding issues
   c.header('Content-Type', 'text/html; charset=UTF-8')
@@ -4345,7 +4347,6 @@ app.post('/api/production/sync/push', async (c) => {
               quantity_compliant = ?,
               fabrication_order = ?,
               batch_number = ?,
-              downtime_justified = ?,
               updated_at = ?
           WHERE id = ?
         `).bind(
@@ -4353,7 +4354,6 @@ app.post('/api/production/sync/push', async (c) => {
           data.compliant ?? data.quantity_compliant ?? null,
           data.fabrication_order ?? '',
           data.batch_number ?? '',
-          data.downtime_justified ?? 0,
           new Date(timestamp).toISOString(),
           productionId
         ).run()
@@ -4855,24 +4855,13 @@ app.post('/api/downtime-justifications', async (c) => {
       
       // Calculer les valeurs agrégées de impactTRS/impactTRG depuis les justifications
       // Si TOUTES les justifications ont impactTRS=0, alors production_data.impactTRS=0
-      const allImpactsZero = justifications.every((j) => !j.impactTRS);
-      const finalImpactTRS = allImpactsZero ? 0 : 1;
-      const finalImpactTRG = justifications.some((j) => j.impactTRG) ? 1 : 0;
-      
-      console.log(`🔧 [v4.1.4] Mise à jour production_data pour ${hour}_${team}:`);
-      console.log(`   - downtime_justified=1`);
-      console.log(`   - impactTRS=${finalImpactTRS} (agrégé depuis justifications)`);
-      console.log(`   - impactTRG=${finalImpactTRG} (agrégé depuis justifications)`);
-      
-      const updateResult = await session.prepare(
-        `UPDATE production_data 
-         SET downtime_justified = 1, 
-             impactTRS = ?, 
-             impactTRG = ?, 
-             updated_at = CURRENT_TIMESTAMP 
+      // Les impacts TRS/TRG sont lus dynamiquement depuis downtime_justifications
+      // (les colonnes denormalisees n'existent pas dans production_data apres migration 0025).
+      await session.prepare(
+        `UPDATE production_data
+         SET updated_at = CURRENT_TIMESTAMP
          WHERE production_date = ? AND hour = ? AND team_number = ?`
-      ).bind(finalImpactTRS, finalImpactTRG, date, hour, team).run();
-      console.log(`✅ [v4.1.4] production_data mis à jour (downtime_justified=1, impactTRS=${finalImpactTRS}, impactTRG=${finalImpactTRG}):`, updateResult.meta);
+      ).bind(date, hour, team).run();
     }
 
     return c.json({ success: true, inserted: batch.length });

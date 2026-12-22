@@ -37,9 +37,26 @@ app.get('/:date', async (c) => {
         quantity_compliant,
         downtime_minutes,
         hourly_objective,
-        downtime_justified as is_justified,
-        impactTRS as impact_trs,
-        impactTRG as impact_trg,
+        EXISTS (
+          SELECT 1 FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date
+            AND dj.hour = production_data.hour
+            AND dj.team_number = production_data.team_number
+        ) AS is_justified,
+        COALESCE((
+          SELECT dj.impactTRS FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date
+            AND dj.hour = production_data.hour
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trs,
+        COALESCE((
+          SELECT dj.impactTRG FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date
+            AND dj.hour = production_data.hour
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trg,
         updated_at
       FROM production_data
       WHERE production_date = ?
@@ -115,9 +132,26 @@ app.get('/', async (c) => {
         quantity_compliant,
         downtime_minutes,
         hourly_objective,
-        downtime_justified as is_justified,
-        impactTRS as impact_trs,
-        impactTRG as impact_trg,
+        EXISTS (
+          SELECT 1 FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date
+            AND dj.hour = production_data.hour
+            AND dj.team_number = production_data.team_number
+        ) AS is_justified,
+        COALESCE((
+          SELECT dj.impactTRS FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date
+            AND dj.hour = production_data.hour
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trs,
+        COALESCE((
+          SELECT dj.impactTRG FROM downtime_justifications dj
+          WHERE dj.production_date = production_data.production_date
+            AND dj.hour = production_data.hour
+            AND dj.team_number = production_data.team_number
+          LIMIT 1
+        ), 1) AS impact_trg,
         updated_at
       FROM production_data
       ORDER BY production_date DESC, hour, team_number

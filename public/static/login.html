@@ -108,12 +108,6 @@
                 message.textContent = text;
             }
 
-            fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
-                .then(function (response) {
-                    if (response.ok) window.location.replace('/');
-                })
-                .catch(function () { /* session inconnue : rester sur le formulaire */ });
-
             form.addEventListener('submit', async function (event) {
                 event.preventDefault();
                 showMessage('');

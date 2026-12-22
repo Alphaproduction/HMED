@@ -6,7 +6,7 @@
  */
 import { logger } from './logger.js';
 
-const LOGIN_PATH = '/static/login.html';
+const LOGIN_PATH = '/static/login';
 
 function redirectToLogin() {
   window.location.replace(LOGIN_PATH);
