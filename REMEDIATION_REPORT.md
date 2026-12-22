@@ -291,6 +291,13 @@ Cette phrase est intégrée à la section B5 ; pour une protection distribuée, 
 | P1-MIGR-08 | P1 | Renuméroter / nettoyer les migrations en double | `migrations/0012_*` (×2), `migrations/0020_*` (×2), `0002*.disabled`, `0003*.disabled` | 0,5 à 1 jour | État réel des migrations D1 vérifié ; plan de renumérotation validé ; aucune migration déjà appliquée renommée |
 | P1-LOGS-09 | P1 | Réduire la journalisation verbeuse et les données sensibles dans les logs | `console.*` encore nombreux dans `index.tsx`, `production.ts`, `history.ts`, `app.js` | 1 à 2 jours | Politique de logs (niveaux, redaction) ; pas de commentaires opérateurs/bindings sensibles en clair |
 | P1-VERSION-10 | P1 | Unifier la version applicative | `package.json` 9.2.1, `APP_VERSION` 10.3.3 dans `src/index.tsx`, README v10.3.x | 0,5 jour | Une seule source de version (package.json/build) reprise par le frontend et le README |
+| P1-VALIDATION-11 | P1 | **Ajouter une validation runtime (Zod + `zValidator`) pour `JustificationInput`** | `src/index.tsx` (POST `/api/downtime-justifications`, ~L4747-4753 : `Array.isArray` puis annotation `JustificationInput[]` sans validation de forme) ; `src/routes/justification.ts` (~L71-77 même schéma) ; audit initial : validation hétérogène (`zValidator` sur quelques routes, rien sur `commentsStoreRoutes`, `palettisation`, `improvements`, `reset-cell`) | 2 à 3 jours | Schéma Zod + `zValidator` sur toutes les routes concernées ; rejet 400 sur payload malformé (justifications non tableau, champs manquants, types invalides, `impactTRS`/`impactTRG` non booléens) avec tests de rejet ; aucune régression des 190 tests existants |
+
+**P1-VALIDATION-11 — description et impact :** le type TypeScript `JustificationInput` (`src/types/justification.ts`) n'est pas doublé d'un schéma Zod (ou équivalent) validé à l'exécution sur les routes qui reçoivent des justifications : `POST /api/downtime-justifications` dans `src/index.tsx` et `POST /` dans `src/routes/justification.ts` vérifient seulement `Array.isArray(data.justifications)` puis annotent le tableau en `JustificationInput[]`. Une requête malformée (élément non objet, types incorrects, champs inattendus) peut donc passer le typage TypeScript — qui disparaît à l'exécution — et casser la logique de fusion/insertion ou produire des données invalides ; cela rejoint le constat initial d'une validation hétérogène (`zValidator` sur quelques routes, rien sur `commentsStoreRoutes`, `palettisation`, `improvements`, `reset-cell`). Correctif attendu : schéma Zod + `zValidator` sur les routes concernées et test de rejet sur payload malformé ; effort estimé : 2 à 3 jours. Non corrigé dans cette mission.
+
+### Points de vigilance résiduels
+
+- **Point de vigilance — assertion `ContentfulStatusCode`** — localisation : `src/index.tsx:231` (`const fusionStatus = fusionResponse.status as ContentfulStatusCode`), type importé ligne 2 depuis `hono/utils/http-status` ; origine : `as any` introduit par `14b6aa2`, remplacé par cette assertion dans `cfda881` (remplacement n° 8 du tableau V1). Risque : un code HTTP dynamique passé par assertion peut masquer un code invalide ou non porteur de contenu (ex. 204/304, valeur hors plage) et faire échouer `c.json` ou propager un statut incorrect. Correctif attendu : typer le code retourné (union littérale des statuts JSON réellement produits par la route fusion) ou valider à l'exécution avant l'assertion (garde sur les statuts contentful avec repli 502) ; priorité faible, à traiter avec `P1-TYPES-02`. Non corrigé dans cette mission.
 
 ## 13. Actions humaines restantes
 
@@ -311,10 +318,10 @@ Procédure de purge d'historique en 4 étapes (à exécuter par un humain, non e
 
 ## 14. État de la branche
 
-- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette clôture (parent `b00f621`) ; **26 commits** depuis `main` (`b7faa64`, inchangée) ; `origin/main` inchangée ; aucun push. Arbre de travail propre ; dossier d'origine inchangé (`main`, `b7faa64`, 32 entrées modifiées non commitées).
+- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette dernière mise à jour du rapport (parent `3bbf8bf`) ; **28 commits** depuis `main` (`b7faa64`, inchangée) ; `origin/main` inchangée ; aucun push. Arbre de travail propre ; dossier d'origine inchangé (`main`, `b7faa64`, 32 entrées modifiées non commitées).
 - **Tests et types :** `npx tsc --noEmit` : 0 erreur ; `npm test -- --runInBand` : 15 suites, 190 tests passés (exit 0) ; `npm run test:unit` : 14 suites, 182 tests passés ; `npm run test:coverage` : exit 1 attendu (0 % mesuré, seuils 80 % non atteints — voir section 16 et `docs/quality/COVERAGE_PLAN.md`).
 - **Build :** `npx vite build` : exit 0, `dist/_worker.js` 417,16 Ko (407 Ko), assets vendorisés et `_headers` présents dans `dist/`.
-- **Voir aussi :** section 18 « Clôture de la mission » pour la liste complète des documents, tickets et actions humaines.
+- **Voir aussi :** section 18 « Clôture de la mission » et section 19 « Runbook de fusion et de déploiement ».
 
 ## 15. V1 — Détail des remplacements de types
 
@@ -375,6 +382,7 @@ Ordre recommandé (ce qui bloque la mise en production ou réduit immédiatement
 |---:|---|---|
 | 1 | `P1-EVAL-01` + `P1-CSP-02` | À traiter ensemble (3–5 jours) : remplacer les 5 `eval()` de `app.js` permet de retirer `'unsafe-eval'`, et la migration des handlers inline accompagnant la suppression de `'unsafe-inline'` réduit directement la surface XSS. |
 | 2 | `P1-TYPES-02` | La dette `any` historique résiduelle n’est pas un blocage de production mais fragilise les routes critiques et gagne à être résorbée avant d’écrire davantage de tests. |
+| 2 (suite) | `P1-VALIDATION-11` | Validation runtime absente sur `JustificationInput` : à traiter juste après ou avec `P1-TYPES-02` pour que les types ne donnent pas une fausse assurance sur les entrées client. |
 | 3 | `P1-MIGR-08` | Vérifier l’état réel des migrations 0028/0029 sur la D1 de production et les doublons 0012/0020 conditionne un déploiement sûr et doit être tranché avant toute mise en production. |
 | 4 | `P1-COVERAGE-05` | Chantier long (5–10 jours, plan `docs/quality/COVERAGE_PLAN.md` livré) qui sécurise durablement les précédents mais ne doit pas retarder les correctifs de sécurité immédiats. |
 | 5 | `P1-DEADCODE-04` | Décision produit sur 50 fichiers non référencés (2 094 Ko) : bénéfice de maintenabilité réel mais sans urgence de sécurité, à arbitrer avec l’équipe. |
@@ -388,14 +396,19 @@ Justification de l’ordre : les tickets 1–3 bloquent ou conditionnent la mise
 
 ## 18. Clôture de la mission
 
-- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette clôture (parent `b00f621`) ; **26 commits** depuis `main` (`b7faa64`, inchangée) ; `origin/main` inchangée ; aucun push. Arbre de travail propre ; dossier d'origine inchangé (`main`, `b7faa64`, 32 entrées modifiées non commitées).
-- **Commits de clôture ajoutés depuis `e72dbe6` :** `8105e22` (archivage du patch v10.3.9), `b00f621` (plan de couverture `docs/quality/COVERAGE_PLAN.md`), puis le commit de cette mise à jour du rapport.
-- **Tests :** `npx tsc --noEmit` : 0 erreur ; `npm test -- --runInBand` : 15 suites, 190 tests passés, exit 0 ; `npm run test:unit -- --runInBand` : 14 suites, 182 tests passés ; `npm run test:coverage` : exit 1 attendu (0 %, seuils 80 % non atteints — ticket P1-COVERAGE-05, plan livré).
+- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette dernière mise à jour (parent `3bbf8bf`) ; **28 commits** depuis `main` (`b7faa64`, inchangée) : 26 commits de remédiation jusqu'à `dd9dd0a`, puis `3bbf8bf` (runbook de fusion/déploiement) et le commit de cette mise à jour ; `origin/main` inchangée ; aucun push. Arbre de travail propre ; dossier d'origine inchangé (`main`, `b7faa64`, 32 entrées modifiées non commitées).
+- **Tests :** `npx tsc --noEmit` : 0 erreur ; `npm test -- --runInBand` : 15 suites, 190 tests passés, exit 0 ; `npm run test:unit -- --runInBand` : 14 suites, 182 tests passés ; `npm run test:coverage` : exit 1 attendu (0 %, seuils 80 % non atteints — ticket P1-COVERAGE-05, plan `docs/quality/COVERAGE_PLAN.md`).
 - **Build :** `npx vite build` : exit 0, `dist/_worker.js` 417,16 Ko (407 Ko), assets vendorisés et `_headers` présents.
-- **Documents produits / mis à jour :** `REMEDIATION_REPORT.md` ; `docs/quality/COVERAGE_PLAN.md` ; `docs/security/SECRET_ROTATION_PLAYBOOK.md` ; `docs/security/AUTH_DECISION.md` ; `docs/security/FRONTEND_DEAD_CODE_INVENTORY.md` ; `docs/patches/patch-v10.3.9.patch` ; `scripts/purge-history.sh` (en-tête et `bash -n` validé) ; `public/static/vendor/README.md` ; code et tests de sécurité des lots A/B/C déjà commits précédemment.
-- **Actions humaines restantes (aucune exécutée) :**
-  1. **Rotation des secrets** (ordre : secrets du core dump → `CRON_SECRET` → `SESSION_SECRET` → mot de passe partagé), sans attendre la purge git : voir `docs/security/SECRET_ROTATION_PLAYBOOK.md`.
-  2. **Décision d’identité cible** (Cloudflare Access recommandé vs IdP interne OIDC/SAML) : voir `docs/security/AUTH_DECISION.md` ; `/api/auth/login` reste 501.
-  3. **Purge d’historique git** en 4 étapes (sauvegarde → exécution → vérification `git log --all -- core` vide → force-push coordonné) : `scripts/purge-history.sh`, non exécuté.
-  4. **Application du patch v10.3.9** après revue : `git apply --check docs/patches/patch-v10.3.9.patch` puis `git apply docs/patches/patch-v10.3.9.patch` ; non appliqué.
-  5. **Vérification de l’état réel des migrations D1 et déploiement** après configuration des secrets et variables (`npm ci`, `npx tsc --noEmit`, `npm test`, `npx vite build`, `npx wrangler pages deploy dist --project-name ch09`).
+- **Documents produits / mis à jour :** `REMEDIATION_REPORT.md` ; `docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md` ; `docs/quality/COVERAGE_PLAN.md` ; `docs/security/SECRET_ROTATION_PLAYBOOK.md` ; `docs/security/AUTH_DECISION.md` ; `docs/security/FRONTEND_DEAD_CODE_INVENTORY.md` ; `docs/patches/patch-v10.3.9.patch` ; `scripts/purge-history.sh` (en-tête et `bash -n` validé) ; `public/static/vendor/README.md` ; code et tests de sécurité des lots A/B/C déjà commités précédemment.
+- **Actions humaines restantes, dans l'ordre du runbook `docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md` (aucune exécutée) :**
+  1. **Prérequis (étape 1)** : rotation des secrets selon `docs/security/SECRET_ROTATION_PLAYBOOK.md` (core dump → `CRON_SECRET` → `SESSION_SECRET` → mot de passe partagé, sans attendre la purge git) ; décision d'identité et configuration appliquée selon `docs/security/AUTH_DECISION.md` (Cloudflare Access ou IdP interne) ; revue de code de la branche (26 commits, focus `cfda881`) ; vérification des migrations D1/D2.
+  2. **Revue finale (étape 2)** : `git log --oneline main..HEAD`, `git diff --stat main...HEAD`, `npx tsc --noEmit`, `npm test -- --runInBand`, `npx vite build`.
+  3. **Fusion (étape 3)** : merge commit `--no-ff` recommandé pour préserver les hashes ; vérification post-fusion.
+  4. **Patch v10.3.9 (étape 4)** : branche `feat/v10.3.9-trs-gauges`, `git apply docs/patches/patch-v10.3.9.patch`, vérifications (3 hunks, 17 ajouts / 6 suppressions, 5 marqueurs v10.3.9), tests + build, retrait recommandé de l'archive dans un commit séparé après validation.
+  5. **Purge d'historique (étape 5, optionnelle et indépendante du déploiement)** : sauvegarde bundle → `bash scripts/purge-history.sh` → vérification `git log --all -- core` vide → force-push coordonné ; non exécutée.
+  6. **Déploiement (étape 6)** : vérifier `wrangler.jsonc` (`ch09`), `npx wrangler pages deploy dist --project-name ch09`, contrôles `/api/health`, en-têtes de sécurité, `/api/auth/login` 501 (ou redirection Access), routes destructives/debug 401/403 sans session ; rollback via déploiement Cloudflare Pages précédent.
+  7. **Post-déploiement (étape 7)** : surveillance des logs 24 h, vérification que les routes debug sont admin-only et que les erreurs ne fuient plus de `error.message`.
+
+## 19. Runbook de fusion et de déploiement
+
+Le runbook opérationnel complet est [docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md](docs/operations/MERGE_AND_DEPLOY_RUNBOOK.md) (créé par le commit `3bbf8bf`). Il couvre les 7 étapes séquentielles — prérequis avant fusion, revue finale de la branche, fusion (merge commit `--no-ff` recommandé), application du patch v10.3.9 sur `feat/v10.3.9-trs-gauges`, purge d'historique optionnelle et indépendante, déploiement Cloudflare Pages `ch09` avec contrôles de sécurité et rollback, puis surveillance post-déploiement 24 h — avec pour chaque étape prérequis, commandes exactes, vérification et rollback. Aucune commande du runbook n'a été exécutée dans cette mission.
