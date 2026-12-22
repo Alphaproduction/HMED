@@ -123,23 +123,29 @@ Méthode : lecture binaire en flux, comptage de mots-clés et de motifs, classif
 - Motifs non détectés : clés AWS `AKIA…` (0), jetons GitHub `ghp_`/`github_pat_` (0), clés OpenAI `sk-…` (0), clés Google `AIza…` (0), jetons Slack (0), JWT à trois segments (0), chaînes de connexion URI (0).
 - Interprétation prudente : une partie des occurrences provient du code ou de l’outillage Wrangler/Miniflare présent en mémoire, mais la présence d’un bloc de clé privée EC, de jetons Bearer, de variables Cloudflare et de l’ancien secret cron impose de considérer **tous les secrets présents dans l’environnement ayant produit ce core dump comme exposés** (mot de passe partagé, `CRON_SECRET`, `CLOUDFLARE_API_TOKEN`/clés API et account id, clés privées TLS/EC, cookies et jetons d’autorisation). Aucune valeur n’est reproduite ici.
 
-## 7. Patch v10.3.9 (chantier séparé, non réappliqué)
+## 7. Patch v10.3.9 — archivé et vérifié (non appliqué)
 
-Le dossier d'origine contient un patch non commité dans `public/static/app.js` (marqué v10.3.9 : recalcul des jauges TRS/TRG après reset, déblocage de `_isInitializing` avant `updateTRSGauges`), soit 17 insertions / 6 suppressions (patch extrait : 2 573 octets, 1 fichier, 3 hunks, 5 marqueurs v10.3.9, vérifié applicable par `git apply --check` lors de V4) ; les 31 autres fichiers modifiés ne diffèrent que par les fins de ligne. Ce patch n'a pas été réappliqué dans le nouveau dossier.
+Le dossier d'origine contient un patch non commité dans `public/static/app.js` (marqué v10.3.9 : recalcul des jauges TRS/TRG après reset, déblocage de `_isInitializing` avant `updateTRSGauges`), soit 17 insertions / 6 suppressions ; les 31 autres fichiers modifiés ne diffèrent que par les fins de ligne. Ce patch n'a pas été réappliqué dans le nouveau dossier.
 
-Extraction depuis l'ancien dossier (lecture seule, écrit le patch à côté) :
+Le patch est le seul exemplaire du travail non commité de `app.js` en dehors du dossier d'origine ; il doit être conservé jusqu'à réapplication.
+
+- **Emplacement durable (archivé et versionné) :** `C:\Users\blakh\OneDrive\Bureau\H-MED DEVELOPPEMENT\H-MED\H-MED-v9.7.7-nuclear-security Version Stable (Golden Master)\webapp-remediation-2026-12\docs\patches\patch-v10.3.9.patch` — commit `8105e22`. L'exemplaire extrait dans le dossier parent lors de la mission précédente y a été déplacé (contrôle SHA-256 identique avant suppression de la source) afin de ne pas laisser de copie éparse hors du dépôt ; le dossier `webapp` d'origine n'a pas été touché.
+- **Contenu vérifié :** 2 573 octets, SHA-256 `73062F40AE237C9C3665A4DAD3D710B2197070EE34CDA0535F211F139F33F062`, 1 seul fichier `public/static/app.js`, 3 hunks, 17 lignes ajoutées / 6 supprimées, 5 marqueurs `v10.3.9`.
+- **Applicabilité vérifiée :** `git apply --check docs/patches/patch-v10.3.9.patch` dans `webapp-remediation-2026-12` : exit 0. Le patch n'a **pas** été appliqué ; l'arbre du nouveau clone est propre et le dossier d'origine conserve ses 32 entrées modifiées non commitées.
+
+Commande d'extraction historique (testée en V4 depuis Git Bash, lecture seule du dossier d'origine ; elle écrivait à côté du dossier d'origine avant déplacement vers l'archive) :
 
 ```bash
 OLD="/c/Users/blakh/OneDrive/Bureau/H-MED DEVELOPPEMENT/H-MED/H-MED-v9.7.7-nuclear-security Version Stable (Golden Master)/webapp"
 git -C "$OLD" diff -- public/static/app.js > "$(dirname "$OLD")/patch-v10.3.9.patch"
 ```
 
-Réapplication après remédiation, dans le nouveau dossier (à faire seulement après revue) :
+Réapplication après revue, dans le nouveau dossier (à faire seulement après validation humaine) :
 
 ```bash
 cd "/c/Users/blakh/OneDrive/Bureau/H-MED DEVELOPPEMENT/H-MED/H-MED-v9.7.7-nuclear-security Version Stable (Golden Master)/webapp-remediation-2026-12"
-git apply --check ../patch-v10.3.9.patch
-git apply ../patch-v10.3.9.patch
+git apply --check docs/patches/patch-v10.3.9.patch
+git apply docs/patches/patch-v10.3.9.patch
 npm test
 ```
 
@@ -215,7 +221,7 @@ npx wrangler pages deploy dist --project-name ch09
 | V1 — audit des corrections `tsc` | Traité : 26 jetons `any` ajoutés par les commits de remédiation identifiés puis remplacés par des types corrects ; 0 `@ts-ignore`, 0 `@ts-expect-error`, 0 `as unknown as`, 0 assertion non-null ajoutés ; aucun `any` ajouté net dans `HEAD` | audit `c151161`, `fc74e8e`, `14b6aa2` ; correction `cfda881` | `git show --unified=0` par commit + contrôle `git diff main -- src tests` : 0 ligne ajoutée contenant `any` ; `npx tsc --noEmit` : 0 erreur ; 2 nouveaux tests `tests/unit/security-d1-session.test.js` |
 | V2 — CSP livrée | Confirmée identique dans `public/_headers` et `CSP_POLICY` (`src/middleware/security.ts`) ; `'unsafe-inline'` présent dans `script-src` et `style-src` ; `'unsafe-eval'` présent dans `script-src` ; 5 `eval()` toujours présents dans `app.js` ; ticket P1-EVAL-01 ouvert | `19d3aa3` (CSP), aucun correctif eval dans cette mission | CSP exacte ci-dessous ; `Select-String '\beval\(' public/static/app.js` : 5 occurrences aux lignes 16435, 16452, 16469, 16486, 16503 ; test `security-http-hardening.test.js` |
 | V3 — précision rate limiting | Ajoutée explicitement dans la section B5 et rappelée ci-dessous ; limite par défaut 300 req/60 s par isolate, configurable via `RATE_LIMIT_MAX_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `629d456` (implémentation), mise à jour de ce rapport | `src/middleware/rateLimit.ts`, `tests/unit/security-rate-limit.test.js` (2 tests) |
-| V4 — extraction du patch v10.3.9 | Commande exécutée depuis Git Bash sur le dossier d'origine en lecture seule : exit 0 ; patch produit : `patch-v10.3.9.patch`, 2 573 octets, 1 fichier `public/static/app.js`, 3 hunks, 17 ajouts / 6 suppressions, 5 marqueurs v10.3.9 ; `git apply --check ../patch-v10.3.9.patch` sur la branche : exit 0 ; patch non appliqué ; dossier d'origine intact (32 entrées, `b7faa64`) | aucun commit de code (V4 = vérification) ; commande documentée section 7 | Voir section 7 et preuve ci-dessous |
+| V4 — extraction du patch v10.3.9 | Commande exécutée depuis Git Bash sur le dossier d'origine en lecture seule : exit 0 ; patch produit puis archivé dans `docs/patches/patch-v10.3.9.patch`, 2 573 octets, 1 fichier `public/static/app.js`, 3 hunks, 17 ajouts / 6 suppressions, 5 marqueurs v10.3.9 ; `git apply --check docs/patches/patch-v10.3.9.patch` sur la branche : exit 0 ; patch non appliqué ; dossier d'origine intact (32 entrées, `b7faa64`) | aucun commit de code (V4 = vérification) ; commande documentée section 7 | Voir section 7 et preuve ci-dessous |
 
 ### V1 — Détail par commit audité
 
@@ -265,9 +271,9 @@ Cette phrase est intégrée à la section B5 ; pour une protection distribuée, 
 
 ### V4 — Preuve d'extraction et d'applicabilité du patch
 
-- Commande exécutée via Git Bash, sans écriture dans le dossier `webapp` d'origine : le patch est créé à côté (`../patch-v10.3.9.patch`), pas dans le dossier d'origine.
+- Commande exécutée via Git Bash, sans écriture dans le dossier `webapp` d'origine : le patch est créé à côté (`docs/patches/patch-v10.3.9.patch`), pas dans le dossier d'origine.
 - Patch : 2 573 octets, un seul fichier `public/static/app.js`, 3 hunks, 17 lignes ajoutées / 6 supprimées, 5 occurrences `v10.3.9` (recalcul des jauges TRS/TRG, déblocage de `_isInitializing`, mise à jour des jauges).
-- `git apply --check ../patch-v10.3.9.patch` dans `webapp-remediation-2026-12` : exit 0. Le patch n'a **pas** été appliqué ; l'arbre du nouveau clone reste propre et le dossier d'origine conserve ses 32 entrées modifiées non commitées.
+- `git apply --check docs/patches/patch-v10.3.9.patch` dans `webapp-remediation-2026-12` : exit 0. Le patch n'a **pas** été appliqué ; l'arbre du nouveau clone reste propre et le dossier d'origine conserve ses 32 entrées modifiées non commitées.
 - La commande d'extraction de la section 7 est donc validée telle quelle (environnement Git Bash). Sous PowerShell, utiliser un script `.sh` ou `git -C "<chemin>" diff -- public/static/app.js | Set-Content -Encoding utf8 ..\patch-v10.3.9.patch`.
 
 ## 12. Tickets P1 ouverts
@@ -293,7 +299,7 @@ Cette phrase est intégrée à la section B5 ; pour une protection distribuée, 
 | Rotation des secrets exposés (core dump d'abord, puis `CRON_SECRET`, `SESSION_SECRET`, mot de passe partagé) | `docs/security/SECRET_ROTATION_PLAYBOOK.md` | `npx wrangler pages secret put CRON_SECRET --project-name ch09` ; `npx wrangler pages secret put SESSION_SECRET --project-name ch09` ; révocation jeton API Cloudflare et clés privées ; aucun secret n'attend la purge git |
 | Décision identité cible (Option A Cloudflare Access recommandée vs Option B IdP interne OIDC/SAML) | `docs/security/AUTH_DECISION.md` | Réunion d'arbitrage ; `/api/auth/login` reste 501 tant que la décision et le branchement ne sont pas faits |
 | Purge d'historique git | `scripts/purge-history.sh` (testé `bash -n` exit 0, mode 100755) | Procédure en 4 étapes ci-dessous ; non exécutée |
-| Revue et réapplication éventuelle du patch v10.3.9 | `../patch-v10.3.9.patch` extrait et vérifié applicable | `git apply --check ../patch-v10.3.9.patch` puis `git apply ../patch-v10.3.9.patch` après revue ; non appliqué dans cette mission |
+| Revue et réapplication éventuelle du patch v10.3.9 | `docs/patches/patch-v10.3.9.patch` extrait et vérifié applicable | `git apply --check docs/patches/patch-v10.3.9.patch` puis `git apply docs/patches/patch-v10.3.9.patch` après revue ; non appliqué dans cette mission |
 | Validation de l'état réel des migrations D1 et déploiement | `REMEDIATION_REPORT.md` section 9 | `npm ci`, `npx tsc --noEmit`, `npm test`, `npx vite build`, `npx wrangler pages deploy dist --project-name ch09` après configuration des secrets/variables |
 
 Procédure de purge d'historique en 4 étapes (à exécuter par un humain, non exécutée) :
@@ -305,9 +311,91 @@ Procédure de purge d'historique en 4 étapes (à exécuter par un humain, non e
 
 ## 14. État de la branche
 
-- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette mise à jour du rapport (parent `c770709`) ; **23 commits** depuis `main` (`b7faa64`, inchangée) ; `origin/main` inchangée ; aucun push.
-- **Commits de finalisation :** `cfda881` (nettoyage des `any` ajoutés + 2 tests D1 session), `bdf8b21` (playbook rotation), `73562cf` (brief décision identité), `c770709` (en-tête purge-history), puis le commit de ce rapport.
-- **Tests :** `npm test -- --runInBand` : **15 suites, 190 tests passés** (119 avant la remédiation, +71) ; `npm run test:unit -- --runInBand` : 14 suites, 182 tests passés. `npm run test:coverage` reste en exit 1 pour la dette de couverture préexistante (ticket P1-COVERAGE-05).
-- **Types :** `npx tsc --noEmit` : 0 erreur ; diff net `main...HEAD` sur `src/` et `tests/` : 0 ligne ajoutée contenant `any`, 0 `@ts-ignore`, 0 `@ts-expect-error`, 0 `as unknown as`.
-- **Build :** `npx vite build` : exit 0, `dist/_worker.js` 417,16 Ko (407 Ko), assets vendorisés et `_headers` copiés dans `dist/`.
-- **Hygiène :** `git status --porcelain` vide ; `scripts/purge-history.sh` passe `bash -n` (exit 0) et reste exécutable (100755) ; aucun secret en clair dans `HEAD`, les nouveaux documents, les tests ou ce rapport ; dossier d'origine inchangé (branche `main`, HEAD `b7faa64`, 32 entrées modifiées non commitées).
+- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette clôture (parent `b00f621`) ; **26 commits** depuis `main` (`b7faa64`, inchangée) ; `origin/main` inchangée ; aucun push. Arbre de travail propre ; dossier d'origine inchangé (`main`, `b7faa64`, 32 entrées modifiées non commitées).
+- **Tests et types :** `npx tsc --noEmit` : 0 erreur ; `npm test -- --runInBand` : 15 suites, 190 tests passés (exit 0) ; `npm run test:unit` : 14 suites, 182 tests passés ; `npm run test:coverage` : exit 1 attendu (0 % mesuré, seuils 80 % non atteints — voir section 16 et `docs/quality/COVERAGE_PLAN.md`).
+- **Build :** `npx vite build` : exit 0, `dist/_worker.js` 417,16 Ko (407 Ko), assets vendorisés et `_headers` présents dans `dist/`.
+- **Voir aussi :** section 18 « Clôture de la mission » pour la liste complète des documents, tickets et actions humaines.
+
+## 15. V1 — Détail des remplacements de types
+
+Source : commit `cfda881` (`refactor(types): replace added any casts with typed D1 and domain models`). Les lignes indiquées sont celles de `HEAD` (identiques dans `cfda881` pour ces lignes). Les 26 premiers jetons correspondent aux 26 `any` introduits par les commits de remédiation (`c151161`, `fc74e8e`, `14b6aa2`). `cfda881` a aussi retiré 2 `as any` préexistants dans le même bloc de `production.ts` (lignes 27–28 du tableau complémentaire), non comptés dans les 26.
+
+| # | Fichier : ligne | Ancien `any` | Nouveau type / mécanisme | Justification (une phrase) |
+|---:|---|---|---|---|
+| 1 | `src/diagnostic.tsx:14` | `tables: Record<string, any>` | `Record<string, number>` | Les tables de diagnostic ne stockent que des compteurs numériques (`COUNT(*)`), le type large `any` masquait cette contrainte. |
+| 2 | `src/diagnostic.tsx:15` | `stats: Record<string, any>` | `Record<string, unknown>` | Les statistiques sont hétérogènes (dates, nombres, tableaux) et seulement sérialisées ; `unknown` empêche toute lecture implicite non vérifiée. |
+| 3 | `src/index.tsx:108` | `(DB as any).withSession` (test `typeof`) | `D1Database.withSession` natif (union `D1DatabaseSession \| D1Database \| undefined`) | `@cloudflare/workers-types` déclare déjà `withSession` et `D1DatabaseSession` ; le cast masquait ce typage officiel. |
+| 4 | `src/index.tsx:109` | `(DB as any).withSession(bookmark)` | `DB.withSession(bookmark)` retournant `D1DatabaseSession` | L’appel retourne une session D1 typée ; l’union avec `D1Database` couvre le repli sans `withSession`. |
+| 5 | `src/index.tsx:121` | `(session as any).getBookmark` dans `typeof` | `'getBookmark' in session && typeof session.getBookmark === 'function'` (narrowing d’union) | Le test de présence discrimine `D1DatabaseSession` de `D1Database` sans cast ni accès propriété non typé. |
+| 6 | `src/index.tsx:122` | `(session as any).getBookmark()` | `session.getBookmark()` typé `D1SessionBookmark \| null`, avec garde `if (returnedBookmark)` | La méthode retourne un bookmark ou `null` ; la garde évite d’écrire `null` dans l’en-tête HTTP. |
+| 7 | `src/index.tsx:179` | `getAuthUser(c as any)` | `getAuthUser<E extends { Bindings: AuthBindings; Variables?: AuthVariables }>(c: Context<E>)` | Le contexte Hono de l’application étend `AuthBindings` et `AuthVariables` ; rendre la fonction générique supprime le cast. |
+| 8 | `src/index.tsx:231` | `fusionResponse.status as any` | `ContentfulStatusCode` (`hono/utils/http-status`) | `c.json` n’accepte que les statuts HTTP porteurs de contenu ; la route fusion retourne toujours du JSON. |
+| 9 | `src/index.tsx:362` | `} catch (e: any) {` (ensurePalettisationTables) | `catch (e)` inconnu, `e` journalisé tel quel | La variable de catch est `unknown` par défaut en mode strict ; aucun accès `.message` n’est fait ici. |
+| 10 | `src/index.tsx:3837` | `} catch (e: any) {` (ALTER rework_quantity) | `catch (e)` inconnu + `getErrorMessage(e)` | Le message est extrait par un helper sûr sur `unknown`, sans présumer la forme de l’erreur. |
+| 11 | `src/index.tsx:3870` | `} catch (e: any) {` (table downtime_column_state) | `catch (e)` inconnu + `getErrorMessage(e)` | Même traitement : le détail provient de `getErrorMessage` sans `any` implicite. |
+| 12 | `src/index.tsx:3879` | `} catch (e: any) {` (index production) | `catch (e)` inconnu + `getErrorMessage(e)` | Même traitement pour la création des index. |
+| 13 | `src/index.tsx:4076` | `} catch (e: any) {` (doublon db-migrate commenté) | `catch (e)` inconnu + `getErrorMessage(e)` | Le second handler est dans un bloc commenté (doublon mort C2) ; le nettoyage garde le commentaire cohérent avec le code actif. |
+| 14 | `src/index.tsx:4769` | `justifications.map((j: any) =>` | `j: JustificationInput` (tableau typé `JustificationInput[]`) | Les éléments de `data.justifications` sont typés par le modèle d’entrée partagé, supprimant l’annotation `any` au callback. |
+| 15 | `src/index.tsx:4803` | `justifications.every((j: any) =>` | `j: JustificationInput` | Même tableau typé ; `impactTRS` est déclaré `boolean \| number`. |
+| 16 | `src/index.tsx:4805` | `justifications.some((j: any) =>` | `j: JustificationInput` | Même tableau typé ; `impactTRG` est déclaré `boolean \| number`. |
+| 17 | `src/index.tsx:6303` | `const snapshot: any = {` | `PreservationSnapshot` (tableaux `Record<string, unknown>[]`) | Le snapshot ne contient que des champs connus et des lignes D1 génériques sérialisées en JSON. |
+| 18 | `src/index.tsx:6382` | `env.DB.prepare(countQuery).first() as any` | `.first<PreservationCountsRow>()` | Les alias SQL (`unique_days`, `total_lines`, `oldest_date`, `newest_date`, `total_production`) sont décrits par une interface et les accès deviennent optionnels/sûrs. |
+| 19 | `src/index.tsx:6385` | `env.DB.prepare(justCountQuery).first() as any` | `.first<{ total: number }>()` | La requête `SELECT COUNT(*) as total` retourne un unique compteur numérique. |
+| 20 | `src/routes/aic.ts:52` | `} catch (tableError: any) {` | `catch (tableError)` inconnu + `getErrorMessage(tableError)` | Le message d’erreur est extrait par helper sur `unknown`, sans accès direct non typé. |
+| 21 | `src/routes/justification.ts:93` | `justifications.forEach((j: any) =>` | `j: JustificationInput` (et `Map<string, JustificationInput>`) | Les nouvelles justifications suivent le même modèle d’entrée ; la Map est typée explicitement. |
+| 22 | `src/routes/migrationRoutes.ts:123` | `` `).first() as any `` | `.first<{ count: number }>()` | `SELECT COUNT(*) as count` sur l’ancienne table retourne un compteur numérique. |
+| 23 | `src/routes/migrationRoutes.ts:131` | `` `).first() as any `` | `.first<{ count: number }>()` | `SELECT COUNT(*) as count` sur `comments_store` retourne un compteur numérique. |
+| 24 | `src/routes/migrationRoutes.ts:167` | `` `).first() as any `` | `.first<{ count: number }>()` | Comptage des commentaires de l’ancienne table dans `/old-table`. |
+| 25 | `src/routes/migrationRoutes.ts:174` | `` `).first() as any `` | `.first<{ count: number }>()` | Comptage des commentaires de `comments_store` dans `/old-table`. |
+| 26 | `src/routes/production.ts:782` | `let session: any = c.env.DB` | `let session: D1Database \| D1DatabaseSession = c.env.DB` | La session vaut soit le binding DB, soit une session D1 issue de `withSession` ; les deux exposent `prepare`/`batch`. |
+
+**Nettoyages complémentaires dans le même commit (hors décompte des 26 jetons introduits) :**
+
+| # | Fichier : ligne | Ancien `any` | Nouveau type / mécanisme | Justification |
+|---:|---|---|---|---|
+| 27 | `src/routes/production.ts:789` | `(c.env.DB as any).withSession` | `c.env.DB.withSession` | `D1Database.withSession` est typé nativement ; le cast préexistant devenait inutile. |
+| 28 | `src/routes/production.ts:790` | `(c.env.DB as any).withSession(bookmark)` | `c.env.DB.withSession(bookmark)` | Retour `D1DatabaseSession` assignable à l’union typée de `session`. |
+
+**Contrôle de cohérence des nouveaux types :** aucun remplacement n’est un `any` déguisé (`Record<string, unknown>` n’autorise aucune opération sans narrowing ; `unknown` dans les catch impose `getErrorMessage`) et aucun n’a forcé de cast ailleurs (`npx tsc --noEmit` : 0 erreur ; 190 tests passent). Deux points de vigilance sont signalés sans correction : (a) `fusionResponse.status as ContentfulStatusCode` reste une assertion de type sur le statut d’une réponse interne — sûre pour la route JSON actuelle, à revoir si la route amont pouvait un jour retourner 204/304 ; (b) `const justifications: JustificationInput[] = data.justifications` est une annotation de type, pas une validation runtime (la route vérifie seulement `Array.isArray`) — une validation Zod serait souhaitable dans le cadre de P1-TYPES-02, sans que cela rende le typage fragile aujourd’hui.
+
+## 16. Couverture Jest — état réel
+
+- **`coverageThreshold` (inchangé, toujours à 80 %) :** dans `jest.config.cjs`, `global: { branches: 80, functions: 80, lines: 80, statements: 80 }`.
+- **Scripts (`package.json`) :** `"test": "jest"` — **aucun `--coverage`** ; `"test:unit": "jest tests/unit"` — aucun `--coverage` ; `"test:coverage": "jest --coverage"` — collecte explicite.
+- **Configuration Jest :** aucune clé `collectCoverage` n’est définie dans `jest.config.cjs` ; la valeur par défaut de Jest est `false`. La collecte n’a lieu qu’avec `--coverage` (ou `collectCoverage: true`).
+- **Pourquoi `npm test` passe :** la couverture n’est pas collectée par `npm test`, donc Jest n’évalue pas `coverageThreshold` ; les 15 suites / 190 tests passent (exit 0). Le seuil n’est pas « atteint », il n’est simplement pas appliqué dans ce mode.
+- **Pourquoi `npm run test:coverage` échoue :** avec `--coverage`, Jest collecte et applique les seuils ; le 2026-12-22 il rapporte `All files | 0 | 0 | 0 | 0`, `Test Suites: 15 passed`, `Tests: 190 passed`, puis exit 1 avec les quatre messages `Jest: "global" coverage threshold for statements/branches/lines/functions (80%) not met: 0%`. `collectCoverageFrom` ne cible que `public/static/**/*.js` (hors `app.js`/`.min.js`) et n’instrumente pas `src/**` ; des fichiers legacy font par ailleurs échouer l’analyse Babel.
+- **Décision recommandée (sans modification de `jest.config.cjs` dans cette mission) :** conserver le seuil à 80 % comme cible de qualité, ne pas le retirer, mais documenter qu’il n’est appliqué aujourd’hui que par `npm run test:coverage`, qui échoue et n’est pas dans le gate CI. Le plan `docs/quality/COVERAGE_PLAN.md` (C2) prévoit l’instrumentation de `src/**` puis des seuils progressifs 10 % → 25 % → 50 % → 80 % avant de réactiver un gate bloquant. Aucune modification de configuration n’a été faite ici.
+
+## 17. Priorisation des tickets P1
+
+Ordre recommandé (ce qui bloque la mise en production ou réduit immédiatement la surface d’attaque d’abord, puis la dette de sécurité/qualité, enfin les chantiers de refactor lourds) :
+
+| Rang | Ticket(s) | Justification en une phrase |
+|---:|---|---|
+| 1 | `P1-EVAL-01` + `P1-CSP-02` | À traiter ensemble (3–5 jours) : remplacer les 5 `eval()` de `app.js` permet de retirer `'unsafe-eval'`, et la migration des handlers inline accompagnant la suppression de `'unsafe-inline'` réduit directement la surface XSS. |
+| 2 | `P1-TYPES-02` | La dette `any` historique résiduelle n’est pas un blocage de production mais fragilise les routes critiques et gagne à être résorbée avant d’écrire davantage de tests. |
+| 3 | `P1-MIGR-08` | Vérifier l’état réel des migrations 0028/0029 sur la D1 de production et les doublons 0012/0020 conditionne un déploiement sûr et doit être tranché avant toute mise en production. |
+| 4 | `P1-COVERAGE-05` | Chantier long (5–10 jours, plan `docs/quality/COVERAGE_PLAN.md` livré) qui sécurise durablement les précédents mais ne doit pas retarder les correctifs de sécurité immédiats. |
+| 5 | `P1-DEADCODE-04` | Décision produit sur 50 fichiers non référencés (2 094 Ko) : bénéfice de maintenabilité réel mais sans urgence de sécurité, à arbitrer avec l’équipe. |
+| 6 | `P1-REFACTOR-03` | Refactor de `index.tsx` (6 996 lignes) et des monolithes frontend, plusieurs semaines : structurant mais risqué à mener avant stabilisation des tests et des tickets précédents. |
+| 7 | `P1-D2-06` | La synchronisation des commentaires D3 vers D2 est un écart fonctionnel historique à définir avec l’équipe, sans impact sur la sécurité immédiate. |
+| 7 (suite) | `P1-LEGACY-07` | Les routes D1 legacy sont déjà neutralisées par défaut derrière `ENABLE_LEGACY_D1_ROUTES` et protégées admin : leur sort final peut être décidé après validation de la migration D3. |
+| 7 (suite) | `P1-LOGS-09` | La réduction des logs verbeux et la redaction des données sont importantes pour la conformité mais n’empêchent pas le fonctionnement actuel. |
+| 7 (suite) | `P1-VERSION-10` | La dérive de version est cosmétique et peu risquée ; elle peut être traitée lors d’une passe de release avec l’équipe. |
+
+Justification de l’ordre : les tickets 1–3 bloquent ou conditionnent la mise en production et la sécurité immédiate ; les tickets 4–5 améliorent la sécurité et la maintenabilité à moyen terme ; les tickets 6–7 relèvent de la dette de qualité et de l’architecture, à planifier selon la capacité de l’équipe. Aucun ticket n’est fermé ni supprimé dans cette mission.
+
+## 18. Clôture de la mission
+
+- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette clôture (parent `b00f621`) ; **26 commits** depuis `main` (`b7faa64`, inchangée) ; `origin/main` inchangée ; aucun push. Arbre de travail propre ; dossier d'origine inchangé (`main`, `b7faa64`, 32 entrées modifiées non commitées).
+- **Commits de clôture ajoutés depuis `e72dbe6` :** `8105e22` (archivage du patch v10.3.9), `b00f621` (plan de couverture `docs/quality/COVERAGE_PLAN.md`), puis le commit de cette mise à jour du rapport.
+- **Tests :** `npx tsc --noEmit` : 0 erreur ; `npm test -- --runInBand` : 15 suites, 190 tests passés, exit 0 ; `npm run test:unit -- --runInBand` : 14 suites, 182 tests passés ; `npm run test:coverage` : exit 1 attendu (0 %, seuils 80 % non atteints — ticket P1-COVERAGE-05, plan livré).
+- **Build :** `npx vite build` : exit 0, `dist/_worker.js` 417,16 Ko (407 Ko), assets vendorisés et `_headers` présents.
+- **Documents produits / mis à jour :** `REMEDIATION_REPORT.md` ; `docs/quality/COVERAGE_PLAN.md` ; `docs/security/SECRET_ROTATION_PLAYBOOK.md` ; `docs/security/AUTH_DECISION.md` ; `docs/security/FRONTEND_DEAD_CODE_INVENTORY.md` ; `docs/patches/patch-v10.3.9.patch` ; `scripts/purge-history.sh` (en-tête et `bash -n` validé) ; `public/static/vendor/README.md` ; code et tests de sécurité des lots A/B/C déjà commits précédemment.
+- **Actions humaines restantes (aucune exécutée) :**
+  1. **Rotation des secrets** (ordre : secrets du core dump → `CRON_SECRET` → `SESSION_SECRET` → mot de passe partagé), sans attendre la purge git : voir `docs/security/SECRET_ROTATION_PLAYBOOK.md`.
+  2. **Décision d’identité cible** (Cloudflare Access recommandé vs IdP interne OIDC/SAML) : voir `docs/security/AUTH_DECISION.md` ; `/api/auth/login` reste 501.
+  3. **Purge d’historique git** en 4 étapes (sauvegarde → exécution → vérification `git log --all -- core` vide → force-push coordonné) : `scripts/purge-history.sh`, non exécuté.
+  4. **Application du patch v10.3.9** après revue : `git apply --check docs/patches/patch-v10.3.9.patch` puis `git apply docs/patches/patch-v10.3.9.patch` ; non appliqué.
+  5. **Vérification de l’état réel des migrations D1 et déploiement** après configuration des secrets et variables (`npm ci`, `npx tsc --noEmit`, `npm test`, `npx vite build`, `npx wrangler pages deploy dist --project-name ch09`).
