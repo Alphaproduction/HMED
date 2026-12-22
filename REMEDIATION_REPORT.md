@@ -2,7 +2,7 @@
 
 ## 1. Résumé exécutif
 
-La remédiation a été réalisée dans un clone neuf `webapp-remediation-2026-12`, créé depuis `main` (commit `b7faa64`) ; le dossier d'origine est resté strictement intact (32 entrées modifiées non commitées, aucun stash, aucun commit, aucune suppression). La branche `fix/security-remediation-2026-12` contient les lots A, B et C en commits atomiques, sans aucun push. Les six constats CRIT et les trois constats ÉLEVÉ de l'audit sont traités dans l'arbre, sauf ce qui exige un humain : rotation des secrets, réécriture de l'historique git et arbitrage de l'identité cible. Les injections SQL sont paramétrées ou rejetées, l'API est fermée par défaut derrière une authentification serveur (session HMAC ou JWT Cloudflare Access), les routes destructives exigent le rôle `admin`, les secrets en dur sont retirés de l'arbre, et les en-têtes/CORS/rate limiting/erreurs sont durcis. `npx tsc --noEmit` retourne 0 erreur, `npm test` passe 14 suites / 188 tests (119 avant, 69 nouveaux) et `npx vite build` produit un Worker de 416,86 Ko. Le login serveur reste volontairement non implémenté : l'application reste inutilisable pour les opérateurs tant que l'équipe n'a pas arbitré l'identité cible. Les secrets déjà exposés (historique git, core dump) doivent être rotés et l'historique purgé par un humain.
+La remédiation a été réalisée dans un clone neuf `webapp-remediation-2026-12`, créé depuis `main` (commit `b7faa64`) ; le dossier d'origine est resté strictement intact (32 entrées modifiées non commitées, aucun stash, aucun commit, aucune suppression). La branche `fix/security-remediation-2026-12` contient les lots A, B et C en commits atomiques, sans aucun push. Les six constats CRIT et les trois constats ÉLEVÉ de l'audit sont traités dans l'arbre, sauf ce qui exige un humain : rotation des secrets, réécriture de l'historique git et arbitrage de l'identité cible. Les injections SQL sont paramétrées ou rejetées, l'API est fermée par défaut derrière une authentification serveur (session HMAC ou JWT Cloudflare Access), les routes destructives exigent le rôle `admin`, les secrets en dur sont retirés de l'arbre, et les en-têtes/CORS/rate limiting/erreurs sont durcis. `npx tsc --noEmit` retourne 0 erreur, `npm test` passe 15 suites / 190 tests (119 avant, 69 nouveaux) et `npx vite build` produit un Worker de 416,86 Ko. Le login serveur reste volontairement non implémenté : l'application reste inutilisable pour les opérateurs tant que l'équipe n'a pas arbitré l'identité cible. Les secrets déjà exposés (historique git, core dump) doivent être rotés et l'historique purgé par un humain.
 
 ## 2. Ligne de base et vérifications
 
@@ -13,10 +13,10 @@ La remédiation a été réalisée dans un clone neuf `webapp-remediation-2026-1
 | Ligne de base tests | `npm test -- --runInBand` | 6 suites, 119 tests passés, exit 0 |
 | Ligne de base types | `npx tsc --noEmit` | TypeScript n'était pas déclaré : échec `npx` (tentative de téléchargement du paquet `tsc`). Ajout de `typescript@5.9.3` et `@cloudflare/workers-types@4.20260702.1` puis `tsconfig.json` limité à `src/**/*.{ts,tsx}` (le script hors application `scripts/clean-ghost-row.ts(25,17)` a une erreur de syntaxe préexistante `TS1005`) : 92 erreurs préexistantes dans `src/` |
 | Final types | `npx tsc --noEmit --pretty false` | exit 0, 0 erreur |
-| Final tests | `npm test -- --runInBand` | 14 suites, 188 tests passés, exit 0 |
+| Final tests | `npm test -- --runInBand` | 15 suites, 190 tests passés, exit 0 |
 | Final tests CI | `npm run test:unit -- --runInBand` | 13 suites, 180 tests passés, exit 0 |
-| Final build | `npx vite build` | exit 0, 140 modules, `dist/_worker.js` 416,86 Ko (407 Ko), `_routes.json`, `_headers`, assets vendorisés et `login.html` présents |
-| Couverture | `npm run test:coverage -- --runInBand` | 188 tests passent mais exit 1 : seuils globaux 80 % non atteints (0 % mesuré ; erreurs d'analyse Babel sur des fichiers legacy non testés). Dette préexistante, non bloquante en CI (voir C5) |
+| Final build | `npx vite build` | exit 0, 140 modules, `dist/_worker.js` 417,16 Ko (407 Ko), `_routes.json`, `_headers`, assets vendorisés et `login.html` présents |
+| Couverture | `npm run test:coverage -- --runInBand` | 190 tests passent mais exit 1 : seuils globaux 80 % non atteints (0 % mesuré ; erreurs d'analyse Babel sur des fichiers legacy non testés). Dette préexistante, non bloquante en CI (voir C5) |
 
 Contrôles finaux : `git status --porcelain` vide dans le nouveau clone ; `main` locale inchangée à `b7faa64` ; `origin/main` inchangée ; aucun push. Contrôle `git grep` sur `HEAD` : 0 occurrence du mot de passe partagé retiré, 0 occurrence de l'ancien secret cron, 0 occurrence de l'ancien compte partagé dans les fichiers suivis.
 
@@ -43,6 +43,7 @@ Statuts : Traité = corrigé et vérifié dans l'arbre ; Traité partiellement =
 | C3 | Code mort frontend | Traité : inventaire livré, aucune suppression | `787d55e` | `docs/security/FRONTEND_DEAD_CODE_INVENTORY.md` | Inventaire statique croisé |
 | C4 | `limit=-1` non borné sur `GET /api/production/all` | Traité | `fc74e8e` | `src/routes/production.ts`, `src/index.tsx` | `schema-reconciliation.test.js` (10 tests de borne) |
 | C5 | CI sans gate (tsc/Jest/déploiement en `continue-on-error`) | Traité ; couverture retirée du gate, décision humaine | `c3b9583`, `14b6aa2` | `.github/workflows/build.yml`, `.github/workflows/pr-checks.yml`, `tsconfig.json`, `package.json`, sources TS | `npx tsc --noEmit`, `npm test`, `npm run test:unit`, `npx vite build` |
+| V1 | `any`/casts introduits par les correctifs de typage | Traité : 26 jetons `any` remplacés par des types corrects, 0 restant | `cfda881` | `src/middleware/auth.ts`, `src/middleware/errors.ts`, `src/index.tsx`, `src/diagnostic.tsx`, `src/routes/*.ts`, `src/types/justification.ts` | `tests/unit/security-d1-session.test.js` (2 tests) ; `npx tsc --noEmit` 0 erreur |
 | Audit | Refactor `index.tsx` (6 982 → 6 996 lignes) et monolithes frontend | Hors périmètre | — | — | — |
 | Audit | Dérive de version (`package.json` 9.2.1, README 10.3.x, `APP_VERSION` 10.3.3) | Reporté | — | — | — |
 
@@ -65,7 +66,7 @@ Statuts : Traité = corrigé et vérifié dans l'arbre ; Traité partiellement =
 - **B3 erreurs** : `src/middleware/errors.ts` (`serverError`, `onError`) remplace les retours bruts dans `index.tsx` (43), `production.ts` (10), `history.ts` (20), `aic.ts` (3), `audit.ts` (3), `comments.ts` (5), `commentsStoreRoutes.ts` (3), `justification.ts` (4), `migrationRoutes.ts` (3), `productionFusionRoutes.ts` (2) et `diagnostic.tsx` : le client reçoit un message générique et le code HTTP d'origine, le détail complet reste dans `console.error` serveur. `app.onError(onError)` couvre les exceptions non capturées.
 - **B3 debug** : `/api/debug/*`, `/api/backups`, `/api/diagnostic/*`, `/backup`, `/backups`, `/test-gauges`, `/diagnostic-databases*`, `/diagnostic-pause`, `/static/backups.html` exigent le rôle `admin`. `/api/diagnostic/version` utilise `c.env.SELF_URL` (503 si absent) au lieu de `http://localhost:3000`.
 - **B4 hygiène git** : `.gitignore` complété (`core`, `*.db`, `*.sqlite`, `*.sqlite3`, `coverage/`, `backups/`, `*.har`, `logs-*.txt`) ; `git rm -r --cached` sur les artefacts (copies locales conservées) ; `scripts/purge-history.sh` préparé pour `git filter-repo` (sauvegarde bundle, confirmation `PURGE-HISTORY`, aucun push) et **non exécuté**. Aucun fichier de code supprimé.
-- **B5 rate limiting** : `apiRateLimit()` sur `/api/*`, fenêtre fixe par IP (`CF-Connecting-IP`, repli `X-Forwarded-For`), **300 requêtes / 60 s par défaut**, configurable via `RATE_LIMIT_MAX_REQUESTS` et `RATE_LIMIT_WINDOW_SECONDS` ; `429` avec `Retry-After` ; préflight `OPTIONS` non compté ; nettoyage opportuniste au-delà de 5 000 IP. Limite en mémoire par isolate, non distribuée : pour une protection globale, utiliser Cloudflare Rate Limiting/WAF ou KV/Durable Object.
+- **B5 rate limiting** : `apiRateLimit()` sur `/api/*`, fenêtre fixe par IP (`CF-Connecting-IP`, repli `X-Forwarded-For`), **300 requêtes / 60 s par défaut**, configurable via `RATE_LIMIT_MAX_REQUESTS` et `RATE_LIMIT_WINDOW_SECONDS` ; `429` avec `Retry-After` ; préflight `OPTIONS` non compté ; nettoyage opportuniste au-delà de 5 000 IP. Le rate limiting est par isolate Cloudflare Workers ; la limite effective globale est N × 300 req/60 s où N est le nombre d'isolates actifs. Ce n'est pas une garantie globale ; un rate limit distribué nécessiterait KV ou Durable Object.
 
 ### Lot C — P2 qualité
 
@@ -124,7 +125,7 @@ Méthode : lecture binaire en flux, comptage de mots-clés et de motifs, classif
 
 ## 7. Patch v10.3.9 (chantier séparé, non réappliqué)
 
-Le dossier d'origine contient un patch non commité dans `public/static/app.js` (marqué v10.3.9 : recalcul des jauges TRS/TRG après reset, déblocage de `_isInitializing` avant `updateTRSGauges`), soit 18 insertions / 7 suppressions réelles ; les 31 autres fichiers modifiés ne diffèrent que par les fins de ligne. Ce patch n'a pas été réappliqué dans le nouveau dossier.
+Le dossier d'origine contient un patch non commité dans `public/static/app.js` (marqué v10.3.9 : recalcul des jauges TRS/TRG après reset, déblocage de `_isInitializing` avant `updateTRSGauges`), soit 17 insertions / 6 suppressions (patch extrait : 2 573 octets, 1 fichier, 3 hunks, 5 marqueurs v10.3.9, vérifié applicable par `git apply --check` lors de V4) ; les 31 autres fichiers modifiés ne diffèrent que par les fins de ligne. Ce patch n'a pas été réappliqué dans le nouveau dossier.
 
 Extraction depuis l'ancien dossier (lecture seule, écrit le patch à côté) :
 
@@ -206,3 +207,107 @@ npx wrangler pages deploy dist --project-name ch09
 - La couverture de tests reste à 0 % selon la configuration Jest (seuils 80 % non atteints, erreurs d'analyse Babel sur du code legacy non testé) ; l'étape de couverture a été retirée du gate CI, décision à revoir. Les tests existants antérieurs restent pour l'essentiel des mocks autonomes ; les nouveaux tests ciblent le backend et les middlewares, pas le frontend navigateur.
 - Points d'audit non traités : refactor des monolithes (`index.tsx`, `app.js`, `dashboard.js`), dérive de version, `eval()`/`innerHTML` dans `app.js`, journalisation encore très verbeuse (`console.*`), synchronisation des commentaires D3 vers D2, renumérotation des migrations, correction du script `scripts/clean-ghost-row.ts` (exclu du périmètre TypeScript).
 - Aucun push, aucune réécriture d'historique, aucune rotation de secret, aucune migration D1/D2, aucun déploiement n'a été exécuté. Le dossier d'origine n'a reçu aucune écriture (vérifié : branche `main`, HEAD `b7faa64`, 32 entrées modifiées avant et après).
+
+## 11. Vérifications post-remédiation (V1–V4)
+
+| Vérification | Résultat | Commit(s) | Preuve |
+|---|---|---|---|
+| V1 — audit des corrections `tsc` | Traité : 26 jetons `any` ajoutés par les commits de remédiation identifiés puis remplacés par des types corrects ; 0 `@ts-ignore`, 0 `@ts-expect-error`, 0 `as unknown as`, 0 assertion non-null ajoutés ; aucun `any` ajouté net dans `HEAD` | audit `c151161`, `fc74e8e`, `14b6aa2` ; correction `cfda881` | `git show --unified=0` par commit + contrôle `git diff main -- src tests` : 0 ligne ajoutée contenant `any` ; `npx tsc --noEmit` : 0 erreur ; 2 nouveaux tests `tests/unit/security-d1-session.test.js` |
+| V2 — CSP livrée | Confirmée identique dans `public/_headers` et `CSP_POLICY` (`src/middleware/security.ts`) ; `'unsafe-inline'` présent dans `script-src` et `style-src` ; `'unsafe-eval'` présent dans `script-src` ; 5 `eval()` toujours présents dans `app.js` ; ticket P1-EVAL-01 ouvert | `19d3aa3` (CSP), aucun correctif eval dans cette mission | CSP exacte ci-dessous ; `Select-String '\beval\(' public/static/app.js` : 5 occurrences aux lignes 16435, 16452, 16469, 16486, 16503 ; test `security-http-hardening.test.js` |
+| V3 — précision rate limiting | Ajoutée explicitement dans la section B5 et rappelée ci-dessous ; limite par défaut 300 req/60 s par isolate, configurable via `RATE_LIMIT_MAX_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `629d456` (implémentation), mise à jour de ce rapport | `src/middleware/rateLimit.ts`, `tests/unit/security-rate-limit.test.js` (2 tests) |
+| V4 — extraction du patch v10.3.9 | Commande exécutée depuis Git Bash sur le dossier d'origine en lecture seule : exit 0 ; patch produit : `patch-v10.3.9.patch`, 2 573 octets, 1 fichier `public/static/app.js`, 3 hunks, 17 ajouts / 6 suppressions, 5 marqueurs v10.3.9 ; `git apply --check ../patch-v10.3.9.patch` sur la branche : exit 0 ; patch non appliqué ; dossier d'origine intact (32 entrées, `b7faa64`) | aucun commit de code (V4 = vérification) ; commande documentée section 7 | Voir section 7 et preuve ci-dessous |
+
+### V1 — Détail par commit audité
+
+Commits ayant corrigé les 92 erreurs préexistantes ou introduit des typages pendant les lots précédents : `45b1365` (outillage TypeScript/tsconfig, aucun cast), `14b6aa2` (correction principale des 92 erreurs), `fc74e8e` (1 `any` introduit lors du routage C4), `c151161` (5 `as any` introduits avec l'authentification). Le volume étant limité, toutes les occurrences ont été remplacées proprement dans `cfda881` ; aucun ticket P1 n'est nécessaire pour ces 26 occurrences.
+
+| Commit | Rôle | `@ts-ignore` ajoutés | `@ts-expect-error` ajoutés | `as any` ajoutés | `as unknown as` ajoutés | Total jetons `any` ajoutés | Justification / traitement |
+|---|---|---:|---:|---:|---:|---:|---|
+| `c151161` | Authentification serveur, rôles admin | 0 | 0 | 5 | 0 | 5 | Accès session D1 et contexte Hono ; remplacés dans `cfda881` par le typage natif `D1Database`/`D1DatabaseSession` et `getAuthUser<E>` générique. 0 restant dans HEAD. |
+| `fc74e8e` | Borne `limit` + routes dates ISO | 0 | 0 | 0 | 0 | 1 (`let session: any`) | Remplacé dans `cfda881` par `D1Database \| D1DatabaseSession` et appels `withSession` typés. 0 restant dans HEAD. |
+| `14b6aa2` | Correction des 92 erreurs `tsc` | 0 | 0 | 7 | 0 | 20 | `ContentfulStatusCode` pour le statut HTTP fusion, `first<T>()` pour les compteurs D1 (stats, migration), `JustificationInput`, `PreservationSnapshot`, `PreservationCountsRow`, `Record<string, number>`/`unknown` pour le diagnostic, `catch` inconnu + `getErrorMessage`, `ExistingJustificationRow`. 0 restant dans HEAD. |
+| **Total** | | **0** | **0** | **12** | **0** | **26** | **Après `cfda881`, diff net `main...HEAD` sur `src/` et `tests/` : 0 ligne ajoutée contenant `any`, 0 `@ts-ignore`, 0 `@ts-expect-error`, 0 `as unknown as`.** |
+
+Contrôle des assertions non-null (`!`) : aucune occurrence ajoutée détectée sur les lignes ajoutées des commits audités (`src/` et `tests/`). Les `any` historiques préexistants dans du code non modifié (par exemple `production.ts`, `history.ts`, `comments.ts`) ne proviennent pas de ces commits ; ils restent une dette de typage distincte (ticket P1-TYPES-02).
+
+### V2 — CSP exacte livrée
+
+Directive exacte dans `public/_headers` (identique à `CSP_POLICY` dans `src/middleware/security.ts`, jointe par `; `) :
+
+```text
+default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.duckduckgo.com; media-src 'self' blob:; worker-src 'self' blob:
+```
+
+- `'unsafe-inline'` : **présent** dans `script-src` et `style-src`.
+- `'unsafe-eval'` : **présent** dans `script-src`.
+- Aucun hôte CDN n'est autorisé dans `script-src`, `style-src`, `font-src` ou `default-src` ; seule `connect-src` autorise l'API externe `https://api.duckduckgo.com` utilisée par `cosmetic-ai-chat.js`.
+
+Raisons de `'unsafe-inline'` (non supprimé dans cette mission, risque de régression élevé) :
+- 3 blocs `<script>` inline dans le template `src/index.tsx` (lignes 949, 1449, 5650) ;
+- 6 attributs de gestionnaires inline (`onclick`, `onchange`, `oninput`, `onkeydown`, `onsubmit`, etc.) dans le template ;
+- 26 attributs `onclick` générés dans des chaînes HTML par `public/static/app.js` (et d'autres handlers dans des modules frontend legacy) ;
+- estimé à **3 à 5 jours-homme** (externalisation des scripts inline avec nonce/hash, remplacement des handlers par `addEventListener`/délégation, campagne de non-régression navigateur), hors périmètre de cette finition.
+
+`'unsafe-eval'` reste nécessaire à cause de **5 appels `eval()` toujours présents** dans `public/static/app.js` (lignes 16435, 16452, 16469, 16486, 16503) :
+- `eval(\`window.dashboard.generateAISuggestion(${params})\`)` ;
+- `eval(\`window.dashboard.showSuggestionModal(${params})\`)` ;
+- `eval(\`window.dashboard.openChatDiagnostic(${params})\`)` ;
+- `eval(\`window.dashboard.saveRow(${params})\`)` ;
+- `eval(\`window.dashboard.editRow(${params})\`)`.
+
+Ticket P1-EVAL-01 ouvert (voir section 12) : remplacer ces `eval()` par des listeners avec paramètres typés/depuis `data-*`, puis retirer `'unsafe-eval'`. Non corrigé ici conformément au périmètre.
+
+### V3 — Formulation exacte du rate limiting
+
+« Le rate limiting est par isolate Cloudflare Workers ; la limite effective globale est N × 300 req/60 s où N est le nombre d'isolates actifs. Ce n'est pas une garantie globale ; un rate limit distribué nécessiterait KV ou Durable Object. »
+
+Cette phrase est intégrée à la section B5 ; pour une protection distribuée, utiliser Cloudflare Rate Limiting/WAF ou un stockage partagé.
+
+### V4 — Preuve d'extraction et d'applicabilité du patch
+
+- Commande exécutée via Git Bash, sans écriture dans le dossier `webapp` d'origine : le patch est créé à côté (`../patch-v10.3.9.patch`), pas dans le dossier d'origine.
+- Patch : 2 573 octets, un seul fichier `public/static/app.js`, 3 hunks, 17 lignes ajoutées / 6 supprimées, 5 occurrences `v10.3.9` (recalcul des jauges TRS/TRG, déblocage de `_isInitializing`, mise à jour des jauges).
+- `git apply --check ../patch-v10.3.9.patch` dans `webapp-remediation-2026-12` : exit 0. Le patch n'a **pas** été appliqué ; l'arbre du nouveau clone reste propre et le dossier d'origine conserve ses 32 entrées modifiées non commitées.
+- La commande d'extraction de la section 7 est donc validée telle quelle (environnement Git Bash). Sous PowerShell, utiliser un script `.sh` ou `git -C "<chemin>" diff -- public/static/app.js | Set-Content -Encoding utf8 ..\patch-v10.3.9.patch`.
+
+## 12. Tickets P1 ouverts
+
+| Ticket | Priorité | Sujet | Fichiers / preuve | Effort estimé | Critère d'acceptation |
+|---|---|---|---|---|---|
+| P1-EVAL-01 | P1 | **Remplacer les 5 `eval()` par des listeners** dans `app.js` | `public/static/app.js` lignes 16435-16503 ; `'unsafe-eval'` dans `src/middleware/security.ts` et `public/_headers` | 0,5 à 1 jour | Plus aucun `eval(`/`new Function` dans `app.js` ; paramètres via `data-*` ou closures ; `'unsafe-eval'` retiré de la CSP ; tests de non-régression des boutons IA/détail/chat/save/edit |
+| P1-CSP-02 | P1 | Retirer `'unsafe-inline'` de la CSP | 3 scripts inline du template (L949, L1449, L5650), 6 handlers inline template, 26 `onclick` générés dans `app.js` + modules legacy | 3 à 5 jours | Scripts inline externalisés avec nonce/hash, handlers migrés vers `addEventListener`, `'unsafe-inline'` retiré de `script-src` (et à terme `style-src`), campagne E2E navigateur |
+| P1-TYPES-02 | P1 | Réduire la dette `any`/types historiques préexistants | `src/routes/production.ts`, `src/routes/history.ts`, `src/routes/comments.ts`, `src/index.tsx` (hors ajouts de la remédiation, déjà nettoyés) | 2 à 4 jours | Remplacer progressivement les `any` historiques par des interfaces D1 ; aucun nouveau `@ts-ignore`/`as any` ; `tsc --noEmit` 0 erreur |
+| P1-REFACTOR-03 | P1 | Découper `src/index.tsx` (6 996 lignes, 87 routes) et les monolithes frontend | `src/index.tsx`, `public/static/app.js` (19 678 lignes), `public/static/app/core/dashboard.js` | Mission dédiée (plusieurs jours) | Template, routes et logique séparés ; aucune régression fonctionnelle ; tests de caractérisation |
+| P1-DEADCODE-04 | P1 | Décider et exécuter la suppression du code mort | `docs/security/FRONTEND_DEAD_CODE_INVENTORY.md` : 50 fichiers non référencés (2 094,3 Ko), dont 23 jamais mentionnés (1 154,7 Ko) ; `src/routes/comments.ts` non monté | 1 à 2 jours après décision | Validation humaine fichier par fichier ; aucun fichier supprimé sans revue des références ; build et tests verts |
+| P1-COVERAGE-05 | P1 | Rendre la couverture mesurable et réactiver un gate | `npm run test:coverage` : exit 1, 0 % mesuré, erreurs Babel sur fichiers legacy non testés ; seuils 80 % dans `jest.config.cjs` | 5 à 10 jours | Corriger l'analyse Babel des fichiers collectés, ajouter tests backend/frontend, seuils atteints et étape CI bloquante |
+| P1-D2-06 | P1 | Synchroniser les commentaires D3 (`comments_store`) vers D2 | `src/routes/history.ts`, handler planifié `src/index.tsx` : D1 n'a plus `operator_comment` après migration 0029, D2 conserve l'ancienne colonne | 1 à 2 jours | Décision de modèle D2 et alimentation des commentaires depuis `comments_store` ou retrait documenté de la colonne D2 |
+| P1-LEGACY-07 | P1 | Statuer sur les routes D1 legacy désactivées par défaut | `ENABLE_LEGACY_D1_ROUTES` (410 par défaut) : `/api/migration/*`, `/api/init/comments-table`, `/api/emergency/recover-data`, `/api/db-init`, `/api/db-migrate` | 0,5 à 1 jour | Confirmation que la migration D3 est achevée en production puis suppression ou maintien documenté du flag |
+| P1-MIGR-08 | P1 | Renuméroter / nettoyer les migrations en double | `migrations/0012_*` (×2), `migrations/0020_*` (×2), `0002*.disabled`, `0003*.disabled` | 0,5 à 1 jour | État réel des migrations D1 vérifié ; plan de renumérotation validé ; aucune migration déjà appliquée renommée |
+| P1-LOGS-09 | P1 | Réduire la journalisation verbeuse et les données sensibles dans les logs | `console.*` encore nombreux dans `index.tsx`, `production.ts`, `history.ts`, `app.js` | 1 à 2 jours | Politique de logs (niveaux, redaction) ; pas de commentaires opérateurs/bindings sensibles en clair |
+| P1-VERSION-10 | P1 | Unifier la version applicative | `package.json` 9.2.1, `APP_VERSION` 10.3.3 dans `src/index.tsx`, README v10.3.x | 0,5 jour | Une seule source de version (package.json/build) reprise par le frontend et le README |
+
+## 13. Actions humaines restantes
+
+| Action | Référence | Commande / geste |
+|---|---|---|
+| Rotation des secrets exposés (core dump d'abord, puis `CRON_SECRET`, `SESSION_SECRET`, mot de passe partagé) | `docs/security/SECRET_ROTATION_PLAYBOOK.md` | `npx wrangler pages secret put CRON_SECRET --project-name ch09` ; `npx wrangler pages secret put SESSION_SECRET --project-name ch09` ; révocation jeton API Cloudflare et clés privées ; aucun secret n'attend la purge git |
+| Décision identité cible (Option A Cloudflare Access recommandée vs Option B IdP interne OIDC/SAML) | `docs/security/AUTH_DECISION.md` | Réunion d'arbitrage ; `/api/auth/login` reste 501 tant que la décision et le branchement ne sont pas faits |
+| Purge d'historique git | `scripts/purge-history.sh` (testé `bash -n` exit 0, mode 100755) | Procédure en 4 étapes ci-dessous ; non exécutée |
+| Revue et réapplication éventuelle du patch v10.3.9 | `../patch-v10.3.9.patch` extrait et vérifié applicable | `git apply --check ../patch-v10.3.9.patch` puis `git apply ../patch-v10.3.9.patch` après revue ; non appliqué dans cette mission |
+| Validation de l'état réel des migrations D1 et déploiement | `REMEDIATION_REPORT.md` section 9 | `npm ci`, `npx tsc --noEmit`, `npm test`, `npx vite build`, `npx wrangler pages deploy dist --project-name ch09` après configuration des secrets/variables |
+
+Procédure de purge d'historique en 4 étapes (à exécuter par un humain, non exécutée) :
+
+1. **Sauvegarde** : se placer dans le clone de travail propre ; le script crée un bundle complet `../webapp-backup-before-filter-repo-<horodatage>.bundle` avant toute modification. Vérifier avec `git bundle verify <bundle>` et conserver ce bundle (il contient encore les secrets) dans un emplacement sécurisé.
+2. **Exécution** : `bash scripts/purge-history.sh` (nécessite `git-filter-repo` ; confirmation interactive `PURGE-HISTORY`). Le script réécrit localement l'historique et retire `origin` ; aucun push n'est fait.
+3. **Vérification** : `git log --all -- core` doit être vide, ainsi que `git log --all -- backups coverage '*.har' 'logs-*.txt'` ; vérifier que les fichiers de travail et les tests (`npm test`, `npx tsc --noEmit`) sont intacts ; vérifier que les anciens hashes ont changé.
+4. **Force-push coordonné** : prévenir l'équipe, ajouter le remote `git remote add origin <URL_DU_DEPOT>`, puis `git push --force-with-lease origin main` et `git push --force-with-lease origin fix/security-remediation-2026-12` ; tous les postes doivent re-cloner le dépôt. Supprimer le bundle de sauvegarde une fois la migration validée.
+
+## 14. État de la branche
+
+- **Branche :** `fix/security-remediation-2026-12` ; **HEAD final :** commit qui ajoute cette mise à jour du rapport (parent `c770709`) ; **23 commits** depuis `main` (`b7faa64`, inchangée) ; `origin/main` inchangée ; aucun push.
+- **Commits de finalisation :** `cfda881` (nettoyage des `any` ajoutés + 2 tests D1 session), `bdf8b21` (playbook rotation), `73562cf` (brief décision identité), `c770709` (en-tête purge-history), puis le commit de ce rapport.
+- **Tests :** `npm test -- --runInBand` : **15 suites, 190 tests passés** (119 avant la remédiation, +71) ; `npm run test:unit -- --runInBand` : 14 suites, 182 tests passés. `npm run test:coverage` reste en exit 1 pour la dette de couverture préexistante (ticket P1-COVERAGE-05).
+- **Types :** `npx tsc --noEmit` : 0 erreur ; diff net `main...HEAD` sur `src/` et `tests/` : 0 ligne ajoutée contenant `any`, 0 `@ts-ignore`, 0 `@ts-expect-error`, 0 `as unknown as`.
+- **Build :** `npx vite build` : exit 0, `dist/_worker.js` 417,16 Ko (407 Ko), assets vendorisés et `_headers` copiés dans `dist/`.
+- **Hygiène :** `git status --porcelain` vide ; `scripts/purge-history.sh` passe `bash -n` (exit 0) et reste exécutable (100755) ; aucun secret en clair dans `HEAD`, les nouveaux documents, les tests ou ce rapport ; dossier d'origine inchangé (branche `main`, HEAD `b7faa64`, 32 entrées modifiées non commitées).
