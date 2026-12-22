@@ -174,3 +174,69 @@ Conclusion : le jeton fourni ne donne pas accès au compte Cloudflare cible `0ee
   - Brute force même IP : statuts successifs `401,401,401,429`, `Retry-After: 900`, corps `{"success":false,"error":"Trop de tentatives, réessayez plus tard"}`.
   - Page `/static/login.html` (redirigée 308 vers `/static/login`, suivie en 200) : label « Mot de passe administrateur », bouton « Se connecter », `fetch('/api/auth/login')`, aucune occurrence `localStorage`/`sessionStorage`, ancienne mention « Authentification gérée par le serveur » absente.
 - **Réserves** : le rate limiting login reste en mémoire par isolate (non distribué) ; le logout sans état efface le cookie mais ne révoque pas un jeton volé avant expiration (rotation de `SESSION_SECRET` possible) ; `GET /api/production-fusion/2026-12-22` avec session admin a retourné 500 lors du test (problème de schéma/migration D1 résiduel, 0029 en échec et 0030 en attente, sans rapport avec l'authentification). Le push GitHub/force-push reste non effectué (auth GitHub manquante).
+
+## 13. Audit du site déployé et corrections (2026-12-22 03:05–03:25, Europe/Paris)
+
+### Erreurs détectées avant correction
+
+1. **`GET https://h-med.pages.dev/` sans session → HTTP 200 avec le HTML complet de l'application** (puis redirection JavaScript vers `/static/login.html` → 308 → `/static/login`). Le chargement initial déclenchait des appels authentifiés en rafale : `/api/improvements/stats` 401, `/api/auth/me` 401 (erreurs console), et des ressources inutiles avant redirection.
+2. **Page `/static/login`** : le formulaire existait déjà, mais son script appelait automatiquement `/api/auth/me` au chargement → réponse 401 et erreur réseau dans la console. `auth-check.js` redirigeait encore vers `/static/login.html` (308 intermédiaire).
+3. **Boucle de connexion / accès bloqué après login réussi** : `POST /api/auth/login` retournait 200 avec cookie valide et `/api/auth/me` 200, mais `public/static/app.js` (handler `DOMContentLoaded` d'intro) exigeait `sessionStorage.getItem('authenticated') === 'true'` — drapeau supprimé par la session native — et redirigeait l'utilisateur authentifié vers `/static/login.html` (et `hideIntro()` faisait de même). L'utilisateur revenait donc sur la page de connexion / page d'état au lieu d'accéder à l'application.
+4. **`GET /api/production-fusion/2026-12-22` et `GET /api/production/2026-12-22?team=all` avec session admin → HTTP 500** : la requête fusion SELECTait `production_data.downtime_justified`, `impactTRS`, `impactTRG`, colonnes absentes du schéma `production_data` après migration 0025 ; le frontend réessayait en boucle et déclenchait des 429 en cascade.
+5. **Écritures/lectures incompatibles schéma post-0025** : `POST /api/production` sélectionnait `supervisor_comment` dans `production_data` (colonne absente) ; `POST /api/production/sync/push` mettait à jour `downtime_justified` (absente) ; le doublon legacy `POST /api/downtime-justifications` dans `index.tsx` mettait à jour `downtime_justified/impactTRS/impactTRG` (absentes).
+6. **Migration `0029_drop_operator_comment_column.sql` en échec** (`no such column: downtime_justified`, SQLite 7500) et `0030_cleanup_duplicate_hours.sql` en attente ; la migration 0029 recopiait des colonnes déjà supprimées par 0025.
+
+### Fichiers modifiés et corrections appliquées
+
+- `src/index.tsx` : route `GET /` asynchrone avec `getAuthUser(c)` et redirection serveur `302 Location: /static/login` si non authentifié ; suppression de `downtime_justified` dans `sync/push` ; le handler legacy `POST /api/downtime-justifications` ne touche plus qu'à `updated_at` (les impacts restent lus depuis `downtime_justifications`).
+- `src/routes/productionFusionRoutes.ts` : `is_justified` calculé par `EXISTS` sur `downtime_justifications`, `impact_trs`/`impact_trg` par sous-requêtes `COALESCE(..., 1)` ; plus de référence aux colonnes absentes de `production_data`.
+- `src/routes/production.ts` : `SELECT` de vérification après sauvegarde sans `supervisor_comment`.
+- `public/static/login.html` : suppression de l'appel automatique `/api/auth/me` au chargement (le formulaire, le label « Mot de passe administrateur », le bouton « Se connecter » et `fetch('/api/auth/login')` restent inchangés ; aucun `localStorage`/`sessionStorage`).
+- `public/static/auth-check.js` : `LOGIN_PATH = '/static/login'` (plus de 308 via `.html`).
+- `public/static/app.js` : suppression des deux contrôles `sessionStorage.getItem('authenticated')` et des deux redirections `/static/login.html` ; la session serveur est seule autorité.
+- `public/static/modules/auth-manager.js` : chemins legacy alignés sur `/static/login`.
+- `migrations/0029_drop_operator_comment_column.sql` : migration idempotente `SELECT 1;` documentée (schéma déjà purifié par 0025) ; appliquée avec `0030` sur la D1 distante, sauvegarde SQL préalable `webapp-remediation-2026-12-backups\d1-aic-760-production-2026-12-22-prefix0029.sql` (13 408 octets) ; `wrangler d1 migrations list DB --remote` → « No migrations to apply! ».
+- `tests/unit/audit-regressions.test.js` : 10 tests de régression (redirection serveur `/`, session admin `/` 200, absence de redirection legacy app.js, formulaire sans `/api/auth/me`, fusion depuis `downtime_justifications`, `/api/production/:date` 200, POST production sans `supervisor_comment`, justifications/sync sans colonnes legacy, migration 0029 no-op).
+- `docs/operations/EXECUTION_REPORT.md` : cet addendum.
+
+Commits : `4ed8a34` (correctifs backend/auth/root/migration + tests), `f0db9ee` (correctif boucle de redirection app.js + test), puis commit de ce rapport. `npx tsc --noEmit` : 0 erreur ; `npm test -- --runInBand` : **17 suites, 212 tests passés** ; `npx vite build` : exit 0, `dist/_worker.js` 420,07 Ko.
+
+### Résultats tests avant / après
+
+| Test | Attendu | Avant | Après | Statut |
+|---|---|---|---|---|
+| `GET /` sans session | 302 vers `/static/login` | 200 HTML complet de l'app, puis redirection JS ; console 401 (`/api/improvements/stats`, `/api/auth/me`) | **302**, `Location: /static/login` | OK |
+| `GET /static/login` (ou `/` suivi) | 200, formulaire visible | 200 formulaire, mais appel auto `/api/auth/me` → 401 console | **200**, label + bouton + `fetch('/api/auth/login')`, `calls_auth_me=False`, ancienne mention absente, `localStorage`/`sessionStorage` absents | OK |
+| Console navigateur page login (Chrome headless) | 0 erreur JS/réseau 404/500 | 401 `/api/auth/me` | **0 console error, 0 pageerror, 0 réponse ≥400, 0 requête échouée** | OK |
+| Console navigateur après connexion (Chrome headless) | Page app, 0 erreur | Redirection vers `/static/login.html` (sessionStorage absent), 500/429 API | URL `https://h-med.pages.dev/`, titre « Tableau de Production Cosmétique », 16 lignes, **0 erreur console/page/réseau** | OK |
+| Cookie après login (`POST /api/auth/login`) | `hmed_session` HttpOnly; Secure; SameSite=Lax | Cookie OK mais accès bounce vers login | **200** `success:true, user:{sub:admin, role:admin, via:session}` ; cookie `HttpOnly=True`, `Secure=True`, `Path=/`, durée ~9 h (Max-Age=28800), SameSite=Lax | OK |
+| `GET /api/auth/me` sans session | 401 | 401 | **401** `authenticated:false` | OK |
+| Session invalide (`hmed_session=invalid.token.signature`) | 401 | non testé avant | **401** `authenticated:false` (session expirée couverte par test unitaire) | OK |
+| `GET /api/health` sans session | 200 | 200 | **200** `status:ok, database:online` | OK |
+| `POST /api/production/reset/2026-12-22` sans session | 401 | 401 | **401** `{"success":false,"error":"Authentification requise"}` (aucune action destructive) | OK |
+| `GET /api/debug/justifications/2026-12-22` sans session | 401 | 401 | **401** | OK |
+| Connexion bon mot de passe → `/api/auth/me` avec cookie | 200 admin | 200 mais rebond UI vers login | **200** `authenticated:true, user:{sub:admin, role:admin, via:session}` | OK |
+| `GET /api/production/2026-12-22?team=all` avec session | 200 | **500** | **200**, `count:16`, données fusionnées | OK |
+| `GET /api/production-fusion/2026-12-22` avec session | 200 | **500** (puis 429 en rafale) | **200**, `count:16`, `is_justified`/impacts calculés | OK |
+| Routes protégées principales avec session (`history/days`, `palettisation`, `improvements/stats`, `comments-store/stats`, `downtime-justifications/stats`, `diagnostic/databases`, `backups`, `debug/justifications`) | 200 | certaines 200, fusion/production 500 | **toutes 200** | OK |
+| Mauvais mot de passe | 401 générique, pas de cookie | 401 | **401** `{"success":false,"error":"Échec de la connexion"}`, 0 cookie | OK |
+| Logout puis accès protégé | cookie effacé, accès 401 | cookie effacé mais rebond login | **200** logout, 0 cookie restant ; `/api/auth/me` **401**, `/api/production-fusion/2026-12-22` **401**, navigateur redirigé vers `/static/login` | OK |
+| Brute force même IP | 429 + Retry-After | limiteur déjà testé unitairement | statuts `401,401,401,401,401,429`, `Retry-After: 900`, message générique | OK |
+| Migrations D1 | 0029/0030 appliquées, aucune en attente | 0029 échec `no such column: downtime_justified`, 0030 en attente | **0029 ✅, 0030 ✅**, « No migrations to apply! » | OK |
+| `npx tsc --noEmit` | 0 erreur | (référence) 0 | **0 erreur** | OK |
+| `npm test -- --runInBand` | tous passent | 202 tests (avant ajout régressions) | **17 suites, 212 tests passés** | OK |
+| `npx vite build` | exit 0 | exit 0 | **exit 0**, `_worker.js` 420,07 Ko | OK |
+
+### Déploiements finaux
+
+- Déploiement de correction backend/auth : `97c3ab41-f98e-4023-98ef-de106f9dc3dd` (source `4ed8a34`).
+- Déploiement incluant le correctif frontend `app.js` : `78c42c44` (source `f0db9ee`), validé par audit Chrome headless.
+- Dernier déploiement de vérification (même build `f0db9ee`) : `6b3082df` puis redéploiement final de remise à zéro du limiteur en mémoire ; alias de production **https://h-med.pages.dev**.
+
+### Étapes pour se connecter manuellement
+
+1. Ouvrir `https://h-med.pages.dev/` dans un navigateur (ou navigation privée).
+2. Le serveur redirige vers `https://h-med.pages.dev/static/login` ; saisir le mot de passe administrateur dans le champ **« Mot de passe administrateur »**.
+3. Cliquer **« Se connecter »** ; l'application s'ouvre sur `https://h-med.pages.dev/` (tableau de production, session `hmed_session` HttpOnly/Secure/SameSite=Lax, 8 h).
+4. Le bouton de déconnexion de l'interface appelle `/api/auth/logout` puis ramène à la page de connexion ; toute nouvelle requête API sans cookie retourne 401.
+   Le mot de passe est récupérable localement par le propriétaire via la commande DPAPI fournie précédemment (fichier `C:\Users\blakh\.hmed-admin-password.dpapi`), sans valeur stockée côté client.
