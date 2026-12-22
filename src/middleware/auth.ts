@@ -1,13 +1,10 @@
 /**
- * Authentification serveur - H-MED
+ * Authentification serveur native - H-MED
  *
- * Deux modes d'authentification sont acceptes :
- * 1. Session signee HMAC-SHA256 (cookie HttpOnly; Secure; SameSite=Lax)
- *    emise par le backend avec SESSION_SECRET.
- * 2. JWT Cloudflare Access (en-tete CF-Access-Jwt-Assertion) verifie
- *    cryptographiquement contre les cles JWKS de l'equipe Access.
- *
- * Aucun mot de passe ni identite n'est defini dans ce module.
+ * Mode unique : session signee HMAC-SHA256 (cookie HttpOnly; Secure; SameSite=Lax)
+ * emise par le backend apres verification du mot de passe administrateur.
+ * Le hash PBKDF2-SHA256 sale est fourni uniquement par le secret Worker
+ * ADMIN_PASSWORD_HASH ; aucun mot de passe n'est code en dur dans ce module.
  */
 import type { Context, MiddlewareHandler } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
@@ -17,11 +14,7 @@ export const DEFAULT_SESSION_TTL_SECONDS = 8 * 60 * 60
 
 export interface AuthBindings {
   SESSION_SECRET?: string
-  ACCESS_TEAM_DOMAIN?: string
-  ACCESS_AUD?: string
-  ACCESS_JWKS_URL?: string
-  ACCESS_ADMIN_EMAILS?: string
-  ACCESS_DEFAULT_ROLE?: string
+  ADMIN_PASSWORD_HASH?: string
   ENVIRONMENT?: string
 }
 
@@ -29,7 +22,7 @@ export interface AuthUser {
   sub: string
   role: string
   email?: string
-  via: 'session' | 'cloudflare-access'
+  via: 'session'
   exp?: number
 }
 
@@ -54,7 +47,7 @@ interface SessionPayload extends SessionClaims {
 /**
  * Routes accessibles sans session :
  * - sante publique
- * - endpoints de session (le login serveur reste a brancher sur l'identite cible)
+ * - endpoints de session (login administrateur natif)
  * - synchronisation planifiee : authentifiee par CRON_SECRET dans la route elle-meme
  */
 const PUBLIC_API_PATHS = new Set([
@@ -160,102 +153,103 @@ export async function verifySessionToken(
   }
 }
 
-interface AccessJwtHeader {
-  alg?: string
-  kid?: string
+export const ADMIN_PASSWORD_HASH_ALGORITHM = 'pbkdf2-sha256'
+export const DEFAULT_ADMIN_PBKDF2_ITERATIONS = 100000
+const MIN_ADMIN_PBKDF2_ITERATIONS = 10000
+const MAX_ADMIN_PBKDF2_ITERATIONS = 600000
+const ADMIN_PASSWORD_SALT_BYTES = 16
+const ADMIN_PASSWORD_KEY_BITS = 256
+const MAX_ADMIN_PASSWORD_LENGTH = 1024
+
+/**
+ * Derive un hash PBKDF2-SHA256 sale au format :
+ * pbkdf2-sha256$<iterations>$<salt base64url>$<hash base64url>
+ * A utiliser cote serveur pour provisionner ADMIN_PASSWORD_HASH.
+ */
+export async function createAdminPasswordHash(
+  password: string,
+  options: { iterations?: number; salt?: Uint8Array } = {}
+): Promise<string> {
+  if (typeof password !== 'string' || password.length === 0 || password.length > MAX_ADMIN_PASSWORD_LENGTH) {
+    throw new Error('Invalid admin password')
+  }
+  const iterations = options.iterations ?? DEFAULT_ADMIN_PBKDF2_ITERATIONS
+  if (!Number.isInteger(iterations) || iterations < MIN_ADMIN_PBKDF2_ITERATIONS || iterations > MAX_ADMIN_PBKDF2_ITERATIONS) {
+    throw new Error('Invalid PBKDF2 iterations')
+  }
+  const salt = options.salt ?? crypto.getRandomValues(new Uint8Array(ADMIN_PASSWORD_SALT_BYTES))
+  if (salt.length < ADMIN_PASSWORD_SALT_BYTES) throw new Error('Invalid PBKDF2 salt')
+
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    key,
+    ADMIN_PASSWORD_KEY_BITS
+  )
+  return `${ADMIN_PASSWORD_HASH_ALGORITHM}$${iterations}$${toBase64Url(salt)}$${toBase64Url(new Uint8Array(bits))}`
 }
 
-interface AccessJwtPayload {
-  sub?: string
-  email?: string
-  aud?: string | string[]
-  iss?: string
-  exp?: number
-  nbf?: number
-}
-
-function normalizeTeamDomain(value: string): string {
-  return value.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
-}
-
-async function verifyAccessAssertion(
-  token: string,
-  env: AuthBindings | undefined
-): Promise<AuthUser | null> {
-  const teamDomain = env?.ACCESS_TEAM_DOMAIN ? normalizeTeamDomain(env.ACCESS_TEAM_DOMAIN) : ''
-  const expectedAud = env?.ACCESS_AUD
-  // Sans configuration Access complete, aucun jeton n'est accepte.
-  if (!teamDomain || !expectedAud) return null
-
-  const parts = token.split('.')
-  if (parts.length !== 3) return null
-
+/**
+ * Verifie la forme du hash configure (sans verifier le mot de passe).
+ * Permet de distinguer une configuration absente/malforme d'un mauvais mot de passe.
+ */
+export function isAdminPasswordHashFormatValid(storedHash: string | undefined): boolean {
+  if (typeof storedHash !== 'string') return false
+  const parts = storedHash.split('$')
+  if (parts.length !== 4 || parts[0] !== ADMIN_PASSWORD_HASH_ALGORITHM) return false
+  const iterations = Number(parts[1])
+  if (!Number.isInteger(iterations) || iterations < MIN_ADMIN_PBKDF2_ITERATIONS || iterations > MAX_ADMIN_PBKDF2_ITERATIONS) return false
   try {
-    const header = JSON.parse(decoder.decode(fromBase64Url(parts[0]))) as AccessJwtHeader
-    // RS256 uniquement : refuse alg=none et les algorithmes symetriques.
-    if (header.alg !== 'RS256' || !header.kid) return null
-
-    const jwksUrl = env?.ACCESS_JWKS_URL || `https://${teamDomain}/cdn-cgi/access/certs`
-    const response = await fetch(jwksUrl)
-    if (!response.ok) return null
-    const jwks = (await response.json()) as { keys?: Array<JsonWebKey & { kid?: string }> }
-    const jwk = jwks.keys?.find((key) => key.kid === header.kid && key.kty === 'RSA')
-    if (!jwk) return null
-
-    const key = await crypto.subtle.importKey(
-      'jwk',
-      jwk,
-      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-      false,
-      ['verify']
-    )
-    const valid = await crypto.subtle.verify(
-      'RSASSA-PKCS1-v1_5',
-      key,
-      fromBase64Url(parts[2]),
-      encoder.encode(`${parts[0]}.${parts[1]}`)
-    )
-    if (!valid) return null
-
-    const payload = JSON.parse(decoder.decode(fromBase64Url(parts[1]))) as AccessJwtPayload
-    const now = Math.floor(Date.now() / 1000)
-    if (typeof payload.exp !== 'number' || payload.exp <= now) return null
-    if (typeof payload.nbf === 'number' && payload.nbf > now + 60) return null
-
-    const issuer = typeof payload.iss === 'string' ? payload.iss.replace(/\/+$/, '') : ''
-    if (issuer !== `https://${teamDomain}`) return null
-
-    const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud]
-    if (!audiences.includes(expectedAud)) return null
-
-    const sub = typeof payload.sub === 'string' && payload.sub ? payload.sub : payload.email
-    if (!sub) return null
-
-    const email = typeof payload.email === 'string' ? payload.email : undefined
-    const adminEmails = (env?.ACCESS_ADMIN_EMAILS || '')
-      .split(',')
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean)
-    const role = email && adminEmails.includes(email.toLowerCase())
-      ? 'admin'
-      : (env?.ACCESS_DEFAULT_ROLE || 'operator')
-
-    return { sub, email, role, via: 'cloudflare-access', exp: payload.exp }
+    const salt = fromBase64Url(parts[2])
+    const expected = fromBase64Url(parts[3])
+    return salt.length >= ADMIN_PASSWORD_SALT_BYTES && expected.length === ADMIN_PASSWORD_KEY_BITS / 8
   } catch {
-    return null
+    return false
   }
 }
 
 /**
- * Retourne l'utilisateur authentifie pour la requete, ou null.
- * Un en-tete Access present mais invalide n'est jamais contourne par un cookie.
+ * Verifie un mot de passe administrateur contre ADMIN_PASSWORD_HASH.
+ * Retourne false (fail-closed) si le hash est absent ou malforme.
+ * La comparaison finale parcourt des octets de taille fixe sans retour anticipe.
  */
+export async function verifyAdminPassword(password: string, storedHash: string | undefined): Promise<boolean> {
+  if (typeof password !== 'string' || password.length === 0 || password.length > MAX_ADMIN_PASSWORD_LENGTH) return false
+  if (typeof storedHash !== 'string') return false
+  const parts = storedHash.split('$')
+  if (parts.length !== 4 || parts[0] !== ADMIN_PASSWORD_HASH_ALGORITHM) return false
+  const iterations = Number(parts[1])
+  if (!Number.isInteger(iterations) || iterations < MIN_ADMIN_PBKDF2_ITERATIONS || iterations > MAX_ADMIN_PBKDF2_ITERATIONS) return false
+
+  let salt: Uint8Array
+  let expected: Uint8Array
+  try {
+    salt = fromBase64Url(parts[2])
+    expected = fromBase64Url(parts[3])
+  } catch {
+    return false
+  }
+  if (salt.length < ADMIN_PASSWORD_SALT_BYTES || expected.length !== ADMIN_PASSWORD_KEY_BITS / 8) return false
+
+  try {
+    const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+      key,
+      ADMIN_PASSWORD_KEY_BITS
+    )
+    const actual = new Uint8Array(bits)
+    let diff = 0
+    for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ actual[i]
+    return diff === 0
+  } catch {
+    return false
+  }
+}
+
 export async function getAuthUser<E extends { Bindings: AuthBindings; Variables?: AuthVariables }>(
   c: Context<E>
 ): Promise<AuthUser | null> {
-  const assertion = c.req.header('CF-Access-Jwt-Assertion')
-  if (assertion) return verifyAccessAssertion(assertion, c.env)
-
   const token = getCookie(c, SESSION_COOKIE_NAME)
   const secret = c.env?.SESSION_SECRET
   if (!token || !secret) return null

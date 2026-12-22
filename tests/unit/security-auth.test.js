@@ -111,17 +111,25 @@ describe('Authentification serveur - requireAuth', () => {
     expect(response.status).toBe(401);
   });
 
-  test('refuse un en-tete Cloudflare Access non verifiable, meme avec un cookie valide', async () => {
-    const DB = createFakeD1();
-    const response = await worker.fetch(
-      request('/api/production-fusion/2025-12-01', {
-        cookie: await sessionCookie('admin'),
-        headers: { 'CF-Access-Jwt-Assertion': 'not.a.jwt' },
-      }),
-      { DB, SESSION_SECRET: TEST_SESSION_SECRET },
+  test('ignore un en-tete Cloudflare Access et ne s appuie que sur la session native', async () => {
+    const anonymous = await worker.fetch(
+      request('/api/auth/me', { headers: { 'CF-Access-Jwt-Assertion': 'not.a.jwt' } }),
+      { SESSION_SECRET: TEST_SESSION_SECRET },
       executionCtx
     );
-    expect(response.status).toBe(401);
+    expect(anonymous.status).toBe(401);
+
+    const authenticated = await worker.fetch(
+      request('/api/auth/me', {
+        cookie: await sessionCookie('admin', 'alice'),
+        headers: { 'CF-Access-Jwt-Assertion': 'not.a.jwt' },
+      }),
+      { SESSION_SECRET: TEST_SESSION_SECRET },
+      executionCtx
+    );
+    expect(authenticated.status).toBe(200);
+    const body = await authenticated.json();
+    expect(body.user).toMatchObject({ sub: 'alice', role: 'admin', via: 'session' });
   });
 });
 
