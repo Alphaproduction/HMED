@@ -10,12 +10,13 @@
     {
       "binding": "DB",
       "database_name": "aic-760-production",
-      "database_id": "44be7146-bc40-4e6e-81e9-e06064306641"
+      "database_id": "6f28074a-20da-43bf-bd57-0fd9e4190d63"
     },
     {
       "binding": "D2",
-      "database_name": "Historique de l'application web",
-      "database_id": "b7039627-ceb6-46b6-87bd-c85862667cc9"
+      "database_name": "h-med-history-d2",
+      "database_id": "badb712f-1b00-437b-b361-b91355adf9b0",
+      "migrations_dir": "migrations-d2"
     }
   ]
   
