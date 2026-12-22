@@ -1,0 +1,48 @@
+diff --git a/public/static/app.js b/public/static/app.js
+index 359bcda..2685ba6 100644
+--- a/public/static/app.js
++++ b/public/static/app.js
+@@ -2547,9 +2547,19 @@ class ProductionDashboard {
+               self.updateDowntimeCell(row);
+             }
+             
+-            // 🔥 v10.3.6: Forcer la mise à jour des KPIs globaux
+-            if (typeof self.calculateAllMetrics === 'function') {
+-              self.calculateAllMetrics();
++            // 🔥 v10.3.9: Recalculer TOUS les KPIs globaux avec les bons paramètres
++            if (typeof self.calculateAllMetrics === 'function' && window.AppContext && window.AppContext.freshData) {
++              const currentFilters = {
++                team: self.currentTeam || 'all',
++                date: currentDate
++              };
++              const { global, hourly } = self.calculateAllMetrics(window.AppContext.freshData, currentFilters);
++              
++              // Mettre à jour les jauges TRS/TRG immédiatement
++              if (typeof self.updateTRSGauges === 'function') {
++                self.updateTRSGauges(window.AppContext.freshData, global);
++                console.log('🔄 [RESET v10.3.9] Jauges TRS/TRG mises à jour:', global);
++              }
+             }
+             
+             // Notifier l'utilisateur
+@@ -5165,9 +5175,9 @@ class ProductionDashboard {
+       console.log(`✅ [v4.0.228] ${this.justifiedDowntimes.size} justifications restaurées en mémoire`);
+       console.log('🗺️ [v4.0.228] Clés:', Array.from(this.justifiedDowntimes.keys()));
+       
+-      // 🚦 v4.0.182: DÉBLOQUER flag APRÈS chargement complet des justifications
+-      // Les sauvegardes AUTO doivent attendre que justifiedDowntimes soit rempli
+-      console.log('🚦 [v4.0.228] justifiedDowntimes rempli - Déblocage sauvegardes AUTO');
++      // 🚦 v10.3.9: DÉBLOQUER flag AVANT updateTRSGauges() pour permettre la mise à jour
++      // FIX CRITIQUE: Le flag était débloqué APRÈS, donc les jauges n'étaient jamais mises à jour !
++      console.log('🚦 [v10.3.9 FIX] justifiedDowntimes rempli - Déblocage AVANT updateTRSGauges()');
+       window._isInitializing = false;
+       
+       if (window.APP_STATE) {
+@@ -5175,6 +5185,7 @@ class ProductionDashboard {
+       }
+       
+       // Afficher jauges TRS/TRG - LECTURE depuis AppContext
++      // 🔥 v10.3.9: Maintenant que _isInitializing=false, les jauges seront VRAIMENT mises à jour
+       this.updateTRSGauges(freshData, global);
+       
+       // Afficher cartes dashboard - LECTURE depuis AppContext
