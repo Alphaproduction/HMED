@@ -2,6 +2,14 @@
 # purge-history.sh - PREPARATION SEULEMENT, NON EXECUTE.
 # Reecrit l'historique git pour retirer les artefacts sensibles de tous les commits.
 # A VALIDER ET EXECUTER PAR UN HUMAIN, sur un clone de travail dedie, jamais en production.
+#
+# AVANT EXECUTION :
+#   1. SAUVEGARDE COMPLETE du depot : le script cree un bundle git --all dans le dossier parent.
+#      Le bundle contient encore les secrets : le conserver dans un emplacement securise.
+#   2. COORDINATION EQUIPE : la reecriture change tous les hashes ; un force-push
+#      (--force-with-lease) sera necessaire et tous les postes devront re-cloner.
+#   3. VERIFICATION POST-PURGE : `git log --all -- core` doit etre vide, de meme que
+#      `git log --all -- backups coverage '*.har' 'logs-*.txt'`.
 # Prerequis : git-filter-repo installe (pip install git-filter-repo).
 set -euo pipefail
 
