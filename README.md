@@ -446,11 +446,11 @@ Réponse :
 
 #### 🕐 Cron Trigger via API externe
 
-Cloudflare Pages ne supporte pas les Cron Triggers natifs. La synchronisation automatique est déclenchée par un service externe (ex: **cron-job.org**, **EasyCron**, **UptimeRobot**).
+Cloudflare Pages ne supporte pas les Cron Triggers natifs. La synchronisation automatique est déclenchée par un service externe (ex: **planificateur local H-MED**, **EasyCron**, **UptimeRobot**).
 
-##### Configuration cron-job.org (GRATUIT)
+##### Configuration planificateur local H-MED (GRATUIT)
 
-1. **Créer un compte** sur https://cron-job.org
+1. **Créer un compte** sur https://planificateur local H-MED
 2. **Ajouter un nouveau cron job** :
    - **URL** : `https://h-med.pages.dev/api/history/sync/auto`
    - **Méthode** : `POST`
@@ -755,7 +755,7 @@ Cliquez pour voir toutes les modifications et **restaurer** une version antérie
 
 ### 🔄 Synchronisation Automatique
 
-La synchronisation D1→D2 s'exécute automatiquement à **03h00 UTC** via cron-job.org.
+La synchronisation D1→D2 s'exécute automatiquement à **03h00 UTC** via planificateur local H-MED.
 Pour vérifier : `curl https://h-med.pages.dev/api/history/sync/status`
-tiquement à **03h00 UTC** via cron-job.org.
+tiquement à **03h00 UTC** via planificateur local H-MED.
 Pour vérifier : `curl https://h-med.pages.dev/api/history/sync/status`

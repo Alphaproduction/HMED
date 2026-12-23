@@ -18,11 +18,21 @@ const {
   DEFAULT_TOKEN_TTL_MS,
 } = require('./security/local-guard.cjs');
 const { SecretsError, ensureLocalSecrets } = require('./security/secrets.cjs');
+const {
+  assertSafeStorageAvailable,
+  loadExistingLocalSecrets,
+  createSetupProvisioner,
+} = require('./security/setup-flow.cjs');
+const { createSyncSchedulerBridge } = require('./engine/sync-scheduler-bridge.cjs');
+const { resolveConfigPath, ensureLocalConfig } = require('./engine/local-config.cjs');
 
 const APP_TITLE = 'H-MED Desktop';
 const ENGINE_ENTRY = path.join(__dirname, 'engine', 'local-server.cjs');
 const NETWORK_ENTRY = path.join(__dirname, 'network', 'worker.cjs');
 const PRELOAD_ENTRY = path.join(__dirname, 'preload.cjs');
+const SETUP_HTML_ENTRY = path.join(__dirname, 'setup.html');
+const SETUP_PRELOAD_ENTRY = path.join(__dirname, 'setup-preload.cjs');
+const SETUP_IPC_CHANNEL = 'hmed:setup:provision-admin';
 const ENGINE_START_TIMEOUT_MS = 15000;
 const DEFAULT_HONO_APP_BUNDLE = path.join('desktop-build', 'hono-app.cjs');
 
@@ -98,6 +108,21 @@ function attachNavigationGuards(contents, options = {}) {
   contents.on('will-attach-webview', (event) => {
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
   });
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+
+/** Fenêtre de première configuration : aucune navigation, aucun popup, aucune webview. */
+function attachStrictNavigationGuards(contents) {
+  if (!contents || typeof contents.on !== 'function' || typeof contents.setWindowOpenHandler !== 'function') {
+    throw codedError('INVALID_WEBCONTENTS');
+  }
+  const block = (event) => {
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+  };
+  contents.on('will-navigate', block);
+  contents.on('will-redirect', block);
+  contents.on('will-frame-navigate', block);
+  contents.on('will-attach-webview', block);
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
@@ -185,6 +210,10 @@ function resolveRuntimeConfig(app, env = {}) {
     dataDir: (typeof env.HMED_DATA_DIR === 'string' && env.HMED_DATA_DIR.trim().length > 0)
       ? path.resolve(env.HMED_DATA_DIR)
       : path.join(env.LOCALAPPDATA || (app && typeof app.getPath === 'function' ? app.getPath('appData') : os.homedir()), 'H-MED', 'data'),
+    // Port loopback stable par installation : preserve l'origine localStorage/IndexedDB.
+    configPath: (typeof env.HMED_CONFIG_DIR === 'string' && env.HMED_CONFIG_DIR.trim().length > 0)
+      ? path.join(path.resolve(env.HMED_CONFIG_DIR), 'config.json')
+      : resolveConfigPath({ env }),
   };
 }
 
@@ -217,19 +246,119 @@ async function initializeLocalSecrets(options = {}) {
   return { provisioned: true, secrets };
 }
 
+function loadProvisioningModule(appModulePath) {
+  if (typeof appModulePath !== 'string' || appModulePath.length === 0) {
+    throw codedError('APP_MODULE_LOAD_FAILED');
+  }
+  let mod;
+  try {
+    // eslint-disable-next-line global-require, import/no-dynamic-require
+    mod = require(appModulePath);
+  } catch {
+    throw codedError('APP_MODULE_LOAD_FAILED');
+  }
+  const app = mod && mod.default && typeof mod.default.fetch === 'function'
+    ? mod.default
+    : (mod && typeof mod.fetch === 'function' ? mod : null);
+  const fromDefault = mod && mod.default && typeof mod.default.provisionAdminHash === 'function'
+    ? mod.default.provisionAdminHash
+    : null;
+  const provisionAdminHash = mod && typeof mod.provisionAdminHash === 'function'
+    ? mod.provisionAdminHash
+    : fromDefault;
+  return Object.freeze({ module: mod, app, provisionAdminHash });
+}
+
 function loadProvisioningCallback(appModulePath) {
   if (!appModulePath) return undefined;
   try {
-    // eslint-disable-next-line global-require, import/no-dynamic-require
-    const mod = require(appModulePath);
-    if (mod && typeof mod.provisionAdminHash === 'function') return mod.provisionAdminHash;
-    if (mod && mod.default && typeof mod.default.provisionAdminHash === 'function') {
-      return mod.default.provisionAdminHash;
-    }
+    const loaded = loadProvisioningModule(appModulePath);
+    return typeof loaded.provisionAdminHash === 'function' ? loaded.provisionAdminHash : undefined;
   } catch {
     return undefined;
   }
-  return undefined;
+}
+
+/**
+ * Ouvre la fenêtre de configuration admin et attend le provisioning réussi.
+ * En cas de fermeture volontaire, rejette avec SETUP_CANCELLED sans rien écrire.
+ */
+function runFirstLaunchSetup(electron, options) {
+  const { runtime, safeStorage, provisionAdminHash } = options;
+  if (!electron || !electron.BrowserWindow || !electron.ipcMain) {
+    return Promise.reject(codedError('SETUP_UNAVAILABLE'));
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let setupWindow = null;
+    let provisioner = null;
+    const cleanup = () => {
+      try {
+        if (typeof electron.ipcMain.removeHandler === 'function') {
+          electron.ipcMain.removeHandler(SETUP_IPC_CHANNEL);
+        }
+      } catch { /* handler déjà retiré */ }
+    };
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      fn(value);
+    };
+    try {
+      assertSafeStorageAvailable(safeStorage);
+      setupWindow = new electron.BrowserWindow({
+        width: 640,
+        height: 660,
+        resizable: false,
+        minimizable: false,
+        maximizable: false,
+        show: false,
+        title: 'H-MED — Première configuration',
+        autoHideMenuBar: true,
+        backgroundColor: '#f1f5f9',
+        webPreferences: buildWebPreferences(SETUP_PRELOAD_ENTRY, {
+          isPackaged: electron.app && electron.app.isPackaged === true,
+        }),
+      });
+      attachStrictNavigationGuards(setupWindow.webContents);
+      provisioner = createSetupProvisioner({
+        secretsPath: runtime.secretsPath,
+        safeStorage,
+        provisionAdminHash,
+        onProvisioned: (secrets) => {
+          finish(resolve, secrets);
+          setTimeout(() => {
+            try {
+              const destroyed = typeof setupWindow.isDestroyed === 'function' && setupWindow.isDestroyed();
+              if (!destroyed) setupWindow.close();
+            } catch { /* fenêtre déjà fermée */ }
+          }, 0);
+        },
+      });
+      electron.ipcMain.handle(SETUP_IPC_CHANNEL, async (event, payload) => {
+        if (!setupWindow || !event || event.sender !== setupWindow.webContents) {
+          return { ok: false, errorCode: 'SETUP_FORBIDDEN', message: 'Requête refusée.' };
+        }
+        if (event.senderFrame && setupWindow.webContents.mainFrame
+          && event.senderFrame !== setupWindow.webContents.mainFrame) {
+          return { ok: false, errorCode: 'SETUP_FORBIDDEN', message: 'Requête refusée.' };
+        }
+        return provisioner.handleRequest(payload);
+      });
+      setupWindow.once('ready-to-show', () => {
+        if (setupWindow) setupWindow.show();
+      });
+      setupWindow.on('closed', () => {
+        if (!settled) finish(reject, codedError('SETUP_CANCELLED'));
+      });
+      Promise.resolve(setupWindow.loadFile(SETUP_HTML_ENTRY)).catch(() => {
+        finish(reject, codedError('SETUP_WINDOW_LOAD_FAILED'));
+      });
+    } catch (error) {
+      finish(reject, error);
+    }
+  });
 }
 
 function startLocalEngine(electron, options) {
@@ -276,6 +405,7 @@ function startLocalEngine(electron, options) {
     appModulePath: options.appModulePath,
     appEnv: options.appEnv,
     dataDir: options.dataDir,
+    port: options.port,
   });
   return ready.then((port) => ({
     child,
@@ -298,8 +428,10 @@ function bootstrapDesktop(electron) {
   let mainWindow = null;
   let engineChild = null;
   let networkChild = null;
+  let syncBridge = null;
   let localOrigin = null;
   let shuttingDown = false;
+  let quitAfterCleanup = false;
 
   const gotLock = electron.app.requestSingleInstanceLock();
   if (!gotLock) {
@@ -329,8 +461,34 @@ function bootstrapDesktop(electron) {
     engineChild = null;
   };
 
-  electron.app.on('before-quit', () => { shuttingDown = true; });
-  electron.app.on('will-quit', stopChildren);
+  const stopAll = async () => {
+    if (syncBridge) {
+      const bridge = syncBridge;
+      syncBridge = null;
+      try { await bridge.stop(); } catch { /* arrêt best-effort */ }
+    }
+    stopChildren();
+  };
+
+  electron.app.on('before-quit', () => {
+    shuttingDown = true;
+    if (syncBridge) syncBridge.stop().catch(() => {});
+  });
+  electron.app.on('will-quit', (event) => {
+    if (quitAfterCleanup) {
+      stopChildren();
+      return;
+    }
+    if (syncBridge || engineChild || networkChild) {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      quitAfterCleanup = true;
+      Promise.resolve().then(stopAll).catch(() => {}).finally(() => {
+        try { electron.app.quit(); } catch { /* ignore */ }
+      });
+      return;
+    }
+    stopChildren();
+  });
   electron.app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') electron.app.quit();
   });
@@ -341,20 +499,37 @@ function bootstrapDesktop(electron) {
       const defaultSession = electron.session.defaultSession;
       attachPermissionHandlers(defaultSession);
 
-      let appEnv = {};
-      const createAdminHash = loadProvisioningCallback(runtime.appModulePath);
-      const secretState = await initializeLocalSecrets({
-        safeStorage: electron.safeStorage,
-        secretsPath: runtime.secretsPath,
-        createAdminHash,
-      });
-      if (secretState.provisioned) {
-        appEnv = {
-          SESSION_SECRET: secretState.secrets.sessionSecret,
-          ADMIN_PASSWORD_HASH: secretState.secrets.adminPasswordHash,
-        };
+      let secrets;
+      if (runtime.secretsPath && fs.existsSync(runtime.secretsPath)) {
+        secrets = await loadExistingLocalSecrets({
+          secretsPath: runtime.secretsPath,
+          safeStorage: electron.safeStorage,
+        });
+      } else {
+        // Refus fermé AVANT toute fenêtre de saisie si le coffre Windows est indisponible.
+        assertSafeStorageAvailable(electron.safeStorage);
+        const provisioning = loadProvisioningModule(runtime.appModulePath);
+        if (typeof provisioning.provisionAdminHash !== 'function') {
+          throw codedError('PROVISIONING_CALLBACK_MISSING');
+        }
+        secrets = await runFirstLaunchSetup(electron, {
+          runtime,
+          safeStorage: electron.safeStorage,
+          provisionAdminHash: provisioning.provisionAdminHash,
+        });
       }
 
+      // CRON_SECRET éphémère : mémoire uniquement, transmis au moteur via appEnv.
+      const cronSecret = crypto.randomBytes(32).toString('base64url');
+      const appEnv = {
+        SESSION_SECRET: secrets.sessionSecret,
+        ADMIN_PASSWORD_HASH: secrets.adminPasswordHash,
+        CRON_SECRET: cronSecret,
+      };
+      // Port stable persiste dans %LOCALAPPDATA%\\H-MED\\config.json (ou HMED_CONFIG_DIR).
+      // Aucun repli silencieux : si le port persiste est occupe, le moteur renvoie PORT_IN_USE
+      // et l'application s'arrete avec un message recuperable sans reecrire la configuration.
+      const localConfig = await ensureLocalConfig({ env: process.env, configPath: runtime.configPath });
       const localToken = crypto.randomBytes(32).toString('base64url');
       const engine = await startLocalEngine(electron, {
         token: localToken,
@@ -363,6 +538,7 @@ function bootstrapDesktop(electron) {
         appModulePath: runtime.appModulePath,
         appEnv,
         dataDir: runtime.dataDir,
+        port: localConfig.config.port,
         timeoutMs: ENGINE_START_TIMEOUT_MS,
       });
       engineChild = engine.child;
@@ -378,6 +554,29 @@ function bootstrapDesktop(electron) {
           callback({ requestHeaders: details.requestHeaders });
         }
       );
+
+      // Config locale de la sync : HMED_SYNC_HOUR (défaut 3h) et HMED_SYNC_INTERVAL_MS (secours).
+      // Un échec du planificateur ne bloque jamais le démarrage de l'application.
+      try {
+        syncBridge = createSyncSchedulerBridge({
+          port: engine.port,
+          localToken,
+          cronSecret,
+          env: process.env,
+          onError: (name, code) => {
+            const safeName = String(name).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'sync';
+            const safeCode = String(code).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 48) || 'SYNC_FAILED';
+            process.stderr.write(`[hmed-desktop] sync ${safeName} echec (${safeCode})\n`);
+          },
+        });
+        syncBridge.start();
+      } catch (error) {
+        syncBridge = null;
+        const code = error && typeof error.code === 'string'
+          ? error.code.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 64)
+          : 'SYNC_SCHEDULER_UNAVAILABLE';
+        process.stderr.write(`[hmed-desktop] planificateur sync indisponible (${code})\n`);
+      }
 
       if (runtime.networkEnabled) {
         networkChild = startNetworkWorker(electron);
@@ -405,8 +604,15 @@ function bootstrapDesktop(electron) {
         ? error.code.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 64)
         : 'DESKTOP_START_FAILED';
       process.stderr.write(`[hmed-desktop] démarrage impossible (${code || 'DESKTOP_START_FAILED'})\n`);
-      if (!shuttingDown && electron.dialog && typeof electron.dialog.showErrorBox === 'function') {
-        try { electron.dialog.showErrorBox('H-MED', `Impossible de démarrer H-MED (${code || 'DESKTOP_START_FAILED'}).`); } catch { /* ignore */ }
+      if (code !== 'SETUP_CANCELLED' && !shuttingDown && electron.dialog && typeof electron.dialog.showErrorBox === 'function') {
+        try {
+          const message = code === 'PORT_IN_USE'
+            ? 'Le port local H-MED persiste est deja utilise par un autre programme. Liberez ce port puis relancez H-MED. La configuration et les preferences locales ne sont pas modifiees automatiquement.'
+            : (code === 'LOCAL_CONFIG_CORRUPT' || code === 'LOCAL_CONFIG_INVALID')
+              ? 'La configuration locale H-MED est invalide ou corrompue. Corrigez ou restaurez le fichier de configuration apres sauvegarde ; il n a pas ete ecrase automatiquement.'
+              : `Impossible de dÃ©marrer H-MED (${code || 'DESKTOP_START_FAILED'}).`;
+          electron.dialog.showErrorBox('H-MED', message);
+        } catch { /* ignore */ }
       }
       electron.app.quit();
     }
@@ -424,11 +630,18 @@ module.exports = {
   buildWebPreferences,
   isAllowedAppUrl,
   attachNavigationGuards,
+  attachStrictNavigationGuards,
   attachPermissionHandlers,
   withLocalTokenHeader,
   resolveRuntimeConfig,
   initializeLocalSecrets,
+  loadProvisioningModule,
+  loadProvisioningCallback,
+  runFirstLaunchSetup,
   startLocalEngine,
   startNetworkWorker,
   bootstrapDesktop,
+  SETUP_HTML_ENTRY,
+  SETUP_PRELOAD_ENTRY,
+  SETUP_IPC_CHANNEL,
 };

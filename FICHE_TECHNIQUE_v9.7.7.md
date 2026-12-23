@@ -245,7 +245,7 @@ webapp/
 4. Purge D1 des données > 7 jours (si D2 complète)
 5. Enregistrement dans le journal d'audit
 
-### Configuration cron-job.org
+### Configuration planificateur local H-MED
 
 ```
 URL: https://ch09.pages.dev/api/history/sync/auto

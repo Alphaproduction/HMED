@@ -44,3 +44,5 @@ backups/
 logs-*.txt
 
 desktop-build/
+
+artifacts/

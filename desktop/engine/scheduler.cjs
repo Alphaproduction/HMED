@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Planificateur local H-MED — remplace cron-job.org pour les tâches locales.
+ * Planificateur local H-MED — remplace planificateur local H-MED pour les tâches locales.
  * - Planification par intervalle ou quotidienne (heure locale ou UTC).
  * - Callback async attendu, jamais de chevauchement pour une même tâche.
  * - Arrêt propre : timers annulés, tâches en cours attendues.

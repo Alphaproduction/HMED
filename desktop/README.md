@@ -1,6 +1,6 @@
 # H-MED Desktop — socle Electron local/offline-first
 
-Architecture validée : **Electron + Hono existant sur `127.0.0.1` (port éphémère) + adaptateur D1-compatible `better-sqlite3` + outbox/arbitre central (cible) + deux SQLite séparés + moteur local `utilityProcess` + moteur réseau `utilityProcess` séparé et désactivé par défaut + jeton 256 bits par lancement + NSIS x64 + signature Authenticode**.
+Architecture validée : **Electron + Hono existant sur `127.0.0.1` (port stable persistant par installation, jeton 256 bits par lancement) + adaptateur D1-compatible `better-sqlite3` + outbox/arbitre central (cible) + deux SQLite séparés + moteur local `utilityProcess` + moteur réseau `utilityProcess` séparé et désactivé par défaut + NSIS x64 + signature Authenticode**.
 
 ## Fichiers
 
@@ -8,8 +8,8 @@ Architecture validée : **Electron + Hono existant sur `127.0.0.1` (port éphém
 |---|---|
 | `main.cjs` | Processus principal : instance unique, fenêtre, preload, permissions/navigation verrouillées, `safeStorage`, jeton 256 bits en mémoire, injection d'en-tête via `session.webRequest`, lancement des `utilityProcess` local/réseau |
 | `preload.cjs` | Pont minimal `contextBridge` (`window.hmedDesktop`), aucun jeton, aucun accès Node/SQL |
-| `engine/local-server.cjs` | Serveur HTTP `127.0.0.1` port éphémère, garde avant toutes routes, statiques anti-traversée, chargement du bundle Hono, ouverture `production.db`/`history.db`, migrations baseline |
-| `engine/scheduler.cjs` | Planificateur local (intervalle/quotidien, sans chevauchement, arrêt propre) en remplacement de `cron-job.org` |
+| `engine/local-server.cjs` | Serveur HTTP `127.0.0.1` (port stable fourni par `local-config.cjs`, `PORT_IN_USE` explicite sans repli), garde avant toutes routes, statiques anti-traversée, chargement du bundle Hono, ouverture `production.db`/`history.db`, migrations baseline |
+| `engine/scheduler.cjs` | Planificateur local (intervalle/quotidien, sans chevauchement, arrêt propre) en remplacement de `planificateur local H-MED` |
 | `engine/hono-entry.ts` | Entrée esbuild du backend Hono existant (`src/index.tsx`) + helper de provisioning mot de passe |
 | `network/worker.cjs` | `utilityProcess` réseau optionnel, sortant uniquement, désactivé sauf `HMED_DESKTOP_NETWORK=1` |
 | `network/connectivity.cjs` | Machine `offline/connecting/online/degraded`, sonde HTTP(S) réelle avec timeout, backoff + jitter |

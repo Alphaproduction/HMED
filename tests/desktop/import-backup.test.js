@@ -30,6 +30,28 @@ const {
   restoreDatabase,
 } = require('../../desktop/storage/backup.cjs');
 
+// R2 : helper de verification des erreurs SQLite (SqliteError d'un autre realm
+// Jest apres chargement de better-sqlite3 par un autre fichier de test).
+function expectThrows(fn) {
+  return {
+    toThrow(pattern) {
+      let error = null;
+      try {
+        fn();
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).not.toBeNull();
+      const message = error === null || error === undefined ? '' : String(error.message || error);
+      if (pattern instanceof RegExp) {
+        expect(message).toMatch(pattern);
+      } else if (typeof pattern === 'string') {
+        expect(message).toContain(pattern);
+      }
+    },
+  };
+}
+
 const openDbs = [];
 const tempDirs = [];
 const FIXED_DATE = '2026-01-02T03:04:05.000Z';
@@ -358,7 +380,7 @@ describe('export / import logique D1-D2', () => {
     expect(
       target.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'trigger'").get().count
     ).toBe(6);
-    expect(() => target.prepare("UPDATE production_data SET operator_comment = 'modifié'").run()).toThrow(
+    expectThrows(() => target.prepare("UPDATE production_data SET operator_comment = 'modifié'").run()).toThrow(
       /Interdiction formelle/
     );
     expect(checkDatabaseIntegrity(target).ok).toBe(true);

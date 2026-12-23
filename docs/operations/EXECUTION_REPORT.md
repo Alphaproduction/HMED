@@ -59,7 +59,7 @@ Flag `ENABLE_LEGACY_D1_ROUTES` : valeur retenue **`false`** en production (les r
 - **D1/D2** : bases de production introuvables sur le compte cible (`wrangler d1 list` vide ; IDs de `wrangler.jsonc` en erreur 7404) — accès D1/D2 et sauvegardes impossibles.
 - **Secrets du core dump** (jeton API Cloudflare, clés privées) : pas d'identification des secrets concernés ni d'accès à leur émetteur pour révocation/rotation.
 - **IdP / compte partagé** : aucun accès à l'annuaire ou à l'émetteur d'identité pour changer le mot de passe partagé et supprimer le compte retiré.
-- **Scheduler externe (ex. cron-job.org)** : aucun accès pour mettre à jour l'en-tête `x-cron-secret` avec le nouveau `CRON_SECRET` ; l'ancienne valeur est invalidée.
+- **Scheduler externe (ex. planificateur local H-MED)** : aucun accès pour mettre à jour l'en-tête `x-cron-secret` avec le nouveau `CRON_SECRET` ; l'ancienne valeur est invalidée.
 - **Coordination d'équipe** : non acquise pour le force-push après réécriture d'historique ; le force-push n'a donc pas été exécuté (en plus de l'auth GitHub manquante).
 
 ## 4. Actions humaines restantes

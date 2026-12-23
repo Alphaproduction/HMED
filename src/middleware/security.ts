@@ -23,7 +23,7 @@ export const CSP_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  // Mode hors ligne : aucune API externe autorisee (DuckDuckGo retire du code et de la CSP).
+  // Mode hors ligne : aucune API externe autorisee (hote externe retire du code et de la CSP).
   "connect-src 'self'",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",

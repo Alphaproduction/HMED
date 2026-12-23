@@ -13,6 +13,12 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
     bundle: true, platform: 'node', format: 'cjs', target: 'node22',
     outfile: path.join(outdir, 'hono-app.cjs'),
     external: ['better-sqlite3', 'electron'],
+    plugins: [{
+      name: 'hmed-local-self-url-stub',
+      setup(build) {
+        build.onResolve({ filter: /(^|\/)config\/self-url(\.ts)?$/ }, () => ({ path: path.join(root, 'desktop/engine/self-url-local.ts') }));
+      },
+    }],
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
     legalComments: 'none',
     logLevel: 'warning',

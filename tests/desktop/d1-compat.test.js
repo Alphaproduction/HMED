@@ -2,10 +2,35 @@
 'use strict';
 
 const Database = require('better-sqlite3');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const {
   createD1Adapter,
   splitSqlStatements,
 } = require('../../desktop/storage/d1-compat.cjs');
+const { openLocalDatabases } = require('../../desktop/storage/databases.cjs');
+
+// R2 : better-sqlite3 est un module natif partage entre les fichiers de test
+// d'un meme processus Jest. La classe SqliteError qu'il leve appartient au
+// contexte (realm) du premier fichier qui l'a charge ; dans un fichier
+// execute ensuite, expect(promise).rejects.toThrow() de Jest ne la reconnait
+// plus comme une Error (isError=false du realm courant) et echoue avec
+// "Received function did not throw". Ces helpers capturent le rejet et
+// verifient le message sans dependre de instanceof Error inter-contextes.
+async function captureRejection(promise) {
+  try {
+    await promise;
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+function messageOf(error) {
+  if (error === null || error === undefined) return '';
+  return String(error.message || error);
+}
 
 function createMemoryAdapter() {
   const raw = new Database(':memory:');
@@ -148,7 +173,9 @@ describe('adaptateur D1-compatible better-sqlite3', () => {
     await expect(
       db.prepare('SELECT :a AS a, :b AS b').bind({ a: 1 }).first()
     ).rejects.toThrow();
-    await expect(db.prepare('SELECT * FROM table_inexistante').all()).rejects.toThrow();
+    const missingTableError = await captureRejection(db.prepare('SELECT * FROM table_inexistante').all());
+    expect(missingTableError).not.toBeNull();
+    expect(messageOf(missingTableError)).toMatch(/no such table/i);
   });
 
   test('conserve Unicode, accents, NULL et chaînes numériques sans altération', async () => {
@@ -180,9 +207,11 @@ describe('adaptateur D1-compatible better-sqlite3', () => {
     expect(row).toEqual({ produced: 100, compliant: 90, rejected: 10 });
 
     await db.prepare('INSERT INTO items (name) VALUES (?)').bind('alpha').run();
-    await expect(
+    const duplicateError = await captureRejection(
       db.prepare('INSERT INTO items (name) VALUES (?)').bind('alpha').run()
-    ).rejects.toThrow(/UNIQUE/);
+    );
+    expect(duplicateError).not.toBeNull();
+    expect(messageOf(duplicateError)).toMatch(/UNIQUE/);
   });
 
   test('une instruction bindée est réutilisable plusieurs fois', async () => {
@@ -224,13 +253,15 @@ describe('adaptateur D1-compatible better-sqlite3', () => {
   test('batch est atomique et annule toutes les écritures en cas d’erreur', async () => {
     await db.prepare('INSERT INTO items (name, qty) VALUES (?, ?)').bind('existant', 1).run();
 
-    await expect(
+    const batchError = await captureRejection(
       db.batch([
         db.prepare('INSERT INTO items (name, qty) VALUES (?, ?)').bind('nouveau-1', 2),
         db.prepare('UPDATE items SET qty = ? WHERE name = ?').bind(99, 'existant'),
         db.prepare('INSERT INTO items (name, qty) VALUES (?, ?)').bind('existant', 3),
       ])
-    ).rejects.toThrow(/UNIQUE/);
+    );
+    expect(batchError).not.toBeNull();
+    expect(messageOf(batchError)).toMatch(/UNIQUE/);
 
     const rows = await db.prepare('SELECT name, qty FROM items ORDER BY id').all();
     expect(rows.results).toEqual([{ name: 'existant', qty: 1 }]);
@@ -245,13 +276,15 @@ describe('adaptateur D1-compatible better-sqlite3', () => {
       );
     `);
 
-    await expect(
+    const foreignKeyError = await captureRejection(
       db.batch([
         db.prepare('INSERT INTO parents (id) VALUES (?)').bind(1),
         db.prepare('INSERT INTO children (parent_id) VALUES (?)').bind(1),
         db.prepare('INSERT INTO children (parent_id) VALUES (?)').bind(999),
       ])
-    ).rejects.toThrow(/FOREIGN KEY/);
+    );
+    expect(foreignKeyError).not.toBeNull();
+    expect(messageOf(foreignKeyError)).toMatch(/FOREIGN KEY/);
 
     expect(await db.prepare('SELECT COUNT(*) AS count FROM parents').first('count')).toBe(0);
     expect(await db.prepare('SELECT COUNT(*) AS count FROM children').first('count')).toBe(0);
@@ -372,5 +405,45 @@ describe('adaptateur D1-compatible better-sqlite3', () => {
       ['x', 1],
       ['y', 2],
     ]);
+  });
+});
+
+describe('Isolation de deux bases temporaires (non-regression R2)', () => {
+  test('deux dataDir mkdtempSync distincts restent isoles et ne partagent aucun singleton', async () => {
+    const dirA = fs.mkdtempSync(path.join(os.tmpdir(), 'hmed-iso-a-'));
+    const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'hmed-iso-b-'));
+    let a;
+    let b;
+    try {
+      a = openLocalDatabases({ dataDir: dirA });
+      b = openLocalDatabases({ dataDir: dirB });
+
+      expect(dirA).not.toBe(dirB);
+      expect(a.productionPath).not.toBe(b.productionPath);
+      expect(a.historyPath).not.toBe(b.historyPath);
+      expect(a.DB).not.toBe(b.DB);
+      expect(a.D2).not.toBe(b.D2);
+
+      await a.DB.exec('CREATE TABLE iso_test (id INTEGER PRIMARY KEY, label TEXT)');
+      await a.DB.prepare('INSERT INTO iso_test (label) VALUES (?)').bind('A').run();
+
+      const tablesA = await a.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'iso_test'").all();
+      const tablesB = await b.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'iso_test'").all();
+      expect(tablesA.results).toHaveLength(1);
+      expect(tablesB.results).toHaveLength(0);
+
+      await b.DB.exec('CREATE TABLE iso_test (id INTEGER PRIMARY KEY, label TEXT)');
+      await b.DB.prepare('INSERT INTO iso_test (label) VALUES (?)').bind('B').run();
+
+      const rowsA = await a.DB.prepare('SELECT label FROM iso_test ORDER BY id').all();
+      const rowsB = await b.DB.prepare('SELECT label FROM iso_test ORDER BY id').all();
+      expect(rowsA.results).toEqual([{ label: 'A' }]);
+      expect(rowsB.results).toEqual([{ label: 'B' }]);
+    } finally {
+      if (a) a.close();
+      if (b) b.close();
+      fs.rmSync(dirA, { recursive: true, force: true });
+      fs.rmSync(dirB, { recursive: true, force: true });
+    }
   });
 });

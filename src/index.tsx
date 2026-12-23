@@ -1,4 +1,5 @@
 declare const __APP_VERSION__: string
+import { resolveSelfUrl } from './config/self-url'
 import { Hono, type MiddlewareHandler } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { serverError, onError, getErrorMessage } from './middleware/errors'
@@ -199,16 +200,16 @@ const adminLoginSchema = z.object({ password: z.string().min(1).max(1024) }).str
 
 function expectedLoginOrigin(c: { env?: Bindings; req: { url: string } }): string {
   // En mode local, l'origine de reference est toujours l'origine loopback de la requete :
-  // ignorer un eventuel SELF_URL Cloudflare herite de la configuration web.
+  // ignorer toute URL publique heritee de la configuration web.
   if (c.env?.LOCAL_MODE === 'true') {
     return new URL(c.req.url).origin
   }
-  const selfUrl = c.env?.SELF_URL?.trim()
+  const selfUrl = resolveSelfUrl(c.env)
   if (selfUrl) {
     try {
       return new URL(selfUrl).origin
     } catch {
-      // SELF_URL malformee : repli sur l'origine de la requete.
+      // URL publique malformee : repli sur l'origine de la requete.
     }
   }
   return new URL(c.req.url).origin

@@ -1549,7 +1549,7 @@ historyRoutes.post('/sync', async (c) => {
 
 // ============================================================
 // 🔥 v9.6.25: SYNCHRONISATION AUTOMATIQUE NOCTURNE (CRON)
-// Route à appeler via cron-job.org ou autre service externe
+// Route à appeler par le planificateur local (ou un service externe autorise)
 // Synchronise la veille et purge les données > 7 jours de D1
 // ============================================================
 historyRoutes.post('/sync/auto', async (c) => {
@@ -1626,6 +1626,13 @@ historyRoutes.post('/sync/auto', async (c) => {
     }
     const records = (productionData.results || []) as unknown as ProductionRow[]
     const justifications = (justifData.results || []) as unknown as JustifRow[]
+    // D2 conserve quantity_produced/quantity_compliant en TEXT : un nombre lie tel quel
+    // par better-sqlite3 peut devenir '321.0' au lieu de '321'. On fixe la representation
+    // textuelle sans modifier la valeur metier (321 -> '321', '00' -> '00').
+    const toArchiveText = (value: string | number | null | undefined): string | null => {
+      if (value === null || value === undefined) return null
+      return String(value)
+    }
 
     // Toutes les ecritures D2 sont preparees puis executees dans UN batch atomique.
     // INSERT OR IGNORE / WHERE NOT EXISTS : compatible avec les triggers D2 qui
@@ -1641,7 +1648,7 @@ historyRoutes.post('/sync/auto', async (c) => {
         VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
       `).bind(
         record.production_date, normalizedHour, record.team_number,
-        record.quantity_produced, record.quantity_compliant,
+        toArchiveText(record.quantity_produced), toArchiveText(record.quantity_compliant),
         record.downtime_minutes ?? 0, record.operator_comment ?? '',
         record.fabrication_order ?? '', record.batch_number ?? '',
         record.impact_trs ?? 1.0, record.created_at, record.updated_at
@@ -1825,7 +1832,7 @@ historyRoutes.get('/sync/status', async (c) => {
         hash_prefix: sync.entry_hash?.substring(0, 12)
       })),
       available_dates: d2Dates.results || [],
-      message: '🔄 Sync automatique configurée via cron-job.org (03h00 UTC quotidien)'
+      message: '🔄 Sync automatique configurée (planificateur local ou cron)'
     })
     
   } catch (error) {

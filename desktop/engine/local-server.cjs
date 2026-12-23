@@ -1,9 +1,13 @@
 'use strict';
 
 /**
- * Moteur local H-MED — serveur HTTP minimal sur 127.0.0.1:<port éphémère>.
+ * Moteur local H-MED — serveur HTTP minimal sur 127.0.0.1:<port>.
  *
  * - Garde locale obligatoire (jeton 256 bits, Host/Origin exacts, aucune CORS).
+ * - Port explicite stable (options.port, persisté par local-config.cjs) :
+ *   s'il est occupé, rejet PORT_IN_USE sans repli silencieux ni changement de
+ *   port (l'origine localStorage/IndexedDB doit rester stable).
+ * - Compatibilité : options.port absent ou 0 => port éphémère attribué par l'OS.
  * - Reçoit l'application Hono via une factory injectée : voir README desktop
  *   pour le branchement de src/index.tsx (bundle CJS exportant createApp/default).
  * - Sert les fichiers statiques sous staticDir avec blocage de traversée.
@@ -23,6 +27,7 @@ const {
 
 const LOOPBACK_HOST = '127.0.0.1';
 const HEALTH_PATH = '/__hmed/local/health';
+const PORT_IN_USE_CODE = 'PORT_IN_USE';
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BODY_BYTES_LIMIT = 64 * 1024 * 1024;
 const BOOTSTRAP_PAGE = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>H-MED Desktop</title></head>'
@@ -248,6 +253,7 @@ function serveStatic(req, res, resolved, logger) {
  * @param {number} [options.ttlMs]
  * @param {() => number} [options.now]
  * @param {number} [options.maxBodyBytes]
+ * @param {number} [options.port=0] port loopback fixe 1..65535, ou 0/absent pour un port éphémère
  * @param {{error?: Function}} [options.logger]
  */
 async function startLocalServer(options = {}) {
@@ -256,6 +262,11 @@ async function startLocalServer(options = {}) {
     ttlMs: options.ttlMs === undefined ? DEFAULT_TOKEN_TTL_MS : options.ttlMs,
     now: options.now,
   });
+
+  const requestedPort = options.port === undefined ? 0 : options.port;
+  if (!Number.isInteger(requestedPort) || requestedPort < 0 || requestedPort > 65535) {
+    throw codedError('INVALID_PORT');
+  }
 
   let staticRootReal = null;
   if (options.staticDir !== undefined && options.staticDir !== null) {
@@ -438,6 +449,17 @@ async function startLocalServer(options = {}) {
   await new Promise((resolve, reject) => {
     const onError = (error) => {
       server.removeListener('listening', onListening);
+      if (error && error.code === 'EADDRINUSE') {
+        const portError = new Error(
+          `Port loopback ${requestedPort} déjà utilisé (${PORT_IN_USE_CODE})`
+        );
+        portError.code = PORT_IN_USE_CODE;
+        portError.errno = 'EADDRINUSE';
+        portError.port = requestedPort;
+        portError.cause = error;
+        reject(portError);
+        return;
+      }
       reject(error);
     };
     const onListening = () => {
@@ -446,11 +468,12 @@ async function startLocalServer(options = {}) {
     };
     server.once('error', onError);
     server.once('listening', onListening);
-    server.listen(0, LOOPBACK_HOST);
+    server.listen(requestedPort, LOOPBACK_HOST);
   });
 
   const address = server.address();
-  if (!address || address.address !== LOOPBACK_HOST) {
+  if (!address || address.address !== LOOPBACK_HOST
+    || (requestedPort !== 0 && address.port !== requestedPort)) {
     server.close();
     throw codedError('INVALID_BIND_ADDRESS');
   }
@@ -544,6 +567,7 @@ function runAsUtilityProcess() {
       controller = await startLocalServer({
         token: message.token,
         ttlMs: message.ttlMs,
+        port: message.port,
         staticDir: message.staticDir,
         appFactory,
         env: appEnv,
@@ -578,6 +602,7 @@ if (require.main === module) runAsUtilityProcess();
 module.exports = {
   LOOPBACK_HOST,
   HEALTH_PATH,
+  PORT_IN_USE_CODE,
   startLocalServer,
   resolveStaticPath,
 };

@@ -26,7 +26,7 @@
   //   Header: X-Cron-Secret: <CRON_SECRET>
   //   (secret a definir via `wrangler secret put CRON_SECRET`, jamais dans ce fichier)
   // 
-  // Configurer cron-job.org pour appeler cette route:
+  // Configurer planificateur local H-MED pour appeler cette route:
   // - URL: https://h-med.pages.dev/api/history/sync/auto
   // - Méthode: POST
   // - Headers: X-Cron-Secret: <CRON_SECRET>, Content-Type: application/json

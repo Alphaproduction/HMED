@@ -42,12 +42,18 @@
     "desktop:check": "node scripts/desktop-check.cjs",
     "desktop:package": "electron-builder --win nsis --x64",
     "desktop:build": "node scripts/build-desktop.cjs",
-    "desktop:test:e2e": "playwright test tests/e2e/desktop.spec.ts"
+    "desktop:test:e2e": "playwright test tests/e2e/desktop.spec.ts",
+    "desktop:bench": "node scripts/bench-local-engine.cjs --full",
+    "desktop:soak": "node scripts/soak-local-engine.cjs",
+    "desktop:start": "electron desktop/main.cjs",
+    "desktop:rebuild": "electron-rebuild -f -w better-sqlite3",
+    "desktop:bench:smoke": "node scripts/bench-local-engine.cjs --rows 240 --get-seconds 1 --post-seconds 1 --burst-seconds 1"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.7.4",
     "hono": "^4.9.9",
-    "zod": "^4.1.12"
+    "zod": "^4.1.12",
+    "better-sqlite3": "^11.10.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",
@@ -70,8 +76,6 @@
     "@hono/node-server": "^1.19.5",
     "esbuild": "^0.25.0"
   },
-  "optionalDependencies": {
-    "better-sqlite3": "^11.10.0"
-  },
+  "optionalDependencies": {},
   "main": "desktop/main.cjs"
 }

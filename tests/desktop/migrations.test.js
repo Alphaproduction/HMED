@@ -24,6 +24,31 @@ const {
   DEFAULT_MIGRATIONS_DIRS,
 } = require('../../desktop/storage/migrations.cjs');
 
+// R2 : better-sqlite3 est un module natif partage entre les fichiers de test
+// d'un meme processus Jest ; la classe SqliteError appartient au contexte
+// (realm) du premier fichier qui l'a charge. Le matcher toThrow de Jest ne la
+// reconnait plus comme une Error dans un fichier execute ensuite. Ce helper
+// capture l'exception et verifie son message sans dependre du realm.
+function expectThrows(fn) {
+  return {
+    toThrow(pattern) {
+      let error = null;
+      try {
+        fn();
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).not.toBeNull();
+      const message = error === null || error === undefined ? '' : String(error.message || error);
+      if (pattern instanceof RegExp) {
+        expect(message).toMatch(pattern);
+      } else if (typeof pattern === 'string') {
+        expect(message).toContain(pattern);
+      }
+    },
+  };
+}
+
 const openDbs = [];
 const tempDirs = [];
 
@@ -224,7 +249,7 @@ describe('baseline production', () => {
       'INSERT INTO production_data (production_date, hour, team_number, quantity_produced, quantity_compliant) VALUES (?, ?, ?, ?, ?)'
     );
     const info = insertProd.run('2026-12-22', '08h-09h', 1, 100, 90);
-    expect(() => insertProd.run('2026-12-22', '08h-09h', 1, 120, 110)).toThrow(/UNIQUE/);
+    expectThrows(() => insertProd.run('2026-12-22', '08h-09h', 1, 120, 110)).toThrow(/UNIQUE/);
     expect(
       db.prepare('SELECT quantity_rejected FROM production_data WHERE id = ?').get(info.lastInsertRowid)
     ).toEqual({ quantity_rejected: 10 });
@@ -307,20 +332,20 @@ describe('baseline history', () => {
     db.prepare(
       "INSERT INTO production_data (production_date, hour, team_number, quantity_produced, quantity_compliant) VALUES ('2026-12-20', '08h-09h', 1, '120', '115')"
     ).run();
-    expect(() => db.prepare("UPDATE production_data SET quantity_produced = '999'").run()).toThrow(/Interdiction formelle/);
-    expect(() => db.prepare('DELETE FROM production_data').run()).toThrow(/Interdiction formelle/);
+    expectThrows(() => db.prepare("UPDATE production_data SET quantity_produced = '999'").run()).toThrow(/Interdiction formelle/);
+    expectThrows(() => db.prepare('DELETE FROM production_data').run()).toThrow(/Interdiction formelle/);
 
     db.prepare(
       "INSERT INTO downtime_justifications (production_date, hour, team_number, duration_minutes, cause) VALUES ('2026-12-20', '08h-09h', 1, 10, 'panne')"
     ).run();
-    expect(() => db.prepare('UPDATE downtime_justifications SET duration_minutes = 20').run()).toThrow(/Interdiction formelle/);
-    expect(() => db.prepare('DELETE FROM downtime_justifications').run()).toThrow(/Interdiction formelle/);
+    expectThrows(() => db.prepare('UPDATE downtime_justifications SET duration_minutes = 20').run()).toThrow(/Interdiction formelle/);
+    expectThrows(() => db.prepare('DELETE FROM downtime_justifications').run()).toThrow(/Interdiction formelle/);
 
     db.prepare(
       "INSERT INTO audit_trail (action_type, production_date, hour, team_number, entry_hash) VALUES ('CREATE', '2026-12-20', '08h-09h', 1, 'hash-1')"
     ).run();
-    expect(() => db.prepare("UPDATE audit_trail SET entry_hash = 'falsifie'").run()).toThrow(/Interdiction formelle/);
-    expect(() => db.prepare('DELETE FROM audit_trail').run()).toThrow(/Interdiction formelle/);
+    expectThrows(() => db.prepare("UPDATE audit_trail SET entry_hash = 'falsifie'").run()).toThrow(/Interdiction formelle/);
+    expectThrows(() => db.prepare('DELETE FROM audit_trail').run()).toThrow(/Interdiction formelle/);
     expect(count(db, 'production_data')).toBe(1);
     expect(count(db, 'audit_trail')).toBe(1);
     expect(checkDatabaseIntegrity(db).ok).toBe(true);

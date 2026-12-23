@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-hmed-setup-script'; style-src 'nonce-hmed-setup-style'; img-src 'none'; connect-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <title>H-MED — Première configuration</title>
+  <style nonce="hmed-setup-style">
+    :root { color-scheme: light; font-family: "Segoe UI", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1f5f9; color: #0f172a; }
+    main { width: min(560px, calc(100vw - 32px)); background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; box-shadow: 0 14px 40px rgba(15, 23, 42, .12); padding: 32px; }
+    .eyebrow { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #0369a1; }
+    h1 { margin: 0 0 10px; font-size: 26px; line-height: 1.2; }
+    p.lead { margin: 0 0 24px; color: #475569; line-height: 1.5; }
+    .field { display: grid; gap: 6px; margin-bottom: 18px; }
+    label { font-weight: 600; font-size: 14px; }
+    input { width: 100%; padding: 11px 12px; border: 1px solid #94a3b8; border-radius: 8px; font: inherit; }
+    input:focus { outline: 3px solid rgba(2, 132, 199, .25); border-color: #0284c7; }
+    .hint { font-size: 12px; color: #64748b; }
+    button { width: 100%; padding: 12px 16px; border: 0; border-radius: 8px; background: #0369a1; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: #075985; }
+    button:disabled { opacity: .65; cursor: wait; }
+    #status { min-height: 22px; margin: 16px 0 0; font-size: 14px; color: #334155; }
+    #status[data-error="true"] { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">H-MED Desktop — hors ligne</p>
+    <h1>Créer le compte administrateur local</h1>
+    <p class="lead">Ce mot de passe protège l’accès administrateur sur ce poste. Il doit contenir au moins 12 caractères. Il n’est jamais enregistré en clair.</p>
+    <form id="setup-form" novalidate>
+      <div class="field">
+        <label for="password">Mot de passe administrateur</label>
+        <input id="password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" spellcheck="false" required>
+        <span class="hint">12 caractères minimum.</span>
+      </div>
+      <div class="field">
+        <label for="confirmation">Confirmation du mot de passe</label>
+        <input id="confirmation" name="confirmation" type="password" minlength="12" maxlength="1024" autocomplete="new-password" spellcheck="false" required>
+      </div>
+      <button id="submit" type="submit">Créer le compte administrateur</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script nonce="hmed-setup-script">
+    (function () {
+      'use strict';
+      var form = document.getElementById('setup-form');
+      var passwordInput = document.getElementById('password');
+      var confirmationInput = document.getElementById('confirmation');
+      var submitButton = document.getElementById('submit');
+      var status = document.getElementById('status');
+
+      function setStatus(message, isError) {
+        status.textContent = message;
+        if (isError) status.setAttribute('data-error', 'true');
+        else status.removeAttribute('data-error');
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var password = passwordInput.value;
+        var confirmation = confirmationInput.value;
+        if (Array.from(password).length < 12) {
+          setStatus('Le mot de passe doit contenir au moins 12 caractères.', true);
+          passwordInput.focus();
+          return;
+        }
+        if (password !== confirmation) {
+          setStatus('Les deux mots de passe ne correspondent pas.', true);
+          confirmationInput.focus();
+          return;
+        }
+        if (!window.hmedSetup || typeof window.hmedSetup.provisionAdmin !== 'function') {
+          setStatus('L’assistant de configuration est indisponible.', true);
+          return;
+        }
+        submitButton.disabled = true;
+        setStatus('Création du compte administrateur…', false);
+        try {
+          var result = await window.hmedSetup.provisionAdmin({ password: password, confirmation: confirmation });
+          passwordInput.value = '';
+          confirmationInput.value = '';
+          if (result && result.ok === true) {
+            setStatus('Compte administrateur créé. Démarrage de H-MED…', false);
+          } else {
+            setStatus((result && typeof result.message === 'string') ? result.message : 'Création du compte administrateur impossible.', true);
+            submitButton.disabled = false;
+          }
+        } catch (error) {
+          passwordInput.value = '';
+          confirmationInput.value = '';
+          setStatus('Création du compte administrateur impossible.', true);
+          submitButton.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

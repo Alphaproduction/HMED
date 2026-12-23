@@ -1,11 +1,13 @@
 // Endpoint de diagnostic v2.3.17
 import { Hono } from 'hono'
+import { resolveSelfUrl } from './config/self-url'
 import { serverError } from './middleware/errors'
 
 type Bindings = {
   DB: D1Database   // D1 - Production (lecture/écriture)
   D2: D1Database   // D2 - Historique (lecture seule)
-  SELF_URL?: string // URL publique de l'application (ex. https://h-med.pages.dev)
+  SELF_URL?: string // URL publique de l'application (web uniquement ; stub en desktop)
+  LOCAL_MODE?: string // true en mode desktop loopback
 }
 
 type DiagnosticDb = {
@@ -160,10 +162,10 @@ diagnosticRoutes.get('/api/diagnostic/databases', async (c) => {
 
 diagnosticRoutes.get('/api/diagnostic/version', async (c) => {
   try {
-    // Récupérer le fichier d1-session.js via l'URL publique configurée (jamais localhost en production)
-    const selfUrl = c.env.SELF_URL
+    // Récupérer le fichier d1-session.js via l'URL publique configurée (web) ou l'origine loopback locale.
+    const selfUrl = c.env.LOCAL_MODE === 'true' ? new URL(c.req.url).origin : resolveSelfUrl(c.env)
     if (!selfUrl) {
-      return c.json({ success: false, error: 'SELF_URL non configuré' }, 503)
+      return c.json({ success: false, error: 'URL de diagnostic non configurée' }, 503)
     }
     const response = await fetch(`${selfUrl.replace(/\/+$/, '')}/static/utils/d1-session.js`)
     if (!response.ok) {

@@ -58,7 +58,7 @@ Protège `POST /api/history/sync/auto` (et `/api/production/history/sync/auto`) 
    npx wrangler pages secret put CRON_SECRET --project-name h-med
    ```
    Pour un Worker classique : `npx wrangler secret put CRON_SECRET`.
-3. Mettre à jour l'en-tête `X-Cron-Secret` du planificateur externe (cron-job.org ou équivalent) avec la nouvelle valeur, sans changer l'URL ni la planification.
+3. Mettre à jour l'en-tête `X-Cron-Secret` du planificateur externe (planificateur local H-MED ou équivalent) avec la nouvelle valeur, sans changer l'URL ni la planification.
 4. Vérifier qu'aucune ancienne valeur ne subsiste dans `wrangler.jsonc`, le code ou la documentation (déjà retirées dans la remédiation).
 
 ### Vérification post-rotation
