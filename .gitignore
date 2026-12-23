@@ -42,3 +42,5 @@ coverage/
 backups/
 *.har
 logs-*.txt
+
+desktop-build/

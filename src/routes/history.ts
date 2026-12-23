@@ -1554,16 +1554,15 @@ historyRoutes.post('/sync', async (c) => {
 // ============================================================
 historyRoutes.post('/sync/auto', async (c) => {
   const startTime = Date.now()
-  
+
   try {
     const { DB, D2 } = c.env
-    
+
     if (!DB || !D2) {
       return c.json({ success: false, error: 'Databases not available' }, 503)
     }
-    
-    // Authentification par secret dédié (secret Wrangler CRON_SECRET).
-    // Fail-closed : aucun secret attendu configuré => refus.
+
+    // Authentification par secret dedie (CRON_SECRET). Fail-closed.
     const authHeader = c.req.header('X-Cron-Secret')
     const body = await c.req.json().catch(() => ({}))
     const providedSecret = authHeader || (typeof body?.secret === 'string' ? body.secret : '')
@@ -1574,196 +1573,189 @@ historyRoutes.post('/sync/auto', async (c) => {
       console.warn('⚠️ [SYNC AUTO] Tentative non autorisée')
       return c.json({ success: false, error: 'Unauthorized' }, 401)
     }
-    
-    console.log('🕐 [SYNC AUTO] ========================================')
-    console.log('🕐 [SYNC AUTO] Démarrage synchronisation automatique')
-    console.log(`🕐 [SYNC AUTO] Timestamp: ${new Date().toISOString()}`)
-    console.log('🕐 [SYNC AUTO] ========================================')
-    
-    // 📅 Calculer la date d'hier
+
+    const requestedDate = c.req.query('date')
     const yesterday = new Date()
     yesterday.setDate(yesterday.getDate() - 1)
-    const targetDate = yesterday.toISOString().split('T')[0]
-    
-    // 📅 Date limite pour purge (> 7 jours)
+    const targetDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
+      ? requestedDate
+      : yesterday.toISOString().split('T')[0]
+
     const purgeDate = new Date()
     purgeDate.setDate(purgeDate.getDate() - 7)
     const purgeBefore = purgeDate.toISOString().split('T')[0]
-    
-    console.log(`📅 [SYNC AUTO] Date sync: ${targetDate}, Purge avant: ${purgeBefore}`)
-    
-    // ÉTAPE 1: Sync production_data
+
+    // Production D1 : schema courant uniquement (operator_comment vit dans comments_store,
+    // les impacts dans downtime_justifications). Aucune colonne legacy de production_data.
     const productionData = await DB.prepare(`
-      SELECT * FROM production_data WHERE production_date = ?
+      SELECT pd.production_date, pd.hour, pd.team_number,
+        pd.quantity_produced, pd.quantity_compliant, pd.downtime_minutes,
+        pd.fabrication_order, pd.batch_number, pd.created_at, pd.updated_at,
+        COALESCE((
+          SELECT cs.operator_comment FROM comments_store cs
+          WHERE cs.production_date = pd.production_date
+            AND cs.hour_slot = pd.hour AND cs.team_number = pd.team_number
+          LIMIT 1
+        ), '') AS operator_comment,
+        COALESCE((
+          SELECT MIN(dj.impactTRS) FROM downtime_justifications dj
+          WHERE dj.production_date = pd.production_date
+            AND dj.hour = pd.hour AND dj.team_number = pd.team_number
+        ), 1.0) AS impact_trs
+      FROM production_data pd
+      WHERE pd.production_date = ?
     `).bind(targetDate).all()
-    
-    const records = productionData.results || []
-    let syncedProduction = 0
-    
-    for (const record of records as any[]) {
-      try {
-        // 🔥 v9.6.62 FIX: Normaliser le format d'heure
-        const normalizedHour = normalizeHourFormat(record.hour)
-        
-        await D2.prepare(`
-          INSERT OR REPLACE INTO production_data 
-          (production_date, hour, team_number, quantity_produced, quantity_compliant,
-           downtime_minutes, operator_comment, supervisor_comment, fabrication_order,
-           batch_number, impact_trs, created_at, updated_at, synced_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        `).bind(
-          record.production_date, normalizedHour, record.team_number,
-          record.quantity_produced, record.quantity_compliant,
-          record.downtime_minutes || 0, record.operator_comment || '',
-          record.supervisor_comment || '', record.fabrication_order || '',
-          record.batch_number || '', record.impact_trs ?? 1.0,
-          record.created_at, record.updated_at
-        ).run()
-        syncedProduction++
-      } catch (err) {
-        console.error(`⚠️ [SYNC AUTO] Erreur sync: ${record.hour}`, err)
-      }
-    }
-    
-    // ÉTAPE 2: Sync justifications
+
     const justifData = await DB.prepare(`
-      SELECT * FROM downtime_justifications WHERE production_date = ?
+      SELECT production_date, hour, team_number, category, reason,
+        duration_minutes, type, created_at
+      FROM downtime_justifications
+      WHERE production_date = ?
     `).bind(targetDate).all()
-    
-    let syncedJustif = 0
-    for (const j of (justifData.results || []) as any[]) {
-      try {
-        await D2.prepare(`
-          INSERT OR REPLACE INTO downtime_justifications
-          (production_date, hour, team_number, equipment_id, equipment_name, cause,
-           duration_minutes, is_planned, comment, created_at, synced_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        `).bind(
-          j.production_date, j.hour, j.team_number, j.equipment_id, j.equipment_name,
-          j.cause, j.duration_minutes, j.is_planned, j.comment, j.created_at
-        ).run()
-        syncedJustif++
-      } catch (err) { /* ignorer doublons */ }
+
+    type ProductionRow = {
+      production_date: string; hour: string; team_number: number;
+      quantity_produced: string | number | null; quantity_compliant: string | number | null;
+      downtime_minutes: number | null; fabrication_order: string | null; batch_number: string | null;
+      created_at: string | null; updated_at: string | null; operator_comment: string; impact_trs: number;
     }
-    
-    // ÉTAPE 3: Mettre à jour métadonnées
-    await D2.prepare(`
-      UPDATE sync_metadata 
+    type JustifRow = {
+      production_date: string; hour: string; team_number: number;
+      category: string | null; reason: string | null; duration_minutes: number | null;
+      type: string | null; created_at: string | null;
+    }
+    const records = (productionData.results || []) as unknown as ProductionRow[]
+    const justifications = (justifData.results || []) as unknown as JustifRow[]
+
+    // Toutes les ecritures D2 sont preparees puis executees dans UN batch atomique.
+    // INSERT OR IGNORE / WHERE NOT EXISTS : compatible avec les triggers D2 qui
+    // interdisent UPDATE et DELETE sur production_data et downtime_justifications.
+    const d2Statements: D1PreparedStatement[] = []
+    for (const record of records) {
+      const normalizedHour = normalizeHourFormat(record.hour)
+      d2Statements.push(D2.prepare(`
+        INSERT OR IGNORE INTO production_data
+        (production_date, hour, team_number, quantity_produced, quantity_compliant,
+         downtime_minutes, operator_comment, supervisor_comment, fabrication_order,
+         batch_number, impact_trs, created_at, updated_at, synced_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      `).bind(
+        record.production_date, normalizedHour, record.team_number,
+        record.quantity_produced, record.quantity_compliant,
+        record.downtime_minutes ?? 0, record.operator_comment ?? '',
+        record.fabrication_order ?? '', record.batch_number ?? '',
+        record.impact_trs ?? 1.0, record.created_at, record.updated_at
+      ))
+    }
+    for (const j of justifications) {
+      const cause = j.category ?? ''
+      const comment = j.reason ?? ''
+      const duration = j.duration_minutes ?? 0
+      const isPlanned = j.type === 'planned' ? 1 : 0
+      const createdAt = j.created_at ?? new Date().toISOString()
+      d2Statements.push(D2.prepare(`
+        INSERT INTO downtime_justifications
+        (production_date, hour, team_number, equipment_id, equipment_name, cause,
+         duration_minutes, is_planned, comment, created_at, synced_at)
+        SELECT ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
+        WHERE NOT EXISTS (
+          SELECT 1 FROM downtime_justifications
+          WHERE production_date = ? AND hour = ? AND team_number = ?
+            AND cause = ? AND duration_minutes = ? AND created_at = ?
+        )
+      `).bind(
+        j.production_date, normalizeHourFormat(j.hour), j.team_number, cause, duration,
+        isPlanned, comment, createdAt,
+        j.production_date, normalizeHourFormat(j.hour), j.team_number, cause, duration, createdAt
+      ))
+    }
+
+    // Metadonnees de synchronisation (table D2, non immutable).
+    d2Statements.push(D2.prepare(`
+      UPDATE sync_metadata
       SET last_sync_date = ?, last_sync_timestamp = CURRENT_TIMESTAMP, records_synced = ?
       WHERE id = 1
-    `).bind(targetDate, syncedProduction).run()
-    
-    // ÉTAPE 4: Purge D1 (données > 7 jours)
+    `).bind(targetDate, records.length))
+
+    // Audit chaine d'integrite : calcule avant le batch, insere dans le meme batch D2.
+    const metadata = await D2.prepare(
+      'SELECT last_sequence_number, last_entry_hash FROM audit_chain_metadata WHERE id = 1'
+    ).first() as { last_sequence_number?: number; last_entry_hash?: string } | null
+    const newSequence = (metadata?.last_sequence_number || 0) + 1
+    const previousHash = metadata?.last_entry_hash || 'GENESIS'
+    const timestamp = new Date().toISOString()
+    const purgedProbe = await DB.prepare(
+      'SELECT COUNT(*) as count FROM production_data WHERE production_date < ?'
+    ).bind(purgeBefore).first() as { count?: number } | null
+    const purgeCandidate = purgedProbe?.count || 0
+    const auditData = JSON.stringify({
+      synced_production: records.length,
+      synced_justifications: justifications.length,
+      purged_records: 0,
+      purge_candidate: purgeCandidate,
+      target_date: targetDate
+    })
+    const entryDataStr = JSON.stringify({
+      sequence: newSequence, previous: previousHash, timestamp,
+      action: 'CRON_SYNC', date: targetDate, hour: 'AUTO', team: null,
+      field: 'system_sync', oldVal: null, newVal: auditData,
+      operator: 'SYSTEM_CRON', reason: 'Sync automatique'
+    })
+    const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(entryDataStr))
+    const entryHash = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('')
+    d2Statements.push(D2.prepare(`
+      INSERT INTO audit_trail
+      (timestamp, action_type, table_name, production_date, hour, team_number,
+       field_name, new_value, operator_id, change_reason,
+       previous_hash, entry_hash, sequence_number)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      timestamp, 'CRON_SYNC', 'system', targetDate, 'AUTO', 0,
+      'system_sync', auditData, 'SYSTEM_CRON', 'Sync automatique',
+      previousHash, entryHash, newSequence
+    ))
+    d2Statements.push(D2.prepare(`
+      UPDATE audit_chain_metadata
+      SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
+      WHERE id = 1
+    `).bind(newSequence, entryHash))
+
+    // 1) Archive D2 atomique : si une seule ecriture echoue, rien n'est valide.
+    await D2.batch(d2Statements)
+
+    // 2) Purge D1 uniquement apres succes D2 et apres verification de couverture.
     let purgedCount = 0
-    const countBefore = await DB.prepare(`
-      SELECT COUNT(*) as count FROM production_data WHERE production_date < ?
-    `).bind(purgeBefore).first() as any
-    
-    const toPurge = countBefore?.count || 0
-    
-    if (toPurge > 0) {
-      // Vérifier D2 avant purge
-      const d2Count = await D2.prepare(`
-        SELECT COUNT(*) as count FROM production_data WHERE production_date < ?
-      `).bind(purgeBefore).first() as any
-      
-      if ((d2Count?.count || 0) >= toPurge * 0.9) {
-        await DB.prepare(`DELETE FROM production_data WHERE production_date < ?`).bind(purgeBefore).run()
-        await DB.prepare(`DELETE FROM downtime_justifications WHERE production_date < ?`).bind(purgeBefore).run()
-        purgedCount = toPurge
-        console.log(`🗑️ [SYNC AUTO] ${purgedCount} anciennes lignes purgées`)
+    if (purgeCandidate > 0) {
+      const d2Count = await D2.prepare(
+        'SELECT COUNT(*) as count FROM production_data WHERE production_date < ?'
+      ).bind(purgeBefore).first() as { count?: number } | null
+      if ((d2Count?.count || 0) >= purgeCandidate) {
+        await DB.batch([
+          DB.prepare('DELETE FROM production_data WHERE production_date < ?').bind(purgeBefore),
+          DB.prepare('DELETE FROM downtime_justifications WHERE production_date < ?').bind(purgeBefore)
+        ])
+        purgedCount = purgeCandidate
       } else {
-        console.warn(`⚠️ [SYNC AUTO] Purge annulée - D2 incomplet`)
+        console.warn('⚠️ [SYNC AUTO] Purge annulee - D2 incomplet')
       }
     }
-    
-    // ÉTAPE 5: Audit log
-    try {
-      const metadata = await D2.prepare(
-        `SELECT last_sequence_number, last_entry_hash FROM audit_chain_metadata WHERE id = 1`
-      ).first() as any
-      
-      const newSequence = (metadata?.last_sequence_number || 0) + 1
-      const previousHash = metadata?.last_entry_hash || 'GENESIS'
-      const timestamp = new Date().toISOString()
-      
-      const auditData = JSON.stringify({
-        synced_production: syncedProduction,
-        synced_justifications: syncedJustif,
-        purged_records: purgedCount,
-        target_date: targetDate
-      })
-      
-      const entryDataStr = JSON.stringify({
-        sequence: newSequence,
-        previous: previousHash,
-        timestamp: timestamp,
-        action: 'CRON_SYNC',
-        date: targetDate || null,
-        hour: 'AUTO',
-        team: 0 || null,
-        field: 'system_sync',
-        oldVal: null,
-        newVal: auditData || null,
-        operator: 'SYSTEM_CRON',
-        reason: 'Sync automatique'
-      })
-      
-      const encoder = new TextEncoder()
-      const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(entryDataStr))
-      const hashArray = Array.from(new Uint8Array(hashBuffer))
-      const entryHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
-      
-      await D2.batch([
-        D2.prepare(`
-          INSERT INTO audit_trail 
-          (timestamp, action_type, table_name, production_date, hour, team_number,
-           field_name, new_value, operator_id, change_reason,
-           previous_hash, entry_hash, sequence_number)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(
-          timestamp, 'CRON_SYNC', 'system', targetDate, 'AUTO', 0,
-          'system_sync', auditData, 'SYSTEM_CRON', 'Sync automatique',
-          previousHash, entryHash, newSequence
-        ),
-        D2.prepare(`
-          UPDATE audit_chain_metadata 
-          SET last_sequence_number = ?, last_entry_hash = ?, total_entries = total_entries + 1
-          WHERE id = 1
-        `).bind(newSequence, entryHash)
-      ])
-    } catch (auditErr) {
-      console.warn('⚠️ [SYNC AUTO] Audit error:', auditErr)
-    }
-    
+
     const duration = Date.now() - startTime
-    
-    console.log('🕐 [SYNC AUTO] ========================================')
-    console.log(`✅ [SYNC AUTO] Terminé en ${duration}ms`)
-    console.log(`   → Production: ${syncedProduction}/${records.length}`)
-    console.log(`   → Justifications: ${syncedJustif}`)
-    console.log(`   → Purgé: ${purgedCount}`)
-    console.log('🕐 [SYNC AUTO] ========================================')
-    
     return c.json({
       success: true,
-      message: 'Synchronisation automatique terminée',
+      message: 'Synchronisation automatique terminee',
       target_date: targetDate,
-      synced: {
-        production: syncedProduction,
-        justifications: syncedJustif
-      },
+      synced: { production: records.length, justifications: justifications.length },
       purged: purgedCount,
       duration_ms: duration,
       timestamp: new Date().toISOString()
     })
-    
   } catch (error) {
     console.error('❌ [SYNC AUTO] Erreur:', error)
-    return serverError(c, error, 500);}
+    return serverError(c, error, 500)
+  }
 })
 
-// ============================================================
 // 🔥 v9.6.25: STATUT SYNCHRONISATION - Historique des syncs CRON
 // ============================================================
 historyRoutes.get('/sync/status', async (c) => {

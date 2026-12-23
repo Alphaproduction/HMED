@@ -1,13 +1,5 @@
 {
-  "version": "9.7.7",
-  "build": "2025-12-06T23:00:00Z",
-  "cache_bust": "1765062000000",
-  "features": [
-    "🔥🔥 v9.7.4: FIX COMPLET RAPPORT AIC TRS/TRG",
-    "🐛 ROOT CAUSE: justifications[] dans justifiedDowntimes manquait impactTRS",
-    "✅ FIX 1: Ajout impactTRS dans chaque justification du tableau",
-    "✅ FIX 2: Calcul globalImpactTRS (max de toutes les justifications)",
-    "✅ FIX 3: Debug logs pour tracer impactTRS dans rapport AIC",
-    "📊 Rapport AIC = Jauges principales (même calcul TRS/TRG)"
-  ]
+  "name": "h-med",
+  "version": "10.3.6",
+  "source": "package.json"
 }

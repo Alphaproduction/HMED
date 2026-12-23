@@ -1,4 +1,4 @@
-# 📊 Tableau de Bord Production Cosmétique - v10.3.4
+# 📊 Tableau de Bord Production Cosmétique - v10.3.6
 
 **Système MES (Manufacturing Execution System) complet pour ligne de production de tubes de crème cosmétique**
 
@@ -11,7 +11,7 @@
 - **Conformité** : ✅ AFNOR NF E60-182
 - **Version** : ✅ v10.3.6 FINAL (cellules vidées visuellement après reset)
 - **Fonctionnalité #7** : ✅ COMPLÈTE - Menu contextuel reset cellule + mise à jour UI
-- **Cache** : ✅ Cache-busting activé - APP_VERSION: 10.3.3
+- **Cache** : ✅ Cache-busting activé - APP_VERSION: 10.3.6
 - **Debug** : ✅ Logs console actifs v10.3.6 (F12 pour voir)
 
 ---

@@ -1,6 +1,6 @@
 {
   "name": "webapp",
-  "version": "9.2.1",
+  "version": "10.3.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -36,7 +36,13 @@
     "test:coverage": "jest --coverage",
     "test:all": "npm run test && npm run test:e2e",
     "check:duplications": "bash scripts/check-duplications.sh",
-    "docs:modules": "cat public/static/modules/README-MODULES.md"
+    "docs:modules": "cat public/static/modules/README-MODULES.md",
+    "version:check": "node scripts/sync-version.cjs --check",
+    "version:sync": "node scripts/sync-version.cjs",
+    "desktop:check": "node scripts/desktop-check.cjs",
+    "desktop:package": "electron-builder --win nsis --x64",
+    "desktop:build": "node scripts/build-desktop.cjs",
+    "desktop:test:e2e": "playwright test tests/e2e/desktop.spec.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.7.4",
@@ -57,9 +63,15 @@
     "tailwindcss": "^3.4.18",
     "typescript": "^5.9.3",
     "vite": "^6.3.5",
-    "wrangler": "^4.4.0"
+    "wrangler": "^4.4.0",
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12",
+    "@electron/rebuild": "^3.7.0",
+    "@hono/node-server": "^1.19.5",
+    "esbuild": "^0.25.0"
   },
   "optionalDependencies": {
     "better-sqlite3": "^11.10.0"
-  }
+  },
+  "main": "desktop/main.cjs"
 }

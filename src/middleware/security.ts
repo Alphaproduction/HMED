@@ -17,14 +17,14 @@ export const CSP_POLICY = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  // Le template et app.js contiennent des scripts/handlers inline et cinq appels eval() legacy.
-  // Ces deux sources restent necessaires pour ne pas casser l'existant ; les hotes externes sont interdits.
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  // Les appels eval() legacy ont ete supprimes de app.js : 'unsafe-eval' est retire.
+  // 'unsafe-inline' reste requis par les scripts/handlers inline du template (ticket separe).
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  // Seule API externe appelee par le frontend : recherche de definitions (cosmetic-ai-chat.js).
-  "connect-src 'self' https://api.duckduckgo.com",
+  // Mode hors ligne : aucune API externe autorisee (DuckDuckGo retire du code et de la CSP).
+  "connect-src 'self'",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
 ].join('; ')

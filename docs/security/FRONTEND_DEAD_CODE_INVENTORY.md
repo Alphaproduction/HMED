@@ -105,3 +105,13 @@ Aucun fichier n'a été supprimé : cet inventaire est soumis à décision humai
 | `utils/d1-session.js` | 4.4 | 138 | 2 |
 | `auth-check.js` | 3.3 | 105 | 2 |
 | `app/utils/logger.js` | 1.8 | 90 | 1 |
+
+---
+
+## Décision de traitement — 2026-12-23 (Lot C)
+
+- **Supprimé** : `src/routes/production.ts.backup-before-d3-redirect` (fichier backup mort, 2 024 lignes, 85 696 octets) — supprimé du dépôt ; les compteurs `.prepare()`/`.bind()`/`.batch()` ne sont plus faussés.
+- **Corrigé dans le code chargé** : `public/static/app.js` ne contient plus de `eval()` ni de `new Function` ; `public/static/modules/cosmetic-ai-chat.js` n'appelle plus DuckDuckGo.
+- **Conservés et non supprimés dans ce lot** (preuve d'absence de référence dynamique non établie ou contenant encore des `eval()` legacy) : `app-v10.2.18.js`, `app/core/dashboard.js` (importé par `app/index.js`), `app-v10.3.0.js`, `modules/multi-downtime.js.BACKUP`, `modules/screensaver.js.DISABLED`, `multi-downtime-justification-v273.js`, dossiers `features/`, `ui/`, `data/`, `examples/`, pages `test-*.html`/diagnostic. La suppression des 50 fichiers morts est **différée** après graphe d'imports complet et tests E2E ; les fichiers non chargés contenant encore `eval()` doivent être supprimés ou nettoyés avant toute réintroduction.
+- **LocalStorage** : inventaire et stratégie dans `docs/security/FRONTEND_LOCALSTORAGE_INVENTORY.md` ; aucune clé d'identifiant/mot de passe n'est stockée. La migration de l'état métier vers SQLite/API reste un lot séparé (R2, 10–15 j).
+- **innerHTML** : 22 groupes de rendus échappés dans `app.js` ; 77 occurrences `.innerHTML` restent à auditer/migrer (lot R3 séparé).

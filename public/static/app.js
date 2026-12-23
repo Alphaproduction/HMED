@@ -284,6 +284,86 @@ import { initBootstrap } from './modules/bootstrap/index.js';
 // 📊 Performance Monitor Button
 import { addPerformanceMonitorButton } from './modules/performance-monitor-button.js';
 
+// v2026-12 Lot C: helper d'echappement HTML partage (public/static/utils/html-escape.js)
+import { escapeHtml } from './utils/html-escape.js';
+
+// v2026-12 Lot C: remplacement des appels dynamiques historiques du tableau plein ecran.
+// Les attributs onclick legacy ne sont plus interpretes comme du code : seuls
+// des litteraux (chaines, nombres, booleens, null/undefined) sont acceptes,
+// puis la methode window.dashboard correspondante est appelee directement.
+function invokeDashboardMethod(methodName, argsSource) {
+  const dashboard = typeof window !== 'undefined' ? window.dashboard : null;
+  if (!dashboard || typeof dashboard[methodName] !== 'function') {
+    return false;
+  }
+  let args;
+  try {
+    args = parseLegacyLiteralList(argsSource);
+  } catch (error) {
+    console.warn(`[H-MED] Arguments legacy refuses pour ${methodName}:`, error.message);
+    return false;
+  }
+  dashboard[methodName](...args);
+  return true;
+}
+
+function parseLegacyLiteralList(source) {
+  const args = [];
+  if (typeof source !== 'string') return args;
+  let i = 0;
+  const n = source.length;
+  while (i < n) {
+    while (i < n && /\s/.test(source[i])) i++;
+    if (i >= n) break;
+    const ch = source[i];
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      i++;
+      let out = '';
+      while (i < n && source[i] !== quote) {
+        if (source[i] === '\\' && i + 1 < n) {
+          const next = source[i + 1];
+          const escapes = { n: '\n', r: '\r', t: '\t', '\\': '\\', "'": "'", '"': '"' };
+          out += Object.prototype.hasOwnProperty.call(escapes, next) ? escapes[next] : next;
+          i += 2;
+        } else {
+          out += source[i];
+          i++;
+        }
+      }
+      if (source[i] !== quote) throw new Error('chaine non terminee');
+      i++;
+      args.push(out);
+    } else {
+      const match = /^(?:true|false|null|undefined)\b|^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(source.slice(i));
+      if (!match) throw new Error('jeton non litteral refuse');
+      const token = match[0];
+      i += token.length;
+      if (token === 'true') args.push(true);
+      else if (token === 'false') args.push(false);
+      else if (token === 'null') args.push(null);
+      else if (token === 'undefined') args.push(undefined);
+      else args.push(Number(token));
+    }
+    while (i < n && /\s/.test(source[i])) i++;
+    if (i < n) {
+      if (source[i] === ',') { i++; continue; }
+      throw new Error('separateur attendu');
+    }
+  }
+  return args;
+}
+
+// Echappe une valeur pour un attribut onclick="..." : chaine JavaScript
+// (apostrophes, antislashs, retours ligne) puis echappement HTML.
+function escapeForInlineHandler(value) {
+  const jsSafe = String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/[\r\n]+/g, ' ');
+  return escapeHtml(jsSafe);
+}
+
 // 🛡️ v4.0.62: SIGNAL GLOBAL DE DÉMARRAGE - Orchestration centralisée
 window.APP_STATE = {
   isReady: false,       // Application complètement initialisée
@@ -6088,7 +6168,7 @@ class ProductionDashboard {
       <td ${overtimeTdStyle}>
         ${overtimeBadge}
         <input type="text" 
-               value="${data.operator_comment || ''}" 
+               value="${escapeHtml(data.operator_comment || '')}" 
                class="comment-input"
                data-field="operator_comment"
                data-id="${data.id || ''}"
@@ -6287,7 +6367,7 @@ class ProductionDashboard {
       </td>
       <td>
         <input type="text" 
-               value="${data.operator_comment || ''}" 
+               value="${escapeHtml(data.operator_comment || '')}" 
                class="comment-input"
                data-field="operator_comment"
                data-id="${data.id || ''}"
@@ -6632,10 +6712,10 @@ class ProductionDashboard {
               ${index + 1}
             </div>
             <div class="flex-1">
-              <div class="font-medium text-gray-800">${j.cause || 'Cause non spécifiée'}</div>
+              <div class="font-medium text-gray-800">${escapeHtml(j.cause) || 'Cause non spécifiée'}</div>
               <div class="text-sm text-gray-600 mt-1">
                 <i class="fas fa-cog text-blue-500"></i> 
-                <span class="font-medium">Équipement:</span> ${j.equipment || 'Non spécifié'}
+                <span class="font-medium">Équipement:</span> ${escapeHtml(j.equipment) || 'Non spécifié'}
               </div>
               <div class="text-sm text-gray-600 mt-1">
                 <i class="fas fa-clock text-green-500"></i> 
@@ -9479,11 +9559,11 @@ class ProductionDashboard {
             </span>
             <span class="font-medium">${item.hour} - Équipe ${item.team_number}</span>
           </div>
-          <p class="text-sm text-gray-600 mt-1">${item.operator_comment || 'Pas de commentaire'}</p>
+          <p class="text-sm text-gray-600 mt-1">${escapeHtml(item.operator_comment || 'Pas de commentaire')}</p>
         </div>
         <div class="text-right">
           <span class="text-red-600 font-bold">${Math.round(item.downtime_minutes)} min</span>
-          <button onclick="dashboard.generateSuggestion(${item.downtime_minutes}, '${(item.operator_comment || '').replace(/'/g, "\\'")}', '${item.hour}')" 
+          <button onclick="dashboard.generateSuggestion(${Number(item.downtime_minutes) || 0}, '${escapeForInlineHandler(item.operator_comment || '')}', '${escapeForInlineHandler(item.hour || '')}')" 
                   class="ml-2 text-purple-500 hover:text-purple-700">
             <i class="fas fa-lightbulb"></i>
           </button>
@@ -11778,7 +11858,7 @@ class ProductionDashboard {
                     <div>
                       <div class="font-medium text-red-800">${issue.hour} - Équipe ${issue.team}</div>
                       <div class="text-sm text-red-700">${issue.rejected} rebuts (${issue.rejectionRate.toFixed(1)}% du lot)</div>
-                      <div class="text-xs text-gray-600 mt-1">"${issue.comment}"</div>
+                      <div class="text-xs text-gray-600 mt-1">"${escapeHtml(issue.comment)}"</div>
                     </div>
                     <div class="text-right text-red-600 font-medium">
                       ${issue.rejectionRate.toFixed(1)}%
@@ -11882,7 +11962,7 @@ class ProductionDashboard {
                         </div>
                         <div class="text-sm text-gray-700 mt-2 bg-white p-2 rounded border border-gray-200">
                           <strong><i class="fas fa-comment text-blue-500"></i> Commentaire opérateur:</strong> 
-                          ${downtime.operator_comment || '<em class="text-gray-400">Aucun commentaire</em>'}
+                          ${downtime.operator_comment ? escapeHtml(downtime.operator_comment) : '<em class="text-gray-400">Aucun commentaire</em>'}
                         </div>
                       </div>
                     </div>
@@ -11911,11 +11991,11 @@ class ProductionDashboard {
                               <div class="flex-1 text-sm">
                                 <div class="font-medium text-gray-900">
                                   <i class="fas fa-tools text-orange-500"></i> 
-                                  <strong>Cause:</strong> ${justif.cause || 'Non spécifiée'}
+                                  <strong>Cause:</strong> ${escapeHtml(justif.cause) || 'Non spécifiée'}
                                 </div>
                                 <div class="text-gray-700 mt-1">
                                   <i class="fas fa-cog text-blue-500"></i> 
-                                  <strong>Équipement:</strong> ${justif.equipment || 'Non spécifié'}
+                                  <strong>Équipement:</strong> ${escapeHtml(justif.equipment) || 'Non spécifié'}
                                 </div>
                                 <div class="text-gray-700 mt-1 flex items-center gap-1">
                                   <i class="fas fa-clock text-green-500"></i> 
@@ -11987,7 +12067,7 @@ class ProductionDashboard {
                   <div class="flex justify-between items-start">
                     <div class="flex-1">
                       <div class="font-medium text-sm">${comment.hour} - Équipe ${comment.team}</div>
-                      <div class="text-sm text-gray-700 mt-1">"${comment.comment}"</div>
+                      <div class="text-sm text-gray-700 mt-1">"${escapeHtml(comment.comment)}"</div>
                     </div>
                     <div class="text-xs text-gray-500 ml-2">
                       ${comment.produced} prod. • ${Math.round(comment.downtime)} min arrêt
@@ -12931,7 +13011,7 @@ class ProductionDashboard {
               <p class="text-sm font-medium">${alert.message}</p>
               ${alert.justifications && alert.justifications.length > 0 ? `
                 <div class="mt-2 text-xs opacity-80">
-                  ${alert.justifications.map(j => `• ${j.category}: ${j.reason} (${j.duration}min)`).join('<br>')}
+                  ${alert.justifications.map(j => `• ${escapeHtml(j.category)}: ${escapeHtml(j.reason)} (${j.duration}min)`).join('<br>')}
                 </div>
               ` : ''}
             </div>
@@ -13048,13 +13128,13 @@ class ProductionDashboard {
             <div class="mt-2 p-2 bg-white rounded border border-green-200">
               <div class="flex items-center justify-between mb-1">
                 <span class="text-xs font-semibold text-green-800">
-                  <i class="fas fa-tools mr-1"></i>${j.category}
+                  <i class="fas fa-tools mr-1"></i>${escapeHtml(j.category)}
                 </span>
                 <span class="text-xs text-gray-500">${j.duration} min</span>
               </div>
               <div class="text-xs text-gray-700">
                 <i class="fas fa-info-circle mr-1 text-blue-500"></i>
-                ${j.reason}
+                ${escapeHtml(j.reason)}
               </div>
             </div>
           `).join('');
@@ -13242,7 +13322,7 @@ class ProductionDashboard {
             ${alert.justifications.map(j => `
               <div class="text-xs text-gray-600 flex items-start gap-1">
                 <i class="fas fa-check text-green-500 mt-0.5"></i>
-                <span><strong>${j.category}:</strong> ${j.reason} (${j.duration}min)</span>
+                <span><strong>${escapeHtml(j.category)}:</strong> ${escapeHtml(j.reason)} (${j.duration}min)</span>
               </div>
             `).join('')}
           </div>
@@ -14037,7 +14117,7 @@ class ProductionDashboard {
             <i class="${sourceIcon} mr-1"></i>
             ${sourceBadge}
           </span>
-          <button onclick="dashboard.showFullSuggestionById('${modalId}')" 
+          <button onclick="dashboard.showFullSuggestionById('${escapeForInlineHandler(modalId)}')" 
                   class="text-xs text-blue-600 hover:text-blue-800 px-2 py-1 border rounded">
             <i class="fas fa-expand-alt mr-1"></i>
             Détails
@@ -14094,7 +14174,7 @@ class ProductionDashboard {
             <button class="modal-close px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors">
               Fermer
             </button>
-            <button onclick="dashboard.copySuggestion('${cleanSuggestion.replace(/'/g, "\\'")}'); dashboard.closeModal();" 
+            <button onclick="dashboard.copySuggestion('${escapeForInlineHandler(cleanSuggestion)}'); dashboard.closeModal();" 
                     class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors">
               <i class="fas fa-copy mr-1"></i>
               Copier
@@ -14531,8 +14611,8 @@ class ProductionDashboard {
     
     container.innerHTML = answers.map(answer => 
       `<button class="quick-answer-btn text-sm px-3 py-1 border border-blue-300 rounded-full hover:bg-blue-50 hover:border-blue-500 transition-colors" 
-               onclick="selectQuickAnswer('${answer.replace(/'/g, "\\'")}')">
-        ${answer}
+               onclick="selectQuickAnswer('${escapeForInlineHandler(answer)}')">
+        ${escapeHtml(answer)}
       </button>`
     ).join('');
   }
@@ -15519,11 +15599,11 @@ class ProductionDashboard {
             <div class="context-details">
               <div class="context-item">
                 <span class="context-label">Équipement:</span>
-                <span class="context-value">${contextInfo.category || 'Non spécifié'}</span>
+                <span class="context-value">${escapeHtml(contextInfo.category) || 'Non spécifié'}</span>
               </div>
               <div class="context-item">
                 <span class="context-label">Cause:</span>
-                <span class="context-value">${contextInfo.cause || 'Non spécifiée'}</span>
+                <span class="context-value">${escapeHtml(contextInfo.cause) || 'Non spécifiée'}</span>
               </div>
               ${contextInfo.severity ? `
                 <div class="context-item">
@@ -16249,9 +16329,7 @@ class ProductionDashboard {
   
   // Fonction pour échapper le HTML et éviter les problèmes d'affichage
   escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return escapeHtml(text);
   }
   
   // Nouvelle fonction pour afficher les suggestions via ID sécurisé
@@ -16443,7 +16521,7 @@ class ProductionDashboard {
           button.addEventListener('click', (e) => {
             e.preventDefault();
             // Exécuter la fonction avec les paramètres extraits
-            eval(`window.dashboard.generateAISuggestion(${params})`);
+            invokeDashboardMethod('generateAISuggestion', params);
           });
         }
       }
@@ -16460,7 +16538,7 @@ class ProductionDashboard {
           button.removeAttribute('onclick');
           button.addEventListener('click', (e) => {
             e.preventDefault();
-            eval(`window.dashboard.showSuggestionModal(${params})`);
+            invokeDashboardMethod('showSuggestionModal', params);
           });
         }
       }
@@ -16477,7 +16555,7 @@ class ProductionDashboard {
           button.removeAttribute('onclick');
           button.addEventListener('click', (e) => {
             e.preventDefault();
-            eval(`window.dashboard.openChatDiagnostic(${params})`);
+            invokeDashboardMethod('openChatDiagnostic', params);
           });
         }
       }
@@ -16494,7 +16572,7 @@ class ProductionDashboard {
           button.removeAttribute('onclick');
           button.addEventListener('click', (e) => {
             e.preventDefault();
-            eval(`window.dashboard.saveRow(${params})`);
+            invokeDashboardMethod('saveRow', params);
           });
         }
       }
@@ -16511,7 +16589,7 @@ class ProductionDashboard {
           button.removeAttribute('onclick');
           button.addEventListener('click', (e) => {
             e.preventDefault();
-            eval(`window.dashboard.editRow(${params})`);
+            invokeDashboardMethod('editRow', params);
           });
         }
       }
@@ -17871,7 +17949,7 @@ class ProductionDashboard {
         <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
           <div class="flex items-center gap-2 text-sm text-blue-800">
             <i class="fas fa-info-circle"></i>
-            <span><strong>Contexte:</strong> ${justification.category} - ${justification.cause}</span>
+            <span><strong>Contexte:</strong> ${escapeHtml(justification.category)} - ${escapeHtml(justification.cause)}</span>
           </div>
           <div class="flex items-center gap-2 text-sm text-blue-600 mt-1">
             <i class="fas fa-clock"></i>
@@ -17880,7 +17958,7 @@ class ProductionDashboard {
           ${justification.operatorComment ? `
           <div class="flex items-center gap-2 text-sm text-blue-600 mt-1">
             <i class="fas fa-comment"></i>
-            <span><strong>Opérateur:</strong> "${justification.operatorComment}"</span>
+            <span><strong>Opérateur:</strong> "${escapeHtml(justification.operatorComment)}"</span>
           </div>` : ''}
         </div>
         
@@ -17996,7 +18074,7 @@ class ProductionDashboard {
     
     if (titleElement) titleElement.textContent = 'Solutions Contextuelles IA';
     if (hourElement) hourElement.textContent = `${justification.hour} Équipe ${justification.team}`;
-    if (subtitleElement) subtitleElement.textContent = `${justification.category} - ${justification.cause}`;
+    if (subtitleElement) subtitleElement.textContent = `${escapeHtml(justification.category)} - ${escapeHtml(justification.cause)}`;
     
     // Afficher le modal
     modal.classList.remove('hidden');

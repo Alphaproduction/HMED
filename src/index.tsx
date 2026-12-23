@@ -1,3 +1,4 @@
+declare const __APP_VERSION__: string
 import { Hono, type MiddlewareHandler } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { serverError, onError, getErrorMessage } from './middleware/errors'
@@ -41,6 +42,7 @@ type Bindings = {
   RATE_LIMIT_WINDOW_SECONDS?: string
   LOGIN_RATE_LIMIT_MAX_ATTEMPTS?: string
   LOGIN_RATE_LIMIT_WINDOW_SECONDS?: string
+  LOCAL_MODE?: string
 }
 
 // 🔥 v9.6.25: Types pour Cron Triggers
@@ -196,6 +198,11 @@ app.post('/api/auth/logout', (c) => {
 const adminLoginSchema = z.object({ password: z.string().min(1).max(1024) }).strict()
 
 function expectedLoginOrigin(c: { env?: Bindings; req: { url: string } }): string {
+  // En mode local, l'origine de reference est toujours l'origine loopback de la requete :
+  // ignorer un eventuel SELF_URL Cloudflare herite de la configuration web.
+  if (c.env?.LOCAL_MODE === 'true') {
+    return new URL(c.req.url).origin
+  }
   const selfUrl = c.env?.SELF_URL?.trim()
   if (selfUrl) {
     try {
@@ -293,6 +300,28 @@ app.get("/api/production/:date{[0-9]{4}-[0-9]{2}-[0-9]{2}}", async (c) => {
       message: 'Impossible de charger les données via API Fusion' 
     }, 500)
   }
+})
+
+// IA locale/hors ligne : aucune dependance externe. Le frontend recoit une reponse
+// deterministe et peut fonctionner sans Internet ; aucune ecriture automatique.
+app.post('/api/ai-suggestions', async (c) => {
+  let payload: Record<string, unknown> = {}
+  try {
+    const raw = await c.req.json()
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) payload = raw as Record<string, unknown>
+  } catch {
+    return c.json({ success: false, error: 'Requête invalide' }, 400)
+  }
+  const context = typeof payload.context === 'string' ? payload.context.slice(0, 500) : ''
+  return c.json({
+    success: true,
+    offline: true,
+    engine: 'local-deterministic',
+    suggestions: [],
+    message: context
+      ? 'Assistant IA désactivé hors ligne. Analysez les indicateurs localement ou activez une option réseau autorisée.'
+      : 'Assistant IA désactivé hors ligne.',
+  })
 })
 
 app.route("/api/production", productionRoutes)
@@ -1630,8 +1659,8 @@ app.get('/', async (c) => {
   // - Résultat affiché EN MINUTES (pas en heures)
   // - Bouton "Modifier" pour rééditer
   // - Interface réduite et propre
-  const APP_VERSION = '10.3.3-' + Date.now();
-  const cacheBuster = `v=${APP_VERSION}`;
+  const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '10.3.6';
+  const cacheBuster = `v=${APP_VERSION}-${Date.now()}`;
   
   // 🔥 v2.8.4: Headers no-cache agressifs pour forcer reload
   c.header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
@@ -4243,7 +4272,7 @@ app.get('/api/health', async (c) => {
     
     // Test simple: vérifier que la table existe
     const result = await session.prepare(
-      'SELECT name FROM sqlite_master WHERE type="table" AND name="production_data" LIMIT 1'
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='production_data' LIMIT 1"
     ).first()
     
     if (result) {

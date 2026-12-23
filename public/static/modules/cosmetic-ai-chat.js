@@ -1291,251 +1291,62 @@ export class CosmeticAIChat {
   }
 
   // 🌐 v2.6.11: RECHERCHE WEB ÉLARGIE - MULTIPLES REQUÊTES SPÉCIALISÉES
+  // v2026-12 Lot C: recherche web desactivee (offline-first). La methode reste
+  // asynchrone et renvoie une chaine HTML pour ne pas casser ses appelants.
   async searchWebSolution(equipment, cause, downtimeDuration) {
-    console.log('🌐 [v2.6.11 - searchWebSolution] Démarrage recherche web ÉLARGIE');
-    console.log(`   Equipment: ${equipment}`);
-    console.log(`   Cause: ${cause}`);
-    console.log(`   Duration: ${downtimeDuration}min`);
-    
-    try {
-      // 🎯 STRATÉGIE: Faire 3 recherches différentes pour maximiser les résultats
-      const searches = [
-        `${equipment} ${cause} dépannage maintenance solution`,
-        `${cause} problème ${equipment} réparer comment faire`,
-        `maintenance industrielle ${equipment} panne ${cause} résolution`
-      ];
-      
-      console.log(`🔍 Lancement de ${searches.length} recherches parallèles...`);
-      
-      // Faire les 3 recherches en parallèle
-      const searchPromises = searches.map(async (query, index) => {
-        console.log(`   📡 Recherche ${index + 1}: "${query}"`);
-        const apiUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
-        const response = await fetch(apiUrl);
-        
-        if (!response.ok) {
-          console.warn(`   ⚠️ Recherche ${index + 1} échouée: ${response.status}`);
-          return null;
-        }
-        
-        const data = await response.json();
-        console.log(`   ✅ Recherche ${index + 1} terminée:`, {
-          Abstract: data.Abstract?.substring(0, 100),
-          Topics: data.RelatedTopics?.length || 0
-        });
-        
-        return data;
-      });
-      
-      // Attendre toutes les recherches
-      const allResults = await Promise.all(searchPromises);
-      const validResults = allResults.filter(r => r !== null);
-      
-      console.log(`✅ ${validResults.length}/${searches.length} recherches réussies`);
-      
-      // 🏗️ AGRÉGATION: Combiner tous les résultats
-      let allAbstracts = [];
-      let allTopics = [];
-      
-      for (const data of validResults) {
-        if (data.Abstract && data.Abstract.length > 20) {
-          allAbstracts.push(data.Abstract);
-        }
-        if (data.RelatedTopics && data.RelatedTopics.length > 0) {
-          allTopics.push(...data.RelatedTopics.filter(t => t.Text));
-        }
-      }
-      
-      // Dédupliquer les topics par texte
-      const uniqueTopics = [];
-      const seenTexts = new Set();
-      for (const topic of allTopics) {
-        if (topic.Text && !seenTexts.has(topic.Text)) {
-          seenTexts.add(topic.Text);
-          uniqueTopics.push(topic);
-        }
-      }
-      
-      console.log(`📊 Résultats agrégés: ${allAbstracts.length} résumés, ${uniqueTopics.length} solutions uniques`);
-      
-      // 🏗️ CONSTRUIRE SOLUTION DÉTAILLÉE
-      let solution = `<div class="web-solution-specialized">`;
-      
-      // 🔍 SECTION 1: DIAGNOSTIC INITIAL
-      solution += `
+    const safeEquipment = this.escapeHtml(equipment || 'Non spécifié');
+    const safeCause = this.escapeHtml(cause || 'Non spécifiée');
+    const duration = Number(downtimeDuration) || 0;
+    const urgence = duration > 30 ? 'ÉLEVÉ' : duration > 15 ? 'MOYEN' : 'FAIBLE';
+    const alerteLong = duration > 30 ? `
+        <div class="bg-red-50 border border-red-300 p-4 rounded-lg mb-4">
+          <h4 class="font-semibold text-red-800 mb-2 flex items-center gap-2">
+            <i class="fas fa-exclamation-triangle"></i> Arrêt long (${duration} min)
+          </h4>
+          <p class="text-sm text-red-700">
+            <strong>ACTION URGENTE :</strong> Maintenance doit venir tout de suite.
+            Appelez le Poste 2345 si ce n'est pas déjà fait.
+          </p>
+        </div>` : '';
+    return `
+      <div class="web-solution-specialized">
+        <div class="bg-yellow-50 border border-yellow-300 p-4 rounded-lg mb-4">
+          <h4 class="font-bold text-yellow-800 mb-2 flex items-center gap-2">
+            <i class="fas fa-wifi"></i> Mode hors ligne — recherche web désactivée
+          </h4>
+          <p class="text-sm text-yellow-800">
+            H-MED fonctionne sans service externe : aucune recherche n'a été envoyée sur Internet.
+          </p>
+        </div>
         <div class="bg-purple-50 border border-purple-300 p-4 rounded-lg mb-4">
-          <h4 class="font-bold text-purple-800 mb-3 flex items-center gap-2">
-            <i class="fas fa-search"></i> 1️⃣ Diagnostic Initial
-          </h4>
-          <div class="text-sm text-purple-700 space-y-1">
-            <p><strong>Équipement:</strong> ${equipment}</p>
-            <p><strong>Problème:</strong> ${cause}</p>
-            <p><strong>Durée:</strong> ${downtimeDuration} minutes</p>
-            <p><strong>Impact:</strong> ~${Math.round(downtimeDuration * 40)} unités perdues</p>
-            <p><strong>Urgence:</strong> <span class="font-bold ${downtimeDuration > 30 ? 'text-red-600' : downtimeDuration > 15 ? 'text-orange-600' : 'text-green-600'}">${downtimeDuration > 30 ? '🔴 ÉLEVÉ' : downtimeDuration > 15 ? '🟠 MOYEN' : '🟢 FAIBLE'}</span></p>
-          </div>
+          <h4 class="font-bold text-purple-800 mb-3">Diagnostic local</h4>
+          <p class="text-sm text-purple-700"><strong>Équipement :</strong> ${safeEquipment}</p>
+          <p class="text-sm text-purple-700"><strong>Cause :</strong> ${safeCause}</p>
+          <p class="text-sm text-purple-700"><strong>Durée :</strong> ${duration} minutes</p>
+          <p class="text-sm text-purple-700"><strong>Urgence :</strong> ${urgence}</p>
         </div>
-      `;
-      
-      // 🧠 SECTION 2: SOLUTIONS TECHNIQUES TROUVÉES SUR INTERNET
-      const hasSolutions = allAbstracts.length > 0 || uniqueTopics.length > 0;
-      
-      solution += `
-        <div class="bg-green-50 border border-green-300 p-4 rounded-lg mb-4">
-          <h4 class="font-bold text-green-800 mb-3 flex items-center gap-2">
-            <i class="fas fa-lightbulb"></i> 2️⃣ Solutions Techniques Spécialisées (${validResults.length} sources Internet)
-          </h4>
-      `;
-      
-      // Afficher TOUS les résumés trouvés
-      if (allAbstracts.length > 0) {
-        solution += `<div class="space-y-2 mb-3">`;
-        for (let i = 0; i < allAbstracts.length; i++) {
-          solution += `
-            <div class="bg-white border border-green-200 p-3 rounded-lg">
-              <p class="font-semibold text-green-800 mb-2">📚 Information ${i + 1}:</p>
-              <p class="text-green-700 text-sm">${allAbstracts[i]}</p>
-            </div>
-          `;
-        }
-        solution += `</div>`;
-      }
-      
-      // Afficher TOUS les topics uniques (max 15)
-      if (uniqueTopics.length > 0) {
-        const displayTopics = uniqueTopics.slice(0, 15);
-        solution += `
-          <div class="text-sm text-green-700">
-            <p class="font-semibold mb-2">🔧 Solutions et Recommandations (${displayTopics.length} résultats):</p>
-            <ul class="space-y-2">
-        `;
-        
-        for (const topic of displayTopics) {
-          solution += `
-            <li class="flex items-start gap-2 bg-white p-2 rounded border border-green-200">
-              <i class="fas fa-check-circle text-green-600 mt-1 flex-shrink-0"></i>
-              <div class="flex-1">
-                <p class="text-green-800">${topic.Text}</p>
-                ${topic.FirstURL ? `<a href="${topic.FirstURL}" target="_blank" class="text-xs text-green-600 hover:underline flex items-center gap-1 mt-1">
-                  <i class="fas fa-external-link-alt"></i> Source et détails complets
-                </a>` : ''}
-              </div>
-            </li>
-          `;
-        }
-        
-        solution += `
-            </ul>
-          </div>
-        `;
-      }
-      
-      // Si aucune solution trouvée
-      if (!hasSolutions) {
-        solution += `
-          <div class="bg-yellow-50 border border-yellow-300 p-3 rounded-lg">
-            <p class="text-yellow-800 text-sm">
-              <i class="fas fa-info-circle"></i> Aucune solution spécifique trouvée dans la recherche web.
-              <br>Recommandation: Consulter la documentation technique du fabricant de l'équipement.
-            </p>
-          </div>
-        `;
-      }
-      
-      solution += `</div>`;
-      
-      // 🛠️ SECTION 3: ACTIONS SIMPLES CONDUCTEUR (NIVEAU 1)
-      solution += `
         <div class="bg-blue-50 border border-blue-300 p-4 rounded-lg mb-4">
-          <h4 class="font-semibold text-blue-800 mb-3 flex items-center gap-2">
-            <i class="fas fa-user-cog"></i> 3️⃣ Ce QUE VOUS Pouvez Faire (Conducteur de Ligne)
-          </h4>
+          <h4 class="font-semibold text-blue-800 mb-3">Actions immédiates (conducteur de ligne)</h4>
           <ol class="list-decimal ml-6 text-blue-700 text-sm space-y-1">
-            <li><strong>SÉCURITÉ:</strong> Appuyez sur arrêt d'urgence si vous voyez un danger</li>
-            <li><strong>REGARDEZ:</strong> Observez le problème (fuite, blocage, voyant rouge)</li>
-            <li><strong>VÉRIFIEZ:</strong> Niveau de produit, câbles branchés, rien de coincé</li>
-            <li><strong>NETTOYEZ:</strong> Zone sale autour du capteur ou équipement</li>
-            <li><strong>NOTEZ:</strong> Ce que vous avez vu et fait</li>
+            <li><strong>SÉCURITÉ :</strong> appuyez sur l'arrêt d'urgence en cas de danger</li>
+            <li><strong>OBSERVEZ :</strong> identifiez le problème (fuite, blocage, voyant)</li>
+            <li><strong>VÉRIFIEZ :</strong> niveau de produit, câbles, éléments coincés</li>
+            <li><strong>NOTEZ :</strong> ce qui a été observé et fait</li>
+            <li><strong>APPELEZ :</strong> la maintenance (Poste 2345) si le problème persiste</li>
           </ol>
-          <p class="text-xs text-blue-600 mt-2 italic font-semibold">
-            ⚠️ Si problème persiste → Appeler MAINTENANCE IMMÉDIATEMENT
-          </p>
         </div>
-      `;
-      
-      // 🔒 SECTION 4: CONSIGNES BPF SIMPLIFIÉES
-      solution += `
         <div class="bg-orange-50 border border-orange-300 p-4 rounded-lg mb-4">
-          <h4 class="font-semibold text-orange-800 mb-3 flex items-center gap-2">
-            <i class="fas fa-shield-alt"></i> 4️⃣ Consignes BPF/GMP (À Respecter)
-          </h4>
+          <h4 class="font-semibold text-orange-800 mb-3">Consignes BPF/GMP</h4>
           <ul class="list-disc ml-6 text-orange-700 text-sm space-y-1">
-            <li><strong>Hygiène:</strong> Lavez-vous les mains avant de toucher</li>
-            <li><strong>Traçabilité:</strong> Notez ce que vous faites dans le registre</li>
-            <li><strong>Documentation:</strong> Informez votre chef d'équipe</li>
+            <li><strong>Hygiène :</strong> lavez-vous les mains avant toute intervention</li>
+            <li><strong>Traçabilité :</strong> consignez les actions dans le registre</li>
+            <li><strong>Documentation :</strong> informez le chef d'équipe</li>
           </ul>
-        </div>
-      `;
-      
-      // ⏱️ SECTION 5: ACTIONS SELON DURÉE
-      if (downtimeDuration > 30) {
-        solution += `
-          <div class="bg-red-50 border border-red-300 p-4 rounded-lg mb-4">
-            <h4 class="font-semibold text-red-800 mb-2 flex items-center gap-2">
-              <i class="fas fa-exclamation-triangle"></i> ⚠️ Arrêt Long (${downtimeDuration}min)
-            </h4>
-            <p class="text-sm text-red-700">
-              <strong>ACTION URGENTE:</strong> Maintenance doit venir tout de suite !
-              <br>Appelez le Poste 2345 si pas encore fait.
-            </p>
-          </div>
-        `;
-      }
-      
-      solution += `</div>`;
-      
-      console.log('✅ Solution web spécialisée construite avec succès');
-      return solution;
-      
-    } catch (error) {
-      console.error('❌ Erreur recherche web:', error);
-      
-      // 🚨 FALLBACK: Solution basique si recherche web échoue
-      console.log('⚠️ Fallback: Solution basique conducteur de ligne');
-      
-      return `
-        <div class="bg-red-50 border border-red-300 p-4 rounded-lg">
-          <h4 class="font-bold text-red-800 mb-3">
-            <i class="fas fa-exclamation-triangle"></i> Erreur Recherche Web
-          </h4>
-          <p class="text-red-700 mb-3">
-            Impossible de trouver des solutions sur Internet actuellement.
-          </p>
-          
-          <div class="bg-white border border-red-200 p-3 rounded-lg mb-3">
-            <p class="font-semibold text-red-800 mb-2">📋 Votre Problème:</p>
-            <p class="text-sm"><strong>Équipement:</strong> ${equipment}</p>
-            <p class="text-sm"><strong>Cause:</strong> ${cause}</p>
-            <p class="text-sm"><strong>Durée:</strong> ${downtimeDuration} minutes</p>
-          </div>
-          
-          <div class="bg-blue-50 border border-blue-300 p-3 rounded-lg">
-            <p class="font-semibold text-blue-800 mb-2">🔧 Ce que VOUS pouvez faire:</p>
-            <ol class="list-decimal ml-6 text-blue-700 text-sm space-y-1">
-              <li>Appuyez sur ARRÊT D'URGENCE si danger</li>
-              <li>Regardez visuellement le problème</li>
-              <li>Vérifiez que rien n'est débranché</li>
-              <li>Appelez MAINTENANCE: <strong>Poste 2345</strong></li>
-            </ol>
-          </div>
-        </div>
-      `;
-    }
+        </div>${alerteLong}
+      </div>`;
   }
-  
-  // 🌐 v2.6.10: RECHERCHE WEB OBLIGATOIRE - PAS DE SOLUTIONS GÉNÉRIQUES
-  // Cette fonction retourne un message temporaire pendant que la recherche web s'effectue
-  generateContextualRecommendations(equipment, cause, duration) {
+
+    generateContextualRecommendations(equipment, cause, duration) {
     console.log('🌐 [v2.6.10] RECHERCHE WEB OBLIGATOIRE - Pas de solutions génériques');
     console.log(`   Equipment: ${equipment}, Cause: ${cause}, Duration: ${duration}min`);
     

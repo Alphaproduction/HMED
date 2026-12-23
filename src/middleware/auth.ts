@@ -16,6 +16,8 @@ export interface AuthBindings {
   SESSION_SECRET?: string
   ADMIN_PASSWORD_HASH?: string
   ENVIRONMENT?: string
+  /** Mode desktop/loopback : le cookie de session ne porte pas Secure sur HTTP local. */
+  LOCAL_MODE?: string
 }
 
 export interface AuthUser {
@@ -263,7 +265,8 @@ export function setSessionCookie(
 ): void {
   setCookie(c, SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: true,
+    // En production HTTPS : Secure. En mode local loopback explicite uniquement, HTTP est autorise.
+    secure: (c.env as AuthBindings | undefined)?.LOCAL_MODE !== 'true',
     sameSite: 'Lax',
     path: '/',
     maxAge: maxAgeSeconds,
@@ -273,7 +276,7 @@ export function setSessionCookie(
 export function clearSessionCookie(c: Context): void {
   setCookie(c, SESSION_COOKIE_NAME, '', {
     httpOnly: true,
-    secure: true,
+    secure: (c.env as AuthBindings | undefined)?.LOCAL_MODE !== 'true',
     sameSite: 'Lax',
     path: '/',
     maxAge: 0,
