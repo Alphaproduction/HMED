@@ -1,0 +1,38 @@
+appId: com.hmed.desktop
+productName: H-MED
+copyright: Copyright © 2026 H-MED
+directories:
+  output: release
+  buildResources: build
+files:
+  - package.json
+  - desktop/**/*
+  - desktop-build/**/*
+  - dist/**/*
+  - "!**/*.map"
+  - "!tests/**"
+  - "!scripts/**"
+  - "!release/**"
+asar: true
+asarUnpack:
+  - "node_modules/better-sqlite3/**/*"
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "H-MED-Setup-${version}-x64.${ext}"
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: H-MED
+  deleteAppDataOnUninstall: false
+  runAfterFinish: false
+  artifactName: "H-MED-Setup-${version}-x64.${ext}"
