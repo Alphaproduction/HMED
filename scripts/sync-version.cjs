@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const pkgPath = path.join(root, 'package.json');
-const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+// Normalisation EOL : un clone Windows (core.autocrlf=true) produit du CRLF ; la comparaison est faite en LF.
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
 const write = (rel, text) => fs.writeFileSync(path.join(root, rel), text, 'utf8');
 function expectedFiles(version) {
   return {

@@ -129,24 +129,35 @@ async function resolveStaticPath(staticRootReal, rawTarget) {
   const relativePath = decoded.replace(/^\/+/, '');
   if (!relativePath) return { kind: 'not_found' };
 
-  const candidate = path.resolve(staticRootReal, relativePath);
-  const relativeCandidate = path.relative(staticRootReal, candidate);
-  if (!relativeCandidate || relativeCandidate.startsWith('..') || path.isAbsolute(relativeCandidate)) {
-    return { kind: 'forbidden' };
-  }
-  try {
-    const realPath = await fsp.realpath(candidate);
-    const realRelative = path.relative(staticRootReal, realPath);
-    if (!realRelative || realRelative.startsWith('..') || path.isAbsolute(realRelative)) {
+  async function probe(rel) {
+    const candidate = path.resolve(staticRootReal, rel);
+    const relativeCandidate = path.relative(staticRootReal, candidate);
+    if (!relativeCandidate || relativeCandidate.startsWith('..') || path.isAbsolute(relativeCandidate)) {
       return { kind: 'forbidden' };
     }
-    const stat = await fsp.stat(realPath);
-    if (!stat.isFile()) return { kind: 'not_found' };
-    return { kind: 'ok', filePath: realPath, size: stat.size, contentType: contentTypeFor(realPath) };
-  } catch (error) {
-    if (error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) return { kind: 'not_found' };
-    return { kind: 'forbidden' };
+    try {
+      const realPath = await fsp.realpath(candidate);
+      const realRelative = path.relative(staticRootReal, realPath);
+      if (!realRelative || realRelative.startsWith('..') || path.isAbsolute(realRelative)) {
+        return { kind: 'forbidden' };
+      }
+      const stat = await fsp.stat(realPath);
+      if (!stat.isFile()) return { kind: 'not_found' };
+      return { kind: 'ok', filePath: realPath, size: stat.size, contentType: contentTypeFor(realPath) };
+    } catch (error) {
+      if (error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) return { kind: 'not_found' };
+      return { kind: 'forbidden' };
+    }
   }
+
+  const direct = await probe(relativePath);
+  if (direct.kind !== 'not_found') return direct;
+  // Cloudflare Pages sert /static/login depuis login.html ; le moteur local doit conserver ce contrat.
+  if (path.extname(relativePath) === '') {
+    const htmlFallback = await probe(relativePath + '.html');
+    if (htmlFallback.kind === 'ok') return htmlFallback;
+  }
+  return direct;
 }
 
 function readBody(req, maxBodyBytes) {
@@ -257,6 +268,7 @@ function serveStatic(req, res, resolved, logger) {
  * @param {{error?: Function}} [options.logger]
  */
 async function startLocalServer(options = {}) {
+  debugLog('startLocalServer enter');
   const guard = createLocalGuard({
     token: options.token,
     ttlMs: options.ttlMs === undefined ? DEFAULT_TOKEN_TTL_MS : options.ttlMs,
@@ -321,6 +333,7 @@ async function startLocalServer(options = {}) {
     }
   }
 
+  debugLog('creating http server; staticRoot=' + Boolean(staticRootReal) + ' hasApp=' + Boolean(fetchApp));
   const server = http.createServer((req, res) => {
     handleRequest(req, res).catch((error) => {
       logAppError(error);
@@ -446,8 +459,10 @@ async function startLocalServer(options = {}) {
     }
   }
 
+  debugLog('about to listen port=' + requestedPort);
   await new Promise((resolve, reject) => {
     const onError = (error) => {
+      debugLog('listen error ' + (error && (error.code || error.message)));
       server.removeListener('listening', onListening);
       if (error && error.code === 'EADDRINUSE') {
         const portError = new Error(
@@ -471,6 +486,7 @@ async function startLocalServer(options = {}) {
     server.listen(requestedPort, LOOPBACK_HOST);
   });
 
+  debugLog('listen promise resolved');
   const address = server.address();
   if (!address || address.address !== LOOPBACK_HOST
     || (requestedPort !== 0 && address.port !== requestedPort)) {
@@ -524,12 +540,19 @@ function loadAppFromModule(appModulePath, exportName) {
   throw codedError('INVALID_APP_MODULE');
 }
 
+function debugLog(message) {
+  if (!process.env.HMED_DEBUG_LOG) return;
+  try { fs.appendFileSync(process.env.HMED_DEBUG_LOG, new Date().toISOString() + ' [engine] ' + message + '\n', 'utf8'); } catch { /* debug */ }
+}
+
 function runAsUtilityProcess() {
   const parentPort = process.parentPort;
+  debugLog('runAsUtilityProcess start pid=' + process.pid + ' parentPort=' + typeof parentPort + ' send=' + typeof process.send);
   const hasElectronParent = parentPort
     && typeof parentPort.on === 'function'
     && typeof parentPort.postMessage === 'function';
   const hasNodeParent = typeof process.send === 'function' && typeof process.on === 'function';
+  debugLog('hasElectronParent=' + hasElectronParent + ' hasNodeParent=' + hasNodeParent);
   if (!hasElectronParent && !hasNodeParent) {
     process.stderr.write('local-server.cjs doit être lancé comme utilityProcess avec un message hmed:init\n');
     process.exitCode = 2;
@@ -549,6 +572,7 @@ function runAsUtilityProcess() {
   const handleInit = async (message) => {
     if (started || !message || message.type !== 'hmed:init') return;
     started = true;
+    debugLog('handleInit received keys=' + Object.keys(message).join(','));
     try {
       let appFactory;
       if (message.appModulePath) {
@@ -557,11 +581,17 @@ function runAsUtilityProcess() {
       let appEnv = message.appEnv && typeof message.appEnv === 'object' ? { ...message.appEnv } : {};
       if (typeof message.dataDir === 'string' && message.dataDir.length > 0) {
         // Bases locales separees ex-D1 / ex-D2, migrees baseline avant ouverture au serveur.
+        debugLog('requiring storage modules');
         const { openLocalDatabases } = require('../storage/databases.cjs');
         const { applyProductionMigrations, applyHistoryMigrations } = require('../storage/migrations.cjs');
+        debugLog('opening local databases at ' + message.dataDir);
         localDatabases = openLocalDatabases({ dataDir: message.dataDir });
+        debugLog('local databases opened');
+        debugLog('applying production migrations');
         applyProductionMigrations(localDatabases.productionDb);
+        debugLog('production migrations applied; applying history');
         applyHistoryMigrations(localDatabases.historyDb);
+        debugLog('history migrations applied');
         appEnv = { ...appEnv, DB: localDatabases.DB, D2: localDatabases.D2, LOCAL_MODE: 'true' };
       }
       controller = await startLocalServer({
@@ -572,12 +602,16 @@ function runAsUtilityProcess() {
         appFactory,
         env: appEnv,
       });
+      debugLog('local server started port=' + controller.port);
       send({ type: 'hmed:ready', port: controller.port });
+      debugLog('ready message posted');
     } catch (error) {
+      debugLog('handleInit error ' + (error && (error.code || error.message)));
       send({ type: 'hmed:error', code: safeErrorCode(error) });
     }
   };
   const shutdown = () => {
+    debugLog('shutdown called controller=' + Boolean(controller));
     if (controller) controller.close().catch(() => {});
     if (localDatabases) {
       try { localDatabases.close(); } catch { /* fermeture best-effort */ }
@@ -587,6 +621,7 @@ function runAsUtilityProcess() {
   if (hasElectronParent) {
     parentPort.on('message', (event) => {
       const data = event && event.data !== undefined ? event.data : event;
+      debugLog('parentPort message event keys=' + Object.keys(event || {}).join(','));
       handleInit(data).catch(() => {});
     });
     parentPort.on('close', shutdown);

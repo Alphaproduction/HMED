@@ -36,6 +36,8 @@ const SETUP_IPC_CHANNEL = 'hmed:setup:provision-admin';
 const ENGINE_START_TIMEOUT_MS = 15000;
 const DEFAULT_HONO_APP_BUNDLE = path.join('desktop-build', 'hono-app.cjs');
 
+const activeUtilityChildren = new Set();
+
 let electronModule = null;
 try {
   // eslint-disable-next-line global-require
@@ -43,6 +45,13 @@ try {
   if (loaded && typeof loaded === 'object' && loaded.app) electronModule = loaded;
 } catch (error) {
   if (!error || error.code !== 'MODULE_NOT_FOUND') throw error;
+}
+
+function debugLog(message) {
+  if (!process.env.HMED_DEBUG_LOG) return;
+  try {
+    fs.appendFileSync(process.env.HMED_DEBUG_LOG, new Date().toISOString() + ' ' + message + '\n', 'utf8');
+  } catch { /* debug best-effort */ }
 }
 
 function codedError(code) {
@@ -177,6 +186,13 @@ function isFile(candidate) {
 function resolveRuntimeConfig(app, env = {}) {
   const appPath = app && typeof app.getAppPath === 'function' ? app.getAppPath() : process.cwd();
   const userDataPath = app && typeof app.getPath === 'function' ? app.getPath('userData') : null;
+  // Selon le mode de lancement (electron . vs electron desktop/main.cjs), app.getAppPath()
+  // peut pointer sur la racine du depot ou sur le dossier desktop/. On teste les deux racines.
+  const codeRoot = path.resolve(__dirname, '..');
+  const roots = [];
+  for (const candidate of [appPath, codeRoot]) {
+    if (candidate && !roots.includes(candidate)) roots.push(candidate);
+  }
 
   let staticDir = null;
   if (typeof env.HMED_STATIC_DIR === 'string' && env.HMED_STATIC_DIR.length > 0) {
@@ -184,10 +200,12 @@ function resolveRuntimeConfig(app, env = {}) {
     if (isDirectory(configured)) staticDir = configured;
   }
   if (!staticDir) {
-    const distDir = path.join(appPath, 'dist');
-    const publicDir = path.join(appPath, 'public');
-    if (isDirectory(distDir)) staticDir = distDir;
-    else if (isDirectory(publicDir)) staticDir = publicDir;
+    for (const base of roots) {
+      const distDir = path.join(base, 'dist');
+      const publicDir = path.join(base, 'public');
+      if (isDirectory(distDir)) { staticDir = distDir; break; }
+      if (isDirectory(publicDir)) { staticDir = publicDir; break; }
+    }
   }
 
   let appModulePath = null;
@@ -196,16 +214,22 @@ function resolveRuntimeConfig(app, env = {}) {
     if (isFile(configuredBundle)) appModulePath = configuredBundle;
   }
   if (!appModulePath) {
-    const defaultBundle = path.join(appPath, DEFAULT_HONO_APP_BUNDLE);
-    if (isFile(defaultBundle)) appModulePath = defaultBundle;
+    for (const base of roots) {
+      const defaultBundle = path.join(base, DEFAULT_HONO_APP_BUNDLE);
+      if (isFile(defaultBundle)) { appModulePath = defaultBundle; break; }
+    }
   }
 
   return {
     appPath,
+    appRoot: appModulePath ? path.resolve(appModulePath, '..', '..') : codeRoot,
     staticDir,
     appModulePath,
     networkEnabled: env.HMED_DESKTOP_NETWORK === '1',
-    secretsPath: userDataPath ? path.join(userDataPath, 'secrets.enc') : null,
+    // Chemin de secrets surchargeable pour les tests/profils isoles ; par defaut userData Electron.
+    secretsPath: (typeof env.HMED_SECRETS_PATH === 'string' && env.HMED_SECRETS_PATH.trim().length > 0)
+      ? path.resolve(env.HMED_SECRETS_PATH)
+      : (userDataPath ? path.join(userDataPath, 'secrets.enc') : null),
     // Donnees runtime hors dossier d'installation et hors OneDrive.
     dataDir: (typeof env.HMED_DATA_DIR === 'string' && env.HMED_DATA_DIR.trim().length > 0)
       ? path.resolve(env.HMED_DATA_DIR)
@@ -219,12 +243,17 @@ function resolveRuntimeConfig(app, env = {}) {
 
 async function initializeLocalSecrets(options = {}) {
   const { safeStorage, secretsPath, createAdminHash } = options;
-  if (!safeStorage || typeof safeStorage.isAvailable !== 'function') {
+  if (!safeStorage || typeof safeStorage.encryptString !== 'function' || typeof safeStorage.decryptString !== 'function') {
     throw new SecretsError('SAFE_STORAGE_UNAVAILABLE');
   }
+  // Electron 39 expose isEncryptionAvailable() ; les doubles de test exposent isAvailable().
+  const availabilityProbe = typeof safeStorage.isEncryptionAvailable === 'function'
+    ? safeStorage.isEncryptionAvailable
+    : (typeof safeStorage.isAvailable === 'function' ? safeStorage.isAvailable : null);
+  if (!availabilityProbe) throw new SecretsError('SAFE_STORAGE_UNAVAILABLE');
   let available = false;
   try {
-    available = safeStorage.isAvailable() === true;
+    available = availabilityProbe.call(safeStorage) === true;
   } catch {
     available = false;
   }
@@ -346,13 +375,18 @@ function runFirstLaunchSetup(electron, options) {
         }
         return provisioner.handleRequest(payload);
       });
+      debugLog('setupWindow constructed');
+      setupWindow.webContents.on('did-fail-load', (_e, code, desc) => debugLog('setup did-fail-load ' + code + ' ' + desc));
+      setupWindow.webContents.on('did-finish-load', () => debugLog('setup did-finish-load'));
       setupWindow.once('ready-to-show', () => {
+        debugLog('setup ready-to-show');
         if (setupWindow) setupWindow.show();
       });
       setupWindow.on('closed', () => {
         if (!settled) finish(reject, codedError('SETUP_CANCELLED'));
       });
-      Promise.resolve(setupWindow.loadFile(SETUP_HTML_ENTRY)).catch(() => {
+      Promise.resolve(setupWindow.loadFile(SETUP_HTML_ENTRY)).then(() => debugLog('setup loadFile resolved')).catch((e) => {
+        debugLog('setup loadFile failed ' + (e && e.message));
         finish(reject, codedError('SETUP_WINDOW_LOAD_FAILED'));
       });
     } catch (error) {
@@ -368,6 +402,12 @@ function startLocalEngine(electron, options) {
   const child = electron.utilityProcess.fork(ENGINE_ENTRY, [], {
     serviceName: 'H-MED Local Engine',
   });
+  // Reference forte : sans elle, le wrapper UtilityProcess peut etre GC avant hmed:ready.
+  activeUtilityChildren.add(child);
+  child.once('exit', () => activeUtilityChildren.delete(child));
+  child.on('spawn', () => debugLog('engine event spawn pid=' + child.pid));
+  child.on('message', (m) => debugLog('engine event message ' + JSON.stringify(m)));
+  child.on('exit', (code) => debugLog('engine event exit code=' + code + ' pid=' + child.pid));
   const ready = new Promise((resolve, reject) => {
     let settled = false;
     const cleanup = () => {
@@ -391,7 +431,12 @@ function startLocalEngine(electron, options) {
       }
     };
     const onExit = (code) => {
-      finish(reject, codedError(`ENGINE_EXITED_${typeof code === 'number' ? code : 'UNKNOWN'}`));
+      // Electron 39 peut emettre exit avant que le message hmed:ready du utilityProcess ne soit delivre.
+      // On laisse une courte fenetre de grace pour recevoir ready ; sinon on rejette.
+      debugLog('onExit handler code=' + code);
+      setTimeout(() => {
+        if (!settled) finish(reject, codedError(`ENGINE_EXITED_${typeof code === 'number' ? code : 'UNKNOWN'}`));
+      }, 300);
     };
     const timer = setTimeout(() => finish(reject, codedError('ENGINE_START_TIMEOUT')), options.timeoutMs);
     child.on('message', onMessage);
@@ -419,6 +464,8 @@ function startNetworkWorker(electron) {
   const child = electron.utilityProcess.fork(NETWORK_ENTRY, [], {
     serviceName: 'H-MED Network Engine',
   });
+  activeUtilityChildren.add(child);
+  child.once('exit', () => activeUtilityChildren.delete(child));
   child.postMessage({ type: 'hmed:network:init', enabled: true });
   return child;
 }
@@ -432,6 +479,8 @@ function bootstrapDesktop(electron) {
   let localOrigin = null;
   let shuttingDown = false;
   let quitAfterCleanup = false;
+  // La fermeture de la fenetre setup avant creation de la fenetre principale ne doit pas quitter l app.
+  let startupInProgress = true;
 
   const gotLock = electron.app.requestSingleInstanceLock();
   if (!gotLock) {
@@ -462,19 +511,23 @@ function bootstrapDesktop(electron) {
   };
 
   const stopAll = async () => {
+    debugLog('stopAll start');
     if (syncBridge) {
       const bridge = syncBridge;
       syncBridge = null;
       try { await bridge.stop(); } catch { /* arrêt best-effort */ }
     }
     stopChildren();
+    debugLog('stopAll done');
   };
 
   electron.app.on('before-quit', () => {
+    debugLog('before-quit');
     shuttingDown = true;
     if (syncBridge) syncBridge.stop().catch(() => {});
   });
   electron.app.on('will-quit', (event) => {
+    debugLog('will-quit quitAfterCleanup=' + quitAfterCleanup + ' engine=' + Boolean(engineChild) + ' network=' + Boolean(networkChild) + ' bridge=' + Boolean(syncBridge));
     if (quitAfterCleanup) {
       stopChildren();
       return;
@@ -482,20 +535,23 @@ function bootstrapDesktop(electron) {
     if (syncBridge || engineChild || networkChild) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
       quitAfterCleanup = true;
-      Promise.resolve().then(stopAll).catch(() => {}).finally(() => {
-        try { electron.app.quit(); } catch { /* ignore */ }
+      Promise.resolve().then(stopAll).catch((e) => debugLog('stopAll err ' + (e && e.message))).finally(() => {
+        debugLog('calling app.exit(0) after cleanup');
+        try { electron.app.exit(0); } catch (e) { debugLog('exit err '+e.message); }
       });
       return;
     }
     stopChildren();
   });
   electron.app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') electron.app.quit();
+    if (process.platform !== 'darwin' && !startupInProgress) electron.app.quit();
   });
 
   electron.app.whenReady().then(async () => {
     try {
+      debugLog('whenReady start');
       const runtime = resolveRuntimeConfig(electron.app, process.env);
+      debugLog('runtime ' + JSON.stringify({ staticDir: runtime.staticDir, appModulePath: runtime.appModulePath, secretsPath: runtime.secretsPath, dataDir: runtime.dataDir, configPath: runtime.configPath }));
       const defaultSession = electron.session.defaultSession;
       attachPermissionHandlers(defaultSession);
 
@@ -507,16 +563,21 @@ function bootstrapDesktop(electron) {
         });
       } else {
         // Refus fermé AVANT toute fenêtre de saisie si le coffre Windows est indisponible.
+        debugLog('setup branch: check safeStorage');
         assertSafeStorageAvailable(electron.safeStorage);
+        debugLog('safeStorage OK; load provisioning module');
         const provisioning = loadProvisioningModule(runtime.appModulePath);
+        debugLog('provisioning module loaded provisionAdminHash=' + typeof provisioning.provisionAdminHash);
         if (typeof provisioning.provisionAdminHash !== 'function') {
           throw codedError('PROVISIONING_CALLBACK_MISSING');
         }
+        debugLog('opening setup window');
         secrets = await runFirstLaunchSetup(electron, {
           runtime,
           safeStorage: electron.safeStorage,
           provisionAdminHash: provisioning.provisionAdminHash,
         });
+        debugLog('setup completed');
       }
 
       // CRON_SECRET éphémère : mémoire uniquement, transmis au moteur via appEnv.
@@ -582,6 +643,7 @@ function bootstrapDesktop(electron) {
         networkChild = startNetworkWorker(electron);
       }
 
+      startupInProgress = false;
       mainWindow = new electron.BrowserWindow({
         width: 1440,
         height: 900,
@@ -600,6 +662,7 @@ function bootstrapDesktop(electron) {
       mainWindow.on('closed', () => { mainWindow = null; });
       await mainWindow.loadURL(`${localOrigin}/`);
     } catch (error) {
+      debugLog('startup catch ' + (error && (error.code || error.message)));
       const code = error && typeof error.code === 'string'
         ? error.code.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 64)
         : 'DESKTOP_START_FAILED';
@@ -621,7 +684,8 @@ function bootstrapDesktop(electron) {
   });
 }
 
-if (electronModule && require.main === module) {
+// Electron 39 peut charger le main script sans require.main === module ; on detecte l'API app.
+if (electronModule && electronModule.app) {
   bootstrapDesktop(electronModule);
 }
 

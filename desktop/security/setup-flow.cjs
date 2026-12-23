@@ -66,12 +66,17 @@ function mapProvisioningError(error, loadingExisting = false) {
 function assertSafeStorageAvailable(safeStorage) {
   let available = false;
   try {
+    const probe = safeStorage && (
+      typeof safeStorage.isEncryptionAvailable === 'function'
+        ? safeStorage.isEncryptionAvailable
+        : (typeof safeStorage.isAvailable === 'function' ? safeStorage.isAvailable : null)
+    );
     available = Boolean(
       safeStorage
-      && typeof safeStorage.isAvailable === 'function'
+      && probe
       && typeof safeStorage.encryptString === 'function'
       && typeof safeStorage.decryptString === 'function'
-      && safeStorage.isAvailable() === true
+      && probe.call(safeStorage) === true
     );
   } catch {
     available = false;

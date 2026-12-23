@@ -5,7 +5,7 @@
  * Ignoré proprement si Electron est absent (état de la session de rédaction).
  */
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -26,6 +26,7 @@ function makeEnvDir(prefix: string): { dir: string; env: NodeJS.ProcessEnv } {
     env: {
       HMED_DATA_DIR: path.join(dir, 'data'),
       HMED_CONFIG_DIR: path.join(dir, 'config'),
+      HMED_SECRETS_PATH: path.join(dir, 'secrets.enc'),
       HMED_DESKTOP_NETWORK: '0',
     },
   };
@@ -40,14 +41,16 @@ async function launchApp(env: NodeJS.ProcessEnv): Promise<{ app: ElectronApplica
   let page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   if ((await page.locator('#setup-form').count()) > 0) {
-    const nextWindow = app.waitForEvent('window', { timeout: 60_000 });
-    await page.fill('#password', ADMIN_PASSWORD);
-    await page.fill('#confirmation', ADMIN_PASSWORD);
-    await page.click('#submit');
     const setupPage = page;
+    const nextWindow = app.waitForEvent('window', { timeout: 60_000 });
+    // Attacher l ecoute de fermeture AVANT le clic : la fenetre setup peut se fermer avant notre attente.
+    const setupClosed = setupPage.waitForEvent('close', { timeout: 15_000 }).catch(() => {});
+    await setupPage.fill('#password', ADMIN_PASSWORD);
+    await setupPage.fill('#confirmation', ADMIN_PASSWORD);
+    await setupPage.click('#submit');
     page = await nextWindow;
     await page.waitForLoadState('domcontentloaded');
-    await setupPage.waitForEvent('close', { timeout: 30_000 }).catch(() => {});
+    await setupClosed;
   }
   return { app, page };
 }
@@ -102,33 +105,45 @@ async function rendererJson(page: Page, pathname: string): Promise<any> {
 }
 
 async function mainIntegrityCheck(app: ElectronApplication, dbPath: string): Promise<{ integrity: string; count: number }> {
-  return app.evaluate(async (_electron, file) => {
-    // Exécuté dans le processus principal Electron : même ABI que le moteur local.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const Database = require('better-sqlite3');
-    const db = new Database(file, { readonly: true, fileMustExist: true });
+  const modulePath = path.resolve('node_modules', 'better-sqlite3');
+  return app.evaluate(async (_electron, arg) => {
+    // Dans le processus principal Electron, require n'est pas global dans evaluate :
+    // on utilise createRequire pour charger le module natif avec la meme ABI que le moteur.
+    const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module');
+    const Database = nodeModule.createRequire(arg.modulePath)(arg.modulePath);
+    const db = new Database(arg.file, { readonly: true, fileMustExist: true });
     try {
       const integrity = db.pragma('integrity_check').map((r: Record<string, unknown>) => String(Object.values(r)[0])).join(';');
       const count = Number(db.prepare('SELECT COUNT(*) AS count FROM production_data').get().count);
       return { integrity, count };
     } finally { db.close(); }
-  }, dbPath);
+  }, { file: dbPath, modulePath });
 }
 
 test('S1 — deuxième instance refusée, une seule fenêtre / un seul écrivain', async () => {
   const { env } = makeEnvDir('s1');
+  console.log('S1: launching first');
   const first = await launchApp(env);
+  console.log('S1: launched first', first.page.url());
   try {
-    await loginInRenderer(first.page);
-    const second = await electron.launch({ args: [path.resolve('desktop/main.cjs')], env: { ...process.env, ...env }, timeout: 60_000 });
-    try {
-      const closed = await Promise.race([
-        second.waitForEvent('close').then(() => true),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000)),
-      ]);
-      expect(closed).toBe(true);
-      expect(first.app.windows()).toHaveLength(1);
-    } finally { await shutdown(second); }
+    console.log('S1: login');
+    const okLogin = await loginInRenderer(first.page);
+    console.log('S1: login result', okLogin);
+    // La 2e instance doit sortir avant d'ouvrir une fenetre : on la lance via spawn pour observer
+    // son code de sortie sans que Playwright n'attende un BrowserWindow qui ne doit jamais apparaitre.
+    const electronPath = path.resolve('node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
+    console.log('S1: electronPath', electronPath);
+    const second = spawn(electronPath, [path.resolve('desktop/main.cjs')], { env: { ...process.env, ...env }, stdio: 'pipe' });
+    second.stderr?.on('data', (d) => console.log('S1 second stderr', String(d).slice(0, 200)));
+    const outcome = await new Promise<{ timedOut: boolean; code: number | null }>((resolve) => {
+      const timer = setTimeout(() => { try { second.kill(); } catch { /* ignore */ } resolve({ timedOut: true, code: null }); }, 15_000);
+      second.once('exit', (code) => { clearTimeout(timer); resolve({ timedOut: false, code }); });
+    });
+    console.log('S1: second outcome', JSON.stringify(outcome));
+    expect(outcome.timedOut).toBe(false);
+    expect(outcome.code).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(first.app.windows()).toHaveLength(1);
   } finally { await shutdown(first.app); }
 });
 
@@ -306,8 +321,13 @@ test('S9 — 3 cycles arrêt brutal/relance : données et session intactes, aucu
       const before = await mainIntegrityCheck(current.app, dbPath);
       expect(before.integrity).toBe('ok');
       // Arrêt brutal du processus Electron (équivalent TerminateProcess), puis relance.
-      const proc = current.app.process();
-      try { proc.kill('SIGKILL'); } catch { /* déjà terminé */ }
+      // Arret brutal de tout l'arbre Electron (main + utilityProcess moteur), puis relance.
+      const pid = current.app.process().pid;
+      if (pid && process.platform === 'win32') {
+        try { execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* deja termine */ }
+      } else {
+        try { current.app.process().kill('SIGKILL'); } catch { /* deja termine */ }
+      }
       await new Promise((resolve) => setTimeout(resolve, 1500));
       current = await launchApp(env);
       // La session cookie du profil persiste ; sinon on se reconnecte.

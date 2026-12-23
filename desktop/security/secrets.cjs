@@ -65,15 +65,19 @@ function validateAdminPasswordHash(hash) {
 function validateSafeStorage(safeStorage) {
   if (
     !safeStorage
-    || typeof safeStorage.isAvailable !== 'function'
     || typeof safeStorage.encryptString !== 'function'
     || typeof safeStorage.decryptString !== 'function'
   ) {
     throw new SecretsError('SAFE_STORAGE_UNAVAILABLE');
   }
+  // Electron expose isEncryptionAvailable() ; les doubles de test exposent isAvailable().
+  const availabilityProbe = typeof safeStorage.isEncryptionAvailable === 'function'
+    ? safeStorage.isEncryptionAvailable
+    : (typeof safeStorage.isAvailable === 'function' ? safeStorage.isAvailable : null);
+  if (!availabilityProbe) throw new SecretsError('SAFE_STORAGE_UNAVAILABLE');
   let available = false;
   try {
-    available = safeStorage.isAvailable() === true;
+    available = availabilityProbe.call(safeStorage) === true;
   } catch {
     available = false;
   }
