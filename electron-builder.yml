@@ -1,5 +1,7 @@
 appId: com.hmed.desktop
 productName: H-MED
+extraMetadata:
+  name: hmed
 copyright: Copyright © 2026 H-MED
 directories:
   output: release

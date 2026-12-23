@@ -8,7 +8,9 @@ pids
 *.pid.lock
 
 # Compiled binary addons (https://nodejs.org/api/addons.html)
-build
+# Compiled binary addons ; exception : icone de packaging suivie
+build/*
+!build/icon.ico
 dist
 
 # dotenv environment variables file
@@ -44,5 +46,6 @@ backups/
 logs-*.txt
 
 desktop-build/
+release/
 
 artifacts/
