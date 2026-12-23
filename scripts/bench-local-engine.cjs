@@ -96,6 +96,15 @@ async function measure(port, token, { method, pathFn, bodyFn, rate, seconds }) {
   };
 }
 
+function buildAppEnv(dbs, adminHash, sourceEnv = process.env) {
+  const env = { DB: dbs.DB, D2: dbs.D2, SESSION_SECRET: 'bench-session-secret-only', ADMIN_PASSWORD_HASH: adminHash, LOCAL_MODE: 'true', CRON_SECRET: 'bench-cron-only' };
+  // Configuration du limiteur pour le banc uniquement (le middleware métier lit déjà ces variables dans c.env) :
+  for (const key of ['RATE_LIMIT_MAX_REQUESTS', 'RATE_LIMIT_WINDOW_SECONDS']) {
+    if (typeof sourceEnv[key] === 'string' && sourceEnv[key].trim().length > 0) env[key] = sourceEnv[key];
+  }
+  return env;
+}
+
 async function runBenchmark(options = {}) {
   const cfg = { rows: 10000, getSeconds: 2, postSeconds: 2, burstSeconds: 2, getRate: 30, postRate: 30, burstRate: 50, ...options };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hmed-bench-'));
@@ -126,7 +135,7 @@ async function runBenchmark(options = {}) {
     const worker = bundle.default || bundle;
     const adminHash = await bundle.provisionAdminHash('Bench-Password-2026!');
     const token = crypto.randomBytes(32).toString('base64url');
-    const env = { DB: dbs.DB, D2: dbs.D2, SESSION_SECRET: 'bench-session-secret-only', ADMIN_PASSWORD_HASH: adminHash, LOCAL_MODE: 'true', CRON_SECRET: 'bench-cron-only' };
+    const env = buildAppEnv(dbs, adminHash, process.env);
     controller = await startLocalServer({ token, staticDir: null, appFactory: worker, env });
     const port = controller.port;
     const origin = `http://127.0.0.1:${port}`;
@@ -222,4 +231,4 @@ if (require.main === module) {
   const args = parseArgs(process.argv.slice(2));
   runBenchmark(args).then((report) => { console.log(JSON.stringify(report, null, 2)); process.exit(report.pass ? 0 : 1); }).catch((e) => { console.error(e); process.exit(2); });
 }
-module.exports = { runBenchmark, parseArgs };
+module.exports = { runBenchmark, parseArgs, buildAppEnv };
