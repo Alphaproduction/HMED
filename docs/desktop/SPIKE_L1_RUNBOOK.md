@@ -64,7 +64,7 @@ Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 | `desktop:test:e2e` | `playwright test tests/e2e/desktop.spec.ts` | Scénarios S1–S9 Electron (nécessite Electron installé et `HMED_E2E_DESKTOP=1` ; `PLAYWRIGHT_HTML_OPEN=never` pour ne pas bloquer sur le serveur de rapport) |
 | `desktop:package` | `electron-builder --win nsis --x64` | Construit l'installateur NSIS x64 par utilisateur dans `release/` |
 | `desktop:bench` | `node scripts/bench-local-engine.cjs --full` | Benchmark complet (GET 30 req/s 30 min, POST 30 req/s 30 min, rafale 50 req/s 2 min) pour le jeu `--rows` ; lancer 10k, 100k et 500k séparément |
-| `desktop:soak` | `node scripts/soak-local-engine.cjs --hours 8` | Soak 8 h avec backup/export/2e instance |
+| `desktop:soak` | `node scripts/soak-local-engine.cjs --hours 8` | Soak 8 h : vérifie durée effective, sauvegardes/exports périodiques, refus d'une 2e instance du harnais, sérialisation de deux écrivains SQLite, RSS, 0 erreur HTTP et `integrity_check` (surrogate Node : voir §9) |
 
 ## 4. Préparation du poste et tests de référence
 
@@ -195,8 +195,8 @@ Lancer l'exécutable installé (`%LOCALAPPDATA%\Programs\hmed\H-MED.exe`) et non
 - **Event-loop lag** : `perf_hooks.monitorEventLoopDelay({ resolution: 10 })` — main p95 ≤20 ms, max ≤100 ms ; moteur local p95 ≤50 ms.
 - **Surtaxe jeton** : A/B boucle directe vs boucle via serveur local avec jeton/injection → Δp95 ≤5 ms.
 - **Mémoire** : RSS main ≤150 Mo, moteur local ≤300 Mo (`process.memoryUsage().rss`, `app.getAppMetrics()`).
-- **Soak 8 h** : sauvegardes/exports périodiques + demandes de 2e instance → 1 seul écrivain, aucune fuite de connexion, RSS stable, 0 erreur 5xx.
-- État 2026-12-23 : seuls des profils courts (2 s par phase) ont été exécutés sur le clone ; **benchmarks `--full` et soak 8 h NON EXÉCUTÉS**.
+- **Soak 8 h** (`scripts/soak-local-engine.cjs`, surrogate Node, pas Electron) : boucle jusqu'à la durée effective demandée (plus de borne 1 440 cycles ; `--cycles` optionnel), débits volontairement sous le limiteur anti-abus par défaut (2 req/s GET, 1 req/s POST, 3 req/s rafale ; 5 s/5 s/2 s), sauvegardes à chaud + exports JSON vérifiés périodiquement (par défaut toutes les 900 s, compteurs par table comparés à la base vivante), refus d'une 2e instance du harnais (verrou exclusif `artifacts/soak/soak.lock`, sonde enfant), test de sérialisation de deux écrivains SQLite (processus enfant + transaction `BEGIN IMMEDIATE` parent), `integrity_check` + clés étrangères en début, périodiquement et en fin, échantillonnage RSS (critère : max ≤300 Mo et croissance moyenne première/dernière fenêtre ≤50 Mo), compteurs 4xx/5xx séparés (critères 0 4xx et 0 5xx). Sortie : `artifacts/soak/soak-report.json` avec `pass` et `criteria` booléens par critère (`duration_ok`, `backups_exports_ok`, `second_instance_refused`, `single_writer_ok`, `rss_stable`, `zero_5xx`, `zero_4xx`, `integrity_ok`), plus `cycle-*.json`, `backups/`, `exports/`. **Limites explicites** : le verrou de 2e instance est celui du harnais, pas `requestSingleInstanceLock` Electron (couvert par S1/E2E) ; RSS/event-loop sont ceux du processus Node surrogate, pas du main/utilityProcess Electron ; le soak ne remplace pas le test Electron réel.
+- État 2026-12-24 : benchmark `--full` 10k exécuté → **FAIL** (`pass:false` ; 45 000 GET + 45 000 POST + 5 400 rafale en HTTP 429 à cause du limiteur 300 req/min vs 30 req/s et 50 req/s) ; 100k/500k et soak 8 h à exécuter/décider après arbitrage sur le limiteur. Voir le rapport de session pour les valeurs exactes.
 
 ## 10. Commandes exactes utiles (PowerShell)
 
