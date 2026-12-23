@@ -1,0 +1,2 @@
+# Migrations SQL : normalisation des fins de ligne pour des checksums stables entre postes.
+*.sql text eol=lf

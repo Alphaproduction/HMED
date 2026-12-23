@@ -474,4 +474,42 @@ describe('runner de migrations', () => {
     expect(() => applyMigrations(otherDb, missingDir)).toThrow(/introuvable|disparu|missing/i);
     expect(() => applyMigrations(db, path.join(root, 'dossier-inexistant'))).toThrow();
   });
+
+  test('calcule un checksum identique en LF et CRLF et conserve les checksums des baselines', () => {
+    const sql = "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);\nINSERT INTO notes (body) VALUES ('éà');\n";
+    const lf = Buffer.from(sql, 'utf8');
+    const crlf = Buffer.from(sql.replace(/\n/g, '\r\n'), 'utf8');
+    expect(computeChecksum(crlf)).toBe(computeChecksum(lf));
+
+    const productionLf = Buffer.from(
+      fs.readFileSync(path.join(DEFAULT_MIGRATIONS_DIRS.production, '0001_baseline.sql'), 'utf8').replace(/\r\n/g, '\n'),
+      'utf8'
+    );
+    const historyLf = Buffer.from(
+      fs.readFileSync(path.join(DEFAULT_MIGRATIONS_DIRS.history, '0001_baseline.sql'), 'utf8').replace(/\r\n/g, '\n'),
+      'utf8'
+    );
+    expect(computeChecksum(productionLf)).toBe(
+      '39415b503d5ac4f97cf48cc53fac2ce687ca17447900464a13d8cf03963495f0'
+    );
+    expect(computeChecksum(historyLf)).toBe(
+      'c160d43dfc05cedc1b0dd30a3e79808a2c89a58685dd77b5a8719a7a7ade0fbf'
+    );
+
+    const root = makeTempDir();
+    const migDir = path.join(root, 'migrations');
+    fs.mkdirSync(migDir);
+    const migFile = path.join(migDir, '0001_init.sql');
+    fs.writeFileSync(migFile, lf);
+    const db = track(openDatabase(path.join(root, 'eol.db')));
+    expect(applyMigrations(db, migDir).applied).toEqual(['0001_init']);
+
+    // Le même SQL avec des fins de ligne CRLF ne doit pas être vu comme une dérive.
+    fs.writeFileSync(migFile, crlf);
+    expect(() => applyMigrations(db, migDir)).not.toThrow();
+    const second = applyMigrations(db, migDir);
+    expect(second.applied).toEqual([]);
+    expect(second.skipped).toEqual(['0001_init']);
+    expect(getMigrationStatus(db, migDir).drifted).toEqual([]);
+  });
 });

@@ -17,11 +17,31 @@ function compareVersions(a, b) {
   return 0;
 }
 
+function normalizeLineEndings(content) {
+  if (Buffer.isBuffer(content)) {
+    const normalized = Buffer.allocUnsafe(content.length);
+    let length = 0;
+    for (let i = 0; i < content.length; i += 1) {
+      if (content[i] === 0x0d && content[i + 1] === 0x0a) {
+        normalized[length] = 0x0a;
+        i += 1;
+      } else {
+        normalized[length] = content[i];
+      }
+      length += 1;
+    }
+    return normalized.subarray(0, length);
+  }
+  return content.replace(/\r\n/g, '\n');
+}
+
 function computeChecksum(content) {
   if (typeof content !== 'string' && !Buffer.isBuffer(content)) {
     throw new TypeError('computeChecksum() attend une chaîne ou un Buffer');
   }
-  return crypto.createHash('sha256').update(content).digest('hex');
+  // Les migrations sont appliquées avec leurs octets LF ; on normalise CRLF -> LF
+  // pour que le checksum reste identique quel que soit le checkout Git.
+  return crypto.createHash('sha256').update(normalizeLineEndings(content)).digest('hex');
 }
 
 function ensureMigrationsTable(db) {
