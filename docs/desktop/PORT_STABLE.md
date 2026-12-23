@@ -12,6 +12,21 @@ La règle est donc :
 
 Le jeton de sécurité est indépendant de cette règle : il est toujours neuf à chaque lancement (voir §6).
 
+## 1.1 Chemins réels après la correction `webapp` → `hmed`
+
+Depuis le correctif de packaging (commit `5f31a22`, `electron-builder.yml` → `extraMetadata: { name: hmed }`, `productName: H-MED` inchangé) :
+
+| Élément | Chemin |
+|---|---|
+| Installeur Windows x64 | `release\H-MED-Setup-10.3.6-x64.exe` |
+| Dossier d'installation par utilisateur | `%LOCALAPPDATA%\Programs\hmed` |
+| Exécutable / raccourci H-MED | `%LOCALAPPDATA%\Programs\hmed\H-MED.exe` |
+| `userData` Electron / secrets DPAPI | `%APPDATA%\hmed` (`secrets.enc`, Chromium, Network/Cookies) |
+| Configuration du port stable | `%LOCALAPPDATA%\H-MED\config.json` (**inchangé**) |
+| Bases SQLite production/historique | `%LOCALAPPDATA%\H-MED\data\production.db`, `history.db` (**inchangé**) |
+
+Les versions antérieures du clone spike (`8ef2ebd`, `name` effectif `webapp`) utilisaient `%LOCALAPPDATA%\Programs\webapp` et `%APPDATA%\webapp\secrets.enc`. Le dossier `%APPDATA%\webapp` **n'est pas migré automatiquement** vers `%APPDATA%\hmed` : au premier lancement de la version `hmed`, l'assistant de création admin s'affiche à nouveau ; les données `production.db`/`history.db` et le `config.json` de `%LOCALAPPDATA%\H-MED` restent accessibles après connexion. Ne pas supprimer l'ancien `%APPDATA%\webapp` sans sauvegarde ; un pilote neuf doit être installé sur un poste vierge. Le port stable reste dans la plage 47820–47919 et conserve la même valeur persistée (47820 constaté au premier lancement du build installé).
+
 ## 2. Fichier de configuration
 
 - Chemin par défaut Windows : `%LOCALAPPDATA%\H-MED\config.json`.
@@ -155,7 +170,8 @@ const { config } = await ensureLocalConfig({ env: process.env });
 
 ## 8. Limites connues
 
-- `main.cjs` n'est pas modifié par R1 : le câblage `ensureLocalConfig` → `hmed:init.port` → dialogue d'erreur `PORT_IN_USE` reste à faire par le lead. Tant que ce câblage n'est pas fait, le moteur conserve le port éphémère par défaut.
+- Le câblage `ensureLocalConfig` → `hmed:init.port` → dialogue d'erreur `PORT_IN_USE` est réalisé dans `desktop/main.cjs` (validé par S1–S9 et par l'application installée : port 47820 persisté dans `%LOCALAPPDATA%\H-MED\config.json`). Ce runbook ne remplace pas les tests de migration de port manuelle.
+- Changement de `userData` lors du renommage `webapp` → `hmed` : les secrets DPAPI de l'ancien profil `%APPDATA%\webapp` ne sont pas relus ; l'admin doit être recréé au premier lancement de la nouvelle version. Les données métier sous `%LOCALAPPDATA%\H-MED` et le port stable sont conservés.
 - Aucun transfert automatique des préférences `localStorage`/`IndexedDB` lors d'une migration de port.
 - La configuration est propre à une installation/utilisateur Windows ; elle n'est pas synchronisée entre postes.
 - Le test de disponibilité puis le `listen` ne sont pas une réservation atomique : une prise de port entre les deux est traitée comme `PORT_IN_USE`, sans perte de configuration.
