@@ -10,7 +10,7 @@
     "build": "bash scripts/build-optimized.sh",
     "build:safe": "bash scripts/safe-build.sh",
     "build:original": "npm run build:tailwind && vite build",
-    "build:tailwind": "npx tailwindcss -i ./public/static/tailwind-input.css -o ./public/static/tailwind-output.css --minify",
+    "build:tailwind": "tailwindcss -i ./public/static/tailwind-input.css -o ./public/static/tailwind-output.css --minify",
     "build:fast": "bash scripts/build-fast.sh",
     "build:prod": "bash scripts/build-prod.sh",
     "preview": "wrangler pages dev dist",
