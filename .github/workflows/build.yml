@@ -83,7 +83,10 @@ jobs:
         run: npm ci --include=dev --ignore-scripts
 
       - name: 🔎 Verify wrangler version
-        run: npx --no-install wrangler --version
+        run: |
+          WRANGLER_VERSION="$(npx --no-install wrangler --version)"
+          echo "Wrangler local (lockfile): $WRANGLER_VERSION"
+          echo "$WRANGLER_VERSION" | grep -Eq '^4\.' || { echo "❌ Wrangler 4.x requis par wrangler.jsonc (compatibility_date 2025-10-04) ; version obtenue : $WRANGLER_VERSION"; exit 1; }
 
       - name: 🔍 Check Cloudflare credentials
         id: cfcheck
@@ -94,8 +97,14 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::warning title=Déploiement Cloudflare ignoré::Secrets CLOUDFLARE_API_TOKEN et/ou CLOUDFLARE_ACCOUNT_ID non configurés dans les secrets GitHub Actions. À fournir par la DSI/DevOps."
             echo "configured=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### ⚠️ Déploiement Cloudflare NON exécuté"
+              echo "Secrets repository manquants : CLOUDFLARE_API_TOKEN et/ou CLOUDFLARE_ACCOUNT_ID."
+              echo "Le CI reste vert mais aucune mise en ligne n'a lieu. Voir docs/desktop/CLOUDFLARE_SECRETS_REQUEST.md."
+            } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "### 🔍 Déploiement Cloudflare demandé (projet h-med)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: 📦 Download Build Artifact
@@ -104,6 +113,15 @@ jobs:
         with:
           name: dist-${{ github.sha }}
           path: dist/
+
+      - name: 🧪 Preflight deploy artifact
+        if: steps.cfcheck.outputs.configured == 'true'
+        run: |
+          echo "Vérification de l'artefact dist/ avant déploiement..."
+          test -s dist/_worker.js || { echo "❌ dist/_worker.js manquant ou vide"; exit 1; }
+          test -s dist/_routes.json || { echo "❌ dist/_routes.json manquant ou vide"; exit 1; }
+          test -d dist/static || { echo "❌ dist/static manquant"; exit 1; }
+          echo "Fichiers dist: $(find dist -type f | wc -l) | Taille: $(du -sh dist/ | cut -f1)"
 
       - name: 🚀 Deploy to Cloudflare Pages
         if: steps.cfcheck.outputs.configured == 'true'
@@ -117,6 +135,7 @@ jobs:
         run: |
           echo "✅ Déploiement terminé"
           echo "🔗 URL: https://h-med.pages.dev"
+          echo "### ✅ Déploiement Cloudflare terminé — https://h-med.pages.dev" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 📝 Deployment Skipped
         if: steps.cfcheck.outputs.configured != 'true'
