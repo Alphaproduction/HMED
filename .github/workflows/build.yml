@@ -82,6 +82,9 @@ jobs:
       - name: 🔧 Install wrangler
         run: npm ci --include=dev --ignore-scripts
 
+      - name: 🔎 Verify wrangler version
+        run: npx --no-install wrangler --version
+
       - name: 🔍 Check Cloudflare credentials
         id: cfcheck
         env:
